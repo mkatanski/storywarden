@@ -2,13 +2,21 @@
 
 ## Next Major Goal
 
-Build the first real D&D system module.
+Make the platform fully ready for a rules-heavy D&D-grade system before authoring the D&D system module itself.
+
+The source of truth for that sequencing is:
+
+- `docs/platform-readiness-epics.md`
+
+## After Platform Readiness
+
+Once the platform-readiness epics are complete, build the first real D&D system module.
 
 Suggested target:
 
 - `systems/dnd5e-basic/1.0.0/`
 
-## Recommended Order
+Recommended order after the platform is ready:
 
 ### 1. D&D Module Skeleton
 
@@ -18,35 +26,21 @@ Suggested target:
 - `schema/effects.yaml`
 - English and Polish prompt fragments
 
-### 2. Core D&D Mechanics
+### 2. Core D&D Module Data
 
-- abilities and modifiers
-- proficiency
-- checks and saves
-- passive scores
-- advantage/disadvantage
-- initiative, attacks, damage, HP
-- rests
-
-### 3. Character Layer
-
-- structured sheets
 - classes
 - species
 - backgrounds
 - equipment
-- spell slots and a limited spell set
+- spells
+- monsters
 
-### 4. Content Layer
+### 3. Starter Play Slice
 
+- starter characters
 - starter monsters
 - starter items
 - starter adventure content
-
-### 5. Higher-Fidelity Audit
-
-- emit non-public GM mechanics intentionally
-- explain-turn style audit detail
 
 ## Deferred
 

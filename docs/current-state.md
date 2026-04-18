@@ -58,15 +58,13 @@ The platform cannot yet:
 
 ## Next Recommended Milestone
 
-Build the first playable D&D module in `systems/`.
+Do not jump straight into the D&D module.
 
-Recommended path:
+The next milestone is to close the remaining platform-mechanics gaps first, then build the D&D module on top of that platform.
 
-1. create a `dnd5e-basic` or similar system folder
-2. define structured sheet/resource/effect schemas
-3. encode core D&D mechanics declaratively
-4. add D&D-specific prompts in `prompts/en/` and `prompts/pl/`
-5. add deterministic tests from actual rule examples
+That work is tracked in:
+
+- `docs/platform-readiness-epics.md`
 
 ## Where To Start In A Fresh Session
 
@@ -76,4 +74,5 @@ Read in this order:
 2. `README.md`
 3. `docs/architecture/overview.md`
 4. `docs/architecture/invariants.md`
-5. `docs/roadmap.md`
+5. `docs/platform-readiness-epics.md`
+6. `docs/roadmap.md`

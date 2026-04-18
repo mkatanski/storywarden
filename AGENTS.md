@@ -97,6 +97,8 @@ For smaller changes, run the relevant targeted tests too.
 - `docs/architecture/overview.md`
 - `docs/architecture/invariants.md`
 - `docs/testing.md`
+- `docs/platform-readiness-epics.md`
+- `docs/reference/dm-toolkit-reference.md`
 - `docs/roadmap.md`
 - `docs/superpowers/specs/2026-04-18-codex-dm-design.md`
 - `docs/superpowers/specs/2026-04-18-codex-dm-system-modules-design.md`
