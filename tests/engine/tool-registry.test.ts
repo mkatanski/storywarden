@@ -17,7 +17,10 @@ describe('tool registry', () => {
       }),
       saveScene: async () => undefined,
       saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const })
     });
 
     const result = await registry.execute('roll_dice', {
@@ -49,7 +52,10 @@ describe('tool registry', () => {
       }),
       saveScene: async () => undefined,
       saveCheckpoint: async (label) => checkpoints.save(label, { label }),
-      loadCheckpoint: async (checkpointId) => checkpoints.load(checkpointId)
+      loadCheckpoint: async (checkpointId) => checkpoints.load(checkpointId),
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const })
     });
 
     const snapshot = {
@@ -67,5 +73,47 @@ describe('tool registry', () => {
         checkpointId: id
       })
     ).toEqual(snapshot);
+  });
+
+  it('routes character tools to provided handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [
+        {
+          id: 'pc-1',
+          kind: 'player',
+          displayName: 'Nim',
+          summary: ['Scout']
+        }
+      ],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const })
+    });
+
+    await expect(registry.execute('list_characters', {})).resolves.toEqual([
+      {
+        id: 'pc-1',
+        kind: 'player',
+        displayName: 'Nim',
+        summary: ['Scout']
+      }
+    ]);
+    await expect(
+      registry.execute('export_character_yaml', { characterId: 'pc-1' })
+    ).resolves.toEqual({ filePath: '/tmp/pc-1.yaml' });
+    await expect(
+      registry.execute('reload_character_yaml', { characterId: 'pc-1' })
+    ).resolves.toEqual({ ok: true });
   });
 });

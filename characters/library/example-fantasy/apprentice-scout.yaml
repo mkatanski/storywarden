@@ -1,0 +1,15 @@
+id: apprentice-scout
+identity:
+  name: Tamsin Vale
+  archetype: Scout
+narrative:
+  origin: Border watch apprentice
+  backstory: >
+    Tamsin spent two winters learning trail marks and fieldcraft on the old northern road.
+mechanics:
+  core:
+    focus: awareness
+resources:
+  stamina:
+    current: 6
+    max: 6

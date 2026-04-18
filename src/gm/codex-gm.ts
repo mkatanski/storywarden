@@ -82,6 +82,8 @@ function buildMcpServerConfig(options: GmRuntimeOptions) {
           TSX_LOADER_PATH,
           MCP_SERVER_PATH,
           '--stdio',
+          '--campaign-id',
+          options.campaignId,
           '--data-file',
           path.join(options.dataDir, 'codex-dm.sqlite'),
           '--systems-root',

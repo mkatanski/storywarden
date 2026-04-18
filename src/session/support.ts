@@ -7,7 +7,7 @@ type EventLogLike = {
   ) => Array<{ kind: string; payload: unknown }>;
 };
 
-type SessionRepositoryLike = {
+type CharacterSummarySource = {
   listCharacterSummaries: (campaignId: string) => CharacterSummary[];
 };
 
@@ -125,7 +125,7 @@ export function buildCheckpointSnapshot(input: {
   recap: string;
   scene: SceneState;
   sessionId: string;
-  sessions: SessionRepositoryLike;
+  sessions: CharacterSummarySource;
   events: EventLogLike;
 }) {
   return {

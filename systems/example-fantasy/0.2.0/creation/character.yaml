@@ -1,0 +1,27 @@
+type: prompt_assisted
+steps:
+  - id: archetype
+    prompt: Ask the player what kind of wanderer or hero they want to be.
+    target: /identity/archetype
+    options:
+      - id: scout
+        label: Scout
+        apply:
+          - op: set
+            path: /identity/archetype
+            value: Scout
+          - op: set
+            path: /mechanics/core/focus
+            value: awareness
+      - id: hedge-mage
+        label: Hedge Mage
+        apply:
+          - op: set
+            path: /identity/archetype
+            value: Hedge Mage
+          - op: set
+            path: /mechanics/core/focus
+            value: lore
+  - id: origin
+    prompt: Ask where the character learned their craft.
+    target: /narrative/origin

@@ -1,12 +1,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import {
   moduleManifestSchema,
   moduleRuleSchema,
   rawModuleManifestSchema
 } from './types.js';
+
+const ajv = new Ajv({ allErrors: true, strict: true });
+
+const characterCreationSchema = {
+  type: 'object',
+  required: ['type', 'steps'],
+  additionalProperties: true,
+  properties: {
+    type: {
+      const: 'prompt_assisted'
+    },
+    steps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'prompt', 'target'],
+        additionalProperties: true,
+        properties: {
+          id: { type: 'string', minLength: 1 },
+          prompt: { type: 'string', minLength: 1 },
+          target: { type: 'string', minLength: 1 }
+        }
+      }
+    }
+  }
+} as const;
+
+const validateCharacterCreation = ajv.compile(characterCreationSchema);
 
 function resolveModulePath(rootDir: string, relativePath: string) {
   const rootRealPath = fs.realpathSync(rootDir);
@@ -60,6 +89,33 @@ function assertReadableModulePath(
   return resolvedPath;
 }
 
+function parseYamlDocument(pathname: string) {
+  return YAML.parse(fs.readFileSync(pathname, 'utf8'));
+}
+
+function validateCharacterSchemaDocument(characterSchemaPath: string) {
+  const schemaDocument = parseYamlDocument(characterSchemaPath);
+
+  try {
+    ajv.compile(schemaDocument);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Invalid schema.character JSON Schema at ${characterSchemaPath}: ${message}`
+    );
+  }
+}
+
+function validateCharacterCreationDocument(characterCreationPath: string) {
+  const creationDocument = parseYamlDocument(characterCreationPath);
+
+  if (!validateCharacterCreation(creationDocument)) {
+    throw new Error(
+      `Invalid character.creation document at ${characterCreationPath}: ${ajv.errorsText(validateCharacterCreation.errors)}`
+    );
+  }
+}
+
 export function loadSystemModule(root: URL) {
   const rootDir = fileURLToPath(root);
   const manifestPath = path.join(rootDir, 'module.yaml');
@@ -72,12 +128,20 @@ export function loadSystemModule(root: URL) {
   }
 
   const manifest = moduleManifestSchema.parse(rawManifest);
-  assertReadableModulePath(
+  const characterSchemaPath = assertReadableModulePath(
     rootDir,
     manifest.schema.character,
     'file',
     'schema.character'
   );
+  validateCharacterSchemaDocument(characterSchemaPath);
+  const characterCreationPath = assertReadableModulePath(
+    rootDir,
+    manifest.character.creation,
+    'file',
+    'character.creation'
+  );
+  validateCharacterCreationDocument(characterCreationPath);
   assertReadableModulePath(
     rootDir,
     manifest.schema.resources,
@@ -111,6 +175,11 @@ export function loadSystemModule(root: URL) {
     ...manifest,
     rootDir,
     promptsRoot,
+    character: {
+      schemaPath: characterSchemaPath,
+      creationPath: characterCreationPath,
+      mappings: manifest.character.mappings
+    },
     rules
   };
 }

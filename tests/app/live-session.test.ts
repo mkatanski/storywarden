@@ -102,6 +102,60 @@ describe('createLiveSession', () => {
     ).resolves.toContain('version: 1');
   });
 
+  it('supports character import, creation draft, export, and reload commands', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        generateCharacterSuggestion: async () => ({
+          narrative: { origin: 'Moss-road caravan child' },
+          stepPrompt: 'Scout or Hedge Mage?',
+          suggestedStepId: 'archetype'
+        }),
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    expect(importResult.output).toContain('Character imported');
+
+    const createResult = await session.handleInput('/character create sharp-eyed traveler');
+    expect(createResult.output).toContain('Scout or Hedge Mage?');
+
+    const chooseResult = await session.handleInput('/character choose scout');
+    expect(chooseResult.output).toContain('Ask where the character learned their craft.');
+
+    const finishResult = await session.handleInput(
+      '/character choose Moss-road caravan child'
+    );
+    expect(finishResult.output).toContain('Character draft completed:');
+
+    const listResult = await session.handleInput('/character list');
+    expect(listResult.output).toContain('Tamsin Vale');
+    expect(listResult.output).toContain('Unnamed');
+
+    const exportResult = await session.handleInput('/character export');
+    expect(exportResult.output).toContain('.yaml');
+
+    const exportPath = exportResult.output.split(': ').at(-1);
+
+    if (!exportPath) {
+      throw new Error('Expected export output to include a file path');
+    }
+
+    await fs.writeFile(
+      exportPath,
+      `identity:\n  name: Tamsin Vale\n  archetype: Scout\nnarrative:\n  origin: River watch\nmechanics:\n  core:\n    focus: awareness\nresources:\n  stamina:\n    current: 6\n    max: 6\n`,
+      'utf8'
+    );
+
+    const reloadResult = await session.handleInput('/character reload');
+    expect(reloadResult.output).toContain('Character reloaded');
+  });
+
   it('hydrates a live session from the pinned system module and locale policy', async () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));

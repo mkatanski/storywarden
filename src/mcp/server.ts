@@ -5,6 +5,7 @@ import * as z from 'zod/v4';
 import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
 
 type CliOptions = {
+  campaignId: string;
   dataFile: string;
   systemsRoot: string;
   systemId: string;
@@ -37,6 +38,14 @@ const scenePatchSchema = {
   round: z.number().int().min(0).optional()
 } as const;
 
+const characterSummarySchema = z.object({
+  id: z.string().min(1),
+  kind: z.string().min(1),
+  displayName: z.string().min(1),
+  summary: z.array(z.string()),
+  sourceLibraryId: z.string().min(1).optional()
+});
+
 function buildReply<T extends Record<string, unknown>>(value: T) {
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -45,6 +54,7 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
 }
 
 function parseArgs(argv: string[]): CliOptions {
+  let campaignId = '';
   let dataFile = '';
   let systemsRoot = '';
   let systemId = '';
@@ -69,6 +79,10 @@ function parseArgs(argv: string[]): CliOptions {
         dataFile = value;
         index += 1;
         break;
+      case '--campaign-id':
+        campaignId = value;
+        index += 1;
+        break;
       case '--systems-root':
         systemsRoot = value;
         index += 1;
@@ -90,13 +104,21 @@ function parseArgs(argv: string[]): CliOptions {
     }
   }
 
-  if (!dataFile || !systemsRoot || !systemId || !systemVersion || !sessionId) {
+  if (
+    !campaignId ||
+    !dataFile ||
+    !systemsRoot ||
+    !systemId ||
+    !systemVersion ||
+    !sessionId
+  ) {
     throw new Error(
-      'Expected --data-file, --systems-root, --system-id, --system-version, and --session-id'
+      'Expected --campaign-id, --data-file, --systems-root, --system-id, --system-version, and --session-id'
     );
   }
 
   return {
+    campaignId,
     dataFile,
     systemsRoot,
     systemId,
@@ -137,6 +159,61 @@ export async function startMcpServer(options: CliOptions) {
           rolls: number[];
           modifier: number;
           total: number;
+        }
+      )
+  );
+
+  server.registerTool(
+    'list_characters',
+    {
+      description: 'List character summaries for the active campaign.',
+      inputSchema: {},
+      outputSchema: {
+        characters: z.array(characterSummarySchema)
+      }
+    },
+    async () =>
+      buildReply({
+        characters: (await registry.execute('list_characters', {})) as z.infer<
+          typeof characterSummarySchema
+        >[]
+      })
+  );
+
+  server.registerTool(
+    'export_character_yaml',
+    {
+      description: 'Write the current character sheet to a campaign YAML file.',
+      inputSchema: {
+        characterId: z.string().min(1)
+      },
+      outputSchema: {
+        filePath: z.string().min(1)
+      }
+    },
+    async ({ characterId }) =>
+      buildReply(
+        (await registry.execute('export_character_yaml', { characterId })) as {
+          filePath: string;
+        }
+      )
+  );
+
+  server.registerTool(
+    'reload_character_yaml',
+    {
+      description: 'Reload a character sheet from its exported YAML file.',
+      inputSchema: {
+        characterId: z.string().min(1)
+      },
+      outputSchema: {
+        ok: z.literal(true)
+      }
+    },
+    async ({ characterId }) =>
+      buildReply(
+        (await registry.execute('reload_character_yaml', { characterId })) as {
+          ok: true;
         }
       )
   );
@@ -237,15 +314,7 @@ export async function startMcpServer(options: CliOptions) {
       outputSchema: {
         checkpoint: z
           .object({
-            party: z.array(
-              z.object({
-                id: z.string(),
-                name: z.string(),
-                level: z.number().int(),
-                hpCurrent: z.number().int(),
-                hpMax: z.number().int()
-              })
-            ),
+            party: z.array(characterSummarySchema),
             recap: z.string(),
             recentDialogue: z.array(z.string()),
             scene: sceneStateSchema

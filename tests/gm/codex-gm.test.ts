@@ -95,6 +95,8 @@ describe('createCodexGmRuntime', () => {
                 expect.stringContaining('src/mcp/server.ts'),
                 '--data-file',
                 path.join(dataDir, 'codex-dm.sqlite'),
+                '--campaign-id',
+                'campaign-1',
                 '--systems-root',
                 expect.stringContaining(path.join('systems')),
                 '--system-id',
@@ -150,6 +152,7 @@ describe('createCodexGmRuntime', () => {
 
     expect(() =>
       createPersistentToolRegistry({
+        campaignId: 'campaign-1',
         dataFile,
         systemsRoot,
         systemId: 'example-fantasy',

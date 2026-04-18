@@ -1,7 +1,15 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Ajv } from 'ajv';
+import YAML from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 
@@ -12,16 +20,24 @@ function writeModuleFile(rootDir: string, lines: string[]) {
 function createModuleRoot(options: {
   defaultLocale?: string;
   supportedLocales?: string[];
+  extensionsMode?: string;
+  rulesPaths?: string[];
   extraTopLevelLines?: string[];
   extraSchemaLines?: string[];
+  extraCharacterLines?: string[];
   extraPromptsLines?: string[];
   extraExtensionsLines?: string[];
   ruleFileLines?: string[];
+  characterSchemaLines?: string[];
+  characterCreationLines?: string[];
   omitSchemaFiles?: string[];
+  omitCharacterMetadata?: boolean;
   omitPromptsRoot?: boolean;
+  promptsRoot?: string;
 } = {}) {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-loader-'));
   const schemaDir = path.join(rootDir, 'schema');
+  const creationDir = path.join(rootDir, 'creation');
   const rulesDir = path.join(rootDir, 'rules');
   const promptsDir = path.join(rootDir, 'prompts');
   const schemaFiles = [
@@ -29,9 +45,11 @@ function createModuleRoot(options: {
     'resources.yaml',
     'effects.yaml'
   ];
+  const rulePaths = options.rulesPaths ?? ['rules/ability_checks.yaml'];
   const ruleFile = path.join(rulesDir, 'ability_checks.yaml');
 
   mkdirSync(schemaDir, { recursive: true });
+  mkdirSync(creationDir, { recursive: true });
   mkdirSync(rulesDir, { recursive: true });
 
   if (!options.omitPromptsRoot) {
@@ -40,8 +58,81 @@ function createModuleRoot(options: {
 
   for (const fileName of schemaFiles) {
     if (!options.omitSchemaFiles?.includes(fileName)) {
-      writeFileSync(path.join(schemaDir, fileName), 'kind: schema');
+      writeFileSync(
+        path.join(schemaDir, fileName),
+        fileName === 'character.yaml'
+          ? (
+              options.characterSchemaLines ?? [
+                'type: object',
+                'required:',
+                '  - identity',
+                '  - narrative',
+                '  - mechanics',
+                '  - resources',
+                'properties:',
+                '  identity:',
+                '    type: object',
+                '    required:',
+                '      - name',
+                '      - archetype',
+                '    properties:',
+                '      name:',
+                '        type: string',
+                '        minLength: 1',
+                '      archetype:',
+                '        type: string',
+                '        minLength: 1',
+                '  narrative:',
+                '    type: object',
+                '    required:',
+                '      - origin',
+                '    properties:',
+                '      origin:',
+                '        type: string',
+                '        minLength: 1',
+                '  mechanics:',
+                '    type: object',
+                '    required:',
+                '      - core',
+                '    properties:',
+                '      core:',
+                '        type: object',
+                '        additionalProperties: true',
+                '  resources:',
+                '    type: object',
+                '    required:',
+                '      - stamina',
+                '    properties:',
+                '      stamina:',
+                '        type: object',
+                '        required:',
+                '          - current',
+                '          - max',
+                '        properties:',
+                '          current:',
+                '            type: integer',
+                '          max:',
+                '            type: integer'
+              ]
+            ).join('\n')
+          : 'kind: schema'
+      );
     }
+  }
+
+  if (!options.omitCharacterMetadata) {
+    writeFileSync(
+      path.join(creationDir, 'character.yaml'),
+      (
+        options.characterCreationLines ?? [
+          'type: prompt_assisted',
+          'steps:',
+          '  - id: archetype',
+          '    prompt: Ask what kind of hero they want to be.',
+          '    target: /identity/archetype'
+        ]
+      ).join('\n')
+    );
   }
 
   writeFileSync(
@@ -67,14 +158,30 @@ function createModuleRoot(options: {
     '  character: schema/character.yaml',
     '  resources: schema/resources.yaml',
     '  effects: schema/effects.yaml',
+    ...(options.omitCharacterMetadata
+      ? []
+      : [
+          'character:',
+          '  creation: creation/character.yaml',
+          '  mappings:',
+          '    displayName: /identity/name',
+          '    summary:',
+          '      - /identity/archetype',
+          '      - /narrative/origin',
+          '    primaryTraits:',
+          '      - /mechanics/core',
+          '    resourcePaths:',
+          '      stamina: /resources/stamina',
+          ...(options.extraCharacterLines ?? [])
+        ]),
     ...(options.extraSchemaLines ?? []),
     'rules:',
-    '  - rules/ability_checks.yaml',
+    ...rulePaths.map((rulePath) => `  - ${rulePath}`),
     'prompts:',
-    '  root: prompts',
+    `  root: ${options.promptsRoot ?? 'prompts'}`,
     ...(options.extraPromptsLines ?? []),
     'extensions:',
-    '  mode: declarative',
+    `  mode: ${options.extensionsMode ?? 'declarative'}`,
     ...(options.extraExtensionsLines ?? []),
     ...(options.extraTopLevelLines ?? [])
   ]);
@@ -84,9 +191,6 @@ function createModuleRoot(options: {
 
 describe('loadSystemModule', () => {
   it('loads a declarative module with prompt roots and rules text', () => {
-    const moduleRoot = fileURLToPath(
-      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
-    );
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
@@ -94,7 +198,9 @@ describe('loadSystemModule', () => {
     expect(system.id).toBe('example-fantasy');
     expect(system.version).toBe('0.2.0');
     expect(system.defaultLocale).toBe('en');
-    expect(system.promptsRoot).toBe(path.join(moduleRoot, 'prompts'));
+    expect(system.promptsRoot).toBe(
+      fileURLToPath(new URL('../../systems/example-fantasy/0.2.0/prompts', import.meta.url))
+    );
     expect(system.rules).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -105,30 +211,101 @@ describe('loadSystemModule', () => {
     );
   });
 
+  it('loads character schema mappings and creation metadata', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+
+    expect(system.character).toEqual({
+      schemaPath: expect.stringContaining('schema/character.yaml'),
+      creationPath: expect.stringContaining('creation/character.yaml'),
+      mappings: {
+        displayName: '/identity/name',
+        summary: ['/identity/archetype', '/narrative/origin'],
+        primaryTraits: ['/mechanics/core'],
+        resourcePaths: {
+          stamina: '/resources/stamina'
+        }
+      }
+    });
+  });
+
+  it('validates the example library character against the example schema', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+    const ajv = new Ajv({ allErrors: true, strict: true });
+    const schema = YAML.parse(readFileSync(system.character.schemaPath, 'utf8'));
+    const validate = ajv.compile(schema);
+    const libraryCharacterPath = fileURLToPath(
+      new URL('../../characters/library/example-fantasy/apprentice-scout.yaml', import.meta.url)
+    );
+    const libraryCharacter = YAML.parse(readFileSync(libraryCharacterPath, 'utf8'));
+
+    expect(validate(libraryCharacter)).toBe(true);
+    expect(validate.errors).toBeNull();
+  });
+
+  it('rejects malformed character schema documents', () => {
+    const moduleRoot = createModuleRoot({
+      characterSchemaLines: ['type: prompt_assisted']
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Invalid schema\.character JSON Schema/i
+    );
+  });
+
+  it('rejects malformed character creation documents', () => {
+    const moduleRoot = createModuleRoot({
+      characterCreationLines: [
+        'type: prompt_assisted',
+        'steps:',
+        '  not-an-array: true'
+      ]
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Invalid character\.creation document/i
+    );
+  });
+
+  it('rejects modules without character metadata', () => {
+    const moduleRoot = createModuleRoot({
+      omitCharacterMetadata: true
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /character/i
+    );
+  });
+
   it('rejects unsupported extension modes', () => {
-    expect(() =>
-      loadSystemModule(
-        new URL('../fixtures/invalid-plugin-system/', import.meta.url)
-      )
-    ).toThrowError('Unsupported module extension mode: plugin');
+    const moduleRoot = createModuleRoot({
+      extensionsMode: 'plugin'
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      'Unsupported module extension mode: plugin'
+    );
   });
 
   it('rejects rules paths that escape the module root', () => {
-    expect(() =>
-      loadSystemModule(
-        new URL('../fixtures/escaped-rules-system/', import.meta.url)
-      )
-    ).toThrowError(
+    const moduleRoot = createModuleRoot({
+      rulesPaths: ['../outside.yaml']
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
       'Resolved module path "../outside.yaml" escapes module root'
     );
   });
 
   it('rejects prompts roots that escape the module root', () => {
-    expect(() =>
-      loadSystemModule(
-        new URL('../fixtures/escaped-prompts-system/', import.meta.url)
-      )
-    ).toThrowError(
+    const moduleRoot = createModuleRoot({
+      promptsRoot: '../outside-prompts'
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
       'Resolved module path "../outside-prompts" escapes module root'
     );
   });
@@ -138,13 +315,22 @@ describe('loadSystemModule', () => {
     const moduleRoot = path.join(rootDir, 'system');
     const escapedPromptsRoot = path.join(rootDir, 'outside-prompts');
     const schemaDir = path.join(moduleRoot, 'schema');
+    const creationDir = path.join(moduleRoot, 'creation');
 
     mkdirSync(moduleRoot, { recursive: true });
     mkdirSync(schemaDir, { recursive: true });
+    mkdirSync(creationDir, { recursive: true });
     mkdirSync(escapedPromptsRoot, { recursive: true });
-    writeFileSync(path.join(schemaDir, 'character.yaml'), 'kind: schema');
+    writeFileSync(path.join(schemaDir, 'character.yaml'), 'type: object');
     writeFileSync(path.join(schemaDir, 'resources.yaml'), 'kind: schema');
     writeFileSync(path.join(schemaDir, 'effects.yaml'), 'kind: schema');
+    writeFileSync(
+      path.join(creationDir, 'character.yaml'),
+      [
+        'type: prompt_assisted',
+        'steps: []'
+      ].join('\n')
+    );
     writeFileSync(
       path.join(moduleRoot, 'module.yaml'),
       [
@@ -159,6 +345,17 @@ describe('loadSystemModule', () => {
         '  character: schema/character.yaml',
         '  resources: schema/resources.yaml',
         '  effects: schema/effects.yaml',
+        'character:',
+        '  creation: creation/character.yaml',
+        '  mappings:',
+        '    displayName: /identity/name',
+        '    summary:',
+        '      - /identity/archetype',
+        '      - /narrative/origin',
+        '    primaryTraits:',
+        '      - /mechanics/core',
+        '    resourcePaths:',
+        '      stamina: /resources/stamina',
         'rules: []',
         'prompts:',
         '  root: prompts',
@@ -227,6 +424,7 @@ describe('loadSystemModule', () => {
 
   it('rejects missing schema files before loading rules or prompts', () => {
     const moduleRoot = createModuleRoot({
+      omitCharacterMetadata: false,
       omitSchemaFiles: ['effects.yaml']
     });
 
@@ -237,6 +435,7 @@ describe('loadSystemModule', () => {
 
   it('rejects a missing prompts root before returning the module', () => {
     const moduleRoot = createModuleRoot({
+      omitCharacterMetadata: false,
       omitPromptsRoot: true
     });
 

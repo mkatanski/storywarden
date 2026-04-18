@@ -13,7 +13,14 @@ describe('buildContextPacket', () => {
         activeNpcIds: ['npc_1'],
         openThreads: ['find the bell']
       },
-      party: [{ id: 'pc_1', name: 'Nim', level: 1, hpCurrent: 10, hpMax: 10 }],
+      party: [
+        {
+          id: 'pc_1',
+          kind: 'player',
+          displayName: 'Nim',
+          summary: ['Scout', 'Road camp']
+        }
+      ],
       recap: 'The party entered the ruin.',
       dialogue: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'],
       locale: 'pl',

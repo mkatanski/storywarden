@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+export const characterMappingsSchema = z.object({
+  displayName: z.string().min(1),
+  summary: z.array(z.string().min(1)).default([]),
+  primaryTraits: z.array(z.string().min(1)).default([]),
+  resourcePaths: z.record(z.string(), z.string().min(1)).default({})
+}).strict();
+
+export const characterContractSchema = z.object({
+  creation: z.string().min(1),
+  mappings: characterMappingsSchema
+}).strict();
+
 export const moduleManifestSchema = z
   .object({
     id: z.string().min(1),
@@ -13,6 +25,7 @@ export const moduleManifestSchema = z
       resources: z.string().min(1),
       effects: z.string().min(1)
     }).strict(),
+    character: characterContractSchema,
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -54,6 +67,10 @@ export const rawModuleManifestSchema = z
       character: z.string().min(1),
       resources: z.string().min(1),
       effects: z.string().min(1)
+    }).strict(),
+    character: z.object({
+      creation: z.string().min(1),
+      mappings: characterMappingsSchema
     }).strict(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({

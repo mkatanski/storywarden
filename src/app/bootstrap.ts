@@ -7,7 +7,10 @@ import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createCharacterCreationService } from '../characters/creation-service.js';
+import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
@@ -46,6 +49,11 @@ type LiveSessionOptions = {
   campaignId?: string;
   campaignName?: string;
   dataDir?: string;
+  generateCharacterSuggestion?: (input: { seedPrompt: string }) => Promise<{
+    narrative?: Record<string, unknown>;
+    stepPrompt?: string;
+    suggestedStepId?: string;
+  }>;
   generateDraft?: (input: { theme: string; playMode: PlayMode }) => Promise<{
     slug: string;
     title: string;
@@ -85,6 +93,9 @@ const DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION = '0.2.0';
 const DEFAULT_CAMPAIGN_LOCALE = 'en';
 const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
+const BUNDLED_CHARACTER_LIBRARY_ROOT = fileURLToPath(
+  new URL('../../characters/library/', import.meta.url)
+);
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
 const DEFAULT_SESSION_ID = 'default-session';
 const DEFAULT_SESSION_TITLE = 'Current Session';
@@ -138,6 +149,21 @@ function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
     dataDir,
     dataFile: path.join(dataDir, 'codex-dm.sqlite')
   };
+}
+
+function ensureBundledCharacterLibrary(dataDir: string) {
+  if (!fs.existsSync(BUNDLED_CHARACTER_LIBRARY_ROOT)) {
+    return;
+  }
+
+  const targetRoot = path.join(dataDir, 'characters', 'library');
+
+  if (fs.existsSync(targetRoot)) {
+    return;
+  }
+
+  fs.mkdirSync(path.dirname(targetRoot), { recursive: true });
+  fs.cpSync(BUNDLED_CHARACTER_LIBRARY_ROOT, targetRoot, { recursive: true });
 }
 
 function toDirectoryUrl(dir: string) {
@@ -227,11 +253,15 @@ function loadCampaignRuntimeResources(input: {
 export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}) {
   const config: AppConfig = loadConfig(env);
   const { dataDir, dataFile } = createLiveDatabase(config, options);
+
+  ensureBundledCharacterLibrary(dataDir);
+
   const db = createDatabase(dataFile);
 
   runMigrations(db);
 
   const campaigns = createCampaignRepository(db);
+  const characters = createCharacterRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
@@ -279,6 +309,53 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     dataDir
   });
   const campaignLocale = persistedCampaign.locale;
+  const characterService = createCharacterService({
+    dataDir,
+    repo: characters,
+    system: runtimeResources.system
+  });
+  const creationService = createCharacterCreationService({
+    system: runtimeResources.system,
+    suggest:
+      options.generateCharacterSuggestion ??
+      (async () => ({}))
+  });
+  let activeCharacterDraft:
+    | Awaited<ReturnType<typeof creationService.startDraft>>
+    | null = null;
+
+  function getFirstRuntimeCharacterId() {
+    for (const { id } of characters.listByCampaign(campaignId)) {
+      if (characters.get(id)) {
+        return id;
+      }
+    }
+
+    return null;
+  }
+
+  function getCharacterDisplayName(characterId: string) {
+    return (
+      characters.listSummaries(campaignId).find((summary) => summary.id === characterId)
+        ?.displayName ?? characterId
+    );
+  }
+
+  function persistCompletedCharacterDraft(
+    draft: Awaited<ReturnType<typeof creationService.startDraft>>
+  ) {
+    const characterId = characterService.persistCompletedDraft({
+      campaignId,
+      draft
+    });
+
+    eventLog.append(sessionId, 'character_created', {
+      characterId,
+      draftId: draft.draftId
+    });
+
+    return characterId;
+  }
 
   sessions.ensure({
     id: sessionId,
@@ -315,7 +392,11 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       recap: session?.recap ?? '',
       scene,
       sessionId,
-      sessions,
+      sessions: {
+        ...sessions,
+        listCharacterSummaries: (campaignId: string) =>
+          characters.listSummaries(campaignId)
+      },
       events: eventLog
     });
     const checkpointId = checkpointService.save(label, snapshot);
@@ -345,7 +426,20 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       eventLog.append(sessionId, 'scene_updated', next);
     },
     saveCheckpoint,
-    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId)
+    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
+    listCharacters: async () => characters.listSummaries(campaignId),
+    exportCharacter: async ({ characterId }) =>
+      characterService.exportCharacter({
+        campaignId,
+        characterId
+      }),
+    reloadCharacter: async ({ characterId }) => {
+      characterService.reloadCharacter({
+        campaignId,
+        characterId
+      });
+      return { ok: true as const };
+    }
   });
 
   const gmRuntime = options.runNarration
@@ -365,6 +459,150 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
   async function handleInput(input: string): Promise<SessionInputResult> {
     const command = parseCommand(input);
+
+    if (command?.name === 'character') {
+      const [action, ...rest] = command.args;
+
+      if (action === 'list') {
+        const charactersInCampaign = characters.listSummaries(campaignId);
+
+        return {
+          output:
+            charactersInCampaign.length === 0
+              ? 'No characters in campaign.'
+              : charactersInCampaign
+                  .map((entry) => `${entry.displayName}: ${entry.summary.join(' | ')}`)
+                  .join('\n')
+        };
+      }
+
+      if (action === 'import') {
+        const templateId = rest.join(' ').trim();
+
+        if (!templateId) {
+          return { output: 'Usage: /character import <template-id>' };
+        }
+
+        const characterId = characterService.importLibraryCharacter({
+          campaignId,
+          templateId
+        });
+        eventLog.append(sessionId, 'character_imported', { characterId, templateId });
+
+        return { output: `Character imported: ${characterId}` };
+      }
+
+      if (action === 'create') {
+        const seedPrompt = rest.join(' ').trim();
+
+        if (!seedPrompt) {
+          return { output: 'Usage: /character create <prompt>' };
+        }
+
+        activeCharacterDraft = await creationService.startDraft({ seedPrompt });
+        eventLog.append(sessionId, 'character_creation_started', {
+          currentStepId: activeCharacterDraft.currentStepId,
+          draftId: activeCharacterDraft.draftId
+        });
+
+        return {
+          output: activeCharacterDraft.nextPrompt ?? 'Character draft started.'
+        };
+      }
+
+      if (action === 'choose') {
+        const selection = rest.join(' ').trim();
+
+        if (!activeCharacterDraft || !activeCharacterDraft.currentStepId) {
+          return { output: 'No active character draft.' };
+        }
+
+        if (!selection) {
+          return { output: 'Usage: /character choose <option-id>' };
+        }
+
+        const currentStepId = activeCharacterDraft.currentStepId;
+
+        try {
+          activeCharacterDraft = await Promise.resolve(
+            creationService.applyChoice({
+              draft: activeCharacterDraft,
+              stepId: currentStepId,
+              optionId: selection
+            })
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+
+          if (!message.includes('does not support options')) {
+            throw error;
+          }
+
+          activeCharacterDraft = creationService.applyValue({
+            draft: activeCharacterDraft,
+            stepId: currentStepId,
+            value: selection
+          });
+        }
+
+        const completedDraft = activeCharacterDraft;
+        const nextPrompt = completedDraft.nextPrompt;
+
+        if (!completedDraft.currentStepId) {
+          const characterId = persistCompletedCharacterDraft(completedDraft);
+          activeCharacterDraft = null;
+
+          return {
+            output: `Character draft completed: ${characterId}`
+          };
+        }
+
+        return {
+          output: nextPrompt ?? 'Character draft completed.'
+        };
+      }
+
+      if (action === 'export') {
+        const firstRuntimeCharacterId = getFirstRuntimeCharacterId();
+
+        if (!firstRuntimeCharacterId) {
+          return { output: 'No characters to export.' };
+        }
+
+        const result = characterService.exportCharacter({
+          campaignId,
+          characterId: firstRuntimeCharacterId
+        });
+        eventLog.append(sessionId, 'character_exported', {
+          characterId: firstRuntimeCharacterId,
+          filePath: result.filePath
+        });
+
+        return { output: `Character exported: ${result.filePath}` };
+      }
+
+      if (action === 'reload') {
+        const firstRuntimeCharacterId = getFirstRuntimeCharacterId();
+
+        if (!firstRuntimeCharacterId) {
+          return { output: 'No characters to reload.' };
+        }
+
+        characterService.reloadCharacter({
+          campaignId,
+          characterId: firstRuntimeCharacterId
+        });
+        eventLog.append(sessionId, 'character_reloaded', {
+          characterId: firstRuntimeCharacterId
+        });
+
+        return {
+          output: `Character reloaded: ${getCharacterDisplayName(firstRuntimeCharacterId)}`
+        };
+      }
+
+      return { output: 'Usage: /character <list|import|create|choose|export|reload>' };
+    }
 
     if (command?.name === 'rules') {
       const query = command.args.join(' ').trim();
@@ -446,7 +684,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       contextPacket: buildContextPacket({
         rules: buildRulesContext(rules, input, rulesPackId),
         scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-        party: sessions.listCharacterSummaries(campaignId),
+        party: characters.listSummaries(campaignId),
         recap: session.recap,
         dialogue: listRecentDialogue(eventLog, sessionId, 8),
         locale: campaignLocale,

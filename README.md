@@ -12,6 +12,12 @@ Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex 
 In the live REPL:
 
 - `/campaign <theme>` drafts a local campaign and promotes it to canon
+- `/character list` shows campaign character summaries
+- `/character import <template-id>` copies a library template into the campaign
+- `/character create <prompt>` starts a prompt-assisted character draft
+- `/character choose <option-id>` applies the next draft choice
+- `/character export` writes the first campaign character to YAML
+- `/character reload` reloads the exported YAML back into runtime state
 - `/rules <query>` searches the local rules pack
 - `/checkpoint <label>` saves a checkpoint snapshot to the local SQLite store
 - `/audit` shows hidden-mechanics audit entries recorded for the current session

@@ -1,25 +1,25 @@
 import type { CharacterSummary, SceneState } from '../core/types.js';
 import type { GmPolicySummary } from '../gm/types.js';
 
-export type ContextPacket = {
+export type ContextPacket<TParty extends Record<string, unknown> = CharacterSummary> = {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
-  party: CharacterSummary[];
+  party: TParty[];
   recap: string;
   recentDialogue: string[];
   locale: string;
   policy: GmPolicySummary;
 };
 
-export function buildContextPacket(input: {
+export function buildContextPacket<TParty extends Record<string, unknown>>(input: {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
-  party: CharacterSummary[];
+  party: TParty[];
   recap: string;
   dialogue: string[];
   locale: string;
   policySummary: GmPolicySummary;
-}): ContextPacket {
+}): ContextPacket<TParty> {
   return {
     rules: input.rules.slice(0, 5),
     scene: input.scene,

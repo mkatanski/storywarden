@@ -1,9 +1,30 @@
 import { randomUUID } from 'node:crypto';
-import type { CharacterSummary, SceneState } from '../../core/types.js';
+import type { SceneState } from '../../core/types.js';
 import type { GameDb } from '../database.js';
 
+type SessionRecord = {
+  id: string;
+  campaignId: string;
+  title: string;
+  recap: string;
+};
+
+export type SessionRepository = {
+  ensure(input: {
+    id: string;
+    campaignId: string;
+    title: string;
+    recap?: string;
+  }): string;
+  create(input: { campaignId: string; title: string }): string;
+  get(id: string): SessionRecord | null;
+  updateRecap(id: string, recap: string): void;
+  getSceneState(id: string): SceneState | null;
+  setSceneState(id: string, sceneState: SceneState): void;
+};
+
 export function createSessionRepository(db: GameDb) {
-  return {
+  const repository: SessionRepository = {
     ensure(input: {
       id: string;
       campaignId: string;
@@ -60,27 +81,8 @@ export function createSessionRepository(db: GameDb) {
         ON CONFLICT(session_id) DO UPDATE SET
           scene_state_json = excluded.scene_state_json
       `).run(id, JSON.stringify(sceneState));
-    },
-    upsertCharacter(input: CharacterSummary & { campaignId: string }) {
-      db.prepare(`
-        INSERT INTO characters (id, campaign_id, name, level, hp_current, hp_max)
-        VALUES (@id, @campaignId, @name, @level, @hpCurrent, @hpMax)
-        ON CONFLICT(id) DO UPDATE SET
-          campaign_id = excluded.campaign_id,
-          name = excluded.name,
-          level = excluded.level,
-          hp_current = excluded.hp_current,
-          hp_max = excluded.hp_max
-      `).run(input);
-    },
-    listCharacterSummaries(campaignId: string): CharacterSummary[] {
-      return db
-        .prepare(
-          `SELECT id, name, level, hp_current AS hpCurrent, hp_max AS hpMax
-           FROM characters WHERE campaign_id = ?
-           ORDER BY name, id`
-        )
-        .all(campaignId) as CharacterSummary[];
     }
   };
+
+  return repository;
 }

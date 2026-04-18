@@ -1,4 +1,5 @@
 import { rollDice } from './dice.js';
+import type { CharacterSummary } from '../core/types.js';
 
 type ToolDeps = {
   lookupRule: (query: string) => Promise<unknown>;
@@ -6,6 +7,9 @@ type ToolDeps = {
   saveScene: (input: unknown) => Promise<unknown>;
   saveCheckpoint: (label: string) => Promise<string>;
   loadCheckpoint: (checkpointId: string) => Promise<unknown>;
+  listCharacters: () => Promise<CharacterSummary[]>;
+  exportCharacter: (input: { characterId: string }) => Promise<{ filePath: string }>;
+  reloadCharacter: (input: { characterId: string }) => Promise<{ ok: true }>;
 };
 
 export function createToolRegistry(deps: ToolDeps) {
@@ -27,6 +31,12 @@ export function createToolRegistry(deps: ToolDeps) {
           return { checkpointId: await deps.saveCheckpoint(String(input.label ?? 'manual')) };
         case 'load_checkpoint':
           return deps.loadCheckpoint(String(input.checkpointId ?? input.id));
+        case 'list_characters':
+          return deps.listCharacters();
+        case 'export_character_yaml':
+          return deps.exportCharacter({ characterId: String(input.characterId) });
+        case 'reload_character_yaml':
+          return deps.reloadCharacter({ characterId: String(input.characterId) });
         default:
           throw new Error(`Unknown tool: ${name}`);
       }

@@ -34,8 +34,8 @@ export type SceneState = {
 
 export type CharacterSummary = {
   id: string;
-  name: string;
-  level: number;
-  hpCurrent: number;
-  hpMax: number;
+  kind: string;
+  displayName: string;
+  summary: string[];
+  sourceLibraryId?: string;
 };

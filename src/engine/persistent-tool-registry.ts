@@ -1,6 +1,9 @@
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createDatabase, runMigrations } from '../db/database.js';
+import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from './checkpoints.js';
 import { createToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
@@ -15,6 +18,7 @@ import {
 } from '../session/support.js';
 
 type PersistentToolRegistryOptions = {
+  campaignId: string;
   dataFile: string;
   systemsRoot: string;
   systemId: string;
@@ -32,6 +36,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
   runMigrations(db);
 
+  const characters = createCharacterRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
@@ -41,6 +46,11 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
     )
   );
+  const characterService = createCharacterService({
+    dataDir: path.dirname(options.dataFile),
+    repo: characters,
+    system
+  });
   const rulesPack = createRulesPackFromModule(system);
   const rulesPackId = rulesPack.id;
 
@@ -77,7 +87,11 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         recap: session.recap,
         scene,
         sessionId: options.sessionId,
-        sessions,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: (campaignId: string) =>
+            characters.listSummaries(campaignId)
+        },
         events: eventLog
       });
       const checkpointId = checkpointService.save(label, snapshot);
@@ -89,6 +103,19 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
       return checkpointId;
     },
-    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId)
+    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
+    listCharacters: async () => characters.listSummaries(options.campaignId),
+    exportCharacter: async ({ characterId }) =>
+      characterService.exportCharacter({
+        campaignId: options.campaignId,
+        characterId
+      }),
+    reloadCharacter: async ({ characterId }) => {
+      characterService.reloadCharacter({
+        campaignId: options.campaignId,
+        characterId
+      });
+      return { ok: true as const };
+    }
   });
 }
