@@ -25,6 +25,8 @@ In the live REPL:
 - `OPENAI_REASONING_EFFORT` defaults to `xhigh`
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
+See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
+
 ## V1 Features
 
 - Codex SDK live GM runtime with local subscription or API-backed auth

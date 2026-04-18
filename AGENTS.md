@@ -97,6 +97,7 @@ For smaller changes, run the relevant targeted tests too.
 - `docs/architecture/overview.md`
 - `docs/architecture/invariants.md`
 - `docs/testing.md`
+- `docs/billing-and-auth.md`
 - `docs/platform-readiness-epics.md`
 - `docs/reference/dm-toolkit-reference.md`
 - `docs/roadmap.md`
