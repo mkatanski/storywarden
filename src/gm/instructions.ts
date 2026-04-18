@@ -1,0 +1,34 @@
+import type { GmRunContext } from './types.js';
+
+export function buildGmContract() {
+  return `
+You are the sole GM for a local tabletop session.
+You are not acting as a coding assistant in this runtime.
+Narrate vividly, play NPCs consistently, and keep a strong dramatic voice.
+Use tools for every durable state change, rules lookup, or checkpoint.
+Do not invent persisted facts without a tool call.
+Do not inspect files, run shell commands, or modify the workspace.
+When rules are ambiguous, either ask for clarification or make a clearly provisional ruling.
+Keep kid-safe tone when the current play mode requires it.
+`.trim();
+}
+
+export function buildGmInstructions(context: GmRunContext) {
+  const promptSections = [
+    context.promptBundle.gm_contract,
+    context.promptBundle.gm_narration,
+    context.promptBundle.rules_rulings
+  ].filter((value): value is string => typeof value === 'string' && value.length > 0);
+  const policySection = `Policy summary:\n${JSON.stringify(context.policySummary, null, 2)}`;
+  const playModeSection = `Session play mode: ${context.playMode}`;
+
+  return `
+${buildGmContract()}
+
+${playModeSection}
+
+${promptSections.join('\n\n')}
+${promptSections.length > 0 ? '\n\n' : ''}${policySection}\n\nCurrent session packet:
+${JSON.stringify(context.contextPacket, null, 2)}
+`.trim();
+}

@@ -1,0 +1,84 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { PlayMode } from '../core/types.js';
+
+type Draft = {
+  slug: string;
+  title: string;
+  synopsis: string;
+};
+
+function assertValidSlug(slug: string): string {
+  if (!/^[a-zA-Z0-9-]+$/.test(slug)) {
+    throw new Error('Generated campaign slug must be a single safe path segment');
+  }
+
+  return slug;
+}
+
+export function createStudioService(deps: {
+  generateDraft: (input: { theme: string; playMode: PlayMode }) => Promise<Draft>;
+  promoteDraft?: (input: { draft: Draft; markdown: string }) => Promise<string> | string;
+}) {
+  return {
+    async generateCampaign(input: {
+      rootDir: string;
+      theme: string;
+      playMode: PlayMode;
+    }) {
+      const draft = await deps.generateDraft(input);
+      const rootDir = path.resolve(input.rootDir);
+      const slug = assertValidSlug(draft.slug);
+      const dir = path.resolve(rootDir, slug);
+      const file = path.join(dir, 'campaign.md');
+      const relativeDir = path.relative(rootDir, dir);
+
+      if (
+        relativeDir === '' ||
+        relativeDir.startsWith('..') ||
+        path.isAbsolute(relativeDir)
+      ) {
+        throw new Error('Generated campaign path must stay under rootDir');
+      }
+
+      await fs.mkdir(dir, { recursive: true });
+      const markdown = `# ${draft.title}\n\n${draft.synopsis}\n`;
+
+      try {
+        await fs.writeFile(file, markdown, {
+          encoding: 'utf8',
+          flag: 'wx'
+        });
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+          throw new Error(`Campaign draft already exists for slug: ${slug}`);
+        }
+
+        throw error;
+      }
+
+      let canonEntryId: string | undefined;
+
+      try {
+        canonEntryId = deps.promoteDraft
+          ? await deps.promoteDraft({
+              draft,
+              markdown
+            })
+          : undefined;
+      } catch (error) {
+        await fs.rm(file, { force: true });
+        await fs.rmdir(dir).catch(() => undefined);
+        throw error;
+      }
+
+      return {
+        files: [file],
+        slug,
+        title: draft.title,
+        canonEntryId,
+        canonPromoted: canonEntryId !== undefined
+      };
+    }
+  };
+}

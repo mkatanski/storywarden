@@ -1,0 +1,94 @@
+import { pathToFileURL } from 'node:url';
+import { createDatabase, runMigrations } from '../db/database.js';
+import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createCheckpointService } from './checkpoints.js';
+import { createToolRegistry } from './tool-registry.js';
+import { createEventLog } from '../memory/event-log.js';
+import { loadSystemModule } from '../modules/module-loader.js';
+import { resolveContainedPath } from '../modules/module-root.js';
+import { createRulesPackFromModule } from '../rules/rules-pack.js';
+import { createRulesService } from '../rules/rules-service.js';
+import {
+  buildCheckpointSnapshot,
+  coerceSceneState,
+  DEFAULT_SCENE_STATE
+} from '../session/support.js';
+
+type PersistentToolRegistryOptions = {
+  dataFile: string;
+  systemsRoot: string;
+  systemId: string;
+  systemVersion: string;
+  sessionId: string;
+};
+
+function toDirectoryUrl(dir: string) {
+  const url = pathToFileURL(dir);
+  return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
+}
+
+export function createPersistentToolRegistry(options: PersistentToolRegistryOptions) {
+  const db = createDatabase(options.dataFile);
+
+  runMigrations(db);
+
+  const sessions = createSessionRepository(db);
+  const checkpointService = createCheckpointService(db);
+  const eventLog = createEventLog(db);
+  const rules = createRulesService(db);
+  const system = loadSystemModule(
+    toDirectoryUrl(
+      resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
+    )
+  );
+  const rulesPack = createRulesPackFromModule(system);
+  const rulesPackId = rulesPack.id;
+
+  rules.indexPack(rulesPack);
+
+  return createToolRegistry({
+    lookupRule: async (query) => {
+      const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
+
+      eventLog.append(options.sessionId, 'rules_lookup', { query });
+
+      return hits;
+    },
+    loadScene: async () => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE,
+    saveScene: async (input) => {
+      const current = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+      const next = coerceSceneState(input as Record<string, unknown>, current);
+
+      sessions.setSceneState(options.sessionId, next);
+      eventLog.append(options.sessionId, 'scene_updated', next);
+
+      return { ok: true, scene: next };
+    },
+    saveCheckpoint: async (label) => {
+      const session = sessions.get(options.sessionId);
+
+      if (!session) {
+        throw new Error(`Missing session: ${options.sessionId}`);
+      }
+
+      const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId: session.campaignId,
+        recap: session.recap,
+        scene,
+        sessionId: options.sessionId,
+        sessions,
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
+
+      eventLog.append(options.sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+
+      return checkpointId;
+    },
+    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId)
+  });
+}

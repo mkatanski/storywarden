@@ -1,1 +1,7 @@
 .worktrees/
+node_modules
+dist
+.env
+!.env.example
+.codex-dm-data
+coverage

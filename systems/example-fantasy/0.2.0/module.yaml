@@ -1,0 +1,19 @@
+id: example-fantasy
+version: 0.2.0
+displayName: Example Fantasy
+engineVersion: 1
+defaultLocale: en
+supportedLocales:
+  - en
+  - pl
+schema:
+  character: schema/character.yaml
+  resources: schema/resources.yaml
+  effects: schema/effects.yaml
+rules:
+  - rules/ability_checks.yaml
+  - rules/initiative.yaml
+prompts:
+  root: prompts
+extensions:
+  mode: declarative

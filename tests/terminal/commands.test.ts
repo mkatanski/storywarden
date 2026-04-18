@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { parseCommand } from '../../src/terminal/commands.js';
+
+describe('parseCommand', () => {
+  it('parses /rules and /checkpoint commands', () => {
+    expect(parseCommand('/rules stealth')).toEqual({
+      name: 'rules',
+      args: ['stealth']
+    });
+
+    expect(parseCommand('/checkpoint before-combat')).toEqual({
+      name: 'checkpoint',
+      args: ['before-combat']
+    });
+
+    expect(parseCommand('/audit')).toEqual({
+      name: 'audit',
+      args: []
+    });
+  });
+
+  it('returns null for plain dialogue', () => {
+    expect(parseCommand('I move closer to the altar.')).toBeNull();
+  });
+
+  it('returns null for a bare slash command prefix', () => {
+    expect(parseCommand('/')).toBeNull();
+    expect(parseCommand('/   ')).toBeNull();
+  });
+});

@@ -1,0 +1,139 @@
+import fs from 'node:fs/promises';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createStudioService } from '../../src/content/studio-service.js';
+
+const rootDir = '.tmp-campaigns';
+
+afterEach(async () => {
+  await fs.rm(rootDir, { recursive: true, force: true });
+});
+
+describe('studio service', () => {
+  it('writes a generated campaign draft to local files before canon promotion', async () => {
+    const service = createStudioService({
+      generateDraft: async () => ({
+        slug: 'bell-of-tides',
+        title: 'The Bell of Tides',
+        synopsis: 'A ruined abbey calls from below the marsh.'
+      })
+    });
+
+    const result = await service.generateCampaign({
+      rootDir,
+      theme: 'mysterious ruins',
+      playMode: 'solo'
+    });
+
+    expect(result.files[0]).toContain('bell-of-tides');
+    await expect(fs.readFile(result.files[0], 'utf8')).resolves.toBe(
+      '# The Bell of Tides\n\nA ruined abbey calls from below the marsh.\n'
+    );
+    expect(result.canonPromoted).toBe(false);
+  });
+
+  it('rejects generated campaign slugs that attempt path traversal', async () => {
+    const service = createStudioService({
+      generateDraft: async () => ({
+        slug: '../../outside',
+        title: 'Unsafe Draft',
+        synopsis: 'This should stay under the campaign root.'
+      })
+    });
+
+    await expect(
+      service.generateCampaign({
+        rootDir,
+        theme: 'unsafe paths',
+        playMode: 'solo'
+      })
+    ).rejects.toThrow(
+      'Generated campaign slug must be a single safe path segment'
+    );
+  });
+
+  it('removes generated files if canon promotion fails', async () => {
+    const service = createStudioService({
+      generateDraft: async () => ({
+        slug: 'broken-promotion',
+        title: 'Broken Promotion',
+        synopsis: 'This should roll back local files.'
+      }),
+      promoteDraft: async () => {
+        throw new Error('canon unavailable');
+      }
+    });
+
+    await expect(
+      service.generateCampaign({
+        rootDir,
+        theme: 'rollback',
+        playMode: 'solo'
+      })
+    ).rejects.toThrow('canon unavailable');
+
+    await expect(
+      fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')
+    ).rejects.toThrow();
+  });
+
+  it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {
+    const service = createStudioService({
+      generateDraft: async () => ({
+        slug: 'shared-slug',
+        title: 'First Draft',
+        synopsis: 'Keep the original file.'
+      })
+    });
+
+    await service.generateCampaign({
+      rootDir,
+      theme: 'first',
+      playMode: 'solo'
+    });
+
+    await expect(
+      service.generateCampaign({
+        rootDir,
+        theme: 'second',
+        playMode: 'solo'
+      })
+    ).rejects.toThrow('Campaign draft already exists for slug: shared-slug');
+
+    await expect(
+      fs.readFile(`${rootDir}/shared-slug/campaign.md`, 'utf8')
+    ).resolves.toBe('# First Draft\n\nKeep the original file.\n');
+  });
+
+  it('allows only one concurrent draft creation for the same slug', async () => {
+    const service = createStudioService({
+      generateDraft: async () => ({
+        slug: 'shared-slug',
+        title: 'Concurrent Draft',
+        synopsis: 'Only one writer should win.'
+      })
+    });
+
+    const results = await Promise.allSettled([
+      service.generateCampaign({
+        rootDir,
+        theme: 'first',
+        playMode: 'solo'
+      }),
+      service.generateCampaign({
+        rootDir,
+        theme: 'second',
+        playMode: 'solo'
+      })
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(
+      results.find((result) => result.status === 'rejected')
+    ).toMatchObject({
+      reason: expect.objectContaining({
+        message: 'Campaign draft already exists for slug: shared-slug'
+      })
+    });
+  });
+});

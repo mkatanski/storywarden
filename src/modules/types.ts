@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+export const moduleManifestSchema = z
+  .object({
+    id: z.string().min(1),
+    version: z.string().min(1),
+    displayName: z.string().min(1),
+    engineVersion: z.number().int().min(1),
+    defaultLocale: z.string().min(2),
+    supportedLocales: z.array(z.string().min(2)).min(1),
+    schema: z.object({
+      character: z.string().min(1),
+      resources: z.string().min(1),
+      effects: z.string().min(1)
+    }).strict(),
+    rules: z.array(z.string().min(1)).default([]),
+    prompts: z.object({
+      root: z.string().min(1)
+    }).strict(),
+    extensions: z.object({
+      mode: z.enum(['declarative'])
+    }).strict()
+  })
+  .strict()
+  .superRefine((manifest, ctx) => {
+    if (!manifest.supportedLocales.includes(manifest.defaultLocale)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['defaultLocale'],
+        message: 'defaultLocale must be included in supportedLocales'
+      });
+    }
+  });
+
+export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
+
+export const moduleRuleSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  text: z.string().min(1)
+}).strict();
+
+export type ModuleRule = z.infer<typeof moduleRuleSchema>;
+
+export const rawModuleManifestSchema = z
+  .object({
+    id: z.string().min(1),
+    version: z.string().min(1),
+    displayName: z.string().min(1),
+    engineVersion: z.number().int().min(1),
+    defaultLocale: z.string().min(2),
+    supportedLocales: z.array(z.string().min(2)).min(1),
+    schema: z.object({
+      character: z.string().min(1),
+      resources: z.string().min(1),
+      effects: z.string().min(1)
+    }).strict(),
+    rules: z.array(z.string().min(1)).default([]),
+    prompts: z.object({
+      root: z.string().min(1)
+    }).strict(),
+    extensions: z.object({
+      mode: z.string().min(1)
+    }).strict()
+  })
+  .strict();

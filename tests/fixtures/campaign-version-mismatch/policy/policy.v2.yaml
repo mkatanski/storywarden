@@ -1,0 +1,9 @@
+version: 1
+engine:
+  showDcs: false
+  allowHiddenRolls: true
+  locale: pl
+prompt:
+  failForward: soft
+  dmStyle: grim_focus
+  informationGenerosity: medium

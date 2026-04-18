@@ -1,0 +1,17 @@
+{
+  "id": "example-fantasy",
+  "system": "d20-local-pack",
+  "version": "0.1.0",
+  "sections": [
+    {
+      "id": "checks",
+      "title": "Ability Checks",
+      "text": "When the GM asks for a check, roll a d20 and add the relevant modifier."
+    },
+    {
+      "id": "initiative",
+      "title": "Initiative",
+      "text": "At the start of combat, each participant rolls initiative and acts in descending order."
+    }
+  ]
+}

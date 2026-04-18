@@ -1,0 +1,581 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { collectOwnerAuditEntries, serializeOwnerAudit } from '../audit/turn-audit.js';
+import { loadConfig } from '../config/env.js';
+import { createLocalStudio } from './studio.js';
+import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
+import { createDatabase, runMigrations } from '../db/database.js';
+import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createCheckpointService } from '../engine/checkpoints.js';
+import { createToolRegistry } from '../engine/tool-registry.js';
+import { assertSafePathSegment } from '../filesystem/path-segment.js';
+import { createCodexGmRuntime } from '../gm/codex-gm.js';
+import type { GmPolicySummary, GmRunContext, GmRuntime } from '../gm/types.js';
+import { buildContextPacket } from '../memory/context-packet.js';
+import { createEventLog } from '../memory/event-log.js';
+import { loadSystemModule } from '../modules/module-loader.js';
+import { resolveContainedPath } from '../modules/module-root.js';
+import { loadCampaignPolicy } from '../policy/policy-loader.js';
+import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
+import { createRulesPackFromModule } from '../rules/rules-pack.js';
+import { createRulesService } from '../rules/rules-service.js';
+import {
+  appendRecap,
+  buildCheckpointSnapshot,
+  coerceSceneState,
+  DEFAULT_SCENE_STATE,
+  listCheckpointLabels,
+  listRecentDialogue
+} from '../session/support.js';
+import { parseCommand } from '../terminal/commands.js';
+
+type SessionInputResult = {
+  output: string;
+  checkpoint?: { id: string; label: string };
+};
+
+type EnvInput = Record<string, string | undefined>;
+
+type TurnHelpers = {
+  registry: ReturnType<typeof createToolRegistry>;
+};
+
+type LiveSessionOptions = {
+  campaignId?: string;
+  campaignName?: string;
+  dataDir?: string;
+  generateDraft?: (input: { theme: string; playMode: PlayMode }) => Promise<{
+    slug: string;
+    title: string;
+    synopsis: string;
+  }>;
+  playMode?: PlayMode;
+  createGmRuntime?: (
+    config: AppConfig,
+    options: {
+      campaignId: string;
+      dataDir: string;
+      sessionId: string;
+      systemModuleId: string;
+      systemModuleVersion: string;
+    }
+  ) => GmRuntime;
+  runNarration?: (
+    input: string,
+    context: GmRunContext,
+    helpers: TurnHelpers
+  ) => Promise<string>;
+  sessionId?: string;
+  sessionTitle?: string;
+};
+
+type PersistedCampaignConfig = {
+  systemModuleId: string;
+  systemModuleVersion: string;
+  locale: string;
+  activePolicyVersion: number;
+};
+
+const DEFAULT_CAMPAIGN_ID = 'default-campaign';
+const DEFAULT_CAMPAIGN_NAME = 'Local Campaign';
+const DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID = 'example-fantasy';
+const DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION = '0.2.0';
+const DEFAULT_CAMPAIGN_LOCALE = 'en';
+const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
+const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
+const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
+const DEFAULT_SESSION_ID = 'default-session';
+const DEFAULT_SESSION_TITLE = 'Current Session';
+
+function defaultSessionIdForCampaign(campaignId: string) {
+  return `${campaignId}-session`;
+}
+
+function buildRulesContext(
+  rules: ReturnType<typeof createRulesService>,
+  input: string,
+  packId: string
+) {
+  const directHits = rules.search(input, { packId }).slice(0, 5);
+
+  if (directHits.length > 0) {
+    return directHits;
+  }
+
+  const hits = new Map<string, { title: string; text: string }>();
+  const keywords = input
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((part) => part.length >= 4);
+
+  for (const keyword of keywords) {
+    for (const hit of rules.search(keyword, { packId }).slice(0, 2)) {
+      hits.set(`${hit.title}:${hit.text}`, {
+        title: hit.title,
+        text: hit.text
+      });
+    }
+
+    if (hits.size >= 5) {
+      break;
+    }
+  }
+
+  return Array.from(hits.values()).slice(0, 5);
+}
+
+function buildAuditOutput(eventLog: ReturnType<typeof createEventLog>, sessionId: string) {
+  const entries = collectOwnerAuditEntries(eventLog.listOwnerAudit(sessionId));
+  return serializeOwnerAudit(entries);
+}
+
+function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
+  const dataDir = path.resolve(options?.dataDir ?? config.dataDir);
+  return {
+    dataDir,
+    dataFile: path.join(dataDir, 'codex-dm.sqlite')
+  };
+}
+
+function toDirectoryUrl(dir: string) {
+  const url = pathToFileURL(dir);
+  return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
+}
+
+function buildCampaignDir(dataDir: string, campaignId: string) {
+  return path.join(
+    dataDir,
+    'campaigns',
+    assertSafePathSegment(campaignId, 'campaignId')
+  );
+}
+
+function buildDefaultPolicyFileContents(version: number, locale: string) {
+  return `version: ${version}
+engine:
+  showDcs: false
+  allowHiddenRolls: true
+  locale: ${locale}
+prompt:
+  failForward: off
+  dmStyle: direct
+  informationGenerosity: medium
+`;
+}
+
+function ensureCampaignPolicyFile(input: {
+  campaignDir: string;
+  locale: string;
+  version: number;
+}) {
+  const policyDir = path.join(input.campaignDir, 'policy');
+  const policyFile = path.join(policyDir, `policy.v${input.version}.yaml`);
+
+  if (fs.existsSync(policyFile)) {
+    return policyFile;
+  }
+
+  fs.mkdirSync(policyDir, { recursive: true });
+  fs.writeFileSync(
+    policyFile,
+    buildDefaultPolicyFileContents(input.version, input.locale),
+    'utf8'
+  );
+
+  return policyFile;
+}
+
+function loadCampaignRuntimeResources(input: {
+  campaign: PersistedCampaignConfig;
+  campaignId: string;
+  dataDir: string;
+}) {
+  const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
+  const systemRoot = resolveContainedPath(
+    SYSTEMS_ROOT,
+    input.campaign.systemModuleId,
+    input.campaign.systemModuleVersion
+  );
+  const system = loadSystemModule(pathToFileURL(systemRoot));
+
+  const policy = loadCampaignPolicy({
+    campaignDir: toDirectoryUrl(campaignDir),
+    version: input.campaign.activePolicyVersion
+  });
+  const policySummary: GmPolicySummary = {
+    showDcs: policy.engine.showDcs,
+    failForward: policy.prompt.failForward,
+    dmStyle: policy.prompt.dmStyle
+  };
+
+  return {
+    policySummary,
+    promptBundle: resolvePromptBundle({
+      campaignDir: toDirectoryUrl(campaignDir),
+      locale: input.campaign.locale,
+      modulePromptsRoot: toDirectoryUrl(system.promptsRoot),
+      defaultLocale: system.defaultLocale,
+      fragments: DEFAULT_PROMPT_FRAGMENTS
+    }),
+    system
+  };
+}
+
+export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}) {
+  const config: AppConfig = loadConfig(env);
+  const { dataDir, dataFile } = createLiveDatabase(config, options);
+  const db = createDatabase(dataFile);
+
+  runMigrations(db);
+
+  const campaigns = createCampaignRepository(db);
+  const sessions = createSessionRepository(db);
+  const checkpointService = createCheckpointService(db);
+  const eventLog = createEventLog(db);
+  const rules = createRulesService(db);
+  const campaignId = assertSafePathSegment(
+    options.campaignId ?? DEFAULT_CAMPAIGN_ID,
+    'campaignId'
+  );
+  const playMode = options.playMode ?? 'solo';
+  const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
+  const existingCampaign = campaigns.get(campaignId);
+  const studio = createLocalStudio(env, {
+    campaignId,
+    campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+    dataDir,
+    generateDraft: options.generateDraft,
+    playMode
+  });
+
+  campaigns.ensure({
+    id: campaignId,
+    name: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+    playMode,
+    systemModuleId: DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+    systemModuleVersion: DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
+    locale: DEFAULT_CAMPAIGN_LOCALE,
+    activePolicyVersion: DEFAULT_CAMPAIGN_POLICY_VERSION
+  });
+
+  const persistedCampaign = campaigns.get(campaignId);
+
+  if (!persistedCampaign) {
+    throw new Error(`Missing campaign after initialization: ${campaignId}`);
+  }
+  if (!existingCampaign) {
+    ensureCampaignPolicyFile({
+      campaignDir: buildCampaignDir(dataDir, campaignId),
+      locale: persistedCampaign.locale,
+      version: persistedCampaign.activePolicyVersion
+    });
+  }
+  const runtimeResources = loadCampaignRuntimeResources({
+    campaign: persistedCampaign,
+    campaignId,
+    dataDir
+  });
+  const campaignLocale = persistedCampaign.locale;
+
+  sessions.ensure({
+    id: sessionId,
+    campaignId,
+    title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
+  });
+
+  const persistedSession = sessions.get(sessionId);
+
+  if (!persistedSession) {
+    throw new Error(`Missing session after initialization: ${sessionId}`);
+  }
+
+  if (persistedSession.campaignId !== campaignId) {
+    throw new Error(
+      `Session ${sessionId} already belongs to campaign ${persistedSession.campaignId}`
+    );
+  }
+
+  if (!sessions.getSceneState(sessionId)) {
+    sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
+  }
+
+  const rulesPack = createRulesPackFromModule(runtimeResources.system);
+  const rulesPackId = rulesPack.id;
+
+  rules.indexPack(rulesPack);
+
+  const saveCheckpoint = async (label: string) => {
+    const session = sessions.get(sessionId);
+    const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+    const snapshot = buildCheckpointSnapshot({
+      campaignId,
+      recap: session?.recap ?? '',
+      scene,
+      sessionId,
+      sessions,
+      events: eventLog
+    });
+    const checkpointId = checkpointService.save(label, snapshot);
+
+    eventLog.append(sessionId, 'checkpoint_saved', {
+      checkpointId,
+      label
+    });
+
+    return checkpointId;
+  };
+
+  const registry = createToolRegistry({
+    lookupRule: async (query) => {
+      const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
+
+      eventLog.append(sessionId, 'rules_lookup', { query });
+
+      return hits;
+    },
+    loadScene: async () => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+    saveScene: async (input) => {
+      const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const next = coerceSceneState(input as Record<string, unknown>, current);
+
+      sessions.setSceneState(sessionId, next);
+      eventLog.append(sessionId, 'scene_updated', next);
+    },
+    saveCheckpoint,
+    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId)
+  });
+
+  const gmRuntime = options.runNarration
+    ? null
+    : (options.createGmRuntime ?? createCodexGmRuntime)(config, {
+        campaignId,
+        dataDir,
+        sessionId,
+        systemModuleId: persistedCampaign.systemModuleId,
+        systemModuleVersion: persistedCampaign.systemModuleVersion
+      });
+  const runNarration =
+    options.runNarration ??
+    (async (input: string, context: GmRunContext) => {
+      return gmRuntime!.runTurn(input, context);
+    });
+
+  async function handleInput(input: string): Promise<SessionInputResult> {
+    const command = parseCommand(input);
+
+    if (command?.name === 'rules') {
+      const query = command.args.join(' ').trim();
+
+      if (!query) {
+        return { output: 'Usage: /rules <query>' };
+      }
+
+      const hit = rules.search(query, { packId: rulesPackId })[0];
+      eventLog.append(sessionId, 'rules_lookup', { query });
+
+      return {
+        output: hit ? `Rule: ${hit.title} (${query})` : 'Rule: not found'
+      };
+    }
+
+    if (command?.name === 'checkpoint') {
+      const label = command.args.join(' ').trim();
+
+      if (!label) {
+        return { output: 'Usage: /checkpoint <label>' };
+      }
+
+      const checkpointId = await saveCheckpoint(label);
+
+      return {
+        output: `Checkpoint saved: ${label}`,
+        checkpoint: { id: checkpointId, label }
+      };
+    }
+
+    if (command?.name === 'campaign') {
+      const theme = command.args.join(' ').trim();
+
+      if (!theme) {
+        return { output: 'Usage: /campaign <theme>' };
+      }
+
+      const result = await studio.generateCampaign({
+        rootDir: path.join(dataDir, 'campaigns', campaignId),
+        theme,
+        playMode
+      });
+
+      eventLog.append(sessionId, 'campaign_drafted', {
+        canonEntryId: result.canonEntryId,
+        canonPromoted: result.canonPromoted,
+        files: result.files,
+        slug: result.slug,
+        theme,
+        title: result.title
+      });
+
+      return {
+        output: `Campaign drafted: ${result.title}`
+      };
+    }
+
+    if (command?.name === 'audit') {
+      return {
+        output: buildAuditOutput(eventLog, sessionId)
+      };
+    }
+
+    eventLog.append(sessionId, 'player_input', { text: input });
+
+    const session = sessions.get(sessionId);
+
+    if (!session) {
+      throw new Error(`Missing session: ${sessionId}`);
+    }
+
+    const context: GmRunContext = {
+      sessionId,
+      playMode,
+      checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
+      // Temporary Task 4 bridge: keep the stricter GM contract satisfied until
+      // the policy/module bootstrap wiring is added in Task 5.
+      contextPacket: buildContextPacket({
+        rules: buildRulesContext(rules, input, rulesPackId),
+        scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+        party: sessions.listCharacterSummaries(campaignId),
+        recap: session.recap,
+        dialogue: listRecentDialogue(eventLog, sessionId, 8),
+        locale: campaignLocale,
+        policySummary: runtimeResources.policySummary
+      }),
+      locale: campaignLocale,
+      policySummary: runtimeResources.policySummary,
+      promptBundle: runtimeResources.promptBundle
+    };
+    const output = await runNarration(input, context, { registry });
+
+    eventLog.append(sessionId, 'gm_response', { text: output });
+    sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
+
+    return { output };
+  }
+
+  return {
+    dataFile,
+    handleInput,
+    listEvents(limit = 50) {
+      return eventLog.listRecent(sessionId, limit).reverse();
+    },
+    model: config.model,
+    sessionId
+  };
+}
+
+export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-key' }) {
+  const config: AppConfig = loadConfig(env);
+  const db = createDatabase(':memory:');
+
+  runMigrations(db);
+
+  const checkpointService = createCheckpointService(db);
+  const rules = createRulesService(db);
+  const eventLog = createEventLog(db);
+  const sessionId = 'test-session';
+  const checkpoints: Array<{ id: string; label: string }> = [];
+  const system = loadSystemModule(
+    pathToFileURL(
+      resolveContainedPath(
+        SYSTEMS_ROOT,
+        DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+        DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
+      )
+    )
+  );
+
+  const rulesPack = createRulesPackFromModule(system);
+  const rulesPackId = rulesPack.id;
+
+  rules.indexPack(rulesPack);
+
+  function handleInput(input: string, transcript: string[]): SessionInputResult {
+    const command = parseCommand(input);
+
+    if (command?.name === 'rules') {
+      const query = command.args.join(' ').trim();
+
+      if (!query) {
+        return { output: 'Usage: /rules <query>' };
+      }
+
+      const hit = rules.search(query, { packId: rulesPackId })[0];
+      eventLog.append(sessionId, 'rules_lookup', { query });
+
+      return {
+        output: hit ? `Rule: ${hit.title} (${query})` : 'Rule: not found'
+      };
+    }
+
+    if (command?.name === 'checkpoint') {
+      const label = command.args.join(' ').trim();
+
+      if (!label) {
+        return { output: 'Usage: /checkpoint <label>' };
+      }
+
+      const checkpointId = checkpointService.save(label, {
+        label,
+        transcript
+      });
+      const checkpoint = { id: checkpointId, label };
+
+      checkpoints.push(checkpoint);
+      eventLog.append(sessionId, 'checkpoint_saved', { label, checkpointId });
+
+      return {
+        output: `Checkpoint saved: ${label}`,
+        checkpoint
+      };
+    }
+
+    if (command?.name === 'audit') {
+      return {
+        output: buildAuditOutput(eventLog, sessionId)
+      };
+    }
+
+    const output = `GM> ${input}`;
+    eventLog.append(sessionId, 'turn_processed', { input });
+
+    return { output };
+  }
+
+  return {
+    checkpoints,
+    handleInput,
+    listEvents(limit = 50) {
+      return eventLog.listRecent(sessionId, limit).reverse();
+    },
+    model: config.model
+  };
+}
+
+export async function runTranscript(inputs: string[]) {
+  const session = createTranscriptSession();
+  const outputs: string[] = [];
+
+  for (const [index, input] of inputs.entries()) {
+    const result = session.handleInput(input, inputs.slice(0, index + 1));
+    outputs.push(result.output);
+  }
+
+  return {
+    outputs,
+    checkpoints: session.checkpoints,
+    events: session.listEvents(50),
+    model: session.model
+  };
+}

@@ -1,0 +1,8 @@
+version: 2
+engine:
+  showDcs: false
+  locale: en
+prompt:
+  failForward: soft
+  dmStyle: direct
+  informationGenerosity: medium
