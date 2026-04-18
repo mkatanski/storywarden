@@ -98,6 +98,7 @@ For smaller changes, run the relevant targeted tests too.
 - `docs/architecture/invariants.md`
 - `docs/testing.md`
 - `docs/billing-and-auth.md`
+- `docs/distribution-notes.md`
 - `docs/codex-runtime-notes.md`
 - `docs/platform-readiness-epics.md`
 - `docs/reference/dm-toolkit-reference.md`

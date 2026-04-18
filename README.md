@@ -26,6 +26,7 @@ In the live REPL:
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
 See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
+See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.
 
 ## V1 Features
 
