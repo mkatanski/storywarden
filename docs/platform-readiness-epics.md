@@ -146,6 +146,8 @@ The engine can account for:
 
 ## Epic 5: Combat, Initiative, And Time Model
 
+Status: done
+
 ### Why
 
 The current scene state is too shallow for combat or meaningful overland/exploration timing.

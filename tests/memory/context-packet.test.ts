@@ -13,6 +13,13 @@ describe('buildContextPacket', () => {
         activeNpcIds: ['npc_1'],
         openThreads: ['find the bell']
       },
+      cadence: {
+        activeEncounter: null,
+        activeTravel: null,
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      },
       party: [
         {
           id: 'pc_1',
@@ -59,5 +66,58 @@ describe('buildContextPacket', () => {
       kidSafetyLevel: 'cautious'
     });
     expect(packet.scene.openThreads).toEqual(['find the bell']);
+  });
+
+  it('keeps cadence separate from scene in the context packet', () => {
+    const packet = buildContextPacket({
+      rules: [],
+      scene: {
+        locationId: 'camp',
+        title: 'At Camp',
+        summary: 'Quiet.',
+        activeNpcIds: [],
+        openThreads: [],
+        round: 0
+      },
+      cadence: {
+        activeEncounter: {
+          encounterId: 'enc_1',
+          activeCombatantId: 'pc_1',
+          activeTurnNumber: 1,
+          primaryCounter: {
+            counterKey: 'round',
+            value: 1
+          },
+          combatants: [],
+          activeCombatantSlots: []
+        },
+        activeTravel: null,
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      },
+      party: [],
+      recap: '',
+      dialogue: [],
+      enginePolicy: {
+        locale: 'en',
+        showDcs: false,
+        allowHiddenRolls: true
+      },
+      policySummary: {
+        version: 1,
+        rollDisposition: 'standard',
+        failForward: 'soft',
+        informationGenerosity: 'medium',
+        retreatSafetyValve: 'soft',
+        rewardCadence: 'standard',
+        narrationDensity: 'balanced',
+        npcWarmth: 'warm',
+        kidSafetyLevel: 'cautious'
+      }
+    });
+
+    expect(packet.scene.locationId).toBe('camp');
+    expect(packet.cadence.activeEncounter?.encounterId).toBe('enc_1');
   });
 });

@@ -1745,4 +1745,103 @@ tone:
       'Resolution character not found: pc-other-version'
     );
   });
+
+  it('persists cadence separately from scene and links mirrored progression events to the narrative turn', async () => {
+    const dataDir = await createTempDir();
+    let characterId = '';
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, context, helpers) => {
+          expect(context.contextPacket.scene.locationId).toBe('camp');
+          expect(context.contextPacket.cadence.activeEncounter).toBeNull();
+
+          await helpers.registry.execute('start_combat', {
+            encounterId: 'enc_1',
+            counterKey: 'round',
+            combatants: [
+              {
+                combatantId: characterId,
+                characterId,
+                displayName: 'Tamsin Vale',
+                sideKey: 'party'
+              }
+            ],
+            initiativeOrder: [
+              {
+                combatantId: characterId,
+                rank: 1,
+                score: 14
+              }
+            ],
+            activeCombatantId: characterId
+          });
+          await helpers.registry.execute('advance_time', {
+            unit: 'minute',
+            amount: 10
+          });
+          await helpers.registry.execute('start_rest', {
+            restStateId: 'rest_1',
+            restKindId: 'breather',
+            characterIds: [characterId]
+          });
+
+          return 'Cadence updated';
+        }
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    characterId = importResult.output.split(': ').at(-1) ?? '';
+    expect(characterId).toBeTruthy();
+
+    await expect(session.handleInput('Advance cadence.')).resolves.toEqual({
+      output: 'Cadence updated'
+    });
+
+    const progressionEvents = session
+      .listEvents(100)
+      .filter((event) => event.kind === 'progression_committed');
+
+    expect(progressionEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          turnId: expect.any(String),
+          policyVersionId: 1
+        })
+      ])
+    );
+
+    const restartedSession = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, context) => {
+          expect(context.contextPacket.scene.locationId).toBe('camp');
+          expect(context.contextPacket.cadence).toMatchObject({
+            activeEncounter: {
+              encounterId: 'enc_1',
+              activeTurnNumber: 1
+            },
+            activeRest: {
+              restKindId: 'breather',
+              status: 'in_progress'
+            }
+          });
+
+          return 'Loaded cadence';
+        }
+      }
+    );
+
+    await expect(restartedSession.handleInput('What is active?')).resolves.toEqual({
+      output: 'Loaded cadence'
+    });
+  });
 });

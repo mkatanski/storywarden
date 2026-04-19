@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
 import type { ResolutionProfile } from '../resolution/types.js';
 
@@ -11,6 +12,10 @@ export const characterMappingsSchema = z.object({
 
 const resolutionContractSchema = z.object({
   profiles: z.string().min(1)
+}).strict();
+
+const cadenceContractSchema = z.object({
+  definitions: z.string().min(1)
 }).strict();
 
 export const characterContractSchema = z.object({
@@ -33,6 +38,7 @@ export const moduleManifestSchema = z
     }).strict(),
     character: characterContractSchema,
     resolution: resolutionContractSchema.optional(),
+    cadence: cadenceContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -64,7 +70,7 @@ export type ModuleRule = z.infer<typeof moduleRuleSchema>;
 
 export type LoadedSystemModule = Omit<
   ModuleManifest,
-  'character' | 'resolution' | 'rules'
+  'character' | 'resolution' | 'cadence' | 'rules'
 > & {
   rootDir: string;
   promptsRoot: string;
@@ -78,6 +84,10 @@ export type LoadedSystemModule = Omit<
   resolution?: {
     profilesPath: string;
     profiles: ResolutionProfile[];
+  };
+  cadence?: {
+    definitionsPath: string;
+    definitions: CadenceDefinitionsDocument;
   };
   rules: ModuleRule[];
 };
@@ -100,6 +110,7 @@ export const rawModuleManifestSchema = z
       mappings: characterMappingsSchema
     }).strict(),
     resolution: resolutionContractSchema.optional(),
+    cadence: cadenceContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)

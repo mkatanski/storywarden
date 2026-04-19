@@ -1,0 +1,19 @@
+initiative:
+  mode: manual
+  ties: stable
+counters:
+  - id: round
+actionSlots:
+  - id: main
+    refreshOn:
+      - turn_started
+  - id: response
+    refreshOn:
+      - round_advanced
+travelPaces:
+  - id: steady
+  - id: cautious
+restKinds:
+  - id: breather
+    completionRecoveries:
+      - breather

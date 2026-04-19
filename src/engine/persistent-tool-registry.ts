@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createCadenceProjector } from '../cadence/projector.js';
+import { createCadenceService } from '../cadence/service.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
+import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createProgressionRepository } from '../db/repositories/progression-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
 import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
 import { createEffectStateService } from '../character-state/effect-state-service.js';
@@ -108,6 +112,8 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const characters = createCharacterRepository(db);
   const characterResources = createCharacterResourceRepository(db);
   const characterEffects = createCharacterEffectRepository(db);
+  const progression = createProgressionRepository(db);
+  const cadenceState = createCadenceStateRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
@@ -210,6 +216,30 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     characters
       .listSummaries(options.campaignId)
       .filter((summary) => isScopedCharacter(characters.get(summary.id)));
+  const cadenceDefinitions = system.cadence?.definitions ?? {
+    initiative: undefined,
+    counters: [],
+    actionSlots: [],
+    travelPaces: [],
+    restKinds: []
+  };
+  const cadenceProjector = createCadenceProjector({
+    state: cadenceState,
+    cadenceDefinitions
+  });
+  const cadenceService = createCadenceService({
+    sessionId: options.sessionId,
+    progression,
+    cadenceState,
+    projector: cadenceProjector,
+    cadenceDefinitions,
+    eventLog,
+    listCharacterIds: () => listScopedCharacterSummaries().map((summary) => summary.id),
+    effectService: effectStateService,
+    recoveryService,
+    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
+    transaction
+  });
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
 
@@ -355,6 +385,8 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       );
       return { ok: true as const };
     },
+    getCadenceState: async () => cadenceService.getCadenceState(),
+    executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);

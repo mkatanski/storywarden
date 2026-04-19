@@ -4,6 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildTurnExplanationDossier, serializeTurnExplanation } from '../audit/explain-turn.js';
 import { collectOwnerAuditEntries, serializeOwnerAudit } from '../audit/turn-audit.js';
 import type { AuditEventEntry, OwnerAuditEntry } from '../audit/types.js';
+import { createCadenceProjector } from '../cadence/projector.js';
+import { createCadenceService } from '../cadence/service.js';
 import { loadConfig } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
@@ -12,8 +14,10 @@ import { createCampaignRepository } from '../db/repositories/campaign-repository
 import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
+import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
 import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
 import { createPolicyVersionRepository } from '../db/repositories/policy-version-repository.js';
+import { createProgressionRepository } from '../db/repositories/progression-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
 import { createTurnRepository } from '../db/repositories/turn-repository.js';
 import { createCharacterCreationService } from '../characters/creation-service.js';
@@ -332,6 +336,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const characters = createCharacterRepository(db);
   const characterResources = createCharacterResourceRepository(db);
   const characterEffects = createCharacterEffectRepository(db);
+  const progression = createProgressionRepository(db);
+  const cadenceState = createCadenceStateRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
@@ -484,6 +490,30 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     characters
       .listSummaries(campaignId)
       .filter((summary) => isScopedCharacter(characters.get(summary.id)));
+  const cadenceDefinitions = initialResources.system.cadence?.definitions ?? {
+    initiative: undefined,
+    counters: [],
+    actionSlots: [],
+    travelPaces: [],
+    restKinds: []
+  };
+  const cadenceProjector = createCadenceProjector({
+    state: cadenceState,
+    cadenceDefinitions
+  });
+  const cadenceService = createCadenceService({
+    sessionId,
+    progression,
+    cadenceState,
+    projector: cadenceProjector,
+    cadenceDefinitions,
+    eventLog,
+    listCharacterIds: () => listScopedCharacterSummaries().map((summary) => summary.id),
+    effectService: effectStateService,
+    recoveryService,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
+    transaction
+  });
 
   function getFirstRuntimeCharacterId() {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -692,6 +722,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       );
       return { ok: true as const };
     },
+    getCadenceState: async () => cadenceService.getCadenceState(),
+    executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);
@@ -1121,6 +1153,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         contextPacket: buildContextPacket({
           rules: buildRulesContext(rules, input, rulesPackId),
           scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+          cadence: cadenceService.getCadenceState(),
           party: listScopedCharacterSummaries(),
           recap: session.recap,
           dialogue: listRecentDialogue(eventLog, sessionId, 8),

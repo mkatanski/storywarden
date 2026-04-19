@@ -303,6 +303,34 @@ describe('loadSystemModule', () => {
     ]);
   });
 
+  it('loads optional cadence definitions from the system module', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+
+    expect(system.cadence).toEqual({
+      definitionsPath: expect.stringContaining('cadence/definitions.yaml'),
+      definitions: {
+        initiative: {
+          mode: 'manual',
+          ties: 'stable'
+        },
+        counters: [{ id: 'round' }],
+        actionSlots: [
+          { id: 'main', refreshOn: ['turn_started'] },
+          { id: 'response', refreshOn: ['round_advanced'] }
+        ],
+        travelPaces: [{ id: 'steady' }, { id: 'cautious' }],
+        restKinds: [
+          {
+            id: 'breather',
+            completionRecoveries: ['breather']
+          }
+        ]
+      }
+    });
+  });
+
   it('loads modules with empty runtime resource and effect definition collections', () => {
     const moduleRoot = createModuleRoot({
       resourcesDocumentLines: [

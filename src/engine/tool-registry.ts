@@ -11,6 +11,11 @@ import {
   parseRecoveryContext,
   type RecoveryContext
 } from '../character-state/recovery-service.js';
+import type {
+  CadenceCommand,
+  CadenceMutationResult,
+  CadenceSnapshot
+} from '../cadence/types.js';
 import { normalizeReasonCode } from '../character-state/resource-state-service.js';
 import type {
   AttackResolutionRequest,
@@ -105,6 +110,8 @@ type ToolDeps = {
   evaluateEffectExpiry?: (input: EvaluateEffectExpiryToolInput) => Promise<unknown>;
   expireEffects?: (input: ExpireEffectsToolInput) => Promise<unknown>;
   applyRecovery?: (input: ApplyRecoveryToolInput) => Promise<unknown>;
+  getCadenceState?: () => Promise<CadenceSnapshot>;
+  executeCadence?: (input: CadenceCommand) => Promise<CadenceMutationResult>;
   resolveCheck: (input: CheckResolutionRequest) => Promise<ResolutionResult>;
   resolveSave: (input: SaveResolutionRequest) => Promise<ResolutionResult>;
   resolveAttack: (input: AttackResolutionRequest) => Promise<ResolutionResult>;
@@ -339,6 +346,202 @@ export function createToolRegistry(deps: ToolDeps) {
           }
 
           return deps.applyRecovery(normalizeApplyRecoveryInput(input));
+        case 'get_cadence_state':
+          if (!deps.getCadenceState) {
+            throw new Error('Cadence tool not configured: get_cadence_state');
+          }
+
+          return deps.getCadenceState();
+        case 'start_combat':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: start_combat');
+          }
+
+          return deps.executeCadence({
+            kind: 'start_combat',
+            encounterId: input.encounterId ? String(input.encounterId) : undefined,
+            counterKey: String(input.counterKey),
+            combatants: Array.isArray(input.combatants)
+              ? input.combatants.map((combatant) => ({
+                  combatantId: String((combatant as Record<string, unknown>).combatantId),
+                  displayName: String((combatant as Record<string, unknown>).displayName),
+                  ...(typeof (combatant as Record<string, unknown>).characterId === 'string'
+                    ? { characterId: String((combatant as Record<string, unknown>).characterId) }
+                    : {}),
+                  ...(typeof (combatant as Record<string, unknown>).sideKey === 'string'
+                    ? { sideKey: String((combatant as Record<string, unknown>).sideKey) }
+                    : {})
+                }))
+              : [],
+            initiativeOrder: Array.isArray(input.initiativeOrder)
+              ? input.initiativeOrder.map((entry) => ({
+                  combatantId: String((entry as Record<string, unknown>).combatantId),
+                  rank: Number((entry as Record<string, unknown>).rank),
+                  ...(typeof (entry as Record<string, unknown>).score === 'number'
+                    ? { score: Number((entry as Record<string, unknown>).score) }
+                    : {}),
+                  ...(typeof (entry as Record<string, unknown>).tieBreaker === 'number'
+                    ? { tieBreaker: Number((entry as Record<string, unknown>).tieBreaker) }
+                    : {})
+                }))
+              : [],
+            activeCombatantId: String(input.activeCombatantId)
+          });
+        case 'end_combat':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: end_combat');
+          }
+
+          return deps.executeCadence({
+            kind: 'end_combat',
+            encounterId: String(input.encounterId)
+          });
+        case 'add_combatant':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: add_combatant');
+          }
+
+          return deps.executeCadence({
+            kind: 'add_combatant',
+            encounterId: String(input.encounterId),
+            combatantId: String(input.combatantId),
+            displayName: String(input.displayName),
+            ...(typeof input.characterId === 'string'
+              ? { characterId: String(input.characterId) }
+              : {}),
+            ...(typeof input.sideKey === 'string' ? { sideKey: String(input.sideKey) } : {})
+          });
+        case 'remove_combatant':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: remove_combatant');
+          }
+
+          return deps.executeCadence({
+            kind: 'remove_combatant',
+            encounterId: String(input.encounterId),
+            combatantId: String(input.combatantId)
+          });
+        case 'set_initiative_order':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: set_initiative_order');
+          }
+
+          return deps.executeCadence({
+            kind: 'set_initiative_order',
+            encounterId: String(input.encounterId),
+            order: Array.isArray(input.order)
+              ? input.order.map((entry) => ({
+                  combatantId: String((entry as Record<string, unknown>).combatantId),
+                  rank: Number((entry as Record<string, unknown>).rank),
+                  ...(typeof (entry as Record<string, unknown>).score === 'number'
+                    ? { score: Number((entry as Record<string, unknown>).score) }
+                    : {}),
+                  ...(typeof (entry as Record<string, unknown>).tieBreaker === 'number'
+                    ? { tieBreaker: Number((entry as Record<string, unknown>).tieBreaker) }
+                    : {})
+                }))
+              : []
+          });
+        case 'advance_round':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: advance_round');
+          }
+
+          return deps.executeCadence({
+            kind: 'advance_round',
+            encounterId: String(input.encounterId),
+            counterKey: String(input.counterKey),
+            amount: Number(input.amount)
+          });
+        case 'start_combat_turn':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: start_combat_turn');
+          }
+
+          return deps.executeCadence({
+            kind: 'start_combat_turn',
+            encounterId: String(input.encounterId),
+            combatantId: String(input.combatantId),
+            turnNumber: Number(input.turnNumber)
+          });
+        case 'end_combat_turn':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: end_combat_turn');
+          }
+
+          return deps.executeCadence({
+            kind: 'end_combat_turn',
+            encounterId: String(input.encounterId),
+            combatantId: String(input.combatantId),
+            turnNumber: Number(input.turnNumber)
+          });
+        case 'consume_action_slot':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: consume_action_slot');
+          }
+
+          return deps.executeCadence({
+            kind: 'consume_action_slot',
+            encounterId: String(input.encounterId),
+            combatantId: String(input.combatantId),
+            slotKey: String(input.slotKey)
+          });
+        case 'advance_time':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: advance_time');
+          }
+
+          return deps.executeCadence({
+            kind: 'advance_time',
+            unit: String(input.unit),
+            amount: Number(input.amount)
+          });
+        case 'set_travel_pace':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: set_travel_pace');
+          }
+
+          return deps.executeCadence({
+            kind: 'set_travel_pace',
+            travelStateId: input.travelStateId ? String(input.travelStateId) : undefined,
+            paceId: String(input.paceId)
+          });
+        case 'start_rest':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: start_rest');
+          }
+
+          return deps.executeCadence({
+            kind: 'start_rest',
+            restStateId: input.restStateId ? String(input.restStateId) : undefined,
+            restKindId: String(input.restKindId),
+            characterIds: Array.isArray(input.characterIds)
+              ? input.characterIds.map((characterId) => String(characterId))
+              : []
+          });
+        case 'complete_rest':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: complete_rest');
+          }
+
+          return deps.executeCadence({
+            kind: 'complete_rest',
+            restStateId: String(input.restStateId),
+            elapsed: {
+              unit: String((input.elapsed as Record<string, unknown>).unit),
+              amount: Number((input.elapsed as Record<string, unknown>).amount)
+            },
+            interrupted: Boolean(input.interrupted)
+          });
+        case 'interrupt_rest':
+          if (!deps.executeCadence) {
+            throw new Error('Cadence tool not configured: interrupt_rest');
+          }
+
+          return deps.executeCadence({
+            kind: 'interrupt_rest',
+            restStateId: String(input.restStateId)
+          });
         case 'resolve_check':
           return deps.resolveCheck(input as CheckResolutionRequest);
         case 'resolve_save':

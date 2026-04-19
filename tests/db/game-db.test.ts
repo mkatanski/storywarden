@@ -461,7 +461,9 @@ describe('game repositories', () => {
       '0005_character_runtime.sql',
       '0006_policy_lifecycle_and_turns.sql',
       '0007_turn_explanations.sql',
-      '0008_resource_effect_runtime.sql'
+      '0008_resource_effect_runtime.sql',
+      '0009_progression_and_cadence.sql',
+      '0010_cadence_integrity_guards.sql'
     ]);
   });
 

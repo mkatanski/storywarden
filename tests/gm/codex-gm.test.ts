@@ -55,6 +55,23 @@ const baseContext: GmRunContext = {
       openThreads: ['cross the ravine'],
       round: 0
     },
+    cadence: {
+      activeEncounter: {
+        encounterId: 'enc_1',
+        activeCombatantId: 'pc_1',
+        activeTurnNumber: 1,
+        primaryCounter: {
+          counterKey: 'round',
+          value: 1
+        },
+        combatants: [],
+        activeCombatantSlots: []
+      },
+      activeTravel: null,
+      activeRest: null,
+      elapsed: [],
+      counters: []
+    },
     party: [],
     recap: 'The party tracked the smugglers to the ravine.',
     recentDialogue: ['Player: I test the old rope.'],
@@ -152,6 +169,9 @@ describe('createCodexGmRuntime', () => {
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('"title": "Collapsed Bridge"')
+    );
+    expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('"encounterId": "enc_1"')
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Campaign override contract fragment.')

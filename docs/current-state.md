@@ -16,6 +16,8 @@ The platform can:
 - store and mutate ongoing effects and conditions durably
 - evaluate expiry from explicit progression context
 - validate and apply module-defined recoveries
+- drive combat and cadence through a dedicated progression ledger plus projected cadence state
+- expose cadence state separately from scene framing in the GM runtime
 
 The platform cannot yet:
 

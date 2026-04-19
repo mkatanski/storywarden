@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
+import { loadCadenceDefinitions } from '../cadence/definition-loader.js';
 import { loadCharacterStateDefinitions } from '../character-state/definition-loader.js';
 import { loadResolutionProfiles } from '../resolution/profile-loader.js';
 import {
@@ -175,6 +176,14 @@ export function loadSystemModule(root: URL): LoadedSystemModule {
         'resolution.profiles'
       )
     : null;
+  const cadenceDefinitionsPath = manifest.cadence
+    ? assertReadableModulePath(
+        rootDir,
+        manifest.cadence.definitions,
+        'file',
+        'cadence.definitions'
+      )
+    : null;
   for (const [index, relativePath] of manifest.rules.entries()) {
     assertReadableModulePath(rootDir, relativePath, 'file', `rules[${index}]`);
   }
@@ -201,6 +210,12 @@ export function loadSystemModule(root: URL): LoadedSystemModule {
       ? {
           profilesPath: resolutionProfilesPath,
           profiles: loadResolutionProfiles(resolutionProfilesPath)
+        }
+      : undefined,
+    cadence: cadenceDefinitionsPath
+      ? {
+          definitionsPath: cadenceDefinitionsPath,
+          definitions: loadCadenceDefinitions(cadenceDefinitionsPath)
         }
       : undefined,
     rules

@@ -57,6 +57,7 @@ import {
   runtimeStateEnvelopeSchema,
   startMcpServer
 } from '../../src/mcp/server.js';
+import type { CadenceSnapshot } from '../../src/cadence/types.js';
 
 const runtimeToolNames = [
   'get_character_runtime_state',
@@ -67,8 +68,56 @@ const runtimeToolNames = [
   'remove_effect',
   'evaluate_effect_expiry',
   'expire_effects',
-  'apply_recovery'
+  'apply_recovery',
+  'get_cadence_state',
+  'start_combat',
+  'end_combat',
+  'add_combatant',
+  'remove_combatant',
+  'set_initiative_order',
+  'advance_round',
+  'start_combat_turn',
+  'end_combat_turn',
+  'consume_action_slot',
+  'advance_time',
+  'set_travel_pace',
+  'start_rest',
+  'complete_rest',
+  'interrupt_rest'
 ] as const;
+
+function createCadenceSnapshot(): CadenceSnapshot {
+  return {
+    activeEncounter: null,
+    activeTravel: null,
+    activeRest: null,
+    elapsed: [],
+    counters: []
+  };
+}
+
+function createCadenceMutationResult(input: {
+  id: string;
+  kind: string;
+  scopeType: 'session' | 'encounter' | 'combatant' | 'character';
+  scopeId: string;
+  cadence?: ReturnType<typeof createCadenceSnapshot>;
+  derivedContexts?: Array<Record<string, unknown>>;
+}) {
+  return {
+    ok: true as const,
+    cadence: input.cadence ?? createCadenceSnapshot(),
+    committedRecords: [
+      {
+        id: input.id,
+        kind: input.kind,
+        scopeType: input.scopeType,
+        scopeId: input.scopeId
+      }
+    ],
+    derivedContexts: input.derivedContexts ?? []
+  };
+}
 
 describe('mcp server schemas', () => {
   it('accepts Epic 3 roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -316,6 +365,184 @@ describe('startMcpServer runtime tools', () => {
           ],
           effectChanges: []
         }
+      ],
+      ['get_cadence_state', createCadenceSnapshot()],
+      [
+        'start_combat',
+        createCadenceMutationResult({
+          id: 'rec_1',
+          kind: 'combat_started',
+          scopeType: 'encounter',
+          scopeId: 'enc_1',
+          cadence: {
+            activeEncounter: {
+              encounterId: 'enc_1',
+              activeCombatantId: 'pc-1',
+              activeTurnNumber: 1,
+              primaryCounter: {
+                counterKey: 'round',
+                value: 1
+              },
+              combatants: [],
+              activeCombatantSlots: []
+            },
+            activeTravel: null,
+            activeRest: null,
+            elapsed: [],
+            counters: []
+          }
+        })
+      ],
+      [
+        'end_combat',
+        createCadenceMutationResult({
+          id: 'rec_2',
+          kind: 'combat_ended',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'add_combatant',
+        createCadenceMutationResult({
+          id: 'rec_3',
+          kind: 'combatant_added',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'remove_combatant',
+        createCadenceMutationResult({
+          id: 'rec_4',
+          kind: 'combatant_removed',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'set_initiative_order',
+        createCadenceMutationResult({
+          id: 'rec_5',
+          kind: 'initiative_order_set',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'advance_round',
+        createCadenceMutationResult({
+          id: 'rec_6',
+          kind: 'round_advanced',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'start_combat_turn',
+        createCadenceMutationResult({
+          id: 'rec_7',
+          kind: 'turn_started',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'end_combat_turn',
+        createCadenceMutationResult({
+          id: 'rec_8',
+          kind: 'turn_ended',
+          scopeType: 'encounter',
+          scopeId: 'enc_1'
+        })
+      ],
+      [
+        'consume_action_slot',
+        createCadenceMutationResult({
+          id: 'rec_9',
+          kind: 'action_slot_consumed',
+          scopeType: 'combatant',
+          scopeId: 'pc-1'
+        })
+      ],
+      [
+        'advance_time',
+        createCadenceMutationResult({
+          id: 'rec_10',
+          kind: 'time_advanced',
+          scopeType: 'session',
+          scopeId: 'session-1',
+          cadence: {
+            activeEncounter: null,
+            activeTravel: null,
+            activeRest: null,
+            elapsed: [
+              {
+                scopeType: 'session',
+                scopeId: 'session-1',
+                unit: 'minute',
+                totalAmount: 10
+              }
+            ],
+            counters: []
+          }
+        })
+      ],
+      [
+        'set_travel_pace',
+        createCadenceMutationResult({
+          id: 'rec_11',
+          kind: 'travel_pace_set',
+          scopeType: 'session',
+          scopeId: 'session-1',
+          cadence: {
+            activeEncounter: null,
+            activeTravel: {
+              paceId: 'steady'
+            },
+            activeRest: null,
+            elapsed: [],
+            counters: []
+          }
+        })
+      ],
+      [
+        'start_rest',
+        createCadenceMutationResult({
+          id: 'rec_12',
+          kind: 'rest_started',
+          scopeType: 'session',
+          scopeId: 'session-1',
+          cadence: {
+            activeEncounter: null,
+            activeTravel: null,
+            activeRest: {
+              restKindId: 'breather',
+              status: 'in_progress'
+            },
+            elapsed: [],
+            counters: []
+          }
+        })
+      ],
+      [
+        'complete_rest',
+        createCadenceMutationResult({
+          id: 'rec_13',
+          kind: 'rest_completed',
+          scopeType: 'session',
+          scopeId: 'session-1',
+          derivedContexts: [{ kind: 'recovery_completed', recoveryId: 'breather' }]
+        })
+      ],
+      [
+        'interrupt_rest',
+        createCadenceMutationResult({
+          id: 'rec_14',
+          kind: 'rest_interrupted',
+          scopeType: 'session',
+          scopeId: 'session-1'
+        })
       ]
     ]);
     const toolInputs = new Map<string, Record<string, unknown>>([
@@ -396,7 +623,75 @@ describe('startMcpServer runtime tools', () => {
           },
           reasonCode: 'short_rest'
         }
-      ]
+      ],
+      ['get_cadence_state', {}],
+      [
+        'start_combat',
+        {
+          encounterId: 'enc_1',
+          counterKey: 'round',
+          combatants: [
+            {
+              combatantId: 'pc-1',
+              characterId: 'pc-1',
+              displayName: 'Nim',
+              sideKey: 'party'
+            }
+          ],
+          initiativeOrder: [
+            {
+              combatantId: 'pc-1',
+              rank: 1,
+              score: 14
+            }
+          ],
+          activeCombatantId: 'pc-1'
+        }
+      ],
+      ['end_combat', { encounterId: 'enc_1' }],
+      [
+        'add_combatant',
+        {
+          encounterId: 'enc_1',
+          combatantId: 'pc-2',
+          displayName: 'Mira',
+          characterId: 'pc-2',
+          sideKey: 'party'
+        }
+      ],
+      ['remove_combatant', { encounterId: 'enc_1', combatantId: 'pc-2' }],
+      [
+        'set_initiative_order',
+        {
+          encounterId: 'enc_1',
+          order: [
+            {
+              combatantId: 'pc-1',
+              rank: 1,
+              score: 14
+            }
+          ]
+        }
+      ],
+      ['advance_round', { encounterId: 'enc_1', counterKey: 'round', amount: 1 }],
+      ['start_combat_turn', { encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 }],
+      ['end_combat_turn', { encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 }],
+      ['consume_action_slot', { encounterId: 'enc_1', combatantId: 'pc-1', slotKey: 'main' }],
+      ['advance_time', { unit: 'minute', amount: 10 }],
+      ['set_travel_pace', { travelStateId: 'travel_1', paceId: 'steady' }],
+      ['start_rest', { restStateId: 'rest_1', restKindId: 'breather', characterIds: ['pc-1'] }],
+      [
+        'complete_rest',
+        {
+          restStateId: 'rest_1',
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        }
+      ],
+      ['interrupt_rest', { restStateId: 'rest_1' }]
     ]);
 
     mcpHarness.execute.mockImplementation(async (name: string) => outputs.get(name));

@@ -216,6 +216,79 @@ const recoveryApplicationResultSchema = z.object({
   effectChanges: z.array(removeEffectResultSchema)
 });
 
+const cadenceSnapshotSchema = z.object({
+  activeEncounter: z
+    .object({
+      encounterId: z.string().min(1),
+      activeCombatantId: z.string().min(1).nullable(),
+      activeTurnNumber: z.number().int().min(0),
+      primaryCounter: z
+        .object({
+          counterKey: z.string().min(1),
+          value: z.number().int().min(0).nullable()
+        })
+        .nullable(),
+      combatants: z.array(
+        z.object({
+          combatantId: z.string().min(1),
+          displayName: z.string().min(1),
+          sideKey: z.string().min(1).optional(),
+          initiativeRank: z.number().int().optional(),
+          initiativeScore: z.number().int().optional(),
+          participationStatus: z.string().min(1)
+        })
+      ),
+      activeCombatantSlots: z.array(
+        z.object({
+          slotKey: z.string().min(1),
+          state: z.enum(['open', 'consumed', 'unavailable'])
+        })
+      )
+    })
+    .nullable(),
+  activeTravel: z
+    .object({
+      paceId: z.string().min(1)
+    })
+    .nullable(),
+  activeRest: z
+    .object({
+      restKindId: z.string().min(1),
+      status: z.enum(['in_progress', 'completed', 'interrupted'])
+    })
+    .nullable(),
+  elapsed: z.array(
+    z.object({
+      scopeType: z.enum(['session', 'encounter', 'combatant', 'character']),
+      scopeId: z.string().min(1),
+      unit: z.string().min(1),
+      totalAmount: z.number().int().min(0)
+    })
+  ),
+  counters: z.array(
+    z.object({
+      scopeType: z.enum(['session', 'encounter', 'combatant', 'character']),
+      scopeId: z.string().min(1),
+      counterKey: z.string().min(1),
+      value: z.number().int().min(0)
+    })
+  )
+});
+
+const cadenceMutationResultSchema = z.object({
+  ok: z.literal(true),
+  cadence: cadenceSnapshotSchema,
+  committedRecords: z.array(
+    z.object({
+      id: z.string().min(1),
+      kind: z.string().min(1),
+      scopeType: z.enum(['session', 'encounter', 'combatant', 'character']),
+      scopeId: z.string().min(1)
+    })
+  ),
+  derivedContexts: z.array(z.record(z.string(), z.unknown()))
+});
+
 export const resolutionRollSchema = z.object({
   notation: z.enum(['1d20', '2d20']),
   seed: z.number().int(),
@@ -631,6 +704,323 @@ export async function startMcpServer(options: CliOptions) {
           context,
           reasonCode
         })) as z.infer<typeof recoveryApplicationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'get_cadence_state',
+    {
+      description: 'Return the projected cadence state for the active session.',
+      inputSchema: {},
+      outputSchema: cadenceSnapshotSchema.shape
+    },
+    async () =>
+      buildReply(
+        (await registry.execute('get_cadence_state', {})) as z.infer<typeof cadenceSnapshotSchema>
+      )
+  );
+
+  server.registerTool(
+    'start_combat',
+    {
+      description: 'Start a combat encounter and project the initial initiative and slot state.',
+      inputSchema: {
+        encounterId: z.string().min(1).optional(),
+        counterKey: z.string().min(1),
+        combatants: z.array(
+          z.object({
+            combatantId: z.string().min(1),
+            displayName: z.string().min(1),
+            characterId: z.string().min(1).optional(),
+            sideKey: z.string().min(1).optional()
+          })
+        ),
+        initiativeOrder: z.array(
+          z.object({
+            combatantId: z.string().min(1),
+            rank: z.number().int().min(1),
+            score: z.number().int().optional(),
+            tieBreaker: z.number().int().optional()
+          })
+        ),
+        activeCombatantId: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute(
+          'start_combat',
+          input as Record<string, unknown>
+        )) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'end_combat',
+    {
+      description: 'End an active combat encounter.',
+      inputSchema: {
+        encounterId: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId }) =>
+      buildReply(
+        (await registry.execute('end_combat', {
+          encounterId
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'add_combatant',
+    {
+      description: 'Add a combatant to an active encounter.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        combatantId: z.string().min(1),
+        displayName: z.string().min(1),
+        characterId: z.string().min(1).optional(),
+        sideKey: z.string().min(1).optional()
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute(
+          'add_combatant',
+          input as Record<string, unknown>
+        )) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'remove_combatant',
+    {
+      description: 'Remove a combatant from an active encounter.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        combatantId: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, combatantId }) =>
+      buildReply(
+        (await registry.execute('remove_combatant', {
+          encounterId,
+          combatantId
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'set_initiative_order',
+    {
+      description: 'Replace the active initiative ordering for an encounter.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        order: z.array(
+          z.object({
+            combatantId: z.string().min(1),
+            rank: z.number().int().min(1),
+            score: z.number().int().optional(),
+            tieBreaker: z.number().int().optional()
+          })
+        )
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, order }) =>
+      buildReply(
+        (await registry.execute('set_initiative_order', {
+          encounterId,
+          order
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'advance_round',
+    {
+      description: 'Advance the encounter counter used for combat rounds or similar cadence.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        counterKey: z.string().min(1),
+        amount: z.number().int().positive()
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, counterKey, amount }) =>
+      buildReply(
+        (await registry.execute('advance_round', {
+          encounterId,
+          counterKey,
+          amount
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'start_combat_turn',
+    {
+      description: 'Start a combat turn for the specified combatant.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        combatantId: z.string().min(1),
+        turnNumber: z.number().int().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, combatantId, turnNumber }) =>
+      buildReply(
+        (await registry.execute('start_combat_turn', {
+          encounterId,
+          combatantId,
+          turnNumber
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'end_combat_turn',
+    {
+      description: 'End a combat turn for the specified combatant.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        combatantId: z.string().min(1),
+        turnNumber: z.number().int().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, combatantId, turnNumber }) =>
+      buildReply(
+        (await registry.execute('end_combat_turn', {
+          encounterId,
+          combatantId,
+          turnNumber
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'consume_action_slot',
+    {
+      description: 'Consume an open action slot for a combatant.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        combatantId: z.string().min(1),
+        slotKey: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ encounterId, combatantId, slotKey }) =>
+      buildReply(
+        (await registry.execute('consume_action_slot', {
+          encounterId,
+          combatantId,
+          slotKey
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'advance_time',
+    {
+      description: 'Advance elapsed time for the active session.',
+      inputSchema: {
+        unit: z.string().min(1),
+        amount: z.number().int().positive()
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ unit, amount }) =>
+      buildReply(
+        (await registry.execute('advance_time', {
+          unit,
+          amount
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'set_travel_pace',
+    {
+      description: 'Set or replace the active travel pace projection.',
+      inputSchema: {
+        travelStateId: z.string().min(1).optional(),
+        paceId: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ travelStateId, paceId }) =>
+      buildReply(
+        (await registry.execute('set_travel_pace', {
+          ...(travelStateId ? { travelStateId } : {}),
+          paceId
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'start_rest',
+    {
+      description: 'Start a rest window for one or more characters.',
+      inputSchema: {
+        restStateId: z.string().min(1).optional(),
+        restKindId: z.string().min(1),
+        characterIds: z.array(z.string().min(1)).min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ restStateId, restKindId, characterIds }) =>
+      buildReply(
+        (await registry.execute('start_rest', {
+          ...(restStateId ? { restStateId } : {}),
+          restKindId,
+          characterIds
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'complete_rest',
+    {
+      description: 'Complete the active rest window and apply configured recoveries.',
+      inputSchema: {
+        restStateId: z.string().min(1),
+        elapsed: z.object({
+          unit: z.string().min(1),
+          amount: z.number().int().positive()
+        }),
+        interrupted: z.boolean()
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ restStateId, elapsed, interrupted }) =>
+      buildReply(
+        (await registry.execute('complete_rest', {
+          restStateId,
+          elapsed,
+          interrupted
+        })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'interrupt_rest',
+    {
+      description: 'Interrupt the active rest window without applying recoveries.',
+      inputSchema: {
+        restStateId: z.string().min(1)
+      },
+      outputSchema: cadenceMutationResultSchema.shape
+    },
+    async ({ restStateId }) =>
+      buildReply(
+        (await registry.execute('interrupt_rest', {
+          restStateId
+        })) as z.infer<typeof cadenceMutationResultSchema>
       )
   );
 

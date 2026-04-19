@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type {
+  CadenceCommand,
+  CadenceMutationResult,
+  CadenceSnapshot,
+  ProgressionRecordKind
+} from '../../src/cadence/types.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCheckpointService } from '../../src/engine/checkpoints.js';
 import { createToolRegistry } from '../../src/engine/tool-registry.js';
@@ -94,6 +100,70 @@ function createEffectStubs() {
     removeEffect: async (input: Record<string, unknown>) => ({ kind: 'remove', input }),
     evaluateEffectExpiry: async (input: Record<string, unknown>) => ({ kind: 'evaluate', input }),
     expireEffects: async (input: Record<string, unknown>) => ({ kind: 'expire', input })
+  };
+}
+
+function createCadenceStubs() {
+  const toCommittedKind = (kind: CadenceCommand['kind']): ProgressionRecordKind => {
+    switch (kind) {
+      case 'start_combat':
+        return 'combat_started';
+      case 'end_combat':
+        return 'combat_ended';
+      case 'add_combatant':
+        return 'combatant_added';
+      case 'remove_combatant':
+        return 'combatant_removed';
+      case 'set_initiative_order':
+        return 'initiative_order_set';
+      case 'advance_round':
+        return 'round_advanced';
+      case 'start_combat_turn':
+        return 'turn_started';
+      case 'end_combat_turn':
+        return 'turn_ended';
+      case 'consume_action_slot':
+        return 'action_slot_consumed';
+      case 'advance_time':
+        return 'time_advanced';
+      case 'set_travel_pace':
+        return 'travel_pace_set';
+      case 'start_rest':
+        return 'rest_started';
+      case 'complete_rest':
+        return 'rest_completed';
+      case 'interrupt_rest':
+        return 'rest_interrupted';
+    }
+  };
+
+  return {
+    getCadenceState: async (): Promise<CadenceSnapshot> => ({
+      activeEncounter: null,
+      activeTravel: null,
+      activeRest: null,
+      elapsed: [],
+      counters: []
+    }),
+    executeCadence: async (input: CadenceCommand): Promise<CadenceMutationResult> => ({
+      ok: true as const,
+      cadence: {
+        activeEncounter: null,
+        activeTravel: null,
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      },
+      committedRecords: [
+        {
+          id: 'rec_1',
+          kind: toCommittedKind(input.kind),
+          scopeType: 'session' as const,
+          scopeId: 'session_1'
+        }
+      ],
+      derivedContexts: []
+    })
   };
 }
 
@@ -215,6 +285,52 @@ describe('tool registry', () => {
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
     ).resolves.toEqual({ ok: true });
+  });
+
+  it('routes cadence tools to the provided cadence service', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createResolutionStubs(),
+      ...createCadenceStubs()
+    });
+
+    await expect(registry.execute('get_cadence_state', {})).resolves.toEqual({
+      activeEncounter: null,
+      activeTravel: null,
+      activeRest: null,
+      elapsed: [],
+      counters: []
+    });
+    await expect(
+      registry.execute('advance_time', {
+        unit: 'minute',
+        amount: 10
+      })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        ok: true,
+        committedRecords: [
+          expect.objectContaining({
+            kind: 'time_advanced'
+          })
+        ]
+      })
+    );
   });
 
   it('routes resolution tools to provided handlers', async () => {

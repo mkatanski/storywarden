@@ -1,9 +1,11 @@
+import type { CadenceSnapshot } from '../cadence/types.js';
 import type { CharacterSummary, SceneState } from '../core/types.js';
 import type { GmEnginePolicy, GmPolicySummary } from '../gm/types.js';
 
 export type ContextPacket<TParty extends Record<string, unknown> = CharacterSummary> = {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
+  cadence: CadenceSnapshot;
   party: TParty[];
   recap: string;
   recentDialogue: string[];
@@ -14,6 +16,7 @@ export type ContextPacket<TParty extends Record<string, unknown> = CharacterSumm
 export function buildContextPacket<TParty extends Record<string, unknown>>(input: {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
+  cadence: CadenceSnapshot;
   party: TParty[];
   recap: string;
   dialogue: string[];
@@ -23,6 +26,7 @@ export function buildContextPacket<TParty extends Record<string, unknown>>(input
   return {
     rules: input.rules.slice(0, 5),
     scene: input.scene,
+    cadence: input.cadence,
     party: input.party,
     recap: input.recap,
     recentDialogue: input.dialogue.slice(-4),
