@@ -21,13 +21,23 @@ const subscriptionConfig: AppConfig = {
 
 const baseContext: GmRunContext = {
   sessionId: 'session-1',
-  locale: 'pl',
   playMode: 'solo',
   checkpointLabels: ['before-bridge'],
-  policySummary: {
+  enginePolicy: {
+    locale: 'pl',
     showDcs: false,
+    allowHiddenRolls: true
+  },
+  policySummary: {
+    version: 2,
+    rollDisposition: 'standard',
     failForward: 'soft',
-    dmStyle: 'grim_focus'
+    informationGenerosity: 'medium',
+    retreatSafetyValve: 'soft',
+    rewardCadence: 'standard',
+    narrationDensity: 'rich',
+    npcWarmth: 'warm',
+    kidSafetyLevel: 'cautious'
   },
   promptBundle: {
     gm_contract: 'Campaign override contract fragment.',
@@ -46,11 +56,21 @@ const baseContext: GmRunContext = {
     party: [],
     recap: 'The party tracked the smugglers to the ravine.',
     recentDialogue: ['Player: I test the old rope.'],
-    locale: 'pl',
-    policy: {
+    enginePolicy: {
+      locale: 'pl',
       showDcs: false,
+      allowHiddenRolls: true
+    },
+    policySummary: {
+      version: 2,
+      rollDisposition: 'standard',
       failForward: 'soft',
-      dmStyle: 'grim_focus'
+      informationGenerosity: 'medium',
+      retreatSafetyValve: 'soft',
+      rewardCadence: 'standard',
+      narrationDensity: 'rich',
+      npcWarmth: 'warm',
+      kidSafetyLevel: 'cautious'
     }
   }
 };
@@ -131,6 +151,12 @@ describe('createCodexGmRuntime', () => {
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Campaign override contract fragment.')
+    );
+    expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('Runtime engine policy:')
+    );
+    expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('"allowHiddenRolls": true')
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('"failForward": "soft"')

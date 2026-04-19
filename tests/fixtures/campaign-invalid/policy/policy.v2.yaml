@@ -1,8 +1,17 @@
+schemaVersion: 1
 version: 2
 engine:
+  locale: pl
   showDcs: false
-  locale: en
-prompt:
+  allowHiddenRolls: true
+judgment:
+  rollDisposition: standard
   failForward: soft
-  dmStyle: direct
   informationGenerosity: medium
+  retreatSafetyValve: soft
+  rewardCadence: standard
+tone:
+  narrationDensity: rich
+  npcWarmth: warm
+  kidSafetyLevel: cautious
+unexpected: true

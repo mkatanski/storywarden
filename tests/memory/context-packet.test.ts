@@ -23,20 +23,40 @@ describe('buildContextPacket', () => {
       ],
       recap: 'The party entered the ruin.',
       dialogue: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'],
-      locale: 'pl',
-      policySummary: {
+      enginePolicy: {
+        locale: 'pl',
         showDcs: false,
+        allowHiddenRolls: true
+      },
+      policySummary: {
+        version: 2,
+        rollDisposition: 'standard',
         failForward: 'soft',
-        dmStyle: 'grim_focus'
+        informationGenerosity: 'medium',
+        retreatSafetyValve: 'soft',
+        rewardCadence: 'standard',
+        narrationDensity: 'rich',
+        npcWarmth: 'warm',
+        kidSafetyLevel: 'cautious'
       }
     });
 
     expect(packet.recentDialogue).toEqual(['u3', 'u4', 'u5', 'u6']);
-    expect(packet.locale).toBe('pl');
-    expect(packet.policy).toEqual({
+    expect(packet.enginePolicy).toEqual({
+      locale: 'pl',
       showDcs: false,
+      allowHiddenRolls: true
+    });
+    expect(packet.policySummary).toEqual({
+      version: 2,
+      rollDisposition: 'standard',
       failForward: 'soft',
-      dmStyle: 'grim_focus'
+      informationGenerosity: 'medium',
+      retreatSafetyValve: 'soft',
+      rewardCadence: 'standard',
+      narrationDensity: 'rich',
+      npcWarmth: 'warm',
+      kidSafetyLevel: 'cautious'
     });
     expect(packet.scene.openThreads).toEqual(['find the bell']);
   });

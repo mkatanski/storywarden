@@ -1,14 +1,19 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
+import { createPolicyVersionRepository } from '../../src/db/repositories/policy-version-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
+import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
+import { createEventLog } from '../../src/memory/event-log.js';
 
 describe('game repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
 
     campaigns.ensure({
       id: 'camp-1',
@@ -28,6 +33,572 @@ describe('game repositories', () => {
         activePolicyVersion: 1
       })
     );
+
+    expect(policyVersions.listByCampaign('camp-1')).toEqual([
+      expect.objectContaining({
+        campaignId: 'camp-1',
+        version: 1,
+        status: 'active'
+      })
+    ]);
+  });
+
+  it('stores policy version metadata and turn-linked event ids', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const eventLog = createEventLog(db);
+    const policyVersions = createPolicyVersionRepository(db);
+    const turns = createTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const playerInputEventId = eventLog.append(
+      sessionId,
+      'player_input',
+      { text: 'I push the door open.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    const gmResponseEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      { text: 'The swollen wood gives way.' },
+      'public',
+      { turnId: turn.id }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId
+    });
+
+    expect(() =>
+      campaigns.setActivePolicy({
+        id: campaignId,
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    ).toThrow(/policy version/i);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        campaignId,
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        campaignId,
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    expect(turns.get(turn.id)).toEqual(
+      expect.objectContaining({
+        id: turn.id,
+        sessionId,
+        sequence: 1,
+        policyVersionId: 1,
+        status: 'completed',
+        playerInputEventId,
+        gmResponseEventId
+      })
+    );
+
+    expect(eventLog.listRecent(sessionId, 10)).toEqual([
+      expect.objectContaining({
+        eventId: gmResponseEventId,
+        turnId: turn.id,
+        policyVersionId: 1
+      }),
+      expect.objectContaining({
+        eventId: playerInputEventId,
+        turnId: turn.id,
+        policyVersionId: 1
+      })
+    ]);
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+  });
+
+  it('rejects starting turns on draft or superseded policy versions', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+    const turns = createTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toThrow(/active policy version/i);
+
+    policyVersions.activate({
+      campaignId,
+      version: 2,
+      activatedAt: '2026-04-19T12:00:00.000Z'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 1
+      })
+    ).toThrow(/active policy version/i);
+
+    expect(
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toEqual(
+      expect.objectContaining({
+        sessionId,
+        sequence: 1,
+        policyVersionId: 2,
+        status: 'in_progress'
+      })
+    );
+  });
+
+  it('keeps campaign and lifecycle activation in sync across activation paths', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 3,
+      status: 'draft'
+    });
+
+    policyVersions.activate({
+      campaignId,
+      version: 3,
+      activatedAt: '2026-04-19T12:00:00.000Z'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 3
+      })
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 3,
+        status: 'active',
+        activatedAt: '2026-04-19T12:00:00.000Z'
+      })
+    ]);
+
+    expect(() =>
+      policyVersions.upsert({
+        campaignId,
+        version: 3,
+        status: 'draft'
+      })
+    ).toThrow(/active policy version/i);
+  });
+
+  it('keeps a single active policy version and rejects missing activation targets', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'active',
+      activatedAt: '2026-04-19T11:00:00.000Z'
+    });
+
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    expect(() =>
+      policyVersions.activate({
+        campaignId,
+        version: 3,
+        activatedAt: '2026-04-19T12:00:00.000Z'
+      })
+    ).toThrow(/policy version/i);
+  });
+
+  it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    expect(() =>
+      campaigns.setActivePolicy({
+        id: 'missing-campaign',
+        activePolicyVersion: 1,
+        locale: 'pl'
+      })
+    ).toThrow(/campaign/i);
+
+    expect(() =>
+      campaigns.setActivePolicy({
+        id: campaignId,
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    ).toThrow(/policy version/i);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+  });
+
+  it('backfills active policy versions when migrating an existing database', () => {
+    const db = createDatabase(':memory:');
+    const migrationsDir = new URL('../../src/db/migrations/', import.meta.url);
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        name TEXT PRIMARY KEY
+      )
+    `);
+
+    for (const file of [
+      '0001_init.sql',
+      '0002_session_scene_state.sql',
+      '0003_campaign_modules_and_policy.sql',
+      '0004_event_log_visibility.sql',
+      '0005_character_runtime.sql'
+    ]) {
+      db.exec(fs.readFileSync(new URL(file, migrationsDir), 'utf8'));
+      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
+    }
+
+    db.prepare(
+      `INSERT INTO campaigns (
+         id,
+         name,
+         play_mode,
+         system_module_id,
+         system_module_version,
+         locale,
+         active_policy_version
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run('camp-1', 'Ashfall', 'solo', 'example-fantasy', '0.2.0', 'en', 4);
+
+    runMigrations(db);
+
+    const policyVersions = createPolicyVersionRepository(db);
+
+    expect(policyVersions.listByCampaign('camp-1')).toEqual([
+      expect.objectContaining({
+        campaignId: 'camp-1',
+        version: 4,
+        status: 'active'
+      })
+    ]);
+  });
+
+  it('validates turn and event linkage before persisting', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const eventLog = createEventLog(db);
+    const policyVersions = createPolicyVersionRepository(db);
+    const turns = createTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toThrow(/policy version/i);
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    expect(() =>
+      eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: 'Missing turn' },
+        'public',
+        { turnId: 'missing-turn' }
+      )
+    ).toThrow(/turn/i);
+
+    expect(() =>
+      eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: 'Policy mismatch' },
+        'public',
+        { turnId: turn.id, policyVersionId: 2 }
+      )
+    ).toThrow(/policy version/i);
+
+    expect(() =>
+      eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: 'Standalone policy metadata' },
+        'public',
+        { policyVersionId: 1 }
+      )
+    ).toThrow(/turn/i);
+
+    const playerInputEventId = eventLog.append(
+      sessionId,
+      'player_input',
+      { text: 'I push the door open.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    const unlinkedEventId = eventLog.append(sessionId, 'gm_response', {
+      text: 'Not linked to the turn.'
+    });
+
+    expect(() =>
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: 9999
+      })
+    ).toThrow(/event/i);
+
+    expect(() =>
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: unlinkedEventId
+      })
+    ).toThrow(/turn/i);
+
+    const gmResponseLinkedEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      { text: 'Linked but wrong policy' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId: gmResponseLinkedEventId
+    });
+
+    expect(turns.get(turn.id)).toEqual(
+      expect.objectContaining({
+        status: 'completed'
+      })
+    );
+
+    expect(() => turns.fail(turn.id)).toThrow(/in_progress/i);
+    expect(() =>
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: gmResponseLinkedEventId
+      })
+    ).toThrow(/in_progress/i);
+
+    const secondTurn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    turns.fail(secondTurn.id);
+
+    expect(turns.get(secondTurn.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed'
+      })
+    );
+
+    expect(() =>
+      turns.complete({
+        id: secondTurn.id,
+        playerInputEventId,
+        gmResponseEventId: gmResponseLinkedEventId
+      })
+    ).toThrow(/in_progress/i);
+    expect(() => turns.fail(secondTurn.id)).toThrow(/in_progress/i);
   });
 
   it('stores runtime characters with module-owned sheets and derived cache', () => {

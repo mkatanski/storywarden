@@ -20,7 +20,12 @@ In the live REPL:
 - `/character reload` reloads the exported YAML back into runtime state
 - `/rules <query>` searches the local rules pack
 - `/checkpoint <label>` saves a checkpoint snapshot to the local SQLite store
-- `/audit` shows hidden-mechanics audit entries recorded for the current session
+- `/policy show` displays the active campaign policy
+- `/policy diff <from> <to>` shows field-level differences between policy versions
+- `/policy set <path> <value>` writes the next draft policy version
+- `/policy activate <version>` activates a policy version for the next turn
+- `/audit` shows structured hidden-mechanics explanations for the current session
+- `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version
 - `/quit` exits the session
 
 ## Environment
@@ -40,9 +45,10 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - deterministic local MCP tool bridge for rules, scene state, dice, and checkpoints
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`
-- per-campaign module pinning, locale, and versioned policy files
+- per-campaign module pinning, locale, versioned policy files, and next-turn policy activation
 - campaign prompt overrides with locale fallback to module prompt fragments
-- owner-audit visibility metadata for hidden mechanics and later inspection via `/audit`
+- durable turn identities linked to policy versions
+- owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
 - module-backed rules indexing with FTS search
 - terminal REPL with a persistent live session
 - checkpoint, event-log, and scene-state recovery

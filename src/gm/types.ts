@@ -1,11 +1,32 @@
 import type { ContextPacket } from '../memory/context-packet.js';
 import type { PlayMode } from '../core/types.js';
-import type { FailForwardMode } from '../policy/types.js';
+import type {
+  FailForwardMode,
+  InformationGenerosity,
+  KidSafetyLevel,
+  NarrationDensity,
+  NpcWarmth,
+  RetreatSafetyValve,
+  RewardCadence,
+  RollDisposition
+} from '../policy/types.js';
 
 export type GmPolicySummary = {
-  showDcs: boolean;
+  version: number;
+  rollDisposition: RollDisposition;
   failForward: FailForwardMode;
-  dmStyle: string;
+  informationGenerosity: InformationGenerosity;
+  retreatSafetyValve: RetreatSafetyValve;
+  rewardCadence: RewardCadence;
+  narrationDensity: NarrationDensity;
+  npcWarmth: NpcWarmth;
+  kidSafetyLevel: KidSafetyLevel;
+};
+
+export type GmEnginePolicy = {
+  locale: string;
+  showDcs: boolean;
+  allowHiddenRolls: boolean;
 };
 
 export type GmRunContext = {
@@ -13,7 +34,7 @@ export type GmRunContext = {
   playMode: PlayMode;
   checkpointLabels: string[];
   contextPacket: ContextPacket;
-  locale: string;
+  enginePolicy: GmEnginePolicy;
   policySummary: GmPolicySummary;
   promptBundle: Record<string, string>;
 };

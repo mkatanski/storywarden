@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
+import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 
 describe('createEventLog', () => {
@@ -15,16 +18,88 @@ describe('createEventLog', () => {
     events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
 
     expect(events.listRecent('session_1')).toEqual([
-      {
+      expect.objectContaining({
+        eventId: 2,
         kind: 'dialogue:add',
         payload: { speaker: 'Nim' },
-        visibility: 'public'
-      },
-      {
+        visibility: 'public',
+        turnId: null,
+        policyVersionId: null,
+        createdAt: expect.any(String)
+      }),
+      expect.objectContaining({
+        eventId: 1,
         kind: 'scene:update',
         payload: { locationId: 'hall', round: 2 },
-        visibility: 'public'
-      }
+        visibility: 'public',
+        turnId: null,
+        policyVersionId: null,
+        createdAt: expect.any(String)
+      })
+    ]);
+  });
+
+  it('returns owner audit entries in chronological order for audit rendering', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = createEventLog(db);
+
+    events.append('session_1', 'gm_response', { text: 'Visible narration' });
+    events.append('session_1', 'dc_assigned', { dc: 15 }, 'owner_audit');
+    events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
+
+    expect(events.listOwnerAudit('session_1')).toEqual([
+      expect.objectContaining({
+        eventId: 2,
+        kind: 'dc_assigned',
+        visibility: 'owner_audit'
+      }),
+      expect.objectContaining({
+        eventId: 3,
+        kind: 'gm_roll',
+        visibility: 'gm_hidden'
+      })
+    ]);
+  });
+
+  it('auto-populates policy version id for turn-linked events', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const events = createEventLog(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const eventId = events.append(
+      sessionId,
+      'gm_response',
+      { text: 'Auto linked policy metadata' },
+      'public',
+      { turnId: turn.id }
+    );
+
+    expect(events.listRecent(sessionId)).toEqual([
+      expect.objectContaining({
+        eventId,
+        turnId: turn.id,
+        policyVersionId: 1
+      })
     ]);
   });
 });

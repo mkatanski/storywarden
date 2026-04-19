@@ -41,13 +41,17 @@ The platform cannot yet:
 ### Prompt And Policy Support
 
 - campaign policy files: `campaigns/<campaign-id>/policy/policy.vN.yaml`
+- richer fixed table-style policy schema with versioned activation
+- minimal operator policy commands for show, diff, set, and activate
 - prompt fragment resolution with locale fallback
 - campaign prompt overrides on disk
 
 ### Audit Support
 
 - visibility values: `public`, `gm_hidden`, `owner_audit`, `reveal_later`
-- `/audit` command for owner-visible hidden mechanics
+- durable turn ids linked to policy versions
+- `/audit` for structured hidden decision summaries
+- `/explain-turn` for one-turn owner explanations
 
 ## Important Limits
 

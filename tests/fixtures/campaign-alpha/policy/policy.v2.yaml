@@ -1,9 +1,16 @@
+schemaVersion: 1
 version: 2
 engine:
+  locale: pl
   showDcs: false
   allowHiddenRolls: true
-  locale: pl
-prompt:
+judgment:
+  rollDisposition: standard
   failForward: soft
-  dmStyle: grim_focus
   informationGenerosity: medium
+  retreatSafetyValve: soft
+  rewardCadence: standard
+tone:
+  narrationDensity: rich
+  npcWarmth: warm
+  kidSafetyLevel: cautious

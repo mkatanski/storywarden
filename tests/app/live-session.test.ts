@@ -6,6 +6,8 @@ import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCanonRepository } from '../../src/db/repositories/canon-repository.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createExplanationRepository } from '../../src/db/repositories/explanation-repository.js';
+import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 import type { GmRunContext } from '../../src/gm/types.js';
 
@@ -99,7 +101,45 @@ describe('createLiveSession', () => {
         ),
         'utf8'
       )
-    ).resolves.toContain('version: 1');
+    ).resolves.toEqual(
+      expect.stringContaining('schemaVersion: 1')
+    );
+    await expect(
+      fs.readFile(
+        path.join(
+          dataDir,
+          'campaigns',
+          'default-campaign',
+          'policy',
+          'policy.v1.yaml'
+        ),
+        'utf8'
+      )
+    ).resolves.toEqual(expect.stringContaining('engine:\n  locale: en'));
+    await expect(
+      fs.readFile(
+        path.join(
+          dataDir,
+          'campaigns',
+          'default-campaign',
+          'policy',
+          'policy.v1.yaml'
+        ),
+        'utf8'
+      )
+    ).resolves.toEqual(expect.stringContaining('judgment:\n  rollDisposition: standard'));
+    await expect(
+      fs.readFile(
+        path.join(
+          dataDir,
+          'campaigns',
+          'default-campaign',
+          'policy',
+          'policy.v1.yaml'
+        ),
+        'utf8'
+      )
+    ).resolves.toEqual(expect.stringContaining('tone:\n  narrationDensity: balanced'));
   });
 
   it('supports character import, creation draft, export, and reload commands', async () => {
@@ -156,7 +196,7 @@ describe('createLiveSession', () => {
     expect(reloadResult.output).toContain('Character reloaded');
   });
 
-  it('hydrates a live session from the pinned system module and locale policy', async () => {
+  it('hydrates a live session from the policy locale even when the campaign locale differs', async () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -169,7 +209,7 @@ describe('createLiveSession', () => {
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0',
-      locale: 'pl',
+      locale: 'en',
       activePolicyVersion: 2
     });
 
@@ -178,15 +218,22 @@ describe('createLiveSession', () => {
     });
     await fs.writeFile(
       path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v2.yaml'),
-      `version: 2
+      `schemaVersion: 1
+version: 2
 engine:
+  locale: pl
   showDcs: false
   allowHiddenRolls: true
-  locale: pl
-prompt:
+judgment:
+  rollDisposition: standard
   failForward: soft
-  dmStyle: grim_focus
   informationGenerosity: medium
+  retreatSafetyValve: soft
+  rewardCadence: standard
+tone:
+  narrationDensity: rich
+  npcWarmth: warm
+  kidSafetyLevel: cautious
 `,
       'utf8'
     );
@@ -199,18 +246,38 @@ prompt:
       {
         campaignId,
         runNarration: async (_input, context) => {
-          expect(context.locale).toBe('pl');
-          expect(context.policySummary).toEqual({
+          expect(context.enginePolicy).toEqual({
+            locale: 'pl',
             showDcs: false,
+            allowHiddenRolls: true
+          });
+          expect(context.policySummary).toEqual({
+            version: 2,
+            rollDisposition: 'standard',
             failForward: 'soft',
-            dmStyle: 'grim_focus'
+            informationGenerosity: 'medium',
+            retreatSafetyValve: 'soft',
+            rewardCadence: 'standard',
+            narrationDensity: 'rich',
+            npcWarmth: 'warm',
+            kidSafetyLevel: 'cautious'
           });
           expect(context.promptBundle.gm_contract).toContain('Jestes');
-          expect(context.contextPacket.locale).toBe('pl');
-          expect(context.contextPacket.policy).toEqual({
+          expect(context.contextPacket.enginePolicy).toEqual({
+            locale: 'pl',
             showDcs: false,
+            allowHiddenRolls: true
+          });
+          expect(context.contextPacket.policySummary).toEqual({
+            version: 2,
+            rollDisposition: 'standard',
             failForward: 'soft',
-            dmStyle: 'grim_focus'
+            informationGenerosity: 'medium',
+            retreatSafetyValve: 'soft',
+            rewardCadence: 'standard',
+            narrationDensity: 'rich',
+            npcWarmth: 'warm',
+            kidSafetyLevel: 'cautious'
           });
           return 'ok';
         }
@@ -390,6 +457,49 @@ prompt:
     ]);
   });
 
+  it('activates a policy version for the next turn rather than the current one', async () => {
+    const dataDir = await createTempDir();
+    const seenVersions: number[] = [];
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, context) => {
+          seenVersions.push((context.policySummary as { version: number }).version);
+          return 'ok';
+        }
+      }
+    );
+
+    await session.handleInput('First turn.');
+    await session.handleInput('/policy set judgment.failForward strong');
+    await session.handleInput('/policy activate 2');
+    await session.handleInput('Second turn.');
+
+    expect(seenVersions).toEqual([1, 2]);
+  });
+
+  it('shows the active policy as a compact summary', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession({
+      OPENAI_API_KEY: 'test-key',
+      CODEX_DM_DATA_DIR: dataDir
+    });
+
+    const result = await session.handleInput('/policy show');
+
+    expect(result.output).toContain('Policy v1 (active):');
+    expect(result.output).toContain('"version": 1');
+    expect(result.output).toContain('"enginePolicy"');
+    expect(result.output).toContain('"locale": "en"');
+    expect(result.output).toContain('"showDcs": false');
+    expect(result.output).toContain('"allowHiddenRolls": true');
+    expect(result.output).toContain('"policySummary"');
+    expect(result.output).not.toContain('"summary"');
+  });
+
   it('returns a clear empty message for /audit when no hidden mechanics exist', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
@@ -407,7 +517,7 @@ prompt:
     });
   });
 
-  it('returns serialized hidden mechanics for /audit', async () => {
+  it('returns structured explanation envelopes for /audit', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -418,37 +528,77 @@ prompt:
         runNarration: async (input) => `Narrated: ${input}`
       }
     );
+
+    await session.handleInput('Open the sealed door.');
+
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const eventLog = createEventLog(db);
+    const turns = createTurnRepository(db);
+    const explanations = createExplanationRepository(db);
+    const latestTurn = turns.getLatestForSession(session.sessionId);
 
-    eventLog.append(session.sessionId, 'gm_response', { text: 'Visible narration' });
-    eventLog.append(
-      session.sessionId,
-      'dc_assigned',
-      { dc: 15, label: 'Survival' },
-      'owner_audit'
-    );
-    eventLog.append(session.sessionId, 'gm_roll', { total: 18 }, 'gm_hidden');
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    explanations.create({
+      explanationRef: 'exp-hidden-dc',
+      eventId: latestTurn.playerInputEventId ?? 1,
+      turnId: latestTurn.id,
+      policyVersionId: latestTurn.policyVersionId,
+      visibility: 'owner_audit',
+      decisionKind: 'hidden_dc',
+      summary: 'Kept the DC hidden from the table.',
+      outcomeEventId: latestTurn.gmResponseEventId
+    });
 
     const result = await session.handleInput('/audit');
 
-    expect(result.output).toBe(`Audit: ${JSON.stringify(
-      [
-        {
-          kind: 'dc_assigned',
-          payload: { dc: 15, label: 'Survival' },
-          visibility: 'owner_audit'
-        },
-        {
-          kind: 'gm_roll',
-          payload: { total: 18 },
-          visibility: 'gm_hidden'
-        }
-      ],
-      null,
-      2
-    )}`);
+    expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
+  });
+
+  it('keeps legacy owner-audit events visible alongside structured explanations in /audit', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (input) => `Narrated: ${input}`
+      }
+    );
+
+    await session.handleInput('Open the sealed door.');
+    await session.handleInput('/policy set judgment.failForward strong');
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const turns = createTurnRepository(db);
+    const explanations = createExplanationRepository(db);
+    const latestTurn = turns.getLatestForSession(session.sessionId);
+
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    explanations.create({
+      explanationRef: 'exp-hidden-dc',
+      eventId: latestTurn.playerInputEventId ?? 1,
+      turnId: latestTurn.id,
+      policyVersionId: latestTurn.policyVersionId,
+      visibility: 'owner_audit',
+      decisionKind: 'hidden_dc',
+      summary: 'Kept the DC hidden from the table.',
+      outcomeEventId: latestTurn.gmResponseEventId
+    });
+
+    const result = await session.handleInput('/audit');
+
+    expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain('"kind": "policy_change"');
+    expect(result.output).toContain('"changeKind": "version_created"');
   });
 
   it('keeps older hidden audit entries visible after more than 20 public events', async () => {
@@ -464,32 +614,175 @@ prompt:
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const eventLog = createEventLog(db);
+    const turns = createTurnRepository(db);
+    const explanations = createExplanationRepository(db);
 
-    eventLog.append(
-      session.sessionId,
-      'dc_assigned',
-      { dc: 15, label: 'Survival' },
-      'owner_audit'
-    );
+    await session.handleInput('Inspect the hidden chamber.');
+
+    const latestTurn = turns.getLatestForSession(session.sessionId);
+
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    explanations.create({
+      explanationRef: 'exp-older',
+      eventId: latestTurn.playerInputEventId ?? 1,
+      turnId: latestTurn.id,
+      policyVersionId: latestTurn.policyVersionId,
+      visibility: 'owner_audit',
+      decisionKind: 'hidden_dc',
+      summary: 'Kept the DC hidden from the table.',
+      outcomeEventId: latestTurn.gmResponseEventId
+    });
 
     for (let index = 1; index <= 21; index++) {
-      eventLog.append(session.sessionId, 'gm_response', { text: `Public ${index}` });
+      await session.handleInput(`Public ${index}`);
     }
 
     const result = await session.handleInput('/audit');
 
-    expect(result.output).toBe(`Audit: ${JSON.stringify(
-      [
-        {
-          kind: 'dc_assigned',
-          payload: { dc: 15, label: 'Survival' },
-          visibility: 'owner_audit'
+    expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
+  });
+
+  it('explains the latest turn against the captured policy version after activation moves on', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'ok'
+      }
+    );
+
+    await session.handleInput('Inspect the archway.');
+    await session.handleInput('/policy set judgment.failForward strong');
+    await session.handleInput('/policy activate 2');
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const turns = createTurnRepository(db);
+    const explanations = createExplanationRepository(db);
+    const latestTurn = turns.getLatestForSession(session.sessionId);
+
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    explanations.create({
+      explanationRef: 'exp-passive',
+      eventId: latestTurn.playerInputEventId ?? 1,
+      turnId: latestTurn.id,
+      policyVersionId: latestTurn.policyVersionId,
+      visibility: 'owner_audit',
+      decisionKind: 'passive_notice',
+      summary: 'Used a passive threshold instead of asking for a roll.',
+      outcomeEventId: latestTurn.gmResponseEventId
+    });
+
+    const result = await session.handleInput('/explain-turn latest');
+
+    expect(result.output).toContain(`"policyVersionId": ${latestTurn.policyVersionId}`);
+    expect(result.output).toContain('"currentActivePolicyVersion": 2');
+    expect(result.output).toContain('"decisionKind": "passive_notice"');
+  });
+
+  it('returns the explicit empty explanation message when a turn has no explanations', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'ok'
+      }
+    );
+
+    await session.handleInput('Look around carefully.');
+
+    const result = await session.handleInput('/explain-turn latest');
+
+    expect(result.output).toContain('"explanations": []');
+    expect(result.output).toContain(
+      '"message": "No hidden or policy-relevant decisions recorded for this turn."'
+    );
+  });
+
+  it('does not allow /explain-turn to read another session by turn id', async () => {
+    const dataDir = await createTempDir();
+    const firstSession = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        campaignId: 'campaign-a',
+        runNarration: async () => 'A'
+      }
+    );
+    const secondSession = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        campaignId: 'campaign-b',
+        runNarration: async () => 'B'
+      }
+    );
+
+    await firstSession.handleInput('Scout ahead.');
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const turns = createTurnRepository(db);
+    const foreignTurn = turns.getLatestForSession(firstSession.sessionId);
+
+    if (!foreignTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    await expect(secondSession.handleInput(`/explain-turn ${foreignTurn.id}`)).resolves.toEqual({
+      output: 'Explain turn: no recorded turn found.'
+    });
+  });
+
+  it('retains player input linkage when a recorded turn fails', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => {
+          throw new Error('Narration failed');
         }
-      ],
-      null,
-      2
-    )}`);
+      }
+    );
+
+    await expect(session.handleInput('Trigger a failure.')).rejects.toThrow('Narration failed');
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const turns = createTurnRepository(db);
+    const latestTurn = turns.getLatestForSession(session.sessionId);
+
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    expect(latestTurn).toEqual(
+      expect.objectContaining({
+        status: 'failed',
+        playerInputEventId: expect.any(Number),
+        gmResponseEventId: null
+      })
+    );
   });
 
   it('isolates scene context and checkpoint labels across campaigns in the same data directory', async () => {

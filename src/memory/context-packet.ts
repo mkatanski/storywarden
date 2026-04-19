@@ -1,5 +1,5 @@
 import type { CharacterSummary, SceneState } from '../core/types.js';
-import type { GmPolicySummary } from '../gm/types.js';
+import type { GmEnginePolicy, GmPolicySummary } from '../gm/types.js';
 
 export type ContextPacket<TParty extends Record<string, unknown> = CharacterSummary> = {
   rules: Array<{ title: string; text: string }>;
@@ -7,8 +7,8 @@ export type ContextPacket<TParty extends Record<string, unknown> = CharacterSumm
   party: TParty[];
   recap: string;
   recentDialogue: string[];
-  locale: string;
-  policy: GmPolicySummary;
+  enginePolicy: GmEnginePolicy;
+  policySummary: GmPolicySummary;
 };
 
 export function buildContextPacket<TParty extends Record<string, unknown>>(input: {
@@ -17,7 +17,7 @@ export function buildContextPacket<TParty extends Record<string, unknown>>(input
   party: TParty[];
   recap: string;
   dialogue: string[];
-  locale: string;
+  enginePolicy: GmEnginePolicy;
   policySummary: GmPolicySummary;
 }): ContextPacket<TParty> {
   return {
@@ -26,7 +26,7 @@ export function buildContextPacket<TParty extends Record<string, unknown>>(input
     party: input.party,
     recap: input.recap,
     recentDialogue: input.dialogue.slice(-4),
-    locale: input.locale,
-    policy: input.policySummary
+    enginePolicy: input.enginePolicy,
+    policySummary: input.policySummary
   };
 }

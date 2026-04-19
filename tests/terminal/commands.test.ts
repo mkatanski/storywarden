@@ -17,6 +17,16 @@ describe('parseCommand', () => {
       name: 'audit',
       args: []
     });
+
+    expect(parseCommand('/policy show')).toEqual({
+      name: 'policy',
+      args: ['show']
+    });
+
+    expect(parseCommand('/policy activate 2')).toEqual({
+      name: 'policy',
+      args: ['activate', '2']
+    });
   });
 
   it('returns null for plain dialogue', () => {

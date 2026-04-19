@@ -55,8 +55,8 @@ Respond to the player in immersive plain text.
 
 function buildGmTurnInput(input: string, context: GmRunContext) {
   const localeSection =
-    typeof context.locale === 'string' && context.locale.length > 0
-      ? `Session locale: ${context.locale}\n\n`
+    typeof context.enginePolicy.locale === 'string' && context.enginePolicy.locale.length > 0
+      ? `Session locale: ${context.enginePolicy.locale}\n\n`
       : '';
 
   return `

@@ -1,14 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildTurnExplanationDossier, serializeTurnExplanation } from '../audit/explain-turn.js';
 import { collectOwnerAuditEntries, serializeOwnerAudit } from '../audit/turn-audit.js';
+import type { AuditEventEntry, OwnerAuditEntry } from '../audit/types.js';
 import { loadConfig } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
+import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
+import { createPolicyVersionRepository } from '../db/repositories/policy-version-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createTurnRepository } from '../db/repositories/turn-repository.js';
 import { createCharacterCreationService } from '../characters/creation-service.js';
 import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
@@ -20,7 +25,10 @@ import { buildContextPacket } from '../memory/context-packet.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
+import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { loadCampaignPolicy } from '../policy/policy-loader.js';
+import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summary.js';
+import { createPolicyService } from '../policy/policy-service.js';
 import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
 import { createResolutionService } from '../resolution/service.js';
 import type { ResolutionResult } from '../resolution/types.js';
@@ -140,9 +148,67 @@ function buildRulesContext(
   return Array.from(hits.values()).slice(0, 5);
 }
 
-function buildAuditOutput(eventLog: ReturnType<typeof createEventLog>, sessionId: string) {
-  const entries = collectOwnerAuditEntries(eventLog.listOwnerAudit(sessionId));
-  return serializeOwnerAudit(entries);
+function buildAuditOutput(
+  entries: Array<AuditEventEntry | OwnerAuditEntry>
+) {
+  const entriesToSerialize = collectOwnerAuditEntries(entries);
+
+  return serializeOwnerAudit(entriesToSerialize);
+}
+
+function failTurnSafely(
+  turns: ReturnType<typeof createTurnRepository>,
+  input: {
+    turnId: string;
+    playerInputEventId?: number | null;
+    gmResponseEventId?: number | null;
+  },
+  originalError: unknown
+): never {
+  try {
+    turns.fail({
+      id: input.turnId,
+      playerInputEventId: input.playerInputEventId,
+      gmResponseEventId: input.gmResponseEventId
+    });
+  } catch {
+    // Preserve the original failure; turn failure is best-effort cleanup.
+  }
+
+  throw originalError;
+}
+
+function serializeTurnExplanationForSession(
+  turns: ReturnType<typeof createTurnRepository>,
+  explanations: ReturnType<typeof createExplanationRepository>,
+  sessionId: string,
+  selector: string,
+  currentActivePolicyVersion: number
+) {
+  const turn =
+    selector === 'latest'
+      ? turns.getLatestForSession(sessionId)
+      : (() => {
+          const selectedTurn = turns.get(selector);
+
+          if (!selectedTurn || selectedTurn.sessionId !== sessionId) {
+            return null;
+          }
+
+          return selectedTurn;
+        })();
+
+  if (!turn) {
+    return serializeTurnExplanation(null);
+  }
+
+  const dossier = buildTurnExplanationDossier({
+    turn,
+    currentActivePolicyVersion,
+    explanations: collectOwnerAuditEntries(explanations.listByTurn(turn.id))
+  });
+
+  return serializeTurnExplanation(dossier);
 }
 
 function resolutionEventVisibility(result: ResolutionResult) {
@@ -187,19 +253,6 @@ function buildCampaignDir(dataDir: string, campaignId: string) {
   );
 }
 
-function buildDefaultPolicyFileContents(version: number, locale: string) {
-  return `version: ${version}
-engine:
-  showDcs: false
-  allowHiddenRolls: true
-  locale: ${locale}
-prompt:
-  failForward: off
-  dmStyle: direct
-  informationGenerosity: medium
-`;
-}
-
 function ensureCampaignPolicyFile(input: {
   campaignDir: string;
   locale: string;
@@ -215,7 +268,10 @@ function ensureCampaignPolicyFile(input: {
   fs.mkdirSync(policyDir, { recursive: true });
   fs.writeFileSync(
     policyFile,
-    buildDefaultPolicyFileContents(input.version, input.locale),
+    buildDefaultCampaignPolicyFileContents({
+      locale: input.locale,
+      version: input.version
+    }),
     'utf8'
   );
 
@@ -239,17 +295,14 @@ function loadCampaignRuntimeResources(input: {
     campaignDir: toDirectoryUrl(campaignDir),
     version: input.campaign.activePolicyVersion
   });
-  const policySummary: GmPolicySummary = {
-    showDcs: policy.engine.showDcs,
-    failForward: policy.prompt.failForward,
-    dmStyle: policy.prompt.dmStyle
-  };
 
   return {
-    policySummary,
+    policy,
+    enginePolicy: buildGmEnginePolicy(policy),
+    policySummary: buildGmPolicySummary(policy),
     promptBundle: resolvePromptBundle({
       campaignDir: toDirectoryUrl(campaignDir),
-      locale: input.campaign.locale,
+      locale: policy.engine.locale,
       modulePromptsRoot: toDirectoryUrl(system.promptsRoot),
       defaultLocale: system.defaultLocale,
       fragments: DEFAULT_PROMPT_FRAGMENTS
@@ -273,6 +326,9 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
+  const turns = createTurnRepository(db);
+  const explanations = createExplanationRepository(db);
+  const policyVersions = createPolicyVersionRepository(db);
   const rules = createRulesService(db);
   const campaignId = assertSafePathSegment(
     options.campaignId ?? DEFAULT_CAMPAIGN_ID,
@@ -300,27 +356,35 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   });
 
   const persistedCampaign = campaigns.get(campaignId);
+  const campaignDir = buildCampaignDir(dataDir, campaignId);
 
   if (!persistedCampaign) {
     throw new Error(`Missing campaign after initialization: ${campaignId}`);
   }
   if (!existingCampaign) {
     ensureCampaignPolicyFile({
-      campaignDir: buildCampaignDir(dataDir, campaignId),
+      campaignDir,
       locale: persistedCampaign.locale,
       version: persistedCampaign.activePolicyVersion
     });
   }
-  const runtimeResources = loadCampaignRuntimeResources({
+  const initialResources = loadCampaignRuntimeResources({
     campaign: persistedCampaign,
     campaignId,
     dataDir
   });
-  const campaignLocale = persistedCampaign.locale;
+  const policyService = createPolicyService({
+    campaignDir,
+    campaignId,
+    sessionId,
+    campaigns,
+    policyVersions,
+    eventLog
+  });
   const characterService = createCharacterService({
     dataDir,
     repo: characters,
-    system: runtimeResources.system
+    system: initialResources.system
   });
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
@@ -337,11 +401,11 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     return character;
   };
   const resolutionService = createResolutionService({
-    profiles: runtimeResources.system.resolution?.profiles ?? [],
+    profiles: initialResources.system.resolution?.profiles ?? [],
     getCharacter: getScopedResolutionCharacter
   });
   const creationService = createCharacterCreationService({
-    system: runtimeResources.system,
+    system: initialResources.system,
     suggest:
       options.generateCharacterSuggestion ??
       (async () => ({}))
@@ -405,10 +469,24 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
   }
 
-  const rulesPack = createRulesPackFromModule(runtimeResources.system);
+  const rulesPack = createRulesPackFromModule(initialResources.system);
   const rulesPackId = rulesPack.id;
 
   rules.indexPack(rulesPack);
+
+  function loadCurrentCampaignRuntimeResources() {
+    const campaign = campaigns.get(campaignId);
+
+    if (!campaign) {
+      throw new Error(`Missing campaign: ${campaignId}`);
+    }
+
+    return loadCampaignRuntimeResources({
+      campaign,
+      campaignId,
+      dataDir
+    });
+  }
 
   const saveCheckpoint = async (label: string) => {
     const session = sessions.get(sessionId);
@@ -727,13 +805,113 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       };
     }
 
-    if (command?.name === 'audit') {
+    if (command?.name === 'policy') {
+      const [action, ...rest] = command.args;
+
+      if (action === 'show') {
+        const policy = policyService.showActivePolicy();
+        const enginePolicy = buildGmEnginePolicy(policy);
+        const policySummary = buildGmPolicySummary(policy);
+
+        return {
+          output: `Policy v${policy.version} (active):\n${JSON.stringify(
+            {
+              version: policy.version,
+              enginePolicy,
+              policySummary
+            },
+            null,
+            2
+          )}`
+        };
+      }
+
+      if (action === 'diff') {
+        const [fromRaw, toRaw] = rest;
+        const fromVersion = Number(fromRaw);
+        const toVersion = Number(toRaw);
+
+        if (!Number.isInteger(fromVersion) || !Number.isInteger(toVersion)) {
+          return {
+            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+          };
+        }
+
+        const diff = policyService.diffVersions(fromVersion, toVersion);
+
+        return {
+          output: `Policy diff ${fromVersion} -> ${toVersion}:\n${JSON.stringify(diff, null, 2)}`
+        };
+      }
+
+      if (action === 'set') {
+        const [pathExpression, ...valueParts] = rest;
+        const rawValue = valueParts.join(' ').trim();
+
+        if (!pathExpression || !rawValue) {
+          return {
+            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+          };
+        }
+
+        const draft = policyService.setValue(pathExpression, rawValue);
+
+        return {
+          output: `Policy draft created: v${draft.version}`
+        };
+      }
+
+      if (action === 'activate') {
+        const version = Number(rest[0]);
+
+        if (!Number.isInteger(version)) {
+          return {
+            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+          };
+        }
+
+        policyService.activateVersion(version);
+
+        return {
+          output: `Policy v${version} activated for the next turn.`
+        };
+      }
+
       return {
-        output: buildAuditOutput(eventLog, sessionId)
+        output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
       };
     }
 
-    eventLog.append(sessionId, 'player_input', { text: input });
+    if (command?.name === 'audit') {
+      const structuredEntries = explanations.listBySession(sessionId);
+      const explainedEventIds = new Set(structuredEntries.map((entry) => entry.eventId));
+      const legacyEntries = eventLog
+        .listOwnerAudit(sessionId)
+        .filter((entry) => !explainedEventIds.has(entry.eventId));
+
+      return {
+        output: buildAuditOutput([...structuredEntries, ...legacyEntries])
+      };
+    }
+
+    if (command?.name === 'explain-turn') {
+      const selector = command.args[0] ?? 'latest';
+      const campaign = campaigns.get(campaignId);
+
+      if (!campaign) {
+        throw new Error(`Missing campaign: ${campaignId}`);
+      }
+
+      return {
+        output: serializeTurnExplanationForSession(
+          turns,
+          explanations,
+          sessionId,
+          selector,
+          campaign.activePolicyVersion
+        )
+      };
+    }
 
     const session = sessions.get(sessionId);
 
@@ -741,31 +919,76 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       throw new Error(`Missing session: ${sessionId}`);
     }
 
-    const context: GmRunContext = {
+    const runtimeResources = loadCurrentCampaignRuntimeResources();
+    const turn = turns.start({
       sessionId,
-      playMode,
-      checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
-      // Temporary Task 4 bridge: keep the stricter GM contract satisfied until
-      // the policy/module bootstrap wiring is added in Task 5.
-      contextPacket: buildContextPacket({
-        rules: buildRulesContext(rules, input, rulesPackId),
-        scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-        party: characters.listSummaries(campaignId),
-        recap: session.recap,
-        dialogue: listRecentDialogue(eventLog, sessionId, 8),
-        locale: campaignLocale,
-        policySummary: runtimeResources.policySummary
-      }),
-      locale: campaignLocale,
-      policySummary: runtimeResources.policySummary,
-      promptBundle: runtimeResources.promptBundle
-    };
-    const output = await runNarration(input, context, { registry });
+      policyVersionId: runtimeResources.policy.version
+    });
+    let playerInputEventId: number | null = null;
+    let gmResponseEventId: number | null = null;
 
-    eventLog.append(sessionId, 'gm_response', { text: output });
-    sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
+    try {
+      playerInputEventId = eventLog.append(
+        sessionId,
+        'player_input',
+        { text: input },
+        'public',
+        {
+          turnId: turn.id,
+          policyVersionId: turn.policyVersionId
+        }
+      );
 
-    return { output };
+      const context: GmRunContext = {
+        sessionId,
+        playMode,
+        checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
+        contextPacket: buildContextPacket({
+          rules: buildRulesContext(rules, input, rulesPackId),
+          scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+          party: characters.listSummaries(campaignId),
+          recap: session.recap,
+          dialogue: listRecentDialogue(eventLog, sessionId, 8),
+          enginePolicy: runtimeResources.enginePolicy,
+          policySummary: runtimeResources.policySummary
+        }),
+        enginePolicy: runtimeResources.enginePolicy,
+        policySummary: runtimeResources.policySummary,
+        promptBundle: runtimeResources.promptBundle
+      };
+      const output = await runNarration(input, context, { registry });
+
+      gmResponseEventId = eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: output },
+        'public',
+        {
+          turnId: turn.id,
+          policyVersionId: turn.policyVersionId
+        }
+      );
+
+      sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
+
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId
+      });
+
+      return { output };
+    } catch (error) {
+      return failTurnSafely(
+        turns,
+        {
+          turnId: turn.id,
+          playerInputEventId,
+          gmResponseEventId
+        },
+        error
+      );
+    }
   }
 
   return {
@@ -847,7 +1070,7 @@ export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-
 
     if (command?.name === 'audit') {
       return {
-        output: buildAuditOutput(eventLog, sessionId)
+        output: buildAuditOutput(eventLog.listOwnerAudit(sessionId))
       };
     }
 
