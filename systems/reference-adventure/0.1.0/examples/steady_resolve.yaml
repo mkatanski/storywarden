@@ -1,0 +1,39 @@
+id: steady_resolve
+kind: resolution
+ruleIds:
+  - expedition
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      saves:
+        resolve:
+          total: 4
+request:
+  method: save
+  payload:
+    profileId: steady_resolve
+    actorCharacterId: lookout_1
+    actor:
+      source: auto
+      reasonCode: steady_breath
+    target:
+      kind: dc
+      value: 1
+      visibility: public
+expect:
+  kind: save
+  profileId: steady_resolve
+  sourceOfResolution: auto
+  classification: success
+  total: 4
+  reasonCode: steady_breath

@@ -256,6 +256,39 @@ describe('loadCharacterStateDefinitions', () => {
     ).toThrowError(/duplicate effect id/i);
   });
 
+  it('rejects invalid character_pointer.path values', () => {
+    const { resourcesPath, effectsPath } = writeDefinitionFiles(
+      [
+        'resources:',
+        '  - id: stamina',
+        '    visibility: public',
+        '    initialValue:',
+        '      kind: character_pointer',
+        '      source: module_sheet',
+        '      path: not-a-pointer',
+        '    maxValue:',
+        '      kind: fixed',
+        '      value: 6',
+        'recoveries: []'
+      ].join('\n'),
+      [
+        'effects:',
+        '  - id: watchful_focus',
+        '    visibility: public',
+        '    exclusiveBehavior: reject',
+        '    duration:',
+        '      kind: indefinite'
+      ].join('\n')
+    );
+
+    expect(() =>
+      loadCharacterStateDefinitions({
+        resourcesPath,
+        effectsPath
+      })
+    ).toThrowError(/invalid json pointer/i);
+  });
+
   it('rejects unresolved recovery resource references', () => {
     const { resourcesPath, effectsPath } = writeDefinitionFiles(
       [

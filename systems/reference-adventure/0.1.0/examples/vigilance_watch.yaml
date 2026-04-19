@@ -1,0 +1,40 @@
+id: vigilance_watch
+kind: resolution
+ruleIds:
+  - awareness
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      checks:
+        vigilance:
+          total: 5
+          passive: 15
+request:
+  method: check
+  payload:
+    profileId: vigilance
+    actorCharacterId: lookout_1
+    actor:
+      source: passive
+      reasonCode: passive_threshold_met
+    target:
+      kind: dc
+      value: 14
+      visibility: hidden
+expect:
+  kind: check
+  profileId: vigilance
+  sourceOfResolution: passive
+  classification: success
+  total: 15
+  reasonCode: passive_threshold_met

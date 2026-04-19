@@ -1,0 +1,27 @@
+type: prompt_assisted
+steps:
+  - id: archetype
+    prompt: Ask what kind of expedition specialist the player wants to be.
+    target: /identity/archetype
+    options:
+      - id: lookout
+        label: Lookout
+        apply:
+          - op: set
+            path: /identity/archetype
+            value: Lookout
+          - op: set
+            path: /mechanics/core/focus
+            value: awareness
+      - id: envoy
+        label: Envoy
+        apply:
+          - op: set
+            path: /identity/archetype
+            value: Envoy
+          - op: set
+            path: /mechanics/core/focus
+            value: negotiation
+  - id: origin
+    prompt: Ask where the character learned expedition work.
+    target: /narrative/origin

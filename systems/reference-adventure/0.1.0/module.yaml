@@ -1,0 +1,31 @@
+id: reference-adventure
+version: 0.1.0
+displayName: Reference Adventure
+engineVersion: 1
+defaultLocale: en
+supportedLocales:
+  - en
+schema:
+  character: schema/character.yaml
+  resources: schema/resources.yaml
+  effects: schema/effects.yaml
+character:
+  creation: creation/character.yaml
+  mappings:
+    displayName: /identity/name
+    summary:
+      - /identity/archetype
+      - /narrative/origin
+    primaryTraits:
+      - /mechanics/core
+resolution:
+  profiles: resolution/profiles.yaml
+cadence:
+  definitions: cadence/definitions.yaml
+rules:
+  - rules/awareness.yaml
+  - rules/expedition.yaml
+prompts:
+  root: prompts
+extensions:
+  mode: declarative

@@ -1,0 +1,22 @@
+effects:
+  - id: watchful_focus
+    visibility: public
+    exclusiveSlotKey: focus
+    exclusiveBehavior: supersede
+    duration:
+      kind: step_count
+      counter: exchange
+      amount: 2
+  - id: signal_mark
+    visibility: owner_audit
+    exclusiveBehavior: reject
+    duration:
+      kind: elapsed_time
+      unit: minute
+      amount: 30
+  - id: expedition_fatigue
+    visibility: gm_hidden
+    exclusiveBehavior: reject
+    duration:
+      kind: until_recovery
+      recoveryId: breather

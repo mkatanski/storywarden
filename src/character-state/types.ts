@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
 import { visibilitySchema } from '../audit/types.js';
 
 const definitionIdSchema = z.string().trim().min(1);
@@ -14,7 +15,7 @@ const characterPointerNumericSourceSchema = z
   .object({
     kind: z.literal('character_pointer'),
     source: z.enum(['module_sheet', 'derived_cache']),
-    path: z.string().min(1),
+    path: safeJsonPointerPathSchema,
     default: z.number().int().min(0).optional()
   })
   .strict();

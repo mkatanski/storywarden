@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
 import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
 import type { ResolutionProfile } from '../resolution/types.js';
 
 export const characterMappingsSchema = z.object({
-  displayName: z.string().min(1),
-  summary: z.array(z.string().min(1)).default([]),
-  primaryTraits: z.array(z.string().min(1)).default([]),
-  resourcePaths: z.record(z.string(), z.string().min(1)).default({})
+  displayName: safeJsonPointerPathSchema,
+  summary: z.array(safeJsonPointerPathSchema).default([]),
+  primaryTraits: z.array(safeJsonPointerPathSchema).default([]),
+  resourcePaths: z.record(z.string(), safeJsonPointerPathSchema).default({})
 }).strict();
 
 const resolutionContractSchema = z.object({

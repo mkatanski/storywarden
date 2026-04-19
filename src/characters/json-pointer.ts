@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 function decodeSegment(segment: string) {
   return segment.replace(/~1/g, '/').replace(/~0/g, '~');
 }
@@ -31,6 +33,17 @@ function pointerSegments(pointer: string) {
 function isIndex(segment: string) {
   return /^[0-9]+$/.test(segment);
 }
+
+export const safeJsonPointerPathSchema = z.string().min(1).superRefine((pointer, ctx) => {
+  try {
+    pointerSegments(pointer);
+  } catch (error) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: error instanceof Error ? error.message : String(error)
+    });
+  }
+});
 
 export function getPointer(value: unknown, pointer: string): unknown {
   const segments = pointerSegments(pointer);

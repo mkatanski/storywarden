@@ -1,0 +1,27 @@
+id: effect_cycle
+kind: effect
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+request:
+  method: apply
+  payload:
+    characterId: lookout_1
+    effectId: watchful_focus
+    reasonCode: steady_observation
+    state:
+      stacks: 2
+expect:
+  effectId: watchful_focus
+  changeKind: applied
+  visibility: public
+  reasonCode: steady_observation

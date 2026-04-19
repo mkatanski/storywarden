@@ -1,0 +1,47 @@
+resources:
+  - id: stamina
+    visibility: public
+    initialValue:
+      kind: fixed
+      value: 6
+    maxValue:
+      kind: fixed
+      value: 6
+  - id: focus
+    visibility: owner_audit
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /caps/focusCurrent
+      default: 2
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /caps/focusMax
+      default: 3
+  - id: resolve
+    visibility: public
+    initialValue:
+      kind: fixed
+      value: 2
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /caps/resolveMax
+      default: 5
+recoveries:
+  - id: breather
+    requirements:
+      minimumElapsed:
+        unit: minute
+        amount: 10
+      interruptionsInvalidate: true
+    resourceChanges:
+      - resourceId: stamina
+        mode: restore_to_max
+      - resourceId: focus
+        mode: restore_by_amount
+        amount: 1
+      - resourceId: resolve
+        mode: set_to_value
+        value: 2

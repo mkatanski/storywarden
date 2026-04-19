@@ -1,0 +1,59 @@
+id: scramble_contest
+kind: resolution
+ruleIds:
+  - awareness
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      checks:
+        scramble:
+          total: 6
+          passive: 9
+  - id: guide_1
+    role: opponent
+    moduleSheet:
+      identity:
+        name: Mara
+        archetype: Guide
+      narrative:
+        origin: Salt road
+      mechanics:
+        core:
+          focus: routecraft
+    derivedCache:
+      checks:
+        pursuit:
+          total: 4
+          passive: 8
+request:
+  method: contest
+  payload:
+    profileId: scramble_contest
+    actorCharacterId: lookout_1
+    opponentCharacterId: guide_1
+    actor:
+      source: passive
+      reasonCode: quieter_line
+    opponent:
+      source: passive
+      reasonCode: measured_reply
+expect:
+  kind: contest
+  profileId: scramble_contest
+  sourceOfResolution: passive
+  classification: success
+  total: 9
+  target:
+    kind: opposed_total
+    participant: opponent
+    value: 8

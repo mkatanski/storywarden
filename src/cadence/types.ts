@@ -62,7 +62,34 @@ export const cadenceDefinitionsDocumentSchema = z
     travelPaces: z.array(travelPaceDefinitionSchema).default([]),
     restKinds: z.array(restKindDefinitionSchema).default([])
   })
-  .strict();
+  .strict()
+  .superRefine((document, ctx) => {
+    const collections = [
+      ['counters', document.counters],
+      ['actionSlots', document.actionSlots],
+      ['travelPaces', document.travelPaces],
+      ['restKinds', document.restKinds]
+    ] as const;
+
+    for (const [collectionName, items] of collections) {
+      const firstSeen = new Map<string, number>();
+
+      items.forEach((item, index) => {
+        const firstIndex = firstSeen.get(item.id);
+
+        if (firstIndex !== undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [collectionName, index, 'id'],
+            message: `duplicate cadence id "${item.id}" first seen at ${collectionName}[${firstIndex}].id`
+          });
+          return;
+        }
+
+        firstSeen.set(item.id, index);
+      });
+    }
+  });
 
 export type CadenceDefinitionsDocument = z.infer<typeof cadenceDefinitionsDocumentSchema>;
 export type ProgressionScopeType = 'session' | 'encounter' | 'combatant' | 'character';
@@ -160,102 +187,138 @@ export type CadenceMutationResult = {
   derivedContexts: CadenceDerivedContext[];
 };
 
-export type CadenceCommand =
-  | {
-      kind: 'start_combat';
-      encounterId?: string;
-      counterKey: string;
-      combatants: Array<{
-        combatantId: string;
-        displayName: string;
-        characterId?: string;
-        sideKey?: string;
-      }>;
-      initiativeOrder: Array<{
-        combatantId: string;
-        rank: number;
-        score?: number;
-        tieBreaker?: number;
-      }>;
-      activeCombatantId: string;
-    }
-  | {
-      kind: 'end_combat';
-      encounterId: string;
-    }
-  | {
-      kind: 'add_combatant';
-      encounterId: string;
-      combatantId: string;
-      displayName: string;
-      characterId?: string;
-      sideKey?: string;
-    }
-  | {
-      kind: 'remove_combatant';
-      encounterId: string;
-      combatantId: string;
-    }
-  | {
-      kind: 'set_initiative_order';
-      encounterId: string;
-      order: Array<{
-        combatantId: string;
-        rank: number;
-        score?: number;
-        tieBreaker?: number;
-      }>;
-    }
-  | {
-      kind: 'advance_round';
-      encounterId: string;
-      counterKey: string;
-      amount: number;
-    }
-  | {
-      kind: 'start_combat_turn';
-      encounterId: string;
-      combatantId: string;
-      turnNumber: number;
-    }
-  | {
-      kind: 'end_combat_turn';
-      encounterId: string;
-      combatantId: string;
-      turnNumber: number;
-    }
-  | {
-      kind: 'consume_action_slot';
-      encounterId: string;
-      combatantId: string;
-      slotKey: string;
-    }
-  | {
-      kind: 'advance_time';
-      unit: string;
-      amount: number;
-    }
-  | {
-      kind: 'set_travel_pace';
-      travelStateId?: string;
-      paceId: string;
-    }
-  | {
-      kind: 'start_rest';
-      restStateId?: string;
-      restKindId: string;
-      characterIds: string[];
-    }
-  | {
-      kind: 'complete_rest';
-      restStateId: string;
-      elapsed: {
-        unit: string;
-        amount: number;
-      };
-      interrupted: boolean;
-    }
-  | {
-      kind: 'interrupt_rest';
-      restStateId: string;
-    };
+const cadenceCombatantSchema = z
+  .object({
+    combatantId: definitionIdSchema,
+    displayName: definitionIdSchema,
+    characterId: definitionIdSchema.optional(),
+    sideKey: definitionIdSchema.optional()
+  })
+  .strict();
+
+const cadenceInitiativeOrderEntrySchema = z
+  .object({
+    combatantId: definitionIdSchema,
+    rank: z.number(),
+    score: z.number().optional(),
+    tieBreaker: z.number().optional()
+  })
+  .strict();
+
+export const cadenceCommandSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('start_combat'),
+      encounterId: definitionIdSchema.optional(),
+      counterKey: definitionIdSchema,
+      combatants: z.array(cadenceCombatantSchema).min(1),
+      initiativeOrder: z.array(cadenceInitiativeOrderEntrySchema).min(1),
+      activeCombatantId: definitionIdSchema
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('end_combat'),
+      encounterId: definitionIdSchema
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('add_combatant'),
+      encounterId: definitionIdSchema,
+      combatantId: definitionIdSchema,
+      displayName: definitionIdSchema,
+      characterId: definitionIdSchema.optional(),
+      sideKey: definitionIdSchema.optional()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('remove_combatant'),
+      encounterId: definitionIdSchema,
+      combatantId: definitionIdSchema
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('set_initiative_order'),
+      encounterId: definitionIdSchema,
+      order: z.array(cadenceInitiativeOrderEntrySchema).min(1)
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('advance_round'),
+      encounterId: definitionIdSchema,
+      counterKey: definitionIdSchema,
+      amount: z.number()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('start_combat_turn'),
+      encounterId: definitionIdSchema,
+      combatantId: definitionIdSchema,
+      turnNumber: z.number()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('end_combat_turn'),
+      encounterId: definitionIdSchema,
+      combatantId: definitionIdSchema,
+      turnNumber: z.number()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('consume_action_slot'),
+      encounterId: definitionIdSchema,
+      combatantId: definitionIdSchema,
+      slotKey: definitionIdSchema
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('advance_time'),
+      unit: definitionIdSchema,
+      amount: z.number()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('set_travel_pace'),
+      travelStateId: definitionIdSchema.optional(),
+      paceId: definitionIdSchema
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('start_rest'),
+      restStateId: definitionIdSchema.optional(),
+      restKindId: definitionIdSchema,
+      characterIds: z.array(definitionIdSchema).min(1)
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('complete_rest'),
+      restStateId: definitionIdSchema,
+      elapsed: z
+        .object({
+          unit: definitionIdSchema,
+          amount: z.number()
+        })
+        .strict(),
+      interrupted: z.boolean()
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('interrupt_rest'),
+      restStateId: definitionIdSchema
+    })
+    .strict()
+]);
+
+export type CadenceCommand = z.infer<typeof cadenceCommandSchema>;

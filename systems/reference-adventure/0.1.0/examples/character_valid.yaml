@@ -1,0 +1,25 @@
+id: character_valid
+kind: character
+characters: []
+request:
+  sheet:
+    identity:
+      name: Teren
+      archetype: Lookout
+    narrative:
+      origin: Cliff caravans
+      focus: watchful
+    mechanics:
+      core:
+        focus: awareness
+        notes:
+          - Keeps watch at road breaks
+expect:
+  identity:
+    name: Teren
+    archetype: Lookout
+  narrative:
+    origin: Cliff caravans
+  mechanics:
+    core:
+      focus: awareness

@@ -1,0 +1,36 @@
+id: resource_cycle
+kind: resource
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      caps:
+        focusCurrent: 2
+        focusMax: 3
+        resolveMax: 5
+request:
+  method: set
+  payload:
+    characterId: lookout_1
+    resourceId: focus
+    value: 1
+    reasonCode: re-center
+expect:
+  resourceId: focus
+  changeKind: set
+  before:
+    currentValue: 2
+    maxValue: 3
+  after:
+    currentValue: 1
+    maxValue: 3
+  reasonCode: re-center

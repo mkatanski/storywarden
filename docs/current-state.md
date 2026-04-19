@@ -42,7 +42,10 @@ The platform cannot yet:
 
 - versioned modules in `systems/<system-id>/<version>/`
 - declarative module loading and validation
-- example system: `systems/example-fantasy/0.2.0/`
+- author-facing `npm run module:check -- ...`
+- authoring-only `examples/` validated and executed against real shipped primitives
+- minimal smoke pack: `systems/example-fantasy/0.2.0/`
+- richer reference pack: `systems/reference-adventure/0.1.0/`
 
 ### Prompt And Policy Support
 
@@ -61,9 +64,9 @@ The platform cannot yet:
 
 ## Important Limits
 
-- only the example fantasy module exists right now
-- the repo is system-agnostic by architecture, but not stocked with real systems yet
-- the D&D module is the next major milestone
+- the repo is still system-agnostic by architecture
+- the shipped packs are a minimal smoke pack plus one richer reference pack
+- the D&D module is still the next major content milestone
 - vector retrieval is intentionally postponed
 
 ## Next Recommended Milestone

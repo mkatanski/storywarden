@@ -1,0 +1,67 @@
+id: cadence_expedition
+kind: cadence
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      initiative:
+        total: 3
+  - id: guide_1
+    role: opponent
+    moduleSheet:
+      identity:
+        name: Mara
+        archetype: Guide
+      narrative:
+        origin: Salt road
+      mechanics:
+        core:
+          focus: routecraft
+request:
+  command:
+    kind: start_combat
+    encounterId: enc_1
+    counterKey: exchange
+    combatants:
+      - combatantId: lookout_1
+        displayName: Teren
+        characterId: lookout_1
+        sideKey: party
+      - combatantId: guide_1
+        displayName: Mara
+        characterId: guide_1
+        sideKey: guides
+    initiativeOrder:
+      - combatantId: lookout_1
+        rank: 1
+        score: 13
+      - combatantId: guide_1
+        rank: 2
+        score: 11
+    activeCombatantId: lookout_1
+expect:
+  ok: true
+  cadence:
+    activeEncounter:
+      encounterId: enc_1
+      activeCombatantId: lookout_1
+      activeTurnNumber: 1
+      primaryCounter:
+        counterKey: exchange
+        value: 1
+      activeCombatantSlots:
+        - slotKey: main
+          state: open
+        - slotKey: response
+          state: open
+        - slotKey: support
+          state: open

@@ -1,0 +1,40 @@
+type: object
+required:
+  - identity
+  - narrative
+  - mechanics
+properties:
+  identity:
+    type: object
+    required:
+      - name
+      - archetype
+    properties:
+      name:
+        type: string
+        minLength: 1
+      archetype:
+        type: string
+        minLength: 1
+  narrative:
+    type: object
+    required:
+      - origin
+    properties:
+      origin:
+        type: string
+        minLength: 1
+      focus:
+        type: string
+      goals:
+        type: array
+        items:
+          type: string
+  mechanics:
+    type: object
+    required:
+      - core
+    properties:
+      core:
+        type: object
+        additionalProperties: true

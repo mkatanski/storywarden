@@ -1,0 +1,54 @@
+id: blade_strike
+kind: resolution
+ruleIds:
+  - expedition
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      attacks:
+        blade:
+          hit_bonus: 3
+  - id: opponent_1
+    role: opponent
+    moduleSheet:
+      identity:
+        name: Hollow Guard
+        archetype: Sentinel
+      narrative:
+        origin: Ruined trail station
+      mechanics:
+        core:
+          focus: vigilance
+    derivedCache:
+      defense:
+        guard: 10
+request:
+  method: attack
+  payload:
+    profileId: blade_strike
+    actorCharacterId: lookout_1
+    opponentCharacterId: opponent_1
+    actor:
+      source: auto
+      reasonCode: committed_blade_work
+    targetVisibility: hidden
+expect:
+  kind: attack
+  profileId: blade_strike
+  sourceOfResolution: auto
+  classification: success
+  total: 3
+  target:
+    kind: armor_class
+    value: 10
+    visibility: hidden

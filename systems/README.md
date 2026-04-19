@@ -34,11 +34,15 @@ They may contain:
 - schema files
 - rule files
 - locale-aware prompt fragments
+- authoring-only `examples/` validated by `npm run module:check -- ...`
 
 They may not contain:
 
 - arbitrary executable plugin code
 - direct runtime mutations outside the core app
+- executable `actions/*.yaml`
+
+`examples/` are not part of the runtime manifest contract and are ignored by normal runtime boot.
 
 ## Prompt Locales
 
@@ -79,7 +83,11 @@ Minimum path:
 3. add required schema files
 4. add at least one locale worth of prompt fragments
 5. add rule files
-6. add tests for loading and any new rules semantics
+6. add authoring-only `examples/` that cover the shipped primitives you want to document
+7. run `npm run module:check -- <system-id>[@<version>]`
+8. add tests for loading and any new rules semantics
+
+Keep the distinction between the minimal smoke pack (`systems/example-fantasy/0.2.0/`) and the richer reference pack (`systems/reference-adventure/0.1.0/`) clear. The smoke pack should stay small; the reference pack should demonstrate practical authoring patterns without introducing new runtime concepts.
 
 ## Next Planned System
 

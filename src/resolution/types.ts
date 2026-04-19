@@ -1,44 +1,12 @@
 import { z } from 'zod';
-
-function decodePointerSegment(segment: string) {
-  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
-}
-
-function isUnsafePointerSegment(segment: string) {
-  return (
-    segment === '__proto__' ||
-    segment === 'constructor' ||
-    segment === 'prototype'
-  );
-}
-
-function validateJsonPointerPath(path: string, ctx: z.RefinementCtx) {
-  if (!path.startsWith('/')) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: `Invalid JSON Pointer: ${path}`
-    });
-    return;
-  }
-
-  for (const segment of path.split('/').slice(1).map(decodePointerSegment)) {
-    if (isUnsafePointerSegment(segment)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Dangerous JSON Pointer segment: ${segment}`
-      });
-    }
-  }
-}
-
-const jsonPointerPathSchema = z.string().superRefine(validateJsonPointerPath);
+import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
 
 const numericPointerTermSchema = z
   .object({
     label: z.string().min(1),
     source: z.enum(['module_sheet', 'derived_cache']),
     scope: z.enum(['actor', 'opponent']),
-    path: jsonPointerPathSchema,
+    path: safeJsonPointerPathSchema,
     default: z.number().optional()
   })
   .strict();
@@ -67,7 +35,7 @@ const attackTargetSchema = z
     label: z.string().min(1),
     source: z.enum(['module_sheet', 'derived_cache']),
     scope: z.literal('opponent'),
-    path: jsonPointerPathSchema,
+    path: safeJsonPointerPathSchema,
     default: z.number().optional(),
     targetKind: z.enum(['armor_class', 'dc'])
   })

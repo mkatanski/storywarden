@@ -3,18 +3,18 @@ import { randomUUID } from 'node:crypto';
 import { Ajv, type ErrorObject } from 'ajv';
 import YAML from 'yaml';
 import { z } from 'zod';
-import { setPointer } from './json-pointer.js';
+import { safeJsonPointerPathSchema, setPointer } from './json-pointer.js';
 import type { CharacterCreationDraft } from './creation-types.js';
 
-const creationOperationSchema = z
+export const creationOperationSchema = z
   .object({
     op: z.literal('set'),
-    path: z.string().min(1),
+    path: safeJsonPointerPathSchema,
     value: z.unknown()
   })
   .strict();
 
-const creationOptionSchema = z
+export const creationOptionSchema = z
   .object({
     id: z.string().min(1),
     label: z.string().min(1),
@@ -22,16 +22,16 @@ const creationOptionSchema = z
   })
   .strict();
 
-const creationStepSchema = z
+export const creationStepSchema = z
   .object({
     id: z.string().min(1),
     prompt: z.string().min(1),
-    target: z.string().min(1).optional(),
+    target: safeJsonPointerPathSchema,
     options: z.array(creationOptionSchema).default([])
   })
   .strict();
 
-const creationConfigSchema = z
+export const creationConfigSchema = z
   .object({
     type: z.literal('prompt_assisted'),
     steps: z.array(creationStepSchema)
@@ -152,10 +152,10 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
 }
 
 function createDraftValidator(schemaPath: string) {
-  const ajv = new Ajv({
-    allErrors: true,
-    strict: true
-  });
+const ajv = new Ajv({
+  allErrors: true,
+  strict: true
+});
   const schema = YAML.parse(fs.readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
   const validate = ajv.compile(schema);
 

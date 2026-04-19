@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/cli.ts",
+    "module:check": "tsx src/module-check-cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "tsc --noEmit"

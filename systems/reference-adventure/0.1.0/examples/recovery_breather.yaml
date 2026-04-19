@@ -1,0 +1,36 @@
+id: recovery_breather
+kind: recovery
+ruleIds:
+  - expedition
+characters:
+  - id: lookout_1
+    role: actor
+    moduleSheet:
+      identity:
+        name: Teren
+        archetype: Lookout
+      narrative:
+        origin: Cliff caravans
+      mechanics:
+        core:
+          focus: awareness
+    derivedCache:
+      caps:
+        focusCurrent: 1
+        focusMax: 3
+        resolveMax: 5
+request:
+  method: apply
+  payload:
+    characterId: lookout_1
+    recoveryId: breather
+    context:
+      elapsed:
+        unit: minute
+        amount: 10
+      interrupted: false
+    reasonCode: short_pause
+expect:
+  characterId: lookout_1
+  recoveryId: breather
+  reasonCode: short_pause

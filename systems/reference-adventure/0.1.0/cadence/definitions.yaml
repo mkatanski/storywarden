@@ -1,0 +1,24 @@
+initiative:
+  mode: profile
+  profileId: initiative_awareness
+  ties: stable
+counters:
+  - id: exchange
+  - id: round
+actionSlots:
+  - id: main
+    refreshOn:
+      - turn_started
+  - id: response
+    refreshOn:
+      - round_advanced
+  - id: support
+    refreshOn:
+      - turn_started
+travelPaces:
+  - id: steady
+  - id: cautious
+restKinds:
+  - id: breather
+    completionRecoveries:
+      - breather

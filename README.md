@@ -6,6 +6,7 @@ Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex 
 
 - `npm install`
 - `npm run dev`
+- `npm run module:check -- reference-adventure@0.1.0`
 - `npm test`
 - `npm run check`
 
@@ -54,3 +55,8 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - terminal REPL with a persistent live session
 - checkpoint, event-log, and scene-state recovery
 - local campaign draft generation with canon promotion
+
+System modules are authored and validated directly in `systems/<system-id>/<version>/`.
+The repo ships a minimal smoke pack at `systems/example-fantasy/0.2.0/` and a richer
+reference pack at `systems/reference-adventure/0.1.0/`. Only the reference pack uses
+authoring-only `examples/` files that run through the shared module example harness.

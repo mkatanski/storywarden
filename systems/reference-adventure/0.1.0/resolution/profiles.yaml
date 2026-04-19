@@ -1,0 +1,72 @@
+profiles:
+  - id: vigilance
+    kind: check
+    modifier:
+      terms:
+        - label: Vigilance total
+          source: derived_cache
+          scope: actor
+          path: /checks/vigilance/total
+    passive:
+      terms:
+        - label: Passive vigilance
+          source: derived_cache
+          scope: actor
+          path: /checks/vigilance/passive
+  - id: steady_resolve
+    kind: save
+    modifier:
+      terms:
+        - label: Resolve save
+          source: derived_cache
+          scope: actor
+          path: /saves/resolve/total
+  - id: blade_strike
+    kind: attack
+    modifier:
+      terms:
+        - label: Blade hit bonus
+          source: derived_cache
+          scope: actor
+          path: /attacks/blade/hit_bonus
+    target:
+      label: Guard
+      targetKind: armor_class
+      source: derived_cache
+      scope: opponent
+      path: /defense/guard
+  - id: scramble_contest
+    kind: contest
+    actorModifier:
+      terms:
+        - label: Scramble total
+          source: derived_cache
+          scope: actor
+          path: /checks/scramble/total
+    opponentModifier:
+      terms:
+        - label: Pursuit total
+          source: derived_cache
+          scope: opponent
+          path: /checks/pursuit/total
+    actorPassive:
+      terms:
+        - label: Passive scramble
+          source: derived_cache
+          scope: actor
+          path: /checks/scramble/passive
+    opponentPassive:
+      terms:
+        - label: Passive pursuit
+          source: derived_cache
+          scope: opponent
+          path: /checks/pursuit/passive
+    ties: opponent_wins
+  - id: initiative_awareness
+    kind: check
+    modifier:
+      terms:
+        - label: Initiative awareness
+          source: derived_cache
+          scope: actor
+          path: /initiative/total

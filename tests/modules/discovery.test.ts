@@ -38,4 +38,23 @@ describe('discoverInstalledModules', () => {
       }
     ]);
   });
+
+  it('returns installed modules in deterministic id/version order', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'discovery order test-'));
+    const systemsDir = path.join(rootDir, 'systems');
+
+    fs.mkdirSync(path.join(systemsDir, 'beta', '0.2.0'), { recursive: true });
+    fs.mkdirSync(path.join(systemsDir, 'alpha', '0.3.0'), { recursive: true });
+    fs.mkdirSync(path.join(systemsDir, 'alpha', '0.1.0'), { recursive: true });
+    fs.mkdirSync(path.join(systemsDir, 'beta', '0.1.0'), { recursive: true });
+
+    const modules = discoverInstalledModules(pathToFileURL(systemsDir));
+
+    expect(modules.map((module) => `${module.id}@${module.version}`)).toEqual([
+      'alpha@0.1.0',
+      'alpha@0.3.0',
+      'beta@0.1.0',
+      'beta@0.2.0'
+    ]);
+  });
 });

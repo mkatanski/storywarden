@@ -237,16 +237,21 @@ An owner can inspect why the DM made a ruling without ruining secrecy during pla
 
 ## Epic 9: Module Authoring Support
 
+Status: done
+
 ### Why
 
 Before writing a real D&D module, the platform should make module authoring practical and testable.
 
-### Platform Capabilities To Add
+### Delivered Surface
 
-- stronger schemas for actions/resources/effects
-- validation helpers for module authors
-- rule-example based tests
-- sample module patterns beyond the tiny example-fantasy pack
+The shipped platform now includes:
+
+- the repo-local `npm run module:check -- <system-id>[@<version>]` workflow
+- shared module validation for runtime loading and author checks
+- authoring-only `examples/` executed through the shared module example harness
+- the minimal smoke pack at `systems/example-fantasy/0.2.0/`
+- the richer reference pack at `systems/reference-adventure/0.1.0/`
 
 ### Minimum Outcome
 

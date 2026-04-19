@@ -76,4 +76,25 @@ describe('loadCadenceDefinitions', () => {
       'round'
     ]);
   });
+
+  it('rejects duplicate cadence ids', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'cadence-defs-'));
+    const file = path.join(root, 'definitions.yaml');
+
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      file,
+      [
+        'counters:',
+        '  - id: round',
+        '  - id: round',
+        'actionSlots: []',
+        'travelPaces: []',
+        'restKinds: []'
+      ].join('\n'),
+      'utf8'
+    );
+
+    expect(() => loadCadenceDefinitions(file)).toThrowError(/duplicate cadence id/i);
+  });
 });
