@@ -46,6 +46,82 @@ const characterSummarySchema = z.object({
   sourceLibraryId: z.string().min(1).optional()
 });
 
+const rollEdgeSchema = z.object({
+  advantageCount: z.number().int().min(0),
+  disadvantageCount: z.number().int().min(0)
+});
+
+const participantRequestSchema = z.discriminatedUnion('source', [
+  z.object({
+    source: z.enum(['rolled', 'hidden_roll']),
+    seed: z.number().int(),
+    edge: rollEdgeSchema.optional()
+  }),
+  z.object({
+    source: z.literal('passive'),
+    reasonCode: z.string().min(1)
+  }),
+  z.object({
+    source: z.literal('auto'),
+    reasonCode: z.string().min(1)
+  })
+]);
+
+const resolutionModifierSchema = z.object({
+  label: z.string().min(1),
+  value: z.number(),
+  source: z.enum(['profile', 'module_sheet', 'derived_cache', 'ad_hoc'])
+});
+
+export const resolutionRollSchema = z.object({
+  notation: z.enum(['1d20', '2d20']),
+  seed: z.number().int(),
+  rolls: z.array(z.number().int()),
+  kept: z.array(z.number().int()),
+  dropped: z.array(z.number().int()).optional(),
+  modifier: z.number(),
+  total: z.number(),
+  naturalD20: z.number().int()
+});
+
+const difficultyTargetSchema = z.object({
+  kind: z.literal('dc'),
+  value: z.number(),
+  label: z.string().min(1).optional(),
+  visibility: z.enum(['public', 'hidden'])
+});
+
+const attackTargetSchema = z.object({
+  kind: z.enum(['armor_class', 'dc']),
+  value: z.number(),
+  visibility: z.enum(['public', 'hidden'])
+});
+
+const opposedTotalTargetSchema = z.object({
+  kind: z.literal('opposed_total'),
+  participant: z.literal('opponent'),
+  value: z.number(),
+  visibility: z.enum(['public', 'hidden'])
+});
+
+export const resolutionResultSchema = z.object({
+  kind: z.enum(['check', 'save', 'attack', 'contest']),
+  profileId: z.string().min(1),
+  sourceOfResolution: z.enum(['rolled', 'hidden_roll', 'passive', 'auto']),
+  rollVisibility: z.enum(['public', 'hidden']),
+  classification: z.enum(['success', 'success_with_cost', 'failure']),
+  appliedRollMode: z.enum(['normal', 'advantage', 'disadvantage']).optional(),
+  reasonCode: z.string().min(1).optional(),
+  actorCharacterId: z.string().min(1),
+  opponentCharacterId: z.string().min(1).optional(),
+  rolls: z.array(resolutionRollSchema),
+  modifiers: z.array(resolutionModifierSchema),
+  opponentModifiers: z.array(resolutionModifierSchema).optional(),
+  total: z.number(),
+  target: z.union([difficultyTargetSchema, attackTargetSchema, opposedTotalTargetSchema]),
+  specialFlags: z.array(z.enum(['nat_1', 'nat_20']))
+});
+
 function buildReply<T extends Record<string, unknown>>(value: T) {
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -326,6 +402,127 @@ export async function startMcpServer(options: CliOptions) {
       buildReply({
         checkpoint: await registry.execute('load_checkpoint', { checkpointId })
       })
+  );
+
+  server.registerTool(
+    'resolve_check',
+    {
+      description: 'Resolve a module-defined check deterministically.',
+      inputSchema: {
+        profileId: z.string().min(1),
+        actorCharacterId: z.string().min(1),
+        actor: participantRequestSchema,
+        target: difficultyTargetSchema,
+        requestedClassification: z.literal('success_with_cost').optional()
+      },
+      outputSchema: resolutionResultSchema.shape
+    },
+    async ({ profileId, actorCharacterId, actor, target, requestedClassification }) =>
+      buildReply(
+        (await registry.execute('resolve_check', {
+          profileId,
+          actorCharacterId,
+          actor,
+          target,
+          requestedClassification
+        })) as Record<string, unknown>
+      )
+  );
+
+  server.registerTool(
+    'resolve_save',
+    {
+      description: 'Resolve a module-defined save deterministically.',
+      inputSchema: {
+        profileId: z.string().min(1),
+        actorCharacterId: z.string().min(1),
+        actor: participantRequestSchema,
+        target: difficultyTargetSchema,
+        requestedClassification: z.literal('success_with_cost').optional()
+      },
+      outputSchema: resolutionResultSchema.shape
+    },
+    async ({ profileId, actorCharacterId, actor, target, requestedClassification }) =>
+      buildReply(
+        (await registry.execute('resolve_save', {
+          profileId,
+          actorCharacterId,
+          actor,
+          target,
+          requestedClassification
+        })) as Record<string, unknown>
+      )
+  );
+
+  server.registerTool(
+    'resolve_attack',
+    {
+      description: 'Resolve a module-defined attack deterministically.',
+      inputSchema: {
+        profileId: z.string().min(1),
+        actorCharacterId: z.string().min(1),
+        opponentCharacterId: z.string().min(1).optional(),
+        actor: participantRequestSchema,
+        targetOverride: attackTargetSchema.optional(),
+        targetVisibility: z.enum(['public', 'hidden']).optional(),
+        requestedClassification: z.literal('success_with_cost').optional()
+      },
+      outputSchema: resolutionResultSchema.shape
+    },
+    async ({
+      profileId,
+      actorCharacterId,
+      opponentCharacterId,
+      actor,
+      targetOverride,
+      targetVisibility,
+      requestedClassification
+    }) =>
+      buildReply(
+        (await registry.execute('resolve_attack', {
+          profileId,
+          actorCharacterId,
+          opponentCharacterId,
+          actor,
+          targetOverride,
+          targetVisibility,
+          requestedClassification
+        })) as Record<string, unknown>
+      )
+  );
+
+  server.registerTool(
+    'resolve_contest',
+    {
+      description: 'Resolve a module-defined contest deterministically.',
+      inputSchema: {
+        profileId: z.string().min(1),
+        actorCharacterId: z.string().min(1),
+        opponentCharacterId: z.string().min(1),
+        actor: participantRequestSchema,
+        opponent: participantRequestSchema,
+        requestedClassification: z.literal('success_with_cost').optional()
+      },
+      outputSchema: resolutionResultSchema.shape
+    },
+    async ({
+      profileId,
+      actorCharacterId,
+      opponentCharacterId,
+      actor,
+      opponent,
+      requestedClassification
+    }) =>
+      buildReply(
+        (await registry.execute('resolve_contest', {
+          profileId,
+          actorCharacterId,
+          opponentCharacterId,
+          actor,
+          opponent,
+          requestedClassification
+        })) as Record<string, unknown>
+      )
   );
 
   await server.connect(new StdioServerTransport());

@@ -7,6 +7,10 @@ export const characterMappingsSchema = z.object({
   resourcePaths: z.record(z.string(), z.string().min(1)).default({})
 }).strict();
 
+const resolutionContractSchema = z.object({
+  profiles: z.string().min(1)
+}).strict();
+
 export const characterContractSchema = z.object({
   creation: z.string().min(1),
   mappings: characterMappingsSchema
@@ -26,6 +30,7 @@ export const moduleManifestSchema = z
       effects: z.string().min(1)
     }).strict(),
     character: characterContractSchema,
+    resolution: resolutionContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -72,6 +77,7 @@ export const rawModuleManifestSchema = z
       creation: z.string().min(1),
       mappings: characterMappingsSchema
     }).strict(),
+    resolution: resolutionContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)

@@ -230,6 +230,31 @@ describe('loadSystemModule', () => {
     });
   });
 
+  it('loads optional resolution profiles from the system module', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+
+    expect(system.resolution).toEqual({
+      profilesPath: expect.stringContaining('resolution/profiles.yaml'),
+      profiles: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'stealth',
+          kind: 'check'
+        }),
+        expect.objectContaining({
+          id: 'longsword_attack',
+          kind: 'attack'
+        }),
+        expect.objectContaining({
+          id: 'grapple_contest',
+          kind: 'contest',
+          ties: 'opponent_wins'
+        })
+      ])
+    });
+  });
+
   it('validates the example library character against the example schema', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)

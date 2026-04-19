@@ -22,6 +22,8 @@ import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
 import { loadCampaignPolicy } from '../policy/policy-loader.js';
 import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
+import { createResolutionService } from '../resolution/service.js';
+import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import {
@@ -141,6 +143,12 @@ function buildRulesContext(
 function buildAuditOutput(eventLog: ReturnType<typeof createEventLog>, sessionId: string) {
   const entries = collectOwnerAuditEntries(eventLog.listOwnerAudit(sessionId));
   return serializeOwnerAudit(entries);
+}
+
+function resolutionEventVisibility(result: ResolutionResult) {
+  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
+    ? 'gm_hidden'
+    : 'public';
 }
 
 function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
@@ -314,6 +322,24 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     repo: characters,
     system: runtimeResources.system
   });
+  const getScopedResolutionCharacter = (id: string) => {
+    const character = characters.get(id);
+
+    if (
+      !character ||
+      character.campaignId !== campaignId ||
+      character.systemModuleId !== persistedCampaign.systemModuleId ||
+      character.systemModuleVersion !== persistedCampaign.systemModuleVersion
+    ) {
+      return null;
+    }
+
+    return character;
+  };
+  const resolutionService = createResolutionService({
+    profiles: runtimeResources.system.resolution?.profiles ?? [],
+    getCharacter: getScopedResolutionCharacter
+  });
   const creationService = createCharacterCreationService({
     system: runtimeResources.system,
     suggest:
@@ -439,6 +465,46 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         characterId
       });
       return { ok: true as const };
+    },
+    resolveCheck: async (input) => {
+      const result = resolutionService.resolveCheck(input);
+      eventLog.append(
+        sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveSave: async (input) => {
+      const result = resolutionService.resolveSave(input);
+      eventLog.append(
+        sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveAttack: async (input) => {
+      const result = resolutionService.resolveAttack(input);
+      eventLog.append(
+        sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveContest: async (input) => {
+      const result = resolutionService.resolveContest(input);
+      eventLog.append(
+        sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
     }
   });
 

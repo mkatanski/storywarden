@@ -1,0 +1,61 @@
+profiles:
+  - id: stealth
+    kind: check
+    modifier:
+      terms:
+        - label: Stealth total
+          source: derived_cache
+          scope: actor
+          path: /checks/stealth/total
+    passive:
+      terms:
+        - label: Passive stealth
+          source: derived_cache
+          scope: actor
+          path: /checks/stealth/passive
+
+  - id: dex_save
+    kind: save
+    modifier:
+      terms:
+        - label: Dexterity save
+          source: derived_cache
+          scope: actor
+          path: /saves/dex/total
+
+  - id: longsword_attack
+    kind: attack
+    modifier:
+      terms:
+        - label: Longsword hit bonus
+          source: derived_cache
+          scope: actor
+          path: /attacks/longsword/hit_bonus
+    target:
+      label: Armor Class
+      targetKind: armor_class
+      source: derived_cache
+      scope: opponent
+      path: /defense/armor_class
+
+  - id: grapple_contest
+    kind: contest
+    actorModifier:
+      terms:
+        - label: Athletics total
+          source: derived_cache
+          scope: actor
+          path: /checks/athletics/total
+    opponentModifier:
+      terms:
+        - label: Acrobatics total
+          source: derived_cache
+          scope: opponent
+          path: /checks/acrobatics/total
+    opponentPassive:
+      terms:
+        - label: Passive acrobatics
+          source: derived_cache
+          scope: opponent
+          path: /checks/acrobatics/passive
+    ties: opponent_wins

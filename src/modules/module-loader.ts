@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
+import { loadResolutionProfiles } from '../resolution/profile-loader.js';
 import {
   moduleManifestSchema,
   moduleRuleSchema,
@@ -160,6 +161,14 @@ export function loadSystemModule(root: URL) {
     'directory',
     'prompts.root'
   );
+  const resolutionProfilesPath = manifest.resolution
+    ? assertReadableModulePath(
+        rootDir,
+        manifest.resolution.profiles,
+        'file',
+        'resolution.profiles'
+      )
+    : null;
   for (const [index, relativePath] of manifest.rules.entries()) {
     assertReadableModulePath(rootDir, relativePath, 'file', `rules[${index}]`);
   }
@@ -180,6 +189,12 @@ export function loadSystemModule(root: URL) {
       creationPath: characterCreationPath,
       mappings: manifest.character.mappings
     },
+    resolution: resolutionProfilesPath
+      ? {
+          profilesPath: resolutionProfilesPath,
+          profiles: loadResolutionProfiles(resolutionProfilesPath)
+        }
+      : undefined,
     rules
   };
 }

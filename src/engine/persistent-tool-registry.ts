@@ -9,6 +9,8 @@ import { createToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
+import { createResolutionService } from '../resolution/service.js';
+import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import {
@@ -31,6 +33,12 @@ function toDirectoryUrl(dir: string) {
   return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
 }
 
+function resolutionEventVisibility(result: ResolutionResult) {
+  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
+    ? 'gm_hidden'
+    : 'public';
+}
+
 export function createPersistentToolRegistry(options: PersistentToolRegistryOptions) {
   const db = createDatabase(options.dataFile);
 
@@ -50,6 +58,24 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     dataDir: path.dirname(options.dataFile),
     repo: characters,
     system
+  });
+  const getScopedResolutionCharacter = (id: string) => {
+    const character = characters.get(id);
+
+    if (
+      !character ||
+      character.campaignId !== options.campaignId ||
+      character.systemModuleId !== options.systemId ||
+      character.systemModuleVersion !== options.systemVersion
+    ) {
+      return null;
+    }
+
+    return character;
+  };
+  const resolutionService = createResolutionService({
+    profiles: system.resolution?.profiles ?? [],
+    getCharacter: getScopedResolutionCharacter
   });
   const rulesPack = createRulesPackFromModule(system);
   const rulesPackId = rulesPack.id;
@@ -116,6 +142,46 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         characterId
       });
       return { ok: true as const };
+    },
+    resolveCheck: async (input) => {
+      const result = resolutionService.resolveCheck(input);
+      eventLog.append(
+        options.sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveSave: async (input) => {
+      const result = resolutionService.resolveSave(input);
+      eventLog.append(
+        options.sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveAttack: async (input) => {
+      const result = resolutionService.resolveAttack(input);
+      eventLog.append(
+        options.sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
+    },
+    resolveContest: async (input) => {
+      const result = resolutionService.resolveContest(input);
+      eventLog.append(
+        options.sessionId,
+        'resolution_resolved',
+        result,
+        resolutionEventVisibility(result)
+      );
+      return result;
     }
   });
 }

@@ -21,6 +21,8 @@ character:
       - /mechanics/core
     resourcePaths:
       stamina: /resources/stamina
+resolution:
+  profiles: resolution/profiles.yaml
 rules:
   - rules/ability_checks.yaml
   - rules/initiative.yaml
