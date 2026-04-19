@@ -7,7 +7,7 @@ import { createCharacterSchemaValidator } from '../../src/characters/schema-vali
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 
 describe('createCharacterSchemaValidator', () => {
-  it('accepts a valid module-owned sheet and rejects an invalid one', () => {
+  it('accepts a valid module-owned sheet without runtime resources and rejects an invalid one', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
@@ -17,8 +17,7 @@ describe('createCharacterSchemaValidator', () => {
       validator.validate({
         identity: { name: 'Nim', archetype: 'Scout' },
         narrative: { origin: 'Road camp' },
-        mechanics: { core: { focus: 'awareness' } },
-        resources: { stamina: { current: 6, max: 6 } }
+        mechanics: { core: { focus: 'awareness' } }
       })
     ).not.toThrow();
 

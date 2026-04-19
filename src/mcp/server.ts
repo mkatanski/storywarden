@@ -11,6 +11,7 @@ type CliOptions = {
   systemId: string;
   systemVersion: string;
   sessionId: string;
+  turnContextFile?: string;
 };
 
 const ruleHitSchema = z.object({
@@ -27,6 +28,38 @@ const sceneStateSchema = z.object({
   activeNpcIds: z.array(z.string()),
   openThreads: z.array(z.string()),
   round: z.number().int().min(0)
+});
+
+const runtimeVisibilitySchema = z.enum([
+  'public',
+  'gm_hidden',
+  'owner_audit',
+  'reveal_later'
+]);
+
+export const runtimeResourceStateSchema = z.object({
+  characterId: z.string().min(1),
+  resourceId: z.string().min(1),
+  currentValue: z.number().int(),
+  maxValue: z.number().int(),
+  visibility: runtimeVisibilitySchema
+});
+
+export const runtimeEffectStateSchema = z.object({
+  id: z.string().min(1),
+  characterId: z.string().min(1),
+  effectId: z.string().min(1),
+  status: z.enum(['active', 'expired', 'removed', 'superseded']),
+  visibility: runtimeVisibilitySchema,
+  exclusiveSlotKey: z.string().min(1).optional(),
+  durationJson: z.string(),
+  stateJson: z.string()
+});
+
+export const runtimeStateEnvelopeSchema = z.object({
+  characterId: z.string().min(1),
+  resources: z.array(runtimeResourceStateSchema),
+  effects: z.array(runtimeEffectStateSchema)
 });
 
 const scenePatchSchema = {
@@ -71,6 +104,116 @@ const resolutionModifierSchema = z.object({
   label: z.string().min(1),
   value: z.number(),
   source: z.enum(['profile', 'module_sheet', 'derived_cache', 'ad_hoc'])
+});
+
+const runtimeDurationSchema: z.ZodType<
+  | { kind: 'indefinite' }
+  | { kind: 'elapsed_time'; unit: string; remaining: number }
+  | { kind: 'step_count'; counter: string; remaining: number }
+  | { kind: 'until_recovery'; recoveryId: string }
+> = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('indefinite')
+  }),
+  z.object({
+    kind: z.literal('elapsed_time'),
+    unit: z.string().min(1),
+    remaining: z.number().int().positive()
+  }),
+  z.object({
+    kind: z.literal('step_count'),
+    counter: z.string().min(1),
+    remaining: z.number().int().positive()
+  }),
+  z.object({
+    kind: z.literal('until_recovery'),
+    recoveryId: z.string().min(1)
+  })
+]);
+
+const effectExpiryContextSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('elapsed_time'),
+    unit: z.string().min(1),
+    amount: z.number().int().positive()
+  }),
+  z.object({
+    kind: z.literal('step_advanced'),
+    counter: z.string().min(1),
+    amount: z.number().int().positive()
+  }),
+  z.object({
+    kind: z.literal('recovery_completed'),
+    recoveryId: z.string().min(1)
+  })
+]);
+
+const recoveryContextSchema = z.object({
+  elapsed: z.object({
+    unit: z.string().min(1),
+    amount: z.number().int().positive()
+  }),
+  interrupted: z.boolean()
+});
+
+const resourceMutationSchema = z.object({
+  characterId: z.string().min(1),
+  resourceId: z.string().min(1),
+  changeKind: z.enum(['spent', 'restored', 'set']),
+  before: z.object({
+    currentValue: z.number().int(),
+    maxValue: z.number().int()
+  }),
+  after: z.object({
+    currentValue: z.number().int(),
+    maxValue: z.number().int()
+  }),
+  reasonCode: z.string().min(1),
+  visibility: runtimeVisibilitySchema
+});
+
+const applyEffectResultSchema = z.object({
+  effectStateId: z.string().min(1),
+  effectId: z.string().min(1),
+  characterId: z.string().min(1),
+  changeKind: z.literal('applied'),
+  status: z.literal('active'),
+  reasonCode: z.string().min(1),
+  visibility: runtimeVisibilitySchema,
+  supersededEffectStateId: z.string().min(1).optional()
+});
+
+const removeEffectResultSchema = z.object({
+  effectStateId: z.string().min(1),
+  effectId: z.string().min(1),
+  characterId: z.string().min(1),
+  changeKind: z.literal('removed'),
+  reasonCode: z.string().min(1),
+  visibility: runtimeVisibilitySchema
+});
+
+const durationUpdateSchema = z.object({
+  effectStateId: z.string().min(1),
+  duration: runtimeDurationSchema
+});
+
+const effectExpiryEvaluationSchema = z.object({
+  expiringEffectIds: z.array(z.string().min(1)),
+  durationUpdates: z.array(durationUpdateSchema)
+});
+
+const expireEffectsResultSchema = z.object({
+  expiredEffectIds: z.array(z.string().min(1)),
+  durationUpdates: z.array(durationUpdateSchema),
+  reasonCode: z.string().min(1)
+});
+
+const recoveryApplicationResultSchema = z.object({
+  characterId: z.string().min(1),
+  recoveryId: z.string().min(1),
+  reasonCode: z.string().min(1),
+  resourceChanges: z.array(resourceMutationSchema),
+  effectChanges: z.array(removeEffectResultSchema)
 });
 
 export const resolutionRollSchema = z.object({
@@ -136,6 +279,7 @@ function parseArgs(argv: string[]): CliOptions {
   let systemId = '';
   let systemVersion = '';
   let sessionId = '';
+  let turnContextFile = '';
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -175,6 +319,10 @@ function parseArgs(argv: string[]): CliOptions {
         sessionId = value;
         index += 1;
         break;
+      case '--turn-context-file':
+        turnContextFile = value;
+        index += 1;
+        break;
       default:
         throw new Error(`Unknown argument: ${argument}`);
     }
@@ -199,7 +347,8 @@ function parseArgs(argv: string[]): CliOptions {
     systemsRoot,
     systemId,
     systemVersion,
-    sessionId
+    sessionId,
+    ...(turnContextFile ? { turnContextFile } : {})
   };
 }
 
@@ -291,6 +440,197 @@ export async function startMcpServer(options: CliOptions) {
         (await registry.execute('reload_character_yaml', { characterId })) as {
           ok: true;
         }
+      )
+  );
+
+  server.registerTool(
+    'get_character_runtime_state',
+    {
+      description: 'Return live runtime resources and active effects for one character.',
+      inputSchema: {
+        characterId: z.string().min(1)
+      },
+      outputSchema: runtimeStateEnvelopeSchema.shape
+    },
+    async ({ characterId }) =>
+      buildReply(
+        (await registry.execute('get_character_runtime_state', { characterId })) as z.infer<
+          typeof runtimeStateEnvelopeSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'spend_resource',
+    {
+      description: 'Spend a live runtime resource from a character.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        resourceId: z.string().min(1),
+        amount: z.number().int().min(1),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: resourceMutationSchema.shape
+    },
+    async ({ characterId, resourceId, amount, reasonCode }) =>
+      buildReply(
+        (await registry.execute('spend_resource', {
+          characterId,
+          resourceId,
+          amount,
+          reasonCode
+        })) as z.infer<typeof resourceMutationSchema>
+      )
+  );
+
+  server.registerTool(
+    'restore_resource',
+    {
+      description: 'Restore a live runtime resource for a character.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        resourceId: z.string().min(1),
+        amount: z.number().int().min(1),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: resourceMutationSchema.shape
+    },
+    async ({ characterId, resourceId, amount, reasonCode }) =>
+      buildReply(
+        (await registry.execute('restore_resource', {
+          characterId,
+          resourceId,
+          amount,
+          reasonCode
+        })) as z.infer<typeof resourceMutationSchema>
+      )
+  );
+
+  server.registerTool(
+    'set_resource_value',
+    {
+      description: 'Set a live runtime resource to an exact value.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        resourceId: z.string().min(1),
+        value: z.number().int().min(0),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: resourceMutationSchema.shape
+    },
+    async ({ characterId, resourceId, value, reasonCode }) =>
+      buildReply(
+        (await registry.execute('set_resource_value', {
+          characterId,
+          resourceId,
+          value,
+          reasonCode
+        })) as z.infer<typeof resourceMutationSchema>
+      )
+  );
+
+  server.registerTool(
+    'apply_effect',
+    {
+      description: 'Apply a live runtime effect to a character.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        effectId: z.string().min(1),
+        reasonCode: z.string().min(1),
+        state: z.record(z.string(), z.unknown()).optional()
+      },
+      outputSchema: applyEffectResultSchema.shape
+    },
+    async ({ characterId, effectId, reasonCode, state }) =>
+      buildReply(
+        (await registry.execute('apply_effect', {
+          characterId,
+          effectId,
+          reasonCode,
+          ...(state ? { state } : {})
+        })) as z.infer<typeof applyEffectResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'remove_effect',
+    {
+      description: 'Remove one active runtime effect.',
+      inputSchema: {
+        effectStateId: z.union([z.string().min(1), z.number().int(), z.bigint()]),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: removeEffectResultSchema.shape
+    },
+    async ({ effectStateId, reasonCode }) =>
+      buildReply(
+        (await registry.execute('remove_effect', {
+          effectStateId,
+          reasonCode
+        })) as z.infer<typeof removeEffectResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'evaluate_effect_expiry',
+    {
+      description: 'Evaluate which active effects should expire for a progression context.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        context: effectExpiryContextSchema
+      },
+      outputSchema: effectExpiryEvaluationSchema.shape
+    },
+    async ({ characterId, context }) =>
+      buildReply(
+        (await registry.execute('evaluate_effect_expiry', {
+          characterId,
+          context
+        })) as z.infer<typeof effectExpiryEvaluationSchema>
+      )
+  );
+
+  server.registerTool(
+    'expire_effects',
+    {
+      description: 'Commit effect expiry and duration updates after evaluation.',
+      inputSchema: {
+        effectStateIds: z.array(z.union([z.string().min(1), z.number().int(), z.bigint()])),
+        durationUpdates: z.array(durationUpdateSchema),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: expireEffectsResultSchema.shape
+    },
+    async ({ effectStateIds, durationUpdates, reasonCode }) =>
+      buildReply(
+        (await registry.execute('expire_effects', {
+          effectStateIds,
+          durationUpdates,
+          reasonCode
+        })) as z.infer<typeof expireEffectsResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'apply_recovery',
+    {
+      description: 'Apply a module-defined recovery to runtime resources and effects.',
+      inputSchema: {
+        characterId: z.string().min(1),
+        recoveryId: z.union([z.string().min(1), z.number().int(), z.bigint()]),
+        context: recoveryContextSchema,
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: recoveryApplicationResultSchema.shape
+    },
+    async ({ characterId, recoveryId, context, reasonCode }) =>
+      buildReply(
+        (await registry.execute('apply_recovery', {
+          characterId,
+          recoveryId,
+          context,
+          reasonCode
+        })) as z.infer<typeof recoveryApplicationResultSchema>
       )
   );
 

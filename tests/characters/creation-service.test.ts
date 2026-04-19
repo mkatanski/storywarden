@@ -59,12 +59,6 @@ describe('createCharacterCreationService', () => {
         },
         mechanics: {
           core: {}
-        },
-        resources: {
-          stamina: {
-            current: 6,
-            max: 6
-          }
         }
       },
       currentStepId: 'archetype',
@@ -92,12 +86,6 @@ describe('createCharacterCreationService', () => {
           core: {
             focus: 'awareness'
           }
-        },
-        resources: {
-          stamina: {
-            current: 6,
-            max: 6
-          }
         }
       },
       currentStepId: 'origin',
@@ -124,12 +112,6 @@ describe('createCharacterCreationService', () => {
         mechanics: {
           core: {
             focus: 'awareness'
-          }
-        },
-        resources: {
-          stamina: {
-            current: 6,
-            max: 6
           }
         }
       },
@@ -166,11 +148,8 @@ describe('createCharacterCreationService', () => {
         '        label: Broken',
         '        apply:',
         '          - op: set',
-        '            path: /identity/archetype',
-        '            value: Scout',
-        '          - op: set',
-        '            path: /resources/stamina/current',
-        '            value: not-a-number',
+        '            path: /identity/name',
+        '            value: ""',
         '  - id: origin',
         '    prompt: Ask where the character learned their craft.',
         '    target: /narrative/origin'

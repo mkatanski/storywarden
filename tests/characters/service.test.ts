@@ -2,21 +2,55 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
+import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
 import { createCharacterService } from '../../src/characters/service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 
+function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
+  return <T>(work: () => T) => db.transaction(work)();
+}
+
+function stageExampleLibraryCharacter(dataDir: string) {
+  const stagedLibraryPath = path.join(
+    dataDir,
+    'characters',
+    'library',
+    'example-fantasy',
+    'apprentice-scout.yaml'
+  );
+
+  mkdirSync(path.dirname(stagedLibraryPath), { recursive: true });
+  writeFileSync(
+    stagedLibraryPath,
+    readFileSync(
+      fileURLToPath(
+        new URL('../../characters/library/example-fantasy/apprentice-scout.yaml', import.meta.url)
+      ),
+      'utf8'
+    ),
+    'utf8'
+  );
+
+  return stagedLibraryPath;
+}
+
 describe('createCharacterService', () => {
-  it('imports from library, exports YAML, reloads edits, and derives summaries', () => {
+  it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -24,25 +58,10 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
-    const stagedLibraryPath = path.join(
-      dataDir,
-      'characters',
-      'library',
-      'example-fantasy',
-      'apprentice-scout.yaml'
-    );
+    const stagedLibraryPath = stageExampleLibraryCharacter(dataDir);
 
-    mkdirSync(path.dirname(stagedLibraryPath), { recursive: true });
-    writeFileSync(
-      stagedLibraryPath,
-      readFileSync(
-        fileURLToPath(
-          new URL('../../characters/library/example-fantasy/apprentice-scout.yaml', import.meta.url)
-        ),
-        'utf8'
-      ),
-      'utf8'
-    );
+    const stagedLibraryCharacter = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
+    expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
     db.prepare(
       `
@@ -54,17 +73,48 @@ describe('createCharacterService', () => {
     const service = createCharacterService({
       dataDir,
       repo,
+      transaction: createTransactionRunner(db),
+      projectionService: createCharacterStateProjectionService({
+        resourceRepo,
+        effectRepo,
+        resources: system.resources,
+        effects: system.effects
+      }),
       system
     });
 
-    const characterId = service.importLibraryCharacter({
+    const imported = service.importLibraryCharacter({
       campaignId,
       templateId: 'apprentice-scout'
     });
 
+    expect(imported).toEqual({
+      characterId: imported.characterId,
+      reconciliation: {
+        trigger: 'imported',
+        initializedResources: ['stamina'],
+        clampedResources: [],
+        maxValueChangedResources: [],
+        visibilityChangedResources: []
+      }
+    });
+
+    const importedCharacter = repo.get(imported.characterId);
+    expect(importedCharacter).not.toBeNull();
+    expect(importedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(resourceRepo.listByCharacter(imported.characterId)).toEqual([
+      expect.objectContaining({
+        characterId: imported.characterId,
+        resourceId: 'stamina',
+        currentValue: 6,
+        maxValue: 6,
+        visibility: 'public'
+      })
+    ]);
+
     expect(service.listSummaries(campaignId)).toEqual([
       {
-        id: characterId,
+        id: imported.characterId,
         kind: 'player',
         displayName: 'Tamsin Vale',
         summary: ['Scout', 'Border watch apprentice'],
@@ -78,7 +128,10 @@ describe('createCharacterService', () => {
       }
     ]);
 
-    const exported = service.exportCharacter({ campaignId, characterId });
+    const exported = service.exportCharacter({
+      campaignId,
+      characterId: imported.characterId
+    });
     expect(readFileSync(exported.filePath, 'utf8')).toContain('identity:');
 
     writeFileSync(
@@ -91,20 +144,339 @@ describe('createCharacterService', () => {
         '  origin: River watch',
         'mechanics:',
         '  core:',
-        '    focus: awareness',
-        'resources:',
-        '  stamina:',
-        '    current: 6',
-        '    max: 6'
+        '    focus: awareness'
       ].join('\n'),
       'utf8'
     );
 
-    service.reloadCharacter({ campaignId, characterId });
+    resourceRepo.upsert({
+      characterId: imported.characterId,
+      resourceId: 'stamina',
+      currentValue: 4,
+      maxValue: 6,
+      visibility: 'public'
+    });
+
+    const reloaded = service.reloadCharacter({
+      campaignId,
+      characterId: imported.characterId
+    });
+
+    expect(reloaded).toEqual({
+      reconciliation: {
+        trigger: 'reloaded',
+        initializedResources: [],
+        clampedResources: [],
+        maxValueChangedResources: [],
+        visibilityChangedResources: []
+      }
+    });
+
+    const reloadedCharacter = repo.get(imported.characterId);
+    expect(reloadedCharacter).not.toBeNull();
+    expect(reloadedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(resourceRepo.get(imported.characterId, 'stamina')).toEqual(
+      expect.objectContaining({
+        currentValue: 4,
+        maxValue: 6,
+        visibility: 'public'
+      })
+    );
 
     expect(service.listSummaries(campaignId)[0]?.summary).toEqual([
       'Scout',
       'River watch'
     ]);
+  });
+
+  it('preserves non-summary derived cache fields on reload for derived-cache-backed resources', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+    stageExampleLibraryCharacter(dataDir);
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService: createCharacterStateProjectionService({
+        resourceRepo,
+        effectRepo,
+        resources: {
+          resources: [
+            {
+              id: 'focus',
+              visibility: 'public',
+              initialValue: {
+                kind: 'character_pointer',
+                source: 'derived_cache',
+                path: '/caps/focusCurrent',
+                default: 0
+              },
+              maxValue: {
+                kind: 'character_pointer',
+                source: 'derived_cache',
+                path: '/caps/focusMax',
+                default: 0
+              }
+            }
+          ],
+          recoveries: []
+        },
+        effects: {
+          effects: []
+        }
+      }),
+      system
+    });
+
+    const imported = service.importLibraryCharacter({
+      campaignId,
+      templateId: 'apprentice-scout'
+    });
+    const characterId = imported.characterId;
+    const importedRecord = repo.get(characterId);
+
+    expect(importedRecord).not.toBeNull();
+
+    repo.upsert({
+      ...importedRecord!,
+      derivedCache: {
+        ...importedRecord!.derivedCache,
+        caps: {
+          focusCurrent: 5,
+          focusMax: 8
+        },
+        retainedFlag: true
+      }
+    });
+
+    resourceRepo.upsert({
+      characterId,
+      resourceId: 'focus',
+      currentValue: 5,
+      maxValue: 8,
+      visibility: 'public'
+    });
+
+    const exported = service.exportCharacter({ campaignId, characterId });
+
+    writeFileSync(
+      exported.filePath,
+      [
+        'identity:',
+        '  name: Tamsin Vale',
+        '  archetype: Scout',
+        'narrative:',
+        '  origin: River watch',
+        'mechanics:',
+        '  core:',
+        '    focus: awareness'
+      ].join('\n'),
+      'utf8'
+    );
+
+    service.reloadCharacter({
+      campaignId,
+      characterId
+    });
+
+    expect(repo.get(characterId)?.derivedCache).toEqual(
+      expect.objectContaining({
+        displayName: 'Tamsin Vale',
+        summary: ['Scout', 'River watch'],
+        caps: {
+          focusCurrent: 5,
+          focusMax: 8
+        },
+        retainedFlag: true
+      })
+    );
+
+    expect(resourceRepo.get(characterId, 'focus')).toEqual(
+      expect.objectContaining({
+        currentValue: 5,
+        maxValue: 8,
+        visibility: 'public'
+      })
+    );
+  });
+
+  it('preserves module-owned top-level resources and effects when the character schema allows them', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+    const schemaPath = path.join(dataDir, 'static-state-character.yaml');
+
+    writeFileSync(
+      schemaPath,
+      [
+        'type: object',
+        'required:',
+        '  - identity',
+        '  - narrative',
+        '  - mechanics',
+        '  - resources',
+        '  - effects',
+        'properties:',
+        '  identity:',
+        '    type: object',
+        '    required:',
+        '      - name',
+        '      - archetype',
+        '    properties:',
+        '      name:',
+        '        type: string',
+        '      archetype:',
+        '        type: string',
+        '  narrative:',
+        '    type: object',
+        '    required:',
+        '      - origin',
+        '    properties:',
+        '      origin:',
+        '        type: string',
+        '  mechanics:',
+        '    type: object',
+        '    required:',
+        '      - core',
+        '    properties:',
+        '      core:',
+        '        type: object',
+        '        additionalProperties: true',
+        '  resources:',
+        '    type: object',
+        '    additionalProperties: true',
+        '  effects:',
+        '    type: object',
+        '    additionalProperties: true'
+      ].join('\n'),
+      'utf8'
+    );
+
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService: createCharacterStateProjectionService({
+        resourceRepo,
+        effectRepo,
+        resources: {
+          resources: [],
+          recoveries: []
+        },
+        effects: {
+          effects: []
+        }
+      }),
+      system: {
+        ...system,
+        character: {
+          ...system.character,
+          schemaPath
+        }
+      }
+    });
+
+    const persisted = service.persistCompletedDraft({
+      campaignId,
+      draft: {
+        draftId: 'draft-1',
+        sheet: {
+          identity: { name: 'Nim', archetype: 'Archivist' },
+          narrative: { origin: 'Lantern library' },
+          mechanics: { core: { focus: 'memory' } },
+          resources: { reserve_slots: 2 },
+          effects: { favored_omen: 'northstar' }
+        },
+        currentStepId: null,
+        completedStepIds: [],
+        nextPrompt: null
+      }
+    });
+
+    expect(repo.get(persisted.characterId)?.moduleSheet).toMatchObject({
+      resources: { reserve_slots: 2 },
+      effects: { favored_omen: 'northstar' }
+    });
+  });
+
+  it('rolls back character and runtime resource writes when reconciliation fails', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+    stageExampleLibraryCharacter(dataDir);
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService: {
+        reconcileCharacterState(input: { character: { id: string } }) {
+          resourceRepo.upsert({
+            characterId: input.character.id,
+            resourceId: 'focus',
+            currentValue: 1,
+            maxValue: 1,
+            visibility: 'public'
+          });
+
+          throw new Error('reconciliation failed');
+        }
+      },
+      system
+    });
+
+    expect(() =>
+      service.importLibraryCharacter({
+        campaignId,
+        templateId: 'apprentice-scout'
+      })
+    ).toThrow('reconciliation failed');
+
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+    ).toEqual({
+      count: 0
+    });
   });
 });

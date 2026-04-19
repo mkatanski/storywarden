@@ -1,10 +1,19 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createDatabase, runMigrations } from '../db/database.js';
+import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
+import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
+import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
+import { createEffectStateService } from '../character-state/effect-state-service.js';
+import { createRecoveryService } from '../character-state/recovery-service.js';
+import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from './checkpoints.js';
+import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
 import { createToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -26,11 +35,27 @@ type PersistentToolRegistryOptions = {
   systemId: string;
   systemVersion: string;
   sessionId: string;
+  turnContextFile?: string;
 };
 
 function toDirectoryUrl(dir: string) {
   const url = pathToFileURL(dir);
   return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
+}
+
+function assertContainedSystemPath(rootDir: string, ...segments: string[]) {
+  const rootRealPath = fs.realpathSync(rootDir);
+  const absolutePath = path.resolve(rootRealPath, ...segments);
+  const lexicalRelativePath = path.relative(rootRealPath, absolutePath);
+
+  if (
+    lexicalRelativePath.startsWith('..') ||
+    path.isAbsolute(lexicalRelativePath)
+  ) {
+    throw new Error(
+      `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`
+    );
+  }
 }
 
 function resolutionEventVisibility(result: ResolutionResult) {
@@ -39,38 +64,158 @@ function resolutionEventVisibility(result: ResolutionResult) {
     : 'public';
 }
 
+function readTurnContextMetadata(turnContextFile?: string) {
+  if (!turnContextFile) {
+    return undefined;
+  }
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(turnContextFile, 'utf8')) as {
+      policyVersionId?: unknown;
+      turnId?: unknown;
+    };
+    const policyVersionId = parsed.policyVersionId;
+
+    if (
+      typeof parsed.turnId !== 'string' ||
+      parsed.turnId.trim().length === 0 ||
+      typeof policyVersionId !== 'number' ||
+      !Number.isInteger(policyVersionId)
+    ) {
+      throw new Error(`Invalid turn context file: ${turnContextFile}`);
+    }
+
+    return {
+      turnId: parsed.turnId,
+      policyVersionId
+    };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
 export function createPersistentToolRegistry(options: PersistentToolRegistryOptions) {
   const db = createDatabase(options.dataFile);
+  assertContainedSystemPath(options.systemsRoot, options.systemId, options.systemVersion);
 
   runMigrations(db);
 
+  const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
+  const characterResources = createCharacterResourceRepository(db);
+  const characterEffects = createCharacterEffectRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
   const rules = createRulesService(db);
+  const campaign = campaigns.get(options.campaignId);
+
+  if (!campaign) {
+    throw new Error(`Missing campaign: ${options.campaignId}`);
+  }
+
+  if (
+    campaign.systemModuleId !== options.systemId ||
+    campaign.systemModuleVersion !== options.systemVersion
+  ) {
+    throw new Error(
+      `Campaign ${options.campaignId} is pinned to ${campaign.systemModuleId}@${campaign.systemModuleVersion}, but registry requested ${options.systemId}@${options.systemVersion}`
+    );
+  }
+
+  const session = sessions.get(options.sessionId);
+
+  if (!session) {
+    throw new Error(`Missing session: ${options.sessionId}`);
+  }
+
+  if (session.campaignId !== options.campaignId) {
+    throw new Error(
+      `Session ${options.sessionId} belongs to campaign ${session.campaignId}, but registry requested campaign ${options.campaignId}`
+    );
+  }
+
   const system = loadSystemModule(
     toDirectoryUrl(
       resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
     )
   );
+
+  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const projectionService = createCharacterStateProjectionService({
+    resourceRepo: characterResources,
+    effectRepo: characterEffects,
+    resources: system.resources,
+    effects: system.effects
+  });
+  const resourceStateService = createResourceStateService({
+    resourceRepo: characterResources,
+    resources: system.resources.resources
+  });
+  const effectStateService = createEffectStateService({
+    effectRepo: characterEffects,
+    effectDefinitions: system.effects.effects
+  });
+  const recoveryService = createRecoveryService({
+    recoveries: system.resources.recoveries,
+    resourceDefinitions: system.resources.resources,
+    effectDefinitions: system.effects.effects,
+    resourceService: resourceStateService,
+    effectService: effectStateService,
+    transaction
+  });
   const characterService = createCharacterService({
     dataDir: path.dirname(options.dataFile),
     repo: characters,
+    transaction,
+    projectionService,
     system
   });
+  const runtimeToolAdapter = createRuntimeToolAdapter({
+    campaignId: options.campaignId,
+    effectRepo: characterEffects,
+    effectStateService,
+    eventLog,
+    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
+    resourceRepo: characterResources,
+    resourceStateService,
+    recoveryService,
+    sessionId: options.sessionId,
+    systemModuleId: options.systemId,
+    systemModuleVersion: options.systemVersion,
+    characters,
+    transaction
+  });
+  const isScopedCharacter = (
+    character: ReturnType<typeof characters.get>
+  ): character is NonNullable<ReturnType<typeof characters.get>> =>
+    !!character &&
+    character.campaignId === options.campaignId &&
+    character.systemModuleId === options.systemId &&
+    character.systemModuleVersion === options.systemVersion;
+  const assertScopedCharacter = (characterId: string) => {
+    const character = characters.get(characterId);
+
+    if (!isScopedCharacter(character)) {
+      throw new Error(`Character not found: ${characterId}`);
+    }
+
+    return character;
+  };
+  const listScopedCharacterSummaries = () =>
+    characters
+      .listSummaries(options.campaignId)
+      .filter((summary) => isScopedCharacter(characters.get(summary.id)));
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
 
-    if (
-      !character ||
-      character.campaignId !== options.campaignId ||
-      character.systemModuleId !== options.systemId ||
-      character.systemModuleVersion !== options.systemVersion
-    ) {
+    if (!isScopedCharacter(character)) {
       return null;
     }
-
     return character;
   };
   const resolutionService = createResolutionService({
@@ -81,6 +226,60 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const rulesPackId = rulesPack.id;
 
   rules.indexPack(rulesPack);
+
+  const commitCharacterReconciliation = <
+    T extends { characterId: string; reconciliation: unknown }
+  >(
+    work: () => T,
+    appendEvents: (result: T) => void
+  ) =>
+    transaction(() => {
+      const result = work();
+      appendEvents(result);
+      return result;
+    });
+
+  const reconciliationChanged = (reconciliation: {
+    initializedResources: string[];
+    clampedResources: Array<unknown>;
+    maxValueChangedResources: Array<unknown>;
+    visibilityChangedResources: Array<unknown>;
+  }) =>
+    reconciliation.initializedResources.length > 0 ||
+    reconciliation.clampedResources.length > 0 ||
+    reconciliation.maxValueChangedResources.length > 0 ||
+    reconciliation.visibilityChangedResources.length > 0;
+
+  transaction(() => {
+    for (const { id } of characters.listByCampaign(options.campaignId)) {
+      const character = characters.get(id);
+
+      if (!character) {
+        continue;
+      }
+
+      if (
+        character.systemModuleId !== options.systemId ||
+        character.systemModuleVersion !== options.systemVersion
+      ) {
+        continue;
+      }
+
+      const reconciliation = projectionService.reconcileCharacterState({
+        character,
+        trigger: 'startup'
+      });
+
+      if (!reconciliationChanged(reconciliation)) {
+        continue;
+      }
+
+      runtimeToolAdapter.appendCharacterStateReconciledEvent({
+        characterId: character.id,
+        reconciliation
+      });
+    }
+  });
 
   return createToolRegistry({
     lookupRule: async (query) => {
@@ -115,8 +314,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         sessionId: options.sessionId,
         sessions: {
           ...sessions,
-          listCharacterSummaries: (campaignId: string) =>
-            characters.listSummaries(campaignId)
+          listCharacterSummaries: () => listScopedCharacterSummaries()
         },
         events: eventLog
       });
@@ -130,19 +328,34 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       return checkpointId;
     },
     loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
-    listCharacters: async () => characters.listSummaries(options.campaignId),
-    exportCharacter: async ({ characterId }) =>
-      characterService.exportCharacter({
-        campaignId: options.campaignId,
-        characterId
-      }),
-    reloadCharacter: async ({ characterId }) => {
-      characterService.reloadCharacter({
+    listCharacters: async () => listScopedCharacterSummaries(),
+    exportCharacter: async ({ characterId }) => {
+      assertScopedCharacter(characterId);
+      return characterService.exportCharacter({
         campaignId: options.campaignId,
         characterId
       });
+    },
+    reloadCharacter: async ({ characterId }) => {
+      assertScopedCharacter(characterId);
+      commitCharacterReconciliation(
+        () => ({
+          characterId,
+          ...characterService.reloadCharacter({
+            campaignId: options.campaignId,
+            characterId
+          })
+        }),
+        ({ characterId, reconciliation }) => {
+          runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            characterId,
+            reconciliation
+          });
+        }
+      );
       return { ok: true as const };
     },
+    ...runtimeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);
       eventLog.append(

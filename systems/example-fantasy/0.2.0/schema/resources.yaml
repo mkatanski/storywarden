@@ -1,1 +1,19 @@
-type: object
+resources:
+  - id: stamina
+    visibility: public
+    initialValue:
+      kind: fixed
+      value: 6
+    maxValue:
+      kind: fixed
+      value: 6
+recoveries:
+  - id: breather
+    requirements:
+      minimumElapsed:
+        unit: minute
+        amount: 10
+      interruptionsInvalidate: true
+    resourceChanges:
+      - resourceId: stamina
+        mode: restore_to_max

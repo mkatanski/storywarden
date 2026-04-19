@@ -79,6 +79,24 @@ function createResolutionStubs() {
   };
 }
 
+function createResourceStubs() {
+  return {
+    getCharacterRuntimeState: async (input: Record<string, unknown>) => ({ input }),
+    spendResource: async (input: Record<string, unknown>) => ({ kind: 'spend', input }),
+    restoreResource: async (input: Record<string, unknown>) => ({ kind: 'restore', input }),
+    setResourceValue: async (input: Record<string, unknown>) => ({ kind: 'set', input })
+  };
+}
+
+function createEffectStubs() {
+  return {
+    applyEffect: async (input: Record<string, unknown>) => ({ kind: 'apply', input }),
+    removeEffect: async (input: Record<string, unknown>) => ({ kind: 'remove', input }),
+    evaluateEffectExpiry: async (input: Record<string, unknown>) => ({ kind: 'evaluate', input }),
+    expireEffects: async (input: Record<string, unknown>) => ({ kind: 'expire', input })
+  };
+}
+
 describe('tool registry', () => {
   it('rolls dice deterministically when given a seed', async () => {
     const registry = createToolRegistry({
@@ -97,6 +115,7 @@ describe('tool registry', () => {
       listCharacters: async () => [],
       exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
       reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
       ...createResolutionStubs()
     });
 
@@ -133,6 +152,7 @@ describe('tool registry', () => {
       listCharacters: async () => [],
       exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
       reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
       ...createResolutionStubs()
     });
 
@@ -177,6 +197,7 @@ describe('tool registry', () => {
       ],
       exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
       reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
       ...createResolutionStubs()
     });
 
@@ -213,6 +234,7 @@ describe('tool registry', () => {
       listCharacters: async () => [],
       exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
       reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
       resolveSave: async () => ({
         kind: 'save',
         profileId: 'dex-save',
@@ -336,5 +358,668 @@ describe('tool registry', () => {
       kind: 'contest',
       classification: 'success'
     });
+  });
+
+  it('routes resource tools to provided handlers', async () => {
+    const calls = {
+      state: [] as Array<Record<string, unknown>>,
+      spend: [] as Array<Record<string, unknown>>,
+      restore: [] as Array<Record<string, unknown>>,
+      set: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      getCharacterRuntimeState: async (input: Record<string, unknown>) => {
+        calls.state.push(input);
+        return { input };
+      },
+      spendResource: async (input: Record<string, unknown>) => {
+        calls.spend.push(input);
+        return { kind: 'spend', input };
+      },
+      restoreResource: async (input: Record<string, unknown>) => {
+        calls.restore.push(input);
+        return { kind: 'restore', input };
+      },
+      setResourceValue: async (input: Record<string, unknown>) => {
+        calls.set.push(input);
+        return { kind: 'set', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('get_character_runtime_state', {
+        characterId: 123,
+        includeHidden: true,
+        ignored: 'value'
+      })
+    ).resolves.toEqual({
+      input: {
+        characterId: '123'
+      }
+    });
+    expect(calls.state).toEqual([{ characterId: '123' }]);
+
+    await expect(
+      registry.execute('spend_resource', {
+        characterId: 123,
+        resourceId: 456,
+        amount: '2',
+        reasonCode: '  cast_spell  '
+      })
+    ).resolves.toEqual({
+      kind: 'spend',
+      input: {
+        characterId: '123',
+        resourceId: '456',
+        amount: 2,
+        reasonCode: 'cast_spell'
+      }
+    });
+    expect(calls.spend).toEqual([
+      {
+        characterId: '123',
+        resourceId: '456',
+        amount: 2,
+        reasonCode: 'cast_spell'
+      }
+    ]);
+
+    await expect(
+      registry.execute('restore_resource', {
+        characterId: 123,
+        resourceId: 456,
+        amount: '3',
+        reasonCode: '  rest '
+      })
+    ).resolves.toEqual({
+      kind: 'restore',
+      input: {
+        characterId: '123',
+        resourceId: '456',
+        amount: 3,
+        reasonCode: 'rest'
+      }
+    });
+    expect(calls.restore).toEqual([
+      {
+        characterId: '123',
+        resourceId: '456',
+        amount: 3,
+        reasonCode: 'rest'
+      }
+    ]);
+
+    await expect(
+      registry.execute('set_resource_value', {
+        characterId: 123,
+        resourceId: 456,
+        value: '1',
+        reasonCode: ' adjust '
+      })
+    ).resolves.toEqual({
+      kind: 'set',
+      input: {
+        characterId: '123',
+        resourceId: '456',
+        value: 1,
+        reasonCode: 'adjust'
+      }
+    });
+    expect(calls.set).toEqual([
+      {
+        characterId: '123',
+        resourceId: '456',
+        value: 1,
+        reasonCode: 'adjust'
+      }
+    ]);
+  });
+
+  it('rejects malformed resource reason codes before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      getCharacterRuntimeState: async () => ({ ok: true }),
+      spendResource: async () => ({ ok: true }),
+      restoreResource: async () => ({ ok: true }),
+      setResourceValue: async () => ({ ok: true }),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('spend_resource', {
+        characterId: 'pc-1',
+        resourceId: 'stamina',
+        amount: '1',
+        reasonCode: undefined
+      })
+    ).rejects.toThrow(/reasonCode must be a non-empty string/);
+
+    await expect(
+      registry.execute('set_resource_value', {
+        characterId: 'pc-1',
+        resourceId: 'stamina',
+        value: '1',
+        reasonCode: '   '
+      })
+    ).rejects.toThrow(/reasonCode must be a non-empty string/);
+  });
+
+  it('routes effect tools to provided handlers', async () => {
+    const calls = {
+      apply: [] as Array<Record<string, unknown>>,
+      remove: [] as Array<Record<string, unknown>>,
+      evaluate: [] as Array<Record<string, unknown>>,
+      expire: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      applyEffect: async (input: Record<string, unknown>) => {
+        calls.apply.push(input);
+        return { kind: 'apply', input };
+      },
+      removeEffect: async (input: Record<string, unknown>) => {
+        calls.remove.push(input);
+        return { kind: 'remove', input };
+      },
+      evaluateEffectExpiry: async (input: Record<string, unknown>) => {
+        calls.evaluate.push(input);
+        return { kind: 'evaluate', input };
+      },
+      expireEffects: async (input: Record<string, unknown>) => {
+        calls.expire.push(input);
+        return { kind: 'expire', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('apply_effect', {
+        characterId: 123,
+        effectId: 'watchful_focus',
+        reasonCode: '  ability_used  ',
+        state: { stacks: 2 }
+      })
+    ).resolves.toEqual({
+      kind: 'apply',
+      input: {
+        characterId: '123',
+        effectId: 'watchful_focus',
+        reasonCode: 'ability_used',
+        state: { stacks: 2 }
+      }
+    });
+    expect(calls.apply).toEqual([
+      {
+        characterId: '123',
+        effectId: 'watchful_focus',
+        reasonCode: 'ability_used',
+        state: { stacks: 2 }
+      }
+    ]);
+
+    await expect(
+      registry.execute('remove_effect', {
+        effectStateId: 456,
+        reasonCode: '  remove_effect  '
+      })
+    ).resolves.toEqual({
+      kind: 'remove',
+      input: {
+        effectStateId: '456',
+        reasonCode: 'remove_effect'
+      }
+    });
+    expect(calls.remove).toEqual([
+      {
+        effectStateId: '456',
+        reasonCode: 'remove_effect'
+      }
+    ]);
+
+    await expect(
+      registry.execute('evaluate_effect_expiry', {
+        characterId: 789,
+        context: {
+          kind: 'step_advanced',
+          counter: 'round',
+          amount: 3
+        },
+        ignored: true
+      })
+    ).resolves.toEqual({
+      kind: 'evaluate',
+      input: {
+        characterId: '789',
+        context: {
+          kind: 'step_advanced',
+          counter: 'round',
+          amount: 3
+        }
+      }
+    });
+    expect(calls.evaluate).toEqual([
+      {
+        characterId: '789',
+        context: {
+          kind: 'step_advanced',
+          counter: 'round',
+          amount: 3
+        }
+      }
+    ]);
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: [111, 'fx_2'],
+        durationUpdates: [
+          {
+            effectStateId: 222,
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 1
+            }
+          }
+        ],
+        reasonCode: '  expire  '
+      })
+    ).resolves.toEqual({
+      kind: 'expire',
+      input: {
+        effectStateIds: ['111', 'fx_2'],
+        durationUpdates: [
+          {
+            effectStateId: '222',
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 1
+            }
+          }
+        ],
+        reasonCode: 'expire'
+      }
+    });
+    expect(calls.expire).toEqual([
+      {
+        effectStateIds: ['111', 'fx_2'],
+        durationUpdates: [
+          {
+            effectStateId: '222',
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 1
+            }
+          }
+        ],
+        reasonCode: 'expire'
+      }
+    ]);
+  });
+
+  it('routes recovery tools to provided handlers', async () => {
+    const calls = {
+      recover: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      applyRecovery: async (input: Record<string, unknown>) => {
+        calls.recover.push(input);
+        return { kind: 'recover', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('apply_recovery', {
+        characterId: 123,
+        recoveryId: 'breather',
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: '  downtime  '
+      })
+    ).resolves.toEqual({
+      kind: 'recover',
+      input: {
+        characterId: '123',
+        recoveryId: 'breather',
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: 'downtime'
+      }
+    });
+    expect(calls.recover).toEqual([
+      {
+        characterId: '123',
+        recoveryId: 'breather',
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: 'downtime'
+      }
+    ]);
+  });
+
+  it('rejects omitted recovery ids before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      applyRecovery: async () => ({ ok: true }),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('apply_recovery', {
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: 'downtime'
+      })
+    ).rejects.toThrow(/characterId must be a non-empty string/);
+
+    await expect(
+      registry.execute('apply_recovery', {
+        characterId: 'pc-1',
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: 'downtime'
+      })
+    ).rejects.toThrow(/recoveryId must be a non-empty string/);
+  });
+
+  it('rejects malformed effect reason codes before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('apply_effect', {
+        characterId: 'pc-1',
+        effectId: 'watchful_focus',
+        reasonCode: '   '
+      })
+    ).rejects.toThrow(/reasonCode must be a non-empty string/);
+
+    await expect(
+      registry.execute('remove_effect', {
+        effectStateId: 'fx-1',
+        reasonCode: undefined
+      })
+    ).rejects.toThrow(/reasonCode must be a non-empty string/);
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx-1'],
+        durationUpdates: [],
+        reasonCode: ' '
+      })
+    ).rejects.toThrow(/reasonCode must be a non-empty string/);
+  });
+
+  it('rejects missing effect-state ids before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('remove_effect', {
+        reasonCode: 'remove'
+      })
+    ).rejects.toThrow(/effectStateId must be a non-empty string/);
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: [undefined],
+        durationUpdates: [],
+        reasonCode: 'expire'
+      })
+    ).rejects.toThrow(/effectStateIds\[0\] must be a non-empty string/);
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx-1'],
+        durationUpdates: [
+          {
+            duration: {
+              kind: 'indefinite'
+            }
+          }
+        ],
+        reasonCode: 'expire'
+      })
+    ).rejects.toThrow(/durationUpdates\[0\]\.effectStateId must be a non-empty string/);
+  });
+
+  it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('evaluate_effect_expiry', {
+        characterId: 'pc-1',
+        context: {
+          kind: 'elapsed_time',
+          unit: 'minute',
+          amount: 0
+        }
+      })
+    ).rejects.toThrow(/Invalid effect expiry context/);
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx-1'],
+        durationUpdates: [
+          {
+            effectStateId: 'fx-1',
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 0
+            }
+          }
+        ],
+        reasonCode: 'expire'
+      })
+    ).rejects.toThrow(/Invalid runtime duration/);
+  });
+
+  it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx-1'],
+        durationUpdates: [
+          {
+            effectStateId: 'fx-1',
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 1
+            }
+          },
+          {
+            effectStateId: '  fx-1  ',
+            duration: {
+              kind: 'elapsed_time',
+              unit: 'minute',
+              remaining: 0
+            }
+          }
+        ],
+        reasonCode: 'expire'
+      })
+    ).rejects.toThrow(/Duplicate duration update/);
   });
 });

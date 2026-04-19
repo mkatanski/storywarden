@@ -3,7 +3,6 @@ required:
   - identity
   - narrative
   - mechanics
-  - resources
 properties:
   identity:
     type: object
@@ -39,18 +38,3 @@ properties:
       core:
         type: object
         additionalProperties: true
-  resources:
-    type: object
-    required:
-      - stamina
-    properties:
-      stamina:
-        type: object
-        required:
-          - current
-          - max
-        properties:
-          current:
-            type: integer
-          max:
-            type: integer

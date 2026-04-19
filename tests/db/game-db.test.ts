@@ -441,6 +441,9 @@ describe('game repositories', () => {
     runMigrations(db);
 
     const policyVersions = createPolicyVersionRepository(db);
+    const appliedMigrations = db
+      .prepare('SELECT name FROM schema_migrations ORDER BY name')
+      .all() as Array<{ name: string }>;
 
     expect(policyVersions.listByCampaign('camp-1')).toEqual([
       expect.objectContaining({
@@ -448,6 +451,17 @@ describe('game repositories', () => {
         version: 4,
         status: 'active'
       })
+    ]);
+
+    expect(appliedMigrations.map((row) => row.name)).toEqual([
+      '0001_init.sql',
+      '0002_session_scene_state.sql',
+      '0003_campaign_modules_and_policy.sql',
+      '0004_event_log_visibility.sql',
+      '0005_character_runtime.sql',
+      '0006_policy_lifecycle_and_turns.sql',
+      '0007_turn_explanations.sql',
+      '0008_resource_effect_runtime.sql'
     ]);
   });
 

@@ -30,6 +30,8 @@ function createModuleRoot(options: {
   ruleFileLines?: string[];
   characterSchemaLines?: string[];
   characterCreationLines?: string[];
+  resourcesDocumentLines?: string[];
+  effectsDocumentLines?: string[];
   omitSchemaFiles?: string[];
   omitCharacterMetadata?: boolean;
   omitPromptsRoot?: boolean;
@@ -44,6 +46,42 @@ function createModuleRoot(options: {
     'character.yaml',
     'resources.yaml',
     'effects.yaml'
+  ];
+  const resourcesDocumentLines = [
+    ...(options.resourcesDocumentLines ?? [
+      'resources:',
+      '  - id: stamina',
+      '    visibility: public',
+      '    initialValue:',
+      '      kind: fixed',
+      '      value: 6',
+      '    maxValue:',
+      '      kind: fixed',
+      '      value: 6',
+      'recoveries:',
+      '  - id: breather',
+      '    requirements:',
+      '      minimumElapsed:',
+      '        unit: minute',
+      '        amount: 10',
+      '      interruptionsInvalidate: true',
+      '    resourceChanges:',
+      '      - resourceId: stamina',
+      '        mode: restore_to_max'
+    ])
+  ];
+  const effectsDocumentLines = [
+    ...(options.effectsDocumentLines ?? [
+      'effects:',
+      '  - id: watchful_focus',
+      '    visibility: public',
+      '    exclusiveSlotKey: focus',
+      '    exclusiveBehavior: supersede',
+      '    duration:',
+      '      kind: step_count',
+      '      counter: round',
+      '      amount: 10'
+    ])
   ];
   const rulePaths = options.rulesPaths ?? ['rules/ability_checks.yaml'];
   const ruleFile = path.join(rulesDir, 'ability_checks.yaml');
@@ -68,7 +106,6 @@ function createModuleRoot(options: {
                 '  - identity',
                 '  - narrative',
                 '  - mechanics',
-                '  - resources',
                 'properties:',
                 '  identity:',
                 '    type: object',
@@ -97,25 +134,12 @@ function createModuleRoot(options: {
                 '    properties:',
                 '      core:',
                 '        type: object',
-                '        additionalProperties: true',
-                '  resources:',
-                '    type: object',
-                '    required:',
-                '      - stamina',
-                '    properties:',
-                '      stamina:',
-                '        type: object',
-                '        required:',
-                '          - current',
-                '          - max',
-                '        properties:',
-                '          current:',
-                '            type: integer',
-                '          max:',
-                '            type: integer'
+                '        additionalProperties: true'
               ]
             ).join('\n')
-          : 'kind: schema'
+          : fileName === 'resources.yaml'
+            ? resourcesDocumentLines.join('\n')
+            : effectsDocumentLines.join('\n')
       );
     }
   }
@@ -170,8 +194,6 @@ function createModuleRoot(options: {
           '      - /narrative/origin',
           '    primaryTraits:',
           '      - /mechanics/core',
-          '    resourcePaths:',
-          '      stamina: /resources/stamina',
           ...(options.extraCharacterLines ?? [])
         ]),
     ...(options.extraSchemaLines ?? []),
@@ -223,10 +245,81 @@ describe('loadSystemModule', () => {
         displayName: '/identity/name',
         summary: ['/identity/archetype', '/narrative/origin'],
         primaryTraits: ['/mechanics/core'],
-        resourcePaths: {
-          stamina: '/resources/stamina'
+        resourcePaths: {}
+      }
+    });
+  });
+
+  it('loads resource, effect, and recovery definitions from the module', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+
+    expect(system.resources.resources).toEqual([
+      {
+        id: 'stamina',
+        visibility: 'public',
+        initialValue: {
+          kind: 'fixed',
+          value: 6
+        },
+        maxValue: {
+          kind: 'fixed',
+          value: 6
         }
       }
+    ]);
+    expect(system.resources.recoveries).toEqual([
+      {
+        id: 'breather',
+        requirements: {
+          minimumElapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interruptionsInvalidate: true
+        },
+        resourceChanges: [
+          {
+            resourceId: 'stamina',
+            mode: 'restore_to_max'
+          }
+        ],
+        effectChanges: []
+      }
+    ]);
+    expect(system.effects.effects).toEqual([
+      {
+        id: 'watchful_focus',
+        visibility: 'public',
+        exclusiveSlotKey: 'focus',
+        exclusiveBehavior: 'supersede',
+        duration: {
+          kind: 'step_count',
+          counter: 'round',
+          amount: 10
+        }
+      }
+    ]);
+  });
+
+  it('loads modules with empty runtime resource and effect definition collections', () => {
+    const moduleRoot = createModuleRoot({
+      resourcesDocumentLines: [
+        'resources: []',
+        'recoveries: []'
+      ],
+      effectsDocumentLines: ['effects: []']
+    });
+
+    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(system.resources).toEqual({
+      resources: [],
+      recoveries: []
+    });
+    expect(system.effects).toEqual({
+      effects: []
     });
   });
 
@@ -347,8 +440,35 @@ describe('loadSystemModule', () => {
     mkdirSync(creationDir, { recursive: true });
     mkdirSync(escapedPromptsRoot, { recursive: true });
     writeFileSync(path.join(schemaDir, 'character.yaml'), 'type: object');
-    writeFileSync(path.join(schemaDir, 'resources.yaml'), 'kind: schema');
-    writeFileSync(path.join(schemaDir, 'effects.yaml'), 'kind: schema');
+    writeFileSync(
+      path.join(schemaDir, 'resources.yaml'),
+      [
+        'resources:',
+        '  - id: stamina',
+        '    visibility: public',
+        '    initialValue:',
+        '      kind: fixed',
+        '      value: 6',
+        '    maxValue:',
+        '      kind: fixed',
+        '      value: 6',
+        'recoveries: []'
+      ].join('\n')
+    );
+    writeFileSync(
+      path.join(schemaDir, 'effects.yaml'),
+      [
+        'effects:',
+        '  - id: watchful_focus',
+        '    visibility: public',
+        '    exclusiveSlotKey: focus',
+        '    exclusiveBehavior: supersede',
+        '    duration:',
+        '      kind: step_count',
+        '      counter: round',
+        '      amount: 10'
+      ].join('\n')
+    );
     writeFileSync(
       path.join(creationDir, 'character.yaml'),
       [

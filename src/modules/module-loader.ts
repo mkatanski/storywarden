@@ -3,10 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
+import { loadCharacterStateDefinitions } from '../character-state/definition-loader.js';
 import { loadResolutionProfiles } from '../resolution/profile-loader.js';
 import {
   moduleManifestSchema,
   moduleRuleSchema,
+  type LoadedSystemModule,
   rawModuleManifestSchema
 } from './types.js';
 
@@ -117,7 +119,7 @@ function validateCharacterCreationDocument(characterCreationPath: string) {
   }
 }
 
-export function loadSystemModule(root: URL) {
+export function loadSystemModule(root: URL): LoadedSystemModule {
   const rootDir = fileURLToPath(root);
   const manifestPath = path.join(rootDir, 'module.yaml');
   const rawManifest = rawModuleManifestSchema.parse(
@@ -143,18 +145,22 @@ export function loadSystemModule(root: URL) {
     'character.creation'
   );
   validateCharacterCreationDocument(characterCreationPath);
-  assertReadableModulePath(
+  const resourcesPath = assertReadableModulePath(
     rootDir,
     manifest.schema.resources,
     'file',
     'schema.resources'
   );
-  assertReadableModulePath(
+  const effectsPath = assertReadableModulePath(
     rootDir,
     manifest.schema.effects,
     'file',
     'schema.effects'
   );
+  const stateDefinitions = loadCharacterStateDefinitions({
+    resourcesPath,
+    effectsPath
+  });
   const promptsRoot = assertReadableModulePath(
     rootDir,
     manifest.prompts.root,
@@ -189,6 +195,8 @@ export function loadSystemModule(root: URL) {
       creationPath: characterCreationPath,
       mappings: manifest.character.mappings
     },
+    resources: stateDefinitions.resources,
+    effects: stateDefinitions.effects,
     resolution: resolutionProfilesPath
       ? {
           profilesPath: resolutionProfilesPath,

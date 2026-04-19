@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
+import type { ResolutionProfile } from '../resolution/types.js';
 
 export const characterMappingsSchema = z.object({
   displayName: z.string().min(1),
@@ -59,6 +61,26 @@ export const moduleRuleSchema = z.object({
 }).strict();
 
 export type ModuleRule = z.infer<typeof moduleRuleSchema>;
+
+export type LoadedSystemModule = Omit<
+  ModuleManifest,
+  'character' | 'resolution' | 'rules'
+> & {
+  rootDir: string;
+  promptsRoot: string;
+  character: {
+    schemaPath: string;
+    creationPath: string;
+    mappings: z.infer<typeof characterMappingsSchema>;
+  };
+  resources: ResourcesDocument;
+  effects: EffectsDocument;
+  resolution?: {
+    profilesPath: string;
+    profiles: ResolutionProfile[];
+  };
+  rules: ModuleRule[];
+};
 
 export const rawModuleManifestSchema = z
   .object({

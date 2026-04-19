@@ -19,8 +19,6 @@ character:
       - /narrative/origin
     primaryTraits:
       - /mechanics/core
-    resourcePaths:
-      stamina: /resources/stamina
 resolution:
   profiles: resolution/profiles.yaml
 rules:

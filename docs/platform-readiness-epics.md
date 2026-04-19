@@ -4,6 +4,8 @@
 
 This document is the source of truth for the platform work that must happen before building the first real D&D system module in `systems/`.
 
+Note: Epic 1, Epic 2, Epic 3, and the policy/audit work were implemented after the original draft. The status labels below reflect the current codebase, not the original planning snapshot.
+
 These are not module-authoring tasks. They are platform epics. The goal is to make `codex-dm` capable of supporting the kind of DM behavior described in the long D&D example:
 
 - hidden DCs and hidden rolls
@@ -116,6 +118,8 @@ The runtime can distinguish:
 - automatic success from competence or circumstances
 
 ## Epic 4: Resource, Effect, And Recovery Engine
+
+Status: done
 
 ### Why
 

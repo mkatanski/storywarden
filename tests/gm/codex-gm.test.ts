@@ -21,6 +21,8 @@ const subscriptionConfig: AppConfig = {
 
 const baseContext: GmRunContext = {
   sessionId: 'session-1',
+  turnId: 'turn-1',
+  policyVersionId: 2,
   playMode: 'solo',
   checkpointLabels: ['before-bridge'],
   enginePolicy: {
@@ -124,7 +126,9 @@ describe('createCodexGmRuntime', () => {
                 '--system-version',
                 '0.2.0',
                 '--session-id',
-                'session-1'
+                'session-1',
+                '--turn-context-file',
+                path.join(dataDir, 'runtime', 'campaign-1', 'session-1', 'turn-context.json')
               ]),
               command: process.execPath
             }
@@ -167,6 +171,12 @@ describe('createCodexGmRuntime', () => {
         'utf8'
       )
     ).resolves.toContain('You are the sole GM');
+    await expect(
+      fs.readFile(
+        path.join(dataDir, 'runtime', 'campaign-1', 'session-1', 'turn-context.json'),
+        'utf8'
+      )
+    ).resolves.toBe(JSON.stringify({ turnId: 'turn-1', policyVersionId: 2 }));
   });
 
   it('rejects system module versions that escape the systems root in the persistent registry', async () => {

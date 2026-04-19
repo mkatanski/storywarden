@@ -1,1 +1,9 @@
-type: object
+effects:
+  - id: watchful_focus
+    visibility: public
+    exclusiveSlotKey: focus
+    exclusiveBehavior: supersede
+    duration:
+      kind: step_count
+      counter: round
+      amount: 10

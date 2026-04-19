@@ -188,12 +188,603 @@ describe('createLiveSession', () => {
 
     await fs.writeFile(
       exportPath,
-      `identity:\n  name: Tamsin Vale\n  archetype: Scout\nnarrative:\n  origin: River watch\nmechanics:\n  core:\n    focus: awareness\nresources:\n  stamina:\n    current: 6\n    max: 6\n`,
+      `identity:\n  name: Tamsin Vale\n  archetype: Scout\nnarrative:\n  origin: River watch\nmechanics:\n  core:\n    focus: awareness\n`,
       'utf8'
     );
 
     const reloadResult = await session.handleInput('/character reload');
     expect(reloadResult.output).toContain('Character reloaded');
+
+    const reconciliationEvents = session
+      .listEvents(100)
+      .filter((event) => event.kind === 'character_state_reconciled');
+
+    expect(reconciliationEvents).toHaveLength(3);
+    expect(reconciliationEvents.map((event) => event.payload)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          trigger: 'imported',
+          characterId: expect.any(String),
+          initializedResources: ['stamina']
+        }),
+        expect.objectContaining({
+          trigger: 'created',
+          characterId: expect.any(String),
+          initializedResources: ['stamina']
+        }),
+        expect.objectContaining({
+          trigger: 'reloaded',
+          characterId: expect.any(String)
+        })
+      ])
+    );
+  });
+
+  it('scopes live-session character surfaces to the pinned module coordinates', async () => {
+    let matchingCharacterId: string | null = null;
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (input, context) => {
+          if (input === 'Check the scoped party.') {
+            expect(context.contextPacket.party).toEqual([
+              expect.objectContaining({
+                id: matchingCharacterId,
+                displayName: 'Mira'
+              })
+            ]);
+          }
+
+          return 'unused';
+        }
+      }
+    );
+
+    const firstImport = await session.handleInput('/character import apprentice-scout');
+    const mismatchedCharacterId = firstImport.output.split(': ').at(-1);
+
+    if (!mismatchedCharacterId) {
+      throw new Error('Expected first import output to include a character id');
+    }
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    db.prepare(
+      `UPDATE runtime_characters
+       SET system_module_version = '9.9.9'
+       WHERE id = ?`
+    ).run(mismatchedCharacterId);
+
+    const secondImport = await session.handleInput('/character import apprentice-scout');
+    matchingCharacterId = secondImport.output.split(': ').at(-1) ?? null;
+
+    if (!matchingCharacterId) {
+      throw new Error('Expected second import output to include a character id');
+    }
+
+    const listResult = await session.handleInput('/character list');
+    expect(listResult.output.split('\n')).toEqual([
+      'Tamsin Vale: Scout | Border watch apprentice'
+    ]);
+
+    const checkpointResult = await session.handleInput('/checkpoint scoped-party');
+    const checkpoint = db
+      .prepare(
+        `SELECT snapshot_json AS snapshotJson
+         FROM checkpoints
+         WHERE id = ?`
+      )
+      .get(checkpointResult.checkpoint?.id) as { snapshotJson: string };
+    expect(JSON.parse(checkpoint.snapshotJson)).toMatchObject({
+      party: [
+        {
+          id: matchingCharacterId,
+          displayName: 'Tamsin Vale'
+        }
+      ]
+    });
+
+    const exportResult = await session.handleInput('/character export');
+    const exportPath = exportResult.output.split(': ').at(-1);
+
+    expect(exportPath).toContain(`${matchingCharacterId}.yaml`);
+
+    if (!exportPath) {
+      throw new Error('Expected export output to include a file path');
+    }
+
+    await fs.writeFile(
+      exportPath,
+      `identity:\n  name: Mira\n  archetype: Scout\nnarrative:\n  origin: River watch\nmechanics:\n  core:\n    focus: awareness\n`,
+      'utf8'
+    );
+
+    const reloadResult = await session.handleInput('/character reload');
+    expect(reloadResult.output).toBe('Character reloaded: Mira');
+
+    await session.handleInput('Check the scoped party.');
+  });
+
+  it('rolls back imported character writes when reconciliation audit append fails', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+
+    db.exec(`
+      CREATE TRIGGER abort_character_reconciled_event
+      BEFORE INSERT ON event_log
+      WHEN NEW.kind = 'character_state_reconciled'
+      BEGIN
+        SELECT RAISE(FAIL, 'event log unavailable');
+      END;
+    `);
+
+    await expect(session.handleInput('/character import apprentice-scout')).rejects.toThrow(
+      /event log unavailable/
+    );
+
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare(
+        `SELECT COUNT(*) AS count
+         FROM event_log
+         WHERE session_id = ?
+           AND kind IN ('character_imported', 'character_state_reconciled')`
+      ).get(session.sessionId)
+    ).toEqual({
+      count: 0
+    });
+  });
+
+  it('rolls back completed draft writes when reconciliation audit append fails', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        generateCharacterSuggestion: async () => ({
+          narrative: { origin: 'Moss-road caravan child' },
+          stepPrompt: 'Scout or Hedge Mage?',
+          suggestedStepId: 'archetype'
+        }),
+        runNarration: async () => 'unused'
+      }
+    );
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+
+    await session.handleInput('/character create sharp-eyed traveler');
+    await session.handleInput('/character choose scout');
+
+    db.exec(`
+      CREATE TRIGGER abort_character_reconciled_event
+      BEFORE INSERT ON event_log
+      WHEN NEW.kind = 'character_state_reconciled'
+      BEGIN
+        SELECT RAISE(FAIL, 'event log unavailable');
+      END;
+    `);
+
+    await expect(
+      session.handleInput('/character choose Moss-road caravan child')
+    ).rejects.toThrow(/event log unavailable/);
+
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare(
+        `SELECT COUNT(*) AS count
+         FROM event_log
+         WHERE session_id = ?
+           AND kind IN ('character_created', 'character_state_reconciled')`
+      ).get(session.sessionId)
+    ).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare(
+        `SELECT COUNT(*) AS count
+         FROM event_log
+         WHERE session_id = ?
+           AND kind = 'character_creation_started'`
+      ).get(session.sessionId)
+    ).toEqual({
+      count: 1
+    });
+  });
+
+  it('reconciles existing campaign characters into runtime state on startup without spamming repeat events', async () => {
+    const dataDir = await createTempDir();
+    let characterId = '';
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    characterId = importResult.output.split(': ').at(-1) ?? '';
+    expect(characterId).toBeTruthy();
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+
+    const restartedSession = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, _context, helpers) => {
+          const runtimeState = (await helpers.registry.execute('get_character_runtime_state', {
+            characterId
+          })) as {
+            resources: Array<{ resourceId: string; currentValue: number; maxValue: number }>;
+          };
+
+          expect(runtimeState.resources).toEqual([
+            expect.objectContaining({
+              resourceId: 'stamina',
+              currentValue: 6,
+              maxValue: 6
+            })
+          ]);
+
+          return 'startup reconciled';
+        }
+      }
+    );
+
+    const startupEventsAfterFirstRestart = restartedSession
+      .listEvents(100)
+      .filter(
+        (event) =>
+          event.kind === 'character_state_reconciled' &&
+          (event.payload as { trigger?: string }).trigger === 'startup'
+      );
+
+    expect(startupEventsAfterFirstRestart).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          characterId,
+          trigger: 'startup',
+          initializedResources: ['stamina'],
+          clampedResources: [],
+          maxValueChangedResources: [],
+          visibilityChangedResources: []
+        })
+      })
+    ]);
+
+    await expect(restartedSession.handleInput('Check runtime state.')).resolves.toEqual({
+      output: 'startup reconciled'
+    });
+
+    const secondRestart = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unchanged'
+      }
+    );
+
+    expect(
+      secondRestart
+        .listEvents(100)
+        .filter(
+          (event) =>
+            event.kind === 'character_state_reconciled' &&
+            (event.payload as { trigger?: string }).trigger === 'startup'
+        )
+    ).toHaveLength(1);
+  });
+
+  it('skips startup reconciliation for campaign characters outside the active module version', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    const characterId = importResult.output.split(': ').at(-1) ?? '';
+    expect(characterId).toBeTruthy();
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    db.prepare(
+      `UPDATE runtime_characters
+       SET system_module_version = '9.9.9'
+       WHERE id = ?`
+    ).run(characterId);
+    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+
+    const restartedSession = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unchanged'
+      }
+    );
+
+    expect(
+      restartedSession
+        .listEvents(100)
+        .filter(
+          (event) =>
+            event.kind === 'character_state_reconciled' &&
+            (event.payload as { characterId?: string; trigger?: string }).characterId === characterId &&
+            (event.payload as { trigger?: string }).trigger === 'startup'
+        )
+    ).toEqual([]);
+    expect(
+      db.prepare(
+        `SELECT COUNT(*) AS count
+         FROM character_resource_states
+         WHERE character_id = ?`
+      ).get(characterId)
+    ).toEqual({
+      count: 0
+    });
+  });
+
+  it('routes runtime resource, effect, expiry, and recovery tools through the live session and keeps hidden changes in /audit', async () => {
+    const dataDir = await createTempDir();
+    let characterId = '';
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, _context, helpers) => {
+          const runtimeState = (await helpers.registry.execute('get_character_runtime_state', {
+            characterId
+          })) as {
+            characterId: string;
+            resources: Array<{ resourceId: string; currentValue: number; maxValue: number }>;
+            effects: Array<{ id: string }>;
+          };
+
+          expect(runtimeState).toMatchObject({
+            characterId,
+            resources: [
+              {
+                resourceId: 'stamina',
+                currentValue: 6,
+                maxValue: 6
+              }
+            ],
+            effects: []
+          });
+
+          const spent = (await helpers.registry.execute('spend_resource', {
+            characterId,
+            resourceId: 'stamina',
+            amount: 2,
+            reasonCode: 'ability_used'
+          })) as {
+            after: { currentValue: number };
+          };
+          expect(spent.after.currentValue).toBe(4);
+
+          const restored = (await helpers.registry.execute('restore_resource', {
+            characterId,
+            resourceId: 'stamina',
+            amount: 1,
+            reasonCode: 'catch_breath'
+          })) as {
+            after: { currentValue: number };
+          };
+          expect(restored.after.currentValue).toBe(5);
+
+          const set = (await helpers.registry.execute('set_resource_value', {
+            characterId,
+            resourceId: 'stamina',
+            value: 3,
+            reasonCode: 'gm_adjustment'
+          })) as {
+            after: { currentValue: number };
+          };
+          expect(set.after.currentValue).toBe(3);
+
+          const applied = (await helpers.registry.execute('apply_effect', {
+            characterId,
+            effectId: 'watchful_focus',
+            reasonCode: 'ability_used',
+            state: { source: 'test' }
+          })) as {
+            effectStateId: string;
+          };
+          expect(applied.effectStateId).toEqual(expect.any(String));
+
+          const expiry = (await helpers.registry.execute('evaluate_effect_expiry', {
+            characterId,
+            context: {
+              kind: 'step_advanced',
+              counter: 'round',
+              amount: 10
+            }
+          })) as {
+            expiringEffectIds: string[];
+            durationUpdates: Array<{ effectStateId: string }>;
+          };
+          expect(expiry.expiringEffectIds).toEqual([applied.effectStateId]);
+          expect(expiry.durationUpdates).toEqual([]);
+
+          const expired = (await helpers.registry.execute('expire_effects', {
+            effectStateIds: expiry.expiringEffectIds,
+            durationUpdates: expiry.durationUpdates,
+            reasonCode: 'duration_elapsed'
+          })) as {
+            expiredEffectIds: string[];
+          };
+          expect(expired.expiredEffectIds).toEqual([applied.effectStateId]);
+
+          const secondEffect = (await helpers.registry.execute('apply_effect', {
+            characterId,
+            effectId: 'watchful_focus',
+            reasonCode: 'ability_used'
+          })) as {
+            effectStateId: string;
+          };
+
+          const removed = (await helpers.registry.execute('remove_effect', {
+            effectStateId: secondEffect.effectStateId,
+            reasonCode: 'effect_removed'
+          })) as {
+            effectStateId: string;
+          };
+          expect(removed.effectStateId).toBe(secondEffect.effectStateId);
+
+          const recovery = (await helpers.registry.execute('apply_recovery', {
+            characterId,
+            recoveryId: 'breather',
+            context: {
+              elapsed: {
+                unit: 'minute',
+                amount: 10
+              },
+              interrupted: false
+            },
+            reasonCode: 'short_rest'
+          })) as {
+            resourceChanges: Array<{ after: { currentValue: number } }>;
+          };
+          expect(recovery.resourceChanges[0]?.after.currentValue).toBe(6);
+
+          return 'Runtime tools executed';
+        }
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    characterId = importResult.output.split(': ').at(-1) ?? '';
+    expect(characterId).toBeTruthy();
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    db.prepare(
+      `UPDATE character_resource_states
+       SET visibility = 'gm_hidden'
+       WHERE character_id = ? AND resource_id = 'stamina'`
+    ).run(characterId);
+
+    await expect(session.handleInput('Run runtime tools.')).resolves.toEqual({
+      output: 'Runtime tools executed'
+    });
+
+    const runtimeEvents = session
+      .listEvents(100)
+      .filter((event) =>
+        [
+          'resource_state_changed',
+          'effect_state_changed',
+          'effects_expired',
+          'recovery_applied'
+        ].includes(event.kind)
+      );
+
+    expect(runtimeEvents.map((event) => event.kind)).toEqual(
+      expect.arrayContaining([
+        'resource_state_changed',
+        'effect_state_changed',
+        'effects_expired',
+        'recovery_applied'
+      ])
+    );
+    expect(
+      runtimeEvents.filter((event) => event.kind === 'resource_state_changed')
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          visibility: 'gm_hidden',
+          payload: expect.objectContaining({
+            characterId,
+            resourceId: 'stamina'
+          })
+        })
+      ])
+    );
+    expect(runtimeEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'resource_state_changed',
+          turnId: expect.any(String),
+          policyVersionId: 1
+        }),
+        expect.objectContaining({
+          kind: 'effect_state_changed',
+          turnId: expect.any(String),
+          policyVersionId: 1
+        }),
+        expect.objectContaining({
+          kind: 'effects_expired',
+          turnId: expect.any(String),
+          policyVersionId: 1
+        }),
+        expect.objectContaining({
+          kind: 'recovery_applied',
+          turnId: expect.any(String),
+          policyVersionId: 1
+        })
+      ])
+    );
+
+    const turnIds = new Set(runtimeEvents.map((event) => event.turnId));
+    expect(turnIds.size).toBe(1);
+
+    const auditResult = await session.handleInput('/audit');
+    expect(auditResult.output).toContain('"kind": "resource_state_changed"');
+    expect(auditResult.output).toContain('"visibility": "gm_hidden"');
   });
 
   it('hydrates a live session from the policy locale even when the campaign locale differs', async () => {

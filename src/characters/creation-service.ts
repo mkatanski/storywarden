@@ -74,12 +74,6 @@ function createBaseSheet(narrative?: Record<string, unknown>) {
     },
     mechanics: {
       core: {}
-    },
-    resources: {
-      stamina: {
-        current: 6,
-        max: 6
-      }
     }
   };
 }

@@ -9,7 +9,3 @@ narrative:
 mechanics:
   core:
     focus: awareness
-resources:
-  stamina:
-    current: 6
-    max: 6

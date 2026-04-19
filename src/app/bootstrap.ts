@@ -9,14 +9,21 @@ import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
+import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
 import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
 import { createPolicyVersionRepository } from '../db/repositories/policy-version-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
 import { createTurnRepository } from '../db/repositories/turn-repository.js';
 import { createCharacterCreationService } from '../characters/creation-service.js';
+import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
+import { createEffectStateService } from '../character-state/effect-state-service.js';
+import { createRecoveryService } from '../character-state/recovery-service.js';
+import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
+import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
@@ -323,6 +330,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
+  const characterResources = createCharacterResourceRepository(db);
+  const characterEffects = createCharacterEffectRepository(db);
   const sessions = createSessionRepository(db);
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
@@ -361,17 +370,41 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   if (!persistedCampaign) {
     throw new Error(`Missing campaign after initialization: ${campaignId}`);
   }
+  const activeCampaign = persistedCampaign;
   if (!existingCampaign) {
     ensureCampaignPolicyFile({
       campaignDir,
-      locale: persistedCampaign.locale,
-      version: persistedCampaign.activePolicyVersion
+      locale: activeCampaign.locale,
+      version: activeCampaign.activePolicyVersion
     });
   }
   const initialResources = loadCampaignRuntimeResources({
-    campaign: persistedCampaign,
+    campaign: activeCampaign,
     campaignId,
     dataDir
+  });
+  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const projectionService = createCharacterStateProjectionService({
+    resourceRepo: characterResources,
+    effectRepo: characterEffects,
+    resources: initialResources.system.resources,
+    effects: initialResources.system.effects
+  });
+  const resourceStateService = createResourceStateService({
+    resourceRepo: characterResources,
+    resources: initialResources.system.resources.resources
+  });
+  const effectStateService = createEffectStateService({
+    effectRepo: characterEffects,
+    effectDefinitions: initialResources.system.effects.effects
+  });
+  const recoveryService = createRecoveryService({
+    recoveries: initialResources.system.resources.recoveries,
+    resourceDefinitions: initialResources.system.resources.resources,
+    effectDefinitions: initialResources.system.effects.effects,
+    resourceService: resourceStateService,
+    effectService: effectStateService,
+    transaction
   });
   const policyService = createPolicyService({
     campaignDir,
@@ -384,7 +417,25 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const characterService = createCharacterService({
     dataDir,
     repo: characters,
+    transaction,
+    projectionService,
     system: initialResources.system
+  });
+  let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
+  const runtimeToolAdapter = createRuntimeToolAdapter({
+    campaignId,
+    effectRepo: characterEffects,
+    effectStateService,
+    eventLog,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
+    resourceRepo: characterResources,
+    resourceStateService,
+    recoveryService,
+    sessionId,
+    systemModuleId: activeCampaign.systemModuleId,
+    systemModuleVersion: activeCampaign.systemModuleVersion,
+    characters,
+    transaction
   });
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
@@ -392,8 +443,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     if (
       !character ||
       character.campaignId !== campaignId ||
-      character.systemModuleId !== persistedCampaign.systemModuleId ||
-      character.systemModuleVersion !== persistedCampaign.systemModuleVersion
+      character.systemModuleId !== activeCampaign.systemModuleId ||
+      character.systemModuleVersion !== activeCampaign.systemModuleVersion
     ) {
       return null;
     }
@@ -413,10 +464,30 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   let activeCharacterDraft:
     | Awaited<ReturnType<typeof creationService.startDraft>>
     | null = null;
+  const isScopedCharacter = (
+    character: ReturnType<typeof characters.get>
+  ): character is NonNullable<ReturnType<typeof characters.get>> =>
+    !!character &&
+    character.campaignId === campaignId &&
+    character.systemModuleId === activeCampaign.systemModuleId &&
+    character.systemModuleVersion === activeCampaign.systemModuleVersion;
+  const assertScopedCharacter = (characterId: string) => {
+    const character = characters.get(characterId);
+
+    if (!isScopedCharacter(character)) {
+      throw new Error(`Character not found: ${characterId}`);
+    }
+
+    return character;
+  };
+  const listScopedCharacterSummaries = () =>
+    characters
+      .listSummaries(campaignId)
+      .filter((summary) => isScopedCharacter(characters.get(summary.id)));
 
   function getFirstRuntimeCharacterId() {
     for (const { id } of characters.listByCampaign(campaignId)) {
-      if (characters.get(id)) {
+      if (isScopedCharacter(characters.get(id))) {
         return id;
       }
     }
@@ -426,23 +497,56 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
   function getCharacterDisplayName(characterId: string) {
     return (
-      characters.listSummaries(campaignId).find((summary) => summary.id === characterId)
+      listScopedCharacterSummaries().find((summary) => summary.id === characterId)
         ?.displayName ?? characterId
+    );
+  }
+
+  function commitCharacterReconciliation<T extends { characterId: string; reconciliation: unknown }>(
+    work: () => T,
+    appendEvents: (result: T) => void
+  ) {
+    return transaction(() => {
+      const result = work();
+      appendEvents(result);
+      return result;
+    });
+  }
+
+  function reconciliationChanged(reconciliation: {
+    initializedResources: string[];
+    clampedResources: Array<unknown>;
+    maxValueChangedResources: Array<unknown>;
+    visibilityChangedResources: Array<unknown>;
+  }) {
+    return (
+      reconciliation.initializedResources.length > 0 ||
+      reconciliation.clampedResources.length > 0 ||
+      reconciliation.maxValueChangedResources.length > 0 ||
+      reconciliation.visibilityChangedResources.length > 0
     );
   }
 
   function persistCompletedCharacterDraft(
     draft: Awaited<ReturnType<typeof creationService.startDraft>>
   ) {
-    const characterId = characterService.persistCompletedDraft({
-      campaignId,
-      draft
-    });
-
-    eventLog.append(sessionId, 'character_created', {
-      characterId,
-      draftId: draft.draftId
-    });
+    const { characterId } = commitCharacterReconciliation(
+      () =>
+        characterService.persistCompletedDraft({
+          campaignId,
+          draft
+        }),
+      ({ characterId, reconciliation }) => {
+        eventLog.append(sessionId, 'character_created', {
+          characterId,
+          draftId: draft.draftId
+        });
+        runtimeToolAdapter.appendCharacterStateReconciledEvent({
+          characterId,
+          reconciliation
+        });
+      }
+    );
 
     return characterId;
   }
@@ -468,6 +572,37 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   if (!sessions.getSceneState(sessionId)) {
     sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
   }
+
+  transaction(() => {
+    for (const { id } of characters.listByCampaign(campaignId)) {
+      const character = characters.get(id);
+
+      if (!character) {
+        continue;
+      }
+
+      if (
+        character.systemModuleId !== activeCampaign.systemModuleId ||
+        character.systemModuleVersion !== activeCampaign.systemModuleVersion
+      ) {
+        continue;
+      }
+
+      const reconciliation = projectionService.reconcileCharacterState({
+        character,
+        trigger: 'startup'
+      });
+
+      if (!reconciliationChanged(reconciliation)) {
+        continue;
+      }
+
+      runtimeToolAdapter.appendCharacterStateReconciledEvent({
+        characterId: character.id,
+        reconciliation
+      });
+    }
+  });
 
   const rulesPack = createRulesPackFromModule(initialResources.system);
   const rulesPackId = rulesPack.id;
@@ -498,8 +633,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       sessionId,
       sessions: {
         ...sessions,
-        listCharacterSummaries: (campaignId: string) =>
-          characters.listSummaries(campaignId)
+        listCharacterSummaries: () => listScopedCharacterSummaries()
       },
       events: eventLog
     });
@@ -531,19 +665,34 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     },
     saveCheckpoint,
     loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
-    listCharacters: async () => characters.listSummaries(campaignId),
-    exportCharacter: async ({ characterId }) =>
-      characterService.exportCharacter({
-        campaignId,
-        characterId
-      }),
-    reloadCharacter: async ({ characterId }) => {
-      characterService.reloadCharacter({
+    listCharacters: async () => listScopedCharacterSummaries(),
+    exportCharacter: async ({ characterId }) => {
+      assertScopedCharacter(characterId);
+      return characterService.exportCharacter({
         campaignId,
         characterId
       });
+    },
+    reloadCharacter: async ({ characterId }) => {
+      assertScopedCharacter(characterId);
+      commitCharacterReconciliation(
+        () => ({
+          characterId,
+          ...characterService.reloadCharacter({
+            campaignId,
+            characterId
+          })
+        }),
+        ({ characterId, reconciliation }) => {
+          runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            characterId,
+            reconciliation
+          });
+        }
+      );
       return { ok: true as const };
     },
+    ...runtimeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);
       eventLog.append(
@@ -592,8 +741,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         campaignId,
         dataDir,
         sessionId,
-        systemModuleId: persistedCampaign.systemModuleId,
-        systemModuleVersion: persistedCampaign.systemModuleVersion
+        systemModuleId: activeCampaign.systemModuleId,
+        systemModuleVersion: activeCampaign.systemModuleVersion
       });
   const runNarration =
     options.runNarration ??
@@ -608,7 +757,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       const [action, ...rest] = command.args;
 
       if (action === 'list') {
-        const charactersInCampaign = characters.listSummaries(campaignId);
+        const charactersInCampaign = listScopedCharacterSummaries();
 
         return {
           output:
@@ -627,11 +776,20 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           return { output: 'Usage: /character import <template-id>' };
         }
 
-        const characterId = characterService.importLibraryCharacter({
-          campaignId,
-          templateId
-        });
-        eventLog.append(sessionId, 'character_imported', { characterId, templateId });
+        const { characterId } = commitCharacterReconciliation(
+          () =>
+            characterService.importLibraryCharacter({
+              campaignId,
+              templateId
+            }),
+          ({ characterId, reconciliation }) => {
+            eventLog.append(sessionId, 'character_imported', { characterId, templateId });
+            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+              characterId,
+              reconciliation
+            });
+          }
+        );
 
         return { output: `Character imported: ${characterId}` };
       }
@@ -732,13 +890,24 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           return { output: 'No characters to reload.' };
         }
 
-        characterService.reloadCharacter({
-          campaignId,
-          characterId: firstRuntimeCharacterId
-        });
-        eventLog.append(sessionId, 'character_reloaded', {
-          characterId: firstRuntimeCharacterId
-        });
+        commitCharacterReconciliation(
+          () => ({
+            characterId: firstRuntimeCharacterId,
+            ...characterService.reloadCharacter({
+              campaignId,
+              characterId: firstRuntimeCharacterId
+            })
+          }),
+          ({ characterId, reconciliation }) => {
+            eventLog.append(sessionId, 'character_reloaded', {
+              characterId
+            });
+            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+              characterId,
+              reconciliation
+            });
+          }
+        );
 
         return {
           output: `Character reloaded: ${getCharacterDisplayName(firstRuntimeCharacterId)}`
@@ -938,15 +1107,21 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           policyVersionId: turn.policyVersionId
         }
       );
+      activeRuntimeTurnMetadata = {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      };
 
       const context: GmRunContext = {
         sessionId,
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId,
         playMode,
         checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
         contextPacket: buildContextPacket({
           rules: buildRulesContext(rules, input, rulesPackId),
           scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-          party: characters.listSummaries(campaignId),
+          party: listScopedCharacterSummaries(),
           recap: session.recap,
           dialogue: listRecentDialogue(eventLog, sessionId, 8),
           enginePolicy: runtimeResources.enginePolicy,
@@ -988,6 +1163,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         },
         error
       );
+    } finally {
+      activeRuntimeTurnMetadata = null;
     }
   }
 

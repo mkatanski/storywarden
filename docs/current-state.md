@@ -12,6 +12,10 @@ The platform can:
 - load file-backed prompt fragments and campaign policy
 - expose deterministic tools through a local MCP bridge
 - keep an event log, checkpoints, recaps, and owner audit metadata
+- project live resource state into dedicated runtime tables
+- store and mutate ongoing effects and conditions durably
+- evaluate expiry from explicit progression context
+- validate and apply module-defined recoveries
 
 The platform cannot yet:
 

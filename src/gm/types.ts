@@ -31,6 +31,8 @@ export type GmEnginePolicy = {
 
 export type GmRunContext = {
   sessionId: string;
+  turnId: string;
+  policyVersionId: number;
   playMode: PlayMode;
   checkpointLabels: string[];
   contextPacket: ContextPacket;

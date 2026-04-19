@@ -9,6 +9,10 @@ import {
 } from './files.js';
 import { getPointer } from './json-pointer.js';
 import { createCharacterSchemaValidator } from './schema-validator.js';
+import type {
+  CharacterStateProjectionService,
+  CharacterStateReconciliation
+} from '../character-state/projection-service.js';
 
 type RuntimeCharacterRecord = {
   id: string;
@@ -32,6 +36,8 @@ type CharacterRepositoryLike = {
 type CharacterServiceOptions = {
   dataDir: string;
   repo: CharacterRepositoryLike;
+  transaction: <T>(work: () => T) => T;
+  projectionService: CharacterStateProjectionService;
   system: {
     id: string;
     version: string;
@@ -44,6 +50,17 @@ type CharacterServiceOptions = {
     };
   };
 };
+
+function buildDerivedCache(
+  existing: Record<string, unknown> | undefined,
+  summary: CharacterSummary
+) {
+  return {
+    ...(existing ?? {}),
+    displayName: summary.displayName,
+    summary: summary.summary
+  };
+}
 
 function summarizeModuleSheet(
   character: Pick<RuntimeCharacterRecord, 'id' | 'kind' | 'sourceLibraryId' | 'moduleSheet'>,
@@ -73,7 +90,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
     persistCompletedDraft(input: {
       campaignId: string;
       draft: CharacterCreationDraft;
-    }) {
+    }): { characterId: string; reconciliation: CharacterStateReconciliation } {
       const id = randomUUID();
       const moduleSheet = validator.validate(input.draft.sheet);
       const summary = summarizeModuleSheet(
@@ -85,7 +102,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
         options.system.character.mappings
       );
 
-      options.repo.upsert({
+      const record = {
         id,
         campaignId: input.campaignId,
         systemModuleId: options.system.id,
@@ -93,15 +110,24 @@ export function createCharacterService(options: CharacterServiceOptions) {
         kind: 'player',
         sheetVersion: 1,
         moduleSheet,
-        derivedCache: {
-          displayName: summary.displayName,
-          summary: summary.summary
-        }
+        derivedCache: buildDerivedCache(undefined, summary)
+      };
+
+      const reconciliation = options.transaction(() => {
+        options.repo.upsert(record);
+
+        return options.projectionService.reconcileCharacterState({
+          character: record,
+          trigger: 'created'
+        });
       });
 
-      return id;
+      return { characterId: id, reconciliation };
     },
-    importLibraryCharacter(input: { campaignId: string; templateId: string }) {
+    importLibraryCharacter(input: {
+      campaignId: string;
+      templateId: string;
+    }): { characterId: string; reconciliation: CharacterStateReconciliation } {
       const filePath = buildLibraryCharacterPath(
         options.dataDir,
         options.system.id,
@@ -119,7 +145,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
         options.system.character.mappings
       );
 
-      options.repo.upsert({
+      const record = {
         id,
         campaignId: input.campaignId,
         systemModuleId: options.system.id,
@@ -128,13 +154,19 @@ export function createCharacterService(options: CharacterServiceOptions) {
         sheetVersion: 1,
         sourceLibraryId: input.templateId,
         moduleSheet,
-        derivedCache: {
-          displayName: summary.displayName,
-          summary: summary.summary
-        }
+        derivedCache: buildDerivedCache(undefined, summary)
+      };
+
+      const reconciliation = options.transaction(() => {
+        options.repo.upsert(record);
+
+        return options.projectionService.reconcileCharacterState({
+          character: record,
+          trigger: 'imported'
+        });
       });
 
-      return id;
+      return { characterId: id, reconciliation };
     },
     exportCharacter(input: { campaignId: string; characterId: string }) {
       const character = options.repo.get(input.characterId);
@@ -152,7 +184,9 @@ export function createCharacterService(options: CharacterServiceOptions) {
       writeYamlFile(filePath, character.moduleSheet);
       return { filePath };
     },
-    reloadCharacter(input: { campaignId: string; characterId: string }) {
+    reloadCharacter(input: { campaignId: string; characterId: string }): {
+      reconciliation: CharacterStateReconciliation;
+    } {
       const character = options.repo.get(input.characterId);
 
       if (!character || character.campaignId !== input.campaignId) {
@@ -173,15 +207,25 @@ export function createCharacterService(options: CharacterServiceOptions) {
         options.system.character.mappings
       );
 
-      options.repo.upsert({
+      const nextRecord = {
         ...character,
         sheetVersion: character.sheetVersion + 1,
         moduleSheet,
-        derivedCache: {
-          displayName: summary.displayName,
-          summary: summary.summary
-        }
+        derivedCache: buildDerivedCache(character.derivedCache, summary)
+      };
+
+      const reconciliation = options.transaction(() => {
+        options.repo.upsert(nextRecord);
+
+        const reconciliation = options.projectionService.reconcileCharacterState({
+          character: nextRecord,
+          trigger: 'reloaded'
+        });
+
+        return { reconciliation };
       });
+
+      return reconciliation;
     },
     listSummaries(campaignId: string) {
       const summaries = new Map(

@@ -33,14 +33,21 @@ const MCP_SERVER_PATH = fileURLToPath(new URL('../mcp/server.ts', import.meta.ur
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems', import.meta.url));
 const TSX_LOADER_PATH = require.resolve('tsx');
 
-function buildCodexWorkspace(options: GmRuntimeOptions) {
+function buildRuntimeSessionDir(options: GmRuntimeOptions) {
   return path.join(
     options.dataDir,
     'runtime',
     assertSafePathSegment(options.campaignId, 'campaignId'),
-    assertSafePathSegment(options.sessionId, 'sessionId'),
-    'codex'
+    assertSafePathSegment(options.sessionId, 'sessionId')
   );
+}
+
+function buildCodexWorkspace(options: GmRuntimeOptions) {
+  return path.join(buildRuntimeSessionDir(options), 'codex');
+}
+
+function buildTurnContextFile(options: GmRuntimeOptions) {
+  return path.join(buildRuntimeSessionDir(options), 'turn-context.json');
 }
 
 function buildAgentsFile() {
@@ -72,6 +79,8 @@ Use MCP tools before stating any durable state change or rule outcome.
 }
 
 function buildMcpServerConfig(options: GmRuntimeOptions) {
+  const turnContextFile = buildTurnContextFile(options);
+
   return {
     developer_instructions: buildGmContract(),
     mcp_servers: {
@@ -93,7 +102,9 @@ function buildMcpServerConfig(options: GmRuntimeOptions) {
           '--system-version',
           options.systemModuleVersion,
           '--session-id',
-          options.sessionId
+          options.sessionId,
+          '--turn-context-file',
+          turnContextFile
         ]
       }
     }
@@ -111,6 +122,7 @@ export function createCodexGmRuntime(
   createClient: CreateCodexClient = createCodexClient
 ): GmRuntime {
   const workspaceDir = buildCodexWorkspace(options);
+  const turnContextFile = buildTurnContextFile(options);
   const client = createClient(config, {
     config: buildMcpServerConfig(options)
   });
@@ -121,6 +133,14 @@ export function createCodexGmRuntime(
   return {
     async runTurn(input: string, context: GmRunContext) {
       await ensureWorkspace(workspaceDir);
+      await fs.writeFile(
+        turnContextFile,
+        JSON.stringify({
+          turnId: context.turnId,
+          policyVersionId: context.policyVersionId
+        }),
+        'utf8'
+      );
 
       thread ??= client.startThread({
         networkAccessEnabled: false,
