@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createLiveSession } from './app/bootstrap.js';
-import { loadConfig } from './config/env.js';
+import { createCliShell } from './app/shell.js';
 import { startRepl } from './terminal/repl.js';
 
 type CliSession = {
@@ -19,11 +18,11 @@ export async function handleCliLine(session: CliSession, line: string) {
 
 export async function main(env = process.env) {
   process.loadEnvFile?.();
-  loadConfig(env);
 
-  const session = createLiveSession(env);
+  const shell = createCliShell(env);
 
-  await startRepl(async (line) => handleCliLine(session, line));
+  console.log(shell.getWelcomeMessage());
+  await startRepl(async (line) => handleCliLine(shell, line));
 }
 
 const entrypoint = process.argv[1];
