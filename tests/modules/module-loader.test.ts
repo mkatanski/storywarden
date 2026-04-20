@@ -500,6 +500,9 @@ describe('loadSystemModule', () => {
   it('loads optional system-owned template roots from the module manifest', () => {
     const moduleRoot = createModuleRoot({
       extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - entity_instantiation',
         'cadence:',
         '  definitions: cadence/definitions.yaml',
         'templates:',
@@ -522,6 +525,49 @@ describe('loadSystemModule', () => {
     expect(system.templates).toEqual({
       charactersRoot: realpathSync(path.join(moduleRoot, 'templates', 'characters'))
     });
+    expect(system.capabilities).toEqual({
+      families: ['entity_instantiation']
+    });
+  });
+
+  it('loads explicit phase 1 capability family declarations from the module manifest', () => {
+    const moduleRoot = createModuleRoot({
+      effectsDocumentLines: ['effects: []'],
+      extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - rules_compendium_access',
+        '    - advancement_derived_actor_state',
+        '    - owned_runtime_collections',
+        '    - entity_instantiation'
+      ]
+    });
+
+    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(system.capabilities).toEqual({
+      families: [
+        'rules_compendium_access',
+        'advancement_derived_actor_state',
+        'owned_runtime_collections',
+        'entity_instantiation'
+      ]
+    });
+  });
+
+  it('rejects duplicate capability family declarations in the module manifest', () => {
+    const moduleRoot = createModuleRoot({
+      extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - rules_compendium_access',
+        '    - rules_compendium_access'
+      ]
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Duplicate capability family id: rules_compendium_access/
+    );
   });
 
   it('rejects malformed character schema documents', () => {

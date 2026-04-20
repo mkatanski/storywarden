@@ -32,7 +32,8 @@ They may contain:
 
 - manifest metadata in `module.yaml`
 - schema files
-- optional starter templates in `templates/characters/`
+- optional `capabilities.families` declarations for approved Phase 1 capability families
+- optional starter templates in `templates/characters/` for character imports
 - optional `resolution/`, `cadence/`, and `narrative/` definitions
 - rule files
 - locale-aware prompt fragments
@@ -45,6 +46,7 @@ They may not contain:
 - executable `actions/*.yaml`
 
 `examples/` are not part of the runtime manifest contract and are ignored by normal runtime boot.
+`templates/characters/` remain starter character imports, separate from any future runtime entity instantiation or entity blueprint system.
 
 ## Prompt Locales
 

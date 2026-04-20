@@ -48,6 +48,10 @@ function createBrokenModuleRoot() {
   return rootDir;
 }
 
+function writeModuleManifest(rootDir: string, lines: string[]) {
+  writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
+}
+
 function createMalformedCreationModuleRoot() {
   const rootDir = createBrokenModuleRoot();
 
@@ -116,6 +120,51 @@ describe('module diagnostics', () => {
     expect(result.diagnostics.length).toBeGreaterThan(0);
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
     expect(formatModuleDiagnostics(result.diagnostics)).toContain('schema/missing-character.yaml');
+  });
+
+  it('surfaces duplicate capability declarations as module manifest diagnostics', () => {
+    const rootDir = createBrokenModuleRoot();
+
+    writeModuleManifest(rootDir, [
+      'id: example-fantasy',
+      'version: 0.2.0',
+      'displayName: Example Fantasy',
+      'engineVersion: 1',
+      'defaultLocale: en',
+      'supportedLocales:',
+      '  - en',
+      'schema:',
+      '  character: schema/missing-character.yaml',
+      '  resources: schema/resources.yaml',
+      '  effects: schema/effects.yaml',
+      'character:',
+      '  creation: creation/character.yaml',
+      '  mappings:',
+      '    displayName: /identity/name',
+      'rules: []',
+      'prompts:',
+      '  root: prompts',
+      'extensions:',
+      '  mode: declarative',
+      'capabilities:',
+      '  families:',
+      '    - rules_compendium_access',
+      '    - rules_compendium_access'
+    ]);
+
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'module_manifest_invalid',
+          message: expect.stringContaining(
+            'Duplicate capability family id: rules_compendium_access'
+          )
+        })
+      ])
+    );
+    expect(hasModuleErrors(result.diagnostics)).toBe(true);
   });
 
   it('returns structured diagnostics for malformed character creation documents', () => {

@@ -130,12 +130,19 @@ The repo is therefore in this state:
 
 - load versioned system modules from `systems/<system-id>/<version>/`
 - validate module structure and cross-file integrity
+- allow optional explicit `capabilities.families` declarations in module manifests
+- approved Phase 1 capability family ids are:
+  - `rules_compendium_access`
+  - `advancement_derived_actor_state`
+  - `owned_runtime_collections`
+  - `entity_instantiation`
 - index module rules into SQLite FTS
 - scope rules lookup to the active module pack
 - support optional module seams for:
   - resolution
   - cadence
   - narrative definitions
+- keep `templates/characters/` as starter character imports, separate from any future runtime entity blueprints
 
 ### Module Authoring Support
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
+import { capabilityDeclarationSchema } from '../capabilities/types.js';
 import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
 import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
@@ -47,6 +48,7 @@ export const moduleManifestSchema = z
       effects: z.string().min(1)
     }).strict(),
     character: characterContractSchema,
+    capabilities: capabilityDeclarationSchema.optional(),
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
@@ -128,6 +130,7 @@ export const rawModuleManifestSchema = z
       creation: z.string().min(1),
       mappings: characterMappingsSchema
     }).strict(),
+    capabilities: capabilityDeclarationSchema.optional(),
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
