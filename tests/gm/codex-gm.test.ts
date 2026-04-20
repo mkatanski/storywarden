@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../src/core/types.js';
 import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
 import { createCodexGmRuntime } from '../../src/gm/codex-gm.js';
-import type { GmRunContext } from '../../src/gm/types.js';
+import type { GmLifecycleContext, GmRunContext } from '../../src/gm/types.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 
 const tempDirs: string[] = [];
@@ -43,7 +43,8 @@ const baseContext: GmRunContext = {
   },
   promptBundle: {
     gm_contract: 'Campaign override contract fragment.',
-    gm_narration: 'Narration fragment for atmospheric pacing.'
+    gm_narration: 'Narration fragment for atmospheric pacing.',
+    rules_rulings: 'Rules fragment for fair adjudication.'
   },
     contextPacket: {
       rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
@@ -121,6 +122,21 @@ const baseContext: GmRunContext = {
       kidSafetyLevel: 'cautious'
     }
   }
+};
+
+const baseLifecycleContext: GmLifecycleContext = {
+  sessionId: 'session-1',
+  lifecycleKind: 'session_opening',
+  openingKind: 'resume',
+  playMode: 'solo',
+  checkpointLabels: [],
+  enginePolicy: baseContext.enginePolicy,
+  policySummary: baseContext.policySummary,
+  promptBundle: {
+    ...baseContext.promptBundle,
+    session_opening: 'Start the session with a short recap and clear next pressure.'
+  },
+  contextPacket: baseContext.contextPacket
 };
 
 async function createTempDir() {
@@ -229,6 +245,32 @@ describe('createCodexGmRuntime', () => {
         'utf8'
       )
     ).resolves.toBe(JSON.stringify({ turnId: 'turn-1', policyVersionId: 2 }));
+  });
+
+  it('runs lifecycle prompts without a player turn envelope', async () => {
+    const dataDir = await createTempDir();
+    const run = vi.fn(async () => ({ finalResponse: 'The embers wake as the watch begins.' }));
+    const startThread = vi.fn(() => ({ run }));
+    const createClient = vi.fn(() => ({ startThread }));
+    const runtime = createCodexGmRuntime(
+      subscriptionConfig,
+      {
+        campaignId: 'campaign-1',
+        dataDir,
+        sessionId: 'session-1',
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0'
+      },
+      createClient
+    );
+
+    const text = await runtime.runLifecycle('Open the resumed session.', baseLifecycleContext);
+
+    expect(text).toBe('The embers wake as the watch begins.');
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('Lifecycle kind: session_opening'));
+    expect(run).toHaveBeenCalledWith(expect.not.stringContaining('Player input:'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('Lifecycle request:'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('Opening kind: resume'));
   });
 
   it('rejects system module versions that escape the systems root in the persistent registry', async () => {

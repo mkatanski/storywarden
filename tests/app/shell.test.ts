@@ -181,4 +181,52 @@ describe('createCliShell', () => {
       output: expect.stringContaining('GM opening: The road waits.')
     });
   });
+
+  it('does not leave the shell half-attached when session opening fails', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runLifecycleNarration: async () => {
+          throw new Error('opening failed');
+        }
+      }
+    );
+
+    await shell.handleInput('/campaign create');
+    await shell.handleInput('example-fantasy@0.2.0');
+    await shell.handleInput('Ashfall');
+    await shell.handleInput('solo');
+
+    await expect(shell.handleInput('/character import apprentice-scout')).rejects.toThrow(
+      'opening failed'
+    );
+
+    const campaignId = campaigns.list()[0]?.id;
+
+    expect(campaignId).toBeTruthy();
+    expect(campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []).toEqual([
+      'closed'
+    ]);
+    await expect(shell.handleInput('/campaign status')).resolves.toEqual({
+      output: expect.stringMatching(/^Campaign: .+\nSession: none$/)
+    });
+    await expect(shell.handleInput('look around')).resolves.toEqual({
+      output: 'No active session. Use /campaign create or /campaign resume <campaign-id>.'
+    });
+    await expect(shell.handleInput(`/campaign resume ${campaignId}`)).rejects.toThrow(
+      'opening failed'
+    );
+    expect(campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []).toEqual([
+      'closed',
+      'closed'
+    ]);
+  });
 });

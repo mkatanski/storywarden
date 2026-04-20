@@ -48,6 +48,24 @@ describe('resolvePromptBundle', () => {
     ).toThrowError('Missing prompt fragment: missing_fragment');
   });
 
+  it('loads optional lifecycle fragments when present and ignores them when absent', () => {
+    const bundle = resolvePromptBundle({
+      campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
+      locale: 'en',
+      modulePromptsRoot: new URL(
+        '../../systems/example-fantasy/0.2.0/prompts/',
+        import.meta.url
+      ),
+      defaultLocale: 'en',
+      fragments: ['gm_contract'],
+      optionalFragments: ['session_opening', 'session_wrap_up']
+    });
+
+    expect(bundle.gm_contract).toContain('You are the sole GM');
+    expect(bundle.session_opening).toContain('Start the session');
+    expect(bundle.session_wrap_up).toBeUndefined();
+  });
+
   it('rejects locales that are not a single safe path segment', () => {
     expect(() =>
       resolvePromptBundle({

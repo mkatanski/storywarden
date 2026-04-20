@@ -29,12 +29,8 @@ export type GmEnginePolicy = {
   allowHiddenRolls: boolean;
 };
 
-export type GmRunContext = {
+type BaseGmContext = {
   sessionId: string;
-  turnId?: string;
-  policyVersionId?: number;
-  lifecycleKind?: 'session_opening';
-  openingKind?: 'new_session' | 'resume';
   playMode: PlayMode;
   checkpointLabels: string[];
   contextPacket: ContextPacket;
@@ -43,6 +39,17 @@ export type GmRunContext = {
   promptBundle: Record<string, string>;
 };
 
+export type GmRunContext = BaseGmContext & {
+  turnId: string;
+  policyVersionId: number;
+};
+
+export type GmLifecycleContext = BaseGmContext & {
+  lifecycleKind: 'session_opening' | 'session_wrap_up';
+  openingKind?: 'new_session' | 'resume';
+};
+
 export type GmRuntime = {
   runTurn: (input: string, context: GmRunContext) => Promise<string>;
+  runLifecycle: (input: string, context: GmLifecycleContext) => Promise<string>;
 };

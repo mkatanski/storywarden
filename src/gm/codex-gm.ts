@@ -6,8 +6,12 @@ import type { CodexOptions } from '@openai/codex-sdk';
 import type { AppConfig } from '../core/types.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexClient } from '../providers/codex-sdk.js';
-import { buildGmContract, buildGmInstructions } from './instructions.js';
-import type { GmRunContext, GmRuntime } from './types.js';
+import {
+  buildGmContract,
+  buildGmInstructions,
+  buildGmLifecycleInstructions
+} from './instructions.js';
+import type { GmLifecycleContext, GmRunContext, GmRuntime } from './types.js';
 
 type GmRuntimeOptions = {
   campaignId: string;
@@ -65,15 +69,30 @@ function buildGmTurnInput(input: string, context: GmRunContext) {
     typeof context.enginePolicy.locale === 'string' && context.enginePolicy.locale.length > 0
       ? `Session locale: ${context.enginePolicy.locale}\n\n`
       : '';
-  const inputSection =
-    context.lifecycleKind === 'session_opening'
-      ? `Session opening task${context.openingKind ? ` (${context.openingKind})` : ''}:\n${input}`
-      : `Player input:\n${input}`;
 
   return `
 ${buildGmInstructions(context)}
 
-${localeSection}${inputSection}
+${localeSection}Player input:
+${input}
+
+Respond as the GM in plain text.
+Keep the response immersive and concise enough for terminal play.
+Use MCP tools before stating any durable state change or rule outcome.
+`.trim();
+}
+
+function buildGmLifecycleInput(input: string, context: GmLifecycleContext) {
+  const localeSection =
+    typeof context.enginePolicy.locale === 'string' && context.enginePolicy.locale.length > 0
+      ? `Session locale: ${context.enginePolicy.locale}\n\n`
+      : '';
+
+  return `
+${buildGmLifecycleInstructions(context)}
+
+${localeSection}Lifecycle request:
+${input}
 
 Respond as the GM in plain text.
 Keep the response immersive and concise enough for terminal play.
@@ -160,6 +179,25 @@ export function createCodexGmRuntime(
 
       if (typeof result.finalResponse !== 'string' || result.finalResponse.trim() === '') {
         throw new Error('GM run completed without a text response');
+      }
+
+      return result.finalResponse;
+    },
+    async runLifecycle(input: string, context: GmLifecycleContext) {
+      await ensureWorkspace(workspaceDir);
+      await fs.writeFile(turnContextFile, JSON.stringify({}), 'utf8');
+
+      thread ??= client.startThread({
+        networkAccessEnabled: false,
+        sandboxMode: 'read-only',
+        skipGitRepoCheck: true,
+        workingDirectory: workspaceDir
+      });
+
+      const result = await thread.run(buildGmLifecycleInput(input, context));
+
+      if (typeof result.finalResponse !== 'string' || result.finalResponse.trim() === '') {
+        throw new Error('GM lifecycle run completed without a text response');
       }
 
       return result.finalResponse;

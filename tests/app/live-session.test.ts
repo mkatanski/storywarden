@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 describe('createLiveSession', () => {
-  it('opens a session without creating a normal turn', async () => {
+  it('emits a GM-first session opening without creating a normal turn', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -42,24 +42,33 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'Opening: The campfire gutters in the rain.'
+        runNarration: async () => 'unused',
+        runLifecycleNarration: async (_input, context) =>
+          `Lifecycle: ${context.lifecycleKind}/${context.openingKind ?? 'none'}`
       }
     );
 
-    const result = await session.runSessionOpening('new_session');
+    const result = await session.runSessionOpening('resume');
 
-    expect(result.output).toBe('Opening: The campfire gutters in the rain.');
+    expect(result.output).toBe('Lifecycle: session_opening/resume');
     expect(session.listEvents(20)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           kind: 'session_opening_started',
-          payload: expect.objectContaining({ openingKind: 'new_session' })
+          payload: expect.objectContaining({ openingKind: 'resume' })
+        }),
+        expect.objectContaining({
+          kind: 'session_briefing_generated',
+          payload: expect.objectContaining({
+            openingKind: 'resume',
+            text: 'Lifecycle: session_opening/resume'
+          })
         }),
         expect.objectContaining({
           kind: 'session_opening_completed',
           payload: expect.objectContaining({
-            openingKind: 'new_session',
-            text: 'Opening: The campfire gutters in the rain.'
+            openingKind: 'resume',
+            text: 'Lifecycle: session_opening/resume'
           })
         })
       ])
@@ -67,6 +76,23 @@ describe('createLiveSession', () => {
     expect(session.listEvents(20).map((event) => event.kind)).not.toEqual(
       expect.arrayContaining(['player_input', 'gm_response'])
     );
+  });
+
+  it('adapts session openings through runNarration when no lifecycle override is provided', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, context) => `turn=${context.turnId.length}`
+      }
+    );
+
+    await expect(session.runSessionOpening('resume')).resolves.toEqual({
+      output: expect.stringMatching(/^turn=\d+$/)
+    });
   });
 
   it('persists event log, recap, and checkpoints across restarts', async () => {
@@ -1858,7 +1884,8 @@ tone:
       expect(context.contextPacket.recentDialogue).toEqual(['Player: Scout the bridge.']);
       return 'Codex runtime response';
     });
-    const createGmRuntime = vi.fn(() => ({ runTurn }));
+    const runLifecycle = vi.fn(async () => 'Lifecycle runtime response');
+    const createGmRuntime = vi.fn(() => ({ runTurn, runLifecycle }));
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',

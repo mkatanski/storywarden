@@ -37,7 +37,12 @@ import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
-import type { GmPolicySummary, GmRunContext, GmRuntime } from '../gm/types.js';
+import type {
+  GmLifecycleContext,
+  GmPolicySummary,
+  GmRunContext,
+  GmRuntime
+} from '../gm/types.js';
 import { buildContextPacket } from '../memory/context-packet.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -103,6 +108,11 @@ type LiveSessionOptions = {
   runNarration?: (
     input: string,
     context: GmRunContext,
+    helpers: TurnHelpers
+  ) => Promise<string>;
+  runLifecycleNarration?: (
+    input: string,
+    context: GmLifecycleContext,
     helpers: TurnHelpers
   ) => Promise<string>;
   sessionId?: string;
@@ -796,7 +806,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     }
   });
 
-  const gmRuntime = options.runNarration
+  const gmRuntime = options.runNarration && options.runLifecycleNarration
     ? null
     : (options.createGmRuntime ?? createCodexGmRuntime)(config, {
         campaignId,
@@ -810,14 +820,36 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     (async (input: string, context: GmRunContext) => {
       return gmRuntime!.runTurn(input, context);
     });
+  const runLifecycleNarration =
+    options.runLifecycleNarration ??
+    (options.runNarration
+      ? (async (
+          input: string,
+          context: GmLifecycleContext,
+          helpers: TurnHelpers
+        ) => {
+          const policyVersionId = campaigns.get(campaignId)?.activePolicyVersion ?? 1;
+
+          return options.runNarration!(
+            input,
+            {
+              ...context,
+              turnId: `lifecycle:${context.lifecycleKind}:${context.openingKind ?? 'default'}`,
+              policyVersionId
+            },
+            helpers
+          );
+        })
+      :
+    (async (input: string, context: GmLifecycleContext) => {
+      return gmRuntime!.runLifecycle(input, context);
+    }));
 
   function buildNarrationContext(input: {
     prompt: string;
     recap: string;
-    turnId?: string;
-    policyVersionId?: number;
-    lifecycleKind?: 'session_opening';
-    openingKind?: 'new_session' | 'resume';
+    turnId: string;
+    policyVersionId: number;
   }): GmRunContext {
     const runtimeResources = loadCurrentCampaignRuntimeResources();
     const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
@@ -827,8 +859,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       sessionId,
       turnId: input.turnId,
       policyVersionId: input.policyVersionId,
-      lifecycleKind: input.lifecycleKind,
-      openingKind: input.openingKind,
       playMode,
       checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
       contextPacket: buildContextPacket({
@@ -855,6 +885,52 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     };
   }
 
+  function buildLifecycleContext(input: {
+    recap: string;
+    lifecycleKind: 'session_opening' | 'session_wrap_up';
+    openingKind?: 'new_session' | 'resume';
+  }): GmLifecycleContext {
+    const runtimeResources = loadCurrentCampaignRuntimeResources();
+    const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+    const party = listScopedCharacterSummaries();
+
+    return {
+      sessionId,
+      lifecycleKind: input.lifecycleKind,
+      openingKind: input.openingKind,
+      playMode,
+      checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
+      contextPacket: buildContextPacket({
+        rules: [],
+        scene,
+        cadence: cadenceService.getCadenceState(),
+        narrative: narrativeContextService.buildNarrativeContext({
+          sceneRefIds: {
+            npcIds: scene.activeNpcIds,
+            locationId: scene.locationId
+          },
+          partyCharacterIds: party.map((summary) => summary.id),
+          perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
+        }),
+        party,
+        recap: input.recap,
+        dialogue: listRecentDialogue(eventLog, sessionId, 8),
+        enginePolicy: runtimeResources.enginePolicy,
+        policySummary: runtimeResources.policySummary
+      }),
+      enginePolicy: runtimeResources.enginePolicy,
+      policySummary: runtimeResources.policySummary,
+      promptBundle: resolvePromptBundle({
+        campaignDir: toDirectoryUrl(campaignDir),
+        locale: runtimeResources.policy.engine.locale,
+        modulePromptsRoot: toDirectoryUrl(runtimeResources.system.promptsRoot),
+        defaultLocale: runtimeResources.system.defaultLocale,
+        fragments: DEFAULT_PROMPT_FRAGMENTS,
+        optionalFragments: ['session_opening', 'session_wrap_up']
+      })
+    };
+  }
+
   async function runSessionOpening(
     openingKind: 'new_session' | 'resume'
   ): Promise<SessionInputResult> {
@@ -867,17 +943,14 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     eventLog.append(sessionId, 'session_opening_started', { openingKind });
 
     try {
-      const campaignName = campaigns.get(campaignId)?.name ?? campaignId;
       const prompt = [
-        `Open the session as the GM for a ${openingKind === 'resume' ? 'returning' : 'new'} session.`,
-        `Campaign: ${campaignName}`,
-        `Play mode: ${playMode}`,
-        'Give a concise recap or opening frame and end ready for player action.'
+        openingKind === 'resume'
+          ? 'Reconnect to the already-open session and brief the player before their next move.'
+          : 'Open the next session of the campaign and set the immediate situation.'
       ].join('\n');
-      const output = await runNarration(
+      const output = await runLifecycleNarration(
         prompt,
-        buildNarrationContext({
-          prompt,
+        buildLifecycleContext({
           recap: session.recap,
           lifecycleKind: 'session_opening',
           openingKind
@@ -885,6 +958,10 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         { registry }
       );
 
+      eventLog.append(sessionId, 'session_briefing_generated', {
+        openingKind,
+        text: output
+      });
       eventLog.append(sessionId, 'session_opening_completed', {
         openingKind,
         text: output

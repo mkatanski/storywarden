@@ -21,6 +21,7 @@ type ShellOptions = {
   generateCharacterSuggestion?: LiveSessionOptions['generateCharacterSuggestion'];
   generateDraft?: LiveSessionOptions['generateDraft'];
   runNarration?: LiveSessionOptions['runNarration'];
+  runLifecycleNarration?: LiveSessionOptions['runLifecycleNarration'];
 };
 
 type ShellResponse = {
@@ -210,10 +211,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
         title: sessionTitle
       });
     const openingKind = openSession ? 'resume' : input.preferredOpeningKind;
-
-    state.activeCampaignId = input.campaignId;
-    state.activeSessionId = sessionId;
-    state.attachedSession = createLiveSession(env, {
+    const attachedSession = createLiveSession(env, {
       campaignId: input.campaignId,
       campaignName: input.campaignName,
       playMode: input.playMode,
@@ -221,12 +219,29 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       sessionId,
       sessionTitle,
       runNarration: options.runNarration,
+      runLifecycleNarration: options.runLifecycleNarration,
       generateCharacterSuggestion: options.generateCharacterSuggestion,
       generateDraft: options.generateDraft
     });
     onboarding = null;
 
-    return state.attachedSession.runSessionOpening(openingKind);
+    try {
+      const opening = await attachedSession.runSessionOpening(openingKind);
+
+      state.activeCampaignId = input.campaignId;
+      state.activeSessionId = sessionId;
+      state.attachedSession = attachedSession;
+
+      return opening;
+    } catch (error) {
+      if (!openSession) {
+        sessions.close(sessionId);
+      }
+      state.activeCampaignId = input.campaignId;
+      state.activeSessionId = null;
+      state.attachedSession = null;
+      throw error;
+    }
   }
 
   async function finishOnboardingIfReady() {

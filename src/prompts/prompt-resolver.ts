@@ -13,24 +13,37 @@ export function resolvePromptBundle(input: {
   modulePromptsRoot: URL;
   defaultLocale: string;
   fragments: string[];
+  optionalFragments?: string[];
 }) {
   const campaignDir = fileURLToPath(input.campaignDir);
   const modulePromptsRoot = fileURLToPath(input.modulePromptsRoot);
   const locale = assertSafePathSegment(input.locale, 'locale');
 
-  return Object.fromEntries(
-    input.fragments.map((fragment) => {
-      const fileName = `${fragment}.md`;
-      const value =
-        readIfPresent(path.join(campaignDir, 'prompts', locale, fileName)) ??
-        readIfPresent(path.join(modulePromptsRoot, locale, fileName)) ??
-        readIfPresent(path.join(modulePromptsRoot, input.defaultLocale, fileName));
+  const resolveFragment = (fragment: string) => {
+    const fileName = `${fragment}.md`;
 
-      if (!value) {
-        throw new Error(`Missing prompt fragment: ${fragment}`);
-      }
+    return (
+      readIfPresent(path.join(campaignDir, 'prompts', locale, fileName)) ??
+      readIfPresent(path.join(modulePromptsRoot, locale, fileName)) ??
+      readIfPresent(path.join(modulePromptsRoot, input.defaultLocale, fileName))
+    );
+  };
 
-      return [fragment, value];
-    })
-  );
+  const requiredEntries = input.fragments.map((fragment) => {
+    const value = resolveFragment(fragment);
+
+    if (!value) {
+      throw new Error(`Missing prompt fragment: ${fragment}`);
+    }
+
+    return [fragment, value] as const;
+  });
+
+  const optionalEntries = (input.optionalFragments ?? []).flatMap((fragment) => {
+    const value = resolveFragment(fragment);
+
+    return value ? ([[fragment, value]] as const) : [];
+  });
+
+  return Object.fromEntries([...requiredEntries, ...optionalEntries]);
 }

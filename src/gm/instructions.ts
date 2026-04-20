@@ -1,4 +1,4 @@
-import type { GmRunContext } from './types.js';
+import type { GmLifecycleContext, GmRunContext } from './types.js';
 
 export function buildGmContract() {
   return `
@@ -27,6 +27,36 @@ export function buildGmInstructions(context: GmRunContext) {
 ${buildGmContract()}
 
 ${playModeSection}
+
+${promptSections.join('\n\n')}
+${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySection}\n\nCurrent session packet:
+${JSON.stringify(context.contextPacket, null, 2)}
+`.trim();
+}
+
+export function buildGmLifecycleInstructions(context: GmLifecycleContext) {
+  const lifecyclePrompt =
+    context.lifecycleKind === 'session_opening'
+      ? context.promptBundle.session_opening
+      : context.promptBundle.session_wrap_up;
+  const promptSections = [
+    context.promptBundle.gm_contract,
+    context.promptBundle.gm_narration,
+    context.promptBundle.rules_rulings,
+    lifecyclePrompt
+  ].filter((value): value is string => typeof value === 'string' && value.length > 0);
+  const enginePolicySection = `Runtime engine policy:\n${JSON.stringify(context.enginePolicy, null, 2)}`;
+  const policySection = `Policy summary:\n${JSON.stringify(context.policySummary, null, 2)}`;
+  const playModeSection = `Session play mode: ${context.playMode}`;
+  const openingKindSection = context.openingKind
+    ? `Opening kind: ${context.openingKind}`
+    : null;
+
+  return `
+${buildGmContract()}
+
+Lifecycle kind: ${context.lifecycleKind}
+${openingKindSection ? `${openingKindSection}\n` : ''}${playModeSection}
 
 ${promptSections.join('\n\n')}
 ${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySection}\n\nCurrent session packet:
