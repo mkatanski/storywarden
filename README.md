@@ -10,11 +10,15 @@ Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex 
 - `npm test`
 - `npm run check`
 
+If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
+
+- `./node_modules/.bin/vitest run --exclude '.worktrees/**'`
+
 In the live REPL:
 
 - `/campaign <theme>` drafts a local campaign and promotes it to canon
 - `/character list` shows campaign character summaries
-- `/character import <template-id>` copies a library template into the campaign
+- `/character import <template-id>` copies a bundled system template or user library template into the campaign
 - `/character create <prompt>` starts a prompt-assisted character draft
 - `/character choose <option-id>` applies the next draft choice
 - `/character export` writes the first campaign character to YAML
@@ -42,22 +46,47 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 
 ## V1 Features
 
+- platform-readiness epics are complete on `main`
+- current next major milestone is the first real D&D system module
 - Codex SDK live GM runtime with local subscription or API-backed auth
-- deterministic local MCP tool bridge for rules, scene state, dice, and checkpoints
+- deterministic local MCP tool bridge for rules, scene state, checkpoints, characters, mechanics, cadence, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`
 - per-campaign module pinning, locale, versioned policy files, and next-turn policy activation
 - campaign prompt overrides with locale fallback to module prompt fragments
+- prompt-assisted character creation plus campaign-bound YAML export/reload
+- generic resolution primitives for checks, saves, attacks, and contests
+- passive, hidden-roll, auto-resolution, and success-with-cost semantics
+- persistent resources, effects, recoveries, and progression-aware expiry
+- progression-ledger-driven cadence for combat, initiative, time, travel, and rest hooks
+- durable narrative state for refs, relationships, consequences, threads, and narrative influence
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
-- durable narrative state for relationships, consequences, and threads with visibility-aware audit support
 - module-backed rules indexing with FTS search
-- dedicated progression-ledger-driven cadence for combat, time, travel, and rest hooks
+- local campaign drafting and canon promotion through the built-in studio flow
+- author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
 - terminal REPL with a persistent live session
 - checkpoint, event-log, and scene-state recovery
-- local campaign draft generation with canon promotion
 
 System modules are authored and validated directly in `systems/<system-id>/<version>/`.
 The repo ships a minimal smoke pack at `systems/example-fantasy/0.2.0/` and a richer
 reference pack at `systems/reference-adventure/0.1.0/`. Only the reference pack uses
 authoring-only `examples/` files that run through the shared module example harness.
+
+## Current Phase
+
+The platform is ready for the first serious game module.
+
+What is not in the repo yet:
+
+- a real D&D rules/content module
+- D&D classes, species, items, spells, monsters, and starter adventure content
+- a universal derived-value engine beyond the existing `derivedCache` seam
+
+The next recommended steps are:
+
+1. lock the first playable D&D slice
+2. decide the D&D derived-stats strategy
+3. scaffold `systems/dnd5e-basic/1.0.0/`
+4. author a starter playable rules/content slice
+5. run end-to-end campaign validation with sample characters and encounters

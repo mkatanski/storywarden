@@ -13,7 +13,7 @@ The core product goal is one strong GM voice on top of deterministic mechanics, 
 
 ## Current Status
 
-Platform `v1` is implemented on `main`.
+Platform `v1` and the platform-readiness epics are implemented on `main`.
 
 What is done:
 
@@ -21,18 +21,25 @@ What is done:
 - deterministic MCP tool bridge
 - SQLite persistence
 - versioned system modules in `systems/<system-id>/<version>/`
+- system-owned starter templates in `systems/<system-id>/<version>/templates/characters/`
 - campaign pinning to one exact system module version
 - file-backed campaign policy and prompt override loading
 - owner audit plumbing and `/audit`
+- prompt-assisted character creation plus YAML export/reload
+- structured resolution for checks, saves, attacks, and contests
+- passive / auto / hidden-roll resolution paths
+- resource, effect, recovery, combat, and cadence runtime state
+- narrative refs, relationships, consequences, threads, and narrative influence audit
+- author-facing module validation and example execution harness
 
 What is not done yet:
 
 - the first full playable D&D system module
-- structured D&D character sheets, combat, spells, monsters, and progression
+- D&D content and rules data: classes, species, spells, monsters, items, starter adventure slice
 - vector retrieval
 - plugin/hybrid system-module execution
 
-Do not describe the repo as having a finished D&D game. It has a finished platform for one.
+Do not describe the repo as having a finished D&D game. It has a finished platform that is ready for one.
 
 ## Core Invariants
 
@@ -47,6 +54,9 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Missing pinned policy files for existing campaigns are an error.
 - Filesystem-derived ids and locale segments must be validated before path use.
 - Hidden mechanics must be persisted with visibility metadata and remain available to `/audit`.
+- `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in Epic 7 tables.
+- Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.
+- Module `examples/` are authoring-only and must not affect runtime boot.
 
 ## Key Paths
 
@@ -54,11 +64,16 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/gm/`: Codex GM runtime and instruction assembly
 - `src/mcp/server.ts`: local MCP stdio server
 - `src/engine/persistent-tool-registry.ts`: persistent deterministic tool wiring
-- `src/modules/`: system module discovery, loading, and containment
+- `src/modules/`: system module discovery, loading, containment, and authoring validation
 - `src/policy/`: campaign policy schema and loader
 - `src/prompts/`: prompt fragment resolution
 - `src/memory/`: context packet and event log
 - `src/audit/`: visibility and owner-audit helpers
+- `src/characters/`: character schema, creation, import/export, and reconciliation
+- `src/resolution/`: generic mechanical resolution contracts and evaluators
+- `src/character-state/`: resources, effects, recovery, and runtime projection
+- `src/cadence/`: combat, initiative, travel, rest, and progression state
+- `src/narrative-state/`: refs, narrative state, packet projection, and influence hooks
 - `systems/`: versioned game systems
 - `tests/`: regression and integration coverage
 
@@ -80,6 +95,14 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/memory/event-log.test.ts`
   - `tests/audit/turn-audit.test.ts`
   - `tests/app/live-session.test.ts`
+- If you change narrative-state behavior, inspect:
+  - `tests/narrative-state/*.test.ts`
+  - `tests/engine/narrative-tool-adapter.test.ts`
+  - `tests/app/live-session.test.ts`
+- If you change module authoring contracts, inspect:
+  - `tests/modules/module-check.test.ts`
+  - `tests/modules/module-loader.test.ts`
+  - `tests/modules/examples.test.ts`
 
 ## Verification
 
@@ -88,7 +111,9 @@ Run these before claiming completion:
 - `npm run check`
 - `npm test`
 
-For smaller changes, run the relevant targeted tests too.
+If you are verifying `main` while extra git worktrees exist under `.worktrees/`, prefer:
+
+- `./node_modules/.bin/vitest run --exclude '.worktrees/**'`
 
 ## Important Docs
 
@@ -105,6 +130,11 @@ For smaller changes, run the relevant targeted tests too.
 - `docs/roadmap.md`
 - `docs/superpowers/specs/2026-04-18-codex-dm-design.md`
 - `docs/superpowers/specs/2026-04-18-codex-dm-system-modules-design.md`
+- `docs/superpowers/specs/2026-04-19-codex-dm-resolution-engine-design.md`
+- `docs/superpowers/specs/2026-04-19-codex-dm-resource-effect-recovery-engine-design.md`
+- `docs/superpowers/specs/2026-04-19-codex-dm-combat-time-design.md`
+- `docs/superpowers/specs/2026-04-19-codex-dm-module-authoring-support-design.md`
+- `docs/superpowers/specs/2026-04-19-epic-7-narrative-state-design.md`
 
 ## Not Yet Worth Adding
 

@@ -673,6 +673,24 @@ export function inspectSystemModule(
         })()
       : undefined;
 
+  const templates = manifest.templates
+    ? (() => {
+        const charactersRoot = resolveReadableModulePath(
+          identity,
+          manifest.templates.characters,
+          'directory',
+          'templates.characters',
+          diagnostics
+        );
+
+        return charactersRoot
+          ? {
+              charactersRoot
+            }
+          : undefined;
+      })()
+    : undefined;
+
   const narrative =
     narrativeDefinitions && manifest.narrative
       ? (() => {
@@ -831,6 +849,7 @@ export function inspectSystemModule(
         creationPath: characterCreationPath as string,
         mappings: manifest.character.mappings
       },
+      templates,
       resources: stateDefinitions.resources,
       effects: stateDefinitions.effects,
       resolution: resolution ?? undefined,

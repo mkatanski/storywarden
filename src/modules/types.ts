@@ -24,6 +24,10 @@ const narrativeContractSchema = z.object({
   definitions: z.string().min(1)
 }).strict();
 
+const templatesContractSchema = z.object({
+  characters: z.string().min(1)
+}).strict();
+
 export const characterContractSchema = z.object({
   creation: z.string().min(1),
   mappings: characterMappingsSchema
@@ -46,6 +50,7 @@ export const moduleManifestSchema = z
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
+    templates: templatesContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -77,7 +82,7 @@ export type ModuleRule = z.infer<typeof moduleRuleSchema>;
 
 export type LoadedSystemModule = Omit<
   ModuleManifest,
-  'character' | 'resolution' | 'cadence' | 'narrative' | 'rules'
+  'character' | 'resolution' | 'cadence' | 'narrative' | 'templates' | 'rules'
 > & {
   rootDir: string;
   promptsRoot: string;
@@ -85,6 +90,9 @@ export type LoadedSystemModule = Omit<
     schemaPath: string;
     creationPath: string;
     mappings: z.infer<typeof characterMappingsSchema>;
+  };
+  templates?: {
+    charactersRoot: string;
   };
   resources: ResourcesDocument;
   effects: EffectsDocument;
@@ -123,6 +131,7 @@ export const rawModuleManifestSchema = z
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
+    templates: templatesContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)

@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { CharacterCreationDraft } from './creation-types.js';
 import type { CharacterSummary } from '../core/types.js';
 import {
+  buildBundledTemplateCharacterPath,
   buildCampaignCharacterPath,
   buildLibraryCharacterPath,
   readYamlFile,
@@ -48,6 +50,9 @@ type CharacterServiceOptions = {
         summary: string[];
       };
     };
+    templates?: {
+      charactersRoot: string;
+    };
   };
 };
 
@@ -81,6 +86,41 @@ function summarizeModuleSheet(
     summary,
     ...(character.sourceLibraryId ? { sourceLibraryId: character.sourceLibraryId } : {})
   };
+}
+
+function resolveTemplatePath(
+  options: Pick<CharacterServiceOptions, 'dataDir' | 'system'>,
+  templateId: string
+) {
+  const bundledTemplatePath = options.system.templates?.charactersRoot
+    ? buildBundledTemplateCharacterPath(options.system.templates.charactersRoot, templateId)
+    : null;
+
+  if (bundledTemplatePath && requireReadableFile(bundledTemplatePath)) {
+    return bundledTemplatePath;
+  }
+
+  const libraryTemplatePath = buildLibraryCharacterPath(
+    options.dataDir,
+    options.system.id,
+    templateId
+  );
+
+  if (requireReadableFile(libraryTemplatePath)) {
+    return libraryTemplatePath;
+  }
+
+  throw new Error(
+    `Character template not found: ${templateId} (checked system templates and data library)`
+  );
+}
+
+function requireReadableFile(filePath: string) {
+  try {
+    return fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
 }
 
 export function createCharacterService(options: CharacterServiceOptions) {
@@ -128,11 +168,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
       campaignId: string;
       templateId: string;
     }): { characterId: string; reconciliation: CharacterStateReconciliation } {
-      const filePath = buildLibraryCharacterPath(
-        options.dataDir,
-        options.system.id,
-        input.templateId
-      );
+      const filePath = resolveTemplatePath(options, input.templateId);
       const moduleSheet = validator.validate(readYamlFile(filePath));
       const id = randomUUID();
       const summary = summarizeModuleSheet(

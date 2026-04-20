@@ -24,6 +24,9 @@ These are the constraints that should not be broken casually.
 - The GM may narrate and improvise.
 - The GM may not silently mutate durable mechanics or canon.
 - Durable mechanics and state changes must flow through deterministic tools.
+- `scene.openThreads` remain ephemeral scene framing.
+- Durable narrative state must flow through Epic 7 semantic mutations, not freeform recap text or arbitrary patches.
+- Core resolution must not consult narrative tables directly in `v1`; narrative-to-mechanical influence must stay explicit and auditable.
 
 ## Rules Retrieval
 
@@ -35,10 +38,12 @@ These are the constraints that should not be broken casually.
 - SQLite is the source of truth for session and campaign state.
 - Event-log visibility must be durable.
 - `/audit` must not depend on a short recent-event window.
+- Turn explanations must remain linked to the recorded turn and policy version.
 
 ## Filesystem Safety
 
 - `campaignId`, `sessionId`, `systemModuleId`, `systemModuleVersion`, and locale-derived segments must not be used as raw path fragments without validation or containment.
+- Module `examples/` are authoring-only assets and must not affect normal runtime boot.
 
 ## Testing Discipline
 
@@ -46,3 +51,5 @@ These are the constraints that should not be broken casually.
 - Rules-service changes require leakage and indexing coverage.
 - Prompt/policy changes require loader and runtime assembly coverage.
 - Audit/event-log changes require durability coverage, not only happy-path parsing.
+- Narrative-state changes require packet projection, audit-linkage, and campaign-scoping coverage.
+- Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths.

@@ -123,9 +123,6 @@ const DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION = '0.2.0';
 const DEFAULT_CAMPAIGN_LOCALE = 'en';
 const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
-const BUNDLED_CHARACTER_LIBRARY_ROOT = fileURLToPath(
-  new URL('../../characters/library/', import.meta.url)
-);
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
 const DEFAULT_SESSION_ID = 'default-session';
 const DEFAULT_SESSION_TITLE = 'Current Session';
@@ -246,21 +243,6 @@ function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
   };
 }
 
-function ensureBundledCharacterLibrary(dataDir: string) {
-  if (!fs.existsSync(BUNDLED_CHARACTER_LIBRARY_ROOT)) {
-    return;
-  }
-
-  const targetRoot = path.join(dataDir, 'characters', 'library');
-
-  if (fs.existsSync(targetRoot)) {
-    return;
-  }
-
-  fs.mkdirSync(path.dirname(targetRoot), { recursive: true });
-  fs.cpSync(BUNDLED_CHARACTER_LIBRARY_ROOT, targetRoot, { recursive: true });
-}
-
 function toDirectoryUrl(dir: string) {
   const url = pathToFileURL(dir);
   return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
@@ -335,8 +317,6 @@ function loadCampaignRuntimeResources(input: {
 export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}) {
   const config: AppConfig = loadConfig(env);
   const { dataDir, dataFile } = createLiveDatabase(config, options);
-
-  ensureBundledCharacterLibrary(dataDir);
 
   const db = createDatabase(dataFile);
 

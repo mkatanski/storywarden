@@ -32,6 +32,8 @@ They may contain:
 
 - manifest metadata in `module.yaml`
 - schema files
+- optional starter templates in `templates/characters/`
+- optional `resolution/`, `cadence/`, and `narrative/` definitions
 - rule files
 - locale-aware prompt fragments
 - authoring-only `examples/` validated by `npm run module:check -- ...`
@@ -72,6 +74,8 @@ The system module owns:
 
 - game-specific rules text
 - system schemas
+- bundled starter templates
+- optional narrative kind vocabularies
 - prompt defaults
 
 ## Adding A New System
@@ -83,14 +87,22 @@ Minimum path:
 3. add required schema files
 4. add at least one locale worth of prompt fragments
 5. add rule files
-6. add authoring-only `examples/` that cover the shipped primitives you want to document
-7. run `npm run module:check -- <system-id>[@<version>]`
-8. add tests for loading and any new rules semantics
+6. add optional `resolution/`, `cadence/`, and `narrative/` definitions as needed
+7. add authoring-only `examples/` that cover the shipped primitives you want to document
+8. run `npm run module:check -- <system-id>[@<version>]`
+9. add tests for loading and any new rules semantics
 
 Keep the distinction between the minimal smoke pack (`systems/example-fantasy/0.2.0/`) and the richer reference pack (`systems/reference-adventure/0.1.0/`) clear. The smoke pack should stay small; the reference pack should demonstrate practical authoring patterns without introducing new runtime concepts.
 
-## Next Planned System
+## Current Next System
 
-The next major system expected for this repo is a D&D module, likely under something like:
+The next major system expected for this repo is the first real D&D module:
 
 - `systems/dnd5e-basic/1.0.0/`
+
+Recommended approach:
+
+1. lock a narrow first playable slice
+2. decide the D&D derived-stats strategy
+3. scaffold the module skeleton
+4. author starter content and validate it with `module:check`

@@ -17,6 +17,13 @@ export function buildLibraryCharacterPath(
   );
 }
 
+export function buildBundledTemplateCharacterPath(root: string, templateId: string) {
+  return path.join(
+    root,
+    `${assertSafePathSegment(templateId, 'templateId')}.yaml`
+  );
+}
+
 export function buildCampaignCharacterPath(root: string, campaignId: string, characterId: string) {
   return path.join(
     root,

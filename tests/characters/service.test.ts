@@ -1,7 +1,6 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
@@ -15,30 +14,6 @@ import { loadSystemModule } from '../../src/modules/module-loader.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
-}
-
-function stageExampleLibraryCharacter(dataDir: string) {
-  const stagedLibraryPath = path.join(
-    dataDir,
-    'characters',
-    'library',
-    'example-fantasy',
-    'apprentice-scout.yaml'
-  );
-
-  mkdirSync(path.dirname(stagedLibraryPath), { recursive: true });
-  writeFileSync(
-    stagedLibraryPath,
-    readFileSync(
-      fileURLToPath(
-        new URL('../../characters/library/example-fantasy/apprentice-scout.yaml', import.meta.url)
-      ),
-      'utf8'
-    ),
-    'utf8'
-  );
-
-  return stagedLibraryPath;
 }
 
 describe('createCharacterService', () => {
@@ -58,7 +33,10 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
-    const stagedLibraryPath = stageExampleLibraryCharacter(dataDir);
+    const stagedLibraryPath = path.join(
+      system.templates!.charactersRoot,
+      'apprentice-scout.yaml'
+    );
 
     const stagedLibraryCharacter = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
@@ -205,7 +183,6 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
-    stageExampleLibraryCharacter(dataDir);
     const service = createCharacterService({
       dataDir,
       repo,
@@ -440,7 +417,6 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
-    stageExampleLibraryCharacter(dataDir);
     const service = createCharacterService({
       dataDir,
       repo,

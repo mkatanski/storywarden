@@ -1,4 +1,5 @@
 import {
+  realpathSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -44,6 +45,7 @@ function createModuleRoot(options: {
   const rulesDir = path.join(rootDir, 'rules');
   const promptsDir = path.join(rootDir, 'prompts');
   const narrativeDir = path.join(rootDir, 'narrative');
+  const templatesCharactersDir = path.join(rootDir, 'templates', 'characters');
   const schemaFiles = [
     'character.yaml',
     'resources.yaml',
@@ -101,6 +103,23 @@ function createModuleRoot(options: {
     writeFileSync(
       path.join(narrativeDir, 'definitions.yaml'),
       options.extraNarrativeLines.join('\n')
+    );
+  }
+
+  if (options.extraTopLevelLines?.some((line) => line.includes('templates:'))) {
+    mkdirSync(templatesCharactersDir, { recursive: true });
+    writeFileSync(
+      path.join(templatesCharactersDir, 'starter.yaml'),
+      [
+        'identity:',
+        '  name: Starter',
+        '  archetype: Scout',
+        'narrative:',
+        '  origin: Village watch',
+        'mechanics:',
+        '  core:',
+        '    focus: awareness'
+      ].join('\n')
     );
   }
 
@@ -261,6 +280,9 @@ describe('loadSystemModule', () => {
         })
       ])
     );
+    expect(system.templates).toEqual({
+      charactersRoot: expect.stringContaining('templates/characters')
+    });
   });
 
   it('loads character schema mappings and creation metadata', () => {
@@ -465,13 +487,41 @@ describe('loadSystemModule', () => {
     const ajv = new Ajv({ allErrors: true, strict: true });
     const schema = YAML.parse(readFileSync(system.character.schemaPath, 'utf8'));
     const validate = ajv.compile(schema);
-    const libraryCharacterPath = fileURLToPath(
-      new URL('../../characters/library/example-fantasy/apprentice-scout.yaml', import.meta.url)
+    const libraryCharacterPath = path.join(
+      system.templates!.charactersRoot,
+      'apprentice-scout.yaml'
     );
     const libraryCharacter = YAML.parse(readFileSync(libraryCharacterPath, 'utf8'));
 
     expect(validate(libraryCharacter)).toBe(true);
     expect(validate.errors).toBeNull();
+  });
+
+  it('loads optional system-owned template roots from the module manifest', () => {
+    const moduleRoot = createModuleRoot({
+      extraTopLevelLines: [
+        'cadence:',
+        '  definitions: cadence/definitions.yaml',
+        'templates:',
+        '  characters: templates/characters'
+      ]
+    });
+    writeCadenceDefinitions(moduleRoot, [
+      'initiative:',
+      '  mode: manual',
+      '  ties: stable',
+      'counters:',
+      '  - id: round',
+      'actionSlots: []',
+      'travelPaces: []',
+      'restKinds: []'
+    ]);
+
+    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(system.templates).toEqual({
+      charactersRoot: realpathSync(path.join(moduleRoot, 'templates', 'characters'))
+    });
   });
 
   it('rejects malformed character schema documents', () => {

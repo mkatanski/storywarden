@@ -25,6 +25,8 @@ cadence:
   definitions: cadence/definitions.yaml
 narrative:
   definitions: narrative/definitions.yaml
+templates:
+  characters: templates/characters
 rules:
   - rules/ability_checks.yaml
   - rules/initiative.yaml

@@ -2,87 +2,211 @@
 
 ## Summary
 
-`codex-dm` currently has a finished platform `v1` and an unfinished first real game system.
+`codex-dm` now has a completed platform layer on `main`.
 
-The platform can:
+The platform-readiness epics are done. The next major milestone is no longer another platform epic. It is the first real D&D system module.
+
+The repo is therefore in this state:
+
+- platform: ready
+- first serious game module: not started
+- architecture stance: still system-agnostic
+
+## What The App Can Do Right Now
+
+### Live GM Runtime
 
 - run a persistent live GM session through Codex SDK
-- keep durable state in SQLite
-- load one pinned system module per campaign
-- load file-backed prompt fragments and campaign policy
-- expose deterministic tools through a local MCP bridge
-- keep an event log, checkpoints, recaps, and owner audit metadata
-- project live resource state into dedicated runtime tables
-- store and mutate ongoing effects and conditions durably
-- evaluate expiry from explicit progression context
-- validate and apply module-defined recoveries
-- drive combat and cadence through a dedicated progression ledger plus projected cadence state
-- expose cadence state separately from scene framing in the GM runtime
-- persist typed narrative relationship, consequence, and thread state
-- register campaign-valid NPC and location narrative refs
-- promote bounded narrative state into the GM context packet
-- link narrative influence to owner-facing turn explanations
+- work in either `codex_subscription` or `openai_api` mode
+- keep durable campaign and session state in SQLite
+- recover recap, scene state, checkpoints, event history, and audit state after restart
+- build a bounded GM context packet with:
+  - rules
+  - scene framing
+  - cadence state
+  - narrative state
+  - party summaries
+  - recap
+  - recent dialogue
+  - engine policy
+  - policy summary
 
-The platform cannot yet:
+### Campaign And Prompting
 
-- run a full D&D game with structured character sheets and combat
-- enforce class, spell, monster, and resource mechanics for D&D
+- pin each campaign to exactly one `systemModuleId@version`
+- load versioned campaign policy files from disk
+- layer prompt fragments in this order:
+  - campaign override
+  - module locale
+  - module default locale
+- draft a local campaign from a theme and promote it into canon
+- keep prompt, policy, and locale decisions outside hardcoded TypeScript
 
-## What Exists Today
+### Character Runtime
 
-### Runtime
+- store campaign-bound characters with module-owned sheets
+- support prompt-assisted character creation
+- import reusable library characters into a campaign as independent instances
+- export the first campaign character to YAML
+- reload edited YAML back into canonical runtime state
+- reconcile runtime resource/effect state after character reload
 
-- `src/app/bootstrap.ts`
-- `src/gm/codex-gm.ts`
-- `src/mcp/server.ts`
+### Deterministic Mechanics
 
-### Persistence
+- resolve checks, saves, attacks, and contests
+- support:
+  - rolled
+  - hidden roll
+  - passive
+  - auto-resolution
+- attach visibility metadata to mechanical decisions
+- represent minimal result classification such as:
+  - success
+  - failure
+  - success_with_cost
 
-- SQLite migrations under `src/db/migrations/`
-- repositories under `src/db/repositories/`
-- event log, recap, checkpoint, and scene recovery
-- narrative ref catalog plus current-state tables
+### Resources, Effects, And Recovery
 
-### System Module Support
+- project live resources into dedicated runtime tables
+- apply, remove, supersede, and expire effects durably
+- support effect durations using:
+  - elapsed time
+  - step counts
+  - until-recovery
+  - indefinite
+- evaluate expiry from explicit progression contexts
+- apply module-defined recoveries to resource/effect state
 
-- versioned modules in `systems/<system-id>/<version>/`
-- declarative module loading and validation
-- author-facing `npm run module:check -- ...`
-- authoring-only `examples/` validated and executed against real shipped primitives
-- minimal smoke pack: `systems/example-fantasy/0.2.0/`
-- richer reference pack: `systems/reference-adventure/0.1.0/`
+### Combat, Time, And Cadence
 
-### Prompt And Policy Support
+- store authoritative progression records for combat and time advancement
+- project current combat/time state into cadence read models
+- support:
+  - encounter roster
+  - initiative order
+  - turn/round lifecycle
+  - action-slot state
+  - elapsed time counters
+  - travel pace
+  - rest windows
+- keep cadence state separate from narrative `SceneState`
 
-- campaign policy files: `campaigns/<campaign-id>/policy/policy.vN.yaml`
-- richer fixed table-style policy schema with versioned activation
-- minimal operator policy commands for show, diff, set, and activate
-- prompt fragment resolution with locale fallback
-- campaign prompt overrides on disk
+### Narrative State
 
-### Audit Support
+- store campaign-valid narrative refs for:
+  - `npc`
+  - `location`
+- resolve `character` and `campaign` refs through existing runtime state
+- persist three distinct narrative record types:
+  - relationships
+  - consequences
+  - threads
+- track promotion state such as:
+  - `none`
+  - `gm_context`
+  - `mechanical_candidate`
+- project bounded narrative context into the GM packet
+- record explicit narrative influence links for later audit/explanation
 
-- visibility values: `public`, `gm_hidden`, `owner_audit`, `reveal_later`
-- durable turn ids linked to policy versions
-- `/audit` for structured hidden decision summaries
-- `/explain-turn` for one-turn owner explanations
+### Policy And Audit
 
-## Important Limits
+- keep policy versioned and file-backed
+- support policy lifecycle commands:
+  - `/policy show`
+  - `/policy diff`
+  - `/policy set`
+  - `/policy activate`
+- keep turn ids linked to active policy versions
+- persist hidden mechanics with visibility values:
+  - `public`
+  - `gm_hidden`
+  - `owner_audit`
+  - `reveal_later`
+- support owner-facing inspection with:
+  - `/audit`
+  - `/explain-turn <turn-id|latest>`
 
-- the repo is still system-agnostic by architecture
-- the shipped packs are a minimal smoke pack plus one richer reference pack
-- the D&D module is still the next major content milestone
-- vector retrieval is intentionally postponed
+### Rules And Modules
 
-## Next Recommended Milestone
+- load versioned system modules from `systems/<system-id>/<version>/`
+- validate module structure and cross-file integrity
+- index module rules into SQLite FTS
+- scope rules lookup to the active module pack
+- support optional module seams for:
+  - resolution
+  - cadence
+  - narrative definitions
 
-Do not jump straight into the D&D module.
+### Module Authoring Support
 
-The next milestone is to close the remaining platform-mechanics gaps first, then build the D&D module on top of that platform.
+- run author-facing validation with `npm run module:check -- <system-id>[@<version>]`
+- validate authoring-only `examples/` against real shipped runtime primitives
+- ship:
+  - a minimal smoke pack: `systems/example-fantasy/0.2.0/`
+  - a richer reference pack: `systems/reference-adventure/0.1.0/`
 
-That work is tracked in:
+## Operator-Facing Commands
 
-- `docs/platform-readiness-epics.md`
+In the live REPL, the app currently supports:
+
+- `/campaign <theme>`
+- `/character list`
+- `/character import <template-id>`
+  Imports a system-owned starter template from `systems/<id>/<version>/templates/characters/` or a user library template from runtime storage.
+- `/character create <prompt>`
+- `/character choose <option-id>`
+- `/character export`
+- `/character reload`
+- `/rules <query>`
+- `/checkpoint <label>`
+- `/policy show`
+- `/policy diff <from> <to>`
+- `/policy set <path> <value>`
+- `/policy activate <version>`
+- `/audit`
+- `/explain-turn <turn-id|latest>`
+- `/quit`
+
+## Important Current Limits
+
+The platform is ready, but the repo does not yet contain a real D&D rules/content module.
+
+What is still missing:
+
+- D&D classes, species, backgrounds, items, spells, monsters, and progression data
+- a first playable D&D module under `systems/dnd5e-basic/...`
+- a universal derived-value engine beyond the current `derivedCache` seam
+- vector retrieval
+- hybrid/plugin module execution
+- cloud sync or multi-user product layers
+
+## Immediate Next Steps
+
+The next work should be the first D&D module, not another generic platform epic.
+
+Recommended order:
+
+1. lock the first playable D&D slice
+2. decide the D&D derived-stats strategy
+3. scaffold `systems/dnd5e-basic/1.0.0/`
+4. author:
+   - character schema
+   - resources/effects
+   - cadence/resolution definitions
+   - prompt fragments
+   - starter rules data
+5. validate it with:
+   - `npm run module:check -- dnd5e-basic@1.0.0`
+   - end-to-end local sessions
+
+## After The First D&D Module
+
+Once the first playable D&D slice exists, the next likely work is:
+
+1. starter play validation with sample characters, encounters, rests, and spells
+2. content expansion for more monsters, spells, items, and edge cases
+3. UX polish for commands, audit readability, and authoring ergonomics
+4. docs refresh to reflect the real D&D module scope and limits
 
 ## Where To Start In A Fresh Session
 
@@ -92,5 +216,5 @@ Read in this order:
 2. `README.md`
 3. `docs/architecture/overview.md`
 4. `docs/architecture/invariants.md`
-5. `docs/platform-readiness-epics.md`
+5. `docs/current-state.md`
 6. `docs/roadmap.md`

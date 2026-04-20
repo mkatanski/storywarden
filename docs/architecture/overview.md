@@ -19,6 +19,7 @@ High-level loop:
 ### Live App
 
 - `src/app/bootstrap.ts`
+- `src/app/studio.ts`
 - `src/terminal/repl.ts`
 - `src/terminal/commands.ts`
 
@@ -28,7 +29,8 @@ Responsibilities:
 - command handling
 - context assembly
 - campaign draft generation
-- `/rules`, `/checkpoint`, `/audit`
+- `/rules`, `/checkpoint`, `/policy`, `/audit`, `/explain-turn`
+- character import/export/reload and prompt-assisted creation
 
 ### GM Runtime
 
@@ -45,6 +47,10 @@ Responsibilities:
 
 ### Deterministic Engine
 
+- `src/characters/`
+- `src/resolution/`
+- `src/character-state/`
+- `src/cadence/`
 - `src/engine/tool-registry.ts`
 - `src/engine/persistent-tool-registry.ts`
 - `src/engine/checkpoints.ts`
@@ -54,6 +60,10 @@ Responsibilities:
 Responsibilities:
 
 - dice
+- character runtime and reconciliation
+- structured resolution
+- resource/effect/recovery state
+- cadence and progression state
 - scene state
 - checkpoints
 - rules lookup
@@ -71,6 +81,7 @@ Responsibilities:
 
 - discover installed systems
 - validate module manifests and rule files
+- validate authoring-only examples
 - contain module roots inside `systems/`
 
 ### Policy And Prompts
@@ -96,6 +107,7 @@ Responsibilities:
 - event log and context packet
 - owner-visible hidden mechanics
 - narrative ref catalog plus current-state tables
+- turn explanations linked to policy version and optional state ids
 
 ## Data Ownership
 
@@ -104,10 +116,13 @@ Responsibilities:
 - campaigns
 - sessions
 - scene state
-- character summaries
+- character summaries and runtime character state
+- cadence state and progression records
+- narrative refs and narrative state
 - canon entries
 - checkpoints
 - event log
+- turn explanations
 - indexed rules sections
 
 ### Files Own
@@ -135,6 +150,16 @@ Each campaign stores an active policy version in the database. The matching file
 
 Policy controls objective runtime settings such as DC display and hidden rolls, and also prompt-guided settings such as fail-forward and DM style.
 
+## Narrative Resolution Boundary
+
+Narrative state is projected into the GM context packet, but the core resolution engine does not consult narrative tables directly in `v1`.
+
+The intended split is:
+
+- narrative state owns structured fictional context
+- resolution owns deterministic evaluation
+- audit/explanations record the causal link when narrative state influences a ruling
+
 ## Rules Lookup
 
 Rules are indexed from the active module into SQLite FTS. Searches must remain scoped to the active pack id to avoid cross-system leakage.
@@ -149,3 +174,5 @@ Every event log entry carries a visibility tag:
 - `reveal_later`
 
 `/audit` should surface durable non-public entries for the current session.
+
+`/explain-turn` should surface durable explanation entries for a specific recorded turn, including linked state ids when available.
