@@ -517,6 +517,15 @@ describe('game repositories', () => {
       activePolicyVersion: 1
     });
 
+    db.prepare('UPDATE campaigns SET created_at = ? WHERE id = ?').run(
+      '2026-04-19 08:00:00',
+      ashfallId
+    );
+    db.prepare('UPDATE campaigns SET created_at = ? WHERE id = ?').run(
+      '2026-04-19 09:00:00',
+      tidewatchId
+    );
+
     const openAshfallSessionId = sessions.create({
       campaignId: ashfallId,
       title: 'Session 1'
@@ -550,24 +559,22 @@ describe('game repositories', () => {
       title: 'Session 1'
     });
 
-    expect(campaigns.list()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: ashfallId,
-          name: 'Ashfall',
-          playMode: 'solo',
-          systemModuleId: 'example-fantasy',
-          systemModuleVersion: '0.2.0'
-        }),
-        expect.objectContaining({
-          id: tidewatchId,
-          name: 'Tidewatch',
-          playMode: 'mixed',
-          systemModuleId: 'reference-adventure',
-          systemModuleVersion: '0.1.0'
-        })
-      ])
-    );
+    expect(campaigns.list()).toEqual([
+      expect.objectContaining({
+        id: tidewatchId,
+        name: 'Tidewatch',
+        playMode: 'mixed',
+        systemModuleId: 'reference-adventure',
+        systemModuleVersion: '0.1.0'
+      }),
+      expect.objectContaining({
+        id: ashfallId,
+        name: 'Ashfall',
+        playMode: 'solo',
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0'
+      })
+    ]);
 
     expect(sessions.getLatestOpenByCampaign(ashfallId)).toEqual(
       expect.objectContaining({
