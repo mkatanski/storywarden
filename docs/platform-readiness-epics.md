@@ -198,6 +198,8 @@ The platform can support different DM styles without rewriting the whole prompt 
 
 ## Epic 7: Narrative Consequence And Relationship State
 
+Status: done
+
 ### Why
 
 The DM example explicitly tracks narrative investment turning into later mechanical benefits.

@@ -69,6 +69,14 @@ const runtimeToolNames = [
   'evaluate_effect_expiry',
   'expire_effects',
   'apply_recovery',
+  'register_narrative_ref',
+  'upsert_relationship_state',
+  'record_narrative_consequence',
+  'advance_narrative_thread',
+  'promote_narrative_state',
+  'resolve_narrative_state',
+  'list_narrative_state',
+  'record_narrative_influence',
   'get_cadence_state',
   'start_combat',
   'end_combat',
@@ -232,7 +240,8 @@ describe('startMcpServer runtime tools', () => {
       systemsRoot: '/tmp/systems',
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: 'session-1'
+      sessionId: 'session-1',
+      turnContextFile: '/tmp/turn-context.json'
     };
     const outputs = new Map<string, unknown>([
       [
@@ -364,6 +373,134 @@ describe('startMcpServer runtime tools', () => {
             }
           ],
           effectChanges: []
+        }
+      ],
+      [
+        'register_narrative_ref',
+        {
+          refKind: 'npc',
+          refId: 'seer',
+          displayName: 'The Seer',
+          status: 'active',
+          metadata: { title: 'oracle' }
+        }
+      ],
+      [
+        'upsert_relationship_state',
+        {
+          id: 'rel-1',
+          kind: 'fated_bond',
+          sourceRefKind: 'npc',
+          sourceRefId: 'seer',
+          targetRefKind: 'location',
+          targetRefId: 'sanctum',
+          summary: 'The seer is tied to the sanctum.',
+          visibility: 'gm_hidden',
+          promotion: 'none',
+          status: 'active',
+          strengthValue: null,
+          rankKey: null
+        }
+      ],
+      [
+        'record_narrative_consequence',
+        {
+          id: 'con-1',
+          kind: 'omens',
+          subjectRefKind: 'npc',
+          subjectRefId: 'seer',
+          targetRefKind: 'location',
+          targetRefId: 'sanctum',
+          scope: 'scene',
+          summary: 'Ash drifts across the threshold.',
+          detail: { clue: 'smoke in the water' },
+          visibility: 'owner_audit',
+          promotion: 'none',
+          status: 'active'
+        }
+      ],
+      [
+        'advance_narrative_thread',
+        {
+          id: 'thr-1',
+          kind: 'search_party',
+          title: 'Search the sanctum',
+          subjectRefKind: 'npc',
+          subjectRefId: 'seer',
+          targetRefKind: 'location',
+          targetRefId: 'sanctum',
+          summary: 'The party prepares to search the sanctum.',
+          visibility: 'reveal_later',
+          promotion: 'none',
+          status: 'open'
+        }
+      ],
+      [
+        'promote_narrative_state',
+        {
+          id: 'rel-1',
+          stateType: 'relationship',
+          stateId: 'rel-1',
+          promotion: 'mechanical_candidate',
+          visibility: 'gm_hidden'
+        }
+      ],
+      [
+        'resolve_narrative_state',
+        {
+          stateType: 'consequence',
+          stateId: 'con-1',
+          fromStatus: 'active',
+          toStatus: 'resolved',
+          reasonCode: 'investigated',
+          row: {
+            id: 'con-1',
+            campaignId: 'campaign-1',
+            kind: 'omens',
+            subjectRefKind: 'npc',
+            subjectRefId: 'seer',
+            targetRefKind: 'location',
+            targetRefId: 'sanctum',
+            scope: 'scene',
+            summary: 'Ash drifts across the threshold.',
+            detailJson: '{"clue":"smoke in the water"}',
+            visibility: 'owner_audit',
+            promotion: 'none',
+            status: 'resolved',
+            createdAt: '2026-04-19T10:00:00.000Z',
+            updatedAt: '2026-04-19T10:00:00.000Z'
+          }
+        }
+      ],
+      [
+        'list_narrative_state',
+        {
+          relationships: [
+            {
+              id: 'rel-1'
+            }
+          ],
+          consequences: [
+            {
+              id: 'con-1'
+            }
+          ],
+          threads: [
+            {
+              id: 'thr-1'
+            }
+          ]
+        }
+      ],
+      [
+        'record_narrative_influence',
+        {
+          decisionKind: 'narrative_influence',
+          explanationRef: 'exp-1',
+          eventId: 9001,
+          outcomeEventId: 9001,
+          stateIds: ['rel-1', 'con-1', 'thr-1'],
+          summary: 'The omen redirects the party.'
         }
       ],
       ['get_cadence_state', createCadenceSnapshot()],
@@ -624,6 +761,93 @@ describe('startMcpServer runtime tools', () => {
           reasonCode: 'short_rest'
         }
       ],
+      [
+        'register_narrative_ref',
+        {
+          refKind: 'npc',
+          refId: 'seer',
+          displayName: 'The Seer',
+          metadata: { title: 'oracle' }
+        }
+      ],
+      [
+        'upsert_relationship_state',
+        {
+          kind: 'fated_bond',
+          source: {
+            kind: 'npc',
+            id: 'seer'
+          },
+          target: {
+            kind: 'location',
+            id: 'sanctum'
+          },
+          summary: 'The seer is tied to the sanctum.'
+        }
+      ],
+      [
+        'record_narrative_consequence',
+        {
+          kind: 'omens',
+          subject: {
+            kind: 'npc',
+            id: 'seer'
+          },
+          target: {
+            kind: 'location',
+            id: 'sanctum'
+          },
+          scope: 'scene',
+          summary: 'Ash drifts across the threshold.',
+          detail: { clue: 'smoke in the water' }
+        }
+      ],
+      [
+        'advance_narrative_thread',
+        {
+          threadId: 'thr-1',
+          kind: 'search_party',
+          title: 'Search the sanctum',
+          subject: {
+            kind: 'npc',
+            id: 'seer'
+          },
+          target: {
+            kind: 'location',
+            id: 'sanctum'
+          },
+          summary: 'The party prepares to search the sanctum.'
+        }
+      ],
+      [
+        'promote_narrative_state',
+        {
+          stateType: 'relationship',
+          stateId: 'rel-1',
+          promotion: 'mechanical_candidate'
+        }
+      ],
+      [
+        'resolve_narrative_state',
+        {
+          stateType: 'consequence',
+          stateId: 'con-1',
+          terminalStatus: 'resolved',
+          reasonCode: 'investigated'
+        }
+      ],
+      [
+        'list_narrative_state',
+        {}
+      ],
+      [
+        'record_narrative_influence',
+        {
+          stateIds: ['rel-1', 'con-1', 'thr-1'],
+          outcomeEventId: 9001,
+          summary: 'The omen redirects the party.'
+        }
+      ],
       ['get_cadence_state', {}],
       [
         'start_combat',
@@ -711,6 +935,351 @@ describe('startMcpServer runtime tools', () => {
       )
     ).toEqual(runtimeToolNames);
 
+    const registerNarrativeRefSchema = mcpHarness.tools.get('register_narrative_ref')!.config
+      .inputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const advanceNarrativeThreadSchema = mcpHarness.tools.get('advance_narrative_thread')!.config
+      .inputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const promoteNarrativeStateSchema = mcpHarness.tools.get('promote_narrative_state')!.config
+      .inputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const listNarrativeStateSchema = mcpHarness.tools.get('list_narrative_state')!.config
+      .inputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const registerNarrativeRefOutputSchema = mcpHarness.tools.get('register_narrative_ref')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const upsertRelationshipStateOutputSchema = mcpHarness.tools.get('upsert_relationship_state')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const recordNarrativeConsequenceOutputSchema = mcpHarness.tools.get('record_narrative_consequence')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const advanceNarrativeThreadOutputSchema = mcpHarness.tools.get('advance_narrative_thread')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const promoteNarrativeStateOutputSchema = mcpHarness.tools.get('promote_narrative_state')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const resolveNarrativeStateOutputSchema = mcpHarness.tools.get('resolve_narrative_state')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const listNarrativeStateOutputSchema = mcpHarness.tools.get('list_narrative_state')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const recordNarrativeInfluenceOutputSchema = mcpHarness.tools.get('record_narrative_influence')!.config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const recordNarrativeInfluenceInputSchema = mcpHarness.tools.get('record_narrative_influence')!.config
+      .inputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+
+    const narrativeOutputs = {
+      register_narrative_ref: {
+        campaignId: 'campaign-1',
+        refKind: 'npc',
+        refId: 'seer',
+        displayName: 'The Seer',
+        status: 'active',
+        metadataJson: '{"title":"oracle"}',
+        createdAt: '2026-04-19T10:00:00.000Z',
+        updatedAt: '2026-04-19T10:00:00.000Z'
+      },
+      upsert_relationship_state: {
+        id: 'rel-1',
+        campaignId: 'campaign-1',
+        kind: 'trust',
+        sourceRefKind: 'npc',
+        sourceRefId: 'seer',
+        targetRefKind: 'npc',
+        targetRefId: 'oracle',
+        summary: 'The seer trusts the oracle.',
+        visibility: 'public',
+        promotion: 'none',
+        status: 'active',
+        strengthValue: null,
+        rankKey: null,
+        createdAt: '2026-04-19T10:00:00.000Z',
+        updatedAt: '2026-04-19T10:00:00.000Z'
+      },
+      record_narrative_consequence: {
+        id: 'con-1',
+        campaignId: 'campaign-1',
+        kind: 'favor_owed',
+        subjectRefKind: 'npc',
+        subjectRefId: 'seer',
+        targetRefKind: 'campaign',
+        targetRefId: 'campaign-1',
+        scope: 'campaign',
+        summary: 'The seer owes the campaign a favor.',
+        detailJson: '{"clue":"smoke in the water"}',
+        visibility: 'owner_audit',
+        promotion: 'none',
+        status: 'active',
+        createdAt: '2026-04-19T10:00:00.000Z',
+        updatedAt: '2026-04-19T10:00:00.000Z'
+      },
+      advance_narrative_thread: {
+        id: 'thr-1',
+        campaignId: 'campaign-1',
+        kind: 'unresolved_debt',
+        title: 'Resolve the seer\'s debt',
+        subjectRefKind: 'npc',
+        subjectRefId: 'seer',
+        targetRefKind: 'location',
+        targetRefId: 'sanctum',
+        summary: 'The party prepares to settle the seer\'s debt.',
+        visibility: 'public',
+        promotion: 'none',
+        status: 'open',
+        createdAt: '2026-04-19T10:00:00.000Z',
+        updatedAt: '2026-04-19T10:00:00.000Z'
+      },
+      promote_narrative_state: {
+        id: 'rel-1',
+        campaignId: 'campaign-1',
+        kind: 'trust',
+        sourceRefKind: 'npc',
+        sourceRefId: 'seer',
+        targetRefKind: 'npc',
+        targetRefId: 'oracle',
+        summary: 'The seer trusts the oracle.',
+        visibility: 'public',
+        promotion: 'mechanical_candidate',
+        status: 'active',
+        strengthValue: null,
+        rankKey: null,
+        createdAt: '2026-04-19T10:00:00.000Z',
+        updatedAt: '2026-04-19T10:00:00.000Z'
+      },
+      resolve_narrative_state: {
+        stateType: 'consequence',
+        stateId: 'con-1',
+        fromStatus: 'active',
+        toStatus: 'resolved',
+        reasonCode: 'investigated',
+        row: {
+          id: 'con-1',
+          campaignId: 'campaign-1',
+          kind: 'favor_owed',
+          subjectRefKind: 'npc',
+          subjectRefId: 'seer',
+          targetRefKind: 'campaign',
+          targetRefId: 'campaign-1',
+          scope: 'campaign',
+          summary: 'The seer owes the campaign a favor.',
+          detailJson: '{"clue":"smoke in the water"}',
+          visibility: 'owner_audit',
+          promotion: 'none',
+          status: 'resolved',
+          createdAt: '2026-04-19T10:00:00.000Z',
+          updatedAt: '2026-04-19T10:00:00.000Z'
+        }
+      },
+      list_narrative_state: {
+        relationships: [
+          {
+            id: 'rel-1',
+            campaignId: 'campaign-1',
+            kind: 'trust',
+            sourceRefKind: 'npc',
+            sourceRefId: 'seer',
+            targetRefKind: 'npc',
+            targetRefId: 'oracle',
+            summary: 'The seer trusts the oracle.',
+            visibility: 'public',
+            promotion: 'none',
+            status: 'active',
+            strengthValue: null,
+            rankKey: null,
+            createdAt: '2026-04-19T10:00:00.000Z',
+            updatedAt: '2026-04-19T10:00:00.000Z'
+          }
+        ],
+        consequences: [
+          {
+            id: 'con-1',
+            campaignId: 'campaign-1',
+            kind: 'favor_owed',
+            subjectRefKind: 'npc',
+            subjectRefId: 'seer',
+            targetRefKind: 'campaign',
+            targetRefId: 'campaign-1',
+            scope: 'campaign',
+            summary: 'The seer owes the campaign a favor.',
+            detailJson: '{"clue":"smoke in the water"}',
+            visibility: 'owner_audit',
+            promotion: 'none',
+            status: 'active',
+            createdAt: '2026-04-19T10:00:00.000Z',
+            updatedAt: '2026-04-19T10:00:00.000Z'
+          }
+        ],
+        threads: [
+          {
+            id: 'thr-1',
+            campaignId: 'campaign-1',
+            kind: 'unresolved_debt',
+            title: 'Resolve the seer\'s debt',
+            subjectRefKind: 'npc',
+            subjectRefId: 'seer',
+            targetRefKind: 'location',
+            targetRefId: 'sanctum',
+            summary: 'The party prepares to settle the seer\'s debt.',
+            visibility: 'public',
+            promotion: 'none',
+            status: 'open',
+            createdAt: '2026-04-19T10:00:00.000Z',
+            updatedAt: '2026-04-19T10:00:00.000Z'
+          }
+        ]
+      },
+      record_narrative_influence: {
+        explanationRef: 'exp-1',
+        eventId: 9001,
+        turnId: 'turn-1',
+        policyVersionId: 1,
+        stateIds: ['rel-1', 'con-1'],
+        visibility: 'owner_audit',
+        decisionKind: 'narrative_influence',
+        summary: 'The omen redirects the party.',
+        outcomeEventId: 9001,
+        createdAt: '2026-04-19T10:00:00.000Z'
+      }
+    } as const;
+
+    expect(registerNarrativeRefOutputSchema.safeParse(narrativeOutputs.register_narrative_ref).success).toBe(true);
+    expect(
+      registerNarrativeRefOutputSchema.safeParse({
+        ...narrativeOutputs.register_narrative_ref,
+        extra: true
+      }).success
+    ).toBe(false);
+    expect(upsertRelationshipStateOutputSchema.safeParse(narrativeOutputs.upsert_relationship_state).success).toBe(
+      true
+    );
+    expect(recordNarrativeConsequenceOutputSchema.safeParse(narrativeOutputs.record_narrative_consequence).success).toBe(
+      true
+    );
+    expect(advanceNarrativeThreadOutputSchema.safeParse(narrativeOutputs.advance_narrative_thread).success).toBe(true);
+    expect(promoteNarrativeStateOutputSchema.safeParse(narrativeOutputs.promote_narrative_state).success).toBe(true);
+    expect(resolveNarrativeStateOutputSchema.safeParse(narrativeOutputs.resolve_narrative_state).success).toBe(true);
+    expect(listNarrativeStateOutputSchema.safeParse(narrativeOutputs.list_narrative_state).success).toBe(true);
+    expect(recordNarrativeInfluenceOutputSchema.safeParse(narrativeOutputs.record_narrative_influence).success).toBe(
+      true
+    );
+    expect(
+      recordNarrativeInfluenceOutputSchema.safeParse({
+        ...narrativeOutputs.record_narrative_influence,
+        eventId: null
+      }).success
+    ).toBe(true);
+    expect(
+      listNarrativeStateOutputSchema.safeParse({
+        ...narrativeOutputs.list_narrative_state,
+        extra: true
+      }).success
+    ).toBe(false);
+
+    expect(
+      registerNarrativeRefSchema.safeParse({
+        refKind: 'npc',
+        refId: 'seer',
+        displayName: 'The Seer'
+      }).success
+    ).toBe(true);
+    expect(
+      registerNarrativeRefSchema.safeParse({
+        refKind: 'campaign',
+        refId: 'seer',
+        displayName: 'The Seer'
+      }).success
+    ).toBe(false);
+    expect(
+      advanceNarrativeThreadSchema.safeParse({
+        threadId: 'thr-1',
+        kind: 'search_party',
+        title: 'Search the sanctum',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The party prepares to search the sanctum.',
+        nextStatus: 'advanced'
+      }).success
+    ).toBe(true);
+    expect(
+      advanceNarrativeThreadSchema.safeParse({
+        threadId: 'thr-1',
+        kind: 'search_party',
+        title: 'Search the sanctum',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The party prepares to search the sanctum.',
+        nextStatus: 'resolved'
+      }).success
+    ).toBe(false);
+    expect(
+      promoteNarrativeStateSchema.safeParse({
+        stateType: 'thread',
+        stateId: 'thr-1',
+        promotion: 'mechanical_candidate'
+      }).success
+    ).toBe(true);
+    expect(
+      promoteNarrativeStateSchema.safeParse({
+        stateType: 'unknown',
+        stateId: 'thr-1',
+        promotion: 'mechanical_candidate'
+      }).success
+    ).toBe(false);
+    expect(
+      promoteNarrativeStateSchema.safeParse({
+        stateType: 'thread',
+        stateId: 'thr-1',
+        promotion: 'legendary'
+      }).success
+    ).toBe(false);
+    expect(
+      recordNarrativeInfluenceInputSchema.safeParse({
+        stateIds: [],
+        outcomeEventId: 9001,
+        summary: 'The omen redirects the party.'
+      }).success
+    ).toBe(false);
+    expect(
+      recordNarrativeInfluenceInputSchema.safeParse({
+        stateIds: ['rel-1'],
+        summary: 'The omen redirects the party.'
+      }).success
+    ).toBe(true);
+    expect(listNarrativeStateSchema.safeParse({}).success).toBe(true);
+    expect(listNarrativeStateSchema.safeParse({ extra: true }).success).toBe(false);
+
     for (const toolName of runtimeToolNames) {
       const registeredTool = mcpHarness.tools.get(toolName);
 
@@ -728,5 +1297,25 @@ describe('startMcpServer runtime tools', () => {
         structuredContent: output
       });
     }
+  });
+
+  it('omits narrative influence registration when no turn context is available', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const options = {
+      campaignId: 'campaign-1',
+      dataFile: '/tmp/codex-dm.sqlite',
+      systemsRoot: '/tmp/systems',
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId: 'session-1'
+    };
+
+    try {
+      await startMcpServer(options);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+
+    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
   });
 });

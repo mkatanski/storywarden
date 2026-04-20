@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
 import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
+import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import type { ResolutionProfile } from '../resolution/types.js';
 
 export const characterMappingsSchema = z.object({
@@ -16,6 +17,10 @@ const resolutionContractSchema = z.object({
 }).strict();
 
 const cadenceContractSchema = z.object({
+  definitions: z.string().min(1)
+}).strict();
+
+const narrativeContractSchema = z.object({
   definitions: z.string().min(1)
 }).strict();
 
@@ -40,6 +45,7 @@ export const moduleManifestSchema = z
     character: characterContractSchema,
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
+    narrative: narrativeContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -71,7 +77,7 @@ export type ModuleRule = z.infer<typeof moduleRuleSchema>;
 
 export type LoadedSystemModule = Omit<
   ModuleManifest,
-  'character' | 'resolution' | 'cadence' | 'rules'
+  'character' | 'resolution' | 'cadence' | 'narrative' | 'rules'
 > & {
   rootDir: string;
   promptsRoot: string;
@@ -89,6 +95,10 @@ export type LoadedSystemModule = Omit<
   cadence?: {
     definitionsPath: string;
     definitions: CadenceDefinitionsDocument;
+  };
+  narrative?: {
+    definitionsPath: string;
+    definitions: NarrativeDefinitionsDocument;
   };
   rules: ModuleRule[];
 };
@@ -112,6 +122,7 @@ export const rawModuleManifestSchema = z
     }).strict(),
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
+    narrative: narrativeContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)

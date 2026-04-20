@@ -892,6 +892,448 @@ describe('tool registry', () => {
     ]);
   });
 
+  it('routes narrative tools to provided handlers', async () => {
+    const calls = {
+      registerNarrativeRef: [] as Array<Record<string, unknown>>,
+      upsertRelationshipState: [] as Array<Record<string, unknown>>,
+      recordNarrativeConsequence: [] as Array<Record<string, unknown>>,
+      advanceNarrativeThread: [] as Array<Record<string, unknown>>,
+      promoteNarrativeState: [] as Array<Record<string, unknown>>,
+      resolveNarrativeState: [] as Array<Record<string, unknown>>,
+      recordNarrativeInfluence: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      registerNarrativeRef: async (input: Record<string, unknown>) => {
+        calls.registerNarrativeRef.push(input);
+        return { kind: 'register', input };
+      },
+      upsertRelationshipState: async (input: Record<string, unknown>) => {
+        calls.upsertRelationshipState.push(input);
+        return { kind: 'relationship', input };
+      },
+      recordNarrativeConsequence: async (input: Record<string, unknown>) => {
+        calls.recordNarrativeConsequence.push(input);
+        return { kind: 'consequence', input };
+      },
+      advanceNarrativeThread: async (input: Record<string, unknown>) => {
+        calls.advanceNarrativeThread.push(input);
+        return { kind: 'thread', input };
+      },
+      promoteNarrativeState: async (input: Record<string, unknown>) => {
+        calls.promoteNarrativeState.push(input);
+        return { kind: 'promote', input };
+      },
+      resolveNarrativeState: async (input: Record<string, unknown>) => {
+        calls.resolveNarrativeState.push(input);
+        return { kind: 'resolve', input };
+      },
+      listNarrativeState: async () => ({
+        relationships: [{ id: 'rel-1' }],
+        consequences: [{ id: 'con-1' }],
+        threads: [{ id: 'thr-1' }]
+      }),
+      recordNarrativeInfluence: async (input: Record<string, unknown>) => {
+        calls.recordNarrativeInfluence.push(input);
+        return { kind: 'influence', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('register_narrative_ref', {
+        refKind: 'npc',
+        refId: 123,
+        displayName: 'The Seer',
+        metadata: { title: 'oracle' }
+      })
+    ).resolves.toEqual({
+      kind: 'register',
+      input: {
+        refKind: 'npc',
+        refId: '123',
+        displayName: 'The Seer',
+        metadata: { title: 'oracle' }
+      }
+    });
+    await expect(
+      registry.execute('upsert_relationship_state', {
+        kind: 'fated_bond',
+        source: {
+          kind: 'npc',
+          id: 123
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The seer is tied to the sanctum.'
+      })
+    ).resolves.toEqual({
+      kind: 'relationship',
+      input: {
+        kind: 'fated_bond',
+        source: {
+          kind: 'npc',
+          id: '123'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The seer is tied to the sanctum.'
+      }
+    });
+    await expect(
+      registry.execute('record_narrative_consequence', {
+        kind: 'omens',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 456
+        },
+        scope: 'scene',
+        summary: 'Ash drifts across the threshold.',
+        detail: {
+          clue: 'smoke in the water'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'consequence',
+      input: {
+        kind: 'omens',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: '456'
+        },
+        scope: 'scene',
+        summary: 'Ash drifts across the threshold.',
+        detail: {
+          clue: 'smoke in the water'
+        }
+      }
+    });
+    await expect(
+      registry.execute('advance_narrative_thread', {
+        threadId: 789,
+        kind: 'search_party',
+        title: 'Search the sanctum',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The party prepares to search the sanctum.'
+      })
+    ).resolves.toEqual({
+      kind: 'thread',
+      input: {
+        threadId: '789',
+        kind: 'search_party',
+        title: 'Search the sanctum',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The party prepares to search the sanctum.'
+      }
+    });
+    await expect(
+      registry.execute('promote_narrative_state', {
+        stateType: 'thread',
+        stateId: 789,
+        promotion: 'mechanical_candidate'
+      })
+    ).resolves.toEqual({
+      kind: 'promote',
+      input: {
+        stateType: 'thread',
+        stateId: '789',
+        promotion: 'mechanical_candidate'
+      }
+    });
+    await expect(
+      registry.execute('resolve_narrative_state', {
+        stateType: 'consequence',
+        stateId: 321,
+        terminalStatus: 'resolved',
+        reasonCode: '  resolved  ',
+        replacementStateId: 'replacement-1'
+      })
+    ).resolves.toEqual({
+      kind: 'resolve',
+      input: {
+        stateType: 'consequence',
+        stateId: '321',
+        terminalStatus: 'resolved',
+        reasonCode: 'resolved',
+        replacementStateId: 'replacement-1'
+      }
+    });
+    await expect(registry.execute('list_narrative_state', {})).resolves.toEqual({
+      relationships: [{ id: 'rel-1' }],
+      consequences: [{ id: 'con-1' }],
+      threads: [{ id: 'thr-1' }]
+    });
+    await expect(
+      registry.execute('record_narrative_influence', {
+        stateIds: [111, 'state-2'],
+        outcomeEventId: '456',
+        summary: 'The omen redirects the party.'
+      })
+    ).resolves.toEqual({
+      kind: 'influence',
+      input: {
+        stateIds: ['111', 'state-2'],
+        outcomeEventId: 456,
+        summary: 'The omen redirects the party.'
+      }
+    });
+
+    expect(calls.registerNarrativeRef).toEqual([
+      {
+        refKind: 'npc',
+        refId: '123',
+        displayName: 'The Seer',
+        metadata: { title: 'oracle' }
+      }
+    ]);
+    expect(calls.recordNarrativeInfluence).toEqual([
+      {
+        stateIds: ['111', 'state-2'],
+        outcomeEventId: 456,
+        summary: 'The omen redirects the party.'
+      }
+    ]);
+  });
+
+  it('rejects invalid narrative enum values before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      registerNarrativeRef: async () => ({ ok: true }),
+      upsertRelationshipState: async () => ({ ok: true }),
+      recordNarrativeConsequence: async () => ({ ok: true }),
+      advanceNarrativeThread: async () => ({ ok: true }),
+      promoteNarrativeState: async () => ({ ok: true }),
+      resolveNarrativeState: async () => ({ ok: true }),
+      recordNarrativeInfluence: async () => ({ ok: true }),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('register_narrative_ref', {
+        refKind: 'campaign',
+        refId: 'seer',
+        displayName: 'The Seer'
+      })
+    ).rejects.toThrow(/refKind must be one of npc, location/);
+
+    await expect(
+      registry.execute('upsert_relationship_state', {
+        kind: 'fated_bond',
+        source: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The seer is tied to the sanctum.',
+        visibility: 'hidden'
+      })
+    ).rejects.toThrow(/visibility must be one of public, gm_hidden, owner_audit, reveal_later/);
+
+    await expect(
+      registry.execute('upsert_relationship_state', {
+        kind: 'fated_bond',
+        source: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        summary: 'The seer is tied to the sanctum.',
+        promotion: 'legendary'
+      })
+    ).rejects.toThrow(/promotion must be one of none, gm_context, mechanical_candidate/);
+
+    await expect(
+      registry.execute('record_narrative_consequence', {
+        kind: 'omens',
+        subject: {
+          kind: 'npc',
+          id: 'seer'
+        },
+        target: {
+          kind: 'location',
+          id: 'sanctum'
+        },
+        scope: 'chapter',
+        summary: 'Ash drifts across the threshold.',
+        detail: {
+          clue: 'smoke in the water'
+        }
+      })
+    ).rejects.toThrow(/scope must be one of scene, session, campaign/);
+
+    await expect(
+      registry.execute('advance_narrative_thread', {
+        kind: 'search_party',
+        title: 'Search the sanctum',
+        summary: 'The party prepares to search the sanctum.',
+        nextStatus: 'resolved'
+      })
+    ).rejects.toThrow(/nextStatus must be one of open, advanced/);
+
+    await expect(
+      registry.execute('promote_narrative_state', {
+        stateType: 'story',
+        stateId: 'thr-1',
+        promotion: 'mechanical_candidate'
+      })
+    ).rejects.toThrow(/stateType must be one of relationship, consequence, thread/);
+
+    await expect(
+      registry.execute('resolve_narrative_state', {
+        stateType: 'thread',
+        stateId: 'thr-1',
+        terminalStatus: 'finished',
+        reasonCode: 'resolved'
+      })
+    ).rejects.toThrow(/terminalStatus must be one of retired, superseded, resolved, closed/);
+
+    await expect(
+      registry.execute('record_narrative_influence', {
+        stateIds: [],
+        outcomeEventId: 1,
+        summary: 'The omen redirects the party.'
+      })
+    ).rejects.toThrow(/stateIds must be a non-empty string/);
+  });
+
+  it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      recordNarrativeInfluence: async () => ({ ok: true }),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('record_narrative_influence', {
+        stateIds: [undefined],
+        outcomeEventId: 1,
+        summary: 'The omen redirects the party.'
+      })
+    ).rejects.toThrow(/stateIds\[0\] must be a non-empty string/);
+  });
+
+  it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
+    const recordedInputs: Array<Record<string, unknown>> = [];
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      recordNarrativeInfluence: async (input: Record<string, unknown>) => {
+        recordedInputs.push(input);
+        return { ok: true };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('record_narrative_influence', {
+        stateIds: ['rel-1'],
+        summary: 'The omen redirects the party.'
+      })
+    ).resolves.toEqual({ ok: true });
+
+    expect(recordedInputs).toHaveLength(1);
+    expect(recordedInputs[0]).toMatchObject({
+      stateIds: ['rel-1'],
+      summary: 'The omen redirects the party.'
+    });
+    expect(recordedInputs[0]).not.toHaveProperty('outcomeEventId');
+  });
+
   it('rejects omitted recovery ids before dispatching handlers', async () => {
     const registry = createToolRegistry({
       lookupRule: async () => null,

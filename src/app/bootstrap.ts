@@ -16,9 +16,14 @@ import { createCharacterRepository } from '../db/repositories/character-reposito
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
 import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
 import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
+import { createNarrativeConsequenceRepository } from '../db/repositories/narrative-consequence-repository.js';
+import { createNarrativeRefRepository } from '../db/repositories/narrative-ref-repository.js';
+import { createPendingNarrativeInfluenceRepository } from '../db/repositories/pending-narrative-influence-repository.js';
 import { createPolicyVersionRepository } from '../db/repositories/policy-version-repository.js';
 import { createProgressionRepository } from '../db/repositories/progression-repository.js';
+import { createRelationshipStateRepository } from '../db/repositories/relationship-state-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createNarrativeThreadRepository } from '../db/repositories/narrative-thread-repository.js';
 import { createTurnRepository } from '../db/repositories/turn-repository.js';
 import { createCharacterCreationService } from '../characters/creation-service.js';
 import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
@@ -27,6 +32,7 @@ import { createRecoveryService } from '../character-state/recovery-service.js';
 import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
+import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
@@ -36,6 +42,9 @@ import { buildContextPacket } from '../memory/context-packet.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
+import { createNarrativeRefResolver } from '../narrative-state/ref-resolver.js';
+import { createNarrativeStateService } from '../narrative-state/service.js';
+import { createNarrativeContextService } from '../narrative-state/context-service.js';
 import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { loadCampaignPolicy } from '../policy/policy-loader.js';
 import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summary.js';
@@ -120,6 +129,7 @@ const BUNDLED_CHARACTER_LIBRARY_ROOT = fileURLToPath(
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
 const DEFAULT_SESSION_ID = 'default-session';
 const DEFAULT_SESSION_TITLE = 'Current Session';
+const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
 
 function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
@@ -343,6 +353,11 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const eventLog = createEventLog(db);
   const turns = createTurnRepository(db);
   const explanations = createExplanationRepository(db);
+  const narrativeRefs = createNarrativeRefRepository(db);
+  const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
+  const relationships = createRelationshipStateRepository(db);
+  const narrativeConsequences = createNarrativeConsequenceRepository(db);
+  const narrativeThreads = createNarrativeThreadRepository(db);
   const policyVersions = createPolicyVersionRepository(db);
   const rules = createRulesService(db);
   const campaignId = assertSafePathSegment(
@@ -514,6 +529,37 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
     transaction
   });
+  const narrativeContextService = createNarrativeContextService({
+    campaignId,
+    relationships,
+    consequences: narrativeConsequences,
+    threads: narrativeThreads
+  });
+  const narrativeRefResolver = createNarrativeRefResolver({
+    campaignId,
+    campaigns,
+    characters,
+    narrativeRefs
+  });
+  const narrativeStateService = createNarrativeStateService({
+    campaignId,
+    definitions: initialResources.system.narrative?.definitions,
+    resolver: narrativeRefResolver,
+    refs: narrativeRefs,
+    relationships,
+    consequences: narrativeConsequences,
+    threads: narrativeThreads
+  });
+  const narrativeToolAdapter = createNarrativeToolAdapter({
+    campaignId,
+    eventLog,
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    sessionId,
+    transaction,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined
+  });
 
   function getFirstRuntimeCharacterId() {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -602,6 +648,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   if (!sessions.getSceneState(sessionId)) {
     sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
   }
+
+  narrativeToolAdapter.drainPendingNarrativeInfluencesForSession(sessionId);
 
   transaction(() => {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -725,6 +773,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     getCadenceState: async () => cadenceService.getCadenceState(),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
+    ...narrativeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);
       eventLog.append(
@@ -1143,6 +1192,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId
       };
+      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const party = listScopedCharacterSummaries();
 
       const context: GmRunContext = {
         sessionId,
@@ -1152,9 +1203,17 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
         contextPacket: buildContextPacket({
           rules: buildRulesContext(rules, input, rulesPackId),
-          scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+          scene,
           cadence: cadenceService.getCadenceState(),
-          party: listScopedCharacterSummaries(),
+          narrative: narrativeContextService.buildNarrativeContext({
+            sceneRefIds: {
+              npcIds: scene.activeNpcIds,
+              locationId: scene.locationId
+            },
+            partyCharacterIds: party.map((summary) => summary.id),
+            perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
+          }),
+          party,
           recap: session.recap,
           dialogue: listRecentDialogue(eventLog, sessionId, 8),
           enginePolicy: runtimeResources.enginePolicy,
@@ -1176,6 +1235,17 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           policyVersionId: turn.policyVersionId
         }
       );
+      if (gmResponseEventId !== null) {
+        turns.recordGmResponseEventId({
+          id: turn.id,
+          gmResponseEventId
+        });
+        narrativeToolAdapter.finalizePendingNarrativeInfluences({
+          turnId: turn.id,
+          policyVersionId: turn.policyVersionId,
+          outcomeEventId: gmResponseEventId
+        });
+      }
 
       sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
 
@@ -1197,6 +1267,9 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         error
       );
     } finally {
+      if (gmResponseEventId === null) {
+        narrativeToolAdapter.discardPendingNarrativeInfluences(turn.id);
+      }
       activeRuntimeTurnMetadata = null;
     }
   }

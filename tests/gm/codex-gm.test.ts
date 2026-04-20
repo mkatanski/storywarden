@@ -45,21 +45,21 @@ const baseContext: GmRunContext = {
     gm_contract: 'Campaign override contract fragment.',
     gm_narration: 'Narration fragment for atmospheric pacing.'
   },
-  contextPacket: {
-    rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
-    scene: {
-      locationId: 'bridge',
-      title: 'Collapsed Bridge',
+    contextPacket: {
+      rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
+      scene: {
+        locationId: 'bridge',
+        title: 'Collapsed Bridge',
       summary: 'Rain lashes the ruined stone arches.',
       activeNpcIds: ['warden'],
       openThreads: ['cross the ravine'],
       round: 0
     },
-    cadence: {
-      activeEncounter: {
-        encounterId: 'enc_1',
-        activeCombatantId: 'pc_1',
-        activeTurnNumber: 1,
+      cadence: {
+        activeEncounter: {
+          encounterId: 'enc_1',
+          activeCombatantId: 'pc_1',
+          activeTurnNumber: 1,
         primaryCounter: {
           counterKey: 'round',
           value: 1
@@ -68,15 +68,44 @@ const baseContext: GmRunContext = {
         activeCombatantSlots: []
       },
       activeTravel: null,
-      activeRest: null,
-      elapsed: [],
-      counters: []
-    },
-    party: [],
-    recap: 'The party tracked the smugglers to the ravine.',
-    recentDialogue: ['Player: I test the old rope.'],
-    enginePolicy: {
-      locale: 'pl',
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      },
+      narrative: {
+        relationships: [],
+        consequences: [],
+        threads: [
+          {
+            id: 'thread-1',
+            kind: 'bridge_tension',
+            title: 'The bridge debt',
+            subjectRefKind: 'character',
+            subjectRefId: 'pc_1',
+            targetRefKind: 'npc',
+            targetRefId: 'warden',
+            summary: 'The warden expects the bridge toll to be paid.',
+            visibility: 'public',
+            promotion: 'gm_context',
+            status: 'open'
+          }
+        ],
+        promotedContext: [
+          {
+            stateId: 'thread-1',
+            stateType: 'thread',
+            kind: 'bridge_tension',
+            summary: 'The warden expects the bridge toll to be paid.',
+            visibility: 'public',
+            promotion: 'gm_context'
+          }
+        ]
+      },
+      party: [],
+      recap: 'The party tracked the smugglers to the ravine.',
+      recentDialogue: ['Player: I test the old rope.'],
+      enginePolicy: {
+        locale: 'pl',
       showDcs: false,
       allowHiddenRolls: true
     },
@@ -172,6 +201,9 @@ describe('createCodexGmRuntime', () => {
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('"encounterId": "enc_1"')
+    );
+    expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('"narrative": {')
     );
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Campaign override contract fragment.')

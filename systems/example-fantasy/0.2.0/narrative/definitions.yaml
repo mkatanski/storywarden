@@ -1,0 +1,31 @@
+relationshipKinds:
+  - id: trust
+    sourceKinds: [character, npc]
+    targetKinds: [character, npc]
+    directional: true
+    valueMode: integer
+    defaultVisibility: public
+    allowVisibilityOverride: false
+consequenceKinds:
+  - id: favor_owed
+    subjectKinds: [character, campaign]
+    targetKinds: [npc, campaign]
+    scopes: [campaign]
+    detailSchema: favor_owed
+    defaultVisibility: owner_audit
+    allowedVisibilityOverrides: [gm_hidden, reveal_later]
+detailSchemas:
+  favor_owed:
+    type: object
+    required: [debt]
+    additionalProperties: false
+    properties:
+      debt:
+        type: string
+        minLength: 1
+threadKinds:
+  - id: unresolved_debt
+    subjectKinds: [character, campaign]
+    targetKinds: [npc, location, campaign]
+    defaultVisibility: public
+    allowVisibilityOverride: true

@@ -50,6 +50,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - campaign prompt overrides with locale fallback to module prompt fragments
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
+- durable narrative state for relationships, consequences, and threads with visibility-aware audit support
 - module-backed rules indexing with FTS search
 - dedicated progression-ledger-driven cadence for combat, time, travel, and rest hooks
 - terminal REPL with a persistent live session

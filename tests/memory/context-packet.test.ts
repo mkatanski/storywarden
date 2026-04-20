@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildContextPacket } from '../../src/memory/context-packet.js';
 
 describe('buildContextPacket', () => {
-  it('keeps recent dialogue bounded and includes active campaign threads', () => {
+  it('keeps recent dialogue bounded and keeps scene threads separate from narrative context', () => {
     const packet = buildContextPacket({
       rules: [{ title: 'Stealth', text: 'Use stealth when sneaking.' }],
       scene: {
@@ -19,6 +19,35 @@ describe('buildContextPacket', () => {
         activeRest: null,
         elapsed: [],
         counters: []
+      },
+      narrative: {
+        relationships: [],
+        consequences: [],
+        threads: [
+          {
+            id: 'thread-1',
+            kind: 'mystery',
+            title: 'Who rang the bell?',
+            subjectRefKind: 'location',
+            subjectRefId: 'hall',
+            targetRefKind: 'npc',
+            targetRefId: 'npc_1',
+            summary: 'Someone disturbed the ruin before the party arrived.',
+            visibility: 'public',
+            promotion: 'gm_context',
+            status: 'open'
+          }
+        ],
+        promotedContext: [
+          {
+            stateId: 'thread-1',
+            stateType: 'thread',
+            kind: 'mystery',
+            summary: 'Someone disturbed the ruin before the party arrived.',
+            visibility: 'public',
+            promotion: 'gm_context'
+          }
+        ]
       },
       party: [
         {
@@ -66,6 +95,35 @@ describe('buildContextPacket', () => {
       kidSafetyLevel: 'cautious'
     });
     expect(packet.scene.openThreads).toEqual(['find the bell']);
+    expect(packet.narrative).toEqual({
+      relationships: [],
+      consequences: [],
+      threads: [
+        {
+          id: 'thread-1',
+          kind: 'mystery',
+          title: 'Who rang the bell?',
+          subjectRefKind: 'location',
+          subjectRefId: 'hall',
+          targetRefKind: 'npc',
+          targetRefId: 'npc_1',
+          summary: 'Someone disturbed the ruin before the party arrived.',
+          visibility: 'public',
+          promotion: 'gm_context',
+          status: 'open'
+        }
+      ],
+      promotedContext: [
+        {
+          stateId: 'thread-1',
+          stateType: 'thread',
+          kind: 'mystery',
+          summary: 'Someone disturbed the ruin before the party arrived.',
+          visibility: 'public',
+          promotion: 'gm_context'
+        }
+      ]
+    });
   });
 
   it('keeps cadence separate from scene in the context packet', () => {
@@ -95,6 +153,12 @@ describe('buildContextPacket', () => {
         activeRest: null,
         elapsed: [],
         counters: []
+      },
+      narrative: {
+        relationships: [],
+        consequences: [],
+        threads: [],
+        promotedContext: []
       },
       party: [],
       recap: '',

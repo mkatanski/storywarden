@@ -216,6 +216,195 @@ const recoveryApplicationResultSchema = z.object({
   effectChanges: z.array(removeEffectResultSchema)
 });
 
+const narrativeIdSchema = z.union([z.string().min(1), z.number().finite(), z.bigint()]);
+const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
+const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
+const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
+const narrativeScopeSchema = z.enum(['scene', 'session', 'campaign']);
+const narrativeStateTypeSchema = z.enum(['relationship', 'consequence', 'thread']);
+const narrativeThreadNextStatusSchema = z.enum(['open', 'advanced']);
+const narrativeTerminalStatusSchema = z.enum(['retired', 'superseded', 'resolved', 'closed']);
+const narrativeRefRowSchema = z
+  .object({
+    campaignId: z.string().min(1),
+    refKind: narrativeRegisterRefKindSchema,
+    refId: z.string().min(1),
+    displayName: z.string().min(1),
+    status: z.enum(['active', 'retired']),
+    metadataJson: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+  .strict();
+const relationshipStateRowSchema = z
+  .object({
+    id: z.string().min(1),
+    campaignId: z.string().min(1),
+    kind: z.string().min(1),
+    sourceRefKind: narrativeRefKindSchema,
+    sourceRefId: z.string().min(1),
+    targetRefKind: narrativeRefKindSchema,
+    targetRefId: z.string().min(1),
+    summary: z.string().min(1),
+    visibility: runtimeVisibilitySchema,
+    promotion: z.enum(['none', 'gm_context', 'mechanical_candidate']),
+    status: z.enum(['active', 'retired', 'superseded']),
+    strengthValue: z.number().finite().nullable(),
+    rankKey: z.string().min(1).nullable(),
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+  .strict();
+const narrativeConsequenceRowSchema = z
+  .object({
+    id: z.string().min(1),
+    campaignId: z.string().min(1),
+    kind: z.string().min(1),
+    subjectRefKind: narrativeRefKindSchema.nullable(),
+    subjectRefId: z.string().min(1).nullable(),
+    targetRefKind: narrativeRefKindSchema.nullable(),
+    targetRefId: z.string().min(1).nullable(),
+    scope: narrativeScopeSchema,
+    summary: z.string().min(1),
+    detailJson: z.string(),
+    visibility: runtimeVisibilitySchema,
+    promotion: z.enum(['none', 'gm_context', 'mechanical_candidate']),
+    status: z.enum(['active', 'resolved', 'superseded', 'retired']),
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+  .strict();
+const narrativeThreadRowSchema = z
+  .object({
+    id: z.string().min(1),
+    campaignId: z.string().min(1),
+    kind: z.string().min(1),
+    title: z.string().min(1),
+    subjectRefKind: narrativeRefKindSchema.nullable(),
+    subjectRefId: z.string().min(1).nullable(),
+    targetRefKind: narrativeRefKindSchema.nullable(),
+    targetRefId: z.string().min(1).nullable(),
+    summary: z.string().min(1),
+    visibility: runtimeVisibilitySchema,
+    promotion: z.enum(['none', 'gm_context', 'mechanical_candidate']),
+    status: z.enum(['open', 'advanced', 'resolved', 'closed', 'superseded']),
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+  .strict();
+const narrativeStateRowSchema = z.union([
+  relationshipStateRowSchema,
+  narrativeConsequenceRowSchema,
+  narrativeThreadRowSchema
+]);
+const promoteNarrativeStateResultSchema = narrativeStateRowSchema;
+const resolveNarrativeStateResultSchema = z
+  .object({
+    stateType: narrativeStateTypeSchema,
+    stateId: z.string().min(1),
+    fromStatus: z.string().min(1),
+    toStatus: z.enum(['retired', 'superseded', 'resolved', 'closed']),
+    reasonCode: z.string().min(1),
+    row: narrativeStateRowSchema,
+    replacementStateId: z.string().min(1).optional()
+  })
+  .strict();
+const listNarrativeStateResultSchema = z
+  .object({
+    relationships: z.array(relationshipStateRowSchema),
+    consequences: z.array(narrativeConsequenceRowSchema),
+    threads: z.array(narrativeThreadRowSchema)
+  })
+  .strict();
+const narrativeInfluenceExplanationSchema = z
+  .object({
+    explanationRef: z.string().min(1),
+    eventId: z.number().int().nullable(),
+    turnId: z.string().min(1),
+    policyVersionId: z.number().int(),
+    stateIds: z.array(z.string().min(1)),
+    visibility: runtimeVisibilitySchema,
+    decisionKind: z.literal('narrative_influence'),
+    summary: z.string().min(1),
+    outcomeEventId: z.number().int().nullable(),
+    createdAt: z.string()
+  })
+  .strict();
+const narrativeRefInputSchema = z
+  .object({
+    kind: narrativeRefKindSchema,
+    id: narrativeIdSchema
+  })
+  .strict();
+const registerNarrativeRefInputSchema = z
+  .object({
+    refKind: narrativeRegisterRefKindSchema,
+    refId: narrativeIdSchema,
+    displayName: z.string().min(1),
+    metadata: z.record(z.string(), z.unknown()).optional()
+  })
+  .strict();
+const upsertRelationshipStateInputSchema = z
+  .object({
+    kind: z.string().min(1),
+    source: narrativeRefInputSchema,
+    target: narrativeRefInputSchema,
+    summary: z.string().min(1),
+    visibility: runtimeVisibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional(),
+    strengthValue: z.number().finite().optional(),
+    rankKey: z.string().min(1).optional()
+  })
+  .strict();
+const recordNarrativeConsequenceInputSchema = z
+  .object({
+    kind: z.string().min(1),
+    subject: narrativeRefInputSchema.optional(),
+    target: narrativeRefInputSchema.optional(),
+    scope: narrativeScopeSchema,
+    summary: z.string().min(1),
+    detail: z.record(z.string(), z.unknown()),
+    visibility: runtimeVisibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional()
+  })
+  .strict();
+const advanceNarrativeThreadInputSchema = z
+  .object({
+    threadId: narrativeIdSchema.optional(),
+    kind: z.string().min(1),
+    title: z.string().min(1),
+    subject: narrativeRefInputSchema.optional(),
+    target: narrativeRefInputSchema.optional(),
+    summary: z.string().min(1),
+    visibility: runtimeVisibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional(),
+    nextStatus: narrativeThreadNextStatusSchema.optional()
+  })
+  .strict();
+const promoteNarrativeStateInputSchema = z
+  .object({
+    stateType: narrativeStateTypeSchema,
+    stateId: narrativeIdSchema,
+    promotion: narrativePromotionSchema
+  })
+  .strict();
+const resolveNarrativeStateInputSchema = z
+  .object({
+    stateType: narrativeStateTypeSchema,
+    stateId: narrativeIdSchema,
+    terminalStatus: narrativeTerminalStatusSchema,
+    reasonCode: z.string().min(1),
+    replacementStateId: narrativeIdSchema.optional()
+  })
+  .strict();
+const listNarrativeStateInputSchema = z.object({}).strict();
+const recordNarrativeInfluenceInputSchema = z
+  .object({
+    stateIds: z.array(narrativeIdSchema).min(1),
+    outcomeEventId: z.number().int().optional(),
+    summary: z.string().min(1)
+  })
+  .strict();
 const cadenceSnapshotSchema = z.object({
   activeEncounter: z
     .object({
@@ -706,6 +895,128 @@ export async function startMcpServer(options: CliOptions) {
         })) as z.infer<typeof recoveryApplicationResultSchema>
       )
   );
+
+  server.registerTool(
+    'register_narrative_ref',
+    {
+      description: 'Register or refresh a narrative reference for the active campaign.',
+      inputSchema: registerNarrativeRefInputSchema,
+      outputSchema: narrativeRefRowSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('register_narrative_ref', input as Record<string, unknown>)) as z.infer<
+          typeof narrativeRefRowSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'upsert_relationship_state',
+    {
+      description: 'Create or update a narrative relationship state.',
+      inputSchema: upsertRelationshipStateInputSchema,
+      outputSchema: relationshipStateRowSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('upsert_relationship_state', input as Record<string, unknown>)) as z.infer<
+          typeof relationshipStateRowSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'record_narrative_consequence',
+    {
+      description: 'Record a narrative consequence tied to the current campaign.',
+      inputSchema: recordNarrativeConsequenceInputSchema,
+      outputSchema: narrativeConsequenceRowSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('record_narrative_consequence', input as Record<string, unknown>)) as z.infer<
+          typeof narrativeConsequenceRowSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'advance_narrative_thread',
+    {
+      description: 'Advance or create a narrative thread.',
+      inputSchema: advanceNarrativeThreadInputSchema,
+      outputSchema: narrativeThreadRowSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('advance_narrative_thread', input as Record<string, unknown>)) as z.infer<
+          typeof narrativeThreadRowSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'promote_narrative_state',
+    {
+      description: 'Promote a narrative state into a more prominent tier.',
+      inputSchema: promoteNarrativeStateInputSchema,
+      outputSchema: promoteNarrativeStateResultSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('promote_narrative_state', input as Record<string, unknown>)) as z.infer<
+          typeof promoteNarrativeStateResultSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'resolve_narrative_state',
+    {
+      description: 'Resolve a narrative state into a terminal status.',
+      inputSchema: resolveNarrativeStateInputSchema,
+      outputSchema: resolveNarrativeStateResultSchema
+    },
+    async (input) =>
+      buildReply(
+        (await registry.execute('resolve_narrative_state', input as Record<string, unknown>)) as z.infer<
+          typeof resolveNarrativeStateResultSchema
+        >
+      )
+  );
+
+  server.registerTool(
+    'list_narrative_state',
+    {
+      description: 'List the campaign narrative state snapshot.',
+      inputSchema: listNarrativeStateInputSchema,
+      outputSchema: listNarrativeStateResultSchema
+    },
+    async () =>
+      buildReply(
+        (await registry.execute('list_narrative_state', {})) as z.infer<
+          typeof listNarrativeStateResultSchema
+        >
+      )
+  );
+
+  if (options.turnContextFile) {
+    server.registerTool(
+      'record_narrative_influence',
+      {
+        description: 'Record a narrative influence explanation linked to the current turn.',
+        inputSchema: recordNarrativeInfluenceInputSchema,
+        outputSchema: narrativeInfluenceExplanationSchema
+      },
+      async (input) =>
+        buildReply(
+          (await registry.execute('record_narrative_influence', input as Record<string, unknown>)) as z.infer<
+            typeof narrativeInfluenceExplanationSchema
+          >
+        )
+    );
+  }
 
   server.registerTool(
     'get_cadence_state',

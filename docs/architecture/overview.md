@@ -49,6 +49,7 @@ Responsibilities:
 - `src/engine/persistent-tool-registry.ts`
 - `src/engine/checkpoints.ts`
 - `src/engine/dice.ts`
+- `src/narrative-state/`
 
 Responsibilities:
 
@@ -57,6 +58,7 @@ Responsibilities:
 - checkpoints
 - rules lookup
 - deterministic state mutation
+- bounded narrative context assembly
 
 ### Module System
 
@@ -93,6 +95,7 @@ Responsibilities:
 - SQLite schema and repositories
 - event log and context packet
 - owner-visible hidden mechanics
+- narrative ref catalog plus current-state tables
 
 ## Data Ownership
 

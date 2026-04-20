@@ -58,6 +58,7 @@ describe('collectOwnerAuditEntries', () => {
         eventId: 10,
         turnId: 'turn-1',
         policyVersionId: 1,
+        stateIds: ['state-1'],
         visibility: 'owner_audit',
         decisionKind: 'policy_change',
         summary: 'Activated policy v2 for the next turn.',
@@ -69,6 +70,7 @@ describe('collectOwnerAuditEntries', () => {
         eventId: 11,
         turnId: 'turn-2',
         policyVersionId: 2,
+        stateIds: ['state-2', 'state-3'],
         visibility: 'gm_hidden',
         decisionKind: 'hidden_dc',
         summary: 'Kept the DC hidden from the table.',
@@ -79,6 +81,37 @@ describe('collectOwnerAuditEntries', () => {
 
     expect(entries.map((entry) => entry.explanationRef)).toEqual(['exp-2', 'exp-1']);
     expect(serializeOwnerAudit(entries)).toBe(`Audit: ${JSON.stringify(entries, null, 2)}`);
+  });
+
+  it('breaks owner-audit timestamp ties by event id descending', () => {
+    const entries = collectOwnerAuditEntries([
+      {
+        explanationRef: 'exp-1',
+        eventId: 10,
+        turnId: 'turn-1',
+        policyVersionId: 1,
+        stateIds: ['state-1'],
+        visibility: 'owner_audit',
+        decisionKind: 'policy_change',
+        summary: 'Activated policy v2 for the next turn.',
+        outcomeEventId: null,
+        createdAt: '2026-04-19T10:00:00.000Z'
+      },
+      {
+        explanationRef: 'exp-2',
+        eventId: 11,
+        turnId: 'turn-2',
+        policyVersionId: 2,
+        stateIds: ['state-2'],
+        visibility: 'gm_hidden',
+        decisionKind: 'hidden_dc',
+        summary: 'Kept the DC hidden from the table.',
+        outcomeEventId: 12,
+        createdAt: '2026-04-19T10:00:00.000Z'
+      }
+    ]);
+
+    expect(entries.map((entry) => entry.explanationRef)).toEqual(['exp-2', 'exp-1']);
   });
 });
 
@@ -127,6 +160,7 @@ describe('createExplanationRepository', () => {
       eventId: hiddenEventId,
       turnId: turn.id,
       policyVersionId: 1,
+      stateIds: ['state-1'],
       visibility: 'owner_audit',
       decisionKind: 'hidden_dc',
       summary: 'Kept the DC hidden from the table.',
@@ -139,6 +173,7 @@ describe('createExplanationRepository', () => {
         eventId: hiddenEventId,
         turnId: turn.id,
         policyVersionId: 1,
+        stateIds: ['state-1'],
         visibility: 'owner_audit',
         decisionKind: 'hidden_dc',
         summary: 'Kept the DC hidden from the table.',
@@ -152,6 +187,7 @@ describe('createExplanationRepository', () => {
         eventId: hiddenEventId,
         turnId: turn.id,
         policyVersionId: 1,
+        stateIds: ['state-1'],
         visibility: 'owner_audit',
         decisionKind: 'hidden_dc',
         summary: 'Kept the DC hidden from the table.',
@@ -165,12 +201,73 @@ describe('createExplanationRepository', () => {
         eventId: hiddenEventId,
         turnId: turn.id,
         policyVersionId: 1,
+        stateIds: ['state-1'],
         visibility: 'owner_audit',
         decisionKind: 'hidden_dc',
         summary: 'Duplicate explanation should be rejected.',
         outcomeEventId
       })
     ).toThrow(/duplicate explanation/i);
+  });
+
+  it('fails closed on malformed explanation state id payloads', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const events = createEventLog(db);
+    const explanations = createExplanationRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const hiddenEventId = events.append(
+      sessionId,
+      'dc_assigned',
+      { dc: 15, label: 'Survival' },
+      'owner_audit',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    db.prepare(
+      `INSERT INTO turn_explanations (
+         explanation_ref,
+         event_log_id,
+         turn_id,
+         policy_version_id,
+         state_ids_json,
+         visibility,
+         decision_kind,
+         summary,
+         outcome_event_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      'exp-corrupt',
+      hiddenEventId,
+      turn.id,
+      1,
+      '{"not":"an array"}',
+      'owner_audit',
+      'hidden_dc',
+      'Kept the DC hidden from the table.',
+      null
+    );
+
+    expect(() => explanations.listByTurn(turn.id)).toThrow(
+      /Malformed turn_explanations\.state_ids_json: expected JSON array of strings/
+    );
   });
 });
 
@@ -184,7 +281,8 @@ describe('serializeOwnerAudit', () => {
           payload: { dc: 15, label: 'Survival' },
           visibility: 'owner_audit',
           turnId: 'turn-1',
-          policyVersionId: 3
+          policyVersionId: 3,
+          stateIds: ['state-1']
         }
       ])
     ).toBe(`Audit: ${JSON.stringify(

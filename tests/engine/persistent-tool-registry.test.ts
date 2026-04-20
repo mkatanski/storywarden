@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createEventLog } from '../../src/memory/event-log.js';
+import { createExplanationRepository } from '../../src/db/repositories/explanation-repository.js';
+import { createPolicyVersionRepository } from '../../src/db/repositories/policy-version-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
 import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
@@ -624,5 +627,146 @@ resources:
         sessionId: 'missing-session'
       })
     ).toThrow(/Missing session: missing-session/);
+  });
+
+  it('routes narrative tools through the persistent registry and records influence explanations', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+    const explanations = createExplanationRepository(db);
+    const eventLog = createEventLog(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const turnContextFile = path.join(dataDir, 'turn-context.json');
+    await fs.writeFile(
+      turnContextFile,
+      JSON.stringify({
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      }),
+      'utf8'
+    );
+
+    const registry = createPersistentToolRegistry({
+      campaignId,
+      dataFile,
+      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId,
+      turnContextFile
+    });
+
+    await registry.execute('register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'seer',
+      displayName: 'The Seer'
+    });
+    await registry.execute('register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'oracle',
+      displayName: 'The Oracle'
+    });
+
+    const relationship = (await registry.execute('upsert_relationship_state', {
+      kind: 'trust',
+      source: {
+        kind: 'npc',
+        id: 'seer'
+      },
+      target: {
+        kind: 'npc',
+        id: 'oracle'
+      },
+      summary: 'The seer trusts the oracle.'
+    })) as { id: string };
+
+    const outcomeEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      { text: 'The omen changes the party route.' },
+      'public',
+      {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      }
+    );
+
+    const influence = await registry.execute('record_narrative_influence', {
+      stateIds: [relationship.id],
+      outcomeEventId,
+      summary: 'The omen redirects the party toward the sanctum.'
+    });
+
+    expect(influence).toMatchObject({
+      decisionKind: 'narrative_influence',
+      outcomeEventId,
+      stateIds: [relationship.id]
+    });
+
+    expect(explanations.listByTurn(turn.id)).toEqual([
+      expect.objectContaining({
+        decisionKind: 'narrative_influence',
+        outcomeEventId,
+        stateIds: [relationship.id],
+        visibility: 'owner_audit'
+      })
+    ]);
+
+    expect(
+      db
+        .prepare(
+          `SELECT kind, visibility, payload_json AS payloadJson
+           FROM event_log
+           WHERE session_id = ?
+             AND kind IN ('narrative_ref_registered', 'relationship_state_changed', 'narrative_influence_recorded')
+           ORDER BY id ASC`
+        )
+        .all(sessionId)
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'narrative_ref_registered',
+        visibility: 'owner_audit'
+      }),
+      expect.objectContaining({
+        kind: 'narrative_ref_registered',
+        visibility: 'owner_audit'
+      }),
+      expect.objectContaining({
+        kind: 'relationship_state_changed',
+        visibility: 'public'
+      }),
+      expect.objectContaining({
+        kind: 'narrative_influence_recorded',
+        visibility: 'public'
+      })
+    ]);
   });
 });

@@ -23,6 +23,8 @@ resolution:
   profiles: resolution/profiles.yaml
 cadence:
   definitions: cadence/definitions.yaml
+narrative:
+  definitions: narrative/definitions.yaml
 rules:
   - rules/ability_checks.yaml
   - rules/initiative.yaml

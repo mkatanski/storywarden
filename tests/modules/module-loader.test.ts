@@ -27,6 +27,7 @@ function createModuleRoot(options: {
   extraCharacterLines?: string[];
   extraPromptsLines?: string[];
   extraExtensionsLines?: string[];
+  extraNarrativeLines?: string[];
   ruleFileLines?: string[];
   characterSchemaLines?: string[];
   characterCreationLines?: string[];
@@ -42,6 +43,7 @@ function createModuleRoot(options: {
   const creationDir = path.join(rootDir, 'creation');
   const rulesDir = path.join(rootDir, 'rules');
   const promptsDir = path.join(rootDir, 'prompts');
+  const narrativeDir = path.join(rootDir, 'narrative');
   const schemaFiles = [
     'character.yaml',
     'resources.yaml',
@@ -92,6 +94,14 @@ function createModuleRoot(options: {
 
   if (!options.omitPromptsRoot) {
     mkdirSync(promptsDir, { recursive: true });
+  }
+
+  if (options.extraNarrativeLines) {
+    mkdirSync(narrativeDir, { recursive: true });
+    writeFileSync(
+      path.join(narrativeDir, 'definitions.yaml'),
+      options.extraNarrativeLines.join('\n')
+    );
   }
 
   for (const fileName of schemaFiles) {
@@ -202,6 +212,12 @@ function createModuleRoot(options: {
     'prompts:',
     `  root: ${options.promptsRoot ?? 'prompts'}`,
     ...(options.extraPromptsLines ?? []),
+    ...(options.extraNarrativeLines
+      ? [
+          'narrative:',
+          '  definitions: narrative/definitions.yaml'
+        ]
+      : []),
     'extensions:',
     `  mode: ${options.extensionsMode ?? 'declarative'}`,
     ...(options.extraExtensionsLines ?? []),
@@ -343,6 +359,58 @@ describe('loadSystemModule', () => {
         ]
       }
     });
+  });
+
+  it('loads optional narrative kind definitions from the system module', () => {
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+
+    expect(system.narrative).toEqual({
+      definitionsPath: expect.stringContaining('narrative/definitions.yaml'),
+      definitions: expect.objectContaining({
+        relationshipKinds: [
+          expect.objectContaining({
+            id: 'trust'
+          })
+        ],
+        consequenceKinds: [
+          expect.objectContaining({
+            id: 'favor_owed'
+          })
+        ],
+        detailSchemas: {
+          favor_owed: expect.objectContaining({
+            type: 'object'
+          })
+        },
+        threadKinds: [
+          expect.objectContaining({
+            id: 'unresolved_debt'
+          })
+        ]
+      })
+    });
+  });
+
+  it('rejects invalid narrative definition documents before loading the module', () => {
+    const moduleRoot = createModuleRoot({
+      effectsDocumentLines: ['effects: []'],
+      extraNarrativeLines: [
+        'relationshipKinds:',
+        '  - id: broken',
+        '    sourceKinds: [character]',
+        '    targetKinds: [npc]',
+        '    directional: true',
+        '    defaultVisibility: public',
+        '    allowVisibilityOverride: true',
+        '    allowedVisibilityOverrides: [gm_hidden]'
+      ]
+    });
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Only one visibility override mechanism may be declared/
+    );
   });
 
   it('loads modules with empty runtime resource and effect definition collections', () => {

@@ -9,14 +9,21 @@ import { createCharacterRepository } from '../db/repositories/character-reposito
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
 import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
+import { createNarrativeConsequenceRepository } from '../db/repositories/narrative-consequence-repository.js';
+import { createNarrativeRefRepository } from '../db/repositories/narrative-ref-repository.js';
+import { createPendingNarrativeInfluenceRepository } from '../db/repositories/pending-narrative-influence-repository.js';
 import { createProgressionRepository } from '../db/repositories/progression-repository.js';
+import { createRelationshipStateRepository } from '../db/repositories/relationship-state-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
+import { createNarrativeThreadRepository } from '../db/repositories/narrative-thread-repository.js';
 import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
 import { createEffectStateService } from '../character-state/effect-state-service.js';
 import { createRecoveryService } from '../character-state/recovery-service.js';
 import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
 import { createCheckpointService } from './checkpoints.js';
+import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
 import { createToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
@@ -26,6 +33,8 @@ import { createResolutionService } from '../resolution/service.js';
 import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
+import { createNarrativeRefResolver } from '../narrative-state/ref-resolver.js';
+import { createNarrativeStateService } from '../narrative-state/service.js';
 import {
   buildCheckpointSnapshot,
   coerceSceneState,
@@ -118,6 +127,12 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const checkpointService = createCheckpointService(db);
   const eventLog = createEventLog(db);
   const rules = createRulesService(db);
+  const explanations = createExplanationRepository(db);
+  const narrativeRefs = createNarrativeRefRepository(db);
+  const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
+  const relationships = createRelationshipStateRepository(db);
+  const narrativeConsequences = createNarrativeConsequenceRepository(db);
+  const narrativeThreads = createNarrativeThreadRepository(db);
   const campaign = campaigns.get(options.campaignId);
 
   if (!campaign) {
@@ -195,6 +210,31 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     systemModuleVersion: options.systemVersion,
     characters,
     transaction
+  });
+  const narrativeRefResolver = createNarrativeRefResolver({
+    campaignId: options.campaignId,
+    campaigns,
+    characters,
+    narrativeRefs
+  });
+  const narrativeStateService = createNarrativeStateService({
+    campaignId: options.campaignId,
+    definitions: system.narrative?.definitions,
+    resolver: narrativeRefResolver,
+    refs: narrativeRefs,
+    relationships,
+    consequences: narrativeConsequences,
+    threads: narrativeThreads
+  });
+  const narrativeToolAdapter = createNarrativeToolAdapter({
+    campaignId: options.campaignId,
+    eventLog,
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    sessionId: options.sessionId,
+    transaction,
+    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile)
   });
   const isScopedCharacter = (
     character: ReturnType<typeof characters.get>
@@ -388,6 +428,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     getCadenceState: async () => cadenceService.getCadenceState(),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
+    ...narrativeToolAdapter.handlers,
     resolveCheck: async (input) => {
       const result = resolutionService.resolveCheck(input);
       eventLog.append(

@@ -8,6 +8,7 @@ import { loadSystemModule } from '../../src/modules/module-loader.js';
 import {
   checkInstalledModules,
   checkSystemModuleRoot,
+  formatModuleCheckRun,
   parseModuleTarget
 } from '../../src/modules/checker.js';
 import { main as runModuleCheckCli } from '../../src/module-check-cli.js';
@@ -419,6 +420,16 @@ describe('module diagnostics', () => {
       id: 'reference-adventure',
       version: '0.1.0'
     });
+    expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');
+  });
+
+  it('formats the installed module check output with both bundled modules', () => {
+    const result = checkInstalledModules({
+      systemsRoot: new URL('../../systems/', import.meta.url)
+    });
+
+    expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');
+    expect(formatModuleCheckRun(result)).toContain('example-fantasy@0.2.0');
   });
 
   it('returns diagnostics instead of throwing for malformed example documents', () => {

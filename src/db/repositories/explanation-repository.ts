@@ -67,11 +67,40 @@ function validateEventLink(
   }
 }
 
+function parseStateIdsJson(stateIdsJson: string | null): string[] {
+  if (stateIdsJson === null) {
+    throw new Error('Malformed turn_explanations.state_ids_json: expected JSON array of strings');
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(stateIdsJson) as unknown;
+  } catch {
+    throw new Error(`Malformed turn_explanations.state_ids_json: expected JSON array of strings`);
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Malformed turn_explanations.state_ids_json: expected JSON array of strings`);
+  }
+
+  return parsed.map((stateId, index) => {
+    if (typeof stateId !== 'string' || stateId.trim().length === 0) {
+      throw new Error(
+        `Malformed turn_explanations.state_ids_json: stateIds[${index}] must be a non-empty string`
+      );
+    }
+
+    return stateId;
+  });
+}
+
 const EXPLANATION_COLUMNS = `
   explanation_ref AS explanationRef,
   event_log_id AS eventId,
   turn_explanations.turn_id AS turnId,
   turn_explanations.policy_version_id AS policyVersionId,
+  turn_explanations.state_ids_json AS stateIdsJson,
   turn_explanations.visibility AS visibility,
   turn_explanations.decision_kind AS decisionKind,
   turn_explanations.summary AS summary,
@@ -79,12 +108,39 @@ const EXPLANATION_COLUMNS = `
   turn_explanations.created_at AS createdAt
 `;
 
+function hydrateOwnerAuditEntry(row: {
+  explanationRef: string;
+  eventId: number;
+  turnId: string;
+  policyVersionId: number;
+  stateIdsJson: string | null;
+  visibility: Visibility;
+  decisionKind: string;
+  summary: string;
+  outcomeEventId: number | null;
+  createdAt: string;
+}): OwnerAuditEntry {
+  return {
+    explanationRef: row.explanationRef,
+    eventId: row.eventId,
+    turnId: row.turnId,
+    policyVersionId: row.policyVersionId,
+    stateIds: parseStateIdsJson(row.stateIdsJson),
+    visibility: row.visibility,
+    decisionKind: row.decisionKind,
+    summary: row.summary,
+    outcomeEventId: row.outcomeEventId,
+    createdAt: row.createdAt
+  };
+}
+
 export function createExplanationRepository(db: GameDb) {
   const create = db.transaction((input: {
     explanationRef: string;
     eventId: number;
     turnId: string;
     policyVersionId: number;
+    stateIds: string[];
     visibility: Visibility;
     decisionKind: string;
     summary: string;
@@ -140,21 +196,51 @@ export function createExplanationRepository(db: GameDb) {
          event_log_id,
          turn_id,
          policy_version_id,
+         state_ids_json,
          visibility,
          decision_kind,
          summary,
          outcome_event_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       input.explanationRef,
       input.eventId,
       input.turnId,
       input.policyVersionId,
+      JSON.stringify(input.stateIds),
       input.visibility,
       input.decisionKind,
       input.summary,
       input.outcomeEventId ?? null
     );
+
+    const row = db
+      .prepare(
+        `SELECT
+           ${EXPLANATION_COLUMNS}
+         FROM turn_explanations
+         WHERE event_log_id = ?`
+      )
+      .get(input.eventId) as
+      | {
+          explanationRef: string;
+          eventId: number;
+          turnId: string;
+          policyVersionId: number;
+          stateIdsJson: string | null;
+          visibility: Visibility;
+          decisionKind: string;
+          summary: string;
+          outcomeEventId: number | null;
+          createdAt: string;
+        }
+      | undefined;
+
+    if (!row) {
+      throw new Error(`Failed to load explanation for event ${input.eventId}`);
+    }
+
+    return hydrateOwnerAuditEntry(row);
   });
 
   return {
@@ -163,15 +249,16 @@ export function createExplanationRepository(db: GameDb) {
       eventId: number;
       turnId: string;
       policyVersionId: number;
+      stateIds: string[];
       visibility: Visibility;
       decisionKind: string;
       summary: string;
       outcomeEventId?: number | null;
-    }) {
-      create(input);
+    }): OwnerAuditEntry {
+      return create(input);
     },
     listBySession(sessionId: string): OwnerAuditEntry[] {
-      return db
+      const rows = db
         .prepare(
           `SELECT
              ${EXPLANATION_COLUMNS}
@@ -181,10 +268,23 @@ export function createExplanationRepository(db: GameDb) {
            ORDER BY turn_explanations.created_at DESC,
              turn_explanations.event_log_id DESC`
         )
-        .all(sessionId) as OwnerAuditEntry[];
+        .all(sessionId) as Array<{
+        explanationRef: string;
+        eventId: number;
+        turnId: string;
+        policyVersionId: number;
+        stateIdsJson: string | null;
+        visibility: Visibility;
+        decisionKind: string;
+        summary: string;
+        outcomeEventId: number | null;
+        createdAt: string;
+      }>;
+
+      return rows.map(hydrateOwnerAuditEntry);
     },
     listByTurn(turnId: string): OwnerAuditEntry[] {
-      return db
+      const rows = db
         .prepare(
           `SELECT
              ${EXPLANATION_COLUMNS}
@@ -193,7 +293,20 @@ export function createExplanationRepository(db: GameDb) {
            ORDER BY created_at ASC,
              event_log_id ASC`
         )
-        .all(turnId) as OwnerAuditEntry[];
+        .all(turnId) as Array<{
+        explanationRef: string;
+        eventId: number;
+        turnId: string;
+        policyVersionId: number;
+        stateIdsJson: string | null;
+        visibility: Visibility;
+        decisionKind: string;
+        summary: string;
+        outcomeEventId: number | null;
+        createdAt: string;
+      }>;
+
+      return rows.map(hydrateOwnerAuditEntry);
     }
   };
 }

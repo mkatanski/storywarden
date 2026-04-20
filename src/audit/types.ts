@@ -24,6 +24,7 @@ export type OwnerAuditEntry = {
   eventId: number;
   turnId: string;
   policyVersionId: number;
+  stateIds: string[];
   visibility: Visibility;
   decisionKind: string;
   summary: string;

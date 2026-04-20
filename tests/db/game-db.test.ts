@@ -4,6 +4,7 @@ import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createPolicyVersionRepository } from '../../src/db/repositories/policy-version-repository.js';
+import { createPendingNarrativeInfluenceRepository } from '../../src/db/repositories/pending-narrative-influence-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
 import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
@@ -162,6 +163,95 @@ describe('game repositories', () => {
         locale: 'pl'
       })
     );
+  });
+
+  it('persists pending narrative influences durably until finalization', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const events = createEventLog(db);
+    const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const playerInputEventId = events.append(
+      sessionId,
+      'player_input',
+      { text: 'I ask about the omen.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+    const outcomeEventId = events.append(
+      sessionId,
+      'gm_response',
+      { text: 'The omen redirects the party.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId: outcomeEventId
+    });
+
+    pendingNarrativeInfluences.enqueue({
+      explanationRef: 'exp-1',
+      turnId: turn.id,
+      policyVersionId: 1,
+      stateIds: ['state-1'],
+      visibility: 'public',
+      summary: 'The omen redirects the party.'
+    });
+
+    expect(
+      createPendingNarrativeInfluenceRepository(db).listByTurn(turn.id)
+    ).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-1',
+        turnId: turn.id,
+        policyVersionId: 1,
+        stateIds: ['state-1'],
+        visibility: 'public',
+        decisionKind: 'narrative_influence',
+        summary: 'The omen redirects the party.'
+      })
+    ]);
+
+    expect(createPendingNarrativeInfluenceRepository(db).listFinalizableBySession(sessionId)).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-1',
+        turnId: turn.id,
+        policyVersionId: 1,
+        stateIds: ['state-1'],
+        visibility: 'public',
+        decisionKind: 'narrative_influence',
+        summary: 'The omen redirects the party.',
+        outcomeEventId
+      })
+    ]);
+
+    expect(createPendingNarrativeInfluenceRepository(db).deleteByTurn(turn.id)).toEqual(
+      expect.objectContaining({
+        changes: 1
+      })
+    );
+    expect(createPendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([]);
   });
 
   it('rejects starting turns on draft or superseded policy versions', () => {
@@ -463,8 +553,168 @@ describe('game repositories', () => {
       '0007_turn_explanations.sql',
       '0008_resource_effect_runtime.sql',
       '0009_progression_and_cadence.sql',
-      '0010_cadence_integrity_guards.sql'
+      '0010_cadence_integrity_guards.sql',
+      '0011_narrative_state.sql',
+      '0012_turn_explanation_state_ids.sql',
+      '0013_pending_narrative_influences.sql'
     ]);
+  });
+
+  it('creates narrative-state tables with the approved enum constraints', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const tables = db
+      .prepare(
+        `SELECT name
+         FROM sqlite_master
+         WHERE type = 'table'
+           AND name IN (
+             'campaign_narrative_refs',
+             'relationship_states',
+             'narrative_consequences',
+             'narrative_threads'
+           )
+         ORDER BY name`
+      )
+      .all() as Array<{ name: string }>;
+
+    const relationshipSchema = db
+      .prepare(
+        `SELECT sql
+         FROM sqlite_master
+         WHERE type = 'table' AND name = 'relationship_states'`
+      )
+      .get() as { sql: string };
+    const consequenceSchema = db
+      .prepare(
+        `SELECT sql
+         FROM sqlite_master
+         WHERE type = 'table' AND name = 'narrative_consequences'`
+      )
+      .get() as { sql: string };
+    const threadSchema = db
+      .prepare(
+        `SELECT sql
+         FROM sqlite_master
+         WHERE type = 'table' AND name = 'narrative_threads'`
+      )
+      .get() as { sql: string };
+    const explanationColumns = db
+      .prepare(
+        `PRAGMA table_info(turn_explanations)`
+      )
+      .all() as Array<{
+      name: string;
+      notnull: number;
+      dflt_value: string | null;
+    }>;
+
+    expect(tables.map((row) => row.name)).toEqual([
+      'campaign_narrative_refs',
+      'narrative_consequences',
+      'narrative_threads',
+      'relationship_states'
+    ]);
+
+    expect(relationshipSchema.sql).toContain(
+      "CHECK (promotion IN ('none', 'gm_context', 'mechanical_candidate'))"
+    );
+    expect(relationshipSchema.sql).toContain(
+      "CHECK (status IN ('active', 'retired', 'superseded'))"
+    );
+    expect(relationshipSchema.sql).not.toContain('source_ref_kind IN');
+    expect(relationshipSchema.sql).not.toContain('target_ref_kind IN');
+    expect(consequenceSchema.sql).toContain(
+      "CHECK (scope IN ('scene', 'session', 'campaign'))"
+    );
+    expect(consequenceSchema.sql).toContain(
+      "CHECK (status IN ('active', 'resolved', 'superseded', 'retired'))"
+    );
+    expect(consequenceSchema.sql).not.toContain('subject_ref_kind IN');
+    expect(consequenceSchema.sql).not.toContain('target_ref_kind IN');
+    expect(threadSchema.sql).toContain(
+      "CHECK (status IN ('open', 'advanced', 'resolved', 'closed', 'superseded'))"
+    );
+    expect(threadSchema.sql).not.toContain('subject_ref_kind IN');
+    expect(threadSchema.sql).not.toContain('target_ref_kind IN');
+    expect(explanationColumns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'state_ids_json',
+          notnull: 1
+        })
+      ])
+    );
+  });
+
+  it('rejects unpaired nullable narrative refs on consequences and threads', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+
+    expect(() =>
+      db.prepare(
+        `INSERT INTO narrative_consequences (
+           id,
+           campaign_id,
+           kind,
+           subject_ref_kind,
+           subject_ref_id,
+           scope,
+           summary,
+           detail_json,
+           visibility,
+           promotion,
+           status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        'con_invalid',
+        campaignId,
+        'favor_owed',
+        'organization',
+        null,
+        'campaign',
+        'Invalid subject pairing',
+        '{}',
+        'public',
+        'none',
+        'active'
+      )
+    ).toThrow();
+
+    expect(() =>
+      db.prepare(
+        `INSERT INTO narrative_threads (
+           id,
+           campaign_id,
+           kind,
+           title,
+           target_ref_kind,
+           target_ref_id,
+           summary,
+           visibility,
+           promotion,
+           status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        'thr_invalid',
+        campaignId,
+        'unresolved_debt',
+        'Invalid target pairing',
+        'faction',
+        null,
+        'Invalid target pairing',
+        'public',
+        'none',
+        'open'
+      )
+    ).toThrow();
   });
 
   it('validates turn and event linkage before persisting', () => {

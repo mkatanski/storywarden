@@ -18,6 +18,10 @@ The platform can:
 - validate and apply module-defined recoveries
 - drive combat and cadence through a dedicated progression ledger plus projected cadence state
 - expose cadence state separately from scene framing in the GM runtime
+- persist typed narrative relationship, consequence, and thread state
+- register campaign-valid NPC and location narrative refs
+- promote bounded narrative state into the GM context packet
+- link narrative influence to owner-facing turn explanations
 
 The platform cannot yet:
 
@@ -37,6 +41,7 @@ The platform cannot yet:
 - SQLite migrations under `src/db/migrations/`
 - repositories under `src/db/repositories/`
 - event log, recap, checkpoint, and scene recovery
+- narrative ref catalog plus current-state tables
 
 ### System Module Support
 

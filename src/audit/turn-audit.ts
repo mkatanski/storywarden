@@ -5,8 +5,8 @@ function getCreatedAt(entry: { createdAt?: string | null }) {
 }
 
 function compareOwnerAuditEntries(
-  left: { createdAt?: string | null },
-  right: { createdAt?: string | null }
+  left: { createdAt?: string | null; eventId?: number },
+  right: { createdAt?: string | null; eventId?: number }
 ) {
   const leftCreatedAt = getCreatedAt(left);
   const rightCreatedAt = getCreatedAt(right);
@@ -23,10 +23,31 @@ function compareOwnerAuditEntries(
     return -1;
   }
 
-  return rightCreatedAt.localeCompare(leftCreatedAt);
+  const createdAtComparison = rightCreatedAt.localeCompare(leftCreatedAt);
+
+  if (createdAtComparison !== 0) {
+    return createdAtComparison;
+  }
+
+  const leftEventId = typeof left.eventId === 'number' ? left.eventId : null;
+  const rightEventId = typeof right.eventId === 'number' ? right.eventId : null;
+
+  if (leftEventId === null && rightEventId === null) {
+    return 0;
+  }
+
+  if (leftEventId === null) {
+    return 1;
+  }
+
+  if (rightEventId === null) {
+    return -1;
+  }
+
+  return rightEventId - leftEventId;
 }
 
-export function collectOwnerAuditEntries<T extends { visibility: Visibility; createdAt?: string | null }>(
+export function collectOwnerAuditEntries<T extends { visibility: Visibility; createdAt?: string | null; eventId?: number }>(
   entries: T[]
 ) {
   return entries.filter((entry) => entry.visibility !== 'public').sort(compareOwnerAuditEntries);

@@ -4,12 +4,20 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
 import { createCanonRepository } from '../../src/db/repositories/canon-repository.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createExplanationRepository } from '../../src/db/repositories/explanation-repository.js';
+import { createNarrativeConsequenceRepository } from '../../src/db/repositories/narrative-consequence-repository.js';
+import { createPendingNarrativeInfluenceRepository } from '../../src/db/repositories/pending-narrative-influence-repository.js';
+import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
+import { createRelationshipStateRepository } from '../../src/db/repositories/relationship-state-repository.js';
+import { createNarrativeThreadRepository } from '../../src/db/repositories/narrative-thread-repository.js';
 import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 import type { GmRunContext } from '../../src/gm/types.js';
+import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
 
 const tempDirs: string[] = [];
 
@@ -956,6 +964,7 @@ tone:
 
   it('restores persisted scene state into the next GM context packet', async () => {
     const dataDir = await createTempDir();
+    const campaignId = 'default-campaign';
     const firstSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -978,6 +987,74 @@ tone:
 
     await firstSession.handleInput('Set the opening scene.');
 
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const characters = createCharacterRepository(db);
+    const relationships = createRelationshipStateRepository(db);
+    const consequences = createNarrativeConsequenceRepository(db);
+    const threads = createNarrativeThreadRepository(db);
+
+    characters.upsert({
+      id: 'pc_1',
+      campaignId,
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {},
+      derivedCache: {
+        displayName: 'Nim',
+        summary: ['Scout']
+      }
+    });
+
+    relationships.upsert({
+      id: 'rel-1',
+      campaignId,
+      kind: 'trust',
+      sourceRefKind: 'character',
+      sourceRefId: 'pc_1',
+      targetRefKind: 'npc',
+      targetRefId: 'keeper',
+      summary: 'The keeper trusts Nim.',
+      visibility: 'public',
+      promotion: 'gm_context',
+      status: 'active',
+      strengthValue: 2,
+      rankKey: null
+    });
+
+    consequences.create({
+      id: 'con-1',
+      campaignId,
+      kind: 'campaign_clock',
+      subjectRefKind: 'campaign',
+      subjectRefId: campaignId,
+      targetRefKind: 'campaign',
+      targetRefId: campaignId,
+      scope: 'campaign',
+      summary: 'The floodwaters keep rising.',
+      detailJson: JSON.stringify({ clock: 2 }),
+      visibility: 'owner_audit',
+      promotion: 'mechanical_candidate',
+      status: 'active'
+    });
+
+    threads.create({
+      id: 'thread-1',
+      campaignId,
+      kind: 'mystery',
+      title: 'Who sealed the door?',
+      subjectRefKind: 'location',
+      subjectRefId: 'flooded-ruins',
+      targetRefKind: 'npc',
+      targetRefId: 'keeper',
+      summary: 'The sealed door matters to the keeper.',
+      visibility: 'public',
+      promotion: 'none',
+      status: 'open'
+    });
+
     const restartedSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -993,6 +1070,37 @@ tone:
             openThreads: ['open the sealed door'],
             round: 1
           });
+          expect(context.contextPacket.narrative.relationships).toEqual([
+            expect.objectContaining({
+              id: 'rel-1',
+              sourceRefId: 'pc_1',
+              targetRefId: 'keeper'
+            })
+          ]);
+          expect(context.contextPacket.narrative.consequences).toEqual([
+            expect.objectContaining({
+              id: 'con-1',
+              promotion: 'mechanical_candidate'
+            })
+          ]);
+          expect(context.contextPacket.narrative.threads).toEqual([
+            expect.objectContaining({
+              id: 'thread-1',
+              title: 'Who sealed the door?'
+            })
+          ]);
+          expect(context.contextPacket.narrative.promotedContext).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                stateId: 'rel-1',
+                promotion: 'gm_context'
+              }),
+              expect.objectContaining({
+                stateId: 'con-1',
+                promotion: 'mechanical_candidate'
+              })
+            ])
+          );
           return 'Loaded persisted scene';
         }
       }
@@ -1137,6 +1245,7 @@ tone:
       eventId: latestTurn.playerInputEventId ?? 1,
       turnId: latestTurn.id,
       policyVersionId: latestTurn.policyVersionId,
+      stateIds: ['state-hidden-door'],
       visibility: 'owner_audit',
       decisionKind: 'hidden_dc',
       summary: 'Kept the DC hidden from the table.',
@@ -1146,6 +1255,7 @@ tone:
     const result = await session.handleInput('/audit');
 
     expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain('"stateIds": [');
     expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
   });
 
@@ -1179,6 +1289,7 @@ tone:
       eventId: latestTurn.playerInputEventId ?? 1,
       turnId: latestTurn.id,
       policyVersionId: latestTurn.policyVersionId,
+      stateIds: ['state-hidden-door'],
       visibility: 'owner_audit',
       decisionKind: 'hidden_dc',
       summary: 'Kept the DC hidden from the table.',
@@ -1188,6 +1299,7 @@ tone:
     const result = await session.handleInput('/audit');
 
     expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain('"stateIds": [');
     expect(result.output).toContain('"kind": "policy_change"');
     expect(result.output).toContain('"changeKind": "version_created"');
   });
@@ -1221,6 +1333,7 @@ tone:
       eventId: latestTurn.playerInputEventId ?? 1,
       turnId: latestTurn.id,
       policyVersionId: latestTurn.policyVersionId,
+      stateIds: ['state-hidden-door'],
       visibility: 'owner_audit',
       decisionKind: 'hidden_dc',
       summary: 'Kept the DC hidden from the table.',
@@ -1234,6 +1347,7 @@ tone:
     const result = await session.handleInput('/audit');
 
     expect(result.output).toContain('"decisionKind": "hidden_dc"');
+    expect(result.output).toContain('"stateIds": [');
     expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
   });
 
@@ -1268,6 +1382,7 @@ tone:
       eventId: latestTurn.playerInputEventId ?? 1,
       turnId: latestTurn.id,
       policyVersionId: latestTurn.policyVersionId,
+      stateIds: ['state-passive-search'],
       visibility: 'owner_audit',
       decisionKind: 'passive_notice',
       summary: 'Used a passive threshold instead of asking for a roll.',
@@ -1279,6 +1394,220 @@ tone:
     expect(result.output).toContain(`"policyVersionId": ${latestTurn.policyVersionId}`);
     expect(result.output).toContain('"currentActivePolicyVersion": 2');
     expect(result.output).toContain('"decisionKind": "passive_notice"');
+    expect(result.output).toContain('"stateIds": [');
+  });
+
+  it('keeps public narrative influence explanations visible in /audit and /explain-turn', async () => {
+    const dataDir = await createTempDir();
+    const turnContextFile = path.join(dataDir, 'turn-context.json');
+    let sessionId = '';
+    let relationshipStateId = '';
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async (_input, context) => {
+          await fs.writeFile(
+            turnContextFile,
+            JSON.stringify({
+              turnId: context.turnId,
+              policyVersionId: context.policyVersionId
+            }),
+            'utf8'
+          );
+
+          const registry = createPersistentToolRegistry({
+            campaignId: 'default-campaign',
+            dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+            systemsRoot: path.join(process.cwd(), 'systems'),
+            systemId: 'example-fantasy',
+            systemVersion: '0.2.0',
+            sessionId,
+            turnContextFile
+          });
+
+          await registry.execute('register_narrative_ref', {
+            refKind: 'npc',
+            refId: 'seer',
+            displayName: 'The Seer'
+          });
+          await registry.execute('register_narrative_ref', {
+            refKind: 'npc',
+            refId: 'oracle',
+            displayName: 'The Oracle'
+          });
+
+          const relationship = (await registry.execute('upsert_relationship_state', {
+            kind: 'trust',
+            source: {
+              kind: 'npc',
+              id: 'seer'
+            },
+            target: {
+              kind: 'npc',
+              id: 'oracle'
+            },
+            summary: 'The seer trusts the oracle.'
+          })) as {
+            id: string;
+          };
+          relationshipStateId = relationship.id;
+
+          await registry.execute('record_narrative_influence', {
+            stateIds: [relationship.id],
+            summary: 'The omen redirects the party toward the sanctum.'
+          });
+
+          return 'Narrative influence recorded';
+        }
+      }
+    );
+    sessionId = session.sessionId;
+
+    await expect(session.handleInput('Follow the omen.')).resolves.toEqual({
+      output: 'Narrative influence recorded'
+    });
+
+    const auditResult = await session.handleInput('/audit');
+    expect(auditResult.output).toContain('"decisionKind": "narrative_influence"');
+    expect(auditResult.output).toContain('"stateIds": [');
+    expect(auditResult.output).toContain('"visibility": "owner_audit"');
+
+    const explainResult = await session.handleInput('/explain-turn latest');
+    expect(explainResult.output).toContain('"decisionKind": "narrative_influence"');
+    expect(explainResult.output).toContain('"stateIds": [');
+    expect(explainResult.output).toContain('"visibility": "owner_audit"');
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const turns = createTurnRepository(db);
+    const explanations = createExplanationRepository(db);
+    const latestTurn = turns.getLatestForSession(session.sessionId);
+
+    if (!latestTurn) {
+      throw new Error('Expected a recorded turn');
+    }
+
+    expect(explanations.listByTurn(latestTurn.id)).toEqual([
+      expect.objectContaining({
+        decisionKind: 'narrative_influence',
+        stateIds: [relationshipStateId],
+        visibility: 'owner_audit',
+        outcomeEventId: latestTurn.gmResponseEventId
+      })
+    ]);
+  });
+
+  it('recovers pending narrative influence explanations after a restart when the turn already has a gm response event', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const eventLog = createEventLog(db);
+    const explanations = createExplanationRepository(db);
+    const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
+
+    campaigns.ensure({
+      id: 'default-campaign',
+      name: 'Local Campaign',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', 'default-campaign', 'policy'), {
+      recursive: true
+    });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', 'default-campaign', 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+    sessions.ensure({
+      id: 'default-campaign-session',
+      campaignId: 'default-campaign',
+      title: 'Current Session'
+    });
+
+    const turn = turns.start({
+      sessionId: 'default-campaign-session',
+      policyVersionId: 1
+    });
+
+    const playerInputEventId = eventLog.append(
+      'default-campaign-session',
+      'player_input',
+      { text: 'Follow the omen.' },
+      'public',
+      {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      }
+    );
+    const gmResponseEventId = eventLog.append(
+      'default-campaign-session',
+      'gm_response',
+      { text: 'The omen points onward.' },
+      'public',
+      {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId
+    });
+
+    pendingNarrativeInfluences.enqueue({
+      explanationRef: 'exp-recovered',
+      turnId: turn.id,
+      policyVersionId: turn.policyVersionId,
+      stateIds: ['state-1'],
+      visibility: 'public',
+      summary: 'The omen redirects the party.'
+    });
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const auditResult = await session.handleInput('/audit');
+    expect(auditResult.output).toContain('"decisionKind": "narrative_influence"');
+    expect(auditResult.output).toContain('"stateIds": [');
+    expect(auditResult.output).toContain('"visibility": "owner_audit"');
+
+    const explainResult = await session.handleInput('/explain-turn latest');
+    expect(explainResult.output).toContain('"decisionKind": "narrative_influence"');
+    expect(explainResult.output).toContain('"stateIds": [');
+    expect(explainResult.output).toContain('"visibility": "owner_audit"');
+
+    expect(explanations.listByTurn(turn.id)).toEqual([
+      expect.objectContaining({
+        decisionKind: 'narrative_influence',
+        stateIds: ['state-1'],
+        visibility: 'owner_audit',
+        outcomeEventId: gmResponseEventId
+      })
+    ]);
   });
 
   it('returns the explicit empty explanation message when a turn has no explanations', async () => {

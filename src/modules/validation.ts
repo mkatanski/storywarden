@@ -9,6 +9,8 @@ import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import { loadCadenceDefinitions } from '../cadence/definition-loader.js';
 import { loadCharacterStateDefinitions } from '../character-state/definition-loader.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
+import { loadNarrativeDefinitions } from '../narrative-state/definition-loader.js';
+import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import { loadResolutionProfiles } from '../resolution/profile-loader.js';
 import type { ResolutionProfile } from '../resolution/types.js';
 import { validateModuleExamples } from './examples.js';
@@ -364,6 +366,10 @@ function validateLoadedModuleIntegrity(input: {
     definitions: CadenceDefinitionsDocument;
     definitionsFile: string;
   } | null;
+  narrative?: {
+    definitions: NarrativeDefinitionsDocument;
+    definitionsFile: string;
+  } | null;
   rules: LoadedRuleDocument[];
   diagnostics: ModuleDiagnostic[];
 }) {
@@ -373,6 +379,7 @@ function validateLoadedModuleIntegrity(input: {
     effects,
     resolution,
     cadence,
+    narrative,
     rules,
     diagnostics
   } = input;
@@ -634,6 +641,16 @@ export function inspectSystemModule(
       )
     : null;
 
+  const narrativeDefinitions = manifest.narrative
+    ? resolveReadableModulePath(
+        identity,
+        manifest.narrative.definitions,
+        'file',
+        'narrative.definitions',
+        diagnostics
+      )
+    : null;
+
   const cadence =
     cadenceDefinitions && manifest.cadence
       ? (() => {
@@ -650,6 +667,28 @@ export function inspectSystemModule(
               moduleId: manifest.id,
               moduleVersion: manifest.version,
               file: manifest.cadence.definitions
+            });
+            return null;
+          }
+        })()
+      : undefined;
+
+  const narrative =
+    narrativeDefinitions && manifest.narrative
+      ? (() => {
+          try {
+            return {
+              definitionsPath: narrativeDefinitions,
+              definitions: loadNarrativeDefinitions(narrativeDefinitions)
+            };
+          } catch (error) {
+            addDiagnostic(diagnostics, {
+              code: 'module_narrative_invalid',
+              message: `Invalid narrative definitions at ${narrativeDefinitions}: ${toMessage(error)}`,
+              rootDir,
+              moduleId: manifest.id,
+              moduleVersion: manifest.version,
+              file: manifest.narrative.definitions
             });
             return null;
           }
@@ -674,6 +713,12 @@ export function inspectSystemModule(
       ? {
           definitions: cadence.definitions,
           definitionsFile: manifest.cadence?.definitions ?? 'cadence/definitions.yaml'
+        }
+      : undefined,
+    narrative: narrative
+      ? {
+          definitions: narrative.definitions,
+          definitionsFile: manifest.narrative?.definitions ?? 'narrative/definitions.yaml'
         }
       : undefined,
     rules,
@@ -790,6 +835,7 @@ export function inspectSystemModule(
       effects: stateDefinitions.effects,
       resolution: resolution ?? undefined,
       cadence: cadence ?? undefined,
+      narrative: narrative ?? undefined,
       rules: rules.map((entry) => entry.rule)
     }
   };

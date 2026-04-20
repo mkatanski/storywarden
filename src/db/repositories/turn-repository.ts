@@ -18,6 +18,7 @@ type TurnStateRecord = {
   sessionId: string;
   policyVersionId: number;
   status: 'in_progress' | 'completed' | 'failed';
+  gmResponseEventId: number | null;
 };
 
 type TurnEventRecord = {
@@ -122,6 +123,41 @@ export function createTurnRepository(db: GameDb) {
     ).run(input.playerInputEventId, input.gmResponseEventId, input.id);
   });
 
+  const recordGmResponseEventId = db.transaction((input: {
+    id: string;
+    gmResponseEventId: number;
+  }) => {
+    const turn = getTurnState(input.id);
+
+    if (!turn) {
+      throw new Error(`Cannot update missing turn ${input.id}`);
+    }
+
+    if (turn.status !== 'in_progress') {
+      throw new Error(`Cannot update turn ${input.id} because it is not in_progress`);
+    }
+
+    const event = getTurnEvent(input.gmResponseEventId);
+
+    if (!event) {
+      throw new Error(`Cannot update turn ${input.id} with missing event ${input.gmResponseEventId}`);
+    }
+
+    assertEventLinkedToTurn(turn, event, input.id);
+
+    if (turn.gmResponseEventId !== null && turn.gmResponseEventId !== input.gmResponseEventId) {
+      throw new Error(
+        `Cannot update turn ${input.id} with conflicting gm_response_event_id ${input.gmResponseEventId}`
+      );
+    }
+
+    db.prepare(
+      `UPDATE turns
+       SET gm_response_event_id = COALESCE(gm_response_event_id, ?)
+       WHERE id = ?`
+    ).run(input.gmResponseEventId, input.id);
+  });
+
   function getTurnState(id: string) {
     return db
       .prepare(
@@ -129,7 +165,8 @@ export function createTurnRepository(db: GameDb) {
            id,
            session_id AS sessionId,
            policy_version_id AS policyVersionId,
-           status
+           status,
+           gm_response_event_id AS gmResponseEventId
          FROM turns
          WHERE id = ?`
       )
@@ -215,6 +252,9 @@ export function createTurnRepository(db: GameDb) {
       gmResponseEventId: number;
     }) {
       completeTurn(input);
+    },
+    recordGmResponseEventId(input: { id: string; gmResponseEventId: number }) {
+      recordGmResponseEventId(input);
     },
     fail(input: string | {
       id: string;
