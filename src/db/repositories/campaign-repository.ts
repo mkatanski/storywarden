@@ -212,6 +212,22 @@ export function createCampaignRepository(db: GameDb) {
         .get(id) as CampaignRecord | null
       ) ?? null;
     },
+    list(): CampaignRecord[] {
+      return db
+        .prepare(
+          `SELECT
+             id,
+             name,
+             play_mode AS playMode,
+             system_module_id AS systemModuleId,
+             system_module_version AS systemModuleVersion,
+             locale,
+             active_policy_version AS activePolicyVersion
+           FROM campaigns
+           ORDER BY created_at DESC, id DESC`
+        )
+        .all() as CampaignRecord[];
+    },
     setActivePolicy(input: { id: string; activePolicyVersion: number; locale: string }) {
       setActivePolicy(input);
     }

@@ -495,6 +495,93 @@ describe('game repositories', () => {
     );
   });
 
+  it('lists campaigns and enforces one open session per campaign', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+
+    const ashfallId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    const tidewatchId = campaigns.create({
+      name: 'Tidewatch',
+      playMode: 'mixed',
+      systemModuleId: 'reference-adventure',
+      systemModuleVersion: '0.1.0',
+      activePolicyVersion: 1
+    });
+
+    const openAshfallSessionId = sessions.create({
+      campaignId: ashfallId,
+      title: 'Session 1'
+    });
+
+    expect(sessions.get(openAshfallSessionId)).toEqual(
+      expect.objectContaining({
+        id: openAshfallSessionId,
+        campaignId: ashfallId,
+        title: 'Session 1',
+        status: 'open',
+        closedAt: null
+      })
+    );
+
+    expect(() =>
+      sessions.create({
+        campaignId: ashfallId,
+        title: 'Session 2'
+      })
+    ).toThrow(/open session/i);
+
+    sessions.close(openAshfallSessionId);
+
+    const secondAshfallSessionId = sessions.create({
+      campaignId: ashfallId,
+      title: 'Session 2'
+    });
+    sessions.create({
+      campaignId: tidewatchId,
+      title: 'Session 1'
+    });
+
+    expect(campaigns.list()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: ashfallId,
+          name: 'Ashfall',
+          playMode: 'solo',
+          systemModuleId: 'example-fantasy',
+          systemModuleVersion: '0.2.0'
+        }),
+        expect.objectContaining({
+          id: tidewatchId,
+          name: 'Tidewatch',
+          playMode: 'mixed',
+          systemModuleId: 'reference-adventure',
+          systemModuleVersion: '0.1.0'
+        })
+      ])
+    );
+
+    expect(sessions.getLatestOpenByCampaign(ashfallId)).toEqual(
+      expect.objectContaining({
+        id: secondAshfallSessionId,
+        title: 'Session 2',
+        status: 'open'
+      })
+    );
+    expect(sessions.listByCampaign(ashfallId).map((session) => session.status)).toEqual([
+      'open',
+      'closed'
+    ]);
+  });
+
   it('backfills active policy versions when migrating an existing database', () => {
     const db = createDatabase(':memory:');
     const migrationsDir = new URL('../../src/db/migrations/', import.meta.url);
@@ -556,7 +643,8 @@ describe('game repositories', () => {
       '0010_cadence_integrity_guards.sql',
       '0011_narrative_state.sql',
       '0012_turn_explanation_state_ids.sql',
-      '0013_pending_narrative_influences.sql'
+      '0013_pending_narrative_influences.sql',
+      '0014_session_lifecycle.sql'
     ]);
   });
 
