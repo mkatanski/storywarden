@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createCliShell } from '../../src/app/shell.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
+import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
 
 const tempDirs: string[] = [];
 
@@ -91,6 +93,92 @@ describe('createCliShell', () => {
     });
     await expect(shell.handleInput('/campaign list')).resolves.toEqual({
       output: expect.stringContaining('latest-session=Session 7 [open]')
+    });
+  });
+
+  it('guides campaign creation through the first character draft before starting play', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const characters = createCharacterRepository(db);
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'GM opening: The campfire gutters in the rain.',
+        generateCharacterSuggestion: async () => ({
+          narrative: { origin: 'Road warden' },
+          stepPrompt: 'Scout or Hedge Mage?',
+          suggestedStepId: 'archetype'
+        })
+      }
+    );
+
+    expect((await shell.handleInput('/campaign create')).output).toContain('Choose a system');
+    expect((await shell.handleInput('example-fantasy@0.2.0')).output).toContain('Campaign name');
+    expect((await shell.handleInput('Misty Vale')).output).toContain('Play mode');
+    expect((await shell.handleInput('solo')).output).toContain('/character create');
+    expect((await shell.handleInput('/character create sharp-eyed traveler')).output).toContain(
+      'Scout or Hedge Mage?'
+    );
+    expect((await shell.handleInput('/character choose scout')).output).toContain(
+      'learned their craft'
+    );
+    expect(
+      (await shell.handleInput('/character choose Moss-road caravan child')).output
+    ).toContain('GM opening: The campfire gutters in the rain.');
+
+    const campaignId = campaigns.list()[0]?.id;
+
+    expect(campaignId).toBeTruthy();
+    expect(campaignId ? characters.listSummaries(campaignId) : []).toHaveLength(1);
+    await expect(shell.handleInput('/campaign status')).resolves.toEqual({
+      output: expect.stringMatching(/^Campaign: .+\nSession: .+$/)
+    });
+  });
+
+  it('routes campaign resume back into onboarding when the campaign has no playable characters', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Empty Road',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), { recursive: true });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'GM opening: The road waits.'
+      }
+    );
+
+    await expect(shell.handleInput(`/campaign resume ${campaignId}`)).resolves.toEqual({
+      output: expect.stringContaining('Create or import the first playable character')
+    });
+    await expect(shell.handleInput('/character import apprentice-scout')).resolves.toEqual({
+      output: expect.stringContaining('GM opening: The road waits.')
     });
   });
 });
