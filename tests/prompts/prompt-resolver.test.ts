@@ -63,7 +63,7 @@ describe('resolvePromptBundle', () => {
 
     expect(bundle.gm_contract).toContain('You are the sole GM');
     expect(bundle.session_opening).toContain('Start the session');
-    expect(bundle.session_wrap_up).toBeUndefined();
+    expect(bundle.session_wrap_up).toContain('Close the session');
   });
 
   it('rejects locales that are not a single safe path segment', () => {

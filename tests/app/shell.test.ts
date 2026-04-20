@@ -229,4 +229,97 @@ describe('createCliShell', () => {
       'closed'
     ]);
   });
+
+  it('resumes an open session or creates a new one after closure', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        generateDraft: async ({ theme }) => ({
+          slug: 'storm-frontier',
+          title: 'Storm Frontier',
+          synopsis: `Built from ${theme}.`
+        }),
+        runNarration: async () => 'unused',
+        runLifecycleNarration: async (_input, context) =>
+          context.lifecycleKind === 'session_wrap_up'
+            ? 'Wrap-up: The camp settles and the spoils are counted.'
+            : `Opening: ${context.openingKind}`
+      }
+    );
+
+    await shell.handleInput('/campaign create');
+    await shell.handleInput('example-fantasy@0.2.0');
+    await shell.handleInput('Ashfall');
+    await shell.handleInput('solo');
+    await shell.handleInput('/character import apprentice-scout');
+
+    const campaignId = campaigns.list()[0]?.id;
+
+    if (!campaignId) {
+      throw new Error('Expected a persisted campaign id');
+    }
+
+    expect(sessions.listByCampaign(campaignId).map((session) => session.status)).toEqual([
+      'open'
+    ]);
+    await expect(shell.handleInput('/campaign end-session')).resolves.toEqual({
+      output: expect.stringContaining('Session ended.')
+    });
+    expect(sessions.listByCampaign(campaignId).map((session) => session.status)).toEqual([
+      'closed'
+    ]);
+
+    const resumed = await shell.handleInput(`/campaign resume ${campaignId}`);
+
+    expect(resumed.output).toContain('Opening: new_session');
+    expect(sessions.listByCampaign(campaignId).map((session) => session.status)).toEqual([
+      'open',
+      'closed'
+    ]);
+    await expect(shell.handleInput('/campaign draft storm frontier')).resolves.toEqual({
+      output: expect.stringContaining('Campaign drafted: Storm Frontier')
+    });
+  });
+
+  it('closes the session even when GM wrap-up generation fails', async () => {
+    const dataDir = await createTempDir();
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused',
+        runLifecycleNarration: async (_input, context) => {
+          if (context.lifecycleKind === 'session_wrap_up') {
+            throw new Error('wrap-up failed');
+          }
+
+          return 'Opening: resume';
+        }
+      }
+    );
+
+    await shell.handleInput('/campaign create');
+    await shell.handleInput('example-fantasy@0.2.0');
+    await shell.handleInput('Ashfall');
+    await shell.handleInput('solo');
+    await shell.handleInput('/character import apprentice-scout');
+
+    const end = await shell.handleInput('/campaign end-session');
+
+    expect(end.output).toContain('wrap-up failed');
+    expect(end.output).toContain('Session ended.');
+    await expect(shell.handleInput('/campaign status')).resolves.toEqual({
+      output: expect.stringContaining('Session: none')
+    });
+  });
 });

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createCampaignServices, type CampaignServices } from './campaign-services.js';
 import { createLiveSession } from './bootstrap.js';
+import { createLocalStudio } from './studio.js';
 import { loadConfig } from '../config/env.js';
 import { playModeSchema, type PlayMode } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
@@ -613,6 +614,62 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
           `Session: ${state.activeSessionId ?? 'none'}`
         ].join('\n')
       };
+    }
+
+    if (action === 'end-session') {
+      if (!state.attachedSession || !state.activeSessionId) {
+        return { output: 'No active session.' };
+      }
+
+      let wrapUpOutput = '';
+
+      try {
+        wrapUpOutput = (await state.attachedSession.runSessionWrapUp()).output;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        wrapUpOutput = `GM wrap-up failed: ${message}`;
+      }
+
+      sessions.close(state.activeSessionId);
+      state.activeSessionId = null;
+      state.attachedSession = null;
+
+      return {
+        output: `${wrapUpOutput}\n\nSession ended.`.trim()
+      };
+    }
+
+    if (action === 'draft') {
+      if (!state.activeCampaignId) {
+        return { output: 'No active campaign. Use /campaign resume <campaign-id> first.' };
+      }
+
+      const theme = rest.join(' ').trim();
+
+      if (!theme) {
+        return { output: 'Usage: /campaign draft <theme>' };
+      }
+
+      const activeCampaign = campaigns.get(state.activeCampaignId);
+
+      if (!activeCampaign) {
+        throw new Error(`Missing campaign: ${state.activeCampaignId}`);
+      }
+
+      const studio = createLocalStudio(env, {
+        campaignId: state.activeCampaignId,
+        campaignName: activeCampaign.name,
+        dataDir,
+        generateDraft: options.generateDraft,
+        playMode: activeCampaign.playMode
+      });
+      const result = await studio.generateCampaign({
+        rootDir: path.join(dataDir, 'campaigns', state.activeCampaignId),
+        theme,
+        playMode: activeCampaign.playMode
+      });
+
+      return { output: `Campaign drafted: ${result.title}` };
     }
 
     if (state.attachedSession) {

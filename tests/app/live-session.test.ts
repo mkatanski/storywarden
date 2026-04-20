@@ -95,6 +95,33 @@ describe('createLiveSession', () => {
     });
   });
 
+  it('emits wrap-up lifecycle events and does not create a normal turn for wrap-up', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused',
+        runLifecycleNarration: async () => 'Wrap-up complete.'
+      }
+    );
+
+    const result = await session.runSessionWrapUp();
+
+    expect(result.output).toBe('Wrap-up complete.');
+    expect(session.listEvents(20)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'session_wrap_up_started' }),
+        expect.objectContaining({ kind: 'session_wrap_up_completed' })
+      ])
+    );
+    expect(session.listEvents(20).map((event) => event.kind)).not.toEqual(
+      expect.arrayContaining(['player_input', 'gm_response'])
+    );
+  });
+
   it('persists event log, recap, and checkpoints across restarts', async () => {
     const dataDir = await createTempDir();
     const firstSession = createLiveSession(

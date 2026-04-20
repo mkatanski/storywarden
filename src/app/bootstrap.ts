@@ -980,6 +980,41 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     }
   }
 
+  async function runSessionWrapUp(): Promise<SessionInputResult> {
+    const session = sessions.get(sessionId);
+
+    if (!session) {
+      throw new Error(`Missing session: ${sessionId}`);
+    }
+
+    eventLog.append(sessionId, 'session_wrap_up_started', {});
+
+    try {
+      const output = await runLifecycleNarration(
+        'Close the session, summarize what changed, and apply any system-guided wrap-up through deterministic tools if needed.',
+        buildLifecycleContext({
+          recap: session.recap,
+          lifecycleKind: 'session_wrap_up'
+        }),
+        { registry }
+      );
+
+      eventLog.append(sessionId, 'session_wrap_up_completed', {
+        text: output
+      });
+
+      return { output };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      eventLog.append(sessionId, 'session_wrap_up_failed', {
+        message
+      });
+
+      throw error;
+    }
+  }
+
   async function handleInput(input: string): Promise<SessionInputResult> {
     const command = parseCommand(input);
 
@@ -1402,6 +1437,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     dataFile,
     handleInput,
     runSessionOpening,
+    runSessionWrapUp,
     listEvents(limit = 50) {
       return eventLog.listRecent(sessionId, limit).reverse();
     },
