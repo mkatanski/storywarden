@@ -149,7 +149,14 @@ The repo is therefore in this state:
 
 In the live REPL, the app currently supports:
 
-- `/campaign <theme>`
+- `/systems`
+- `/campaign`
+- `/campaign list`
+- `/campaign create`
+- `/campaign resume <campaign-id>`
+- `/campaign end-session`
+- `/campaign status`
+- `/campaign draft <theme>`
 - `/character list`
 - `/character import <template-id>`
   Imports a system-owned starter template from `systems/<id>/<version>/templates/characters/` or a user library template from runtime storage.

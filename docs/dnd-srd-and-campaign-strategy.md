@@ -27,7 +27,7 @@ The approved direction is:
 - give the GM fast, pack-scoped access to rules and authored content instead of
   relying on raw long-context recall
 - make campaign creation a first-class authoring workflow rather than a thin
-  `/campaign <theme>` seed generator
+  `/campaign draft <theme>` seed generator
 - support importing existing campaigns by normalizing text sources into local,
   inspectable campaign artifacts rather than chatting over raw source files at
   runtime
@@ -627,7 +627,7 @@ have to discover everything from scratch each turn.
 
 ## 9. What Is Required For Rich AI-Assisted Campaigns
 
-The current `/campaign <theme>` flow is only a seed generator. A story-rich
+The current `/campaign draft <theme>` flow is only a seed generator. A story-rich
 campaign product requires much more.
 
 ### 9.1 Setting and campaign artifact model
