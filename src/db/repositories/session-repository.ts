@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { SceneState } from '../../core/types.js';
 import type { GameDb } from '../database.js';
 
+type SessionStatus = 'open' | 'closed';
+
 type SessionRecord = {
   id: string;
   campaignId: string;
   title: string;
   recap: string;
-  status: 'open' | 'closed';
+  status: SessionStatus;
   closedAt: string | null;
 };
 
@@ -17,7 +19,7 @@ export type SessionRepository = {
     campaignId: string;
     title: string;
     recap?: string;
-    status?: 'open' | 'closed';
+    status?: SessionStatus;
   }): string;
   create(input: { campaignId: string; title: string }): string;
   get(id: string): SessionRecord | null;
@@ -36,7 +38,7 @@ export function createSessionRepository(db: GameDb) {
       campaignId: string;
       title: string;
       recap?: string;
-      status?: 'open' | 'closed';
+      status?: SessionStatus;
     }) {
       db.prepare(
         `INSERT INTO sessions (id, campaign_id, title, recap, status)
