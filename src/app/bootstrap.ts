@@ -811,6 +811,98 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       return gmRuntime!.runTurn(input, context);
     });
 
+  function buildNarrationContext(input: {
+    prompt: string;
+    recap: string;
+    turnId?: string;
+    policyVersionId?: number;
+    lifecycleKind?: 'session_opening';
+    openingKind?: 'new_session' | 'resume';
+  }): GmRunContext {
+    const runtimeResources = loadCurrentCampaignRuntimeResources();
+    const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+    const party = listScopedCharacterSummaries();
+
+    return {
+      sessionId,
+      turnId: input.turnId,
+      policyVersionId: input.policyVersionId,
+      lifecycleKind: input.lifecycleKind,
+      openingKind: input.openingKind,
+      playMode,
+      checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
+      contextPacket: buildContextPacket({
+        rules: buildRulesContext(rules, input.prompt, rulesPackId),
+        scene,
+        cadence: cadenceService.getCadenceState(),
+        narrative: narrativeContextService.buildNarrativeContext({
+          sceneRefIds: {
+            npcIds: scene.activeNpcIds,
+            locationId: scene.locationId
+          },
+          partyCharacterIds: party.map((summary) => summary.id),
+          perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
+        }),
+        party,
+        recap: input.recap,
+        dialogue: listRecentDialogue(eventLog, sessionId, 8),
+        enginePolicy: runtimeResources.enginePolicy,
+        policySummary: runtimeResources.policySummary
+      }),
+      enginePolicy: runtimeResources.enginePolicy,
+      policySummary: runtimeResources.policySummary,
+      promptBundle: runtimeResources.promptBundle
+    };
+  }
+
+  async function runSessionOpening(
+    openingKind: 'new_session' | 'resume'
+  ): Promise<SessionInputResult> {
+    const session = sessions.get(sessionId);
+
+    if (!session) {
+      throw new Error(`Missing session: ${sessionId}`);
+    }
+
+    eventLog.append(sessionId, 'session_opening_started', { openingKind });
+
+    try {
+      const campaignName = campaigns.get(campaignId)?.name ?? campaignId;
+      const prompt = [
+        `Open the session as the GM for a ${openingKind === 'resume' ? 'returning' : 'new'} session.`,
+        `Campaign: ${campaignName}`,
+        `Play mode: ${playMode}`,
+        'Give a concise recap or opening frame and end ready for player action.'
+      ].join('\n');
+      const output = await runNarration(
+        prompt,
+        buildNarrationContext({
+          prompt,
+          recap: session.recap,
+          lifecycleKind: 'session_opening',
+          openingKind
+        }),
+        { registry }
+      );
+
+      eventLog.append(sessionId, 'session_opening_completed', {
+        openingKind,
+        text: output
+      });
+
+      return { output };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      eventLog.append(sessionId, 'session_opening_failed', {
+        openingKind,
+        message
+      });
+
+      throw error;
+    }
+  }
+
   async function handleInput(input: string): Promise<SessionInputResult> {
     const command = parseCommand(input);
 
@@ -1172,37 +1264,12 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId
       };
-      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const party = listScopedCharacterSummaries();
-
-      const context: GmRunContext = {
-        sessionId,
+      const context = buildNarrationContext({
+        prompt: input,
+        recap: session.recap,
         turnId: turn.id,
-        policyVersionId: turn.policyVersionId,
-        playMode,
-        checkpointLabels: listCheckpointLabels(eventLog, sessionId, 20),
-        contextPacket: buildContextPacket({
-          rules: buildRulesContext(rules, input, rulesPackId),
-          scene,
-          cadence: cadenceService.getCadenceState(),
-          narrative: narrativeContextService.buildNarrativeContext({
-            sceneRefIds: {
-              npcIds: scene.activeNpcIds,
-              locationId: scene.locationId
-            },
-            partyCharacterIds: party.map((summary) => summary.id),
-            perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
-          }),
-          party,
-          recap: session.recap,
-          dialogue: listRecentDialogue(eventLog, sessionId, 8),
-          enginePolicy: runtimeResources.enginePolicy,
-          policySummary: runtimeResources.policySummary
-        }),
-        enginePolicy: runtimeResources.enginePolicy,
-        policySummary: runtimeResources.policySummary,
-        promptBundle: runtimeResources.promptBundle
-      };
+        policyVersionId: turn.policyVersionId
+      });
       const output = await runNarration(input, context, { registry });
 
       gmResponseEventId = eventLog.append(
@@ -1257,6 +1324,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   return {
     dataFile,
     handleInput,
+    runSessionOpening,
     listEvents(limit = 50) {
       return eventLog.listRecent(sessionId, limit).reverse();
     },

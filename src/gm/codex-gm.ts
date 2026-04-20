@@ -65,12 +65,15 @@ function buildGmTurnInput(input: string, context: GmRunContext) {
     typeof context.enginePolicy.locale === 'string' && context.enginePolicy.locale.length > 0
       ? `Session locale: ${context.enginePolicy.locale}\n\n`
       : '';
+  const inputSection =
+    context.lifecycleKind === 'session_opening'
+      ? `Session opening task${context.openingKind ? ` (${context.openingKind})` : ''}:\n${input}`
+      : `Player input:\n${input}`;
 
   return `
 ${buildGmInstructions(context)}
 
-${localeSection}Player input:
-${input}
+${localeSection}${inputSection}
 
 Respond as the GM in plain text.
 Keep the response immersive and concise enough for terminal play.
@@ -135,10 +138,14 @@ export function createCodexGmRuntime(
       await ensureWorkspace(workspaceDir);
       await fs.writeFile(
         turnContextFile,
-        JSON.stringify({
-          turnId: context.turnId,
-          policyVersionId: context.policyVersionId
-        }),
+        JSON.stringify(
+          context.turnId && context.policyVersionId !== undefined
+            ? {
+                turnId: context.turnId,
+                policyVersionId: context.policyVersionId
+              }
+            : {}
+        ),
         'utf8'
       );
 

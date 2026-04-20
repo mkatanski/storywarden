@@ -34,6 +34,41 @@ afterEach(async () => {
 });
 
 describe('createLiveSession', () => {
+  it('opens a session without creating a normal turn', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'Opening: The campfire gutters in the rain.'
+      }
+    );
+
+    const result = await session.runSessionOpening('new_session');
+
+    expect(result.output).toBe('Opening: The campfire gutters in the rain.');
+    expect(session.listEvents(20)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'session_opening_started',
+          payload: expect.objectContaining({ openingKind: 'new_session' })
+        }),
+        expect.objectContaining({
+          kind: 'session_opening_completed',
+          payload: expect.objectContaining({
+            openingKind: 'new_session',
+            text: 'Opening: The campfire gutters in the rain.'
+          })
+        })
+      ])
+    );
+    expect(session.listEvents(20).map((event) => event.kind)).not.toEqual(
+      expect.arrayContaining(['player_input', 'gm_response'])
+    );
+  });
+
   it('persists event log, recap, and checkpoints across restarts', async () => {
     const dataDir = await createTempDir();
     const firstSession = createLiveSession(

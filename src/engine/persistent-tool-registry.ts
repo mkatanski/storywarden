@@ -89,6 +89,10 @@ function readTurnContextMetadata(turnContextFile?: string) {
     };
     const policyVersionId = parsed.policyVersionId;
 
+    if (parsed.turnId === undefined && policyVersionId === undefined) {
+      return undefined;
+    }
+
     if (
       typeof parsed.turnId !== 'string' ||
       parsed.turnId.trim().length === 0 ||

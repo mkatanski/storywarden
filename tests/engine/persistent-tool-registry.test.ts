@@ -243,6 +243,72 @@ describe('createPersistentToolRegistry', () => {
     });
   });
 
+  it('allows deterministic tool use with an empty turn-context file', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const importResult = await session.handleInput('/character import apprentice-scout');
+    const characterId = importResult.output.split(': ').at(-1);
+
+    if (!characterId) {
+      throw new Error('Expected import output to include a character id');
+    }
+
+    const turnContextFile = path.join(dataDir, 'turn-context.json');
+    await fs.writeFile(turnContextFile, JSON.stringify({}), 'utf8');
+
+    const registry = createPersistentToolRegistry({
+      campaignId: 'default-campaign',
+      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId: session.sessionId,
+      turnContextFile
+    });
+
+    await expect(
+      registry.execute('spend_resource', {
+        characterId,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'ability_used'
+      })
+    ).resolves.toMatchObject({
+      characterId,
+      resourceId: 'stamina',
+      after: {
+        currentValue: 5,
+        maxValue: 6
+      },
+      visibility: 'public'
+    });
+
+    const runtimeEvent = createDatabase(path.join(dataDir, 'codex-dm.sqlite'))
+      .prepare(
+        `SELECT turn_id AS turnId, policy_version_id AS policyVersionId
+         FROM event_log
+         WHERE session_id = ?
+           AND kind = 'resource_state_changed'
+         ORDER BY id DESC
+         LIMIT 1`
+      )
+      .get(session.sessionId);
+
+    expect(runtimeEvent).toEqual({
+      turnId: null,
+      policyVersionId: null
+    });
+  });
+
   it('skips startup backfill for campaign characters outside the pinned module coordinates', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(

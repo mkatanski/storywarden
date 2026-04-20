@@ -68,7 +68,6 @@ const NO_ACTIVE_CAMPAIGN_MESSAGE =
   'No active campaign. Use /campaign create or /campaign resume <campaign-id>.';
 const NO_ACTIVE_SESSION_MESSAGE =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';
-const SESSION_OPENING_BRIDGE_PREFIX = '[shell-session-opening]';
 
 function toDirectoryUrl(dir: string) {
   const url = pathToFileURL(dir);
@@ -119,19 +118,6 @@ function renderCampaignHelp() {
     '/campaign end-session',
     '/campaign status',
     '/campaign draft <theme>'
-  ].join('\n');
-}
-
-function buildSessionOpeningBridgeInput(input: {
-  campaignName: string;
-  playMode: PlayMode;
-  openingKind: 'new_session' | 'resume';
-}) {
-  return [
-    `${SESSION_OPENING_BRIDGE_PREFIX} ${input.openingKind}`,
-    `Campaign: ${input.campaignName}`,
-    `Play mode: ${input.playMode}`,
-    'Begin the session as GM. Give a brief recap or opening frame and end ready for player action.'
   ].join('\n');
 }
 
@@ -240,13 +226,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     });
     onboarding = null;
 
-    return state.attachedSession.handleInput(
-      buildSessionOpeningBridgeInput({
-        campaignName: input.campaignName,
-        playMode: input.playMode,
-        openingKind
-      })
-    );
+    return state.attachedSession.runSessionOpening(openingKind);
   }
 
   async function finishOnboardingIfReady() {
