@@ -56,7 +56,7 @@ async function createCapabilityEnabledRepoSystem() {
   moduleDocument.id = systemId;
   moduleDocument.version = version;
   moduleDocument.capabilities = {
-    families: ['advancement_derived_actor_state'],
+    families: ['rules_compendium_access', 'advancement_derived_actor_state'],
     advancementDerivedActorState: {
       provider: 'dnd5e_srd_v1',
       config: 'capabilities/advancement-derived-state.yaml'
