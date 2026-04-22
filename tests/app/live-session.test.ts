@@ -2262,4 +2262,30 @@ tone:
       output: 'Loaded cadence'
     });
   });
+
+  it('keeps /rules pack-scoped after compendium indexing is enabled', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    await expect(session.handleInput('/rules initiative')).resolves.toEqual({
+      output: 'Rule: Initiative (initiative)'
+    });
+
+    expect(session.listEvents(20)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'rules_lookup',
+          payload: expect.objectContaining({ query: 'initiative' })
+        })
+      ])
+    );
+  });
 });

@@ -1,0 +1,8 @@
+type: object
+required:
+  - hitDie
+properties:
+  hitDie:
+    type: string
+    minLength: 2
+additionalProperties: false

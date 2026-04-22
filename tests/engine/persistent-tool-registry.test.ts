@@ -806,7 +806,7 @@ resources:
       })
     ]);
 
-    expect(
+  expect(
       db
         .prepare(
           `SELECT kind, visibility, payload_json AS payloadJson
@@ -835,4 +835,50 @@ resources:
       })
     ]);
   });
+
+  it('scopes compendium tools to the campaign pinned module pack', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused'
+      }
+    );
+
+    const registry = createPersistentToolRegistry({
+      campaignId: 'default-campaign',
+      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId: session.sessionId
+    });
+
+    await expect(
+      registry.execute('get_compendium_entry', {
+        kind: 'spell',
+        idOrName: 'Ember Dart'
+      })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        kind: 'spell',
+        id: 'ember_dart'
+      })
+    );
+
+    await expect(
+      registry.execute('build_play_rules_bundle', {
+        recipeId: 'starter_class_reference',
+        focusRefs: [{ kind: 'class', id: 'fighter' }]
+      })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        recipeId: 'starter_class_reference',
+        focusRefs: [{ kind: 'class', id: 'fighter' }]
+      })
+    );
+  }, 10000);
 });

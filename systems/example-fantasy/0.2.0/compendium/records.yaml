@@ -1,0 +1,90 @@
+records:
+  - kind: class
+    id: fighter
+    name: Fighter
+    aliases: []
+    summary: Martial expert who thrives in direct combat.
+    text: Fighters rely on training, endurance, and battlefield awareness.
+    tags:
+      - martial
+    facets:
+      - key: role
+        type: string
+        value: defender
+    linkedRules:
+      - kind: rules_section
+        id: ability_checks
+      - kind: rules_section
+        id: initiative
+    relationships:
+      - kind: grants_feature
+        target:
+          kind: feature
+          id: power_strike
+        qualifiers: []
+      - kind: offers_spell
+        target:
+          kind: spell
+          id: ember_dart
+        qualifiers: []
+    source:
+      - sourceId: core_rules
+        citation: Core Rules
+        locator: Fighter
+    data:
+      hitDie: d10
+  - kind: feature
+    id: power_strike
+    name: Power Strike
+    aliases: []
+    summary: Turn momentum into a heavier blow.
+    text: You can commit to a heavier attack when you have an opening.
+    tags:
+      - offense
+    facets:
+      - key: tier
+        type: number
+        value: 1
+    linkedRules:
+      - kind: rules_section
+        id: initiative
+    relationships: []
+    source:
+      - sourceId: core_rules
+        citation: Core Rules
+        locator: Power Strike
+    data:
+      level: 1
+  - kind: spell
+    id: ember_dart
+    name: Ember Dart
+    aliases:
+      - ember-dart
+    summary: A quick burst of fire for trained combatants.
+    text: You hurl a brief spark of flame at a nearby foe.
+    tags:
+      - magic
+      - fire
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: evocation
+    linkedRules:
+      - kind: rules_section
+        id: ability_checks
+    relationships:
+      - kind: available_to
+        target:
+          kind: class
+          id: fighter
+        qualifiers: []
+    source:
+      - sourceId: core_rules
+        citation: Core Rules
+        locator: Ember Dart
+    data:
+      level: 1
+      school: evocation

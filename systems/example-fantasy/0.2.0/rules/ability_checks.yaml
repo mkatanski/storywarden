@@ -1,3 +1,16 @@
 id: ability_checks
 title: Ability Checks
+summary: Core procedure for uncertain character actions.
 text: When the GM asks for a check, roll a d20 and add the relevant modifier.
+sectionType: procedure
+tags:
+  - core
+  - resolution
+linkedRules:
+  - kind: rules_section
+    id: initiative
+relationships: []
+source:
+  - sourceId: core_rules
+    citation: Core Rules
+    locator: Ability Checks

@@ -5,6 +5,13 @@ import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
 import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import type { ResolutionProfile } from '../resolution/types.js';
+import {
+  compendiumDefinitionsDocumentSchema,
+  compendiumRecordSchema,
+  playBundleRecipeSchema,
+  rulesSectionSchema,
+  sourceCatalogDocumentSchema
+} from '../rules/types.js';
 
 export const characterMappingsSchema = z.object({
   displayName: safeJsonPointerPathSchema,
@@ -28,6 +35,42 @@ const narrativeContractSchema = z.object({
 const templatesContractSchema = z.object({
   characters: z.string().min(1)
 }).strict();
+
+const compendiumContractSchema = z.object({
+  definitions: z.string().trim().min(1),
+  sources: z.string().trim().min(1),
+  records: z.array(z.string().trim().min(1)).min(1),
+  recipes: z.string().trim().min(1)
+}).strict();
+
+function validateRulesCompendiumCapabilityContract(
+  manifest: {
+    capabilities?: z.infer<typeof capabilityDeclarationSchema>;
+    compendium?: z.infer<typeof compendiumContractSchema>;
+  },
+  ctx: z.RefinementCtx
+) {
+  const declaredFamilies = new Set(manifest.capabilities?.families ?? []);
+  const hasCompendium = manifest.compendium !== undefined;
+  const declaresRulesCompendiumAccess = declaredFamilies.has('rules_compendium_access');
+
+  if (hasCompendium && !declaresRulesCompendiumAccess) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['compendium'],
+      message:
+        'compendium requires capabilities.families to include "rules_compendium_access"'
+    });
+  }
+
+  if (!hasCompendium && declaresRulesCompendiumAccess) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['capabilities', 'families'],
+      message: 'rules_compendium_access requires a compendium block'
+    });
+  }
+}
 
 export const characterContractSchema = z.object({
   creation: z.string().min(1),
@@ -53,6 +96,7 @@ export const moduleManifestSchema = z
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
     templates: templatesContractSchema.optional(),
+    compendium: compendiumContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -70,21 +114,19 @@ export const moduleManifestSchema = z
         message: 'defaultLocale must be included in supportedLocales'
       });
     }
+
+    validateRulesCompendiumCapabilityContract(manifest, ctx);
   });
 
 export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
 
-export const moduleRuleSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  text: z.string().min(1)
-}).strict();
+export const moduleRuleSchema = rulesSectionSchema;
 
 export type ModuleRule = z.infer<typeof moduleRuleSchema>;
 
 export type LoadedSystemModule = Omit<
   ModuleManifest,
-  'character' | 'resolution' | 'cadence' | 'narrative' | 'templates' | 'rules'
+  'character' | 'resolution' | 'cadence' | 'narrative' | 'templates' | 'compendium' | 'rules'
 > & {
   rootDir: string;
   promptsRoot: string;
@@ -110,7 +152,17 @@ export type LoadedSystemModule = Omit<
     definitionsPath: string;
     definitions: NarrativeDefinitionsDocument;
   };
-  rules: ModuleRule[];
+  compendium?: {
+    definitionsPath: string;
+    sourcesPath: string;
+    recipePath: string;
+    recordPaths: string[];
+    definitions: z.infer<typeof compendiumDefinitionsDocumentSchema>;
+    sources: z.infer<typeof sourceCatalogDocumentSchema>;
+    records: z.infer<typeof compendiumRecordSchema>[];
+    recipes: z.infer<typeof playBundleRecipeSchema>[];
+  };
+  rules: z.infer<typeof rulesSectionSchema>[];
 };
 
 export const rawModuleManifestSchema = z
@@ -135,6 +187,7 @@ export const rawModuleManifestSchema = z
     cadence: cadenceContractSchema.optional(),
     narrative: narrativeContractSchema.optional(),
     templates: templatesContractSchema.optional(),
+    compendium: compendiumContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
     prompts: z.object({
       root: z.string().min(1)
@@ -143,4 +196,7 @@ export const rawModuleManifestSchema = z
       mode: z.string().min(1)
     }).strict()
   })
-  .strict();
+  .strict()
+  .superRefine((manifest, ctx) => {
+    validateRulesCompendiumCapabilityContract(manifest, ctx);
+  });

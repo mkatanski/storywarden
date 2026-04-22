@@ -1,0 +1,23 @@
+recipes:
+  - id: starter_class_reference
+    seedKinds:
+      - class
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - grants_feature
+      - offers_spell
+      - available_to
+    allowFollowupHop: true
+    maxRecords: 6
+    maxRulesSections: 6
+    maxRelationships: 8
+  - id: spell_use
+    seedKinds:
+      - spell
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - available_to
+    allowFollowupHop: false
+    maxRecords: 4
+    maxRulesSections: 4
+    maxRelationships: 4

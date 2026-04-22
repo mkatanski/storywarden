@@ -3,8 +3,171 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import type { RulesPack } from '../../src/rules/rules-pack.js';
 import { loadRulesPack } from '../../src/rules/rules-pack.js';
 import { createRulesService } from '../../src/rules/rules-service.js';
+
+type CompendiumRulesPack = RulesPack & {
+  compendium: NonNullable<RulesPack['compendium']>;
+};
+
+function createCompendiumPack(): CompendiumRulesPack {
+  return {
+    id: 'demo@0.1.0',
+    system: 'demo',
+    version: '0.1.0',
+    sections: [
+      {
+        id: 'spellcasting_basics',
+        title: 'Spellcasting Basics',
+        summary: 'How spells are cast.',
+        text: 'Casting a spell uses an action unless a rule says otherwise.',
+        sectionType: 'procedure',
+        tags: ['magic'],
+        linkedRules: [],
+        relationships: [],
+        source: [{ sourceId: 'core', citation: 'Core Rules' }]
+      }
+    ],
+    compendium: {
+      definitions: {
+        kinds: [
+          {
+            id: 'class',
+            dataSchema: 'compendium/schema/class.schema.yaml',
+            filterableFacetKeys: ['role'],
+            relationshipKinds: []
+          },
+          {
+            id: 'spell',
+            dataSchema: 'compendium/schema/spell.schema.yaml',
+            filterableFacetKeys: ['level', 'school', 'ritual'],
+            relationshipKinds: ['available_to']
+          }
+        ],
+        relationshipKinds: [
+          {
+            id: 'available_to',
+            sourceKinds: ['spell'],
+            targetKinds: ['class'],
+            qualifierKeys: [{ key: 'access_mode', type: 'string' }]
+          }
+        ]
+      },
+      records: [
+        {
+          kind: 'class',
+          id: 'mage',
+          name: 'Mage',
+          aliases: ['wizard-like'],
+          summary: 'A studied caster.',
+          tags: ['arcane'],
+          facets: [{ key: 'role', type: 'string', value: 'caster' }],
+          linkedRules: [],
+          relationships: [],
+          source: [{ sourceId: 'core', citation: 'Core Rules' }],
+          data: {}
+        },
+        {
+          kind: 'class',
+          id: 'priest',
+          name: 'Priest',
+          aliases: ['cleric-like'],
+          summary: 'A devoted miracle worker.',
+          tags: ['divine'],
+          facets: [{ key: 'role', type: 'string', value: 'support' }],
+          linkedRules: [],
+          relationships: [],
+          source: [{ sourceId: 'core', citation: 'Core Rules' }],
+          data: {}
+        },
+        {
+          kind: 'spell',
+          id: 'ember_dart',
+          name: 'Ember Dart',
+          aliases: ['ember-dart'],
+          summary: 'A quick burst of fire.',
+          text: 'You hurl a mote of fire.',
+          tags: ['attack'],
+          facets: [
+            { key: 'level', type: 'number', value: 1 },
+            { key: 'school', type: 'string', value: 'evocation' },
+            { key: 'ritual', type: 'boolean', value: false }
+          ],
+          linkedRules: [{ kind: 'rules_section', id: 'spellcasting_basics' }],
+          relationships: [
+            {
+              kind: 'available_to',
+              target: { kind: 'class', id: 'mage' },
+              qualifiers: [{ key: 'access_mode', type: 'string', value: 'prepared' }]
+            }
+          ],
+          source: [{ sourceId: 'core', citation: 'Core Rules' }],
+          data: {}
+        },
+        {
+          kind: 'spell',
+          id: 'soothing_word',
+          name: 'Soothing Word',
+          aliases: ['soothing-word'],
+          summary: 'A calming divine phrase.',
+          text: 'You speak a steadying word of grace.',
+          tags: ['support'],
+          facets: [
+            { key: 'level', type: 'number', value: 1 },
+            { key: 'school', type: 'string', value: 'enchantment' },
+            { key: 'ritual', type: 'boolean', value: false }
+          ],
+          linkedRules: [],
+          relationships: [
+            {
+              kind: 'available_to',
+              target: { kind: 'class', id: 'priest' },
+              qualifiers: [{ key: 'access_mode', type: 'string', value: 'known' }]
+            }
+          ],
+          source: [{ sourceId: 'core', citation: 'Core Rules' }],
+          data: {}
+        }
+      ],
+      recipes: [
+        {
+          id: 'spell_use',
+          seedKinds: ['spell'],
+          includeDirectLinkedRules: true,
+          relationshipKinds: ['available_to'],
+          allowFollowupHop: false,
+          maxRecords: 3,
+          maxRulesSections: 2,
+          maxRelationships: 2
+        }
+      ]
+    }
+  };
+}
+
+function requireCompendium(pack: CompendiumRulesPack) {
+  const { compendium } = pack;
+
+  if (
+    !compendium.records ||
+    !compendium.recipes ||
+    !compendium.definitions ||
+    !compendium.definitions.kinds ||
+    !compendium.definitions.relationshipKinds
+  ) {
+    throw new Error('Expected a fully populated compendium fixture.');
+  }
+
+  return {
+    records: compendium.records,
+    recipes: compendium.recipes,
+    definitions: {
+      kinds: compendium.definitions.kinds,
+      relationshipKinds: compendium.definitions.relationshipKinds
+    }
+  };
+}
 
 describe('rules service', () => {
   it('loads a pack and finds sections with exact term search', () => {
@@ -101,6 +264,410 @@ describe('rules service', () => {
     expect(service.search('focus', { packId: 'other@0.1.0' })).toEqual([
       expect.objectContaining({ packId: 'other@0.1.0', sectionId: 'magic' })
     ]);
+  });
+
+  it('indexes enriched rules metadata and exact compendium lookup by id, name, and alias', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+
+    expect(
+      db.prepare(
+        `SELECT summary, section_type AS sectionType, tags_json AS tagsJson
+         FROM rules_sections
+         WHERE pack_id = ? AND section_id = ?`
+      ).get('demo@0.1.0', 'spellcasting_basics')
+    ).toEqual({
+      summary: 'How spells are cast.',
+      sectionType: 'procedure',
+      tagsJson: '["magic"]'
+    });
+
+    expect(
+      service.getCompendiumEntry({
+        packId: 'demo@0.1.0',
+        kind: 'spell',
+        idOrName: 'ember_dart'
+      })
+    ).toEqual(expect.objectContaining({ kind: 'spell', id: 'ember_dart' }));
+
+    expect(
+      service.getCompendiumEntry({
+        packId: 'demo@0.1.0',
+        kind: 'spell',
+        idOrName: 'Ember Dart'
+      })
+    ).toEqual(expect.objectContaining({ kind: 'spell', id: 'ember_dart' }));
+
+    expect(
+      service.getCompendiumEntry({
+        packId: 'demo@0.1.0',
+        kind: 'spell',
+        idOrName: 'ember-dart'
+      })
+    ).toEqual(expect.objectContaining({ kind: 'spell', id: 'ember_dart' }));
+  });
+
+  it('searches rules sections across title, summary, and text', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+
+    expect(service.search('spells are cast', { packId: 'demo@0.1.0' })).toEqual([
+      expect.objectContaining({
+        packId: 'demo@0.1.0',
+        sectionId: 'spellcasting_basics',
+        title: 'Spellcasting Basics'
+      })
+    ]);
+  });
+
+  it('filters compendium records by scalar facets and traverses relationships separately', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+
+    expect(
+      service.searchCompendium({
+        packId: 'demo@0.1.0',
+        kind: 'spell',
+        filters: [{ key: 'level', equals: 1 }]
+      })
+    ).toEqual([
+      expect.objectContaining({ kind: 'spell', id: 'ember_dart' }),
+      expect.objectContaining({ kind: 'spell', id: 'soothing_word' })
+    ]);
+
+    expect(
+      service.searchCompendium({
+        packId: 'demo@0.1.0',
+        kind: 'spell',
+        query: 'steadying word',
+        filters: [{ key: 'school', equals: 'enchantment' }]
+      })
+    ).toEqual([expect.objectContaining({ kind: 'spell', id: 'soothing_word' })]);
+
+    expect(
+      service.getRelated({
+        packId: 'demo@0.1.0',
+        ref: { kind: 'class', id: 'mage' },
+        direction: 'reverse',
+        relationshipKinds: ['available_to'],
+        targetKinds: ['spell']
+      })
+    ).toEqual([
+      expect.objectContaining({
+        relationship: expect.objectContaining({
+          kind: 'available_to',
+          source: { kind: 'spell', id: 'ember_dart' },
+          target: { kind: 'class', id: 'mage' },
+          qualifiers: [{ key: 'access_mode', type: 'string', value: 'prepared' }]
+        }),
+        record: expect.objectContaining({ kind: 'spell', id: 'ember_dart' })
+      })
+    ]);
+  });
+
+  it('builds a bounded play bundle from a recipe and seed refs', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toEqual({
+      recipeId: 'spell_use',
+      focusRefs: [{ kind: 'spell', id: 'ember_dart' }],
+      records: [
+        expect.objectContaining({ kind: 'spell', id: 'ember_dart' }),
+        expect.objectContaining({ kind: 'class', id: 'mage' })
+      ],
+      rulesSections: [
+        expect.objectContaining({
+          id: 'spellcasting_basics',
+          title: 'Spellcasting Basics',
+          sectionType: 'procedure'
+        })
+      ],
+      relationships: [
+        expect.objectContaining({
+          kind: 'available_to',
+          source: { kind: 'spell', id: 'ember_dart' },
+          target: { kind: 'class', id: 'mage' }
+        })
+      ]
+    });
+  });
+
+  it('returns null when a play bundle recipe is missing', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'missing',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toBeNull();
+  });
+
+  it('includes linked rules from records added by relationship traversal', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+    const mage = compendium.records.find(
+      (record) => record.kind === 'class' && record.id === 'mage'
+    );
+
+    pack.sections.push({
+      id: 'mage_training',
+      title: 'Mage Training',
+      summary: 'Study habits for apprentice mages.',
+      text: 'Mages memorize formulas through disciplined practice.',
+      sectionType: 'reference',
+      tags: ['magic'],
+      linkedRules: [],
+      relationships: [],
+      source: [{ sourceId: 'core', citation: 'Core Rules' }]
+    });
+
+    if (!mage) {
+      throw new Error('Expected mage record in test fixture.');
+    }
+
+    mage.linkedRules = [{ kind: 'rules_section', id: 'mage_training' }];
+
+    service.indexPack(pack);
+
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toEqual(
+      expect.objectContaining({
+        rulesSections: expect.arrayContaining([
+          expect.objectContaining({ id: 'spellcasting_basics' }),
+          expect.objectContaining({ id: 'mage_training' })
+        ])
+      })
+    );
+  });
+
+  it('includes linked rules from relationship-added records even when direct seed linked rules are disabled', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+    const mage = compendium.records.find(
+      (record) => record.kind === 'class' && record.id === 'mage'
+    );
+
+    pack.sections.push({
+      id: 'mage_training',
+      title: 'Mage Training',
+      summary: 'Study habits for apprentice mages.',
+      text: 'Mages memorize formulas through disciplined practice.',
+      sectionType: 'reference',
+      tags: ['magic'],
+      linkedRules: [],
+      relationships: [],
+      source: [{ sourceId: 'core', citation: 'Core Rules' }]
+    });
+    compendium.recipes[0].includeDirectLinkedRules = false;
+
+    if (!mage) {
+      throw new Error('Expected mage record in test fixture.');
+    }
+
+    mage.linkedRules = [{ kind: 'rules_section', id: 'mage_training' }];
+
+    service.indexPack(pack);
+
+    const bundle = service.buildPlayBundle({
+      packId: 'demo@0.1.0',
+      recipeId: 'spell_use',
+      focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+    });
+
+    expect(bundle?.rulesSections.map((section) => section.id)).toEqual(['mage_training']);
+  });
+
+  it('does not follow a second relationship hop when the recipe disables it', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+    const mage = compendium.records.find(
+      (record) => record.kind === 'class' && record.id === 'mage'
+    );
+
+    compendium.definitions.kinds[0].relationshipKinds = ['grants_spell'];
+    compendium.definitions.relationshipKinds.push({
+      id: 'grants_spell',
+      sourceKinds: ['class'],
+      targetKinds: ['spell'],
+      qualifierKeys: []
+    });
+    compendium.recipes[0].relationshipKinds = ['available_to', 'grants_spell'];
+    compendium.records.push({
+      kind: 'spell',
+      id: 'warding_shield',
+      name: 'Warding Shield',
+      aliases: ['warding-shield'],
+      summary: 'A protective veil of force.',
+      text: 'You conjure a ward of force around an ally.',
+      tags: ['defense'],
+      facets: [
+        { key: 'level', type: 'number', value: 1 },
+        { key: 'school', type: 'string', value: 'abjuration' },
+        { key: 'ritual', type: 'boolean', value: false }
+      ],
+      linkedRules: [],
+      relationships: [],
+      source: [{ sourceId: 'core', citation: 'Core Rules' }],
+      data: {}
+    });
+
+    if (!mage) {
+      throw new Error('Expected mage record in test fixture.');
+    }
+
+    mage.relationships = [
+      {
+        kind: 'grants_spell',
+        target: { kind: 'spell', id: 'warding_shield' },
+        qualifiers: []
+      }
+    ];
+
+    service.indexPack(pack);
+
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toEqual(
+      expect.objectContaining({
+        records: [
+          expect.objectContaining({ kind: 'spell', id: 'ember_dart' }),
+          expect.objectContaining({ kind: 'class', id: 'mage' })
+        ],
+        relationships: [
+          expect.objectContaining({
+            kind: 'available_to',
+            source: { kind: 'spell', id: 'ember_dart' },
+            target: { kind: 'class', id: 'mage' }
+          })
+        ]
+      })
+    );
+  });
+
+  it('follows one additional bounded hop when the recipe allows it', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+    const mage = compendium.records.find(
+      (record) => record.kind === 'class' && record.id === 'mage'
+    );
+
+    compendium.definitions.kinds[0].relationshipKinds = ['grants_spell'];
+    compendium.definitions.relationshipKinds.push({
+      id: 'grants_spell',
+      sourceKinds: ['class'],
+      targetKinds: ['spell'],
+      qualifierKeys: []
+    });
+    compendium.recipes[0].allowFollowupHop = true;
+    compendium.recipes[0].relationshipKinds = ['available_to', 'grants_spell'];
+    compendium.recipes[0].maxRecords = 4;
+    compendium.recipes[0].maxRelationships = 3;
+    compendium.records.push({
+      kind: 'spell',
+      id: 'warding_shield',
+      name: 'Warding Shield',
+      aliases: ['warding-shield'],
+      summary: 'A protective veil of force.',
+      text: 'You conjure a ward of force around an ally.',
+      tags: ['defense'],
+      facets: [
+        { key: 'level', type: 'number', value: 1 },
+        { key: 'school', type: 'string', value: 'abjuration' },
+        { key: 'ritual', type: 'boolean', value: false }
+      ],
+      linkedRules: [],
+      relationships: [],
+      source: [{ sourceId: 'core', citation: 'Core Rules' }],
+      data: {}
+    });
+
+    if (!mage) {
+      throw new Error('Expected mage record in test fixture.');
+    }
+
+    mage.relationships = [
+      {
+        kind: 'grants_spell',
+        target: { kind: 'spell', id: 'warding_shield' },
+        qualifiers: []
+      }
+    ];
+
+    service.indexPack(pack);
+
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toEqual(
+      expect.objectContaining({
+        records: expect.arrayContaining([
+          expect.objectContaining({ kind: 'spell', id: 'ember_dart' }),
+          expect.objectContaining({ kind: 'class', id: 'mage' }),
+          expect.objectContaining({ kind: 'spell', id: 'warding_shield' })
+        ]),
+        relationships: expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'available_to',
+            source: { kind: 'spell', id: 'ember_dart' },
+            target: { kind: 'class', id: 'mage' }
+          }),
+          expect.objectContaining({
+            kind: 'grants_spell',
+            source: { kind: 'class', id: 'mage' },
+            target: { kind: 'spell', id: 'warding_shield' }
+          })
+        ])
+      })
+    );
   });
 
   it('rejects duplicate section ids while loading a pack', () => {
@@ -275,5 +842,35 @@ describe('rules service', () => {
     expect(db.prepare('SELECT COUNT(*) AS count FROM rules_sections_fts').get()).toEqual({
       count: 0
     });
+  });
+
+  it('rejects duplicate compendium record ids while indexing a pack', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+
+    compendium.records.push({
+      ...compendium.records[0],
+      name: 'Mage Duplicate'
+    });
+
+    expect(() => service.indexPack(pack)).toThrow(/Duplicate compendium record id: class:mage/);
+  });
+
+  it('rejects duplicate play bundle recipe ids while indexing a pack', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = structuredClone(createCompendiumPack());
+    const compendium = requireCompendium(pack);
+
+    compendium.recipes.push({
+      ...compendium.recipes[0],
+      maxRecords: 5
+    });
+
+    expect(() => service.indexPack(pack)).toThrow(/Duplicate play bundle recipe id: spell_use/);
   });
 });

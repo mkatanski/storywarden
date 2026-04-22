@@ -13,6 +13,10 @@ import { loadNarrativeDefinitions } from '../narrative-state/definition-loader.j
 import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import { loadResolutionProfiles } from '../resolution/profile-loader.js';
 import type { ResolutionProfile } from '../resolution/types.js';
+import {
+  loadCompendiumBundle,
+  type LoadedCompendiumRecordEntry
+} from '../rules/definition-loader.js';
 import { validateModuleExamples } from './examples.js';
 import type { LoadedSystemModule, ModuleManifest, ModuleRule } from './types.js';
 import {
@@ -35,6 +39,15 @@ type PathKind = 'file' | 'directory';
 
 function toMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function formatZodIssues(error: z.ZodError) {
+  return error.issues
+    .map((issue) => {
+      const issuePath = issue.path.length > 0 ? issue.path.join('.') : '/';
+      return `${issuePath}: ${issue.message}`;
+    })
+    .join('; ');
 }
 
 function addDiagnostic(
@@ -97,7 +110,8 @@ function resolveReadableModulePath(
   relativePath: string,
   kind: PathKind,
   description: string,
-  diagnostics: ModuleDiagnostic[]
+  diagnostics: ModuleDiagnostic[],
+  failureCode?: string
 ) {
   try {
     const rootRealPath = fs.realpathSync(identity.rootDir);
@@ -142,7 +156,7 @@ function resolveReadableModulePath(
     addPathDiagnostic(
       diagnostics,
       identity,
-      kind === 'file' ? 'module_file_invalid' : 'module_directory_invalid',
+      failureCode ?? (kind === 'file' ? 'module_file_invalid' : 'module_directory_invalid'),
       message,
       relativePath
     );
@@ -273,7 +287,7 @@ function validateRawManifest(
   } catch (error) {
     addDiagnostic(diagnostics, {
       code: 'module_manifest_invalid',
-      message: `Invalid module manifest at ${manifestPath}: ${toMessage(error)}`,
+      message: `Invalid module manifest at ${manifestPath}: ${error instanceof z.ZodError ? formatZodIssues(error) : toMessage(error)}`,
       rootDir,
       file: 'module.yaml'
     });
@@ -284,6 +298,11 @@ function validateRawManifest(
 type LoadedRuleDocument = {
   rule: ModuleRule;
   relativePath: string;
+};
+
+type LoadedCompendiumBundle = NonNullable<LoadedSystemModule['compendium']>;
+type LoadedCompendiumValidationBundle = LoadedCompendiumBundle & {
+  recordEntries: LoadedCompendiumRecordEntry[];
 };
 
 function loadRuleDocuments(
@@ -352,6 +371,548 @@ function addRuleDuplicateIssue(
   });
 }
 
+function addCompendiumRecordDuplicateIssue(
+  diagnostics: ModuleDiagnostic[],
+  identity: ModuleIdentity,
+  duplicate: {
+    ref: string;
+    file: string;
+    recordIndex: number;
+  },
+  first: {
+    file: string;
+    recordIndex: number;
+  }
+) {
+  addDiagnostic(diagnostics, {
+    code: 'module_compendium_invalid',
+    message: `Duplicate compendium record id "${duplicate.ref}"`,
+    rootDir: identity.rootDir,
+    moduleId: identity.moduleId,
+    moduleVersion: identity.moduleVersion,
+    file: duplicate.file,
+    path: `records[${duplicate.recordIndex}].id`,
+    related: [
+      {
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: first.file,
+        path: `records[${first.recordIndex}].id`,
+        message: 'First declaration'
+      }
+    ]
+  });
+}
+
+function addCompendiumRecipeDuplicateIssue(
+  diagnostics: ModuleDiagnostic[],
+  identity: ModuleIdentity,
+  recipeFile: string,
+  duplicate: {
+    id: string;
+    recipeIndex: number;
+  },
+  first: {
+    recipeIndex: number;
+  }
+) {
+  addDiagnostic(diagnostics, {
+    code: 'module_compendium_invalid',
+    message: `Duplicate play bundle recipe id "${duplicate.id}"`,
+    rootDir: identity.rootDir,
+    moduleId: identity.moduleId,
+    moduleVersion: identity.moduleVersion,
+    file: recipeFile,
+    path: `recipes[${duplicate.recipeIndex}].id`,
+    related: [
+      {
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: recipeFile,
+        path: `recipes[${first.recipeIndex}].id`,
+        message: 'First declaration'
+      }
+    ]
+  });
+}
+
+function validateLoadedCompendiumIntegrity(input: {
+  identity: ModuleIdentity;
+  compendium: LoadedCompendiumValidationBundle;
+  ruleIds: Set<string>;
+  definitionsFile: string;
+  sourcesFile: string;
+  recipeFile: string;
+  diagnostics: ModuleDiagnostic[];
+}) {
+  const {
+    identity,
+    compendium,
+    ruleIds,
+    definitionsFile,
+    sourcesFile,
+    recipeFile,
+    diagnostics
+  } = input;
+  const kindDefinitions = new Map(
+    compendium.definitions.kinds.map((kindDefinition) => [kindDefinition.id, kindDefinition])
+  );
+  const relationshipDefinitions = new Map(
+    compendium.definitions.relationshipKinds.map((relationshipKind) => [
+      relationshipKind.id,
+      relationshipKind
+    ])
+  );
+  const declaredKinds = new Set(kindDefinitions.keys());
+  const declaredRelationshipKinds = new Set(relationshipDefinitions.keys());
+  const knownSourceIds = new Set(
+    compendium.sources.sources.map((sourceDefinition) => sourceDefinition.id)
+  );
+  const knownRefs = new Set(
+    compendium.records.map((record) => `${record.kind}:${record.id}`)
+  );
+
+  function recordLocation(recordIndex: number) {
+    const entry = compendium.recordEntries[recordIndex];
+
+    return {
+      file: entry?.sourceFile ?? definitionsFile,
+      recordIndex: entry?.recordIndex ?? recordIndex
+    };
+  }
+
+  const seenRecordRefs = new Map<
+    string,
+    {
+      file: string;
+      recordIndex: number;
+    }
+  >();
+
+  compendium.records.forEach((record, recordIndex) => {
+    const location = recordLocation(recordIndex);
+    const recordRef = `${record.kind}:${record.id}`;
+    const firstDeclaration = seenRecordRefs.get(recordRef);
+
+    if (firstDeclaration) {
+      addCompendiumRecordDuplicateIssue(
+        diagnostics,
+        identity,
+        {
+          ref: recordRef,
+          file: location.file,
+          recordIndex: location.recordIndex
+        },
+        firstDeclaration
+      );
+      return;
+    }
+
+    seenRecordRefs.set(recordRef, location);
+  });
+
+  compendium.records.forEach((record, recordIndex) => {
+    const location = recordLocation(recordIndex);
+
+    if (!declaredKinds.has(record.kind)) {
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Record "${record.kind}:${record.id}" uses undeclared kind "${record.kind}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: location.file,
+        path: `records[${location.recordIndex}].kind`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: definitionsFile,
+            message: 'Declared compendium kinds are defined here'
+          }
+        ]
+      });
+    }
+
+    const kindDefinition = kindDefinitions.get(record.kind);
+    const allowedFacetKeys = new Set(kindDefinition?.filterableFacetKeys ?? []);
+
+    record.facets.forEach((facet, facetIndex) => {
+      if (!kindDefinition || allowedFacetKeys.has(facet.key)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Record "${record.kind}:${record.id}" uses undeclared facet key "${facet.key}" for kind "${record.kind}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: location.file,
+        path: `records[${location.recordIndex}].facets[${facetIndex}].key`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: definitionsFile,
+            message: 'Allowed facet keys are declared on compendium kinds here'
+          }
+        ]
+      });
+    });
+
+    record.linkedRules.forEach((linkedRule, linkedRuleIndex) => {
+      if (linkedRule.kind === 'rules_section' && ruleIds.has(linkedRule.id)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Record "${record.kind}:${record.id}" references unknown linked rule "${linkedRule.id}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: location.file,
+        path: `records[${location.recordIndex}].linkedRules[${linkedRuleIndex}]`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: definitionsFile,
+            message: 'Rules must stay scoped to this module pack'
+          }
+        ]
+      });
+    });
+
+    record.source.forEach((sourceAttribution, sourceIndex) => {
+      if (knownSourceIds.has(sourceAttribution.sourceId)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Record "${record.kind}:${record.id}" references unknown source id "${sourceAttribution.sourceId}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: location.file,
+        path: `records[${location.recordIndex}].source[${sourceIndex}].sourceId`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: sourcesFile,
+            message: 'Compendium sources are declared here'
+          }
+        ]
+      });
+    });
+
+    record.relationships.forEach((relationship, relationshipIndex) => {
+      const relationshipDefinition = relationshipDefinitions.get(relationship.kind);
+
+      if (!declaredRelationshipKinds.has(relationship.kind)) {
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Record "${record.kind}:${record.id}" uses undeclared relationship kind "${relationship.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Relationship kinds are declared here'
+            }
+          ]
+        });
+      }
+
+      if (
+        kindDefinition &&
+        !kindDefinition.relationshipKinds.includes(relationship.kind)
+      ) {
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Record "${record.kind}:${record.id}" uses relationship kind "${relationship.kind}" not allowed for source kind "${record.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Per-kind allowed relationship kinds are declared here'
+            }
+          ]
+        });
+      }
+
+      if (
+        relationshipDefinition &&
+        !relationshipDefinition.sourceKinds.includes(record.kind)
+      ) {
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Relationship kind "${relationship.kind}" does not allow source kind "${record.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Relationship kind sourceKinds are declared here'
+            }
+          ]
+        });
+      }
+
+      if (
+        relationshipDefinition &&
+        !relationshipDefinition.targetKinds.includes(relationship.target.kind)
+      ) {
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Relationship kind "${relationship.kind}" does not allow target kind "${relationship.target.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].target.kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Relationship kind targetKinds are declared here'
+            }
+          ]
+        });
+      }
+
+      const qualifierDefinitions = new Map(
+        relationshipDefinition?.qualifierKeys.map((qualifier) => [
+          qualifier.key,
+          qualifier
+        ]) ?? []
+      );
+
+      relationship.qualifiers.forEach((qualifier, qualifierIndex) => {
+        const qualifierDefinition = qualifierDefinitions.get(qualifier.key);
+
+        if (!qualifierDefinition) {
+          addDiagnostic(diagnostics, {
+            code: 'module_compendium_invalid',
+            message: `Relationship kind "${relationship.kind}" uses undeclared qualifier key "${qualifier.key}"`,
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: location.file,
+            path: `records[${location.recordIndex}].relationships[${relationshipIndex}].qualifiers[${qualifierIndex}].key`,
+            related: [
+              {
+                rootDir: identity.rootDir,
+                moduleId: identity.moduleId,
+                moduleVersion: identity.moduleVersion,
+                file: definitionsFile,
+                message: 'Declared qualifier keys are defined on relationship kinds here'
+              }
+            ]
+          });
+          return;
+        }
+
+        if (qualifierDefinition.type === qualifier.type) {
+          return;
+        }
+
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Relationship qualifier "${qualifier.key}" expected type "${qualifierDefinition.type}" but received "${qualifier.type}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].qualifiers[${qualifierIndex}].type`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Qualifier key types are declared here'
+            }
+          ]
+        });
+      });
+
+      if (relationship.target.kind === 'rules_section') {
+        if (!ruleIds.has(relationship.target.id)) {
+          addDiagnostic(diagnostics, {
+            code: 'module_compendium_invalid',
+            message: `Record "${record.kind}:${record.id}" references unknown rules section target "${relationship.target.id}"`,
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: location.file,
+            path: `records[${location.recordIndex}].relationships[${relationshipIndex}].target`,
+            related: [
+              {
+                rootDir: identity.rootDir,
+                moduleId: identity.moduleId,
+                moduleVersion: identity.moduleVersion,
+                file: definitionsFile,
+                message: 'Rules relationships must resolve inside this module'
+              }
+            ]
+          });
+        }
+
+        return;
+      }
+
+      if (!declaredKinds.has(relationship.target.kind)) {
+        addDiagnostic(diagnostics, {
+          code: 'module_compendium_invalid',
+          message: `Record "${record.kind}:${record.id}" references undeclared target kind "${relationship.target.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: location.file,
+          path: `records[${location.recordIndex}].relationships[${relationshipIndex}].target.kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: definitionsFile,
+              message: 'Declared compendium kinds are defined here'
+            }
+          ]
+        });
+        return;
+      }
+
+      const targetRef = `${relationship.target.kind}:${relationship.target.id}`;
+
+      if (knownRefs.has(targetRef)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Record "${record.kind}:${record.id}" references unknown compendium target "${targetRef}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: location.file,
+        path: `records[${location.recordIndex}].relationships[${relationshipIndex}].target`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: recipeFile,
+            message: 'Recipes can only traverse records declared in this module pack'
+          }
+        ]
+      });
+    });
+  });
+
+  const seenRecipeIds = new Map<string, { recipeIndex: number }>();
+
+  compendium.recipes.forEach((recipe, recipeIndex) => {
+    const firstRecipe = seenRecipeIds.get(recipe.id);
+
+    if (firstRecipe) {
+      addCompendiumRecipeDuplicateIssue(
+        diagnostics,
+        identity,
+        recipeFile,
+        {
+          id: recipe.id,
+          recipeIndex
+        },
+        firstRecipe
+      );
+    } else {
+      seenRecipeIds.set(recipe.id, { recipeIndex });
+    }
+
+    recipe.seedKinds.forEach((seedKind, seedKindIndex) => {
+      if (declaredKinds.has(seedKind)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Recipe "${recipe.id}" references undeclared seed kind "${seedKind}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: recipeFile,
+        path: `recipes[${recipeIndex}].seedKinds[${seedKindIndex}]`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: definitionsFile,
+            message: 'Declared compendium kinds are defined here'
+          }
+        ]
+      });
+    });
+
+    recipe.relationshipKinds.forEach((relationshipKind, relationshipKindIndex) => {
+      if (declaredRelationshipKinds.has(relationshipKind)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_compendium_invalid',
+        message: `Recipe "${recipe.id}" references undeclared relationship kind "${relationshipKind}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: recipeFile,
+        path: `recipes[${recipeIndex}].relationshipKinds[${relationshipKindIndex}]`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: definitionsFile,
+            message: 'Declared relationship kinds are defined here'
+          }
+        ]
+      });
+    });
+  });
+}
+
 function validateLoadedModuleIntegrity(input: {
   identity: ModuleIdentity;
   resourcesFile: string;
@@ -370,6 +931,12 @@ function validateLoadedModuleIntegrity(input: {
     definitions: NarrativeDefinitionsDocument;
     definitionsFile: string;
   } | null;
+  compendium?: {
+    bundle: LoadedCompendiumValidationBundle;
+    definitionsFile: string;
+    sourcesFile: string;
+    recipeFile: string;
+  } | null;
   rules: LoadedRuleDocument[];
   diagnostics: ModuleDiagnostic[];
 }) {
@@ -380,6 +947,7 @@ function validateLoadedModuleIntegrity(input: {
     resolution,
     cadence,
     narrative,
+    compendium,
     rules,
     diagnostics
   } = input;
@@ -484,6 +1052,18 @@ function validateLoadedModuleIntegrity(input: {
 
     seenRuleIds.set(ruleDocument.rule.id, ruleDocument);
   });
+
+  if (compendium) {
+    validateLoadedCompendiumIntegrity({
+      identity,
+      compendium: compendium.bundle,
+      ruleIds: new Set(rules.map((ruleDocument) => ruleDocument.rule.id)),
+      definitionsFile: compendium.definitionsFile,
+      sourcesFile: compendium.sourcesFile,
+      recipeFile: compendium.recipeFile,
+      diagnostics
+    });
+  }
 }
 
 export type SystemModuleInspection = {
@@ -713,6 +1293,121 @@ export function inspectSystemModule(
         })()
       : undefined;
 
+  const compendium = manifest.compendium
+    ? (() => {
+        const definitionsPath = resolveReadableModulePath(
+          identity,
+          manifest.compendium.definitions,
+          'file',
+          'compendium.definitions',
+          diagnostics,
+          'module_compendium_invalid'
+        );
+        const sourcesPath = resolveReadableModulePath(
+          identity,
+          manifest.compendium.sources,
+          'file',
+          'compendium.sources',
+          diagnostics,
+          'module_compendium_invalid'
+        );
+        const recordPaths = manifest.compendium.records
+          .map((recordPath, index) => ({
+            relativePath: recordPath,
+            path: resolveReadableModulePath(
+              identity,
+              recordPath,
+              'file',
+              `compendium.records[${index}]`,
+              diagnostics,
+              'module_compendium_invalid'
+            )
+          }))
+          .filter(
+            (recordFile): recordFile is { relativePath: string; path: string } =>
+              recordFile.path !== null
+          );
+        const recipePath = resolveReadableModulePath(
+          identity,
+          manifest.compendium.recipes,
+          'file',
+          'compendium.recipes',
+          diagnostics,
+          'module_compendium_invalid'
+        );
+
+        if (
+          !definitionsPath ||
+          !sourcesPath ||
+          recordPaths.length !== manifest.compendium.records.length ||
+          !recipePath
+        ) {
+          return null;
+        }
+
+        try {
+          return {
+            definitionsPath,
+            sourcesPath,
+            recordPaths: recordPaths.map((recordFile) => recordFile.path),
+            recipePath,
+            ...(() => {
+              const loaded = loadCompendiumBundle({
+                rootDir: identity.rootDir,
+                definitionsPath,
+                sourcesPath,
+                recordFiles: recordPaths,
+                recipesPath: recipePath
+              });
+
+              return loaded;
+            })()
+          };
+        } catch (error) {
+          addDiagnostic(diagnostics, {
+            code: 'module_compendium_invalid',
+            message: `Invalid compendium bundle: ${toMessage(error)}`,
+            rootDir,
+            moduleId: manifest.id,
+            moduleVersion: manifest.version,
+            file: 'module.yaml',
+            path: 'compendium',
+            related: [
+              {
+                rootDir,
+                moduleId: manifest.id,
+                moduleVersion: manifest.version,
+                file: manifest.compendium.definitions,
+                message: 'Compendium definitions are declared here'
+              },
+              {
+                rootDir,
+                moduleId: manifest.id,
+                moduleVersion: manifest.version,
+                file: manifest.compendium.sources,
+                message: 'Compendium sources are declared here'
+              },
+              ...manifest.compendium.records.map((recordFile) => ({
+                rootDir,
+                moduleId: manifest.id,
+                moduleVersion: manifest.version,
+                file: recordFile,
+                message: 'Compendium records are declared here'
+              })),
+              {
+                rootDir,
+                moduleId: manifest.id,
+                moduleVersion: manifest.version,
+                file: manifest.compendium.recipes,
+                message: 'Compendium recipes are declared here'
+              }
+            ]
+          });
+          return null;
+        }
+      })()
+    : undefined;
+
   const rules = loadRuleDocuments(identity, manifest.rules, diagnostics);
 
   validateLoadedModuleIntegrity({
@@ -737,6 +1432,15 @@ export function inspectSystemModule(
       ? {
           definitions: narrative.definitions,
           definitionsFile: manifest.narrative?.definitions ?? 'narrative/definitions.yaml'
+        }
+      : undefined,
+    compendium: compendium
+      ? {
+          bundle: compendium,
+          definitionsFile:
+            manifest.compendium?.definitions ?? 'compendium/definitions.yaml',
+          sourcesFile: manifest.compendium?.sources ?? 'compendium/sources.yaml',
+          recipeFile: manifest.compendium?.recipes ?? 'compendium/recipes.yaml'
         }
       : undefined,
     rules,
@@ -855,6 +1559,18 @@ export function inspectSystemModule(
       resolution: resolution ?? undefined,
       cadence: cadence ?? undefined,
       narrative: narrative ?? undefined,
+      compendium: compendium
+        ? {
+            definitionsPath: compendium.definitionsPath,
+            sourcesPath: compendium.sourcesPath,
+            recipePath: compendium.recipePath,
+            recordPaths: compendium.recordPaths,
+            definitions: compendium.definitions,
+            sources: compendium.sources,
+            records: compendium.records,
+            recipes: compendium.recipes
+          }
+        : undefined,
       rules: rules.map((entry) => entry.rule)
     }
   };

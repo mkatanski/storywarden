@@ -19,6 +19,9 @@ character:
       - /narrative/origin
     primaryTraits:
       - /mechanics/core
+capabilities:
+  families:
+    - rules_compendium_access
 resolution:
   profiles: resolution/profiles.yaml
 cadence:
@@ -27,6 +30,12 @@ narrative:
   definitions: narrative/definitions.yaml
 templates:
   characters: templates/characters
+compendium:
+  definitions: compendium/definitions.yaml
+  sources: compendium/sources.yaml
+  records:
+    - compendium/records.yaml
+  recipes: compendium/recipes.yaml
 rules:
   - rules/ability_checks.yaml
   - rules/initiative.yaml

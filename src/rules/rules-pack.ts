@@ -1,5 +1,11 @@
 import fs from 'node:fs';
-import type { ModuleRule } from '../modules/types.js';
+import type { LoadedSystemModule } from '../modules/types.js';
+import {
+  compendiumKindDefinitionSchema,
+  compendiumRecordSchema,
+  playBundleRecipeSchema,
+  relationshipKindDefinitionSchema
+} from './types.js';
 import { z } from 'zod';
 
 const rulesPackSchema = z.object({
@@ -11,26 +17,41 @@ const rulesPackSchema = z.object({
       id: z.string(),
       title: z.string(),
       text: z.string()
-    })
-  )
+    }).passthrough()
+  ),
+  compendium: z.object({
+    definitions: z.object({
+      kinds: z.array(compendiumKindDefinitionSchema).default([]),
+      relationshipKinds: z.array(relationshipKindDefinitionSchema).default([])
+    }).default({
+      kinds: [],
+      relationshipKinds: []
+    }),
+    records: z.array(compendiumRecordSchema).default([]),
+    recipes: z.array(playBundleRecipeSchema).default([])
+  }).optional().default({
+    definitions: {
+      kinds: [],
+      relationshipKinds: []
+    },
+    records: [],
+    recipes: []
+  })
 });
 
-export type RulesPack = z.infer<typeof rulesPackSchema>;
+export type RulesPack = z.input<typeof rulesPackSchema>;
 
-export function createRulesPackFromModule(input: {
-  id: string;
-  version: string;
-  rules: ModuleRule[];
-}): RulesPack {
+export function createRulesPackFromModule(input: LoadedSystemModule): RulesPack {
   return {
     id: `${input.id}@${input.version}`,
     system: input.id,
     version: input.version,
-    sections: input.rules.map((rule) => ({
-      id: rule.id,
-      title: rule.title,
-      text: rule.text
-    }))
+    sections: input.rules,
+    compendium: {
+      definitions: input.compendium?.definitions ?? { kinds: [], relationshipKinds: [] },
+      records: input.compendium?.records ?? [],
+      recipes: input.compendium?.recipes ?? []
+    }
   };
 }
 

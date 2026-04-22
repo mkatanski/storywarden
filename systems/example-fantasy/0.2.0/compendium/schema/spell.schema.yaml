@@ -1,0 +1,12 @@
+type: object
+required:
+  - level
+  - school
+properties:
+  level:
+    type: integer
+    minimum: 1
+  school:
+    type: string
+    minLength: 1
+additionalProperties: false

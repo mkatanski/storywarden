@@ -172,7 +172,9 @@ describe('createCodexGmRuntime', () => {
       subscriptionConfig,
       expect.objectContaining({
         config: expect.objectContaining({
-          developer_instructions: expect.stringContaining('You are the sole GM'),
+          developer_instructions: expect.stringMatching(
+            /You are the sole GM[\s\S]*rules lookup[\s\S]*compendium lookup[\s\S]*play-bundle lookup/
+          ),
           mcp_servers: {
             codex_dm: {
               args: expect.arrayContaining([

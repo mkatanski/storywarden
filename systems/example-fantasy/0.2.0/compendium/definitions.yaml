@@ -1,0 +1,35 @@
+kinds:
+  - id: class
+    dataSchema: schema/class.schema.yaml
+    filterableFacetKeys:
+      - role
+    relationshipKinds:
+      - grants_feature
+      - offers_spell
+  - id: feature
+    dataSchema: schema/feature.schema.yaml
+    filterableFacetKeys:
+      - tier
+  - id: spell
+    dataSchema: schema/spell.schema.yaml
+    filterableFacetKeys:
+      - level
+      - school
+    relationshipKinds:
+      - available_to
+relationshipKinds:
+  - id: grants_feature
+    sourceKinds:
+      - class
+    targetKinds:
+      - feature
+  - id: offers_spell
+    sourceKinds:
+      - class
+    targetKinds:
+      - spell
+  - id: available_to
+    sourceKinds:
+      - spell
+    targetKinds:
+      - class

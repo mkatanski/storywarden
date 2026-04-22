@@ -1,3 +1,16 @@
 id: awareness
 title: Awareness
+summary: Procedure for noticing danger, clues, and terrain shifts during the expedition.
 text: Use vigilance when the expedition notices danger, clues, or shifting ground.
+sectionType: procedure
+tags:
+  - exploration
+  - perception
+linkedRules:
+  - kind: rules_section
+    id: expedition
+relationships: []
+source:
+  - sourceId: expedition_guide
+    citation: Expedition Guide
+    locator: Awareness

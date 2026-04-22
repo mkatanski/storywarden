@@ -1580,4 +1580,86 @@ describe('tool registry', () => {
       })
     ).rejects.toThrow(/Duplicate duration update/);
   });
+
+  it('routes compendium entry lookup, search, related traversal, and play bundles', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      getCompendiumEntry: async (input) => ({ tool: 'getCompendiumEntry', input }),
+      searchCompendium: async (input) => ({ tool: 'searchCompendium', input }),
+      getRelatedCompendium: async (input) => ({ tool: 'getRelatedCompendium', input }),
+      buildPlayRulesBundle: async (input) => ({ tool: 'buildPlayRulesBundle', input }),
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('get_compendium_entry', {
+        kind: 'spell',
+        idOrName: 'Ember Dart'
+      })
+    ).resolves.toEqual({
+      tool: 'getCompendiumEntry',
+      input: { kind: 'spell', idOrName: 'Ember Dart' }
+    });
+
+    await expect(
+      registry.execute('search_compendium', {
+        kind: 'spell',
+        query: 'fire',
+        filters: [{ key: 'level', equals: 1 }]
+      })
+    ).resolves.toEqual({
+      tool: 'searchCompendium',
+      input: {
+        kind: 'spell',
+        query: 'fire',
+        filters: [{ key: 'level', equals: 1 }]
+      }
+    });
+
+    await expect(
+      registry.execute('get_related_compendium', {
+        ref: { kind: 'class', id: 'mage' },
+        direction: 'reverse',
+        relationshipKinds: ['available_to'],
+        targetKinds: ['spell'],
+        limit: 3
+      })
+    ).resolves.toEqual({
+      tool: 'getRelatedCompendium',
+      input: {
+        ref: { kind: 'class', id: 'mage' },
+        direction: 'reverse',
+        relationshipKinds: ['available_to'],
+        targetKinds: ['spell'],
+        limit: 3
+      }
+    });
+
+    await expect(
+      registry.execute('build_play_rules_bundle', {
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).resolves.toEqual({
+      tool: 'buildPlayRulesBundle',
+      input: {
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      }
+    });
+  });
 });

@@ -55,7 +55,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - platform-readiness epics are complete on `main`
 - current next major milestone is the first real D&D system module
 - Codex SDK live GM runtime with local subscription or API-backed auth
-- deterministic local MCP tool bridge for rules, scene state, checkpoints, characters, mechanics, cadence, and narrative state
+- deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, cadence, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`
 - per-campaign module pinning, locale, versioned policy files, and next-turn policy activation
@@ -68,7 +68,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - durable narrative state for refs, relationships, consequences, threads, and narrative influence
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
-- module-backed rules indexing with FTS search
+- pack-scoped rules and compendium indexing with exact lookup, FTS search, structured filtering, relationship traversal, and play-bundle assembly
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
 - terminal REPL with an unattached shell, explicit campaign/session lifecycle, and persistent live sessions

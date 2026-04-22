@@ -1,3 +1,16 @@
 id: initiative
 title: Initiative
+summary: Procedure for determining turn order in combat.
 text: Roll initiative at the start of combat and act in descending order.
+sectionType: combat_procedure
+tags:
+  - combat
+  - order
+linkedRules:
+  - kind: rules_section
+    id: ability_checks
+relationships: []
+source:
+  - sourceId: core_rules
+    citation: Core Rules
+    locator: Initiative

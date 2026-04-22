@@ -136,8 +136,11 @@ The repo is therefore in this state:
   - `advancement_derived_actor_state`
   - `owned_runtime_collections`
   - `entity_instantiation`
-- index module rules into SQLite FTS
-- scope rules lookup to the active module pack
+- load enriched rules-section documents from system modules
+- validate optional normalized compendium bundles declared in `module.yaml`
+- index module rules sections and compendium records into SQLite
+- scope rules and compendium retrieval to the active module pack
+- expose deterministic compendium lookup, search, relationship traversal, and play-bundle assembly through the GM runtime
 - support optional module seams for:
   - resolution
   - cadence
@@ -208,7 +211,7 @@ Recommended order:
    - resources/effects
    - cadence/resolution definitions
    - prompt fragments
-   - starter rules data
+   - starter rules and normalized compendium data
 5. validate it with:
    - `npm run module:check -- dnd5e-basic@1.0.0`
    - end-to-end local sessions

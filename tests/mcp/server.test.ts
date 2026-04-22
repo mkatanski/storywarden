@@ -91,7 +91,11 @@ const runtimeToolNames = [
   'set_travel_pace',
   'start_rest',
   'complete_rest',
-  'interrupt_rest'
+  'interrupt_rest',
+  'get_compendium_entry',
+  'search_compendium',
+  'get_related_compendium',
+  'build_play_rules_bundle'
 ] as const;
 
 function createCadenceSnapshot(): CadenceSnapshot {
@@ -680,6 +684,111 @@ describe('startMcpServer runtime tools', () => {
           scopeType: 'session',
           scopeId: 'session-1'
         })
+      ],
+      [
+        'get_compendium_entry',
+        {
+          entry: {
+            kind: 'spell',
+            id: 'ember_dart',
+            name: 'Ember Dart',
+            aliases: ['ember-dart'],
+            summary: 'A quick burst of fire.',
+            text: 'You hurl a mote of fire.',
+            tags: ['magic', 'fire'],
+            facets: [],
+            linkedRules: [{ kind: 'rules_section', id: 'ability_checks' }],
+            relationships: [],
+            source: [{ sourceId: 'core_rules', citation: 'Core Rules' }],
+            data: { level: 1 }
+          }
+        }
+      ],
+      [
+        'search_compendium',
+        {
+          records: [
+            {
+              kind: 'spell',
+              id: 'ember_dart',
+              name: 'Ember Dart',
+              aliases: ['ember-dart'],
+              summary: 'A quick burst of fire.',
+              text: 'You hurl a mote of fire.',
+              tags: ['magic', 'fire'],
+              facets: [],
+              linkedRules: [{ kind: 'rules_section', id: 'ability_checks' }],
+              relationships: [],
+              source: [{ sourceId: 'core_rules', citation: 'Core Rules' }],
+              data: { level: 1 }
+            }
+          ]
+        }
+      ],
+      [
+        'get_related_compendium',
+        {
+          related: [
+            {
+              relationship: {
+                kind: 'available_to',
+                source: { kind: 'spell', id: 'ember_dart' },
+                target: { kind: 'class', id: 'fighter' },
+                qualifiers: []
+              },
+              record: {
+                kind: 'spell',
+                id: 'ember_dart',
+                name: 'Ember Dart',
+                aliases: ['ember-dart'],
+                summary: 'A quick burst of fire.',
+                text: 'You hurl a mote of fire.',
+                tags: ['magic', 'fire'],
+                facets: [],
+                linkedRules: [{ kind: 'rules_section', id: 'ability_checks' }],
+                relationships: [],
+                source: [{ sourceId: 'core_rules', citation: 'Core Rules' }],
+                data: { level: 1 }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        'build_play_rules_bundle',
+        {
+          bundle: {
+            recipeId: 'starter_class_reference',
+            focusRefs: [{ kind: 'class', id: 'fighter' }],
+            records: [
+              {
+                kind: 'class',
+                id: 'fighter',
+                name: 'Fighter',
+                aliases: [],
+                summary: 'Martial expert who thrives in direct combat.',
+                tags: ['martial'],
+                facets: [],
+                linkedRules: [{ kind: 'rules_section', id: 'initiative' }],
+                relationships: [],
+                source: [{ sourceId: 'core_rules', citation: 'Core Rules' }],
+                data: { hitDie: 'd10' }
+              }
+            ],
+            rulesSections: [
+              {
+                id: 'initiative',
+                title: 'Initiative',
+                text: 'Act in order.',
+                tags: [],
+                linkedRules: [],
+                relationships: [],
+                source: [{ sourceId: 'core_rules', citation: 'Core Rules' }]
+              }
+            ],
+            relationships: []
+          }
+        }
       ]
     ]);
     const toolInputs = new Map<string, Record<string, unknown>>([
@@ -915,10 +1024,44 @@ describe('startMcpServer runtime tools', () => {
           interrupted: false
         }
       ],
-      ['interrupt_rest', { restStateId: 'rest_1' }]
+      ['interrupt_rest', { restStateId: 'rest_1' }],
+      ['get_compendium_entry', { kind: 'spell', idOrName: 'Ember Dart' }],
+      ['search_compendium', { kind: 'spell', query: 'fire', filters: [{ key: 'level', equals: 1 }] }],
+      [
+        'get_related_compendium',
+        {
+          ref: { kind: 'class', id: 'fighter' },
+          direction: 'reverse',
+          relationshipKinds: ['available_to'],
+          targetKinds: ['spell'],
+          limit: 3
+        }
+      ],
+      [
+        'build_play_rules_bundle',
+        {
+          recipeId: 'starter_class_reference',
+          focusRefs: [{ kind: 'class', id: 'fighter' }]
+        }
+      ]
     ]);
 
-    mcpHarness.execute.mockImplementation(async (name: string) => outputs.get(name));
+    mcpHarness.execute.mockImplementation(async (name: string) => {
+      const output = outputs.get(name);
+
+      switch (name) {
+        case 'get_compendium_entry':
+          return (output as { entry: unknown }).entry;
+        case 'search_compendium':
+          return (output as { records: unknown }).records;
+        case 'get_related_compendium':
+          return (output as { related: unknown }).related;
+        case 'build_play_rules_bundle':
+          return (output as { bundle: unknown }).bundle;
+        default:
+          return output;
+      }
+    });
 
     try {
       await startMcpServer(options);

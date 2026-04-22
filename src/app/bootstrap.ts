@@ -723,6 +723,34 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
       return hits;
     },
+    getCompendiumEntry: async (input) =>
+      rules.getCompendiumEntry({
+        packId: rulesPackId,
+        kind: input.kind,
+        idOrName: input.idOrName
+      }),
+    searchCompendium: async (input) =>
+      rules.searchCompendium({
+        packId: rulesPackId,
+        kind: input.kind,
+        query: input.query,
+        filters: input.filters
+      }),
+    getRelatedCompendium: async (input) =>
+      rules.getRelated({
+        packId: rulesPackId,
+        ref: input.ref,
+        direction: input.direction,
+        relationshipKinds: input.relationshipKinds,
+        targetKinds: input.targetKinds,
+        limit: input.limit
+      }),
+    buildPlayRulesBundle: async (input) =>
+      rules.buildPlayBundle({
+        packId: rulesPackId,
+        recipeId: input.recipeId,
+        focusRefs: input.focusRefs
+      }),
     loadScene: async () => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
     saveScene: async (input) => {
       const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;

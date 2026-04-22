@@ -1,3 +1,16 @@
 id: expedition
 title: Expedition Rhythm
+summary: Cadence guidance for short exchanges and breather recoveries during travel.
 text: Exchanges model short bursts of risk, while breather rests restore steadiness after ten uninterrupted minutes.
+sectionType: procedure
+tags:
+  - exploration
+  - cadence
+linkedRules:
+  - kind: rules_section
+    id: awareness
+relationships: []
+source:
+  - sourceId: expedition_guide
+    citation: Expedition Guide
+    locator: Expedition Rhythm
