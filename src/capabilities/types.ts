@@ -11,9 +11,18 @@ export const capabilityFamilyIdSchema = z.enum([
 
 export type CapabilityFamilyId = z.infer<typeof capabilityFamilyIdSchema>;
 
+export const advancementDerivedActorStateCapabilitySchema = z
+  .object({
+    provider: definitionIdSchema,
+    config: z.string().trim().min(1)
+  })
+  .strict();
+
 export const capabilityDeclarationSchema = z
   .object({
-    families: z.array(capabilityFamilyIdSchema).default([])
+    families: z.array(capabilityFamilyIdSchema).default([]),
+    advancementDerivedActorState:
+      advancementDerivedActorStateCapabilitySchema.optional()
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -30,6 +39,26 @@ export const capabilityDeclarationSchema = z
       }
 
       seen.add(family);
+    }
+
+    const hasFamily = seen.has('advancement_derived_actor_state');
+
+    if (input.advancementDerivedActorState && !hasFamily) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['advancementDerivedActorState'],
+        message:
+          'advancementDerivedActorState requires the advancement_derived_actor_state family'
+      });
+    }
+
+    if (hasFamily && !input.advancementDerivedActorState) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['advancementDerivedActorState'],
+        message:
+          'advancement_derived_actor_state requires advancementDerivedActorState config'
+      });
     }
   });
 
@@ -103,9 +132,36 @@ export const derivedOutputSchema = z.discriminatedUnion('kind', [
 
 export const derivedOutputDocumentSchema = z
   .object({
+    providerId: definitionIdSchema,
+    providerVersion: z.string().trim().min(1),
+    sourceSheetVersion: z.number().int().min(1),
+    compiledAt: z.string().trim().min(1),
     outputs: z.array(derivedOutputSchema).default([])
   })
-  .strict();
+  .strict()
+  .superRefine((document, ctx) => {
+    const seen = new Map<string, Set<DerivedOutput['kind']>>();
+
+    document.outputs.forEach((output, index) => {
+      const seenKinds = seen.get(output.id);
+
+      if (seenKinds) {
+        if (output.kind === 'access_ref' && seenKinds.size === 1 && seenKinds.has('access_ref')) {
+          seenKinds.add(output.kind);
+          return;
+        }
+
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['outputs', index, 'id'],
+          message: `Duplicate derived output id: ${output.id}`
+        });
+        return;
+      }
+
+      seen.set(output.id, new Set([output.kind]));
+    });
+  });
 
 export type DerivedOutput = z.infer<typeof derivedOutputSchema>;
 export type DerivedOutputDocument = z.infer<typeof derivedOutputDocumentSchema>;

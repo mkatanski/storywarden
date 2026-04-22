@@ -11,6 +11,7 @@ import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
+import { createCharacterDerivedStateRepository } from '../db/repositories/character-derived-state-repository.js';
 import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
@@ -31,6 +32,11 @@ import { createEffectStateService } from '../character-state/effect-state-servic
 import { createRecoveryService } from '../character-state/recovery-service.js';
 import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
+import {
+  assertAdvancementDerivedStateLookupConfigured,
+  createAdvancementDerivedStateService
+} from '../advancement-derived-state/service.js';
+import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
 import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
@@ -94,6 +100,7 @@ type LiveSessionOptions = {
     title: string;
     synopsis: string;
   }>;
+  advancementDerivedStateLookup?: Record<string, unknown>;
   playMode?: PlayMode;
   createGmRuntime?: (
     config: AppConfig,
@@ -394,6 +401,18 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     campaignId,
     dataDir
   });
+  assertAdvancementDerivedStateLookupConfigured({
+    system: initialResources.system,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    consumer: 'createLiveSession'
+  });
+  const characterDerivedState = createCharacterDerivedStateRepository(db);
+  const advancementDerivedStateService = initialResources.system.advancementDerivedActorState
+    ? createAdvancementDerivedStateService({
+        system: initialResources.system,
+        repo: characterDerivedState
+      })
+    : undefined;
   const transaction = <T>(work: () => T) => db.transaction(work)();
   const projectionService = createCharacterStateProjectionService({
     resourceRepo: characterResources,
@@ -430,6 +449,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     repo: characters,
     transaction,
     projectionService,
+    advancementDerivedStateService,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     system: initialResources.system
   });
   let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
@@ -656,8 +677,16 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         continue;
       }
 
-      const reconciliation = projectionService.reconcileCharacterState({
+      const repaired = rebuildCharacterDerivedStateIfStale({
         character,
+        advancementDerivedStateService,
+        advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+        characterRepo: characters,
+        mappings: initialResources.system.character.mappings
+      });
+
+      const reconciliation = projectionService.reconcileCharacterState({
+        character: repaired.character,
         trigger: 'startup'
       });
 

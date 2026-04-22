@@ -652,7 +652,8 @@ describe('game repositories', () => {
       '0012_turn_explanation_state_ids.sql',
       '0013_pending_narrative_influences.sql',
       '0014_session_lifecycle.sql',
-      '0015_rules_compendium_foundation.sql'
+      '0015_rules_compendium_foundation.sql',
+      '0016_character_derived_state.sql'
     ]);
   });
 

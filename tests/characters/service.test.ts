@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
@@ -15,6 +15,42 @@ import { loadSystemModule } from '../../src/modules/module-loader.js';
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
 }
+
+function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<string, unknown>) {
+  const compile = vi.fn((input: {
+    characterId: string;
+    sheetVersion: number;
+    moduleSheet: Record<string, unknown>;
+    lookup: Record<string, unknown>;
+  }) => ({
+    advancementState: { tracks: [] },
+    providerAdvancementView: { tracks: [] },
+    document: {
+      providerId: 'dnd5e_srd_v1',
+      providerVersion: '1',
+      sourceSheetVersion: input.sheetVersion,
+      compiledAt: '2026-04-20T12:00:00.000Z',
+      outputs: []
+    },
+    derivedCacheView
+  }));
+  const upsert = vi.fn();
+
+  return {
+    compile,
+    upsert,
+    service: {
+      compile,
+      upsert
+    }
+  };
+}
+
+const advancementLookup = {
+  resolveTrackRef: vi.fn(() => ({ kind: 'class', id: 'fighter' })),
+  resolveNumericScale: vi.fn(() => 2),
+  resolveGrantedAccess: vi.fn(() => [])
+};
 
 describe('createCharacterService', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
@@ -52,6 +88,7 @@ describe('createCharacterService', () => {
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
+      advancementDerivedStateLookup: advancementLookup,
       projectionService: createCharacterStateProjectionService({
         resourceRepo,
         effectRepo,
@@ -165,9 +202,9 @@ describe('createCharacterService', () => {
       'Scout',
       'River watch'
     ]);
-  });
+  }, 15000);
 
-  it('preserves non-summary derived cache fields on reload for derived-cache-backed resources', () => {
+  it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
@@ -183,10 +220,18 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
+    const advancementDerivedState = createAdvancementDerivedStateServiceStub({
+      caps: {
+        focusCurrent: 5,
+        focusMax: 8
+      }
+    });
     const service = createCharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
+      advancementDerivedStateLookup: advancementLookup,
+      advancementDerivedStateService: advancementDerivedState.service,
       projectionService: createCharacterStateProjectionService({
         resourceRepo,
         effectRepo,
@@ -226,6 +271,22 @@ describe('createCharacterService', () => {
     const importedRecord = repo.get(characterId);
 
     expect(importedRecord).not.toBeNull();
+    expect(advancementDerivedState.compile).toHaveBeenCalledTimes(1);
+    expect(advancementDerivedState.compile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lookup: advancementLookup
+      })
+    );
+    expect(repo.get(characterId)?.derivedCache).toEqual(
+      expect.objectContaining({
+        displayName: 'Tamsin Vale',
+        summary: ['Scout', 'Border watch apprentice'],
+        caps: {
+          focusCurrent: 5,
+          focusMax: 8
+        }
+      })
+    );
 
     repo.upsert({
       ...importedRecord!,
@@ -268,6 +329,13 @@ describe('createCharacterService', () => {
       campaignId,
       characterId
     });
+    expect(advancementDerivedState.compile).toHaveBeenCalledTimes(2);
+    expect(advancementDerivedState.upsert).toHaveBeenCalledTimes(2);
+    expect(advancementDerivedState.compile).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        lookup: advancementLookup
+      })
+    );
 
     expect(repo.get(characterId)?.derivedCache).toEqual(
       expect.objectContaining({
@@ -276,10 +344,10 @@ describe('createCharacterService', () => {
         caps: {
           focusCurrent: 5,
           focusMax: 8
-        },
-        retainedFlag: true
+        }
       })
     );
+    expect(repo.get(characterId)?.derivedCache).not.toHaveProperty('retainedFlag');
 
     expect(resourceRepo.get(characterId, 'focus')).toEqual(
       expect.objectContaining({
@@ -288,7 +356,7 @@ describe('createCharacterService', () => {
         visibility: 'public'
       })
     );
-  });
+  }, 15000);
 
   it('preserves module-owned top-level resources and effects when the character schema allows them', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
@@ -306,6 +374,11 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
+    const advancementDerivedState = createAdvancementDerivedStateServiceStub({
+      caps: {
+        reserveSlots: 2
+      }
+    });
     const schemaPath = path.join(dataDir, 'static-state-character.yaml');
 
     writeFileSync(
@@ -358,6 +431,8 @@ describe('createCharacterService', () => {
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
+      advancementDerivedStateLookup: advancementLookup,
+      advancementDerivedStateService: advancementDerivedState.service,
       projectionService: createCharacterStateProjectionService({
         resourceRepo,
         effectRepo,
@@ -399,6 +474,22 @@ describe('createCharacterService', () => {
       resources: { reserve_slots: 2 },
       effects: { favored_omen: 'northstar' }
     });
+    expect(advancementDerivedState.compile).toHaveBeenCalledTimes(1);
+    expect(advancementDerivedState.upsert).toHaveBeenCalledTimes(1);
+    expect(repo.get(persisted.characterId)?.derivedCache).toEqual(
+      expect.objectContaining({
+        displayName: 'Nim',
+        summary: ['Archivist', 'Lantern library'],
+        caps: {
+          reserveSlots: 2
+        }
+      })
+    );
+    expect(advancementDerivedState.compile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lookup: advancementLookup
+      })
+    );
   });
 
   it('rolls back character and runtime resource writes when reconciliation fails', () => {

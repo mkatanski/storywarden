@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import YAML from 'yaml';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
@@ -20,6 +21,7 @@ import type { GmRunContext } from '../../src/gm/types.js';
 import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
 
 const tempDirs: string[] = [];
+const tempSystemRoots: string[] = [];
 
 async function createTempDir() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-live-'));
@@ -31,7 +33,54 @@ afterEach(async () => {
   await Promise.all(
     tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
   );
+  await Promise.all(
+    tempSystemRoots.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
+  );
 });
+
+async function createCapabilityEnabledRepoSystem() {
+  const systemId = `advancement-derived-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const version = '0.0.1';
+  const sourceRoot = path.join(process.cwd(), 'systems', 'example-fantasy', '0.2.0');
+  const systemRoot = path.join(process.cwd(), 'systems', systemId);
+  const targetRoot = path.join(systemRoot, version);
+  const modulePath = path.join(targetRoot, 'module.yaml');
+
+  tempSystemRoots.push(systemRoot);
+  await fs.cp(sourceRoot, targetRoot, { recursive: true });
+
+  const moduleDocument = YAML.parse(await fs.readFile(modulePath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  moduleDocument.id = systemId;
+  moduleDocument.version = version;
+  moduleDocument.capabilities = {
+    families: ['advancement_derived_actor_state'],
+    advancementDerivedActorState: {
+      provider: 'dnd5e_srd_v1',
+      config: 'capabilities/advancement-derived-state.yaml'
+    }
+  };
+
+  await fs.mkdir(path.join(targetRoot, 'capabilities'), { recursive: true });
+  await fs.writeFile(modulePath, YAML.stringify(moduleDocument), 'utf8');
+  await fs.writeFile(
+    path.join(targetRoot, 'capabilities', 'advancement-derived-state.yaml'),
+    [
+      'canonicalAdvancementPath: /mechanics/advancement',
+      'lookupRoles: {}',
+      'compatibility:',
+      '  derivedCacheLayout: dnd5e_srd_v1'
+    ].join('\n'),
+    'utf8'
+  );
+
+  return {
+    systemId,
+    systemVersion: version
+  };
+}
 
 describe('createLiveSession', () => {
   it('emits a GM-first session opening without creating a normal turn', async () => {
@@ -1048,6 +1097,50 @@ tone:
         }
       )
     ).toThrowError(/campaignId must be a single safe path segment/);
+  });
+
+  it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const campaignId = 'campaign-derived-state';
+    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+
+    campaigns.ensure({
+      id: campaignId,
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), {
+      recursive: true
+    });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+
+    expect(() =>
+      createLiveSession(
+        {
+          OPENAI_API_KEY: 'test-key',
+          CODEX_DM_DATA_DIR: dataDir
+        },
+        {
+          campaignId
+        }
+      )
+    ).toThrowError(/advancementDerivedStateLookup is required/);
   });
 
   it('restores persisted scene state into the next GM context packet', async () => {

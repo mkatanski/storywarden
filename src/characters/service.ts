@@ -9,12 +9,16 @@ import {
   readYamlFile,
   writeYamlFile
 } from './files.js';
-import { getPointer } from './json-pointer.js';
 import { createCharacterSchemaValidator } from './schema-validator.js';
 import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
 } from '../character-state/projection-service.js';
+import type { CompiledCharacterDerivedState } from '../advancement-derived-state/types.js';
+import {
+  mergeCharacterSummaryIntoDerivedCache,
+  summarizeModuleSheet
+} from './summary.js';
 
 type RuntimeCharacterRecord = {
   id: string;
@@ -40,6 +44,19 @@ type CharacterServiceOptions = {
   repo: CharacterRepositoryLike;
   transaction: <T>(work: () => T) => T;
   projectionService: CharacterStateProjectionService;
+  advancementDerivedStateService?: {
+    compile(input: {
+      characterId: string;
+      sheetVersion: number;
+      moduleSheet: Record<string, unknown>;
+      lookup: Record<string, unknown>;
+    }): CompiledCharacterDerivedState | null;
+    upsert(input: {
+      characterId: string;
+      compiled: CompiledCharacterDerivedState;
+    }): void;
+  };
+  advancementDerivedStateLookup?: Record<string, unknown>;
   system: {
     id: string;
     version: string;
@@ -56,36 +73,28 @@ type CharacterServiceOptions = {
   };
 };
 
-function buildDerivedCache(
-  existing: Record<string, unknown> | undefined,
-  summary: CharacterSummary
-) {
-  return {
-    ...(existing ?? {}),
-    displayName: summary.displayName,
-    summary: summary.summary
-  };
-}
+function compileDerivedStateIfEnabled(input: {
+  characterId: string;
+  sheetVersion: number;
+  moduleSheet: Record<string, unknown>;
+  options: CharacterServiceOptions;
+}) {
+  if (!input.options.advancementDerivedStateService) {
+    return null;
+  }
 
-function summarizeModuleSheet(
-  character: Pick<RuntimeCharacterRecord, 'id' | 'kind' | 'sourceLibraryId' | 'moduleSheet'>,
-  mappings: CharacterServiceOptions['system']['character']['mappings']
-): CharacterSummary {
-  const displayNameValue = getPointer(character.moduleSheet, mappings.displayName);
-  const summary = mappings.summary
-    .map((pointer) => getPointer(character.moduleSheet, pointer))
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  if (!input.options.advancementDerivedStateLookup) {
+    throw new Error(
+      'advancementDerivedStateLookup is required when advancementDerivedStateService is configured'
+    );
+  }
 
-  return {
-    id: character.id,
-    kind: character.kind,
-    displayName:
-      typeof displayNameValue === 'string' && displayNameValue.trim().length > 0
-        ? displayNameValue
-        : character.id,
-    summary,
-    ...(character.sourceLibraryId ? { sourceLibraryId: character.sourceLibraryId } : {})
-  };
+  return input.options.advancementDerivedStateService.compile({
+    characterId: input.characterId,
+    sheetVersion: input.sheetVersion,
+    moduleSheet: input.moduleSheet,
+    lookup: input.options.advancementDerivedStateLookup
+  });
 }
 
 function resolveTemplatePath(
@@ -141,6 +150,12 @@ export function createCharacterService(options: CharacterServiceOptions) {
         },
         options.system.character.mappings
       );
+      const compiled = compileDerivedStateIfEnabled({
+        characterId: id,
+        sheetVersion: 1,
+        moduleSheet,
+        options
+      });
 
       const record = {
         id,
@@ -150,11 +165,21 @@ export function createCharacterService(options: CharacterServiceOptions) {
         kind: 'player',
         sheetVersion: 1,
         moduleSheet,
-        derivedCache: buildDerivedCache(undefined, summary)
+        derivedCache: mergeCharacterSummaryIntoDerivedCache({
+          derivedCache: compiled?.derivedCacheView ?? {},
+          summary
+        })
       };
 
       const reconciliation = options.transaction(() => {
         options.repo.upsert(record);
+
+        if (compiled && options.advancementDerivedStateService) {
+          options.advancementDerivedStateService.upsert({
+            characterId: record.id,
+            compiled
+          });
+        }
 
         return options.projectionService.reconcileCharacterState({
           character: record,
@@ -180,6 +205,12 @@ export function createCharacterService(options: CharacterServiceOptions) {
         },
         options.system.character.mappings
       );
+      const compiled = compileDerivedStateIfEnabled({
+        characterId: id,
+        sheetVersion: 1,
+        moduleSheet,
+        options
+      });
 
       const record = {
         id,
@@ -190,11 +221,21 @@ export function createCharacterService(options: CharacterServiceOptions) {
         sheetVersion: 1,
         sourceLibraryId: input.templateId,
         moduleSheet,
-        derivedCache: buildDerivedCache(undefined, summary)
+        derivedCache: mergeCharacterSummaryIntoDerivedCache({
+          derivedCache: compiled?.derivedCacheView ?? {},
+          summary
+        })
       };
 
       const reconciliation = options.transaction(() => {
         options.repo.upsert(record);
+
+        if (compiled && options.advancementDerivedStateService) {
+          options.advancementDerivedStateService.upsert({
+            characterId: record.id,
+            compiled
+          });
+        }
 
         return options.projectionService.reconcileCharacterState({
           character: record,
@@ -242,16 +283,32 @@ export function createCharacterService(options: CharacterServiceOptions) {
         },
         options.system.character.mappings
       );
+      const compiled = compileDerivedStateIfEnabled({
+        characterId: character.id,
+        sheetVersion: character.sheetVersion + 1,
+        moduleSheet,
+        options
+      });
 
       const nextRecord = {
         ...character,
         sheetVersion: character.sheetVersion + 1,
         moduleSheet,
-        derivedCache: buildDerivedCache(character.derivedCache, summary)
+        derivedCache: mergeCharacterSummaryIntoDerivedCache({
+          derivedCache: compiled?.derivedCacheView ?? {},
+          summary
+        })
       };
 
       const reconciliation = options.transaction(() => {
         options.repo.upsert(nextRecord);
+
+        if (compiled && options.advancementDerivedStateService) {
+          options.advancementDerivedStateService.upsert({
+            characterId: nextRecord.id,
+            compiled
+          });
+        }
 
         const reconciliation = options.projectionService.reconcileCharacterState({
           character: nextRecord,

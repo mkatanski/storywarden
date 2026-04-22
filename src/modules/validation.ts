@@ -9,6 +9,8 @@ import type { CadenceDefinitionsDocument } from '../cadence/types.js';
 import { loadCadenceDefinitions } from '../cadence/definition-loader.js';
 import { loadCharacterStateDefinitions } from '../character-state/definition-loader.js';
 import type { EffectsDocument, ResourcesDocument } from '../character-state/types.js';
+import { loadAdvancementDerivedActorStateConfig } from '../advancement-derived-state/config-loader.js';
+import { hasAdvancementDerivedStateProvider } from '../advancement-derived-state/provider-registry.js';
 import { loadNarrativeDefinitions } from '../narrative-state/definition-loader.js';
 import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import { loadResolutionProfiles } from '../resolution/profile-loader.js';
@@ -1179,6 +1181,63 @@ export function inspectSystemModule(
     diagnostics
   );
 
+  const advancementDerivedActorStateConfigPath = manifest.capabilities?.advancementDerivedActorState
+    ? resolveReadableModulePath(
+        identity,
+        manifest.capabilities.advancementDerivedActorState.config,
+        'file',
+        'capabilities.advancementDerivedActorState.config',
+        diagnostics
+      )
+    : null;
+
+  const advancementDerivedActorState =
+    advancementDerivedActorStateConfigPath &&
+    manifest.capabilities?.advancementDerivedActorState
+      ? (() => {
+          const provider = manifest.capabilities.advancementDerivedActorState.provider;
+          const providerKnown = hasAdvancementDerivedStateProvider(provider);
+
+          if (!providerKnown) {
+            addDiagnostic(diagnostics, {
+              code: 'module_advancement_derived_actor_state_provider_invalid',
+              message: `Unknown advancement-derived-state provider: ${provider}`,
+              rootDir,
+              moduleId: manifest.id,
+              moduleVersion: manifest.version,
+              file: 'module.yaml',
+              path: 'capabilities.advancementDerivedActorState.provider'
+            });
+          }
+
+          try {
+            const config = loadAdvancementDerivedActorStateConfig(
+              advancementDerivedActorStateConfigPath
+            );
+
+            if (!providerKnown) {
+              return null;
+            }
+
+            return {
+              provider,
+              configPath: advancementDerivedActorStateConfigPath,
+              config
+            };
+          } catch (error) {
+            addDiagnostic(diagnostics, {
+              code: 'module_advancement_derived_actor_state_invalid',
+              message: `Invalid advancement-derived-state config at ${advancementDerivedActorStateConfigPath}: ${toMessage(error)}`,
+              rootDir,
+              moduleId: manifest.id,
+              moduleVersion: manifest.version,
+              file: manifest.capabilities.advancementDerivedActorState.config
+            });
+            return null;
+          }
+        })()
+      : undefined;
+
   const resolutionProfiles = manifest.resolution
     ? resolveReadableModulePath(
         identity,
@@ -1554,6 +1613,7 @@ export function inspectSystemModule(
         mappings: manifest.character.mappings
       },
       templates,
+      advancementDerivedActorState: advancementDerivedActorState ?? undefined,
       resources: stateDefinitions.resources,
       effects: stateDefinitions.effects,
       resolution: resolution ?? undefined,

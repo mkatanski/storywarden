@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AdvancementDerivedActorStateConfig } from '../advancement-derived-state/types.js';
 import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
 import { capabilityDeclarationSchema } from '../capabilities/types.js';
 import type { CadenceDefinitionsDocument } from '../cadence/types.js';
@@ -137,6 +138,11 @@ export type LoadedSystemModule = Omit<
   };
   templates?: {
     charactersRoot: string;
+  };
+  advancementDerivedActorState?: {
+    provider: string;
+    configPath: string;
+    config: AdvancementDerivedActorStateConfig;
   };
   resources: ResourcesDocument;
   effects: EffectsDocument;

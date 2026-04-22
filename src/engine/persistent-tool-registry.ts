@@ -5,6 +5,7 @@ import { createCadenceProjector } from '../cadence/projector.js';
 import { createCadenceService } from '../cadence/service.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
+import { createCharacterDerivedStateRepository } from '../db/repositories/character-derived-state-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
 import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
@@ -22,6 +23,11 @@ import { createEffectStateService } from '../character-state/effect-state-servic
 import { createRecoveryService } from '../character-state/recovery-service.js';
 import { createResourceStateService } from '../character-state/resource-state-service.js';
 import { createCharacterService } from '../characters/service.js';
+import {
+  assertAdvancementDerivedStateLookupConfigured,
+  createAdvancementDerivedStateService
+} from '../advancement-derived-state/service.js';
+import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from './checkpoints.js';
 import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
@@ -49,6 +55,7 @@ type PersistentToolRegistryOptions = {
   systemVersion: string;
   sessionId: string;
   turnContextFile?: string;
+  advancementDerivedStateLookup?: Record<string, unknown>;
 };
 
 function toDirectoryUrl(dir: string) {
@@ -123,6 +130,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
+  const characterDerivedState = createCharacterDerivedStateRepository(db);
   const characterResources = createCharacterResourceRepository(db);
   const characterEffects = createCharacterEffectRepository(db);
   const progression = createProgressionRepository(db);
@@ -169,6 +177,17 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
     )
   );
+  assertAdvancementDerivedStateLookupConfigured({
+    system,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    consumer: 'createPersistentToolRegistry'
+  });
+  const advancementDerivedStateService = system.advancementDerivedActorState
+    ? createAdvancementDerivedStateService({
+        system,
+        repo: characterDerivedState
+      })
+    : undefined;
 
   const transaction = <T>(work: () => T) => db.transaction(work)();
   const projectionService = createCharacterStateProjectionService({
@@ -198,6 +217,8 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     repo: characters,
     transaction,
     projectionService,
+    advancementDerivedStateService,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     system
   });
   const runtimeToolAdapter = createRuntimeToolAdapter({
@@ -339,8 +360,16 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         continue;
       }
 
-      const reconciliation = projectionService.reconcileCharacterState({
+      const repaired = rebuildCharacterDerivedStateIfStale({
         character,
+        advancementDerivedStateService,
+        advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+        characterRepo: characters,
+        mappings: system.character.mappings
+      });
+
+      const reconciliation = projectionService.reconcileCharacterState({
+        character: repaired.character,
         trigger: 'startup'
       });
 

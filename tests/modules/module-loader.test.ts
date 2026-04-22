@@ -1108,6 +1108,9 @@ describe('loadSystemModule', () => {
         '    - advancement_derived_actor_state',
         '    - owned_runtime_collections',
         '    - entity_instantiation',
+        '  advancementDerivedActorState:',
+        '    provider: dnd5e_srd_v1',
+        '    config: capabilities/advancement-derived-state.yaml',
         'compendium:',
         '  definitions: compendium/definitions.yaml',
         '  sources: compendium/sources.yaml',
@@ -1159,6 +1162,22 @@ describe('loadSystemModule', () => {
         ]
       }
     });
+    const capabilitiesRoot = path.join(moduleRoot, 'capabilities');
+    mkdirSync(capabilitiesRoot, { recursive: true });
+    writeFileSync(
+      path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
+      [
+        'canonicalAdvancementPath: /mechanics/advancement',
+        'lookupRoles:',
+        '  classTrackSource: required',
+        '  breakpointResolution: required',
+        '  progressionScaling: required',
+        '  grantedFeatureResolution: required',
+        'compatibility:',
+        '  derivedCacheLayout: dnd5e_srd_v1'
+      ].join('\n'),
+      'utf8'
+    );
 
     const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
 
@@ -1168,8 +1187,93 @@ describe('loadSystemModule', () => {
         'advancement_derived_actor_state',
         'owned_runtime_collections',
         'entity_instantiation'
+      ],
+      advancementDerivedActorState: {
+        provider: 'dnd5e_srd_v1',
+        config: 'capabilities/advancement-derived-state.yaml'
+      }
+    });
+  });
+
+  it('loads advancement-derived-state provider config without hardcoding authored kind ids', () => {
+    const moduleRoot = createModuleRoot({
+      effectsDocumentLines: ['effects: []'],
+      extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - advancement_derived_actor_state',
+        '  advancementDerivedActorState:',
+        '    provider: dnd5e_srd_v1',
+        '    config: capabilities/advancement-derived-state.yaml'
       ]
     });
+
+    const capabilitiesRoot = path.join(moduleRoot, 'capabilities');
+    mkdirSync(capabilitiesRoot, { recursive: true });
+    writeFileSync(
+      path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
+      [
+        'canonicalAdvancementPath: /mechanics/advancement',
+        'lookupRoles:',
+        '  classTrackSource: required',
+        '  breakpointResolution: required',
+        '  progressionScaling: required',
+        '  grantedFeatureResolution: required',
+        'compatibility:',
+        '  derivedCacheLayout: dnd5e_srd_v1'
+      ].join('\n'),
+      'utf8'
+    );
+
+    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(system.advancementDerivedActorState).toEqual({
+      provider: 'dnd5e_srd_v1',
+      configPath: expect.stringContaining('capabilities/advancement-derived-state.yaml'),
+      config: {
+        canonicalAdvancementPath: '/mechanics/advancement',
+        lookupRoles: {
+          classTrackSource: 'required',
+          breakpointResolution: 'required',
+          progressionScaling: 'required',
+          grantedFeatureResolution: 'required'
+        },
+        compatibility: {
+          derivedCacheLayout: 'dnd5e_srd_v1'
+        }
+      }
+    });
+  });
+
+  it('rejects unknown advancement-derived-state providers during module load', () => {
+    const moduleRoot = createModuleRoot({
+      effectsDocumentLines: ['effects: []'],
+      extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - advancement_derived_actor_state',
+        '  advancementDerivedActorState:',
+        '    provider: unknown_provider',
+        '    config: capabilities/advancement-derived-state.yaml'
+      ]
+    });
+
+    const capabilitiesRoot = path.join(moduleRoot, 'capabilities');
+    mkdirSync(capabilitiesRoot, { recursive: true });
+    writeFileSync(
+      path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
+      [
+        'canonicalAdvancementPath: /mechanics/advancement',
+        'lookupRoles: {}',
+        'compatibility:',
+        '  derivedCacheLayout: dnd5e_srd_v1'
+      ].join('\n'),
+      'utf8'
+    );
+
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Unknown advancement-derived-state provider: unknown_provider/
+    );
   });
 
   it('rejects duplicate capability family declarations in the module manifest', () => {

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import YAML from 'yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
@@ -18,6 +19,48 @@ async function createTempDir() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-persistent-tools-'));
   tempDirs.push(dir);
   return dir;
+}
+
+async function createCapabilityEnabledSystem(systemsRoot: string) {
+  const systemId = `advancement-derived-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const systemVersion = '0.0.1';
+  const sourceRoot = path.join(process.cwd(), 'systems', 'example-fantasy', '0.2.0');
+  const targetRoot = path.join(systemsRoot, systemId, systemVersion);
+  const modulePath = path.join(targetRoot, 'module.yaml');
+
+  await fs.cp(sourceRoot, targetRoot, { recursive: true });
+
+  const moduleDocument = YAML.parse(await fs.readFile(modulePath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  moduleDocument.id = systemId;
+  moduleDocument.version = systemVersion;
+  moduleDocument.capabilities = {
+    families: ['advancement_derived_actor_state'],
+    advancementDerivedActorState: {
+      provider: 'dnd5e_srd_v1',
+      config: 'capabilities/advancement-derived-state.yaml'
+    }
+  };
+
+  await fs.mkdir(path.join(targetRoot, 'capabilities'), { recursive: true });
+  await fs.writeFile(modulePath, YAML.stringify(moduleDocument), 'utf8');
+  await fs.writeFile(
+    path.join(targetRoot, 'capabilities', 'advancement-derived-state.yaml'),
+    [
+      'canonicalAdvancementPath: /mechanics/advancement',
+      'lookupRoles: {}',
+      'compatibility:',
+      '  derivedCacheLayout: dnd5e_srd_v1'
+    ].join('\n'),
+    'utf8'
+  );
+
+  return {
+    systemId,
+    systemVersion
+  };
 }
 
 afterEach(async () => {
@@ -693,6 +736,41 @@ resources:
         sessionId: 'missing-session'
       })
     ).toThrow(/Missing session: missing-session/);
+  });
+
+  it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+    const campaignId = campaigns.create({
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Current Session'
+    });
+
+    expect(() =>
+      createPersistentToolRegistry({
+        campaignId,
+        dataFile,
+        systemsRoot,
+        systemId,
+        systemVersion,
+        sessionId
+      })
+    ).toThrow(/advancementDerivedStateLookup is required/);
   });
 
   it('routes narrative tools through the persistent registry and records influence explanations', async () => {

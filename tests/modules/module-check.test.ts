@@ -142,6 +142,38 @@ function createModuleRootWithBrokenCompendium() {
   return rootDir;
 }
 
+function createModuleRootWithAdvancementDerivedStateProvider(provider: string) {
+  const rootDir = createModuleRootWithExamples({});
+  const modulePath = path.join(rootDir, 'module.yaml');
+  const manifest = readFileSync(modulePath, 'utf8').replace(
+    'capabilities:\n  families:\n    - rules_compendium_access',
+    [
+      'capabilities:',
+      '  families:',
+      '    - rules_compendium_access',
+      '    - advancement_derived_actor_state',
+      '  advancementDerivedActorState:',
+      `    provider: ${provider}`,
+      '    config: capabilities/advancement-derived-state.yaml'
+    ].join('\n')
+  );
+
+  mkdirSync(path.join(rootDir, 'capabilities'), { recursive: true });
+  writeFileSync(
+    path.join(rootDir, 'capabilities', 'advancement-derived-state.yaml'),
+    [
+      'canonicalAdvancementPath: /mechanics/advancement',
+      'lookupRoles: {}',
+      'compatibility:',
+      '  derivedCacheLayout: dnd5e_srd_v1'
+    ].join('\n'),
+    'utf8'
+  );
+  writeFileSync(modulePath, manifest, 'utf8');
+
+  return rootDir;
+}
+
 function createModuleRootWithMissingCompendiumPath() {
   const sourceRoot = fileURLToPath(
     new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -532,7 +564,6 @@ function createModuleRootWithCapabilityMissingCompendium() {
 
   return rootDir;
 }
-
 describe('module diagnostics', () => {
   it('parses module targets with and without explicit versions', () => {
     expect(parseModuleTarget('example-fantasy')).toEqual({
@@ -797,6 +828,26 @@ describe('module diagnostics', () => {
           message: expect.stringContaining(
             'rules_compendium_access requires a compendium block'
           )
+        })
+      ])
+    );
+    expect(hasModuleErrors(result.diagnostics)).toBe(true);
+  });
+
+  it('surfaces unknown advancement-derived-state providers during module inspection', () => {
+    const result = checkSystemModuleRoot(
+      pathToFileURL(createModuleRootWithAdvancementDerivedStateProvider('unknown_provider') + path.sep)
+    );
+
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'module_advancement_derived_actor_state_provider_invalid',
+          message: expect.stringContaining(
+            'Unknown advancement-derived-state provider: unknown_provider'
+          ),
+          file: 'module.yaml',
+          path: 'capabilities.advancementDerivedActorState.provider'
         })
       ])
     );
