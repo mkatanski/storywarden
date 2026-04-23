@@ -156,6 +156,14 @@ The platform can now support:
 
 The repo still cannot claim a finished D&D game, because the actual D&D rules/content module is not written yet.
 
+Since this archive closed, four Phase 1 D&D-module platform/runtime epics have also
+landed on `main`:
+
+- `Platform capability model`
+- `Rules and compendium foundation`
+- `Derived values and progression`
+- `Inventory, powers, and creatures runtime support`
+
 ## What Comes Next
 
 The next major work is:
@@ -165,7 +173,8 @@ The next major work is:
 Recommended immediate sequence:
 
 1. lock the first playable D&D slice
-2. decide the D&D derived-stats strategy
-3. scaffold the module
-4. author starter data and prompts
-5. validate with `module:check` and end-to-end sessions
+2. scaffold the module
+3. author starter data, prompts, and module-specific rules on top of the
+   shipped capability families
+4. validate with `module:check`, live-play proof scenarios, and end-to-end
+   sessions

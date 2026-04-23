@@ -20,6 +20,15 @@ Create the first playable D&D module under:
 
 This should be treated as the next major product milestone for the repo.
 
+## Completed Phase 1 Platform/Runtime Work
+
+These Phase 1 epics are already complete on `main`:
+
+- `Platform capability model`
+- `Rules and compendium foundation`
+- `Derived values and progression`
+- `Inventory, powers, and creatures runtime support`
+
 ## Immediate Next Steps
 
 ### 1. Lock The First Playable Slice
@@ -34,16 +43,7 @@ Decide the exact initial scope:
 - which items
 - what starter adventure content
 
-### 2. Decide The Derived-Stats Strategy
-
-The platform already has `derivedCache`, but not a universal derived-value engine.
-
-Before writing large amounts of D&D data, decide whether D&D uses:
-
-- a module-local deterministic calculator
-- or a later shared helper layered on top of existing runtime seams
-
-### 3. Scaffold The Module
+### 2. Scaffold The Module
 
 Create:
 
@@ -56,7 +56,7 @@ Create:
 - `narrative/definitions.yaml`
 - prompt fragments for at least English and Polish
 
-### 4. Author The Starter Play Slice
+### 3. Author The Starter Play Slice
 
 The first cut should be intentionally narrow but fully playable:
 
@@ -66,13 +66,14 @@ The first cut should be intentionally narrow but fully playable:
 - starter spells
 - starter encounter/adventure slice
 
-### 5. Validate End To End
+### 4. Validate End To End
 
 Use:
 
 - `npm run module:check -- dnd5e-basic@1.0.0`
 - targeted module examples
 - local end-to-end sessions through the live GM runtime
+- live-play proof scenarios for the supported slice
 
 ## After The First D&D Module
 
@@ -91,13 +92,19 @@ Once the first playable D&D module exists, the next likely work is:
 - more classes/species/backgrounds
 - more edge-case coverage
 
-### 3. UX And Audit Polish
+### 3. Broader D&D Runtime Semantics
+
+- spellbooks and known-spell classes
+- attunement, charges, and containers
+- richer loot/economy handling
+
+### 4. UX And Audit Polish
 
 - improve command ergonomics
 - improve audit readability
 - improve character and module authoring workflows
 
-### 4. Docs Refresh
+### 5. Docs Refresh
 
 - document actual D&D module scope
 - document current limits

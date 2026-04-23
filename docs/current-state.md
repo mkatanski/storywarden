@@ -45,11 +45,26 @@ The repo is therefore in this state:
 ### Character Runtime
 
 - store campaign-bound characters with module-owned sheets
+- store canonical advancement facts on module-owned sheets and rebuild typed
+  derived actor outputs through module-selected providers
 - support prompt-assisted character creation
 - import reusable library characters into a campaign as independent instances
 - export the first campaign character to YAML
 - reload edited YAML back into canonical runtime state
 - reconcile runtime resource/effect state after character reload
+
+### Owned Collections And Encounter Entities
+
+- store canonical owned item instances with quantity, location, assignment, and
+  module-owned mutable state
+- store canonical prepared power state separately from granted access
+- expose GM-facing inventory and power-state reads from runtime-owned
+  collections joined with pack-scoped compendium refs
+- instantiate authored blueprints into light encounter entities with stable
+  source refs, summaries, and auditable runtime mutations
+- route shared mechanics hooks through explicit runtime subjects for:
+  - characters
+  - encounter entities
 
 ### Deterministic Mechanics
 
@@ -190,31 +205,38 @@ The platform is ready, but the repo does not yet contain a real D&D rules/conten
 
 What is still missing:
 
-- D&D classes, species, backgrounds, items, spells, monsters, and progression data
+- D&D classes, species, backgrounds, items, spells, monsters, and progression
+  data
 - a first playable D&D module under `systems/dnd5e-basic/...`
-- a universal derived-value engine beyond the current `derivedCache` seam
+- module-authored legality/configuration for the supported D&D slice on top of
+  the shipped runtime seams
+- broader D&D-specific long-tail semantics such as spellbook-style casting,
+  attunement, charges, containers, and richer loot handling
 - vector retrieval
 - hybrid/plugin module execution
 - cloud sync or multi-user product layers
 
 ## Immediate Next Steps
 
-The next work should be the first D&D module, not another generic platform epic.
+The next work should be the first D&D module and its validation proof, not
+another generic platform foundation epic.
 
 Recommended order:
 
 1. lock the first playable D&D slice
-2. decide the D&D derived-stats strategy
-3. scaffold `systems/dnd5e-basic/1.0.0/`
-4. author:
+2. scaffold `systems/dnd5e-basic/1.0.0/`
+3. author:
    - character schema
    - resources/effects
    - cadence/resolution definitions
+   - inventory, powers, and creature configuration on top of the shipped
+     runtime seams
    - prompt fragments
    - starter rules and normalized compendium data
-5. validate it with:
+4. prove it with:
    - `npm run module:check -- dnd5e-basic@1.0.0`
    - end-to-end local sessions
+   - live-play proof scenarios
 
 ## After The First D&D Module
 
@@ -222,8 +244,10 @@ Once the first playable D&D slice exists, the next likely work is:
 
 1. starter play validation with sample characters, encounters, rests, and spells
 2. content expansion for more monsters, spells, items, and edge cases
-3. UX polish for commands, audit readability, and authoring ergonomics
-4. docs refresh to reflect the real D&D module scope and limits
+3. broader D&D semantics such as spellbooks, known-spell classes, attunement,
+   charges, and containers
+4. UX polish for commands, audit readability, and authoring ergonomics
+5. docs refresh to reflect the real D&D module scope and limits
 
 ## Where To Start In A Fresh Session
 

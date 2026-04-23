@@ -69,6 +69,8 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
 - pack-scoped rules and compendium indexing with exact lookup, FTS search, structured filtering, relationship traversal, and play-bundle assembly
+- bounded Phase 1 capability families with shipped foundations for `rules_compendium_access`, `advancement_derived_actor_state`, `owned_runtime_collections`, and `entity_instantiation`
+- runtime-owned item/prepared-power state and light encounter-entity instantiation wired through explicit runtime subjects
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
 - terminal REPL with an unattached shell, explicit campaign/session lifecycle, and persistent live sessions
@@ -87,12 +89,15 @@ What is not in the repo yet:
 
 - a real D&D rules/content module
 - D&D classes, species, items, spells, monsters, and starter adventure content
-- a universal derived-value engine beyond the existing `derivedCache` seam
+- the authored `dnd5e-basic` module that uses the shipped runtime seams
+- broader D&D-specific long-tail semantics such as spellbooks, attunement,
+  charges, and containers
 
 The next recommended steps are:
 
 1. lock the first playable D&D slice
-2. decide the D&D derived-stats strategy
-3. scaffold `systems/dnd5e-basic/1.0.0/`
-4. author a starter playable rules/content slice
-5. run end-to-end campaign validation with sample characters and encounters
+2. scaffold `systems/dnd5e-basic/1.0.0/`
+3. author a starter playable rules/content slice on top of the shipped
+   capability families
+4. run end-to-end campaign validation and live-play proof with sample
+   characters and encounters

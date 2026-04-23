@@ -96,11 +96,9 @@ This means the platform is already capable of hosting:
 ### What is still missing for the target product
 
 - a real D&D SRD module
-- an explicit capability model for adding system-specific mechanics without
-  arbitrary module code
-- a practical D&D derived-stats strategy
-- first-class inventory and item-runtime support
-- first-class spell-preparation and spellbook-style authoring support
+- authored D&D content for the supported slice
+- broader D&D-specific spellbook or known-spell authoring support beyond the
+  first slice
 - richer setting and campaign authoring artifacts beyond a seed premise
 - a retrieval strategy that serves both rules and campaign prep efficiently
 - a text-first import and normalization pipeline
@@ -146,15 +144,12 @@ Recommended direction:
 - the platform exposes a small set of bounded capability families for mechanics
 - each system module selects and configures the capability families it needs
 
-Initial capability families should include:
+In practice, Phase 1 has now converged on four bounded capability families:
 
-- `resolution`
-- `derived values`
-- `progression`
-- `inventory`
-- `powers`
-- `creatures`
-- `compendium retrieval`
+- `rules_compendium_access`
+- `advancement_derived_actor_state`
+- `owned_runtime_collections`
+- `entity_instantiation`
 
 This keeps the runtime generic while still allowing real system-specific
 behavior.
@@ -424,10 +419,11 @@ For D&D, those capabilities must cover at least:
 
 ### 7.3 Derived-values capability
 
-This is the most important missing capability for the first D&D module.
+This was one of the last missing capability seams for the first D&D module.
 
-The current runtime supports pointers into `module_sheet` and `derived_cache`,
-but not a universal derived-value engine.
+The platform now ships a bounded `advancement and derived actor state` seam for
+canonical advancement facts plus typed derived outputs. It still does not claim
+a universal derived-value engine.
 
 The generic platform requirement is:
 
@@ -447,11 +443,12 @@ The D&D realization requires derived values such as:
 - feature-use maxima
 - class-scaling breakpoints
 
-Recommended direction:
+Adopted direction:
 
-- add a deterministic D&D capability provider or module-local compiler for
-  `dnd5e-basic`
-- persist its outputs into `derivedCache`
+- add a deterministic D&D-targeted provider behind the bounded platform seam
+- keep canonical advancement facts in module-owned sheet state
+- persist typed derived outputs through the dedicated projection path and keep
+  `derivedCache` only as a compatibility mirror where needed
 - keep the seam explicit so a later shared helper can replace or absorb it
 
 The strategy should not block the first playable module on a universal engine.
@@ -1045,14 +1042,17 @@ This claim requires:
 ## 16. Recommended Immediate Next Steps
 
 1. Define the minimum bounded capability families needed for the first
-   `dnd5e-basic` slice.
-2. Lock the exact first playable `dnd5e-basic` slice.
-3. Decide and document the D&D derived-values provider strategy.
-4. Define the normalized compendium shapes needed for that slice.
-5. Add the minimum generic inventory, powers, creature, and progression support
-   needed by that slice.
-6. Ship the first playable SRD module and validate it end to end.
-7. After that, design the setting and campaign artifact model as the foundation
+   `dnd5e-basic` slice. `complete`
+2. Decide and document the D&D derived-values provider strategy. `complete`
+3. Define the normalized compendium shapes needed for that slice. `complete`
+4. Add the minimum generic inventory, powers, creature, and progression support
+   needed by that slice. `complete`
+5. Lock the exact first playable `dnd5e-basic` slice.
+6. Scaffold and author the first playable SRD module on top of the shipped
+   capability families.
+7. Validate it end to end through module checks, local sessions, and live-play
+   proof scenarios.
+8. After that, design the setting and campaign artifact model as the foundation
    for reusable worlds, AI campaign authoring, and text-first import.
 
 ## 17. Final Recommendation

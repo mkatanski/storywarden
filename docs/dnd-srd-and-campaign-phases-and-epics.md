@@ -1,7 +1,7 @@
 # D&D SRD And Campaign Roadmap: Phases And Epics
 
-Date: 2026-04-20
-Status: Draft
+Date: 2026-04-24
+Status: Active
 
 ## Purpose
 
@@ -22,17 +22,25 @@ Goal:
 - ship the first real SRD-based D&D module without turning the platform core
   into a D&D-specific runtime
 
+Current status:
+
+- completed on `main`: `Platform capability model`, `Rules and compendium
+  foundation`, `Derived values and progression`, `Inventory, powers, and
+  creatures runtime support`
+- remaining in Phase 1: `First dnd5e-basic module slice`, `Validation and
+  live-play proof`
+
 Epics:
 
-- `Platform capability model`
+- `Platform capability model` `complete`
   define the bounded capability families the core platform will support for
   system mechanics
-- `Rules and compendium foundation`
+- `Rules and compendium foundation` `complete`
   establish normalized rules, compendium shapes, and retrieval surfaces for live
   play
-- `Derived values and progression`
+- `Derived values and progression` `complete`
   support D&D character math and advancement through bounded platform seams
-- `Inventory, powers, and creatures runtime support`
+- `Inventory, powers, and creatures runtime support` `complete`
   add the generic runtime support needed for item state, spell or power access,
   and creature instantiation
 - `First dnd5e-basic module slice`
@@ -42,41 +50,34 @@ Epics:
 
 Parallelism:
 
-- `Platform capability model` is the main Phase 1 critical-path epic.
-- `Rules and compendium foundation` can begin in parallel with `Platform
-  capability model`, but it should not finalize contracts that contradict the
-  chosen capability seams.
-- `Derived values and progression` and `Inventory, powers, and creatures runtime
-  support` can run in parallel once the capability model is stable enough.
-- `First dnd5e-basic module slice` can progress in parallel with those runtime
-  epics once the relevant contracts are settled for the supported slice.
-- `Validation and live-play proof` should run continuously, but it becomes a
-  true gate only after the first module slice and runtime seams are in place.
+- the four Phase 1 platform/runtime epics are already complete on `main`
+- `First dnd5e-basic module slice` is now the main build lane
+- `Validation and live-play proof` should run continuously alongside module
+  authoring, and it becomes the final gate for the first supported slice
 
 Critical path:
 
-- `Platform capability model`
-- `Derived values and progression`
-- `First dnd5e-basic module slice`
-- `Validation and live-play proof`
+- completed critical-path work: `Platform capability model`, `Derived values
+  and progression`, `Inventory, powers, and creatures runtime support`
+- remaining critical-path work: `First dnd5e-basic module slice`,
+  `Validation and live-play proof`
 
 Recommended order:
 
-1. `Platform capability model`
-2. `Rules and compendium foundation`
-3. `Derived values and progression`
-4. `Inventory, powers, and creatures runtime support`
+1. `Platform capability model` `complete`
+2. `Rules and compendium foundation` `complete`
+3. `Derived values and progression` `complete`
+4. `Inventory, powers, and creatures runtime support` `complete`
 5. `First dnd5e-basic module slice`
 6. `Validation and live-play proof`
 
 Ordering note:
 
-- `Rules and compendium foundation` can overlap with `Platform capability
-  model`.
-- `Derived values and progression` can overlap with `Inventory, powers, and
-  creatures runtime support`.
-- `First dnd5e-basic module slice` can start before both runtime epics are
-  fully finished, as long as the slice contracts are already stable.
+- the four Phase 1 platform/runtime epics are already finished on `main`
+- `First dnd5e-basic module slice` and `Validation and live-play proof` are the
+  only remaining Phase 1 epics
+- validation should trail the concrete authored slice closely enough to catch
+  gaps while module contracts are still easy to adjust
 
 ## Phase 2: Rich AI-Assisted Campaign Building And Play
 
