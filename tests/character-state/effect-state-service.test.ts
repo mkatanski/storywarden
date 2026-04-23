@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createEffectStateService } from '../../src/character-state/effect-state-service.js';
+import type { RuntimeSubjectRef } from '../../src/runtime-subjects/types.js';
+
+const characterSubject: RuntimeSubjectRef = {
+  kind: 'character',
+  id: 'pc_1'
+};
 
 function seedService() {
   const db = createDatabase(':memory:');
@@ -31,7 +37,7 @@ function seedService() {
     derivedCache: {}
   });
 
-  const effectRepo = createCharacterEffectRepository(db);
+  const effectRepo = createRuntimeSubjectEffectRepository(db);
   const service = createEffectStateService({
     effectRepo,
     effectDefinitions: [
@@ -95,7 +101,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const result = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: '  ability_used  ',
       state: { stacks: 2 }
@@ -103,7 +109,7 @@ describe('createEffectStateService', () => {
 
     expect(result).toMatchObject({
       effectId: 'watchful_focus',
-      characterId: 'pc_1',
+      subject: characterSubject,
       changeKind: 'applied',
       status: 'active',
       reasonCode: 'ability_used',
@@ -114,7 +120,7 @@ describe('createEffectStateService', () => {
     const row = effectRepo.get(result.effectStateId);
     expect(row).toMatchObject({
       id: result.effectStateId,
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       status: 'active',
       visibility: 'public',
@@ -132,13 +138,13 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const first = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'first_apply'
     });
 
     const second = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'second_apply'
     });
@@ -157,47 +163,63 @@ describe('createEffectStateService', () => {
     const { service } = seedService();
 
     service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'warded_focus',
       reasonCode: 'first_apply'
     });
 
     expect(() =>
       service.applyEffect({
-        characterId: 'pc_1',
+        subject: characterSubject,
         effectId: 'warded_focus',
         reasonCode: 'second_apply'
       })
     ).toThrow(/Exclusive slot already occupied/);
   });
 
+  it('applies effects to encounter entities through the shared subject seam', () => {
+    const { service } = seedService();
+    const subject: RuntimeSubjectRef = {
+      kind: 'encounter_entity',
+      id: 'wolf_1'
+    };
+
+    const result = service.applyEffect({
+      subject,
+      effectId: 'brief_haste',
+      reasonCode: 'trap_triggered'
+    });
+
+    expect(result.subject).toEqual(subject);
+  });
+
   it('evaluates effect expiry from explicit progression contexts', () => {
     const { service, effectRepo } = seedService();
 
     const timeLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_time'
     });
     const stepLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
     const recoveryLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'lingering_silence',
       reasonCode: 'apply_recovery'
     });
     const indefinite = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'enduring_aura',
       reasonCode: 'apply_indefinite'
     });
 
     expect(
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'elapsed_time',
           unit: 'minute',
@@ -211,7 +233,7 @@ describe('createEffectStateService', () => {
 
     expect(
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'step_advanced',
           counter: 'round',
@@ -225,7 +247,7 @@ describe('createEffectStateService', () => {
 
     expect(
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'recovery_completed',
           recoveryId: 'short_rest'
@@ -238,7 +260,7 @@ describe('createEffectStateService', () => {
 
     expect(
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'step_advanced',
           counter: 'scene',
@@ -260,7 +282,7 @@ describe('createEffectStateService', () => {
 
     expect(() =>
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'elapsed_time',
           unit: 'minute',
@@ -271,7 +293,7 @@ describe('createEffectStateService', () => {
 
     expect(() =>
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'step_advanced',
           counter: 'round',
@@ -282,7 +304,7 @@ describe('createEffectStateService', () => {
 
     expect(() =>
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'elapsed_time',
           unit: '   ',
@@ -293,7 +315,7 @@ describe('createEffectStateService', () => {
 
     expect(() =>
       service.evaluateEffectExpiry({
-        characterId: 'pc_1',
+        subject: characterSubject,
         context: {
           kind: 'recovery_completed',
           recoveryId: '   '
@@ -306,7 +328,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply'
     });
@@ -392,7 +414,7 @@ describe('createEffectStateService', () => {
   }) => {
     const { service, effectRepo } = seedService();
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId,
       reasonCode: 'apply'
     });
@@ -418,12 +440,12 @@ describe('createEffectStateService', () => {
   it('does not partially persist earlier duration updates when a later update violates duration rules', () => {
     const { service, effectRepo } = seedService();
     const stepLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
     const recoveryLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'lingering_silence',
       reasonCode: 'apply_recovery'
     });
@@ -472,7 +494,7 @@ describe('createEffectStateService', () => {
   it('rejects duplicate duration updates for the same effect state without persisting any change', () => {
     const { service, effectRepo } = seedService();
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
@@ -515,7 +537,7 @@ describe('createEffectStateService', () => {
   it('rejects duplicate duration updates before validating a later duplicate duration payload', () => {
     const { service, effectRepo } = seedService();
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
@@ -558,12 +580,12 @@ describe('createEffectStateService', () => {
   it('rejects countdown duration updates that increase remaining time', () => {
     const { service, effectRepo } = seedService();
     const stepLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
     const timeLimited = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_time'
     });
@@ -615,7 +637,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
@@ -651,7 +673,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
@@ -672,7 +694,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
@@ -708,7 +730,7 @@ describe('createEffectStateService', () => {
     const { service, effectRepo } = seedService();
 
     const applied = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
@@ -721,7 +743,7 @@ describe('createEffectStateService', () => {
     expect(removed).toMatchObject({
       effectStateId: applied.effectStateId,
       effectId: 'watchful_focus',
-      characterId: 'pc_1',
+      subject: characterSubject,
       changeKind: 'removed',
       reasonCode: 'remove',
       visibility: 'public'
@@ -732,12 +754,12 @@ describe('createEffectStateService', () => {
     });
 
     const expiring = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_expire'
     });
     const durationUpdated = service.applyEffect({
-      characterId: 'pc_1',
+      subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_duration'
     });
@@ -796,7 +818,7 @@ describe('createEffectStateService', () => {
 
     expect(() =>
       service.applyEffect({
-        characterId: 'pc_1',
+        subject: characterSubject,
         effectId: 'missing_effect',
         reasonCode: 'apply'
       })

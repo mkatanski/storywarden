@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type { RemoveEffectResult, EffectStateService } from './effect-state-service.js';
 import type { ResourceMutationResult, ResourceStateService } from './resource-state-service.js';
 import { normalizeReasonCode } from './resource-state-service.js';
@@ -32,7 +33,8 @@ export function parseRecoveryContext(input: unknown): RecoveryContext {
 }
 
 export type RecoveryApplicationResult = {
-  characterId: string;
+  subject: RuntimeSubjectRef;
+  characterId?: string;
   recoveryId: string;
   reasonCode: string;
   resourceChanges: ResourceMutationResult[];
@@ -41,6 +43,11 @@ export type RecoveryApplicationResult = {
 
 export type RecoveryStateService = {
   applyRecovery(input: {
+    subject: RuntimeSubjectRef;
+    recoveryId: string;
+    context: unknown;
+    reasonCode: string;
+  } | {
     characterId: string;
     recoveryId: string;
     context: unknown;
@@ -56,9 +63,9 @@ type RecoveryServiceDeps = {
   effectDefinitions: Pick<EffectDefinition, 'id'>[];
   resourceService: Pick<
     ResourceStateService,
-    'listCharacterResources' | 'restoreResource' | 'setResourceValue'
+    'listResources' | 'listCharacterResources' | 'restoreResource' | 'setResourceValue'
   >;
-  effectService: Pick<EffectStateService, 'listCharacterEffects' | 'removeEffect'>;
+  effectService: Pick<EffectStateService, 'listEffects' | 'listCharacterEffects' | 'removeEffect'>;
   transaction: RecoveryTransactionRunner;
 };
 
@@ -106,18 +113,20 @@ function getRecoveryDefinition(
   return recovery;
 }
 
+function formatSubject(subject: RuntimeSubjectRef) {
+  return `${subject.kind}:${subject.id}`;
+}
+
 function getRuntimeResourceRow(
-  resourceService: Pick<ResourceStateService, 'listCharacterResources'>,
-  characterId: string,
+  resourceService: Pick<ResourceStateService, 'listResources'>,
+  subject: RuntimeSubjectRef,
   resourceId: string
 ) {
-  const row = resourceService
-    .listCharacterResources(characterId)
-    .find((entry) => entry.resourceId === resourceId);
+  const row = resourceService.listResources(subject).find((entry) => entry.resourceId === resourceId);
 
   if (!row) {
     throw new Error(
-      `Missing runtime resource row for character ${characterId} and resource ${resourceId}`
+      `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
     );
   }
 
@@ -126,7 +135,7 @@ function getRuntimeResourceRow(
 
 function buildNoopRestoredResourceResult(input: {
   row: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     resourceId: string;
     currentValue: number;
     maxValue: number;
@@ -135,7 +144,7 @@ function buildNoopRestoredResourceResult(input: {
   reasonCode: string;
 }): ResourceMutationResult {
   return {
-    characterId: input.row.characterId,
+    subject: input.row.subject,
     resourceId: input.row.resourceId,
     changeKind: 'restored',
     before: {
@@ -152,16 +161,12 @@ function buildNoopRestoredResourceResult(input: {
 }
 
 function applyResourceChange(input: {
-  characterId: string;
+  subject: RuntimeSubjectRef;
   reasonCode: string;
   change: RecoveryDefinition['resourceChanges'][number];
   resourceService: RecoveryServiceDeps['resourceService'];
 }) {
-  const row = getRuntimeResourceRow(
-    input.resourceService,
-    input.characterId,
-    input.change.resourceId
-  );
+  const row = getRuntimeResourceRow(input.resourceService, input.subject, input.change.resourceId);
 
   switch (input.change.mode) {
     case 'restore_to_max': {
@@ -175,7 +180,7 @@ function applyResourceChange(input: {
       }
 
       return input.resourceService.restoreResource({
-        characterId: input.characterId,
+        subject: input.subject,
         resourceId: input.change.resourceId,
         amount: missingAmount,
         reasonCode: input.reasonCode
@@ -190,7 +195,7 @@ function applyResourceChange(input: {
       }
 
       return input.resourceService.restoreResource({
-        characterId: input.characterId,
+        subject: input.subject,
         resourceId: input.change.resourceId,
         amount: input.change.amount,
         reasonCode: input.reasonCode
@@ -198,7 +203,7 @@ function applyResourceChange(input: {
     }
     case 'set_to_value':
       return input.resourceService.setResourceValue({
-        characterId: input.characterId,
+        subject: input.subject,
         resourceId: input.change.resourceId,
         value: input.change.value,
         reasonCode: input.reasonCode
@@ -209,7 +214,7 @@ function applyResourceChange(input: {
 }
 
 function applyEffectChanges(input: {
-  characterId: string;
+  subject: RuntimeSubjectRef;
   reasonCode: string;
   effectService: RecoveryServiceDeps['effectService'];
   recovery: RecoveryDefinition;
@@ -218,7 +223,7 @@ function applyEffectChanges(input: {
 
   for (const change of input.recovery.effectChanges) {
     const activeEffects = input.effectService
-      .listCharacterEffects(input.characterId)
+      .listEffects(input.subject)
       .filter((effect) => effect.effectId === change.effectId);
 
     for (const effect of activeEffects) {
@@ -234,12 +239,25 @@ function applyEffectChanges(input: {
   return effectChanges;
 }
 
+function normalizeSubject(input: { subject: RuntimeSubjectRef } | { characterId: string }) {
+  if ('subject' in input) {
+    return input.subject;
+  }
+
+  return {
+    kind: 'character' as const,
+    id: input.characterId
+  };
+}
+
 export function createRecoveryService(input: RecoveryServiceDeps): RecoveryStateService {
   assertRecoveryTargetsKnown(input);
   const recoveryDefinitions = buildRecoveryDefinitionMap(input.recoveries);
 
   return {
-    applyRecovery({ characterId, recoveryId, context, reasonCode }) {
+    applyRecovery(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { recoveryId, context, reasonCode } = inputValue;
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
       const normalizedContext = parseRecoveryContext(context);
       const recovery = getRecoveryDefinition(recoveryDefinitions, recoveryId);
@@ -259,22 +277,22 @@ export function createRecoveryService(input: RecoveryServiceDeps): RecoveryState
       return input.transaction(() => {
         const resourceChanges = recovery.resourceChanges.map((change) =>
           applyResourceChange({
-            characterId,
+            subject,
             reasonCode: normalizedReasonCode,
             change,
             resourceService: input.resourceService
           })
         );
-
         const effectChanges = applyEffectChanges({
-          characterId,
+          subject,
           reasonCode: normalizedReasonCode,
           effectService: input.effectService,
           recovery
         });
 
         return {
-          characterId,
+          subject,
+          ...(subject.kind === 'character' ? { characterId: subject.id } : {}),
           recoveryId,
           reasonCode: normalizedReasonCode,
           resourceChanges,

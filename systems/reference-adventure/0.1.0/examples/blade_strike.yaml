@@ -36,8 +36,12 @@ request:
   method: attack
   payload:
     profileId: blade_strike
-    actorCharacterId: lookout_1
-    opponentCharacterId: opponent_1
+    actorSubject:
+      kind: character
+      id: lookout_1
+    opponentSubject:
+      kind: character
+      id: opponent_1
     actor:
       source: auto
       reasonCode: committed_blade_work

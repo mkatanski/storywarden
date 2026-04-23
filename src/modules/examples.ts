@@ -5,8 +5,8 @@ import { z, type ZodIssue } from 'zod';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
-import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
-import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../db/repositories/runtime-subject-resource-repository.js';
 import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
 import { createProgressionRepository } from '../db/repositories/progression-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
@@ -27,6 +27,12 @@ import type { LoadedSystemModule } from './types.js';
 
 const exampleStringSchema = z.string().min(1);
 const exampleObjectSchema = z.record(z.string(), z.unknown());
+const exampleRuntimeSubjectRefSchema = z
+  .object({
+    kind: z.literal('character'),
+    id: exampleStringSchema
+  })
+  .strict();
 const participantRequestSchema = z
   .union([
     z
@@ -79,7 +85,7 @@ const exampleBaseSchema = z
 const resolutionRequestBaseSchema = z
   .object({
     profileId: exampleStringSchema,
-    actorCharacterId: exampleStringSchema,
+    actorSubject: exampleRuntimeSubjectRefSchema,
     actor: participantRequestSchema,
     requestedClassification: z.literal('success_with_cost').optional()
   })
@@ -98,21 +104,21 @@ const resolutionAttackRequestSchema = z
   .object({
     method: z.literal('attack'),
     payload: resolutionRequestBaseSchema.extend({
-      opponentCharacterId: exampleStringSchema.optional(),
+      opponentSubject: exampleRuntimeSubjectRefSchema.optional(),
       targetOverride: exampleObjectSchema.optional(),
       targetVisibility: z.enum(['public', 'hidden']).optional()
     })
   })
   .strict()
   .superRefine((example, ctx) => {
-    if (example.payload.opponentCharacterId || example.payload.targetOverride) {
+    if (example.payload.opponentSubject || example.payload.targetOverride) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      path: ['payload', 'opponentCharacterId'],
-      message: 'Attack examples require opponentCharacterId or targetOverride'
+      path: ['payload', 'opponentSubject'],
+      message: 'Attack examples require opponentSubject or targetOverride'
     });
   });
 
@@ -120,7 +126,7 @@ const resolutionContestRequestSchema = z
   .object({
     method: z.literal('contest'),
     payload: resolutionRequestBaseSchema.extend({
-      opponentCharacterId: exampleStringSchema,
+      opponentSubject: exampleRuntimeSubjectRefSchema,
       opponent: participantRequestSchema
     })
   })
@@ -441,6 +447,28 @@ function validateExampleReferences(input: {
     }
   };
 
+  const assertKnownSubjectRef = (
+    subject: unknown,
+    message: string,
+    diagnosticPath: string
+  ) => {
+    if (!subject || typeof subject !== 'object' || Array.isArray(subject)) {
+      addReferenceIssue(`${message} must be an object`, diagnosticPath);
+      return;
+    }
+
+    const typedSubject = subject as Record<string, unknown>;
+
+    if (typedSubject.kind !== 'character') {
+      addReferenceIssue(`${message} must use a character subject`, diagnosticPath);
+      return;
+    }
+
+    if (typeof typedSubject.id !== 'string' || !characterIds.has(typedSubject.id)) {
+      addReferenceIssue(`${message} "${String(typedSubject.id)}"`, diagnosticPath);
+    }
+  };
+
   for (const [index, ruleId] of input.example.ruleIds.entries()) {
     if (knownIds.ruleIds && !knownIds.ruleIds.has(ruleId)) {
       addReferenceIssue(`Unknown rule id "${ruleId}"`, `ruleIds[${index}]`);
@@ -457,20 +485,20 @@ function validateExampleReferences(input: {
       );
     }
 
-    assertKnownCharacterId(
-      input.example.request.payload.actorCharacterId,
-      'Unknown resolution actorCharacterId',
-      'request.payload.actorCharacterId'
+    assertKnownSubjectRef(
+      input.example.request.payload.actorSubject,
+      'Unknown resolution actorSubject',
+      'request.payload.actorSubject'
     );
 
     if (
       input.example.request.method === 'attack' ||
       input.example.request.method === 'contest'
     ) {
-      assertKnownCharacterId(
-        input.example.request.payload.opponentCharacterId,
-        'Unknown resolution opponentCharacterId',
-        'request.payload.opponentCharacterId'
+      assertKnownSubjectRef(
+        input.example.request.payload.opponentSubject,
+        'Unknown resolution opponentSubject',
+        'request.payload.opponentSubject'
       );
     }
   }
@@ -540,10 +568,10 @@ function validateExampleReferences(input: {
         const combatantIds = new Set(command.combatants.map((combatant) => combatant.combatantId));
 
         command.combatants.forEach((combatant, index) => {
-          assertKnownCharacterId(
-            combatant.characterId,
-            'Unknown cadence combatant characterId',
-            `request.command.combatants[${index}].characterId`
+          assertKnownSubjectRef(
+            combatant.subject,
+            'Unknown cadence combatant subject',
+            `request.command.combatants[${index}].subject`
           );
         });
 
@@ -565,10 +593,10 @@ function validateExampleReferences(input: {
         break;
       }
       case 'add_combatant':
-        assertKnownCharacterId(
-          command.characterId,
-          'Unknown cadence combatant characterId',
-          'request.command.characterId'
+        assertKnownSubjectRef(
+          command.subject,
+          'Unknown cadence combatant subject',
+          'request.command.subject'
         );
         break;
       case 'advance_round':
@@ -603,11 +631,11 @@ function validateExampleReferences(input: {
           );
         }
 
-        command.characterIds.forEach((characterId, index) => {
-          assertKnownCharacterId(
-            characterId,
-            'Unknown cadence characterId',
-            `request.command.characterIds[${index}]`
+        command.subjects.forEach((subject, index) => {
+          assertKnownSubjectRef(
+            subject,
+            'Unknown cadence rest subject',
+            `request.command.subjects[${index}]`
           );
         });
         break;
@@ -739,8 +767,8 @@ function createExampleRuntime(
 
     const campaigns = createCampaignRepository(db);
     const characterRepo = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const cadenceState = createCadenceStateRepository(db);
     const progression = createProgressionRepository(db);
     const sessions = createSessionRepository(db);
@@ -824,6 +852,50 @@ function createExampleRuntime(
       }
     }
 
+    const cadenceEffectService = {
+      evaluateEffectExpiry: ({
+        subject,
+        context
+      }: {
+        subject: { kind: 'character' | 'encounter_entity'; id: string };
+        context: Parameters<typeof effectService.evaluateEffectExpiry>[0]['context'];
+      }) =>
+        subject.kind === 'character'
+          ? effectService.evaluateEffectExpiry({
+              characterId: subject.id,
+              context
+            })
+          : {
+              expiringEffectIds: [],
+              durationUpdates: []
+            },
+      expireEffects: (input: Parameters<typeof effectService.expireEffects>[0]) =>
+        effectService.expireEffects(input)
+    };
+    const cadenceRecoveryService = {
+      applyRecovery: ({
+        subject,
+        recoveryId,
+        context,
+        reasonCode
+      }: {
+        subject: { kind: 'character' | 'encounter_entity'; id: string };
+        recoveryId: string;
+        context: Parameters<typeof recoveryService.applyRecovery>[0]['context'];
+        reasonCode: string;
+      }) => {
+        if (subject.kind !== 'character') {
+          return undefined;
+        }
+
+        return recoveryService.applyRecovery({
+          characterId: subject.id,
+          recoveryId,
+          context,
+          reasonCode
+        });
+      }
+    };
     const cadenceService = createCadenceService({
       sessionId,
       progression,
@@ -832,8 +904,8 @@ function createExampleRuntime(
       cadenceDefinitions,
       eventLog,
       listCharacterIds: () => characters.map((character) => character.id),
-      effectService,
-      recoveryService,
+      effectService: cadenceEffectService,
+      recoveryService: cadenceRecoveryService,
       getEventMetadata: () => ({
         turnId: turn.id,
         policyVersionId: 1
@@ -842,7 +914,13 @@ function createExampleRuntime(
     });
     const resolutionService = createResolutionService({
       profiles: system.resolution?.profiles ?? [],
-      getCharacter: (id) => characterRepo.get(id)
+      getSubject: (subject) => {
+        if (subject.kind !== 'character') {
+          return null;
+        }
+
+        return characterRepo.get(subject.id);
+      }
     });
 
     return {

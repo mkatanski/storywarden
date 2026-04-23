@@ -1,5 +1,38 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createResolutionService } from '../../src/resolution/service.js';
+import type {
+  AttackResolutionRequest,
+  CheckResolutionRequest,
+  ContestResolutionRequest,
+  SaveResolutionRequest
+} from '../../src/resolution/types.js';
+
+expectTypeOf<CheckResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
+expectTypeOf<SaveResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ opponentSubject?: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ opponentSubject: unknown }>();
+expectTypeOf<CheckResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
+expectTypeOf<SaveResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
+
+const legacyCheckRequest: CheckResolutionRequest = {
+  profileId: 'stealth',
+  // @ts-expect-error legacy identity fields must not typecheck
+  actorCharacterId: 'pc-1',
+  actor: { source: 'rolled', seed: 7 },
+  target: {
+    kind: 'dc',
+    value: 8,
+    visibility: 'public'
+  }
+};
+
+void legacyCheckRequest;
 
 const actor = {
   id: 'pc-1',
@@ -149,7 +182,12 @@ function createService() {
         ties: 'opponent_wins'
       }
     ],
-    getCharacter: (id) => (id === 'pc-1' ? actor : id === 'npc-1' ? opponent : null)
+    getSubject: (subject) =>
+      subject.kind === 'character' && subject.id === 'pc-1'
+        ? actor
+        : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
+          ? opponent
+          : null
   });
 }
 
@@ -159,7 +197,7 @@ describe('createResolutionService', () => {
 
     const result = service.resolveCheck({
       profileId: 'stealth',
-      actorCharacterId: 'pc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 7 },
       target: {
         kind: 'dc',
@@ -189,7 +227,7 @@ describe('createResolutionService', () => {
 
     const result = service.resolveSave({
       profileId: 'dex_save',
-      actorCharacterId: 'pc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 11 },
       target: {
         kind: 'dc',
@@ -213,13 +251,43 @@ describe('createResolutionService', () => {
     });
   });
 
+  it('rejects legacy characterId resolution identities', () => {
+    const service = createService();
+
+    expect(() =>
+      service.resolveCheck(
+        {
+          profileId: 'stealth',
+          actorCharacterId: 'pc-1',
+          actor: { source: 'rolled', seed: 7 },
+          target: {
+            kind: 'dc',
+            value: 8,
+            visibility: 'public'
+          }
+        } as any
+      )
+    ).toThrow(/invalid subject reference/);
+
+    expect(() =>
+      service.resolveAttack(
+        {
+          profileId: 'longsword_attack',
+          actorCharacterId: 'pc-1',
+          opponentCharacterId: 'npc-1',
+          actor: { source: 'rolled', seed: 7 }
+        } as any
+      )
+    ).toThrow(/invalid subject reference/);
+  });
+
   it('resolves hidden attacks and stores hidden targets separately from roll facts', () => {
     const service = createService();
 
     const result = service.resolveAttack({
       profileId: 'longsword_attack',
-      actorCharacterId: 'pc-1',
-      opponentCharacterId: 'npc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
+      opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
       actor: { source: 'hidden_roll', seed: 19 },
       targetVisibility: 'hidden'
     });
@@ -242,7 +310,7 @@ describe('createResolutionService', () => {
 
     const result = service.resolveAttack({
       profileId: 'longsword_attack',
-      actorCharacterId: 'pc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 7 },
       targetOverride: {
         kind: 'dc',
@@ -268,8 +336,8 @@ describe('createResolutionService', () => {
 
     const result = service.resolveContest({
       profileId: 'grapple_contest',
-      actorCharacterId: 'pc-1',
-      opponentCharacterId: 'npc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
+      opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
       actor: { source: 'rolled', seed: 11 },
       opponent: { source: 'hidden_roll', seed: 7 }
     });
@@ -293,7 +361,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
           seed: 7,
@@ -327,7 +395,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
           seed: 7,
@@ -361,7 +429,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
           seed: 7,
@@ -397,7 +465,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'passive',
           reasonCode: 'passive_threshold_met'
@@ -452,13 +520,14 @@ describe('createResolutionService', () => {
           }
         }
       ],
-      getCharacter: (id) => (id === 'pc-1' ? actor : null)
+      getSubject: (subject) =>
+        subject.kind === 'character' && subject.id === 'pc-1' ? actor : null
     });
 
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'passive',
           reasonCode: 'passive_threshold_met'
@@ -484,8 +553,8 @@ describe('createResolutionService', () => {
     expect(
       service.resolveContest({
         profileId: 'grapple_contest',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
           source: 'passive',
           reasonCode: 'passive_watch'
@@ -524,7 +593,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'auto',
           reasonCode: 'obvious_success'
@@ -553,7 +622,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveSave({
         profileId: 'dex_save',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'auto',
           reasonCode: 'legendary_resistance'
@@ -581,8 +650,8 @@ describe('createResolutionService', () => {
     expect(
       service.resolveAttack({
         profileId: 'longsword_attack',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
           source: 'auto',
           reasonCode: 'helpless_target'
@@ -610,8 +679,8 @@ describe('createResolutionService', () => {
     expect(() =>
       service.resolveContest({
         profileId: 'grapple_contest',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
           source: 'auto',
           reasonCode: 'not_supported'
@@ -653,14 +722,19 @@ describe('createResolutionService', () => {
           ties: 'opponent_wins'
         }
       ],
-      getCharacter: (id) => (id === 'pc-1' ? actor : id === 'npc-1' ? opponent : null)
+      getSubject: (subject) =>
+        subject.kind === 'character' && subject.id === 'pc-1'
+          ? actor
+          : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
+            ? opponent
+            : null
     });
 
     expect(() =>
       service.resolveContest({
         profileId: 'broken_contest',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
           source: 'auto',
           reasonCode: 'not_supported'
@@ -675,8 +749,8 @@ describe('createResolutionService', () => {
     expect(() =>
       service.resolveContest({
         profileId: 'broken_contest',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
           source: 'rolled',
           seed: 7
@@ -695,7 +769,7 @@ describe('createResolutionService', () => {
     expect(() =>
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 19 },
         target: {
           kind: 'dc',
@@ -713,7 +787,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 19 },
         target: {
           kind: 'dc',
@@ -726,7 +800,7 @@ describe('createResolutionService', () => {
     expect(
       service.resolveCheck({
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 21 },
         target: {
           kind: 'dc',

@@ -1,4 +1,5 @@
 import type { ProgressionScopeType } from '../../cadence/types.js';
+import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
 
 export type CadenceStateRepository = ReturnType<typeof createCadenceStateRepository>;
@@ -298,6 +299,7 @@ export function createCadenceStateRepository(db: GameDb) {
       encounterId: string,
       combatants: Array<{
         combatantId: string;
+        subject: RuntimeSubjectRef;
         characterId: string | null;
         displayName: string;
         sideKey: string | null;
@@ -314,6 +316,8 @@ export function createCadenceStateRepository(db: GameDb) {
           `INSERT INTO encounter_combatant_states (
              encounter_id,
              combatant_id,
+             subject_kind,
+             subject_id,
              character_id,
              display_name,
              side_key,
@@ -321,10 +325,12 @@ export function createCadenceStateRepository(db: GameDb) {
              initiative_rank,
              initiative_score,
              tie_breaker
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           encounterId,
           combatant.combatantId,
+          combatant.subject.kind,
+          combatant.subject.id,
           combatant.characterId,
           combatant.displayName,
           combatant.sideKey,
@@ -335,12 +341,25 @@ export function createCadenceStateRepository(db: GameDb) {
         );
       }
     },
-    listEncounterCombatants(encounterId: string) {
-      return db
+    listEncounterCombatants(encounterId: string): Array<{
+      combatantId: string;
+      encounterId: string;
+      subject: RuntimeSubjectRef;
+      characterId: string | null;
+      displayName: string;
+      sideKey: string | null;
+      participationStatus: 'active' | 'removed' | 'defeated';
+      initiativeRank: number | null;
+      initiativeScore: number | null;
+      tieBreaker: number | null;
+    }> {
+      const rows = db
         .prepare(
           `SELECT
              combatant_id AS combatantId,
              encounter_id AS encounterId,
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
              character_id AS characterId,
              display_name AS displayName,
              side_key AS sideKey,
@@ -355,6 +374,8 @@ export function createCadenceStateRepository(db: GameDb) {
         .all(encounterId) as Array<{
         combatantId: string;
         encounterId: string;
+        subjectKind: RuntimeSubjectRef['kind'];
+        subjectId: string;
         characterId: string | null;
         displayName: string;
         sideKey: string | null;
@@ -363,6 +384,23 @@ export function createCadenceStateRepository(db: GameDb) {
         initiativeScore: number | null;
         tieBreaker: number | null;
       }>;
+
+      return rows.map((combatant) => ({
+        combatantId: combatant.combatantId,
+        encounterId: combatant.encounterId,
+        subject: {
+          kind: combatant.subjectKind,
+          id: combatant.subjectId
+        } as RuntimeSubjectRef,
+        characterId:
+          combatant.subjectKind === 'character' ? combatant.subjectId : combatant.characterId,
+        displayName: combatant.displayName,
+        sideKey: combatant.sideKey,
+        participationStatus: combatant.participationStatus,
+        initiativeRank: combatant.initiativeRank,
+        initiativeScore: combatant.initiativeScore,
+        tieBreaker: combatant.tieBreaker
+      }));
     },
     replaceCombatantSlots(
       encounterId: string,

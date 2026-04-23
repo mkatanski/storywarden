@@ -66,7 +66,10 @@ describe('createCadenceProjector', () => {
           combatantId: 'pc_1',
           displayName: 'Nim',
           sideKey: 'party',
-          characterId: 'pc_1'
+          subject: {
+            kind: 'character',
+            id: 'pc_1'
+          }
         },
         originTurnId: 'turn_1',
         originPolicyVersionId: 1,
@@ -178,7 +181,7 @@ describe('createCadenceProjector', () => {
         payload: {
           restStateId: 'rest_1',
           restKindId: 'breather',
-          characterIds: ['pc_1']
+          subjects: [{ kind: 'character', id: 'pc_1' }]
         },
         originTurnId: 'turn_1',
         originPolicyVersionId: 1,
@@ -199,6 +202,10 @@ describe('createCadenceProjector', () => {
           expect.objectContaining({
             combatantId: 'pc_1',
             displayName: 'Nim',
+            subject: {
+              kind: 'character',
+              id: 'pc_1'
+            },
             initiativeRank: 1,
             initiativeScore: 14
           })
@@ -282,7 +289,11 @@ describe('createCadenceProjector', () => {
         kind: 'combatant_added',
         payload: {
           combatantId: 'pc_1',
-          displayName: 'Nim'
+          displayName: 'Nim',
+          subject: {
+            kind: 'character',
+            id: 'pc_1'
+          }
         },
         originTurnId: 'turn_exchange',
         originPolicyVersionId: 1,
@@ -312,6 +323,88 @@ describe('createCadenceProjector', () => {
           counterKey: 'exchange',
           value: 1
         }
+      }
+    });
+  });
+
+  it('preserves encounter-entity combatant subjects in state and snapshots', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const cadenceState = createCadenceStateRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session Subject Seam'
+    });
+
+    const projector = createCadenceProjector({
+      state: cadenceState,
+      cadenceDefinitions
+    });
+
+    projector.applyRecords(sessionId, [
+      {
+        id: 'rec_subject_1',
+        sessionId,
+        sequence: 1,
+        scopeType: 'encounter',
+        scopeId: 'enc_subject',
+        kind: 'combat_started',
+        payload: { encounterId: 'enc_subject' },
+        originTurnId: 'turn_subject',
+        originPolicyVersionId: 1,
+        createdAt: '2026-04-19T10:15:00.000Z'
+      },
+      {
+        id: 'rec_subject_2',
+        sessionId,
+        sequence: 2,
+        scopeType: 'encounter',
+        scopeId: 'enc_subject',
+        kind: 'combatant_added',
+        payload: {
+          combatantId: 'npc_1',
+          displayName: 'Bandit',
+          sideKey: 'foes',
+          subject: {
+            kind: 'encounter_entity',
+            id: 'npc_1'
+          }
+        },
+        originTurnId: 'turn_subject',
+        originPolicyVersionId: 1,
+        createdAt: '2026-04-19T10:15:01.000Z'
+      }
+    ]);
+
+    expect(cadenceState.listEncounterCombatants('enc_subject')).toEqual([
+      expect.objectContaining({
+        combatantId: 'npc_1',
+        subject: {
+          kind: 'encounter_entity',
+          id: 'npc_1'
+        },
+        characterId: null
+      })
+    ]);
+    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+      activeEncounter: {
+        encounterId: 'enc_subject',
+        combatants: [
+          expect.objectContaining({
+            combatantId: 'npc_1',
+            subject: {
+              kind: 'encounter_entity',
+              id: 'npc_1'
+            }
+          })
+        ]
       }
     });
   });
@@ -458,7 +551,7 @@ describe('createCadenceProjector', () => {
         payload: {
           restStateId: 'rest_1',
           restKindId: 'breather',
-          characterIds: ['pc_1']
+          subjects: [{ kind: 'character', id: 'pc_1' }]
         },
         originTurnId: 'turn_1',
         originPolicyVersionId: 1,
@@ -474,7 +567,7 @@ describe('createCadenceProjector', () => {
         payload: {
           restStateId: 'rest_2',
           restKindId: 'camp',
-          characterIds: ['pc_1']
+          subjects: [{ kind: 'character', id: 'pc_1' }]
         },
         originTurnId: 'turn_1',
         originPolicyVersionId: 1,
@@ -550,7 +643,11 @@ describe('createCadenceProjector', () => {
         kind: 'combatant_added',
         payload: {
           combatantId: 'pc_1',
-          displayName: 'Nim'
+          displayName: 'Nim',
+          subject: {
+            kind: 'character',
+            id: 'pc_1'
+          }
         },
         originTurnId: 'turn_1',
         originPolicyVersionId: 1,

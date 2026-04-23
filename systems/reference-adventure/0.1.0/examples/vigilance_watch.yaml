@@ -23,7 +23,9 @@ request:
   method: check
   payload:
     profileId: vigilance
-    actorCharacterId: lookout_1
+    actorSubject:
+      kind: character
+      id: lookout_1
     actor:
       source: passive
       reasonCode: passive_threshold_met

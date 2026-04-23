@@ -54,7 +54,9 @@ describe('module examples', () => {
         '  method: check',
         '  payload:',
         '    profileId: stealth',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: passive_threshold_met',
@@ -210,9 +212,9 @@ describe('module examples', () => {
       'utf8'
     );
     writeFileSync(
-      path.join(examplesDir, 'missing_cadence_character_ids.yaml'),
+      path.join(examplesDir, 'missing_cadence_subjects.yaml'),
       [
-        'id: missing_cadence_character_ids',
+        'id: missing_cadence_subjects',
         'kind: cadence',
         'request:',
         '  command:',
@@ -259,10 +261,10 @@ describe('module examples', () => {
           errorMessage: expect.stringContaining('context')
         }),
         expect.objectContaining({
-          fileName: 'missing_cadence_character_ids.yaml',
+          fileName: 'missing_cadence_subjects.yaml',
           ok: false,
           kind: 'schema',
-          errorMessage: expect.stringContaining('characterIds')
+          errorMessage: expect.stringContaining('subjects')
         })
       ])
     );
@@ -292,7 +294,9 @@ describe('module examples', () => {
         '  method: attack',
         '  payload:',
         '    profileId: blade_strike',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: missing_attack_target',
@@ -332,7 +336,9 @@ describe('module examples', () => {
         '  method: contest',
         '  payload:',
         '    profileId: scramble_contest',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: missing_contest_opponent_character_id',
@@ -353,16 +359,67 @@ describe('module examples', () => {
           fileName: 'missing_attack_target.yaml',
           ok: false,
           kind: 'schema',
-          errorMessage: expect.stringContaining('opponentCharacterId')
+          errorMessage: expect.stringContaining('opponentSubject')
         }),
         expect.objectContaining({
           fileName: 'missing_contest_opponent_character_id.yaml',
           ok: false,
           kind: 'schema',
-          errorMessage: expect.stringContaining('opponentCharacterId')
+          errorMessage: expect.stringContaining('opponentSubject')
         })
       ])
     );
+  });
+
+  it('rejects non-character example subjects through the safe authoring path', () => {
+    const examplesDir = createExamplesDir();
+
+    writeFileSync(
+      path.join(examplesDir, 'non_character_subject.yaml'),
+      [
+        'id: non_character_subject',
+        'kind: resolution',
+        'characters:',
+        '  - id: scout_1',
+        '    role: actor',
+        '    moduleSheet:',
+        '      identity:',
+        '        name: Nim',
+        '        archetype: Scout',
+        '      narrative:',
+        '        origin: Road camp',
+        '      mechanics:',
+        '        core:',
+        '          focus: awareness',
+        'request:',
+        '  method: check',
+        '  payload:',
+        '    profileId: vigilance',
+        '    actorSubject:',
+        '      kind: encounter_entity',
+        '      id: scout_1',
+        '    actor:',
+        '      source: passive',
+        '      reasonCode: non_character_subject',
+        '    target:',
+        '      kind: dc',
+        '      value: 14',
+        '      visibility: hidden',
+        'expect: {}'
+      ].join('\n'),
+      'utf8'
+    );
+
+    const entries = loadModuleExampleEntries(examplesDir);
+
+    expect(entries).toEqual([
+      expect.objectContaining({
+        fileName: 'non_character_subject.yaml',
+        ok: false,
+        kind: 'schema',
+        errorMessage: expect.stringContaining('character')
+      })
+    ]);
   });
 
   it('rejects duplicate example character ids through the safe authoring path', () => {
@@ -400,7 +457,9 @@ describe('module examples', () => {
         '  method: check',
         '  payload:',
         '    profileId: stealth',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: duplicate_characters',
@@ -459,7 +518,7 @@ describe('module examples', () => {
           method: 'check',
           payload: {
             profileId: 'stealth',
-            actorCharacterId: 'scout_1',
+            actorSubject: { kind: 'character', id: 'scout_1' },
             actor: {
               source: 'passive',
               reasonCode: 'passive_threshold_met'

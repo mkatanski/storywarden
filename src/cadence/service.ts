@@ -3,6 +3,7 @@ import type { Visibility } from '../audit/types.js';
 import type { CadenceDefinitionsDocument, CadenceDerivedContext, CadenceMutationResult, CadenceSnapshot, CadenceCommand, ProgressionRecord, ProgressionRecordKind, ProgressionScopeType } from './types.js';
 import type { EffectExpiryContext, RuntimeDuration } from '../character-state/effect-state-service.js';
 import type { RecoveryContext } from '../character-state/recovery-service.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import {
   getRestKindDefinition,
   hasCadenceCounter,
@@ -39,6 +40,7 @@ type CadenceStateRepository = {
   } | null;
   listEncounterCombatants(encounterId: string): Array<{
     combatantId: string;
+    subject: RuntimeSubjectRef;
     characterId: string | null;
     displayName: string;
     sideKey: string | null;
@@ -74,7 +76,7 @@ type EventLogLike = {
 
 type EffectServiceLike = {
   evaluateEffectExpiry(input: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     context: EffectExpiryContext;
   }): {
     expiringEffectIds: string[];
@@ -89,7 +91,7 @@ type EffectServiceLike = {
 
 type RecoveryServiceLike = {
   applyRecovery(input: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     recoveryId: string;
     context: RecoveryContext;
     reasonCode: string;
@@ -102,12 +104,32 @@ function normalizeNonEmptyStrings(values: readonly unknown[]) {
     .filter((value): value is string => value.length > 0);
 }
 
-function parseCharacterIds(value: unknown): string[] {
+function parseCharacterSubjects(value: unknown): Array<{ kind: 'character'; id: string }> {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  return normalizeNonEmptyStrings(value);
+  const subjects = new Map<string, { kind: 'character'; id: string }>();
+
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      continue;
+    }
+
+    const subject = entry as Record<string, unknown>;
+    const id = typeof subject.id === 'string' ? subject.id.trim() : '';
+
+    if (subject.kind !== 'character' || id.length === 0) {
+      continue;
+    }
+
+    subjects.set(id, {
+      kind: 'character',
+      id
+    });
+  }
+
+  return [...subjects.values()];
 }
 
 export function createCadenceService(input: {
@@ -193,12 +215,12 @@ export function createCadenceService(input: {
   }
 
   function applyEffectExpiry(
-    characterIds: string[],
+    subjects: RuntimeSubjectRef[],
     context: Extract<CadenceDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
   ) {
-    for (const characterId of normalizeNonEmptyStrings(characterIds)) {
+    for (const subject of subjects) {
       const evaluation = input.effectService.evaluateEffectExpiry({
-        characterId,
+        subject,
         context
       });
 
@@ -220,22 +242,26 @@ export function createCadenceService(input: {
   ) {
     for (const record of records) {
       if (record.kind === 'time_advanced') {
-        applyEffectExpiry(normalizeNonEmptyStrings(input.listCharacterIds()), {
-          kind: 'elapsed_time',
-          unit: String(record.payload.unit),
-          amount: Number(record.payload.amount)
-        });
+        applyEffectExpiry(
+          normalizeNonEmptyStrings(input.listCharacterIds()).map((characterId) => ({
+            kind: 'character' as const,
+            id: characterId
+          })),
+          {
+            kind: 'elapsed_time',
+            unit: String(record.payload.unit),
+            amount: Number(record.payload.amount)
+          }
+        );
         continue;
       }
 
       if (record.kind === 'round_advanced') {
-        const characterIds = normalizeNonEmptyStrings(
-          input.cadenceState
-            .listEncounterCombatants(record.scopeId)
-            .map((combatant) => combatant.characterId)
-        );
+        const subjects = input.cadenceState
+          .listEncounterCombatants(record.scopeId)
+          .map((combatant) => combatant.subject);
 
-        applyEffectExpiry(characterIds, {
+        applyEffectExpiry(subjects, {
           kind: 'step_advanced',
           counter: String(record.payload.counterKey),
           amount: Number(record.payload.amount)
@@ -250,12 +276,12 @@ export function createCadenceService(input: {
       const completionRecoveries = Array.isArray(record.payload.completionRecoveries)
         ? record.payload.completionRecoveries.map((value) => String(value))
         : [];
-      const characterIds = parseCharacterIds(record.payload.characterIds);
+      const subjects = parseCharacterSubjects(record.payload.subjects);
 
-      for (const characterId of characterIds) {
+      for (const subject of subjects) {
         for (const recoveryId of completionRecoveries) {
           input.recoveryService.applyRecovery({
-            characterId,
+            subject,
             recoveryId,
             context: {
               elapsed: {
@@ -603,7 +629,7 @@ export function createCadenceService(input: {
               payload: {
                 restStateId: command.restStateId ?? randomUUID(),
                 restKindId: command.restKindId,
-                characterIds: command.characterIds
+                subjects: command.subjects
               }
             }
           ]);
@@ -611,7 +637,7 @@ export function createCadenceService(input: {
           const activeRest = getActiveRestState(command.restStateId);
           const restKind = getKnownRestKind(activeRest.restKindId);
           const activeRestMetadata = JSON.parse(activeRest.metadataJson) as {
-            characterIds?: unknown;
+            subjects?: unknown;
           };
 
           return commit([
@@ -625,7 +651,7 @@ export function createCadenceService(input: {
                 elapsedUnit: command.elapsed.unit,
                 elapsedAmount: command.elapsed.amount,
                 interrupted: command.interrupted,
-                characterIds: parseCharacterIds(activeRestMetadata.characterIds),
+                subjects: parseCharacterSubjects(activeRestMetadata.subjects),
                 completionRecoveries: restKind.completionRecoveries
               }
             }

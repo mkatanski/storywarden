@@ -24,7 +24,10 @@ describe('cadenceCommandSchema', () => {
         {
           combatantId: 'pc-1',
           displayName: 'Nim',
-          characterId: 'char-1',
+          subject: {
+            kind: 'character',
+            id: 'char-1'
+          },
           sideKey: 'party'
         }
       ],
@@ -47,7 +50,10 @@ describe('cadenceCommandSchema', () => {
       encounterId: 'enc-1',
       combatantId: 'npc-1',
       displayName: 'Goblin',
-      characterId: 'char-2',
+      subject: {
+        kind: 'encounter_entity',
+        id: 'enc-2'
+      },
       sideKey: 'foes'
     },
     {
@@ -104,7 +110,10 @@ describe('cadenceCommandSchema', () => {
       kind: 'start_rest',
       restStateId: 'rest-1',
       restKindId: 'breather',
-      characterIds: ['char-1', 'char-2']
+      subjects: [
+        { kind: 'character', id: 'char-1' },
+        { kind: 'character', id: 'char-2' }
+      ]
     },
     {
       kind: 'complete_rest',
@@ -126,6 +135,89 @@ describe('cadenceCommandSchema', () => {
     expect(typedCommand).toEqual(command);
   });
 
+  it('rejects legacy characterId combatant identity', () => {
+    const startCombatResult = getCadenceCommandSchema().safeParse({
+      kind: 'start_combat',
+      counterKey: 'round',
+      combatants: [
+        {
+          combatantId: 'pc-1',
+          displayName: 'Nim',
+          characterId: 'char-1'
+        }
+      ],
+      initiativeOrder: [
+        {
+          combatantId: 'pc-1',
+          rank: 1
+        }
+      ],
+      activeCombatantId: 'pc-1'
+    });
+
+    expect(startCombatResult.success).toBe(false);
+    if (startCombatResult.success) {
+      throw new Error('Expected legacy start_combat command to fail');
+    }
+    expect(startCombatResult.error.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'invalid_type',
+          path: ['combatants', 0, 'subject']
+        }),
+        expect.objectContaining({
+          code: 'unrecognized_keys',
+          path: ['combatants', 0],
+          keys: ['characterId']
+        })
+      ])
+    );
+
+    const addCombatantResult = getCadenceCommandSchema().safeParse({
+      kind: 'add_combatant',
+      encounterId: 'enc-1',
+      combatantId: 'npc-1',
+      displayName: 'Goblin',
+      characterId: 'char-2'
+    });
+
+    expect(addCombatantResult.success).toBe(false);
+    if (addCombatantResult.success) {
+      throw new Error('Expected legacy add_combatant command to fail');
+    }
+    expect(addCombatantResult.error.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'invalid_type',
+          path: ['subject']
+        }),
+        expect.objectContaining({
+          code: 'unrecognized_keys',
+          path: [],
+          keys: ['characterId']
+        })
+      ])
+    );
+  });
+
+  it('rejects legacy start_rest characterIds and non-character rest subjects', () => {
+    expect(
+      getCadenceCommandSchema().safeParse({
+        kind: 'start_rest',
+        restKindId: 'breather',
+        characterIds: ['char-1']
+      }).success
+    ).toBe(false);
+
+    expect(
+      getCadenceCommandSchema().safeParse({
+        kind: 'start_rest',
+        restKindId: 'breather',
+        subjects: [{ kind: 'encounter_entity', id: 'npc-1' }]
+      }).success
+    ).toBe(false);
+  });
+
   it.each([
     {
       kind: 'advance_time',
@@ -139,7 +231,11 @@ describe('cadenceCommandSchema', () => {
       combatants: [
         {
           combatantId: 'pc-1',
-          displayName: 'Nim'
+          displayName: 'Nim',
+          subject: {
+            kind: 'npc',
+            id: 'npc-1'
+          }
         }
       ],
       initiativeOrder: 'not-an-array',
@@ -163,7 +259,7 @@ describe('cadenceCommandSchema', () => {
     {
       kind: 'start_rest',
       restKindId: 'breather',
-      characterIds: 'char-1'
+      subjects: 'char-1'
     },
     {
       kind: 'complete_rest',

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createResourceStateService } from '../../src/character-state/resource-state-service.js';
+import type { RuntimeSubjectRef } from '../../src/runtime-subjects/types.js';
+
+const characterSubject: RuntimeSubjectRef = {
+  kind: 'character',
+  id: 'pc_1'
+};
 
 function createContext() {
   const db = createDatabase(':memory:');
@@ -11,7 +17,7 @@ function createContext() {
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
-  const resources = createCharacterResourceRepository(db);
+  const resources = createRuntimeSubjectResourceRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo'
@@ -29,7 +35,7 @@ function createContext() {
   });
 
   resources.upsert({
-    characterId: 'pc_1',
+    subject: characterSubject,
     resourceId: 'stamina',
     currentValue: 6,
     maxValue: 6,
@@ -37,7 +43,7 @@ function createContext() {
   });
 
   resources.upsert({
-    characterId: 'pc_1',
+    subject: characterSubject,
     resourceId: 'focus',
     currentValue: 1,
     maxValue: 3,
@@ -67,19 +73,19 @@ function createContext() {
 }
 
 describe('createResourceStateService', () => {
-  it('lists runtime resources for a character', () => {
+  it('lists runtime resources for an explicit subject', () => {
     const { service } = createContext();
 
-    expect(service.listCharacterResources('pc_1')).toEqual([
+    expect(service.listResources(characterSubject)).toEqual([
       expect.objectContaining({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'focus',
         currentValue: 1,
         maxValue: 3,
         visibility: 'owner_audit'
       }),
       expect.objectContaining({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         currentValue: 6,
         maxValue: 6,
@@ -93,13 +99,14 @@ describe('createResourceStateService', () => {
 
     expect(
       service.spendResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         amount: 2,
         reasonCode: 'cast_spell'
       })
     ).toEqual({
       characterId: 'pc_1',
+      subject: characterSubject,
       resourceId: 'stamina',
       changeKind: 'spent',
       before: { currentValue: 6, maxValue: 6 },
@@ -110,13 +117,14 @@ describe('createResourceStateService', () => {
 
     expect(
       service.restoreResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         amount: 10,
         reasonCode: 'rest'
       })
     ).toEqual({
       characterId: 'pc_1',
+      subject: characterSubject,
       resourceId: 'stamina',
       changeKind: 'restored',
       before: { currentValue: 4, maxValue: 6 },
@@ -127,13 +135,14 @@ describe('createResourceStateService', () => {
 
     expect(
       service.setResourceValue({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'focus',
         value: 2,
         reasonCode: 'manual_adjustment'
       })
     ).toEqual({
       characterId: 'pc_1',
+      subject: characterSubject,
       resourceId: 'focus',
       changeKind: 'set',
       before: { currentValue: 1, maxValue: 3 },
@@ -143,12 +152,51 @@ describe('createResourceStateService', () => {
     });
   });
 
+  it('stores runtime resource state by encounter-entity subject ref', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const service = createResourceStateService({
+      resourceRepo,
+      resources: [
+        {
+          id: 'hit_points',
+          visibility: 'public',
+          initialValue: { kind: 'fixed', value: 11 },
+          maxValue: { kind: 'fixed', value: 11 }
+        }
+      ]
+    });
+    const subject: RuntimeSubjectRef = {
+      kind: 'encounter_entity',
+      id: 'wolf_1'
+    };
+
+    resourceRepo.upsert({
+      subject,
+      resourceId: 'hit_points',
+      currentValue: 9,
+      maxValue: 11,
+      visibility: 'public'
+    });
+
+    expect(service.listResources(subject)).toEqual([
+      expect.objectContaining({
+        subject,
+        resourceId: 'hit_points',
+        currentValue: 9,
+        maxValue: 11,
+        visibility: 'public'
+      })
+    ]);
+  });
+
   it('rejects invalid resource mutations', () => {
     const { service } = createContext();
 
     expect(() =>
       service.spendResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         amount: 0,
         reasonCode: 'invalid'
@@ -157,7 +205,7 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.spendResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         amount: 7,
         reasonCode: 'invalid'
@@ -166,7 +214,7 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.restoreResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'missing',
         amount: 1,
         reasonCode: 'invalid'
@@ -175,7 +223,7 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.setResourceValue({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'focus',
         value: 4,
         reasonCode: 'invalid'
@@ -184,7 +232,7 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.spendResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'unknown',
         amount: 1,
         reasonCode: 'invalid'
@@ -193,7 +241,10 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.restoreResource({
-        characterId: 'pc_2',
+        subject: {
+          kind: 'character',
+          id: 'pc_2'
+        },
         resourceId: 'stamina',
         amount: 1,
         reasonCode: 'invalid'
@@ -206,7 +257,7 @@ describe('createResourceStateService', () => {
 
     expect(() =>
       service.spendResource({
-        characterId: 'pc_1',
+        subject: characterSubject,
         resourceId: 'stamina',
         amount: 1,
         reasonCode: '   '

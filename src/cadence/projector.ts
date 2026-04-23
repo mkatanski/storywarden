@@ -1,5 +1,6 @@
 import type { CadenceDefinitionsDocument, CadenceSnapshot, ProgressionRecord } from './types.js';
 import type { CadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { getPrimaryEncounterCounterKey } from './definitions.js';
 
 type SessionCadenceStatePatch = Partial<{
@@ -115,7 +116,7 @@ export function createCadenceProjector(input: {
         const payload = record.payload as {
           combatantId: string;
           displayName: string;
-          characterId?: string;
+          subject: RuntimeSubjectRef;
           sideKey?: string;
         };
 
@@ -123,7 +124,8 @@ export function createCadenceProjector(input: {
           ...input.state.listEncounterCombatants(record.scopeId),
           {
             combatantId: payload.combatantId,
-            characterId: payload.characterId ?? null,
+            subject: payload.subject,
+            characterId: payload.subject.kind === 'character' ? payload.subject.id : null,
             displayName: payload.displayName,
             sideKey: payload.sideKey ?? null,
             participationStatus: 'active',
@@ -359,6 +361,7 @@ export function createCadenceProjector(input: {
               combatants: input.state.listEncounterCombatants(activeEncounter.encounterId).map(
                 (combatant) => ({
                   combatantId: combatant.combatantId,
+                  subject: combatant.subject,
                   displayName: combatant.displayName,
                   ...(combatant.sideKey ? { sideKey: combatant.sideKey } : {}),
                   ...(combatant.initiativeRank !== null

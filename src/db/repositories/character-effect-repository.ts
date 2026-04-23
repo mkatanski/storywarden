@@ -1,8 +1,10 @@
 import type { Visibility } from '../../audit/types.js';
+import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
 
 export type CharacterEffectStateRow = {
   id: string;
+  subject: RuntimeSubjectRef;
   characterId: string;
   effectId: string;
   status: 'active' | 'expired' | 'removed' | 'superseded';
@@ -15,6 +17,51 @@ export type CharacterEffectStateRow = {
   createdAt: string;
   updatedAt: string;
 };
+
+type CharacterEffectStateSqlRow = {
+  id: string;
+  subjectKind: RuntimeSubjectRef['kind'];
+  characterId: string;
+  effectId: string;
+  status: CharacterEffectStateRow['status'];
+  visibility: Visibility;
+  exclusiveSlotKey: string | null;
+  durationJson: string;
+  stateJson: string;
+  appliedAt: string;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function assertCharacterSubject(subject: RuntimeSubjectRef) {
+  if (subject.kind !== 'character') {
+    throw new Error(`Character effect repository does not support subject kind ${subject.kind}`);
+  }
+
+  return subject.id;
+}
+
+function hydrateRow(row: CharacterEffectStateSqlRow): CharacterEffectStateRow {
+  return {
+    id: row.id,
+    subject: {
+      kind: row.subjectKind,
+      id: row.characterId
+    },
+    characterId: row.characterId,
+    effectId: row.effectId,
+    status: row.status,
+    visibility: row.visibility,
+    exclusiveSlotKey: row.exclusiveSlotKey,
+    durationJson: row.durationJson,
+    stateJson: row.stateJson,
+    appliedAt: row.appliedAt,
+    endedAt: row.endedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  };
+}
 
 export function createCharacterEffectRepository(db: GameDb) {
   return {
@@ -29,11 +76,26 @@ export function createCharacterEffectRepository(db: GameDb) {
       stateJson: string;
       appliedAt: string;
       endedAt?: string | null;
+    } | {
+      id: string;
+      subject: RuntimeSubjectRef;
+      effectId: string;
+      status: 'active' | 'expired' | 'removed' | 'superseded';
+      visibility: Visibility;
+      exclusiveSlotKey?: string;
+      durationJson: string;
+      stateJson: string;
+      appliedAt: string;
+      endedAt?: string | null;
     }) {
+      const characterId =
+        'characterId' in input ? input.characterId : assertCharacterSubject(input.subject);
+
       db.prepare(
-        `INSERT INTO character_effect_states (
+        `INSERT INTO runtime_subject_effect_states (
            id,
-           character_id,
+           subject_kind,
+           subject_id,
            effect_id,
            status,
            visibility,
@@ -42,10 +104,10 @@ export function createCharacterEffectRepository(db: GameDb) {
            state_json,
            applied_at,
            ended_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, 'character', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         input.id,
-        input.characterId,
+        characterId,
         input.effectId,
         input.status,
         input.visibility,
@@ -62,7 +124,7 @@ export function createCharacterEffectRepository(db: GameDb) {
       endedAt?: string | null;
     }) {
       db.prepare(
-        `UPDATE character_effect_states
+        `UPDATE runtime_subject_effect_states
          SET status = ?,
              ended_at = ?,
              updated_at = CURRENT_TIMESTAMP
@@ -74,7 +136,7 @@ export function createCharacterEffectRepository(db: GameDb) {
       durationJson: string;
     }) {
       db.prepare(
-        `UPDATE character_effect_states
+        `UPDATE runtime_subject_effect_states
          SET duration_json = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
@@ -85,7 +147,8 @@ export function createCharacterEffectRepository(db: GameDb) {
         .prepare(
           `SELECT
              id,
-             character_id AS characterId,
+             subject_kind AS subjectKind,
+             subject_id AS characterId,
              effect_id AS effectId,
              status,
              visibility,
@@ -96,19 +159,20 @@ export function createCharacterEffectRepository(db: GameDb) {
              ended_at AS endedAt,
              created_at AS createdAt,
              updated_at AS updatedAt
-           FROM character_effect_states
+           FROM runtime_subject_effect_states
            WHERE id = ?`
         )
-        .get(id) as CharacterEffectStateRow | undefined;
+        .get(id) as CharacterEffectStateSqlRow | undefined;
 
-      return row ?? null;
+      return row ? hydrateRow(row) : null;
     },
     listByCharacter(characterId: string) {
-      return db
+      const rows = db
         .prepare(
           `SELECT
              id,
-             character_id AS characterId,
+             subject_kind AS subjectKind,
+             subject_id AS characterId,
              effect_id AS effectId,
              status,
              visibility,
@@ -119,18 +183,21 @@ export function createCharacterEffectRepository(db: GameDb) {
              ended_at AS endedAt,
              created_at AS createdAt,
              updated_at AS updatedAt
-           FROM character_effect_states
-           WHERE character_id = ?
+           FROM runtime_subject_effect_states
+           WHERE subject_kind = 'character' AND subject_id = ?
            ORDER BY applied_at, id`
         )
-        .all(characterId) as CharacterEffectStateRow[];
+        .all(characterId) as CharacterEffectStateSqlRow[];
+
+      return rows.map(hydrateRow);
     },
     listActiveByCharacter(characterId: string) {
-      return db
+      const rows = db
         .prepare(
           `SELECT
              id,
-             character_id AS characterId,
+             subject_kind AS subjectKind,
+             subject_id AS characterId,
              effect_id AS effectId,
              status,
              visibility,
@@ -141,11 +208,19 @@ export function createCharacterEffectRepository(db: GameDb) {
              ended_at AS endedAt,
              created_at AS createdAt,
              updated_at AS updatedAt
-           FROM character_effect_states
-           WHERE character_id = ? AND status = 'active'
+           FROM runtime_subject_effect_states
+           WHERE subject_kind = 'character' AND subject_id = ? AND status = 'active'
            ORDER BY applied_at, id`
         )
-        .all(characterId) as CharacterEffectStateRow[];
+        .all(characterId) as CharacterEffectStateSqlRow[];
+
+      return rows.map(hydrateRow);
+    },
+    listBySubject(subject: RuntimeSubjectRef) {
+      return this.listByCharacter(assertCharacterSubject(subject));
+    },
+    listActiveBySubject(subject: RuntimeSubjectRef) {
+      return this.listActiveByCharacter(assertCharacterSubject(subject));
     }
   };
 }

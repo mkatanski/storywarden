@@ -117,7 +117,7 @@ function createProjectorStub(input: {
           const payload = record.payload as {
             combatantId: string;
             displayName: string;
-            characterId?: string;
+            subject: { kind: 'character' | 'encounter_entity'; id: string };
             sideKey?: string;
           };
           const existing = input.cadenceState.listEncounterCombatants(String(record.scopeId));
@@ -125,7 +125,8 @@ function createProjectorStub(input: {
             ...existing.filter((combatant) => combatant.combatantId !== payload.combatantId),
             {
               combatantId: payload.combatantId,
-              characterId: payload.characterId ?? null,
+              subject: payload.subject,
+              characterId: payload.subject.kind === 'character' ? payload.subject.id : null,
               displayName: payload.displayName,
               sideKey: payload.sideKey ?? null,
               participationStatus: 'active',
@@ -260,7 +261,7 @@ function createProjectorStub(input: {
           const payload = record.payload as {
             restStateId: string;
             restKindId: string;
-            characterIds: string[];
+            subjects: Array<{ kind: 'character'; id: string }>;
           };
           input.cadenceState.upsertRestState({
             restStateId: payload.restStateId,
@@ -332,6 +333,7 @@ function createProjectorStub(input: {
               combatants: input.cadenceState.listEncounterCombatants(activeEncounter.encounterId).map(
                 (combatant) => ({
                   combatantId: combatant.combatantId,
+                  subject: combatant.subject,
                   displayName: combatant.displayName,
                   ...(combatant.sideKey ? { sideKey: combatant.sideKey } : {}),
                   ...(combatant.initiativeRank !== null
@@ -393,10 +395,10 @@ function seedCadenceService(input: {
     policyVersionId: 1
   });
   const effectService = {
-    evaluateEffectExpiry: vi.fn(() => ({
-      expiringEffectIds: [],
-      durationUpdates: []
-    })),
+      evaluateEffectExpiry: vi.fn(() => ({
+        expiringEffectIds: [],
+        durationUpdates: []
+      })),
     expireEffects: vi.fn(() => ({
       expiredEffectIds: [],
       durationUpdates: [],
@@ -405,7 +407,7 @@ function seedCadenceService(input: {
   };
   const recoveryService = {
     applyRecovery: vi.fn(() => ({
-      characterId: 'pc_1',
+      subject: { kind: 'character' as const, id: 'pc_1' },
       recoveryId: 'breather',
       reasonCode: 'rest_completed',
       resourceChanges: [],
@@ -420,8 +422,13 @@ function seedCadenceService(input: {
     cadenceDefinitions,
     eventLog,
     listCharacterIds: () => ['pc_1'],
-    effectService,
-    recoveryService,
+    effectService: {
+      evaluateEffectExpiry: effectService.evaluateEffectExpiry,
+      expireEffects: effectService.expireEffects
+    },
+    recoveryService: {
+      applyRecovery: recoveryService.applyRecovery
+    },
     getEventMetadata: () => ({
       turnId: turn.id,
       policyVersionId: 1
@@ -452,12 +459,13 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         },
         {
           combatantId: 'npc_1',
           displayName: 'Bandit',
+          subject: { kind: 'encounter_entity', id: 'npc_1' },
           sideKey: 'foes'
         }
       ],
@@ -482,6 +490,18 @@ describe('createCadenceService', () => {
         { slotKey: 'response', state: 'open' }
       ])
     });
+    expect(result.cadence.activeEncounter?.combatants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          combatantId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' }
+        }),
+        expect.objectContaining({
+          combatantId: 'npc_1',
+          subject: { kind: 'encounter_entity', id: 'npc_1' }
+        })
+      ])
+    );
     expect(progression.listBySession(sessionId).map((record) => record.kind)).toEqual([
       'combat_started',
       'combatant_added',
@@ -512,7 +532,7 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         }
       ],
@@ -541,7 +561,7 @@ describe('createCadenceService', () => {
           {
             combatantId: 'pc_1',
             displayName: 'Nim',
-            characterId: 'pc_1',
+            subject: { kind: 'character', id: 'pc_1' },
             sideKey: 'party'
           }
         ],
@@ -561,12 +581,13 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         },
         {
           combatantId: 'npc_1',
           displayName: 'Bandit',
+          subject: { kind: 'encounter_entity', id: 'npc_1' },
           sideKey: 'foes'
         }
       ],
@@ -600,7 +621,7 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         }
       ],
@@ -636,7 +657,7 @@ describe('createCadenceService', () => {
           {
             combatantId: 'pc_1',
             displayName: 'Nim',
-            characterId: 'pc_1'
+            subject: { kind: 'character', id: 'pc_1' }
           }
         ],
         initiativeOrder: [{ combatantId: 'pc_1', rank: 1, score: 15 }],
@@ -652,7 +673,7 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         }
       ],
@@ -682,7 +703,7 @@ describe('createCadenceService', () => {
         kind: 'start_rest',
         restStateId: 'rest_bad',
         restKindId: 'camp',
-        characterIds: ['pc_1']
+        subjects: [{ kind: 'character', id: 'pc_1' }]
       })
     ).rejects.toThrow(/Unknown rest kind: camp/);
   });
@@ -703,7 +724,7 @@ describe('createCadenceService', () => {
       restKindId: 'unknown',
       status: 'in_progress',
       metadataJson: JSON.stringify({
-        characterIds: ['pc_1']
+        subjects: [{ kind: 'character', id: 'pc_1' }]
       })
     });
 
@@ -732,7 +753,7 @@ describe('createCadenceService', () => {
           {
             combatantId: 'pc_1',
             displayName: 'Nim',
-            characterId: 'pc_1'
+            subject: { kind: 'character', id: 'pc_1' }
           }
         ],
         initiativeOrder: [{ combatantId: 'pc_1', rank: 1, score: 15 }],
@@ -748,7 +769,7 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         }
       ],
@@ -777,12 +798,13 @@ describe('createCadenceService', () => {
         {
           combatantId: 'pc_1',
           displayName: 'Nim',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           sideKey: 'party'
         },
         {
           combatantId: 'npc_1',
           displayName: 'Bandit',
+          subject: { kind: 'encounter_entity', id: 'npc_1' },
           sideKey: 'foes'
         }
       ],
@@ -824,7 +846,7 @@ describe('createCadenceService', () => {
     });
 
     expect(effectService.evaluateEffectExpiry).toHaveBeenCalledWith({
-      characterId: 'pc_1',
+      subject: { kind: 'character', id: 'pc_1' },
       context: {
         kind: 'elapsed_time',
         unit: 'minute',
@@ -838,8 +860,66 @@ describe('createCadenceService', () => {
     });
   });
 
+  it('derives round-expiry contexts using combatant subjects from cadence state', async () => {
+    const { service, effectService } = seedCadenceService();
+
+    await service.execute({
+      kind: 'start_combat',
+      encounterId: 'enc_1',
+      counterKey: 'round',
+      combatants: [
+        {
+          combatantId: 'pc_1',
+          displayName: 'Nim',
+          subject: { kind: 'character', id: 'pc_1' },
+          sideKey: 'party'
+        },
+        {
+          combatantId: 'npc_1',
+          displayName: 'Bandit',
+          subject: { kind: 'encounter_entity', id: 'npc_1' },
+          sideKey: 'foes'
+        }
+      ],
+      initiativeOrder: [
+        { combatantId: 'pc_1', rank: 1, score: 15 },
+        { combatantId: 'npc_1', rank: 2, score: 12 }
+      ],
+      activeCombatantId: 'pc_1'
+    });
+
+    effectService.evaluateEffectExpiry.mockClear();
+    effectService.expireEffects.mockClear();
+
+    await service.execute({
+      kind: 'advance_round',
+      encounterId: 'enc_1',
+      counterKey: 'round',
+      amount: 1
+    });
+
+    expect(effectService.evaluateEffectExpiry).toHaveBeenCalledTimes(2);
+    expect(effectService.evaluateEffectExpiry).toHaveBeenNthCalledWith(1, {
+      subject: { kind: 'character', id: 'pc_1' },
+      context: {
+        kind: 'step_advanced',
+        counter: 'round',
+        amount: 1
+      }
+    });
+    expect(effectService.evaluateEffectExpiry).toHaveBeenNthCalledWith(2, {
+      subject: { kind: 'encounter_entity', id: 'npc_1' },
+      context: {
+        kind: 'step_advanced',
+        counter: 'round',
+        amount: 1
+      }
+    });
+    expect(effectService.expireEffects).toHaveBeenCalledTimes(2);
+  });
+
   it('tracks travel pace and completes rests with recovery application', async () => {
-    const { service, recoveryService } = seedCadenceService();
+    const { service, recoveryService, cadenceState, progression, sessionId } = seedCadenceService();
 
     const travelResult = await service.execute({
       kind: 'set_travel_pace',
@@ -853,7 +933,7 @@ describe('createCadenceService', () => {
       kind: 'start_rest',
       restStateId: 'rest_1',
       restKindId: 'breather',
-      characterIds: ['pc_1']
+      subjects: [{ kind: 'character', id: 'pc_1' }]
     });
 
     const result = await service.execute({
@@ -872,8 +952,30 @@ describe('createCadenceService', () => {
         recoveryId: 'breather'
       }
     ]);
+    expect(cadenceState.getActiveRestState(sessionId)).toBeNull();
+    expect(progression.listBySession(sessionId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'rest_started',
+          payload: expect.objectContaining({
+            restStateId: 'rest_1',
+            restKindId: 'breather',
+            subjects: [{ kind: 'character', id: 'pc_1' }]
+          })
+        }),
+        expect.objectContaining({
+          kind: 'rest_completed',
+          payload: expect.objectContaining({
+            restStateId: 'rest_1',
+            restKindId: 'breather',
+            subjects: [{ kind: 'character', id: 'pc_1' }],
+            completionRecoveries: ['breather']
+          })
+        })
+      ])
+    );
     expect(recoveryService.applyRecovery).toHaveBeenCalledWith({
-      characterId: 'pc_1',
+      subject: { kind: 'character', id: 'pc_1' },
       recoveryId: 'breather',
       context: {
         elapsed: {
@@ -957,7 +1059,7 @@ describe('createCadenceService', () => {
       recoveryService: {
         applyRecovery() {
           return {
-            characterId: 'pc_1',
+            subject: { kind: 'character', id: 'pc_1' },
             recoveryId: 'breather',
             reasonCode: 'rest_completed',
             resourceChanges: [],

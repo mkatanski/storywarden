@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '../characters/json-pointer.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 
 const numericPointerTermSchema = z
   .object({
@@ -112,6 +113,16 @@ export type ResolutionModifier = {
 
 export type RequestedClassification = 'success_with_cost';
 
+type SubjectIdentityRequest = {
+  actorSubject: RuntimeSubjectRef;
+  opponentSubject?: RuntimeSubjectRef;
+};
+
+type SubjectContestIdentityRequest = {
+  actorSubject: RuntimeSubjectRef;
+  opponentSubject: RuntimeSubjectRef;
+};
+
 export type ParticipantRequest =
   | {
       source: 'rolled' | 'hidden_roll';
@@ -173,38 +184,32 @@ export type OpposedTotalTarget = {
 
 export type CheckResolutionRequest = {
   profileId: string;
-  actorCharacterId: string;
   actor: ParticipantRequest;
   target: DifficultyTarget;
   requestedClassification?: RequestedClassification;
-};
+} & SubjectIdentityRequest;
 
 export type SaveResolutionRequest = {
   profileId: string;
-  actorCharacterId: string;
   actor: ParticipantRequest;
   target: DifficultyTarget;
   requestedClassification?: RequestedClassification;
-};
+} & SubjectIdentityRequest;
 
 export type AttackResolutionRequest = {
   profileId: string;
-  actorCharacterId: string;
-  opponentCharacterId?: string;
   actor: ParticipantRequest;
   targetOverride?: AttackTarget;
   targetVisibility?: ResolutionVisibility;
   requestedClassification?: RequestedClassification;
-};
+} & SubjectIdentityRequest;
 
 export type ContestResolutionRequest = {
   profileId: string;
-  actorCharacterId: string;
-  opponentCharacterId: string;
   actor: ParticipantRequest;
   opponent: ParticipantRequest;
   requestedClassification?: RequestedClassification;
-};
+} & SubjectContestIdentityRequest;
 
 type BaseResolutionResult = {
   profileId: string;
@@ -213,7 +218,7 @@ type BaseResolutionResult = {
   classification: ResolutionClassification;
   appliedRollMode?: AppliedRollMode;
   reasonCode?: string;
-  actorCharacterId: string;
+  actorSubject: RuntimeSubjectRef;
   rolls: ResolutionRoll[];
   modifiers: ResolutionModifier[];
   total: number;
@@ -232,13 +237,13 @@ export type SaveResolutionResult = BaseResolutionResult & {
 
 export type AttackResolutionResult = BaseResolutionResult & {
   kind: 'attack';
-  opponentCharacterId?: string;
+  opponentSubject?: RuntimeSubjectRef;
   target: AttackTarget;
 };
 
 export type ContestResolutionResult = BaseResolutionResult & {
   kind: 'contest';
-  opponentCharacterId: string;
+  opponentSubject: RuntimeSubjectRef;
   opponentModifiers: ResolutionModifier[];
   target: OpposedTotalTarget;
 };

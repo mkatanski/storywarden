@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { EffectExpiryContext } from '../character-state/effect-state-service.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
+import { runtimeSubjectRefSchema } from '../runtime-subjects/types.js';
 
 const definitionIdSchema = z.string().trim().min(1);
 
@@ -136,6 +138,7 @@ export type CadenceSnapshot = {
       | null;
     combatants: Array<{
       combatantId: string;
+      subject: RuntimeSubjectRef;
       displayName: string;
       sideKey?: string;
       initiativeRank?: number;
@@ -191,8 +194,15 @@ const cadenceCombatantSchema = z
   .object({
     combatantId: definitionIdSchema,
     displayName: definitionIdSchema,
-    characterId: definitionIdSchema.optional(),
+    subject: runtimeSubjectRefSchema,
     sideKey: definitionIdSchema.optional()
+  })
+  .strict();
+
+const cadenceRestSubjectSchema = z
+  .object({
+    kind: z.literal('character'),
+    id: definitionIdSchema
   })
   .strict();
 
@@ -228,7 +238,7 @@ export const cadenceCommandSchema = z.discriminatedUnion('kind', [
       encounterId: definitionIdSchema,
       combatantId: definitionIdSchema,
       displayName: definitionIdSchema,
-      characterId: definitionIdSchema.optional(),
+      subject: runtimeSubjectRefSchema,
       sideKey: definitionIdSchema.optional()
     })
     .strict(),
@@ -297,7 +307,7 @@ export const cadenceCommandSchema = z.discriminatedUnion('kind', [
       kind: z.literal('start_rest'),
       restStateId: definitionIdSchema.optional(),
       restKindId: definitionIdSchema,
-      characterIds: z.array(definitionIdSchema).min(1)
+      subjects: z.array(cadenceRestSubjectSchema).min(1)
     })
     .strict(),
   z

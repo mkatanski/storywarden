@@ -1,31 +1,32 @@
 import { getPointer } from '../characters/json-pointer.js';
 import type { RuntimeCharacter } from '../characters/types.js';
+import type { RuntimeSubjectEffectStateRow } from '../db/repositories/runtime-subject-effect-repository.js';
+import type { RuntimeSubjectResourceStateRow } from '../db/repositories/runtime-subject-resource-repository.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type {
   EffectsDocument,
   ResourceNumericSource,
   ResourcesDocument
 } from './types.js';
-import type { CharacterEffectStateRow } from '../db/repositories/character-effect-repository.js';
-import type { CharacterResourceStateRow } from '../db/repositories/character-resource-repository.js';
 
 type ResourceRepoLike = {
-  get(characterId: string, resourceId: string): CharacterResourceStateRow | null;
+  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
   upsert(input: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     resourceId: string;
     currentValue: number;
     maxValue: number;
-    visibility: CharacterResourceStateRow['visibility'];
+    visibility: RuntimeSubjectResourceStateRow['visibility'];
   }): void;
-  listByCharacter(characterId: string): CharacterResourceStateRow[];
+  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
 };
 
 type EffectRepoLike = {
-  listActiveByCharacter(characterId: string): CharacterEffectStateRow[];
+  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
 };
 
 export type CharacterStateReconciliation = {
-  trigger: 'created' | 'imported' | 'reloaded' | 'startup';
+  trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';
   initializedResources: string[];
   clampedResources: Array<{
     resourceId: string;
@@ -39,8 +40,8 @@ export type CharacterStateReconciliation = {
   }>;
   visibilityChangedResources: Array<{
     resourceId: string;
-    fromVisibility: CharacterResourceStateRow['visibility'];
-    toVisibility: CharacterResourceStateRow['visibility'];
+    fromVisibility: RuntimeSubjectResourceStateRow['visibility'];
+    toVisibility: RuntimeSubjectResourceStateRow['visibility'];
   }>;
 };
 
@@ -66,19 +67,26 @@ function resolveNumericSource(source: ResourceNumericSource, character: RuntimeC
   return source.default ?? 0;
 }
 
-function buildResourceMap(rows: CharacterResourceStateRow[]) {
+function buildCharacterSubject(characterId: string): RuntimeSubjectRef {
+  return {
+    kind: 'character',
+    id: characterId
+  };
+}
+
+function buildResourceMap(rows: RuntimeSubjectResourceStateRow[]) {
   return new Map(rows.map((row) => [row.resourceId, row] as const));
 }
 
 function validateLiveRuntimeState(input: {
   resourceRepo: ResourceRepoLike;
   effectRepo: EffectRepoLike;
-  characterId: string;
+  subject: RuntimeSubjectRef;
   resourceIds: Set<string>;
   effectIds: Set<string>;
 }) {
   const orphanedResources = input.resourceRepo
-    .listByCharacter(input.characterId)
+    .listBySubject(input.subject)
     .filter((entry) => !input.resourceIds.has(entry.resourceId));
 
   if (orphanedResources.length > 0) {
@@ -90,7 +98,7 @@ function validateLiveRuntimeState(input: {
   }
 
   const orphanedEffects = input.effectRepo
-    .listActiveByCharacter(input.characterId)
+    .listActiveBySubject(input.subject)
     .filter((entry) => !input.effectIds.has(entry.effectId));
 
   if (orphanedEffects.length > 0) {
@@ -113,17 +121,17 @@ export function createCharacterStateProjectionService(input: {
 
   return {
     reconcileCharacterState(inputValue) {
+      const subject = buildCharacterSubject(inputValue.character.id);
+
       validateLiveRuntimeState({
         resourceRepo: input.resourceRepo,
         effectRepo: input.effectRepo,
-        characterId: inputValue.character.id,
+        subject,
         resourceIds,
         effectIds
       });
 
-      const existingResources = buildResourceMap(
-        input.resourceRepo.listByCharacter(inputValue.character.id)
-      );
+      const existingResources = buildResourceMap(input.resourceRepo.listBySubject(subject));
       const initializedResources: string[] = [];
       const clampedResources: CharacterStateReconciliation['clampedResources'] = [];
       const maxValueChangedResources: CharacterStateReconciliation['maxValueChangedResources'] = [];
@@ -141,7 +149,7 @@ export function createCharacterStateProjectionService(input: {
           );
 
           input.resourceRepo.upsert({
-            characterId: inputValue.character.id,
+            subject,
             resourceId: definition.id,
             currentValue: initialValue,
             maxValue,
@@ -155,7 +163,7 @@ export function createCharacterStateProjectionService(input: {
         const nextVisibility = definition.visibility;
 
         input.resourceRepo.upsert({
-          characterId: existing.characterId,
+          subject: existing.subject,
           resourceId: existing.resourceId,
           currentValue: nextCurrentValue,
           maxValue,

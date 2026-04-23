@@ -1,5 +1,5 @@
 import { rollDice } from '../engine/dice.js';
-import type { RuntimeCharacter } from '../characters/types.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type {
   AttackResolutionRequest,
   AttackResolutionResult,
@@ -23,9 +23,14 @@ import type {
 } from './types.js';
 import { evaluateSummedValue } from './evaluator.js';
 
+type ResolutionSubject = {
+  moduleSheet: Record<string, unknown>;
+  derivedCache: Record<string, unknown>;
+};
+
 type ResolutionServiceOptions = {
   profiles: ResolutionProfile[];
-  getCharacter: (id: string) => RuntimeCharacter | null;
+  getSubject: (subject: RuntimeSubjectRef) => ResolutionSubject | null;
 };
 
 type RolledParticipantRequest = Extract<
@@ -107,8 +112,8 @@ function createAttackTargetValue(profile: Extract<ResolutionProfile, { kind: 'at
 function resolvePassiveTotal(
   passive: SummedValue | undefined,
   context: {
-    actor: RuntimeCharacter;
-    opponent: RuntimeCharacter | null;
+    actor: ResolutionSubject;
+    opponent: ResolutionSubject | null;
   },
   reasonCode: string
 ): Omit<ResolvedParticipant, 'sourceOfResolution'> {
@@ -183,14 +188,27 @@ export function createResolutionService(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getRuntimeCharacter(id: string) {
-    const character = options.getCharacter(id);
-
-    if (!character) {
-      throw new Error(`Resolution character not found: ${id}`);
+  function getRuntimeSubject(subject: RuntimeSubjectRef) {
+    if (
+      !subject ||
+      typeof subject !== 'object' ||
+      !('kind' in subject) ||
+      !('id' in subject)
+    ) {
+      throw new Error('Resolution subject not found: invalid subject reference');
     }
 
-    return character;
+    const runtimeSubject = options.getSubject(subject);
+
+    if (!runtimeSubject) {
+      if (subject.kind === 'character') {
+        throw new Error(`Resolution character not found: ${subject.id}`);
+      }
+
+      throw new Error(`Resolution subject not found: ${subject.kind}:${subject.id}`);
+    }
+
+    return runtimeSubject;
   }
 
   function resolveRolledTotal(
@@ -253,11 +271,11 @@ export function createResolutionService(options: ResolutionServiceOptions) {
   }
 
   function resolveParticipantTotal(
-    actor: RuntimeCharacter,
+    actor: ResolutionSubject,
     participant: ParticipantRequest,
     modifierValue: SummedValue,
     passiveValue: SummedValue | undefined,
-    opponent: RuntimeCharacter | null,
+    opponent: ResolutionSubject | null,
     options?: {
       allowAuto?: boolean;
     }
@@ -324,7 +342,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
   return {
     resolveCheck(input: CheckResolutionRequest): CheckResolutionResult {
       const profile = getCheckProfile(input.profileId);
-      const actor = getRuntimeCharacter(input.actorCharacterId);
+      const actor = getRuntimeSubject(input.actorSubject);
       const resolved = resolveParticipantTotal(
         actor,
         input.actor,
@@ -348,7 +366,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         classification,
         appliedRollMode: resolved.appliedRollMode,
         reasonCode: resolved.reasonCode,
-        actorCharacterId: actor.id,
+        actorSubject: input.actorSubject,
         rolls: resolved.rolls,
         modifiers: resolved.modifiers,
         total: resolved.total,
@@ -359,7 +377,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
 
     resolveSave(input: SaveResolutionRequest): SaveResolutionResult {
       const profile = getSaveProfile(input.profileId);
-      const actor = getRuntimeCharacter(input.actorCharacterId);
+      const actor = getRuntimeSubject(input.actorSubject);
       const resolved = resolveParticipantTotal(
         actor,
         input.actor,
@@ -383,7 +401,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         classification,
         appliedRollMode: resolved.appliedRollMode,
         reasonCode: resolved.reasonCode,
-        actorCharacterId: actor.id,
+        actorSubject: input.actorSubject,
         rolls: resolved.rolls,
         modifiers: resolved.modifiers,
         total: resolved.total,
@@ -394,16 +412,15 @@ export function createResolutionService(options: ResolutionServiceOptions) {
 
     resolveAttack(input: AttackResolutionRequest): AttackResolutionResult {
       const profile = getAttackProfile(input.profileId);
-      const actor = getRuntimeCharacter(input.actorCharacterId);
-      const opponent = input.opponentCharacterId
-        ? getRuntimeCharacter(input.opponentCharacterId)
-        : null;
+      const actor = getRuntimeSubject(input.actorSubject);
+      const opponentSubject = input.opponentSubject ?? null;
+      const opponent = opponentSubject ? getRuntimeSubject(opponentSubject) : null;
       const target =
         input.targetOverride ??
         (() => {
           if (!opponent) {
             throw new Error(
-              'Attack resolution requires opponentCharacterId when targetOverride is not provided'
+              'Attack resolution requires opponentSubject when targetOverride is not provided'
             );
           }
 
@@ -441,8 +458,8 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         classification,
         appliedRollMode: resolved.appliedRollMode,
         reasonCode: resolved.reasonCode,
-        actorCharacterId: actor.id,
-        opponentCharacterId: opponent?.id,
+        actorSubject: input.actorSubject,
+        opponentSubject: opponentSubject ?? undefined,
         rolls: resolved.rolls,
         modifiers: resolved.modifiers,
         total: resolved.total,
@@ -456,8 +473,8 @@ export function createResolutionService(options: ResolutionServiceOptions) {
       if (input.actor.source === 'auto' || input.opponent.source === 'auto') {
         throw new Error('Auto resolution is not supported for contests');
       }
-      const actor = getRuntimeCharacter(input.actorCharacterId);
-      const opponent = getRuntimeCharacter(input.opponentCharacterId);
+      const actor = getRuntimeSubject(input.actorSubject);
+      const opponent = getRuntimeSubject(input.opponentSubject);
       const actorResolved = resolveParticipantTotal(
         actor,
         input.actor,
@@ -494,8 +511,8 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         ),
         appliedRollMode: actorResolved.appliedRollMode,
         reasonCode: actorResolved.reasonCode,
-        actorCharacterId: actor.id,
-        opponentCharacterId: opponent.id,
+        actorSubject: input.actorSubject,
+        opponentSubject: input.opponentSubject,
         rolls: [...actorResolved.rolls, ...opponentResolved.rolls],
         modifiers: actorResolved.modifiers,
         opponentModifiers: opponentResolved.modifiers,

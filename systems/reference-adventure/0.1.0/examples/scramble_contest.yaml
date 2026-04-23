@@ -39,8 +39,12 @@ request:
   method: contest
   payload:
     profileId: scramble_contest
-    actorCharacterId: lookout_1
-    opponentCharacterId: guide_1
+    actorSubject:
+      kind: character
+      id: lookout_1
+    opponentSubject:
+      kind: character
+      id: guide_1
     actor:
       source: passive
       reasonCode: quieter_line

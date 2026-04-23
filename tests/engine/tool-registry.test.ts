@@ -11,16 +11,16 @@ import { createToolRegistry } from '../../src/engine/tool-registry.js';
 
 function createResolutionStubs() {
   return {
-    resolveSave: async () => ({
-      kind: 'save' as const,
-      profileId: 'stub-save',
-      sourceOfResolution: 'rolled' as const,
-      rollVisibility: 'public' as const,
-      classification: 'failure' as const,
-      actorCharacterId: 'stub-actor',
-      rolls: [],
-      modifiers: [],
-      total: 0,
+      resolveSave: async () => ({
+        kind: 'save' as const,
+        profileId: 'stub-save',
+        sourceOfResolution: 'rolled' as const,
+        rollVisibility: 'public' as const,
+        classification: 'failure' as const,
+        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+        rolls: [],
+        modifiers: [],
+        total: 0,
       target: {
         kind: 'dc' as const,
         value: 10,
@@ -28,16 +28,16 @@ function createResolutionStubs() {
       },
       specialFlags: []
     }),
-    resolveAttack: async () => ({
-      kind: 'attack' as const,
-      profileId: 'stub-attack',
-      sourceOfResolution: 'rolled' as const,
-      rollVisibility: 'public' as const,
-      classification: 'failure' as const,
-      actorCharacterId: 'stub-actor',
-      rolls: [],
-      modifiers: [],
-      total: 0,
+      resolveAttack: async () => ({
+        kind: 'attack' as const,
+        profileId: 'stub-attack',
+        sourceOfResolution: 'rolled' as const,
+        rollVisibility: 'public' as const,
+        classification: 'failure' as const,
+        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+        rolls: [],
+        modifiers: [],
+        total: 0,
       target: {
         kind: 'armor_class' as const,
         value: 10,
@@ -50,12 +50,12 @@ function createResolutionStubs() {
       profileId: 'stub-contest',
       sourceOfResolution: 'rolled' as const,
       rollVisibility: 'public' as const,
-      classification: 'failure' as const,
-      actorCharacterId: 'stub-actor',
-      opponentCharacterId: 'stub-opponent',
-      rolls: [],
-      modifiers: [],
-      opponentModifiers: [],
+        classification: 'failure' as const,
+        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+        opponentSubject: { kind: 'encounter_entity' as const, id: 'stub-opponent' },
+        rolls: [],
+        modifiers: [],
+        opponentModifiers: [],
       total: 0,
       target: {
         kind: 'opposed_total' as const,
@@ -65,16 +65,16 @@ function createResolutionStubs() {
       },
       specialFlags: []
     }),
-    resolveCheck: async () => ({
-      kind: 'check' as const,
-      profileId: 'stub-check',
-      sourceOfResolution: 'rolled' as const,
-      rollVisibility: 'public' as const,
-      classification: 'failure' as const,
-      actorCharacterId: 'stub-actor',
-      rolls: [],
-      modifiers: [],
-      total: 0,
+      resolveCheck: async () => ({
+        kind: 'check' as const,
+        profileId: 'stub-check',
+        sourceOfResolution: 'rolled' as const,
+        rollVisibility: 'public' as const,
+        classification: 'failure' as const,
+        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+        rolls: [],
+        modifiers: [],
+        total: 0,
       target: {
         kind: 'dc' as const,
         value: 10,
@@ -87,19 +87,54 @@ function createResolutionStubs() {
 
 function createResourceStubs() {
   return {
+    getRuntimeState: async (input: Record<string, unknown>) => ({ kind: 'get_runtime_state', input }),
     getCharacterRuntimeState: async (input: Record<string, unknown>) => ({ input }),
+    spendSubjectResource: async (input: Record<string, unknown>) => ({
+      kind: 'spend_subject_resource',
+      input
+    }),
     spendResource: async (input: Record<string, unknown>) => ({ kind: 'spend', input }),
+    restoreSubjectResource: async (input: Record<string, unknown>) => ({
+      kind: 'restore_subject_resource',
+      input
+    }),
     restoreResource: async (input: Record<string, unknown>) => ({ kind: 'restore', input }),
+    setSubjectResourceValue: async (input: Record<string, unknown>) => ({
+      kind: 'set_subject_resource_value',
+      input
+    }),
     setResourceValue: async (input: Record<string, unknown>) => ({ kind: 'set', input })
   };
 }
 
 function createEffectStubs() {
   return {
+    applySubjectEffect: async (input: Record<string, unknown>) => ({
+      kind: 'apply_subject_effect',
+      input
+    }),
     applyEffect: async (input: Record<string, unknown>) => ({ kind: 'apply', input }),
     removeEffect: async (input: Record<string, unknown>) => ({ kind: 'remove', input }),
+    evaluateSubjectEffectExpiry: async (input: Record<string, unknown>) => ({
+      kind: 'evaluate_subject_effect_expiry',
+      input
+    }),
     evaluateEffectExpiry: async (input: Record<string, unknown>) => ({ kind: 'evaluate', input }),
     expireEffects: async (input: Record<string, unknown>) => ({ kind: 'expire', input })
+  };
+}
+
+function createCollectionStubs() {
+  return {
+    listOwnedItems: async (input: Record<string, unknown>) => ({ kind: 'list_items', input }),
+    grantOwnedItem: async (input: Record<string, unknown>) => ({ kind: 'grant_item', input }),
+    setOwnedItemLocation: async (input: Record<string, unknown>) => ({
+      kind: 'set_item_location',
+      input
+    }),
+    listPowerState: async (input: Record<string, unknown>) => ({ kind: 'list_power', input }),
+    preparePower: async (input: Record<string, unknown>) => ({ kind: 'prepare_power', input }),
+    unpreparePower: async (input: Record<string, unknown>) => ({ kind: 'unprepare_power', input })
   };
 }
 
@@ -168,6 +203,193 @@ function createCadenceStubs() {
 }
 
 describe('tool registry', () => {
+  it('normalizes start_rest subjects without legacy characterIds', async () => {
+    let cadenceInput: CadenceCommand | null = null;
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createResolutionStubs(),
+      ...createEffectStubs(),
+      getCadenceState: async () => ({
+        activeEncounter: null,
+        activeTravel: null,
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      }),
+      executeCadence: async (input) => {
+        cadenceInput = input;
+        return {
+          ok: true as const,
+          cadence: {
+            activeEncounter: null,
+            activeTravel: null,
+            activeRest: null,
+            elapsed: [],
+            counters: []
+          },
+          committedRecords: [
+            {
+              id: 'rec_1',
+              kind: 'rest_started',
+              scopeType: 'session' as const,
+              scopeId: 'session_1'
+            }
+          ],
+          derivedContexts: []
+        };
+      }
+    });
+
+    await registry.execute('start_rest', {
+      restStateId: 'rest_1',
+      restKindId: 'breather',
+      subjects: [{ kind: 'character', id: 'pc-1' }]
+    });
+
+    expect(cadenceInput).toEqual({
+      kind: 'start_rest',
+      restStateId: 'rest_1',
+      restKindId: 'breather',
+      subjects: [{ kind: 'character', id: 'pc-1' }]
+    });
+  });
+
+  it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      applyRecovery: async () => ({ ok: true }),
+      ...createResourceStubs(),
+      ...createEffectStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('get_runtime_state', {
+        subject: { kind: 'encounter_entity', id: 123 }
+      })
+    ).resolves.toEqual({
+      kind: 'get_runtime_state',
+      input: {
+        subject: { kind: 'encounter_entity', id: '123' }
+      }
+    });
+
+    await expect(
+      registry.execute('spend_subject_resource', {
+        subject: { kind: 'encounter_entity', id: 'wolf-1' },
+        resourceId: 'stamina',
+        amount: '2',
+        reasonCode: 'bite'
+      })
+    ).resolves.toEqual({
+      kind: 'spend_subject_resource',
+      input: {
+        subject: { kind: 'encounter_entity', id: 'wolf-1' },
+        resourceId: 'stamina',
+        amount: 2,
+        reasonCode: 'bite'
+      }
+    });
+
+    await expect(
+      registry.execute('apply_subject_effect', {
+        subject: { kind: 'encounter_entity', id: 'wolf-1' },
+        effectId: 'pack_tactics',
+        reasonCode: 'spawn'
+      })
+    ).resolves.toEqual({
+      kind: 'apply_subject_effect',
+      input: {
+        subject: { kind: 'encounter_entity', id: 'wolf-1' },
+        effectId: 'pack_tactics',
+        reasonCode: 'spawn'
+      }
+    });
+  });
+
+  it('rejects non-character start_rest subjects instead of dropping them', async () => {
+    let executed = false;
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createResourceStubs(),
+      ...createResolutionStubs(),
+      ...createEffectStubs(),
+      getCadenceState: async () => ({
+        activeEncounter: null,
+        activeTravel: null,
+        activeRest: null,
+        elapsed: [],
+        counters: []
+      }),
+      executeCadence: async () => {
+        executed = true;
+        return {
+          ok: true as const,
+          cadence: {
+            activeEncounter: null,
+            activeTravel: null,
+            activeRest: null,
+            elapsed: [],
+            counters: []
+          },
+          committedRecords: [],
+          derivedContexts: []
+        };
+      }
+    });
+
+    await expect(
+      registry.execute('start_rest', {
+        restKindId: 'breather',
+        subjects: [{ kind: 'encounter_entity', id: 'npc-1' }]
+      })
+    ).rejects.toThrow(/character subject/i);
+    expect(executed).toBe(false);
+  });
+
   it('rolls dice deterministically when given a seed', async () => {
     const registry = createToolRegistry({
       lookupRule: async () => null,
@@ -357,7 +579,7 @@ describe('tool registry', () => {
         sourceOfResolution: 'rolled',
         rollVisibility: 'public',
         classification: 'success',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         rolls: [],
         modifiers: [],
         total: 14,
@@ -375,8 +597,8 @@ describe('tool registry', () => {
           sourceOfResolution: 'rolled',
           rollVisibility: 'public',
           classification: 'success',
-          actorCharacterId: 'pc-1',
-          opponentCharacterId: 'npc-1',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
           rolls: [],
           modifiers: [],
           total: 17,
@@ -395,8 +617,8 @@ describe('tool registry', () => {
           sourceOfResolution: 'rolled',
           rollVisibility: 'public',
           classification: 'success',
-          actorCharacterId: 'pc-1',
-          opponentCharacterId: 'npc-1',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
           rolls: [],
           modifiers: [],
           opponentModifiers: [],
@@ -416,7 +638,7 @@ describe('tool registry', () => {
         sourceOfResolution: 'rolled',
         rollVisibility: 'public',
         classification: 'success',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         rolls: [],
         modifiers: [],
         total: 15,
@@ -432,7 +654,7 @@ describe('tool registry', () => {
     await expect(
       registry.execute('resolve_check', {
         profileId: 'stealth',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 7 },
         target: { kind: 'dc', value: 10, visibility: 'public' }
       })
@@ -443,7 +665,7 @@ describe('tool registry', () => {
     await expect(
       registry.execute('resolve_save', {
         profileId: 'dex-save',
-        actorCharacterId: 'pc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 8 },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       })
@@ -454,8 +676,8 @@ describe('tool registry', () => {
     await expect(
       registry.execute('resolve_attack', {
         profileId: 'longsword',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: { source: 'rolled', seed: 9 }
       })
     ).resolves.toMatchObject({
@@ -465,8 +687,8 @@ describe('tool registry', () => {
     await expect(
       registry.execute('resolve_contest', {
         profileId: 'grapple',
-        actorCharacterId: 'pc-1',
-        opponentCharacterId: 'npc-1',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: { source: 'rolled', seed: 10 },
         opponent: { source: 'rolled', seed: 11 }
       })
@@ -648,6 +870,286 @@ describe('tool registry', () => {
         reasonCode: '   '
       })
     ).rejects.toThrow(/reasonCode must be a non-empty string/);
+  });
+
+  it('routes owned collection tools to provided handlers', async () => {
+    const calls = {
+      listItems: [] as Array<Record<string, unknown>>,
+      grantItem: [] as Array<Record<string, unknown>>,
+      setLocation: [] as Array<Record<string, unknown>>,
+      listPower: [] as Array<Record<string, unknown>>,
+      preparePower: [] as Array<Record<string, unknown>>,
+      unpreparePower: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      listOwnedItems: async (input: Record<string, unknown>) => {
+        calls.listItems.push(input);
+        return { kind: 'list_items', input };
+      },
+      grantOwnedItem: async (input: Record<string, unknown>) => {
+        calls.grantItem.push(input);
+        return { kind: 'grant_item', input };
+      },
+      setOwnedItemLocation: async (input: Record<string, unknown>) => {
+        calls.setLocation.push(input);
+        return { kind: 'set_item_location', input };
+      },
+      listPowerState: async (input: Record<string, unknown>) => {
+        calls.listPower.push(input);
+        return { kind: 'list_power', input };
+      },
+      preparePower: async (input: Record<string, unknown>) => {
+        calls.preparePower.push(input);
+        return { kind: 'prepare_power', input };
+      },
+      unpreparePower: async (input: Record<string, unknown>) => {
+        calls.unpreparePower.push(input);
+        return { kind: 'unprepare_power', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('list_owned_items', {
+        owner: { kind: 'character', id: 123 }
+      })
+    ).resolves.toEqual({
+      kind: 'list_items',
+      input: {
+        owner: { kind: 'character', id: '123' }
+      }
+    });
+    expect(calls.listItems).toEqual([
+      {
+        owner: { kind: 'character', id: '123' }
+      }
+    ]);
+
+    await expect(
+      registry.execute('grant_owned_item', {
+        owner: { kind: 'character', id: 'pc-1' },
+        itemRef: { kind: 'item', id: 'chain_mail' },
+        quantity: '2'
+      })
+    ).resolves.toEqual({
+      kind: 'grant_item',
+      input: {
+        owner: { kind: 'character', id: 'pc-1' },
+        itemRef: { kind: 'item', id: 'chain_mail' },
+        quantity: 2
+      }
+    });
+    expect(calls.grantItem).toEqual([
+      {
+        owner: { kind: 'character', id: 'pc-1' },
+        itemRef: { kind: 'item', id: 'chain_mail' },
+        quantity: 2
+      }
+    ]);
+
+    await expect(
+      registry.execute('set_owned_item_location', {
+        itemInstanceId: 456,
+        location: 'equipped',
+        assignmentKey: ' armor '
+      })
+    ).resolves.toEqual({
+      kind: 'set_item_location',
+      input: {
+        itemInstanceId: '456',
+        location: 'equipped',
+        assignmentKey: 'armor'
+      }
+    });
+    expect(calls.setLocation).toEqual([
+      {
+        itemInstanceId: '456',
+        location: 'equipped',
+        assignmentKey: 'armor'
+      }
+    ]);
+
+    await expect(
+      registry.execute('list_power_state', {
+        owner: { kind: 'character', id: 'pc-1' }
+      })
+    ).resolves.toEqual({
+      kind: 'list_power',
+      input: {
+        owner: { kind: 'character', id: 'pc-1' }
+      }
+    });
+    expect(calls.listPower).toEqual([
+      {
+        owner: { kind: 'character', id: 'pc-1' }
+      }
+    ]);
+
+    await expect(
+      registry.execute('prepare_power', {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      })
+    ).resolves.toEqual({
+      kind: 'prepare_power',
+      input: {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      }
+    });
+    expect(calls.preparePower).toEqual([
+      {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      }
+    ]);
+
+    await expect(
+      registry.execute('unprepare_power', {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      })
+    ).resolves.toEqual({
+      kind: 'unprepare_power',
+      input: {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      }
+    });
+    expect(calls.unpreparePower).toEqual([
+      {
+        owner: { kind: 'character', id: 'pc-1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      }
+    ]);
+  });
+
+  it('rejects malformed collection owners before dispatching handlers', async () => {
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      ...createCollectionStubs(),
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('list_owned_items', {
+        owner: { kind: 'npc', id: 'pc-1' }
+      })
+    ).rejects.toThrow(/owner.kind must be one of character, encounter_entity/);
+
+    await expect(
+      registry.execute('grant_owned_item', {
+        owner: { kind: 'character', id: 'pc-1' },
+        itemRef: { kind: 'item', id: 'rope' },
+        quantity: 0
+      })
+    ).rejects.toThrow(/quantity must be a positive integer/);
+  });
+
+  it('routes encounter entity tools to provided handlers', async () => {
+    const calls = {
+      instantiate: [] as Array<Record<string, unknown>>,
+      remove: [] as Array<Record<string, unknown>>
+    };
+    const registry = createToolRegistry({
+      lookupRule: async () => null,
+      loadScene: async () => ({
+        title: 'Ruins',
+        round: 0,
+        locationId: 'ruins',
+        summary: '',
+        activeNpcIds: [],
+        openThreads: []
+      }),
+      saveScene: async () => undefined,
+      saveCheckpoint: async () => 'cp_1',
+      loadCheckpoint: async () => null,
+      listCharacters: async () => [],
+      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: async () => ({ ok: true as const }),
+      instantiateEncounterEntity: async (input: Record<string, unknown>) => {
+        calls.instantiate.push(input);
+        return { kind: 'instantiate_encounter_entity', input };
+      },
+      removeEncounterEntity: async (input: Record<string, unknown>) => {
+        calls.remove.push(input);
+        return { kind: 'remove_encounter_entity', input };
+      },
+      ...createResolutionStubs()
+    });
+
+    await expect(
+      registry.execute('instantiate_encounter_entity', {
+        encounterId: 123,
+        blueprintRef: { kind: 'creature', id: 'wolf' },
+        displayNameOverride: ' Hungry Wolf ',
+        sideKey: ' foes '
+      })
+    ).resolves.toEqual({
+      kind: 'instantiate_encounter_entity',
+      input: {
+        encounterId: '123',
+        blueprintRef: { kind: 'creature', id: 'wolf' },
+        displayNameOverride: 'Hungry Wolf',
+        sideKey: 'foes'
+      }
+    });
+    expect(calls.instantiate).toEqual([
+      {
+        encounterId: '123',
+        blueprintRef: { kind: 'creature', id: 'wolf' },
+        displayNameOverride: 'Hungry Wolf',
+        sideKey: 'foes'
+      }
+    ]);
+
+    await expect(
+      registry.execute('remove_encounter_entity', {
+        entityId: 456,
+        reasonCode: ' fled '
+      })
+    ).resolves.toEqual({
+      kind: 'remove_encounter_entity',
+      input: {
+        entityId: '456',
+        reasonCode: 'fled'
+      }
+    });
+    expect(calls.remove).toEqual([
+      {
+        entityId: '456',
+        reasonCode: 'fled'
+      }
+    ]);
   });
 
   it('routes effect tools to provided handlers', async () => {

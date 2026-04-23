@@ -9,8 +9,11 @@ import { createCampaignRepository } from '../../src/db/repositories/campaign-rep
 import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
+import { createOwnedItemRepository } from '../../src/db/repositories/owned-item-repository.js';
+import { createPreparedPowerRepository } from '../../src/db/repositories/prepared-power-repository.js';
 import { createCharacterService } from '../../src/characters/service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
+import { createOwnedRuntimeCollectionsService } from '../../src/owned-runtime-collections/service.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -492,6 +495,173 @@ describe('createCharacterService', () => {
     );
   });
 
+  it('revalidates owned collections before projection refresh on reload', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+    );
+    let grantedPowerRefs = [{ kind: 'spell' as const, id: 'bless' }];
+    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
+      ownedItems: createOwnedItemRepository(db),
+      preparedPowers: createPreparedPowerRepository(db),
+      listGrantedPowerRefs: () => grantedPowerRefs
+    });
+    const projectionService = {
+      reconcileCharacterState: vi.fn((input: { character: { id: string }; trigger: string }) => {
+        if (input.trigger === 'reloaded') {
+          expect(
+            ownedRuntimeCollections.listOwnedItems({ kind: 'character', id: input.character.id })
+          ).toEqual([
+            expect.objectContaining({
+              location: 'carried'
+            })
+          ]);
+          expect(
+            ownedRuntimeCollections.listPowerState({ kind: 'character', id: input.character.id })
+          ).toEqual({
+            granted: [],
+            prepared: []
+          });
+        }
+
+        return {
+          trigger: input.trigger as 'created' | 'imported' | 'reloaded' | 'startup',
+          initializedResources: [],
+          clampedResources: [],
+          maxValueChangedResources: [],
+          visibilityChangedResources: []
+        };
+      })
+    };
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService,
+      ownedRuntimeCollections,
+      ownedRuntimeCollectionsLookup: {
+        isItemAssignmentLegal: ({ character, item }) =>
+          item.assignmentKey !== 'armor' ||
+          Boolean(
+            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)?.core
+              ?.armorAllowed
+          ),
+        isPreparationLegal: ({ character, powerRef }) =>
+          powerRef.id !== 'bless' ||
+          Boolean(
+            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)?.core
+              ?.blessAllowed
+          )
+      },
+      system
+    });
+
+    const persisted = service.persistCompletedDraft({
+      campaignId,
+      draft: {
+        draftId: 'draft-1',
+        sheet: {
+          identity: { name: 'Seren', archetype: 'Cleric' },
+          narrative: { origin: 'Temple watch' },
+          mechanics: {
+            core: {
+              focus: 'wisdom',
+              armorAllowed: true,
+              blessAllowed: true
+            }
+          }
+        },
+        currentStepId: null,
+        completedStepIds: [],
+        nextPrompt: null
+      }
+    });
+    const characterId = persisted.characterId;
+    const owner = { kind: 'character' as const, id: characterId };
+    const armor = ownedRuntimeCollections.grantItem({
+      owner,
+      itemRef: { kind: 'item', id: 'chain_mail' },
+      quantity: 1
+    });
+
+    ownedRuntimeCollections.setItemLocation({
+      itemInstanceId: armor.id,
+      location: 'equipped',
+      assignmentKey: 'armor'
+    });
+    ownedRuntimeCollections.preparePower({
+      owner,
+      powerRef: { kind: 'spell', id: 'bless' }
+    });
+
+    const exported = service.exportCharacter({ campaignId, characterId });
+    writeFileSync(
+      exported.filePath,
+      [
+        'identity:',
+        '  name: Seren',
+        '  archetype: Cleric',
+        'narrative:',
+        '  origin: Temple watch',
+        'mechanics:',
+        '  core:',
+        '    focus: wisdom'
+      ].join('\n'),
+      'utf8'
+    );
+    grantedPowerRefs = [];
+
+    expect(service.reloadCharacter({ campaignId, characterId })).toEqual({
+      reconciliation: {
+        trigger: 'reloaded',
+        initializedResources: [],
+        clampedResources: [],
+        maxValueChangedResources: [],
+        visibilityChangedResources: []
+      },
+      collectionReconciliation: {
+        illegalAssignments: [
+          {
+            itemInstanceId: armor.id,
+            fromLocation: 'equipped',
+            assignmentKey: 'armor'
+          }
+        ],
+        removedPreparedPowers: [{ kind: 'spell', id: 'bless' }]
+      }
+    });
+
+    expect(projectionService.reconcileCharacterState).toHaveBeenCalledTimes(2);
+    expect(projectionService.reconcileCharacterState).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        character: expect.objectContaining({
+          id: characterId
+        }),
+        trigger: 'reloaded'
+      })
+    );
+    expect(repo.get(characterId)?.sheetVersion).toBe(2);
+    expect(ownedRuntimeCollections.listOwnedItems(owner)).toEqual([
+      expect.objectContaining({
+        id: armor.id,
+        location: 'carried'
+      })
+    ]);
+    expect(ownedRuntimeCollections.listPowerState(owner)).toEqual({
+      granted: [],
+      prepared: []
+    });
+  });
+
   it('rolls back character and runtime resource writes when reconciliation fails', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
@@ -541,7 +711,7 @@ describe('createCharacterService', () => {
       count: 0
     });
     expect(
-      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_subject_resource_states').get()
     ).toEqual({
       count: 0
     });

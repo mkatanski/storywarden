@@ -5,9 +5,9 @@ import { createCharacterCreationService } from '../characters/creation-service.j
 import { createCharacterService } from '../characters/service.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
-import { createCharacterEffectRepository } from '../db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
-import { createCharacterResourceRepository } from '../db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../db/repositories/runtime-subject-resource-repository.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
 
@@ -30,8 +30,8 @@ export function createCampaignServices(input: {
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
-  const characterResources = createCharacterResourceRepository(db);
-  const characterEffects = createCharacterEffectRepository(db);
+  const runtimeSubjectResources = createRuntimeSubjectResourceRepository(db);
+  const runtimeSubjectEffects = createRuntimeSubjectEffectRepository(db);
   const campaign = campaigns.get(input.campaignId);
 
   if (!campaign) {
@@ -45,8 +45,8 @@ export function createCampaignServices(input: {
   );
   const transaction = <T>(work: () => T) => db.transaction(work)();
   const projectionService = createCharacterStateProjectionService({
-    resourceRepo: characterResources,
-    effectRepo: characterEffects,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
     resources: system.resources,
     effects: system.effects
   });

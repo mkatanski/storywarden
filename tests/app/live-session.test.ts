@@ -7,13 +7,18 @@ import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
 import { createCanonRepository } from '../../src/db/repositories/canon-repository.js';
+import { createCadenceStateRepository } from '../../src/db/repositories/cadence-state-repository.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createCharacterDerivedStateRepository } from '../../src/db/repositories/character-derived-state-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
+import { createEncounterEntityRepository } from '../../src/db/repositories/encounter-entity-repository.js';
 import { createExplanationRepository } from '../../src/db/repositories/explanation-repository.js';
 import { createNarrativeConsequenceRepository } from '../../src/db/repositories/narrative-consequence-repository.js';
 import { createPendingNarrativeInfluenceRepository } from '../../src/db/repositories/pending-narrative-influence-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
 import { createRelationshipStateRepository } from '../../src/db/repositories/relationship-state-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createNarrativeThreadRepository } from '../../src/db/repositories/narrative-thread-repository.js';
 import { createTurnRepository } from '../../src/db/repositories/turn-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
@@ -76,9 +81,78 @@ async function createCapabilityEnabledRepoSystem() {
     'utf8'
   );
 
+  const definitionsPath = path.join(targetRoot, 'compendium', 'definitions.yaml');
+  const definitions = YAML.parse(await fs.readFile(definitionsPath, 'utf8')) as {
+    kinds: Array<Record<string, unknown>>;
+  };
+  definitions.kinds.push({
+    id: 'creature',
+    dataSchema: 'schema/creature.schema.yaml',
+    filterableFacetKeys: ['role']
+  });
+  await fs.writeFile(definitionsPath, YAML.stringify(definitions), 'utf8');
+  await fs.writeFile(
+    path.join(targetRoot, 'compendium', 'schema', 'creature.schema.yaml'),
+    [
+      'type: object',
+      'additionalProperties: true'
+    ].join('\n'),
+    'utf8'
+  );
+
+  const recordsPath = path.join(targetRoot, 'compendium', 'records.yaml');
+  const recordsDocument = YAML.parse(await fs.readFile(recordsPath, 'utf8')) as {
+    records: Array<Record<string, unknown>>;
+  };
+  recordsDocument.records.push({
+    kind: 'creature',
+    id: 'wolf',
+    name: 'Wolf',
+    aliases: [],
+    summary: 'A lean hunting wolf.',
+    text: 'A fast predator that fights with tooth and momentum.',
+    tags: ['beast'],
+    facets: [
+      {
+        key: 'role',
+        type: 'string',
+        value: 'skirmisher'
+      }
+    ],
+    linkedRules: [{ kind: 'rules_section', id: 'initiative' }],
+    relationships: [],
+    source: [{ sourceId: 'core_rules', citation: 'Core Rules', locator: 'Wolf' }],
+    data: {
+      defense: {
+        armor_class: 13
+      }
+    }
+  });
+  await fs.writeFile(recordsPath, YAML.stringify(recordsDocument), 'utf8');
+
+  const profilesPath = path.join(targetRoot, 'resolution', 'profiles.yaml');
+  const profilesDocument = YAML.parse(await fs.readFile(profilesPath, 'utf8')) as {
+    profiles: Array<Record<string, unknown>>;
+  };
+  const longswordAttack = profilesDocument.profiles.find((profile) => profile.id === 'longsword_attack');
+
+  if (longswordAttack && typeof longswordAttack.target === 'object' && longswordAttack.target) {
+    (longswordAttack.target as Record<string, unknown>).source = 'module_sheet';
+  }
+
+  await fs.writeFile(profilesPath, YAML.stringify(profilesDocument), 'utf8');
+
   return {
     systemId,
     systemVersion: version
+  };
+}
+
+function createSpellGrantLookup(powerId: string) {
+  return {
+    resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
+    resolveNumericScale: () => 2,
+    resolveGrantedAccess: () => [{ kind: 'spell' as const, id: powerId }]
   };
 }
 
@@ -487,7 +561,7 @@ describe('createLiveSession', () => {
       count: 0
     });
     expect(
-      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_subject_resource_states').get()
     ).toEqual({
       count: 0
     });
@@ -544,7 +618,7 @@ describe('createLiveSession', () => {
       count: 0
     });
     expect(
-      db.prepare('SELECT COUNT(*) AS count FROM character_resource_states').get()
+      db.prepare('SELECT COUNT(*) AS count FROM runtime_subject_resource_states').get()
     ).toEqual({
       count: 0
     });
@@ -590,7 +664,10 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+    db.prepare(
+      `DELETE FROM runtime_subject_resource_states
+       WHERE subject_kind = 'character' AND subject_id = ?`
+    ).run(characterId);
 
     const restartedSession = createLiveSession(
       {
@@ -687,7 +764,10 @@ describe('createLiveSession', () => {
        SET system_module_version = '9.9.9'
        WHERE id = ?`
     ).run(characterId);
-    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+    db.prepare(
+      `DELETE FROM runtime_subject_resource_states
+       WHERE subject_kind = 'character' AND subject_id = ?`
+    ).run(characterId);
 
     const restartedSession = createLiveSession(
       {
@@ -712,8 +792,8 @@ describe('createLiveSession', () => {
     expect(
       db.prepare(
         `SELECT COUNT(*) AS count
-         FROM character_resource_states
-         WHERE character_id = ?`
+         FROM runtime_subject_resource_states
+         WHERE subject_kind = 'character' AND subject_id = ?`
       ).get(characterId)
     ).toEqual({
       count: 0
@@ -858,9 +938,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     db.prepare(
-      `UPDATE character_resource_states
+      `UPDATE runtime_subject_resource_states
        SET visibility = 'gm_hidden'
-       WHERE character_id = ? AND resource_id = 'stamina'`
+       WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
     await expect(session.handleInput('Run runtime tools.')).resolves.toEqual({
@@ -1141,6 +1221,356 @@ tone:
         }
       )
     ).toThrowError(/advancementDerivedStateLookup is required/);
+  });
+
+  it('derives granted power access for collection tools from advancement outputs in live sessions', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const characters = createCharacterRepository(db);
+    const campaignId = 'campaign-derived-state';
+    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+    const characterId = 'pc_cleric_1';
+
+    campaigns.ensure({
+      id: campaignId,
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), {
+      recursive: true
+    });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+
+    characters.upsert({
+      id: characterId,
+      campaignId,
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: {
+          name: 'Seren',
+          archetype: 'Cleric'
+        },
+        mechanics: {
+          advancement: {
+            tracks: [
+              {
+                trackId: 'class_progression',
+                rank: 1,
+                selections: [],
+                breakpointIds: []
+              }
+            ]
+          }
+        }
+      },
+      derivedCache: {
+        displayName: 'Seren',
+        summary: ['Cleric']
+      }
+    });
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        campaignId,
+        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        runNarration: async (_input, _context, helpers) => {
+          await expect(
+            helpers.registry.execute('list_power_state', {
+              owner: { kind: 'character', id: characterId }
+            })
+          ).resolves.toEqual({
+            granted: [
+              {
+                owner: { kind: 'character', id: characterId },
+                powerRef: { kind: 'spell', id: 'bless' },
+                source: 'lookup'
+              }
+            ],
+            prepared: []
+          });
+
+          await expect(
+            helpers.registry.execute('prepare_power', {
+              owner: { kind: 'character', id: characterId },
+              powerRef: { kind: 'spell', id: 'bless' }
+            })
+          ).resolves.toEqual({
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' },
+            preparedAt: expect.any(String)
+          });
+
+          await expect(
+            helpers.registry.execute('list_power_state', {
+              owner: { kind: 'character', id: characterId }
+            })
+          ).resolves.toEqual({
+            granted: [
+              {
+                owner: { kind: 'character', id: characterId },
+                powerRef: { kind: 'spell', id: 'bless' },
+                source: 'lookup'
+              }
+            ],
+            prepared: [
+              {
+                owner: { kind: 'character', id: characterId },
+                powerRef: { kind: 'spell', id: 'bless' },
+                preparedAt: expect.any(String)
+              }
+            ]
+          });
+
+          return 'prepared';
+        }
+      }
+    );
+
+    await expect(session.handleInput('Prepare Bless.')).resolves.toEqual({
+      output: 'prepared'
+    });
+    expect(session.listEvents(20)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'power_prepared',
+          payload: expect.objectContaining({
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' }
+          })
+        })
+      ])
+    );
+  });
+
+  it('keeps owned collections stable while encounter entities are instantiated and removed in live sessions', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const cadenceState = createCadenceStateRepository(db);
+    const characters = createCharacterRepository(db);
+    const derivedState = createCharacterDerivedStateRepository(db);
+    const entities = createEncounterEntityRepository(db);
+    const resources = createRuntimeSubjectResourceRepository(db);
+    const effects = createRuntimeSubjectEffectRepository(db);
+    const campaignId = 'campaign-derived-state';
+    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+    const characterId = 'pc_cleric_1';
+    let entityId = '';
+
+    campaigns.ensure({
+      id: campaignId,
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), {
+      recursive: true
+    });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+
+    characters.upsert({
+      id: characterId,
+      campaignId,
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: {
+          name: 'Seren',
+          archetype: 'Cleric'
+        },
+        narrative: {
+          origin: 'Temple watch'
+        },
+        mechanics: {
+          advancement: {
+            tracks: []
+          }
+        }
+      },
+      derivedCache: {
+        displayName: 'Seren',
+        summary: ['Cleric']
+      }
+    });
+    derivedState.upsert({
+      characterId,
+      advancementState: {
+        tracks: []
+      },
+      document: {
+        providerId: 'dnd5e_srd_v1',
+        providerVersion: '1',
+        sourceSheetVersion: 1,
+        compiledAt: '2026-04-22T12:00:00.000Z',
+        outputs: [
+          {
+            kind: 'access_ref',
+            id: 'prepared_spell',
+            ref: { kind: 'spell', id: 'bless' }
+          }
+        ]
+      }
+    });
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        campaignId,
+        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        runNarration: async (_input, _context, helpers) => {
+          const item = (await helpers.registry.execute('grant_owned_item', {
+            owner: { kind: 'character', id: characterId },
+            itemRef: { kind: 'item', id: 'mace' },
+            quantity: 1
+          })) as { id: string };
+
+          await helpers.registry.execute('set_owned_item_location', {
+            itemInstanceId: item.id,
+            location: 'assigned',
+            assignmentKey: 'main_hand'
+          });
+          await helpers.registry.execute('prepare_power', {
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' }
+          });
+          await helpers.registry.execute('start_combat', {
+            encounterId: 'enc_1',
+            counterKey: 'round',
+            combatants: [
+              {
+                combatantId: characterId,
+                displayName: 'Seren',
+                subject: { kind: 'character', id: characterId },
+                sideKey: 'party'
+              }
+            ],
+            initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
+            activeCombatantId: characterId
+          });
+
+          const entity = (await helpers.registry.execute('instantiate_encounter_entity', {
+            encounterId: 'enc_1',
+            blueprintRef: { kind: 'creature', id: 'wolf' },
+            displayNameOverride: 'Hungry Wolf',
+            sideKey: 'foes'
+          })) as { id: string; displayName: string };
+          entityId = entity.id;
+
+          await helpers.registry.execute('add_combatant', {
+            encounterId: 'enc_1',
+            combatantId: entity.id,
+            displayName: entity.displayName,
+            subject: { kind: 'encounter_entity', id: entity.id },
+            sideKey: 'foes'
+          });
+
+          resources.upsert({
+            subject: { kind: 'encounter_entity', id: entity.id },
+            resourceId: 'hp',
+            currentValue: 11,
+            maxValue: 11,
+            visibility: 'public'
+          });
+          effects.create({
+            id: 'fx_wolf_1',
+            subject: { kind: 'encounter_entity', id: entity.id },
+            effectId: 'pack_tactics',
+            status: 'active',
+            visibility: 'public',
+            durationJson: JSON.stringify({ kind: 'indefinite' }),
+            stateJson: '{}',
+            appliedAt: '2026-04-22T12:10:00.000Z'
+          });
+
+          await helpers.registry.execute('remove_encounter_entity', {
+            entityId: entity.id,
+            reasonCode: 'fled'
+          });
+
+          return 'runtime ok';
+        }
+      }
+    );
+
+    await expect(session.handleInput('Run runtime proof.')).resolves.toEqual({
+      output: 'runtime ok'
+    });
+    expect(entityId).toBeTruthy();
+    expect(
+      db
+        .prepare(
+          `SELECT location, assignment_key AS assignmentKey
+           FROM owned_item_instances
+           WHERE owner_kind = 'character' AND owner_id = ?`
+        )
+        .get(characterId)
+    ).toEqual({
+      location: 'assigned',
+      assignmentKey: 'main_hand'
+    });
+    expect(
+      db
+        .prepare(
+          `SELECT power_ref_id AS powerRefId
+           FROM prepared_power_states
+           WHERE owner_kind = 'character' AND owner_id = ?`
+        )
+        .get(characterId)
+    ).toEqual({
+      powerRefId: 'bless'
+    });
+    expect(entities.get(entityId)).toMatchObject({
+      id: entityId,
+      status: 'removed'
+    });
+    expect(resources.listBySubject({ kind: 'encounter_entity', id: entityId })).toEqual([]);
+    expect(effects.listActiveBySubject({ kind: 'encounter_entity', id: entityId })).toEqual([]);
+    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+      expect.objectContaining({
+        combatantId: characterId,
+        subject: { kind: 'character', id: characterId }
+      })
+    ]);
   });
 
   it('restores persisted scene state into the next GM context packet', async () => {
@@ -1500,6 +1930,7 @@ tone:
     runMigrations(db);
     const turns = createTurnRepository(db);
     const explanations = createExplanationRepository(db);
+    const eventLog = createEventLog(db);
 
     await session.handleInput('Inspect the hidden chamber.');
 
@@ -1522,7 +1953,7 @@ tone:
     });
 
     for (let index = 1; index <= 21; index++) {
-      await session.handleInput(`Public ${index}`);
+      eventLog.append(session.sessionId, 'public_noise', { index });
     }
 
     const result = await session.handleInput('/audit');
@@ -2033,7 +2464,7 @@ tone:
         runNarration: async (_input, _context, helpers) => {
           await helpers.registry.execute('resolve_check', {
             profileId: 'stealth',
-            actorCharacterId: 'pc-1',
+            actorSubject: { kind: 'character', id: 'pc-1' },
             actor: { source: 'hidden_roll', seed: 7 },
             target: {
               kind: 'dc',
@@ -2103,7 +2534,7 @@ tone:
         runNarration: async (_input, _context, helpers) => {
           const result = await helpers.registry.execute('resolve_check', {
             profileId: 'stealth',
-            actorCharacterId: 'pc-1',
+            actorSubject: { kind: 'character', id: 'pc-1' },
             actor: {
               source: 'passive',
               reasonCode: 'passive_threshold_met'
@@ -2177,7 +2608,7 @@ tone:
 
           await helpers.registry.execute('resolve_check', {
             profileId: 'stealth',
-            actorCharacterId,
+            actorSubject: { kind: 'character', id: actorCharacterId },
             actor: { source: 'rolled', seed: 7 },
             target: {
               kind: 'dc',
@@ -2277,8 +2708,8 @@ tone:
             combatants: [
               {
                 combatantId: characterId,
-                characterId,
                 displayName: 'Tamsin Vale',
+                subject: { kind: 'character', id: characterId },
                 sideKey: 'party'
               }
             ],
@@ -2298,7 +2729,7 @@ tone:
           await helpers.registry.execute('start_rest', {
             restStateId: 'rest_1',
             restKindId: 'breather',
-            characterIds: [characterId]
+            subjects: [{ kind: 'character', id: characterId }]
           });
 
           return 'Cadence updated';

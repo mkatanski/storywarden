@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx src/cli.ts",
     "module:check": "tsx src/module-check-cli.ts",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism",
     "test:watch": "vitest",
     "check": "tsc --noEmit"
   },

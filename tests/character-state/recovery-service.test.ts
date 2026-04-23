@@ -255,6 +255,10 @@ describe('createRecoveryService', () => {
 
     expect(result).toEqual({
       characterId: 'pc_1',
+      subject: {
+        kind: 'character',
+        id: 'pc_1'
+      },
       recoveryId: 'breather',
       reasonCode: 'downtime',
       resourceChanges: [
@@ -367,6 +371,9 @@ describe('createRecoveryService', () => {
           }
         ],
         resourceService: {
+          listResources() {
+            return [];
+          },
           listCharacterResources() {
             return [];
           },
@@ -378,6 +385,9 @@ describe('createRecoveryService', () => {
           }
         },
         effectService: {
+          listEffects() {
+            return [];
+          },
           listCharacterEffects() {
             return [];
           },
@@ -423,6 +433,9 @@ describe('createRecoveryService', () => {
           }
         ],
         resourceService: {
+          listResources() {
+            return [];
+          },
           listCharacterResources() {
             return [];
           },
@@ -434,6 +447,9 @@ describe('createRecoveryService', () => {
           }
         },
         effectService: {
+          listEffects() {
+            return [];
+          },
           listCharacterEffects() {
             return [];
           },
@@ -650,6 +666,13 @@ describe('createRecoveryService', () => {
         ]
       }),
       effectService: {
+        listEffects(subject) {
+          if (subject.kind !== 'character') {
+            return [];
+          }
+
+          return effectRepo.listActiveByCharacter(subject.id);
+        },
         listCharacterEffects(characterId: string) {
           return effectRepo.listActiveByCharacter(characterId);
         },

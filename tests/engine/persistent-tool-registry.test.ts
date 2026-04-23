@@ -6,6 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLiveSession } from '../../src/app/bootstrap.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
+import { createCadenceStateRepository } from '../../src/db/repositories/cadence-state-repository.js';
+import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
+import { createCharacterDerivedStateRepository } from '../../src/db/repositories/character-derived-state-repository.js';
+import { createEncounterEntityRepository } from '../../src/db/repositories/encounter-entity-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 import { createExplanationRepository } from '../../src/db/repositories/explanation-repository.js';
 import { createPolicyVersionRepository } from '../../src/db/repositories/policy-version-repository.js';
@@ -57,9 +63,78 @@ async function createCapabilityEnabledSystem(systemsRoot: string) {
     'utf8'
   );
 
+  const definitionsPath = path.join(targetRoot, 'compendium', 'definitions.yaml');
+  const definitions = YAML.parse(await fs.readFile(definitionsPath, 'utf8')) as {
+    kinds: Array<Record<string, unknown>>;
+  };
+  definitions.kinds.push({
+    id: 'creature',
+    dataSchema: 'schema/creature.schema.yaml',
+    filterableFacetKeys: ['role']
+  });
+  await fs.writeFile(definitionsPath, YAML.stringify(definitions), 'utf8');
+  await fs.writeFile(
+    path.join(targetRoot, 'compendium', 'schema', 'creature.schema.yaml'),
+    [
+      'type: object',
+      'additionalProperties: true'
+    ].join('\n'),
+    'utf8'
+  );
+
+  const recordsPath = path.join(targetRoot, 'compendium', 'records.yaml');
+  const recordsDocument = YAML.parse(await fs.readFile(recordsPath, 'utf8')) as {
+    records: Array<Record<string, unknown>>;
+  };
+  recordsDocument.records.push({
+    kind: 'creature',
+    id: 'wolf',
+    name: 'Wolf',
+    aliases: [],
+    summary: 'A lean hunting wolf.',
+    text: 'A fast predator that fights with tooth and momentum.',
+    tags: ['beast'],
+    facets: [
+      {
+        key: 'role',
+        type: 'string',
+        value: 'skirmisher'
+      }
+    ],
+    linkedRules: [{ kind: 'rules_section', id: 'initiative' }],
+    relationships: [],
+    source: [{ sourceId: 'core_rules', citation: 'Core Rules', locator: 'Wolf' }],
+    data: {
+      defense: {
+        armor_class: 13
+      }
+    }
+  });
+  await fs.writeFile(recordsPath, YAML.stringify(recordsDocument), 'utf8');
+
+  const profilesPath = path.join(targetRoot, 'resolution', 'profiles.yaml');
+  const profilesDocument = YAML.parse(await fs.readFile(profilesPath, 'utf8')) as {
+    profiles: Array<Record<string, unknown>>;
+  };
+  const longswordAttack = profilesDocument.profiles.find((profile) => profile.id === 'longsword_attack');
+
+  if (longswordAttack && typeof longswordAttack.target === 'object' && longswordAttack.target) {
+    (longswordAttack.target as Record<string, unknown>).source = 'module_sheet';
+  }
+
+  await fs.writeFile(profilesPath, YAML.stringify(profilesDocument), 'utf8');
+
   return {
     systemId,
     systemVersion
+  };
+}
+
+function createSpellGrantLookup(powerId: string) {
+  return {
+    resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
+    resolveNumericScale: () => 2,
+    resolveGrantedAccess: () => [{ kind: 'spell' as const, id: powerId }]
   };
 }
 
@@ -91,7 +166,10 @@ describe('createPersistentToolRegistry', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+    db.prepare(
+      `DELETE FROM runtime_subject_resource_states
+       WHERE subject_kind = 'character' AND subject_id = ?`
+    ).run(characterId);
 
     const registry = createPersistentToolRegistry({
       campaignId: 'default-campaign',
@@ -173,9 +251,9 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     db.prepare(
-      `UPDATE character_resource_states
+      `UPDATE runtime_subject_resource_states
        SET visibility = 'gm_hidden'
-       WHERE character_id = ? AND resource_id = 'stamina'`
+       WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
     createPersistentToolRegistry({
@@ -378,7 +456,10 @@ describe('createPersistentToolRegistry', () => {
        SET system_module_version = '9.9.9'
        WHERE id = ?`
     ).run(characterId);
-    db.prepare('DELETE FROM character_resource_states WHERE character_id = ?').run(characterId);
+    db.prepare(
+      `DELETE FROM runtime_subject_resource_states
+       WHERE subject_kind = 'character' AND subject_id = ?`
+    ).run(characterId);
     db.prepare('DELETE FROM event_log').run();
 
     createPersistentToolRegistry({
@@ -393,8 +474,8 @@ describe('createPersistentToolRegistry', () => {
     expect(
       db.prepare(
         `SELECT COUNT(*) AS count
-         FROM character_resource_states
-         WHERE character_id = ?`
+         FROM runtime_subject_resource_states
+         WHERE subject_kind = 'character' AND subject_id = ?`
       ).get(characterId)
     ).toEqual({ count: 0 });
     expect(
@@ -550,8 +631,8 @@ resources:
         `SELECT
            current_value AS currentValue,
            max_value AS maxValue
-         FROM character_resource_states
-         WHERE character_id = ? AND resource_id = 'stamina'`
+         FROM runtime_subject_resource_states
+         WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
       )
       .get(characterId) as { currentValue: number; maxValue: number };
     const beforeReconciledEventCount = db
@@ -601,8 +682,8 @@ resources:
         `SELECT
            current_value AS currentValue,
            max_value AS maxValue
-         FROM character_resource_states
-         WHERE character_id = ? AND resource_id = 'stamina'`
+         FROM runtime_subject_resource_states
+         WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
       ).get(characterId)
     ).toEqual(beforeResource);
     expect(
@@ -771,6 +852,338 @@ resources:
         sessionId
       })
     ).toThrow(/advancementDerivedStateLookup is required/);
+  });
+
+  it('derives granted power access for collection tools from advancement outputs at registry startup', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const characters = createCharacterRepository(db);
+    const sessions = createSessionRepository(db);
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+    const campaignId = campaigns.create({
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Current Session'
+    });
+    const characterId = 'pc_cleric_1';
+
+    characters.upsert({
+      id: characterId,
+      campaignId,
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: {
+          name: 'Seren',
+          archetype: 'Cleric'
+        },
+        mechanics: {
+          advancement: {
+            tracks: [
+              {
+                trackId: 'class_progression',
+                rank: 1,
+                selections: [],
+                breakpointIds: []
+              }
+            ]
+          }
+        }
+      },
+      derivedCache: {
+        displayName: 'Seren',
+        summary: ['Cleric']
+      }
+    });
+
+    const registry = createPersistentToolRegistry({
+      campaignId,
+      dataFile,
+      systemsRoot,
+      systemId,
+      systemVersion,
+      sessionId,
+      advancementDerivedStateLookup: createSpellGrantLookup('bless')
+    });
+
+    await expect(
+      registry.execute('list_power_state', {
+        owner: { kind: 'character', id: characterId }
+      })
+    ).resolves.toEqual({
+      granted: [
+        {
+          owner: { kind: 'character', id: characterId },
+          powerRef: { kind: 'spell', id: 'bless' },
+          source: 'lookup'
+        }
+      ],
+      prepared: []
+    });
+
+    await expect(
+      registry.execute('prepare_power', {
+        owner: { kind: 'character', id: characterId },
+        powerRef: { kind: 'spell', id: 'bless' }
+      })
+    ).resolves.toEqual({
+      owner: { kind: 'character', id: characterId },
+      powerRef: { kind: 'spell', id: 'bless' },
+      preparedAt: expect.any(String)
+    });
+
+    await expect(
+      registry.execute('list_power_state', {
+        owner: { kind: 'character', id: characterId }
+      })
+    ).resolves.toEqual({
+      granted: [
+        {
+          owner: { kind: 'character', id: characterId },
+          powerRef: { kind: 'spell', id: 'bless' },
+          source: 'lookup'
+        }
+      ],
+      prepared: [
+        {
+          owner: { kind: 'character', id: characterId },
+          powerRef: { kind: 'spell', id: 'bless' },
+          preparedAt: expect.any(String)
+        }
+      ]
+    });
+  });
+
+  it('prepares powers, instantiates encounter entities, and cleans them up in the live registry', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const cadenceState = createCadenceStateRepository(db);
+    const characters = createCharacterRepository(db);
+    const derivedState = createCharacterDerivedStateRepository(db);
+    const entities = createEncounterEntityRepository(db);
+    const resources = createRuntimeSubjectResourceRepository(db);
+    const effects = createRuntimeSubjectEffectRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+    const sessions = createSessionRepository(db);
+    const turns = createTurnRepository(db);
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+    const campaignId = campaigns.create({
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Current Session'
+    });
+    const turnContextFile = path.join(dataDir, 'turn-context.json');
+    const characterId = 'pc_cleric_1';
+
+    characters.upsert({
+      id: characterId,
+      campaignId,
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: {
+          name: 'Seren',
+          archetype: 'Cleric'
+        },
+        narrative: {
+          origin: 'Temple watch'
+        },
+        mechanics: {
+          advancement: {
+            tracks: []
+          }
+        }
+      },
+      derivedCache: {
+        displayName: 'Seren',
+        summary: ['Cleric'],
+        attacks: {
+          longsword: {
+            hit_bonus: 5
+          }
+        }
+      }
+    });
+    derivedState.upsert({
+      characterId,
+      advancementState: {
+        tracks: []
+      },
+      document: {
+        providerId: 'dnd5e_srd_v1',
+        providerVersion: '1',
+        sourceSheetVersion: 1,
+        compiledAt: '2026-04-22T12:00:00.000Z',
+        outputs: [
+          {
+            kind: 'access_ref',
+            id: 'prepared_spell',
+            ref: { kind: 'spell', id: 'bless' }
+          }
+        ]
+      }
+    });
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-22T12:00:00.000Z'
+    });
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+    await fs.writeFile(
+      turnContextFile,
+      JSON.stringify({
+        turnId: turn.id,
+        policyVersionId: 1
+      }),
+      'utf8'
+    );
+
+    const registry = createPersistentToolRegistry({
+      campaignId,
+      dataFile,
+      systemsRoot,
+      systemId,
+      systemVersion,
+      sessionId,
+      turnContextFile,
+      advancementDerivedStateLookup: createSpellGrantLookup('bless')
+    });
+
+    await registry.execute('start_combat', {
+      encounterId: 'enc_1',
+      counterKey: 'round',
+      combatants: [
+        {
+          combatantId: characterId,
+          displayName: 'Seren',
+          subject: { kind: 'character', id: characterId },
+          sideKey: 'party'
+        }
+      ],
+      initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
+      activeCombatantId: characterId
+    });
+
+    await expect(
+      registry.execute('prepare_power', {
+        owner: { kind: 'character', id: characterId },
+        powerRef: { kind: 'spell', id: 'bless' }
+      })
+    ).resolves.toMatchObject({
+      owner: { kind: 'character', id: characterId },
+      powerRef: { kind: 'spell', id: 'bless' }
+    });
+
+    const entity = (await registry.execute('instantiate_encounter_entity', {
+      encounterId: 'enc_1',
+      blueprintRef: { kind: 'creature', id: 'wolf' },
+      displayNameOverride: 'Hungry Wolf',
+      sideKey: 'foes'
+    })) as {
+      id: string;
+      displayName: string;
+      moduleState: Record<string, unknown>;
+    };
+
+    await registry.execute('add_combatant', {
+      encounterId: 'enc_1',
+      combatantId: entity.id,
+      displayName: entity.displayName,
+      subject: { kind: 'encounter_entity', id: entity.id },
+      sideKey: 'foes'
+    });
+
+    resources.upsert({
+      subject: { kind: 'encounter_entity', id: entity.id },
+      resourceId: 'hp',
+      currentValue: 11,
+      maxValue: 11,
+      visibility: 'public'
+    });
+    effects.create({
+      id: 'fx_wolf_1',
+      subject: { kind: 'encounter_entity', id: entity.id },
+      effectId: 'pack_tactics',
+      status: 'active',
+      visibility: 'public',
+      durationJson: JSON.stringify({ kind: 'indefinite' }),
+      stateJson: '{}',
+      appliedAt: '2026-04-22T12:10:00.000Z'
+    });
+
+    await expect(
+      registry.execute('resolve_attack', {
+        profileId: 'longsword_attack',
+        actorSubject: { kind: 'character', id: characterId },
+        opponentSubject: { kind: 'encounter_entity', id: entity.id },
+        actor: {
+          source: 'auto'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'attack',
+      actorSubject: { kind: 'character', id: characterId },
+      opponentSubject: { kind: 'encounter_entity', id: entity.id },
+      target: {
+        kind: 'armor_class',
+        value: 13
+      }
+    });
+
+    await expect(
+      registry.execute('remove_encounter_entity', {
+        entityId: entity.id,
+        reasonCode: 'fled'
+      })
+    ).resolves.toEqual({
+      entityId: entity.id,
+      removedCombatantIds: [entity.id]
+    });
+
+    expect(entities.get(entity.id)).toMatchObject({
+      id: entity.id,
+      status: 'removed'
+    });
+    expect(resources.listBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
+    expect(effects.listActiveBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
+    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+      expect.objectContaining({
+        combatantId: characterId,
+        subject: { kind: 'character', id: characterId }
+      })
+    ]);
   });
 
   it('routes narrative tools through the persistent registry and records influence explanations', async () => {

@@ -901,7 +901,9 @@ describe('module diagnostics', () => {
         '  method: check',
         '  payload:',
         '    profileId: missing_profile',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: partial_reference',
@@ -1022,7 +1024,9 @@ describe('module diagnostics', () => {
         '  method: check',
         '  payload:',
         '    profileId: missing_profile',
-        '    actorCharacterId: missing_character',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: missing_character',
         '    actor:',
         '      source: passive',
         '      reasonCode: invalid_reference',
@@ -1042,7 +1046,7 @@ describe('module diagnostics', () => {
         expect.objectContaining({
           code: 'module_example_invalid',
           file: 'examples/bad_reference.yaml',
-          message: expect.stringContaining('Unknown resolution actorCharacterId')
+          message: expect.stringContaining('Unknown resolution actorSubject')
         })
       ])
     );
@@ -1068,7 +1072,9 @@ describe('module diagnostics', () => {
         '  method: check',
         '  payload:',
         '    profileId: stealth',
-        '    actorCharacterId: scout_1',
+        '    actorSubject:',
+        '      kind: character',
+        '      id: scout_1',
         '    actor:',
         '      source: passive',
         '      reasonCode: bad_sheet',
@@ -1127,7 +1133,7 @@ describe('module diagnostics', () => {
         expect.objectContaining({
           code: 'module_example_invalid',
           file: 'examples/bad_cadence.yaml',
-          message: expect.stringContaining('characterIds')
+          message: expect.stringContaining('subjects')
         })
       ])
     );

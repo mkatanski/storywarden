@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { CharacterEffectStateRow } from '../db/repositories/character-effect-repository.js';
+import type { RuntimeSubjectEffectStateRow } from '../db/repositories/runtime-subject-effect-repository.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { normalizeReasonCode } from './resource-state-service.js';
 import type { EffectDefinition } from './types.js';
 
@@ -13,7 +14,7 @@ export type RuntimeDuration =
 type EffectRepoLike = {
   create(input: {
     id: string;
-    characterId: string;
+    subject: RuntimeSubjectRef;
     effectId: string;
     status: 'active' | 'expired' | 'removed' | 'superseded';
     visibility: EffectDefinition['visibility'];
@@ -23,8 +24,8 @@ type EffectRepoLike = {
     appliedAt: string;
     endedAt?: string | null;
   }): void;
-  get(id: string): CharacterEffectStateRow | null;
-  listActiveByCharacter(characterId: string): CharacterEffectStateRow[];
+  get(id: string): RuntimeSubjectEffectStateRow | null;
+  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
   updateStatus(input: {
     id: string;
     status: 'active' | 'expired' | 'removed' | 'superseded';
@@ -131,7 +132,8 @@ export function parseEffectStateId(effectStateId: string) {
 export type ApplyEffectResult = {
   effectStateId: string;
   effectId: string;
-  characterId: string;
+  subject: RuntimeSubjectRef;
+  characterId?: string;
   changeKind: 'applied';
   status: 'active';
   reasonCode: string;
@@ -142,7 +144,8 @@ export type ApplyEffectResult = {
 export type RemoveEffectResult = {
   effectStateId: string;
   effectId: string;
-  characterId: string;
+  subject: RuntimeSubjectRef;
+  characterId?: string;
   changeKind: 'removed';
   reasonCode: string;
   visibility: EffectDefinition['visibility'];
@@ -165,8 +168,14 @@ export type ExpireEffectsResult = {
 };
 
 export type EffectStateService = {
-  listCharacterEffects(characterId: string): CharacterEffectStateRow[];
+  listEffects(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
+  listCharacterEffects(characterId: string): RuntimeSubjectEffectStateRow[];
   applyEffect(input: {
+    subject: RuntimeSubjectRef;
+    effectId: string;
+    reasonCode: string;
+    state?: Record<string, unknown>;
+  } | {
     characterId: string;
     effectId: string;
     reasonCode: string;
@@ -177,6 +186,9 @@ export type EffectStateService = {
     reasonCode: string;
   }): RemoveEffectResult;
   evaluateEffectExpiry(input: {
+    subject: RuntimeSubjectRef;
+    context: EffectExpiryContext;
+  } | {
     characterId: string;
     context: EffectExpiryContext;
   }): EffectExpiryEvaluation;
@@ -191,10 +203,18 @@ function buildDefinitionMap(effectDefinitions: EffectDefinition[]) {
   return new Map(effectDefinitions.map((definition) => [definition.id, definition] as const));
 }
 
-function getEffectDefinition(
-  definitions: Map<string, EffectDefinition>,
-  effectId: string
-) {
+function normalizeSubject(input: { subject: RuntimeSubjectRef } | { characterId: string }) {
+  if ('subject' in input) {
+    return input.subject;
+  }
+
+  return {
+    kind: 'character' as const,
+    id: input.characterId
+  };
+}
+
+function getEffectDefinition(definitions: Map<string, EffectDefinition>, effectId: string) {
   const definition = definitions.get(effectId);
 
   if (!definition) {
@@ -234,7 +254,7 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function assertActiveEffect(effect: CharacterEffectStateRow | null, effectStateId: string) {
+function assertActiveEffect(effect: RuntimeSubjectEffectStateRow | null, effectStateId: string) {
   if (!effect || effect.status !== 'active') {
     throw new Error(`Active effect not found: ${effectStateId}`);
   }
@@ -290,7 +310,7 @@ function validateNoExpiryTargetOverlap(input: {
 }
 
 function assertValidDurationUpdate(input: {
-  effect: CharacterEffectStateRow;
+  effect: RuntimeSubjectEffectStateRow;
   duration: RuntimeDuration;
   definitions: Map<string, EffectDefinition>;
 }) {
@@ -344,13 +364,21 @@ export function createEffectStateService(input: {
   const definitions = buildDefinitionMap(input.effectDefinitions);
 
   return {
-    listCharacterEffects(characterId: string) {
-      return input.effectRepo.listActiveByCharacter(characterId);
+    listEffects(subject: RuntimeSubjectRef) {
+      return input.effectRepo.listActiveBySubject(subject);
     },
-    applyEffect({ characterId, effectId, reasonCode, state }) {
+    listCharacterEffects(characterId: string) {
+      return input.effectRepo.listActiveBySubject({
+        kind: 'character',
+        id: characterId
+      });
+    },
+    applyEffect(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { effectId, reasonCode, state } = inputValue;
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
       const definition = getEffectDefinition(definitions, effectId);
-      const activeEffects = input.effectRepo.listActiveByCharacter(characterId);
+      const activeEffects = input.effectRepo.listActiveBySubject(subject);
       const conflictingEffect = definition.exclusiveSlotKey
         ? activeEffects.find((effect) => effect.exclusiveSlotKey === definition.exclusiveSlotKey) ??
           null
@@ -371,7 +399,7 @@ export function createEffectStateService(input: {
       const effectStateId = randomUUID();
       input.effectRepo.create({
         id: effectStateId,
-        characterId,
+        subject,
         effectId,
         status: 'active',
         visibility: definition.visibility,
@@ -384,7 +412,8 @@ export function createEffectStateService(input: {
       return {
         effectStateId,
         effectId,
-        characterId,
+        subject,
+        ...(subject.kind === 'character' ? { characterId: subject.id } : {}),
         changeKind: 'applied' as const,
         status: 'active' as const,
         reasonCode: normalizedReasonCode,
@@ -409,18 +438,23 @@ export function createEffectStateService(input: {
       return {
         effectStateId: existingEffect.id,
         effectId: existingEffect.effectId,
-        characterId: existingEffect.characterId,
+        subject: existingEffect.subject,
+        ...(existingEffect.subject.kind === 'character'
+          ? { characterId: existingEffect.subject.id }
+          : {}),
         changeKind: 'removed' as const,
         reasonCode: normalizedReasonCode,
         visibility: existingEffect.visibility
       };
     },
-    evaluateEffectExpiry({ characterId, context }) {
+    evaluateEffectExpiry(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { context } = inputValue;
       const normalizedContext = parseEffectExpiryContext(context);
       const expiringEffectIds: string[] = [];
       const durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }> = [];
 
-      for (const effect of input.effectRepo.listActiveByCharacter(characterId)) {
+      for (const effect of input.effectRepo.listActiveBySubject(subject)) {
         const duration = parseRuntimeDurationJson(effect.durationJson);
 
         if (

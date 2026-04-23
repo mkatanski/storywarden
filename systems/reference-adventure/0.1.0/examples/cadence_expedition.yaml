@@ -34,11 +34,15 @@ request:
     combatants:
       - combatantId: lookout_1
         displayName: Teren
-        characterId: lookout_1
+        subject:
+          kind: character
+          id: lookout_1
         sideKey: party
       - combatantId: guide_1
         displayName: Mara
-        characterId: guide_1
+        subject:
+          kind: character
+          id: guide_1
         sideKey: guides
     initiativeOrder:
       - combatantId: lookout_1

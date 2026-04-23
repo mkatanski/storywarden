@@ -15,10 +15,13 @@ import type {
   CharacterStateReconciliation
 } from '../character-state/projection-service.js';
 import type { CompiledCharacterDerivedState } from '../advancement-derived-state/types.js';
+import type { PackScopedRef } from '../capabilities/types.js';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from './summary.js';
+import type { OwnedItemInstance } from '../owned-runtime-collections/types.js';
+import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
 
 type RuntimeCharacterRecord = {
   id: string;
@@ -57,6 +60,20 @@ type CharacterServiceOptions = {
     }): void;
   };
   advancementDerivedStateLookup?: Record<string, unknown>;
+  ownedRuntimeCollections?: Pick<
+    OwnedRuntimeCollectionsService,
+    'listGrantedPowerRefs' | 'reconcileCharacterCollections'
+  >;
+  ownedRuntimeCollectionsLookup?: {
+    isItemAssignmentLegal?: (input: {
+      character: RuntimeCharacterRecord;
+      item: OwnedItemInstance;
+    }) => boolean;
+    isPreparationLegal?: (input: {
+      character: RuntimeCharacterRecord;
+      powerRef: PackScopedRef;
+    }) => boolean;
+  };
   system: {
     id: string;
     version: string;
@@ -263,6 +280,9 @@ export function createCharacterService(options: CharacterServiceOptions) {
     },
     reloadCharacter(input: { campaignId: string; characterId: string }): {
       reconciliation: CharacterStateReconciliation;
+      collectionReconciliation?: ReturnType<
+        NonNullable<CharacterServiceOptions['ownedRuntimeCollections']>['reconcileCharacterCollections']
+      >;
     } {
       const character = options.repo.get(input.characterId);
 
@@ -310,12 +330,31 @@ export function createCharacterService(options: CharacterServiceOptions) {
           });
         }
 
+        const owner = { kind: 'character' as const, id: nextRecord.id };
+        const collectionReconciliation = options.ownedRuntimeCollections?.reconcileCharacterCollections(
+          {
+            owner,
+            grantedPowerRefs: options.ownedRuntimeCollections.listGrantedPowerRefs(owner),
+            isItemAssignmentLegal: (item) =>
+              options.ownedRuntimeCollectionsLookup?.isItemAssignmentLegal?.({
+                character: nextRecord,
+                item
+              }) ?? true,
+            isPreparationLegal: (powerRef) =>
+              options.ownedRuntimeCollectionsLookup?.isPreparationLegal?.({
+                character: nextRecord,
+                powerRef
+              }) ?? true
+          }
+        );
         const reconciliation = options.projectionService.reconcileCharacterState({
           character: nextRecord,
           trigger: 'reloaded'
         });
 
-        return { reconciliation };
+        return collectionReconciliation
+          ? { reconciliation, collectionReconciliation }
+          : { reconciliation };
       });
 
       return reconciliation;

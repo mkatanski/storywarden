@@ -60,6 +60,12 @@ import {
 import type { CadenceSnapshot } from '../../src/cadence/types.js';
 
 const runtimeToolNames = [
+  'list_owned_items',
+  'grant_owned_item',
+  'set_owned_item_location',
+  'list_power_state',
+  'prepare_power',
+  'unprepare_power',
   'get_character_runtime_state',
   'spend_resource',
   'restore_resource',
@@ -82,6 +88,8 @@ const runtimeToolNames = [
   'end_combat',
   'add_combatant',
   'remove_combatant',
+  'instantiate_encounter_entity',
+  'remove_encounter_entity',
   'set_initiative_order',
   'advance_round',
   'start_combat_turn',
@@ -140,7 +148,7 @@ describe('mcp server schemas', () => {
       rollVisibility: 'public',
       classification: 'success',
       appliedRollMode: 'advantage',
-      actorCharacterId: 'pc-1',
+      actorSubject: { kind: 'character', id: 'pc-1' },
       rolls: [
         {
           notation: '2d20',
@@ -248,6 +256,84 @@ describe('startMcpServer runtime tools', () => {
       turnContextFile: '/tmp/turn-context.json'
     };
     const outputs = new Map<string, unknown>([
+      [
+        'list_owned_items',
+        {
+          items: [
+            {
+              id: 'item-1',
+              owner: { kind: 'character', id: 'pc-1' },
+              itemRef: { kind: 'item', id: 'chain_mail' },
+              quantity: 1,
+              location: 'equipped',
+              assignmentKey: 'armor',
+              moduleState: {},
+              createdAt: '2026-04-22 10:00:00',
+              updatedAt: '2026-04-22 10:00:00'
+            }
+          ]
+        }
+      ],
+      [
+        'grant_owned_item',
+        {
+          id: 'item-2',
+          owner: { kind: 'character', id: 'pc-1' },
+          itemRef: { kind: 'item', id: 'rope' },
+          quantity: 2,
+          location: 'carried',
+          moduleState: {},
+          createdAt: '2026-04-22 10:01:00',
+          updatedAt: '2026-04-22 10:01:00'
+        }
+      ],
+      [
+        'set_owned_item_location',
+        {
+          id: 'item-2',
+          owner: { kind: 'character', id: 'pc-1' },
+          itemRef: { kind: 'item', id: 'rope' },
+          quantity: 2,
+          location: 'assigned',
+          assignmentKey: 'main_hand',
+          moduleState: {},
+          createdAt: '2026-04-22 10:01:00',
+          updatedAt: '2026-04-22 10:02:00'
+        }
+      ],
+      [
+        'list_power_state',
+        {
+          granted: [
+            {
+              owner: { kind: 'character', id: 'pc-1' },
+              powerRef: { kind: 'spell', id: 'bless' },
+              source: 'lookup'
+            }
+          ],
+          prepared: [
+            {
+              owner: { kind: 'character', id: 'pc-1' },
+              powerRef: { kind: 'spell', id: 'bless' },
+              preparedAt: '2026-04-22 10:03:00'
+            }
+          ]
+        }
+      ],
+      [
+        'prepare_power',
+        {
+          owner: { kind: 'character', id: 'pc-1' },
+          powerRef: { kind: 'spell', id: 'bless' },
+          preparedAt: '2026-04-22 10:03:00'
+        }
+      ],
+      [
+        'unprepare_power',
+        {
+          ok: true
+        }
+      ],
       [
         'get_character_runtime_state',
         {
@@ -562,6 +648,28 @@ describe('startMcpServer runtime tools', () => {
         })
       ],
       [
+        'instantiate_encounter_entity',
+        {
+          id: 'wolf_1',
+          encounterId: 'enc_1',
+          blueprintRef: { kind: 'creature', id: 'wolf' },
+          displayName: 'Hungry Wolf',
+          summary: ['Beast', 'Fast hunter'],
+          sideKey: 'foes',
+          moduleState: { challenge: '1/4' },
+          status: 'active',
+          createdAt: '2026-04-22 10:04:00',
+          updatedAt: '2026-04-22 10:04:00'
+        }
+      ],
+      [
+        'remove_encounter_entity',
+        {
+          entityId: 'wolf_1',
+          removedCombatantIds: ['wolf_1']
+        }
+      ],
+      [
         'set_initiative_order',
         createCadenceMutationResult({
           id: 'rec_5',
@@ -792,6 +900,48 @@ describe('startMcpServer runtime tools', () => {
       ]
     ]);
     const toolInputs = new Map<string, Record<string, unknown>>([
+      [
+        'list_owned_items',
+        {
+          owner: { kind: 'character', id: 'pc-1' }
+        }
+      ],
+      [
+        'grant_owned_item',
+        {
+          owner: { kind: 'character', id: 'pc-1' },
+          itemRef: { kind: 'item', id: 'rope' },
+          quantity: 2
+        }
+      ],
+      [
+        'set_owned_item_location',
+        {
+          itemInstanceId: 'item-2',
+          location: 'assigned',
+          assignmentKey: 'main_hand'
+        }
+      ],
+      [
+        'list_power_state',
+        {
+          owner: { kind: 'character', id: 'pc-1' }
+        }
+      ],
+      [
+        'prepare_power',
+        {
+          owner: { kind: 'character', id: 'pc-1' },
+          powerRef: { kind: 'spell', id: 'bless' }
+        }
+      ],
+      [
+        'unprepare_power',
+        {
+          owner: { kind: 'character', id: 'pc-1' },
+          powerRef: { kind: 'spell', id: 'bless' }
+        }
+      ],
       ['get_character_runtime_state', { characterId: 'pc-1' }],
       [
         'spend_resource',
@@ -994,6 +1144,22 @@ describe('startMcpServer runtime tools', () => {
       ],
       ['remove_combatant', { encounterId: 'enc_1', combatantId: 'pc-2' }],
       [
+        'instantiate_encounter_entity',
+        {
+          encounterId: 'enc_1',
+          blueprintRef: { kind: 'creature', id: 'wolf' },
+          displayNameOverride: 'Hungry Wolf',
+          sideKey: 'foes'
+        }
+      ],
+      [
+        'remove_encounter_entity',
+        {
+          entityId: 'wolf_1',
+          reasonCode: 'fled'
+        }
+      ],
+      [
         'set_initiative_order',
         {
           encounterId: 'enc_1',
@@ -1012,7 +1178,14 @@ describe('startMcpServer runtime tools', () => {
       ['consume_action_slot', { encounterId: 'enc_1', combatantId: 'pc-1', slotKey: 'main' }],
       ['advance_time', { unit: 'minute', amount: 10 }],
       ['set_travel_pace', { travelStateId: 'travel_1', paceId: 'steady' }],
-      ['start_rest', { restStateId: 'rest_1', restKindId: 'breather', characterIds: ['pc-1'] }],
+      [
+        'start_rest',
+        {
+          restStateId: 'rest_1',
+          restKindId: 'breather',
+          subjects: [{ kind: 'character', id: 'pc-1' }]
+        }
+      ],
       [
         'complete_rest',
         {
@@ -1129,6 +1302,11 @@ describe('startMcpServer runtime tools', () => {
     const recordNarrativeInfluenceInputSchema = mcpHarness.tools.get('record_narrative_influence')!.config
       .inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
+    };
+    const startRestInputSchema = mcpHarness.tools.get('start_rest')!.config.inputSchema as {
+      subjects: {
+        safeParse: (input: unknown) => { success: boolean };
+      };
     };
 
     const narrativeOutputs = {
@@ -1420,6 +1598,12 @@ describe('startMcpServer runtime tools', () => {
         summary: 'The omen redirects the party.'
       }).success
     ).toBe(true);
+    expect(
+      startRestInputSchema.subjects.safeParse([{ kind: 'character', id: 'pc-1' }]).success
+    ).toBe(true);
+    expect(
+      startRestInputSchema.subjects.safeParse([{ kind: 'encounter_entity', id: 'npc-1' }]).success
+    ).toBe(false);
     expect(listNarrativeStateSchema.safeParse({}).success).toBe(true);
     expect(listNarrativeStateSchema.safeParse({ extra: true }).success).toBe(false);
 

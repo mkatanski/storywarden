@@ -125,6 +125,18 @@ const runtimeVisibilitySchema = z.enum([
   'reveal_later'
 ]);
 
+const characterRuntimeSubjectRefSchema = z.object({
+  kind: z.literal('character'),
+  id: z.string().min(1)
+});
+
+const runtimeSubjectRefSchema = z
+  .object({
+    kind: z.enum(['character', 'encounter_entity']),
+    id: z.string().min(1)
+  })
+  .strict();
+
 export const runtimeResourceStateSchema = z.object({
   characterId: z.string().min(1),
   resourceId: z.string().min(1),
@@ -148,6 +160,59 @@ export const runtimeStateEnvelopeSchema = z.object({
   characterId: z.string().min(1),
   resources: z.array(runtimeResourceStateSchema),
   effects: z.array(runtimeEffectStateSchema)
+});
+
+const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
+
+const ownedItemInstanceSchema = z.object({
+  id: z.string().min(1),
+  owner: runtimeSubjectRefSchema,
+  itemRef: packScopedRefSchema,
+  quantity: z.number().int().min(1),
+  location: ownedItemLocationSchema,
+  assignmentKey: z.string().min(1).optional(),
+  moduleState: z.record(z.string(), z.unknown()),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1)
+});
+
+const listOwnedItemsEnvelopeSchema = z.object({
+  items: z.array(ownedItemInstanceSchema)
+});
+
+const grantedPowerStateSchema = z.object({
+  owner: runtimeSubjectRefSchema,
+  powerRef: packScopedRefSchema,
+  source: z.string().min(1)
+});
+
+const preparedPowerStateSchema = z.object({
+  owner: runtimeSubjectRefSchema,
+  powerRef: packScopedRefSchema,
+  preparedAt: z.string().min(1)
+});
+
+const powerStateSchema = z.object({
+  granted: z.array(grantedPowerStateSchema),
+  prepared: z.array(preparedPowerStateSchema)
+});
+
+const instantiatedEncounterEntitySchema = z.object({
+  id: z.string().min(1),
+  encounterId: z.string().min(1),
+  blueprintRef: packScopedRefSchema,
+  displayName: z.string().min(1),
+  summary: z.array(z.string()),
+  sideKey: z.string().min(1).optional(),
+  moduleState: z.record(z.string(), z.unknown()),
+  status: z.enum(['active', 'removed']),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1)
+});
+
+const encounterEntityRemovalSchema = z.object({
+  entityId: z.string().min(1),
+  removedCombatantIds: z.array(z.string().min(1))
 });
 
 const scenePatchSchema = {
@@ -605,8 +670,8 @@ export const resolutionResultSchema = z.object({
   classification: z.enum(['success', 'success_with_cost', 'failure']),
   appliedRollMode: z.enum(['normal', 'advantage', 'disadvantage']).optional(),
   reasonCode: z.string().min(1).optional(),
-  actorCharacterId: z.string().min(1),
-  opponentCharacterId: z.string().min(1).optional(),
+  actorSubject: runtimeSubjectRefSchema,
+  opponentSubject: runtimeSubjectRefSchema.optional(),
   rolls: z.array(resolutionRollSchema),
   modifiers: z.array(resolutionModifierSchema),
   opponentModifiers: z.array(resolutionModifierSchema).optional(),
@@ -790,6 +855,122 @@ export async function startMcpServer(options: CliOptions) {
         (await registry.execute('reload_character_yaml', { characterId })) as {
           ok: true;
         }
+      )
+  );
+
+  server.registerTool(
+    'list_owned_items',
+    {
+      description: 'List canonical owned item instances for one runtime subject.',
+      inputSchema: {
+        owner: runtimeSubjectRefSchema
+      },
+      outputSchema: listOwnedItemsEnvelopeSchema.shape
+    },
+    async ({ owner }) =>
+      buildReply(
+        (await registry.execute('list_owned_items', {
+          owner
+        })) as z.infer<typeof listOwnedItemsEnvelopeSchema>
+      )
+  );
+
+  server.registerTool(
+    'grant_owned_item',
+    {
+      description: 'Grant a canonical owned item instance to one runtime subject.',
+      inputSchema: {
+        owner: runtimeSubjectRefSchema,
+        itemRef: packScopedRefSchema,
+        quantity: z.number().int().min(1)
+      },
+      outputSchema: ownedItemInstanceSchema.shape
+    },
+    async ({ owner, itemRef, quantity }) =>
+      buildReply(
+        (await registry.execute('grant_owned_item', {
+          owner,
+          itemRef,
+          quantity
+        })) as z.infer<typeof ownedItemInstanceSchema>
+      )
+  );
+
+  server.registerTool(
+    'set_owned_item_location',
+    {
+      description: 'Update the canonical location and assignment for one owned item instance.',
+      inputSchema: {
+        itemInstanceId: z.string().min(1),
+        location: ownedItemLocationSchema,
+        assignmentKey: z.string().min(1).optional()
+      },
+      outputSchema: ownedItemInstanceSchema.shape
+    },
+    async ({ itemInstanceId, location, assignmentKey }) =>
+      buildReply(
+        (await registry.execute('set_owned_item_location', {
+          itemInstanceId,
+          location,
+          ...(assignmentKey ? { assignmentKey } : {})
+        })) as z.infer<typeof ownedItemInstanceSchema>
+      )
+  );
+
+  server.registerTool(
+    'list_power_state',
+    {
+      description: 'List granted and prepared power state for one runtime subject.',
+      inputSchema: {
+        owner: runtimeSubjectRefSchema
+      },
+      outputSchema: powerStateSchema.shape
+    },
+    async ({ owner }) =>
+      buildReply(
+        (await registry.execute('list_power_state', {
+          owner
+        })) as z.infer<typeof powerStateSchema>
+      )
+  );
+
+  server.registerTool(
+    'prepare_power',
+    {
+      description: 'Persist prepared runtime power state for one runtime subject.',
+      inputSchema: {
+        owner: runtimeSubjectRefSchema,
+        powerRef: packScopedRefSchema
+      },
+      outputSchema: preparedPowerStateSchema.shape
+    },
+    async ({ owner, powerRef }) =>
+      buildReply(
+        (await registry.execute('prepare_power', {
+          owner,
+          powerRef
+        })) as z.infer<typeof preparedPowerStateSchema>
+      )
+  );
+
+  server.registerTool(
+    'unprepare_power',
+    {
+      description: 'Remove prepared runtime power state for one runtime subject.',
+      inputSchema: {
+        owner: runtimeSubjectRefSchema,
+        powerRef: packScopedRefSchema
+      },
+      outputSchema: {
+        ok: z.literal(true)
+      }
+    },
+    async ({ owner, powerRef }) =>
+      buildReply(
+        (await registry.execute('unprepare_power', {
+          owner,
+          powerRef
+        })) as { ok: true }
       )
   );
 
@@ -1130,7 +1311,7 @@ export async function startMcpServer(options: CliOptions) {
           z.object({
             combatantId: z.string().min(1),
             displayName: z.string().min(1),
-            characterId: z.string().min(1).optional(),
+            subject: runtimeSubjectRefSchema,
             sideKey: z.string().min(1).optional()
           })
         ),
@@ -1180,7 +1361,7 @@ export async function startMcpServer(options: CliOptions) {
         encounterId: z.string().min(1),
         combatantId: z.string().min(1),
         displayName: z.string().min(1),
-        characterId: z.string().min(1).optional(),
+        subject: runtimeSubjectRefSchema,
         sideKey: z.string().min(1).optional()
       },
       outputSchema: cadenceMutationResultSchema.shape
@@ -1210,6 +1391,49 @@ export async function startMcpServer(options: CliOptions) {
           encounterId,
           combatantId
         })) as z.infer<typeof cadenceMutationResultSchema>
+      )
+  );
+
+  server.registerTool(
+    'instantiate_encounter_entity',
+    {
+      description: 'Instantiate a creature blueprint into a light encounter entity.',
+      inputSchema: {
+        encounterId: z.string().min(1),
+        blueprintRef: packScopedRefSchema,
+        displayNameOverride: z.string().min(1).optional(),
+        sideKey: z.string().min(1).optional()
+      },
+      outputSchema: instantiatedEncounterEntitySchema.shape
+    },
+    async ({ encounterId, blueprintRef, displayNameOverride, sideKey }) =>
+      buildReply(
+        (await registry.execute('instantiate_encounter_entity', {
+          encounterId,
+          blueprintRef,
+          ...(displayNameOverride ? { displayNameOverride } : {}),
+          ...(sideKey ? { sideKey } : {})
+        })) as z.infer<typeof instantiatedEncounterEntitySchema>
+      )
+  );
+
+  server.registerTool(
+    'remove_encounter_entity',
+    {
+      description:
+        'Remove an encounter entity and clean up combatant membership and live subject state.',
+      inputSchema: {
+        entityId: z.string().min(1),
+        reasonCode: z.string().min(1)
+      },
+      outputSchema: encounterEntityRemovalSchema.shape
+    },
+    async ({ entityId, reasonCode }) =>
+      buildReply(
+        (await registry.execute('remove_encounter_entity', {
+          entityId,
+          reasonCode
+        })) as z.infer<typeof encounterEntityRemovalSchema>
       )
   );
 
@@ -1368,16 +1592,16 @@ export async function startMcpServer(options: CliOptions) {
       inputSchema: {
         restStateId: z.string().min(1).optional(),
         restKindId: z.string().min(1),
-        characterIds: z.array(z.string().min(1)).min(1)
+        subjects: z.array(characterRuntimeSubjectRefSchema).min(1)
       },
       outputSchema: cadenceMutationResultSchema.shape
     },
-    async ({ restStateId, restKindId, characterIds }) =>
+    async ({ restStateId, restKindId, subjects }) =>
       buildReply(
         (await registry.execute('start_rest', {
           ...(restStateId ? { restStateId } : {}),
           restKindId,
-          characterIds
+          subjects
         })) as z.infer<typeof cadenceMutationResultSchema>
       )
   );
@@ -1638,18 +1862,18 @@ export async function startMcpServer(options: CliOptions) {
       description: 'Resolve a module-defined check deterministically.',
       inputSchema: {
         profileId: z.string().min(1),
-        actorCharacterId: z.string().min(1),
+        actorSubject: runtimeSubjectRefSchema,
         actor: participantRequestSchema,
         target: difficultyTargetSchema,
         requestedClassification: z.literal('success_with_cost').optional()
       },
       outputSchema: resolutionResultSchema.shape
     },
-    async ({ profileId, actorCharacterId, actor, target, requestedClassification }) =>
+    async ({ profileId, actorSubject, actor, target, requestedClassification }) =>
       buildReply(
         (await registry.execute('resolve_check', {
           profileId,
-          actorCharacterId,
+          actorSubject,
           actor,
           target,
           requestedClassification
@@ -1663,18 +1887,18 @@ export async function startMcpServer(options: CliOptions) {
       description: 'Resolve a module-defined save deterministically.',
       inputSchema: {
         profileId: z.string().min(1),
-        actorCharacterId: z.string().min(1),
+        actorSubject: runtimeSubjectRefSchema,
         actor: participantRequestSchema,
         target: difficultyTargetSchema,
         requestedClassification: z.literal('success_with_cost').optional()
       },
       outputSchema: resolutionResultSchema.shape
     },
-    async ({ profileId, actorCharacterId, actor, target, requestedClassification }) =>
+    async ({ profileId, actorSubject, actor, target, requestedClassification }) =>
       buildReply(
         (await registry.execute('resolve_save', {
           profileId,
-          actorCharacterId,
+          actorSubject,
           actor,
           target,
           requestedClassification
@@ -1688,8 +1912,8 @@ export async function startMcpServer(options: CliOptions) {
       description: 'Resolve a module-defined attack deterministically.',
       inputSchema: {
         profileId: z.string().min(1),
-        actorCharacterId: z.string().min(1),
-        opponentCharacterId: z.string().min(1).optional(),
+        actorSubject: runtimeSubjectRefSchema,
+        opponentSubject: runtimeSubjectRefSchema.optional(),
         actor: participantRequestSchema,
         targetOverride: attackTargetSchema.optional(),
         targetVisibility: z.enum(['public', 'hidden']).optional(),
@@ -1699,8 +1923,8 @@ export async function startMcpServer(options: CliOptions) {
     },
     async ({
       profileId,
-      actorCharacterId,
-      opponentCharacterId,
+      actorSubject,
+      opponentSubject,
       actor,
       targetOverride,
       targetVisibility,
@@ -1709,8 +1933,8 @@ export async function startMcpServer(options: CliOptions) {
       buildReply(
         (await registry.execute('resolve_attack', {
           profileId,
-          actorCharacterId,
-          opponentCharacterId,
+          actorSubject,
+          opponentSubject,
           actor,
           targetOverride,
           targetVisibility,
@@ -1725,8 +1949,8 @@ export async function startMcpServer(options: CliOptions) {
       description: 'Resolve a module-defined contest deterministically.',
       inputSchema: {
         profileId: z.string().min(1),
-        actorCharacterId: z.string().min(1),
-        opponentCharacterId: z.string().min(1),
+        actorSubject: runtimeSubjectRefSchema,
+        opponentSubject: runtimeSubjectRefSchema,
         actor: participantRequestSchema,
         opponent: participantRequestSchema,
         requestedClassification: z.literal('success_with_cost').optional()
@@ -1735,8 +1959,8 @@ export async function startMcpServer(options: CliOptions) {
     },
     async ({
       profileId,
-      actorCharacterId,
-      opponentCharacterId,
+      actorSubject,
+      opponentSubject,
       actor,
       opponent,
       requestedClassification
@@ -1744,8 +1968,8 @@ export async function startMcpServer(options: CliOptions) {
       buildReply(
         (await registry.execute('resolve_contest', {
           profileId,
-          actorCharacterId,
-          opponentCharacterId,
+          actorSubject,
+          opponentSubject,
           actor,
           opponent,
           requestedClassification

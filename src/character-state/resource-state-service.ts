@@ -1,21 +1,23 @@
 import type { Visibility } from '../audit/types.js';
+import type { RuntimeSubjectResourceStateRow } from '../db/repositories/runtime-subject-resource-repository.js';
+import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type { ResourceDefinition } from './types.js';
-import type { CharacterResourceStateRow } from '../db/repositories/character-resource-repository.js';
 
 type ResourceRepoLike = {
-  get(characterId: string, resourceId: string): CharacterResourceStateRow | null;
+  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
   upsert(input: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     resourceId: string;
     currentValue: number;
     maxValue: number;
     visibility: Visibility;
   }): void;
-  listByCharacter(characterId: string): CharacterResourceStateRow[];
+  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
 };
 
 export type ResourceMutationResult = {
-  characterId: string;
+  subject: RuntimeSubjectRef;
+  characterId?: string;
   resourceId: string;
   changeKind: 'spent' | 'restored' | 'set';
   before: {
@@ -31,20 +33,36 @@ export type ResourceMutationResult = {
 };
 
 export type ResourceStateService = {
-  listCharacterResources(characterId: string): CharacterResourceStateRow[];
+  listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
+  listCharacterResources(characterId: string): RuntimeSubjectResourceStateRow[];
   spendResource(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    amount: number;
+    reasonCode: string;
+  } | {
     characterId: string;
     resourceId: string;
     amount: number;
     reasonCode: string;
   }): ResourceMutationResult;
   restoreResource(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    amount: number;
+    reasonCode: string;
+  } | {
     characterId: string;
     resourceId: string;
     amount: number;
     reasonCode: string;
   }): ResourceMutationResult;
   setResourceValue(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    value: number;
+    reasonCode: string;
+  } | {
     characterId: string;
     resourceId: string;
     value: number;
@@ -83,16 +101,20 @@ function assertKnownResourceDefinition(
   return definition;
 }
 
+function formatSubject(subject: RuntimeSubjectRef) {
+  return `${subject.kind}:${subject.id}`;
+}
+
 function assertRuntimeResourceRow(
   resourceRepo: ResourceRepoLike,
-  characterId: string,
+  subject: RuntimeSubjectRef,
   resourceId: string
 ) {
-  const row = resourceRepo.get(characterId, resourceId);
+  const row = resourceRepo.get(subject, resourceId);
 
   if (!row) {
     throw new Error(
-      `Missing runtime resource row for character ${characterId} and resource ${resourceId}`
+      `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
     );
   }
 
@@ -112,13 +134,14 @@ function assertValueWithinRange(value: number, maxValue: number) {
 }
 
 function buildMutationResult(input: {
-  row: CharacterResourceStateRow;
+  row: RuntimeSubjectResourceStateRow;
   changeKind: ResourceMutationResult['changeKind'];
   reasonCode: string;
   afterCurrentValue: number;
 }): ResourceMutationResult {
   return {
-    characterId: input.row.characterId,
+    subject: input.row.subject,
+    ...(input.row.subject.kind === 'character' ? { characterId: input.row.subject.id } : {}),
     resourceId: input.row.resourceId,
     changeKind: input.changeKind,
     before: {
@@ -134,6 +157,17 @@ function buildMutationResult(input: {
   };
 }
 
+function normalizeSubject(input: { subject: RuntimeSubjectRef } | { characterId: string }) {
+  if ('subject' in input) {
+    return input.subject;
+  }
+
+  return {
+    kind: 'character' as const,
+    id: input.characterId
+  };
+}
+
 export function createResourceStateService(input: {
   resourceRepo: ResourceRepoLike;
   resources: ResourceDefinition[];
@@ -141,24 +175,19 @@ export function createResourceStateService(input: {
   const resourceDefinitions = buildResourceDefinitionMap(input.resources);
 
   function mutateResource(mutator: {
-    characterId: string;
+    subject: RuntimeSubjectRef;
     resourceId: string;
     reasonCode: string;
-    nextCurrentValue: (row: CharacterResourceStateRow) => number;
+    nextCurrentValue: (row: RuntimeSubjectResourceStateRow) => number;
     changeKind: ResourceMutationResult['changeKind'];
   }) {
     assertKnownResourceDefinition(resourceDefinitions, mutator.resourceId);
 
-    const row = assertRuntimeResourceRow(
-      input.resourceRepo,
-      mutator.characterId,
-      mutator.resourceId
-    );
-
+    const row = assertRuntimeResourceRow(input.resourceRepo, mutator.subject, mutator.resourceId);
     const nextCurrentValue = mutator.nextCurrentValue(row);
 
     input.resourceRepo.upsert({
-      characterId: row.characterId,
+      subject: row.subject,
       resourceId: row.resourceId,
       currentValue: nextCurrentValue,
       maxValue: row.maxValue,
@@ -174,15 +203,23 @@ export function createResourceStateService(input: {
   }
 
   return {
-    listCharacterResources(characterId: string) {
-      return input.resourceRepo.listByCharacter(characterId);
+    listResources(subject: RuntimeSubjectRef) {
+      return input.resourceRepo.listBySubject(subject);
     },
-    spendResource({ characterId, resourceId, amount, reasonCode }) {
+    listCharacterResources(characterId: string) {
+      return input.resourceRepo.listBySubject({
+        kind: 'character',
+        id: characterId
+      });
+    },
+    spendResource(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { resourceId, amount, reasonCode } = inputValue;
       assertPositiveInteger(amount, 'amount');
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
       return mutateResource({
-        characterId,
+        subject,
         resourceId,
         reasonCode: normalizedReasonCode,
         changeKind: 'spent',
@@ -197,12 +234,14 @@ export function createResourceStateService(input: {
         }
       });
     },
-    restoreResource({ characterId, resourceId, amount, reasonCode }) {
+    restoreResource(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { resourceId, amount, reasonCode } = inputValue;
       assertPositiveInteger(amount, 'amount');
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
       return mutateResource({
-        characterId,
+        subject,
         resourceId,
         reasonCode: normalizedReasonCode,
         changeKind: 'restored',
@@ -211,15 +250,17 @@ export function createResourceStateService(input: {
         }
       });
     },
-    setResourceValue({ characterId, resourceId, value, reasonCode }) {
+    setResourceValue(inputValue) {
+      const subject = normalizeSubject(inputValue);
+      const { resourceId, value, reasonCode } = inputValue;
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
       assertKnownResourceDefinition(resourceDefinitions, resourceId);
 
-      const row = assertRuntimeResourceRow(input.resourceRepo, characterId, resourceId);
+      const row = assertRuntimeResourceRow(input.resourceRepo, subject, resourceId);
       assertValueWithinRange(value, row.maxValue);
 
       input.resourceRepo.upsert({
-        characterId: row.characterId,
+        subject: row.subject,
         resourceId: row.resourceId,
         currentValue: value,
         maxValue: row.maxValue,

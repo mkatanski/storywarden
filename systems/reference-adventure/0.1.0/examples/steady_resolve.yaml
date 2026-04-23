@@ -22,7 +22,9 @@ request:
   method: save
   payload:
     profileId: steady_resolve
-    actorCharacterId: lookout_1
+    actorSubject:
+      kind: character
+      id: lookout_1
     actor:
       source: auto
       reasonCode: steady_breath
