@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createCampaignServices, type CampaignServices } from './campaign-services.js';
 import { createLiveSession } from './bootstrap.js';
+import { COMMAND_CATALOG, type CommandSuggestion } from './command-catalog.js';
 import { createLocalStudio } from './studio.js';
 import { loadConfig } from '../config/env.js';
 import { playModeSchema, type PlayMode } from '../core/types.js';
@@ -61,6 +62,23 @@ type ShellState = {
   activeCampaignId: string | null;
   activeSessionId: string | null;
   attachedSession: AttachedSession | null;
+};
+
+export type Phase =
+  | 'idle'
+  | 'campaign_create:system'
+  | 'campaign_create:name'
+  | 'campaign_create:play_mode'
+  | 'campaign_create:character'
+  | 'session';
+
+export type ShellViewState = {
+  phase: Phase;
+  activeCampaign: { id: string; name: string } | undefined;
+  activeSession: { id: string; title: string } | undefined;
+  systemModule: { id: string; version: string } | undefined;
+  playMode: PlayMode | undefined;
+  onboardingStep: string | undefined;
 };
 
 const SYSTEMS_ROOT = new URL('../../systems/', import.meta.url);
@@ -122,6 +140,8 @@ function renderCampaignHelp() {
     '/campaign draft <theme>'
   ].join('\n');
 }
+
+export type CliShell = ReturnType<typeof createCliShell>;
 
 export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
   const config = loadConfig(env);
@@ -703,8 +723,121 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     return { output: NO_ACTIVE_SESSION_MESSAGE };
   }
 
+  type Campaign = NonNullable<ReturnType<typeof campaigns.get>>;
+
+  function viewFromCampaign(campaign: Campaign | undefined): Partial<ShellViewState> {
+    if (!campaign) {
+      return {};
+    }
+
+    return {
+      activeCampaign: { id: campaign.id, name: campaign.name },
+      systemModule: {
+        id: campaign.systemModuleId,
+        version: campaign.systemModuleVersion
+      },
+      playMode: campaign.playMode
+    };
+  }
+
+  function buildOnboardingView(
+    current: CreateCampaignState,
+    phase: Phase
+  ): ShellViewState {
+    const base: ShellViewState = {
+      phase,
+      activeCampaign: undefined,
+      activeSession: undefined,
+      systemModule: undefined,
+      playMode: undefined,
+      onboardingStep: current.step
+    };
+
+    if (current.step === 'system') {
+      return base;
+    }
+
+    if (current.step === 'name' || current.step === 'play_mode') {
+      return {
+        ...base,
+        systemModule: {
+          id: current.systemId,
+          version: current.systemVersion
+        }
+      };
+    }
+
+    if (current.step === 'character') {
+      const campaign = campaigns.get(current.campaignId);
+
+      if (campaign) {
+        return {
+          ...base,
+          ...viewFromCampaign(campaign),
+          playMode: current.playMode
+        };
+      }
+
+      return {
+        ...base,
+        activeCampaign: {
+          id: current.campaignId,
+          name: current.campaignName
+        },
+        playMode: current.playMode
+      };
+    }
+
+    return base;
+  }
+
+  function getState(): ShellViewState {
+    const phase: Phase = onboarding
+      ? (`campaign_create:${onboarding.step}` as Phase)
+      : state.attachedSession === null
+        ? 'idle'
+        : 'session';
+
+    if (onboarding) {
+      return buildOnboardingView(onboarding, phase);
+    }
+
+    const campaign = state.activeCampaignId
+      ? campaigns.get(state.activeCampaignId) ?? undefined
+      : undefined;
+    const session =
+      state.activeCampaignId && state.activeSessionId
+        ? sessions
+            .listByCampaign(state.activeCampaignId)
+            .find((entry) => entry.id === state.activeSessionId)
+        : undefined;
+
+    return {
+      phase,
+      activeCampaign: undefined,
+      activeSession: session ? { id: session.id, title: session.title } : undefined,
+      systemModule: undefined,
+      playMode: undefined,
+      onboardingStep: undefined,
+      ...viewFromCampaign(campaign)
+    };
+  }
+
+  function getAvailableCommands(): CommandSuggestion[] {
+    return COMMAND_CATALOG[getState().phase];
+  }
+
+  function dispose() {
+    if (db.open) {
+      db.close();
+    }
+  }
+
   return {
     getWelcomeMessage,
-    handleInput
+    handleInput,
+    getState,
+    getAvailableCommands,
+    dispose
   };
 }
