@@ -2,7 +2,10 @@ import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import * as z from 'zod/v4';
+import { createSystemRuntimeSupport } from '../app/system-runtime-support.js';
 import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
+import { loadSystemModule } from '../modules/module-loader.js';
+import { resolveContainedPath } from '../modules/module-root.js';
 
 type CliOptions = {
   campaignId: string;
@@ -768,7 +771,13 @@ function parseArgs(argv: string[]): CliOptions {
 }
 
 export async function startMcpServer(options: CliOptions) {
-  const registry = createPersistentToolRegistry(options);
+  const system = loadSystemModule(
+    pathToFileURL(resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion))
+  );
+  const registry = createPersistentToolRegistry({
+    ...options,
+    ...createSystemRuntimeSupport(system)
+  });
   const server = new McpServer({
     name: 'codex-dm',
     version: '0.1.0'

@@ -5,6 +5,7 @@ import { createCampaignServices, type CampaignServices } from './campaign-servic
 import { createLiveSession } from './bootstrap.js';
 import { COMMAND_CATALOG, type CommandSuggestion } from './command-catalog.js';
 import { createLocalStudio } from './studio.js';
+import { createSystemRuntimeSupport } from './system-runtime-support.js';
 import { loadConfig } from '../config/env.js';
 import { playModeSchema, type PlayMode } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
@@ -20,6 +21,7 @@ type EnvInput = Record<string, string | undefined>;
 
 type LiveSessionOptions = NonNullable<Parameters<typeof createLiveSession>[1]>;
 type ShellOptions = {
+  advancementDerivedStateLookup?: LiveSessionOptions['advancementDerivedStateLookup'];
   generateCharacterSuggestion?: LiveSessionOptions['generateCharacterSuggestion'];
   generateDraft?: LiveSessionOptions['generateDraft'];
   runNarration?: LiveSessionOptions['runNarration'];
@@ -165,6 +167,19 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     );
   }
 
+  function getInstalledSystem(systemModuleId: string, systemModuleVersion: string) {
+    const system = getInstalledSystems().find(
+      (candidate) =>
+        candidate.id === systemModuleId && candidate.version === systemModuleVersion
+    );
+
+    if (!system) {
+      throw new Error(`Installed system not found: ${systemModuleId}@${systemModuleVersion}`);
+    }
+
+    return system;
+  }
+
   function getWelcomeMessage() {
     return [
       'No active campaign or session.',
@@ -224,6 +239,9 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     preferredOpeningKind: 'new_session' | 'resume';
   }) {
     const openSession = sessions.getLatestOpenByCampaign(input.campaignId);
+    const previousSession = openSession
+      ? null
+      : sessions.listByCampaign(input.campaignId)[0] ?? null;
     const sessionTitle = openSession?.title ?? buildNextSessionTitle(input.campaignId);
     const sessionId =
       openSession?.id ??
@@ -232,6 +250,20 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
         title: sessionTitle
       });
     const openingKind = openSession ? 'resume' : input.preferredOpeningKind;
+    const runtimeSupport = servicesForCampaign(input.campaignId).runtimeSupport;
+
+    if (!openSession && previousSession) {
+      if (previousSession.recap) {
+        sessions.updateRecap(sessionId, previousSession.recap);
+      }
+
+      const previousScene = sessions.getSceneState(previousSession.id);
+
+      if (previousScene) {
+        sessions.setSceneState(sessionId, previousScene);
+      }
+    }
+
     const attachedSession = createLiveSession(env, {
       campaignId: input.campaignId,
       campaignName: input.campaignName,
@@ -241,6 +273,9 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       sessionTitle,
       runNarration: options.runNarration,
       runLifecycleNarration: options.runLifecycleNarration,
+      advancementDerivedStateLookup:
+        options.advancementDerivedStateLookup ??
+        runtimeSupport.advancementDerivedStateLookup,
       generateCharacterSuggestion: options.generateCharacterSuggestion,
       generateDraft: options.generateDraft
     });
@@ -263,6 +298,21 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       state.attachedSession = null;
       throw error;
     }
+  }
+
+  function servicesForCampaign(campaignId: string) {
+    const campaign = campaigns.get(campaignId);
+
+    if (!campaign) {
+      throw new Error(`Missing campaign: ${campaignId}`);
+    }
+
+    return {
+      campaign,
+      runtimeSupport: createSystemRuntimeSupport(
+        getInstalledSystem(campaign.systemModuleId, campaign.systemModuleVersion)
+      )
+    };
   }
 
   async function finishOnboardingIfReady() {
@@ -489,6 +539,11 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       const services = createCampaignServices({
         dataDir,
         campaignId,
+        advancementDerivedStateLookup:
+          options.advancementDerivedStateLookup ??
+          createSystemRuntimeSupport(
+            getInstalledSystem(campaign.systemModuleId, campaign.systemModuleVersion)
+          ).advancementDerivedStateLookup,
         generateCharacterSuggestion: options.generateCharacterSuggestion
       });
 
@@ -594,6 +649,9 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
         services = createCampaignServices({
           dataDir,
           campaignId,
+          advancementDerivedStateLookup:
+            options.advancementDerivedStateLookup ??
+            servicesForCampaign(campaignId).runtimeSupport.advancementDerivedStateLookup,
           generateCharacterSuggestion: options.generateCharacterSuggestion
         });
       } catch (error) {

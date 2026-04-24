@@ -141,6 +141,42 @@ describe('createCliShell', () => {
     });
   });
 
+  it('starts a dnd5e-basic campaign from a bundled starter character', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const characters = createCharacterRepository(db);
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'GM opening: Briarbridge waits.'
+      }
+    );
+
+    expect((await shell.handleInput('/campaign create')).output).toContain('Choose a system');
+    expect((await shell.handleInput('dnd5e-basic@1.0.0')).output).toContain('Campaign name');
+    expect((await shell.handleInput('Briarbridge')).output).toContain('Play mode');
+    expect((await shell.handleInput('solo')).output).toContain('/character import');
+    await expect(shell.handleInput('/character import ironvale-fighter')).resolves.toEqual({
+      output: expect.stringContaining('GM opening: Briarbridge waits.')
+    });
+
+    const campaignId = campaigns.list()[0]?.id;
+
+    expect(campaignId).toBeTruthy();
+    expect(campaignId ? characters.listSummaries(campaignId) : []).toEqual([
+      expect.objectContaining({
+        displayName: 'Rowan Ironvale',
+        summary: expect.arrayContaining(['Fighter'])
+      })
+    ]);
+  });
+
   it('routes campaign resume back into onboarding when the campaign has no playable characters', async () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -287,6 +323,57 @@ describe('createCliShell', () => {
     await expect(shell.handleInput('/campaign draft storm frontier')).resolves.toEqual({
       output: expect.stringContaining('Campaign drafted: Storm Frontier')
     });
+  });
+
+  it('carries the last closed session scene into the next campaign session', async () => {
+    const dataDir = await createTempDir();
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+    const shell = createCliShell(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: async () => 'unused',
+        runLifecycleNarration: async (_input, context) => {
+          if (context.lifecycleKind === 'session_wrap_up') {
+            return 'Wrap-up: The party pauses at the shrine threshold.';
+          }
+
+          return `Opening scene: ${context.contextPacket.scene.title}`;
+        }
+      }
+    );
+
+    await shell.handleInput('/campaign create');
+    await shell.handleInput('example-fantasy@0.2.0');
+    await shell.handleInput('Ashfall');
+    await shell.handleInput('solo');
+    await shell.handleInput('/character import apprentice-scout');
+
+    const campaignId = campaigns.list()[0]?.id;
+    const firstSession = campaignId ? sessions.listByCampaign(campaignId)[0] : null;
+
+    if (!campaignId || !firstSession) {
+      throw new Error('Expected persisted campaign and session');
+    }
+
+    sessions.setSceneState(firstSession.id, {
+      locationId: 'shrine-threshold',
+      title: 'Shrine Threshold',
+      summary: 'The party waits at the cracked shrine doors.',
+      activeNpcIds: [],
+      openThreads: ['enter the lower shrine'],
+      round: 0
+    });
+
+    await shell.handleInput('/campaign end-session');
+    const resumed = await shell.handleInput(`/campaign resume ${campaignId}`);
+
+    expect(resumed.output).toContain('Opening scene: Shrine Threshold');
   });
 
   it('closes the session even when GM wrap-up generation fails', async () => {

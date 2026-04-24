@@ -249,7 +249,7 @@ describe('startMcpServer runtime tools', () => {
     const options = {
       campaignId: 'campaign-1',
       dataFile: '/tmp/codex-dm.sqlite',
-      systemsRoot: '/tmp/systems',
+      systemsRoot: `${process.cwd()}/systems`,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: 'session-1',
@@ -1631,7 +1631,7 @@ describe('startMcpServer runtime tools', () => {
     const options = {
       campaignId: 'campaign-1',
       dataFile: '/tmp/codex-dm.sqlite',
-      systemsRoot: '/tmp/systems',
+      systemsRoot: `${process.cwd()}/systems`,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: 'session-1'
@@ -1644,5 +1644,31 @@ describe('startMcpServer runtime tools', () => {
     }
 
     expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
+  });
+
+  it('passes provider-derived runtime support into the persistent registry', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await startMcpServer({
+      campaignId: 'campaign-1',
+      dataFile: '/tmp/codex-dm.sqlite',
+      systemsRoot: `${process.cwd()}/systems`,
+      systemId: 'dnd5e-basic',
+      systemVersion: '1.0.0',
+      sessionId: 'session-1',
+      turnContextFile: '/tmp/turn-context.json'
+    });
+
+    expect(createPersistentToolRegistry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        advancementDerivedStateLookup: expect.objectContaining({
+          resolveTrackRef: expect.any(Function),
+          resolveNumericScale: expect.any(Function),
+          resolveGrantedAccess: expect.any(Function)
+        })
+      })
+    );
+
+    consoleErrorSpy.mockRestore();
   });
 });

@@ -212,6 +212,9 @@ describe('createCodexGmRuntime', () => {
       expect.stringContaining('Player input:\nI step onto the bridge.')
     );
     expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('update_scene_state')
+    );
+    expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Session play mode: solo')
     );
     expect(run).toHaveBeenCalledWith(

@@ -221,6 +221,19 @@ describe('dnd5e-basic module', () => {
     });
   });
 
+  it('keeps implementation status language out of GM-facing prompt fragments', () => {
+    for (const fragment of ['gm_contract.md', 'gm_narration.md', 'rules_rulings.md']) {
+      const promptText = fs.readFileSync(
+        path.join(moduleRoot, 'prompts', 'en', fragment),
+        'utf8'
+      );
+
+      expect(promptText).not.toMatch(/\bskeleton\b/i);
+      expect(promptText).not.toMatch(/\blight D&D\b/i);
+      expect(promptText).not.toMatch(/\bnot a complete\b/i);
+    }
+  });
+
   it('validates only the approved bundled starter character templates', () => {
     const system = loadSystemModule(moduleUrl);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);

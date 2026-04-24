@@ -59,6 +59,7 @@ export type DerivedRuntimeCollectionsView = {
 export type AdvancementDerivedStateProvider = {
   id: string;
   version: string;
+  createDefaultLookup?: () => Record<string, unknown>;
   compile(input: {
     characterId: string;
     sheetVersion: number;

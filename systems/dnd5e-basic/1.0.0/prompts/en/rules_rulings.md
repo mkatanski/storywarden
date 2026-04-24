@@ -1,2 +1,4 @@
-When rules data is missing from this skeleton, state the limitation and make a table ruling.
-Do not treat this module as a complete D&D rules implementation.
+Apply the supported local rules and compendium data first. When a requested
+mechanic is outside the supported data, make a narrow table ruling, mark it as
+provisional when needed, and keep play moving without exposing internal module
+status language.
