@@ -2,7 +2,8 @@ import type { RuntimeCharacter } from '../characters/types.js';
 import type {
   AdvancementDerivedActorStateConfig,
   AdvancementDerivedStateProvider,
-  CompiledCharacterDerivedState
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView
 } from './types.js';
 import { resolveAdvancementDerivedStateProvider } from './provider-registry.js';
 
@@ -92,6 +93,7 @@ export function createAdvancementDerivedStateService(input: {
       characterId: string;
       sheetVersion: number;
       moduleSheet: Record<string, unknown>;
+      runtimeCollections?: DerivedRuntimeCollectionsView;
       lookup: Record<string, unknown>;
     }) {
       if (!contract || !provider) {
@@ -102,6 +104,7 @@ export function createAdvancementDerivedStateService(input: {
         characterId: inputValue.characterId,
         sheetVersion: inputValue.sheetVersion,
         moduleSheet: inputValue.moduleSheet,
+        runtimeCollections: inputValue.runtimeCollections,
         config: contract.config,
         lookup: inputValue.lookup
       });

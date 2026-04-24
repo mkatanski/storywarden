@@ -1,0 +1,67 @@
+type: object
+required:
+  - level
+  - school
+  - castingTime
+  - range
+  - components
+  - duration
+  - sourceLists
+properties:
+  level:
+    type: integer
+    minimum: 0
+    maximum: 2
+  school:
+    type: string
+    enum:
+      - Abjuration
+      - Conjuration
+      - Divination
+      - Enchantment
+      - Evocation
+      - Illusion
+      - Necromancy
+      - Transmutation
+  castingTime:
+    type: string
+    minLength: 1
+  range:
+    type: string
+    minLength: 1
+  components:
+    type: array
+    items:
+      type: string
+      enum:
+        - V
+        - S
+        - M
+    minItems: 1
+  duration:
+    type: string
+    minLength: 1
+  sourceLists:
+    type: array
+    items:
+      type: string
+      enum:
+        - cleric
+        - wizard_origin_appendix
+    minItems: 1
+  concentration:
+    type: boolean
+  ritual:
+    type: boolean
+  requiresAttackRoll:
+    type: boolean
+  saveAbility:
+    type: string
+    enum:
+      - Strength
+      - Dexterity
+      - Constitution
+      - Intelligence
+      - Wisdom
+      - Charisma
+additionalProperties: false

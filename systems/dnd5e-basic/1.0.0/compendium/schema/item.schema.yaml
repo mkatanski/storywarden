@@ -1,0 +1,103 @@
+type: object
+required:
+  - itemType
+  - category
+properties:
+  itemType:
+    type: string
+    enum:
+      - weapon
+      - armor
+      - shield
+      - ammunition
+      - adventuring_gear
+      - tool
+      - pack
+      - clothing
+      - container
+      - magic_consumable
+  category:
+    type: string
+    minLength: 1
+  damage:
+    type: object
+    required:
+      - dice
+      - type
+    properties:
+      dice:
+        type: string
+        minLength: 1
+      type:
+        type: string
+        enum:
+          - Bludgeoning
+          - Piercing
+          - Slashing
+          - Fire
+    additionalProperties: false
+  armorClass:
+    type: object
+    required:
+      - formula
+    properties:
+      formula:
+        type: string
+        minLength: 1
+      strengthRequired:
+        type: integer
+      stealthDisadvantage:
+        type: boolean
+    additionalProperties: false
+  quantityUnit:
+    type: string
+    minLength: 1
+  equipSlot:
+    type: string
+    enum:
+      - hand
+      - two_hands
+      - body
+      - off_hand
+      - worn
+      - carried
+  consumable:
+    type: boolean
+  cost:
+    type: string
+    minLength: 1
+  weight:
+    type: string
+    minLength: 1
+  properties:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  mastery:
+    type: string
+    minLength: 1
+  range:
+    type: string
+    minLength: 1
+  contents:
+    type: array
+    items:
+      type: object
+      required:
+        - itemId
+      properties:
+        itemId:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+  uses:
+    type: integer
+    minimum: 1
+  notes:
+    type: string
+    minLength: 1
+additionalProperties: false

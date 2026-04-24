@@ -367,6 +367,120 @@ function createModuleRootWithSemanticCompendiumViolations() {
   return rootDir;
 }
 
+function createModuleRootWithRuleIntegrityViolations() {
+  const sourceRoot = fileURLToPath(
+    new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+  );
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-rule-integrity-'));
+
+  cpSync(sourceRoot, rootDir, { recursive: true });
+  writeFileSync(
+    path.join(rootDir, 'rules', 'ability_checks.yaml'),
+    [
+      'id: ability_checks',
+      'title: Ability Checks',
+      'summary: Core procedure for uncertain character actions.',
+      'text: When the GM asks for a check, roll a d20 and add the relevant modifier.',
+      'sectionType: procedure',
+      'tags:',
+      '  - core',
+      'linkedRules:',
+      '  - kind: rules_section',
+      '    id: missing_rule',
+      'relationships:',
+      '  - kind: grants_feature',
+      '    target:',
+      '      kind: feature',
+      '      id: missing_feature',
+      '    qualifiers:',
+      '      - key: undeclared',
+      '        type: string',
+      '        value: bad',
+      'source:',
+      '  - sourceId: missing_source',
+      '    citation: Missing Source'
+    ].join('\n'),
+    'utf8'
+  );
+  writeFileSync(
+    path.join(rootDir, 'rules', 'initiative.yaml'),
+    [
+      'id: initiative',
+      'title: Initiative',
+      'summary: Procedure for determining turn order in combat.',
+      'text: Roll initiative at the start of combat and act in descending order.',
+      'sectionType: combat_procedure',
+      'tags:',
+      '  - combat',
+      'linkedRules: []',
+      'relationships:',
+      '  - kind: missing_relationship',
+      '    target:',
+      '      kind: class',
+      '      id: fighter',
+      '    qualifiers: []',
+      '  - kind: grants_feature',
+      '    target:',
+      '      kind: rules_section',
+      '      id: missing_rule',
+      '    qualifiers: []',
+      'source:',
+      '  - sourceId: core_rules',
+      '    citation: Core Rules'
+    ].join('\n'),
+    'utf8'
+  );
+
+  return rootDir;
+}
+
+function createModuleRootWithMalformedMultiDocumentRule() {
+  const sourceRoot = fileURLToPath(
+    new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
+  );
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-rule-multidoc-'));
+
+  cpSync(sourceRoot, rootDir, { recursive: true });
+
+  const manifestPath = path.join(rootDir, 'module.yaml');
+  const manifest = readFileSync(manifestPath, 'utf8').replace(
+    'rules:\n  - rules/ability_checks.yaml\n  - rules/initiative.yaml',
+    'rules:\n  - rules/core-rules.yaml'
+  );
+
+  writeFileSync(manifestPath, manifest, 'utf8');
+  writeFileSync(
+    path.join(rootDir, 'rules', 'core-rules.yaml'),
+    [
+      'id: ability_checks',
+      'title: Ability Checks',
+      'summary: Core procedure for uncertain character actions.',
+      'text: When the GM asks for a check, roll a d20 and add the relevant modifier.',
+      'sectionType: procedure',
+      'tags: []',
+      'linkedRules: []',
+      'relationships: []',
+      'source:',
+      '  - sourceId: core_rules',
+      '    citation: Core Rules',
+      '---',
+      'id: initiative',
+      'title: Initiative',
+      'summary: Procedure for determining turn order in combat.',
+      'sectionType: combat_procedure',
+      'tags: []',
+      'linkedRules: []',
+      'relationships: []',
+      'source:',
+      '  - sourceId: core_rules',
+      '    citation: Core Rules'
+    ].join('\n'),
+    'utf8'
+  );
+
+  return rootDir;
+}
+
 function createModuleRootWithMultiFileRecordViolation() {
   const sourceRoot = fileURLToPath(
     new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -720,6 +834,40 @@ describe('module diagnostics', () => {
     expect(messages).toContain('undeclared');
     expect(messages).toContain('missing_kind');
     expect(messages).toContain('missing_relationship');
+  });
+
+  it('reports rule source, linked rule, and relationship integrity diagnostics', () => {
+    const rootDir = createModuleRootWithRuleIntegrityViolations();
+
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const ruleDiagnostics = result.diagnostics.filter(
+      (diagnostic) => diagnostic.code === 'module_rule_invalid'
+    );
+    const messages = ruleDiagnostics.map((diagnostic) => diagnostic.message).join('\n');
+
+    expect(hasModuleErrors(ruleDiagnostics)).toBe(true);
+    expect(messages).toContain('missing_source');
+    expect(messages).toContain('missing_rule');
+    expect(messages).toContain('grants_feature');
+    expect(messages).toContain('missing_feature');
+    expect(messages).toContain('undeclared');
+    expect(messages).toContain('missing_relationship');
+  });
+
+  it('reports malformed multi-document rule files at the rule file level', () => {
+    const rootDir = createModuleRootWithMalformedMultiDocumentRule();
+
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'module_rule_invalid',
+          file: 'rules/core-rules.yaml',
+          message: expect.stringContaining('Invalid rule document')
+        })
+      ])
+    );
   });
 
   it('preserves per-record-file provenance for multi-file compendium diagnostics', () => {

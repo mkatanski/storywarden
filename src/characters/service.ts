@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { CharacterCreationDraft } from './creation-types.js';
 import type { CharacterSummary } from '../core/types.js';
+import { getPointer } from './json-pointer.js';
 import {
   buildBundledTemplateCharacterPath,
   buildCampaignCharacterPath,
@@ -14,13 +15,19 @@ import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
 } from '../character-state/projection-service.js';
-import type { CompiledCharacterDerivedState } from '../advancement-derived-state/types.js';
+import type {
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView
+} from '../advancement-derived-state/types.js';
 import type { PackScopedRef } from '../capabilities/types.js';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from './summary.js';
-import type { OwnedItemInstance } from '../owned-runtime-collections/types.js';
+import type {
+  OwnedItemInstance,
+  OwnedItemLocation
+} from '../owned-runtime-collections/types.js';
 import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
 
 type RuntimeCharacterRecord = {
@@ -52,6 +59,7 @@ type CharacterServiceOptions = {
       characterId: string;
       sheetVersion: number;
       moduleSheet: Record<string, unknown>;
+      runtimeCollections?: DerivedRuntimeCollectionsView;
       lookup: Record<string, unknown>;
     }): CompiledCharacterDerivedState | null;
     upsert(input: {
@@ -62,7 +70,13 @@ type CharacterServiceOptions = {
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollections?: Pick<
     OwnedRuntimeCollectionsService,
-    'listGrantedPowerRefs' | 'reconcileCharacterCollections'
+    | 'grantItem'
+    | 'listGrantedPowerRefs'
+    | 'listOwnedItems'
+    | 'listPowerState'
+    | 'preparePower'
+    | 'reconcileCharacterCollections'
+    | 'setItemLocation'
   >;
   ownedRuntimeCollectionsLookup?: {
     isItemAssignmentLegal?: (input: {
@@ -83,6 +97,18 @@ type CharacterServiceOptions = {
         displayName: string;
         summary: string[];
       };
+      runtimeCollections?: {
+        itemSeeds: Array<{
+          path: string;
+          kind: string;
+          location: OwnedItemLocation;
+          assignmentKey?: string;
+        }>;
+        preparedPowerSeeds: Array<{
+          path: string;
+          kind: string;
+        }>;
+      };
     };
     templates?: {
       charactersRoot: string;
@@ -94,6 +120,7 @@ function compileDerivedStateIfEnabled(input: {
   characterId: string;
   sheetVersion: number;
   moduleSheet: Record<string, unknown>;
+  runtimeCollections?: DerivedRuntimeCollectionsView;
   options: CharacterServiceOptions;
 }) {
   if (!input.options.advancementDerivedStateService) {
@@ -110,7 +137,104 @@ function compileDerivedStateIfEnabled(input: {
     characterId: input.characterId,
     sheetVersion: input.sheetVersion,
     moduleSheet: input.moduleSheet,
+    runtimeCollections: input.runtimeCollections,
     lookup: input.options.advancementDerivedStateLookup
+  });
+}
+
+function readSeedStringValues(input: unknown) {
+  if (typeof input === 'string' && input.trim().length > 0) {
+    return [input];
+  }
+
+  if (!Array.isArray(input)) {
+    return [];
+  }
+
+  return input.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+}
+
+function buildRuntimeCollectionsView(input: {
+  characterId: string;
+  options: CharacterServiceOptions;
+}): DerivedRuntimeCollectionsView | undefined {
+  const ownedRuntimeCollections = input.options.ownedRuntimeCollections;
+
+  if (!ownedRuntimeCollections) {
+    return undefined;
+  }
+
+  const owner = { kind: 'character' as const, id: input.characterId };
+
+  return {
+    ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
+      itemRef: item.itemRef,
+      location: item.location,
+      ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
+    })),
+    preparedPowerRefs: ownedRuntimeCollections
+      .listPowerState(owner)
+      .prepared.map((prepared) => prepared.powerRef)
+  };
+}
+
+function seedOwnedRuntimeCollectionsFromSheet(input: {
+  character: RuntimeCharacterRecord;
+  options: CharacterServiceOptions;
+}) {
+  const ownedRuntimeCollections = input.options.ownedRuntimeCollections;
+  const seedConfig = input.options.system.character.runtimeCollections;
+
+  if (!ownedRuntimeCollections || !seedConfig) {
+    return false;
+  }
+
+  let seeded = false;
+  const owner = { kind: 'character' as const, id: input.character.id };
+
+  for (const seed of seedConfig.itemSeeds) {
+    for (const itemId of readSeedStringValues(getPointer(input.character.moduleSheet, seed.path))) {
+      const granted = ownedRuntimeCollections.grantItem({
+        owner,
+        itemRef: { kind: seed.kind, id: itemId },
+        quantity: 1
+      });
+
+      if (seed.location !== 'carried') {
+        ownedRuntimeCollections.setItemLocation({
+          itemInstanceId: granted.id,
+          location: seed.location,
+          ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
+        });
+      }
+
+      seeded = true;
+    }
+  }
+
+  for (const seed of seedConfig.preparedPowerSeeds) {
+    for (const powerId of readSeedStringValues(getPointer(input.character.moduleSheet, seed.path))) {
+      ownedRuntimeCollections.preparePower({
+        owner,
+        powerRef: { kind: seed.kind, id: powerId }
+      });
+      seeded = true;
+    }
+  }
+
+  return seeded;
+}
+
+function mergeCompiledDerivedCache(input: {
+  record: RuntimeCharacterRecord;
+  compiled?: CompiledCharacterDerivedState | null;
+  options: CharacterServiceOptions;
+}) {
+  const summary = summarizeModuleSheet(input.record, input.options.system.character.mappings);
+
+  return mergeCharacterSummaryIntoDerivedCache({
+    derivedCache: input.compiled?.derivedCacheView ?? {},
+    summary
   });
 }
 
@@ -174,7 +298,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
         options
       });
 
-      const record = {
+      let record = {
         id,
         campaignId: input.campaignId,
         systemModuleId: options.system.id,
@@ -196,6 +320,35 @@ export function createCharacterService(options: CharacterServiceOptions) {
             characterId: record.id,
             compiled
           });
+        }
+
+        if (seedOwnedRuntimeCollectionsFromSheet({ character: record, options })) {
+          const seededCompiled = compileDerivedStateIfEnabled({
+            characterId: record.id,
+            sheetVersion: record.sheetVersion,
+            moduleSheet: record.moduleSheet,
+            runtimeCollections: buildRuntimeCollectionsView({
+              characterId: record.id,
+              options
+            }),
+            options
+          });
+
+          if (seededCompiled && options.advancementDerivedStateService) {
+            record = {
+              ...record,
+              derivedCache: mergeCompiledDerivedCache({
+                record,
+                compiled: seededCompiled,
+                options
+              })
+            };
+            options.repo.upsert(record);
+            options.advancementDerivedStateService.upsert({
+              characterId: record.id,
+              compiled: seededCompiled
+            });
+          }
         }
 
         return options.projectionService.reconcileCharacterState({
@@ -229,7 +382,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
         options
       });
 
-      const record = {
+      let record = {
         id,
         campaignId: input.campaignId,
         systemModuleId: options.system.id,
@@ -252,6 +405,35 @@ export function createCharacterService(options: CharacterServiceOptions) {
             characterId: record.id,
             compiled
           });
+        }
+
+        if (seedOwnedRuntimeCollectionsFromSheet({ character: record, options })) {
+          const seededCompiled = compileDerivedStateIfEnabled({
+            characterId: record.id,
+            sheetVersion: record.sheetVersion,
+            moduleSheet: record.moduleSheet,
+            runtimeCollections: buildRuntimeCollectionsView({
+              characterId: record.id,
+              options
+            }),
+            options
+          });
+
+          if (seededCompiled && options.advancementDerivedStateService) {
+            record = {
+              ...record,
+              derivedCache: mergeCompiledDerivedCache({
+                record,
+                compiled: seededCompiled,
+                options
+              })
+            };
+            options.repo.upsert(record);
+            options.advancementDerivedStateService.upsert({
+              characterId: record.id,
+              compiled: seededCompiled
+            });
+          }
         }
 
         return options.projectionService.reconcileCharacterState({
@@ -358,6 +540,61 @@ export function createCharacterService(options: CharacterServiceOptions) {
       });
 
       return reconciliation;
+    },
+    refreshCharacterProjection(input: {
+      campaignId: string;
+      characterId: string;
+      trigger: 'runtime_collection_mutated' | 'startup';
+    }): CharacterStateReconciliation {
+      const character = options.repo.get(input.characterId);
+
+      if (!character || character.campaignId !== input.campaignId) {
+        throw new Error(`Character not found: ${input.characterId}`);
+      }
+
+      const shouldRefreshDerivedCache =
+        input.trigger !== 'runtime_collection_mutated' ||
+        !!options.system.character.runtimeCollections;
+      const compiled = shouldRefreshDerivedCache
+        ? compileDerivedStateIfEnabled({
+            characterId: character.id,
+            sheetVersion: character.sheetVersion,
+            moduleSheet: character.moduleSheet,
+            runtimeCollections: buildRuntimeCollectionsView({
+              characterId: character.id,
+              options
+            }),
+            options
+          })
+        : null;
+      const nextRecord: RuntimeCharacterRecord = compiled
+        ? {
+            ...character,
+            derivedCache: mergeCompiledDerivedCache({
+              record: character,
+              compiled,
+              options
+            })
+          }
+        : character;
+
+      return options.transaction(() => {
+        if (compiled && options.advancementDerivedStateService) {
+          options.repo.upsert(nextRecord);
+          options.advancementDerivedStateService.upsert({
+            characterId: nextRecord.id,
+            compiled
+          });
+        }
+
+        return options.projectionService.reconcileCharacterState({
+          character: {
+            ...nextRecord,
+            derivedCache: nextRecord.derivedCache ?? {}
+          },
+          trigger: input.trigger
+        });
+      });
     },
     listSummaries(campaignId: string) {
       const summaries = new Map(

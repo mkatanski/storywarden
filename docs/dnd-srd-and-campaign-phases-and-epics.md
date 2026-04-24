@@ -27,8 +27,9 @@ Current status:
 - completed on `main`: `Platform capability model`, `Rules and compendium
   foundation`, `Derived values and progression`, `Inventory, powers, and
   creatures runtime support`
-- remaining in Phase 1: `First dnd5e-basic module slice`, `Validation and
-  live-play proof`
+- complete: focused level 1-3 `First dnd5e-basic module slice` with module
+  validation and authoring-only examples
+- remaining in Phase 1: `Validation and live-play proof`
 
 Epics:
 
@@ -43,7 +44,7 @@ Epics:
 - `Inventory, powers, and creatures runtime support` `complete`
   add the generic runtime support needed for item state, spell or power access,
   and creature instantiation
-- `First dnd5e-basic module slice`
+- `First dnd5e-basic module slice` `complete`
   author the first narrow but real playable D&D SRD module
 - `Validation and live-play proof`
   prove the slice works through module validation and actual GM runtime use
@@ -51,16 +52,16 @@ Epics:
 Parallelism:
 
 - the four Phase 1 platform/runtime epics are already complete on `main`
-- `First dnd5e-basic module slice` is now the main build lane
-- `Validation and live-play proof` should run continuously alongside module
-  authoring, and it becomes the final gate for the first supported slice
+- `First dnd5e-basic module slice` now has a concrete authored module:
+  `systems/dnd5e-basic/1.0.0/`
+- `Validation and live-play proof` is the remaining final gate for the first
+  supported slice
 
 Critical path:
 
 - completed critical-path work: `Platform capability model`, `Derived values
   and progression`, `Inventory, powers, and creatures runtime support`
-- remaining critical-path work: `First dnd5e-basic module slice`,
-  `Validation and live-play proof`
+- remaining critical-path work: `Validation and live-play proof`
 
 Recommended order:
 
@@ -68,16 +69,36 @@ Recommended order:
 2. `Rules and compendium foundation` `complete`
 3. `Derived values and progression` `complete`
 4. `Inventory, powers, and creatures runtime support` `complete`
-5. `First dnd5e-basic module slice`
+5. `First dnd5e-basic module slice` `complete`
 6. `Validation and live-play proof`
 
 Ordering note:
 
 - the four Phase 1 platform/runtime epics are already finished on `main`
-- `First dnd5e-basic module slice` and `Validation and live-play proof` are the
-  only remaining Phase 1 epics
-- validation should trail the concrete authored slice closely enough to catch
-  gaps while module contracts are still easy to adjust
+- `First dnd5e-basic module slice` is a focused level 1-3 proof, not a complete
+  D&D game
+- validation should now focus on actual GM runtime use and avoid turning Phase 1
+  into broad SRD expansion
+
+Current `dnd5e-basic@1.0.0` slice:
+
+- supports Fighter and Cleric through level 3
+- supports Champion and Life Domain
+- supports Human, Dwarf, Halfling, and Orc
+- supports Acolyte, Criminal, Sage, and Soldier
+- ships bounded spell, item, creature, resource, effect, resolution, cadence,
+  template, and authoring-example data
+- keeps the named starter proof in `examples/` as authoring/checklist material,
+  not runtime campaign data
+
+Still deferred from Phase 1:
+
+- full SRD class/species/spell/item/monster coverage
+- full automated condition modifier semantics
+- spellbook or known-spell class complexity
+- attunement, charges, containers, and rich loot semantics
+- runtime starter campaign/adventure artifact modeling
+- manual live-play completion if it has not been performed yet
 
 ## Phase 2: Rich AI-Assisted Campaign Building And Play
 
@@ -150,6 +171,74 @@ Ordering note:
 - `Narrative and canon integration` should start early enough to shape the
   boundaries, even if it finishes later in the phase.
 
+## Phase 2.5: D&D Module Expansion
+
+Goal:
+
+- expand `dnd5e-basic` from the first focused playable slice toward much wider
+  D&D compatibility without stalling campaign architecture or import work
+
+Epics:
+
+- `Expanded player-option coverage`
+  add more classes, subclasses, species, backgrounds, feats, and level-range
+  support beyond the first focused slice
+- `Full spellcasting models`
+  support deferred spellcasting semantics such as spellbooks, known-spell
+  classes, ritual handling, and broader granted-versus-prepared flows
+- `Richer item and inventory semantics`
+  add deferred item mechanics such as attunement, charges, containers,
+  item-granted powers, and richer loot state
+- `Broader creature and content coverage`
+  expand monsters, spells, items, features, and GM-ready module content beyond
+  the first proof set
+- `Rules automation depth`
+  deepen deferred D&D-specific automation such as condition semantics and other
+  mechanics that currently still rely on bounded GM rulings
+- `Compatibility validation and live-play hardening`
+  prove broader D&D slices through module validation, examples, and repeated
+  live-play use
+
+Parallelism:
+
+- `Expanded player-option coverage` and `Broader creature and content coverage`
+  can run in parallel once the supporting spellcasting and inventory boundaries
+  are clear enough.
+- `Full spellcasting models` and `Richer item and inventory semantics` are the
+  main mechanics-heavy workstreams and can overlap when they do not redefine
+  the same runtime seams.
+- `Rules automation depth` can advance in parallel with content expansion, but
+  it should follow the concrete needs of supported slices rather than trying to
+  automate the full game spec at once.
+- `Compatibility validation and live-play hardening` should run continuously
+  alongside the rest of the phase and become the gate for stronger D&D
+  compatibility claims.
+
+Critical path:
+
+- `Full spellcasting models`
+- `Expanded player-option coverage`
+- `Richer item and inventory semantics`
+- `Compatibility validation and live-play hardening`
+
+Recommended order:
+
+1. `Full spellcasting models`
+2. `Expanded player-option coverage`
+3. `Richer item and inventory semantics`
+4. `Broader creature and content coverage`
+5. `Rules automation depth`
+6. `Compatibility validation and live-play hardening`
+
+Ordering note:
+
+- this phase should begin only after the core Phase 2 architecture work for
+  `Setting/world layer` and `Campaign artifact model` is stable enough
+- this phase is intentionally placed before import so richer D&D content can
+  converge on the authored setting-and-campaign model before Phase 3 starts
+- this phase should expand the D&D module, not redesign the completed Phase 1
+  capability seams unless real usage proves a seam is insufficient
+
 ## Phase 3: Text-First Campaign Import
 
 Goal:
@@ -221,7 +310,9 @@ The phases should be treated as sequential milestones:
 
 1. `Phase 1` proves the platform can run a real SRD-based game.
 2. `Phase 2` turns campaign creation and play into a richer authored product.
-3. `Phase 3` adds import by normalizing outside material into the same authored
+3. `Phase 2.5` expands D&D module depth after the campaign/world model is
+   stable enough to guide richer support.
+4. `Phase 3` adds import by normalizing outside material into the same authored
    setting and campaign model.
 
 Within a phase, multiple epics can run in parallel.
@@ -231,6 +322,8 @@ Across phases, the safest rule is:
 - later phases may start design work early
 - delivery claims should still be treated as sequential milestones
 - Phase 2 should not force a redesign of Phase 1 capability seams
+- Phase 2.5 should consume the Phase 2 setting-and-campaign model rather than
+  inventing a separate D&D-only prep model
 - Phase 3 should converge on the Phase 2 setting and campaign model rather than
   inventing a separate import-only shape
 

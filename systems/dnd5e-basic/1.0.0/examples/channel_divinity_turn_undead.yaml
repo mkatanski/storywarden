@@ -1,0 +1,122 @@
+id: channel_divinity_turn_undead
+kind: effect
+ruleIds:
+  - conditions
+characters:
+  - id: elian_voss
+    role: actor
+    moduleSheet:
+      identity:
+        name: Elian Voss
+        className: Cleric
+        subclassName: Life Domain
+        species: Dwarf
+        background: Acolyte
+      mechanics:
+        level: 3
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 3
+              selections:
+                - kind: subclass
+                  id: life_domain
+              breakpointIds: []
+        abilities:
+          strength: 14
+          dexterity: 8
+          constitution: 14
+          intelligence: 10
+          wisdom: 17
+          charisma: 12
+        equipped:
+          armor: chain_shirt
+          shield: shield
+          weapons:
+            - mace
+        preparedSpells:
+          - bless
+          - cure_wounds
+          - guiding_bolt
+          - shield_of_faith
+          - aid
+          - lesser_restoration
+      narrative:
+        origin: Shrine keeper investigating the disturbance below Briarbridge.
+    derivedCache:
+      progression: { totalLevel: 3, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 24, armorClass: 14 }
+      resources:
+        hitDiceMax: 3
+        secondWindMax: 0
+        actionSurgeMax: 0
+        channelDivinityMax: 2
+        spellSlots: { 1: 4, 2: 2 }
+      checks: { default: { total: 0 } }
+      saves: { default: { total: 0 } }
+      attacks: { default: { hitBonus: 4 } }
+      spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
+      access: { grantedFeatures: [] }
+  - id: skeleton
+    role: opponent
+    moduleSheet:
+      identity:
+        name: Skeleton
+        className: Fighter
+        species: Human
+        background: Soldier
+      mechanics:
+        level: 1
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 1
+              selections: []
+              breakpointIds: []
+        abilities:
+          strength: 10
+          dexterity: 16
+          constitution: 15
+          intelligence: 6
+          wisdom: 8
+          charisma: 5
+        equipped:
+          armor: null
+          shield: null
+          weapons:
+            - shortsword
+        preparedSpells: []
+      narrative:
+        origin: Skeleton stat block proxy. Conditions are tracking-only in this slice.
+    derivedCache:
+      progression: { totalLevel: 1, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 13, armorClass: 13 }
+      resources:
+        hitDiceMax: 1
+        secondWindMax: 0
+        actionSurgeMax: 0
+        channelDivinityMax: 0
+        spellSlots: { 1: 0, 2: 0 }
+      checks: { default: { total: 0 } }
+      saves: { default: { total: -3 } }
+      attacks: { default: { hitBonus: 5 } }
+      spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
+      access: { grantedFeatures: [] }
+request:
+  method: apply
+  payload:
+    characterId: skeleton
+    effectId: frightened
+    reasonCode: turn_undead_tracking_only
+    state:
+      source: channel_divinity_turn_undead
+      trackingOnly: true
+expect:
+  characterId: skeleton
+  effectId: frightened
+  changeKind: applied
+  status: active
+  reasonCode: turn_undead_tracking_only
+  visibility: public

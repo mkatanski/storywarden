@@ -1,0 +1,32 @@
+identity:
+  name: Rowan Ironvale
+  className: Fighter
+  subclassName: Champion
+  species: Human
+  background: Soldier
+mechanics:
+  level: 3
+  proficiencyBonus: 2
+  advancement:
+    tracks:
+      - trackId: class_progression
+        rank: 3
+        selections:
+          - kind: subclass
+            id: champion
+        breakpointIds: []
+  abilities:
+    strength: 17
+    dexterity: 13
+    constitution: 15
+    intelligence: 8
+    wisdom: 12
+    charisma: 10
+  equipped:
+    armor: chain_mail
+    shield: null
+    weapons:
+      - greatsword
+  preparedSpells: []
+narrative:
+  origin: Veteran guard from the Briarbridge road patrol.

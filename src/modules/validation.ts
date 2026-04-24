@@ -197,6 +197,12 @@ function parseYamlDocument(pathname: string) {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 
+function parseYamlDocuments(pathname: string) {
+  return YAML.parseAllDocuments(fs.readFileSync(pathname, 'utf8')).map((document) =>
+    document.toJS()
+  );
+}
+
 function validateCharacterSchemaDocument(
   identity: ModuleIdentity,
   characterSchemaPath: string,
@@ -328,10 +334,12 @@ function loadRuleDocuments(
     }
 
     try {
-      loadedRules.push({
-        rule: moduleRuleSchema.parse(parseYamlDocument(resolvedPath)),
-        relativePath
-      });
+      for (const ruleDocument of parseYamlDocuments(resolvedPath)) {
+        loadedRules.push({
+          rule: moduleRuleSchema.parse(ruleDocument),
+          relativePath
+        });
+      }
     } catch (error) {
       addPathDiagnostic(
         diagnostics,
@@ -915,6 +923,284 @@ function validateLoadedCompendiumIntegrity(input: {
   });
 }
 
+function validateLoadedRuleIntegrity(input: {
+  identity: ModuleIdentity;
+  rules: LoadedRuleDocument[];
+  compendium?: {
+    bundle: LoadedCompendiumValidationBundle;
+    definitionsFile: string;
+    sourcesFile: string;
+    recipeFile: string;
+  } | null;
+  diagnostics: ModuleDiagnostic[];
+}) {
+  const { identity, rules, compendium, diagnostics } = input;
+  const ruleIds = new Set(rules.map((ruleDocument) => ruleDocument.rule.id));
+  const knownSourceIds = new Set(
+    compendium?.bundle.sources.sources.map((sourceDefinition) => sourceDefinition.id) ?? []
+  );
+  const kindDefinitions = new Map(
+    compendium?.bundle.definitions.kinds.map((kindDefinition) => [
+      kindDefinition.id,
+      kindDefinition
+    ]) ?? []
+  );
+  const relationshipDefinitions = new Map(
+    compendium?.bundle.definitions.relationshipKinds.map((relationshipKind) => [
+      relationshipKind.id,
+      relationshipKind
+    ]) ?? []
+  );
+  const declaredKinds = new Set(kindDefinitions.keys());
+  const declaredRelationshipKinds = new Set(relationshipDefinitions.keys());
+  const knownRefs = new Set(
+    compendium?.bundle.records.map((record) => `${record.kind}:${record.id}`) ?? []
+  );
+
+  rules.forEach((ruleDocument) => {
+    const rule = ruleDocument.rule;
+
+    if (compendium) {
+      rule.source.forEach((sourceAttribution, sourceIndex) => {
+        if (knownSourceIds.has(sourceAttribution.sourceId)) {
+          return;
+        }
+
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Rule "${rule.id}" references unknown source id "${sourceAttribution.sourceId}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `source[${sourceIndex}].sourceId`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.sourcesFile,
+              message: 'Compendium sources are declared here'
+            }
+          ]
+        });
+      });
+    }
+
+    rule.linkedRules.forEach((linkedRule, linkedRuleIndex) => {
+      if (linkedRule.kind !== 'rules_section' || ruleIds.has(linkedRule.id)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_rule_invalid',
+        message: `Rule "${rule.id}" references unknown linked rule "${linkedRule.id}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: ruleDocument.relativePath,
+        path: `linkedRules[${linkedRuleIndex}]`
+      });
+    });
+
+    if (!compendium) {
+      return;
+    }
+
+    rule.relationships.forEach((relationship, relationshipIndex) => {
+      const relationshipDefinition = relationshipDefinitions.get(relationship.kind);
+
+      if (!declaredRelationshipKinds.has(relationship.kind)) {
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Rule "${rule.id}" uses undeclared relationship kind "${relationship.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `relationships[${relationshipIndex}].kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.definitionsFile,
+              message: 'Relationship kinds are declared here'
+            }
+          ]
+        });
+      }
+
+      if (
+        relationshipDefinition &&
+        !relationshipDefinition.sourceKinds.includes('rules_section')
+      ) {
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Relationship kind "${relationship.kind}" does not allow source kind "rules_section"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `relationships[${relationshipIndex}].kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.definitionsFile,
+              message: 'Relationship kind sourceKinds are declared here'
+            }
+          ]
+        });
+      }
+
+      if (
+        relationshipDefinition &&
+        !relationshipDefinition.targetKinds.includes(relationship.target.kind)
+      ) {
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Relationship kind "${relationship.kind}" does not allow target kind "${relationship.target.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `relationships[${relationshipIndex}].target.kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.definitionsFile,
+              message: 'Relationship kind targetKinds are declared here'
+            }
+          ]
+        });
+      }
+
+      const qualifierDefinitions = new Map(
+        relationshipDefinition?.qualifierKeys.map((qualifier) => [
+          qualifier.key,
+          qualifier
+        ]) ?? []
+      );
+
+      relationship.qualifiers.forEach((qualifier, qualifierIndex) => {
+        const qualifierDefinition = qualifierDefinitions.get(qualifier.key);
+
+        if (!qualifierDefinition) {
+          addDiagnostic(diagnostics, {
+            code: 'module_rule_invalid',
+            message: `Relationship kind "${relationship.kind}" uses undeclared qualifier key "${qualifier.key}"`,
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: ruleDocument.relativePath,
+            path: `relationships[${relationshipIndex}].qualifiers[${qualifierIndex}].key`,
+            related: [
+              {
+                rootDir: identity.rootDir,
+                moduleId: identity.moduleId,
+                moduleVersion: identity.moduleVersion,
+                file: compendium.definitionsFile,
+                message: 'Declared qualifier keys are defined on relationship kinds here'
+              }
+            ]
+          });
+          return;
+        }
+
+        if (qualifierDefinition.type === qualifier.type) {
+          return;
+        }
+
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Relationship qualifier "${qualifier.key}" expected type "${qualifierDefinition.type}" but received "${qualifier.type}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `relationships[${relationshipIndex}].qualifiers[${qualifierIndex}].type`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.definitionsFile,
+              message: 'Qualifier key types are declared here'
+            }
+          ]
+        });
+      });
+
+      if (relationship.target.kind === 'rules_section') {
+        if (!ruleIds.has(relationship.target.id)) {
+          addDiagnostic(diagnostics, {
+            code: 'module_rule_invalid',
+            message: `Rule "${rule.id}" references unknown rules section target "${relationship.target.id}"`,
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: ruleDocument.relativePath,
+            path: `relationships[${relationshipIndex}].target`
+          });
+        }
+
+        return;
+      }
+
+      if (!declaredKinds.has(relationship.target.kind)) {
+        addDiagnostic(diagnostics, {
+          code: 'module_rule_invalid',
+          message: `Rule "${rule.id}" references undeclared target kind "${relationship.target.kind}"`,
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: ruleDocument.relativePath,
+          path: `relationships[${relationshipIndex}].target.kind`,
+          related: [
+            {
+              rootDir: identity.rootDir,
+              moduleId: identity.moduleId,
+              moduleVersion: identity.moduleVersion,
+              file: compendium.definitionsFile,
+              message: 'Declared compendium kinds are defined here'
+            }
+          ]
+        });
+        return;
+      }
+
+      const targetRef = `${relationship.target.kind}:${relationship.target.id}`;
+
+      if (knownRefs.has(targetRef)) {
+        return;
+      }
+
+      addDiagnostic(diagnostics, {
+        code: 'module_rule_invalid',
+        message: `Rule "${rule.id}" references unknown compendium target "${targetRef}"`,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: ruleDocument.relativePath,
+        path: `relationships[${relationshipIndex}].target`,
+        related: [
+          {
+            rootDir: identity.rootDir,
+            moduleId: identity.moduleId,
+            moduleVersion: identity.moduleVersion,
+            file: compendium.recipeFile,
+            message: 'Rules relationships must resolve inside this module pack'
+          }
+        ]
+      });
+    });
+  });
+}
+
 function validateLoadedModuleIntegrity(input: {
   identity: ModuleIdentity;
   resourcesFile: string;
@@ -1053,6 +1339,13 @@ function validateLoadedModuleIntegrity(input: {
     }
 
     seenRuleIds.set(ruleDocument.rule.id, ruleDocument);
+  });
+
+  validateLoadedRuleIntegrity({
+    identity,
+    rules,
+    compendium,
+    diagnostics
   });
 
   if (compendium) {
@@ -1610,7 +1903,8 @@ export function inspectSystemModule(
       character: {
         schemaPath: characterSchemaPath as string,
         creationPath: characterCreationPath as string,
-        mappings: manifest.character.mappings
+        mappings: manifest.character.mappings,
+        runtimeCollections: manifest.character.runtimeCollections
       },
       templates,
       advancementDerivedActorState: advancementDerivedActorState ?? undefined,

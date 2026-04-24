@@ -1,0 +1,29 @@
+initiative:
+  mode: manual
+  ties: stable
+counters:
+  - id: round
+actionSlots:
+  - id: action
+    refreshOn:
+      - turn_started
+  - id: bonus_action
+    refreshOn:
+      - turn_started
+  - id: reaction
+    refreshOn:
+      - turn_started
+  - id: movement
+    refreshOn:
+      - turn_started
+travelPaces:
+  - id: normal
+  - id: fast
+  - id: slow
+restKinds:
+  - id: short_rest
+    completionRecoveries:
+      - short_rest
+  - id: long_rest
+    completionRecoveries:
+      - long_rest

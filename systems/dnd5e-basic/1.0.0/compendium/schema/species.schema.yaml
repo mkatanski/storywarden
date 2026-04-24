@@ -1,0 +1,23 @@
+type: object
+required:
+  - size
+  - speed
+properties:
+  creatureType:
+    type: string
+    minLength: 1
+  size:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    minItems: 1
+  speed:
+    type: integer
+    minimum: 1
+  featureIds:
+    type: array
+    items:
+      type: string
+      minLength: 1
+additionalProperties: true

@@ -1,0 +1,702 @@
+records:
+  - kind: item
+    id: arrows
+    name: Arrows
+    aliases: []
+    summary: Ammunition for bows, bought in bundles of twenty and stored in a quiver.
+    tags: [ammunition]
+    facets:
+      - key: itemType
+        type: string
+        value: ammunition
+      - key: category
+        type: string
+        value: Ammunition
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#ammunition }]
+    data: { itemType: ammunition, category: Ammunition, quantityUnit: arrow, cost: 1 GP, weight: 1 lb., notes: Bundle of 20. }
+  - kind: item
+    id: backpack
+    name: Backpack
+    aliases: []
+    summary: Container that carries adventuring gear.
+    tags: [container]
+    facets:
+      - key: itemType
+        type: string
+        value: container
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#backpack }]
+    data: { itemType: container, category: Adventuring Gear, equipSlot: carried, cost: 2 GP, weight: 5 lb., notes: Holds up to 30 pounds within 1 cubic foot. }
+  - kind: item
+    id: book_history
+    name: History Book
+    aliases: [Book]
+    summary: Nonfiction book useful for historical study.
+    tags: [book, sage]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#book }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, cost: 25 GP, weight: 5 lb., notes: Accurate nonfiction reference for History checks. }
+  - kind: item
+    id: book_prayer
+    name: Prayer Book
+    aliases: [Book]
+    summary: Religious book carried by an acolyte.
+    tags: [book, acolyte]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#book }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, cost: 25 GP, weight: 5 lb., notes: Accurate nonfiction reference for Religion checks. }
+  - kind: item
+    id: calligraphers_supplies
+    name: Calligrapher's Supplies
+    aliases: []
+    summary: Artisan's tools for decorative writing and scroll work.
+    tags: [tool, artisan]
+    facets:
+      - key: itemType
+        type: string
+        value: tool
+      - key: category
+        type: string
+        value: Artisan's Tools
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#artisans-tools }]
+    data: { itemType: tool, category: Artisan's Tools, cost: 10 GP, weight: 5 lb., notes: Dexterity tool; can create impressive writing and craft ink or spell scrolls. }
+  - kind: item
+    id: chain_mail
+    name: Chain Mail
+    aliases: []
+    summary: Heavy armor providing fixed AC 16.
+    tags: [armor, heavy]
+    facets:
+      - key: itemType
+        type: string
+        value: armor
+      - key: category
+        type: string
+        value: Heavy Armor
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#heavy-armor }]
+    data: { itemType: armor, category: Heavy Armor, armorClass: { formula: "16", strengthRequired: 13, stealthDisadvantage: true }, equipSlot: body, cost: 75 GP, weight: 55 lb. }
+  - kind: item
+    id: chain_shirt
+    name: Chain Shirt
+    aliases: []
+    summary: Medium armor providing AC 13 plus Dexterity modifier up to 2.
+    tags: [armor, medium]
+    facets:
+      - key: itemType
+        type: string
+        value: armor
+      - key: category
+        type: string
+        value: Medium Armor
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#medium-armor }]
+    data: { itemType: armor, category: Medium Armor, armorClass: { formula: "13 + Dex modifier (max 2)" }, equipSlot: body, cost: 50 GP, weight: 20 lb. }
+  - kind: item
+    id: crowbar
+    name: Crowbar
+    aliases: []
+    summary: Levering tool useful for Strength checks where leverage applies.
+    tags: [gear]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#crowbar }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, cost: 2 GP, weight: 5 lb., notes: Grants advantage on applicable Strength checks. }
+  - kind: item
+    id: dagger
+    name: Dagger
+    aliases: []
+    summary: Simple light finesse weapon that can be thrown.
+    tags: [weapon, simple, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d4, type: Piercing }, properties: [Finesse, Light, Thrown], mastery: Nick, range: 20/60 ft., equipSlot: hand, cost: 2 GP, weight: 1 lb. }
+  - kind: item
+    id: dungeoneers_pack
+    name: Dungeoneer's Pack
+    aliases: []
+    summary: Starter pack of dungeon-delving supplies.
+    tags: [pack]
+    facets:
+      - key: itemType
+        type: string
+        value: pack
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#dungeoneers-pack }]
+    data:
+      itemType: pack
+      category: Adventuring Gear
+      cost: 12 GP
+      weight: 55 lb.
+      contents:
+        - { itemId: backpack, quantity: 1 }
+        - { itemId: crowbar, quantity: 1 }
+        - { itemId: rations, quantity: 10 }
+        - { itemId: rope, quantity: 1 }
+        - { itemId: torch, quantity: 10 }
+        - { itemId: waterskin, quantity: 1 }
+      notes: Also includes caltrops, oil, and tinderbox in the SRD pack.
+  - kind: item
+    id: flail
+    name: Flail
+    aliases: []
+    summary: Martial melee weapon dealing bludgeoning damage.
+    tags: [weapon, martial, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Martial Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d8, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
+  - kind: item
+    id: gaming_set
+    name: Gaming Set
+    aliases: []
+    summary: Game tools such as dice, cards, or board games.
+    tags: [tool, gaming]
+    facets:
+      - key: itemType
+        type: string
+        value: tool
+      - key: category
+        type: string
+        value: Gaming Set
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#gaming-set }]
+    data: { itemType: tool, category: Gaming Set, cost: Varies, weight: "-", notes: "Wisdom tool; variants include dice, cards, dragonchess, and Three-Dragon Ante." }
+  - kind: item
+    id: greatsword
+    name: Greatsword
+    aliases: []
+    summary: Heavy two-handed martial melee weapon.
+    tags: [weapon, martial, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Martial Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 2d6, type: Slashing }, properties: [Heavy, Two-Handed], mastery: Graze, equipSlot: two_hands, cost: 50 GP, weight: 6 lb. }
+  - kind: item
+    id: healers_kit
+    name: Healer's Kit
+    aliases: []
+    summary: Ten-use kit for stabilizing an unconscious creature at 0 Hit Points.
+    tags: [gear, healing]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#healers-kit }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, consumable: true, uses: 10, cost: 5 GP, weight: 3 lb. }
+  - kind: item
+    id: holy_symbol
+    name: Holy Symbol
+    aliases: []
+    summary: Divine spellcasting focus for clerics and paladins.
+    tags: [focus, divine]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Spellcasting Focus
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#holy-symbols }]
+    data: { itemType: adventuring_gear, category: Spellcasting Focus, equipSlot: worn, cost: 5 GP, weight: Varies, notes: "Amulet, emblem, or reliquary." }
+  - kind: item
+    id: hunters_kit
+    name: Hunter's Kit
+    aliases: []
+    summary: Background kit used by the Soldier equipment package in this Phase 1 slice.
+    tags: [pack, soldier]
+    facets:
+      - key: itemType
+        type: string
+        value: pack
+      - key: category
+        type: string
+        value: Background Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 04-character-origins.md#soldier }]
+    data: { itemType: pack, category: Background Gear, notes: SRD Soldier background equipment kit; contents intentionally kept abstract for Phase 1. }
+  - kind: item
+    id: javelin
+    name: Javelin
+    aliases: []
+    summary: Simple melee weapon with a thrown range.
+    tags: [weapon, simple, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Thrown], mastery: Slow, range: 30/120 ft., equipSlot: hand, cost: 5 SP, weight: 2 lb. }
+  - kind: item
+    id: leather_armor
+    name: Leather Armor
+    aliases: []
+    summary: Light armor providing AC 11 plus Dexterity modifier.
+    tags: [armor, light]
+    facets:
+      - key: itemType
+        type: string
+        value: armor
+      - key: category
+        type: string
+        value: Light Armor
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#light-armor }]
+    data: { itemType: armor, category: Light Armor, armorClass: { formula: "11 + Dex modifier" }, equipSlot: body, cost: 10 GP, weight: 10 lb. }
+  - kind: item
+    id: light_crossbow
+    name: Light Crossbow
+    aliases: []
+    summary: Simple ranged weapon using bolts.
+    tags: [weapon, simple, ranged]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Ranged Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Ranged Weapon, damage: { dice: 1d8, type: Piercing }, properties: [Ammunition, Loading, Two-Handed], mastery: Slow, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 5 lb. }
+  - kind: item
+    id: longbow
+    name: Longbow
+    aliases: []
+    summary: Martial ranged weapon using arrows.
+    tags: [weapon, martial, ranged]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Martial Ranged Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Martial Ranged Weapon, damage: { dice: 1d8, type: Piercing }, properties: [Ammunition, Heavy, Two-Handed], mastery: Slow, range: 150/600 ft., equipSlot: two_hands, cost: 50 GP, weight: 2 lb. }
+  - kind: item
+    id: mace
+    name: Mace
+    aliases: []
+    summary: Simple melee weapon dealing bludgeoning damage.
+    tags: [weapon, simple, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 5 GP, weight: 4 lb. }
+  - kind: item
+    id: parchment
+    name: Parchment
+    aliases: []
+    summary: Writing surface for notes and records.
+    tags: [gear]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#parchment }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, quantityUnit: sheet, cost: 1 SP, weight: "-", notes: One sheet holds about 250 handwritten words. }
+  - kind: item
+    id: potion_of_healing
+    name: Potion of Healing
+    aliases: []
+    summary: Consumable magic potion that restores Hit Points.
+    tags: [magic, consumable, healing]
+    facets:
+      - key: itemType
+        type: string
+        value: magic_consumable
+      - key: category
+        type: string
+        value: Potion
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#potion-of-healing }]
+    data: { itemType: magic_consumable, category: Potion, consumable: true, cost: 50 GP, weight: 1/2 lb., notes: Bonus Action to drink or administer; restores 2d4 + 2 Hit Points. }
+  - kind: item
+    id: pouch
+    name: Pouch
+    aliases: []
+    summary: Small container for coins and gear.
+    tags: [container]
+    facets:
+      - key: itemType
+        type: string
+        value: container
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#pouch }]
+    data: { itemType: container, category: Adventuring Gear, equipSlot: carried, cost: 5 SP, weight: 1 lb., notes: Holds up to 6 pounds. }
+  - kind: item
+    id: priests_pack
+    name: Priest's Pack
+    aliases: []
+    summary: Starter pack of clerical travel and ritual supplies.
+    tags: [pack, cleric]
+    facets:
+      - key: itemType
+        type: string
+        value: pack
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#priests-pack }]
+    data:
+      itemType: pack
+      category: Adventuring Gear
+      cost: 33 GP
+      weight: 29 lb.
+      contents:
+        - { itemId: backpack, quantity: 1 }
+        - { itemId: rations, quantity: 7 }
+        - { itemId: robe, quantity: 1 }
+      notes: Also includes blanket, holy water, lamp, and tinderbox in the SRD pack.
+  - kind: item
+    id: quarterstaff
+    name: Quarterstaff
+    aliases: []
+    summary: Simple versatile melee weapon.
+    tags: [weapon, simple, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Bludgeoning }, properties: [Versatile], mastery: Topple, equipSlot: hand, cost: 2 SP, weight: 4 lb. }
+  - kind: item
+    id: quiver
+    name: Quiver
+    aliases: []
+    summary: Container for arrows.
+    tags: [container, ammunition]
+    facets:
+      - key: itemType
+        type: string
+        value: container
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#quiver }]
+    data: { itemType: container, category: Adventuring Gear, equipSlot: carried, cost: 1 GP, weight: 1 lb., notes: Holds up to 20 arrows. }
+  - kind: item
+    id: rations
+    name: Rations
+    aliases: []
+    summary: Travel-ready food.
+    tags: [gear, food]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#rations }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, consumable: true, quantityUnit: day, cost: 5 SP, weight: 2 lb. }
+  - kind: item
+    id: robe
+    name: Robe
+    aliases: []
+    summary: Ceremonial or vocational clothing.
+    tags: [clothing]
+    facets:
+      - key: itemType
+        type: string
+        value: clothing
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#robe }]
+    data: { itemType: clothing, category: Adventuring Gear, equipSlot: worn, cost: 1 GP, weight: 4 lb. }
+  - kind: item
+    id: rope
+    name: Rope
+    aliases: []
+    summary: General-purpose rope for climbing, knots, and bindings.
+    tags: [gear]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#rope }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, cost: 1 GP, weight: 5 lb., notes: "Can be tied, burst, or used to bind a restrained target." }
+  - kind: item
+    id: scimitar
+    name: Scimitar
+    aliases: []
+    summary: Martial light finesse melee weapon.
+    tags: [weapon, martial, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Martial Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d6, type: Slashing }, properties: [Finesse, Light], mastery: Nick, equipSlot: hand, cost: 25 GP, weight: 3 lb. }
+  - kind: item
+    id: shield
+    name: Shield
+    aliases: []
+    summary: Defensive shield granting +2 AC when wielded with training.
+    tags: [shield, armor]
+    facets:
+      - key: itemType
+        type: string
+        value: shield
+      - key: category
+        type: string
+        value: Shield
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#shield }]
+    data: { itemType: shield, category: Shield, armorClass: { formula: "+2" }, equipSlot: off_hand, cost: 10 GP, weight: 6 lb. }
+  - kind: item
+    id: shortbow
+    name: Shortbow
+    aliases: []
+    summary: Simple ranged weapon using arrows.
+    tags: [weapon, simple, ranged]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Ranged Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Ranged Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Ammunition, Two-Handed], mastery: Vex, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 2 lb. }
+  - kind: item
+    id: shortsword
+    name: Shortsword
+    aliases: []
+    summary: Martial light finesse melee weapon.
+    tags: [weapon, martial, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Martial Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Finesse, Light], mastery: Vex, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
+  - kind: item
+    id: spear
+    name: Spear
+    aliases: []
+    summary: Simple versatile melee weapon that can be thrown.
+    tags: [weapon, simple, melee]
+    facets:
+      - key: itemType
+        type: string
+        value: weapon
+      - key: category
+        type: string
+        value: Simple Melee Weapon
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
+    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Thrown, Versatile], mastery: Sap, range: 20/60 ft., equipSlot: hand, cost: 1 GP, weight: 3 lb. }
+  - kind: item
+    id: studded_leather_armor
+    name: Studded Leather Armor
+    aliases: []
+    summary: Light armor providing AC 12 plus Dexterity modifier.
+    tags: [armor, light]
+    facets:
+      - key: itemType
+        type: string
+        value: armor
+      - key: category
+        type: string
+        value: Light Armor
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#light-armor }]
+    data: { itemType: armor, category: Light Armor, armorClass: { formula: "12 + Dex modifier" }, equipSlot: body, cost: 45 GP, weight: 13 lb. }
+  - kind: item
+    id: thieves_tools
+    name: Thieves' Tools
+    aliases: []
+    summary: Tools for picking locks and disarming traps.
+    tags: [tool]
+    facets:
+      - key: itemType
+        type: string
+        value: tool
+      - key: category
+        type: string
+        value: Tool
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#tools }]
+    data: { itemType: tool, category: Tool, cost: 25 GP, weight: 1 lb., notes: Dexterity tool for picking locks or disarming traps. }
+  - kind: item
+    id: torch
+    name: Torch
+    aliases: []
+    summary: Consumable light source that can be used as an improvised simple weapon.
+    tags: [gear, light]
+    facets:
+      - key: itemType
+        type: string
+        value: adventuring_gear
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#torch }]
+    data: { itemType: adventuring_gear, category: Adventuring Gear, damage: { dice: "1", type: Fire }, consumable: true, cost: 1 CP, weight: 1 lb., notes: Burns for 1 hour. }
+  - kind: item
+    id: travelers_clothes
+    name: Traveler's Clothes
+    aliases: [Clothes, Traveler's]
+    summary: Durable clothing for travel.
+    tags: [clothing]
+    facets:
+      - key: itemType
+        type: string
+        value: clothing
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#clothes-travelers }]
+    data: { itemType: clothing, category: Adventuring Gear, equipSlot: worn, cost: 2 GP, weight: 4 lb. }
+  - kind: item
+    id: waterskin
+    name: Waterskin
+    aliases: []
+    summary: Container for drinking water.
+    tags: [container]
+    facets:
+      - key: itemType
+        type: string
+        value: container
+      - key: category
+        type: string
+        value: Adventuring Gear
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#waterskin }]
+    data: { itemType: container, category: Adventuring Gear, equipSlot: carried, cost: 2 SP, weight: 5 lb. (full), notes: Holds up to 4 pints. }

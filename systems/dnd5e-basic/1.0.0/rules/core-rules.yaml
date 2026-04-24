@@ -1,0 +1,114 @@
+id: checks_and_saves
+title: Checks And Saves
+summary: Use D20 Tests for uncertain ability checks, attack rolls, and saving throws, adding the relevant ability modifier and proficiency only when a rule or training applies.
+text: The GM calls for an ability check when an uncertain task depends on an ability or skill. Saving throws happen when a rule asks a creature to avoid or resist danger; a creature can choose to fail unless a rule says otherwise. Advantage rolls two d20s and keeps the higher result, Disadvantage keeps the lower, and one source of each cancels out. A Difficulty Class is the target for checks and saves, while attack rolls compare against Armor Class.
+sectionType: resolution
+tags:
+  - core
+  - d20_test
+  - check
+  - save
+linkedRules: []
+relationships: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 02-character-creation.md
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#d20-test
+---
+id: encounter_flow
+title: Encounter Flow
+summary: Encounters use Initiative to order turns, with each creature normally taking one action on its turn and any available Bonus Action or Reaction when a rule permits it.
+text: At combat start, roll Initiative or use Initiative scores if the GM chooses. Turns proceed in Initiative order. A creature chooses one action on its turn, such as Attack, Dash, Disengage, Dodge, Help, Hide, Influence, Magic, Ready, Search, Study, or Utilize, and may take a Bonus Action only when a rule grants one. Reactions respond to stated triggers and refresh at the start of the creature's next turn.
+sectionType: procedure
+tags:
+  - encounter
+  - initiative
+  - action
+  - combat
+linkedRules: []
+relationships: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#initiative
+---
+id: attack_and_damage
+title: Attack And Damage
+summary: Attacks use attack rolls against AC unless a feature says otherwise, and successful attacks or effects apply their listed damage, damage type, and modifiers.
+text: An attack roll is a D20 Test for a weapon attack, Unarmed Strike, or spell attack. If the attack roll meets or exceeds the target's Armor Class, the attack hits and applies its damage or other effect. Damage rolls use the dice and modifiers stated by the weapon, spell, or feature, and damage types matter for resistances, vulnerabilities, immunities, and descriptive rulings.
+sectionType: resolution
+tags:
+  - attack
+  - damage
+  - armor_class
+  - combat
+linkedRules: []
+relationships: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#attack-roll
+---
+id: spellcasting_and_concentration
+title: Spellcasting And Concentration
+summary: Spell use follows each spell's casting time, range, components, duration, attack or save entry, and slot cost, with Concentration ending when another Concentration effect starts, damage breaks it, or the caster is Incapacitated or dead.
+text: Cantrips do not use spell slots, while level 1 and higher spells usually expend a spell slot of the spell's level or higher. A spell may call for a spell attack roll or a saving throw against the caster's spell save DC. If a spell or effect requires Concentration, the caster can maintain only one such effect at a time; taking damage requires a Constitution save with DC 10 or half the damage taken, whichever is higher, up to DC 30. Concentration also ends if the caster becomes Incapacitated, dies, or chooses to end it.
+sectionType: procedure
+tags:
+  - spellcasting
+  - concentration
+  - magic
+  - resource
+linkedRules: []
+relationships: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 07-spells/00-overview.md
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#concentration
+---
+id: rest_and_recovery
+title: Rest And Recovery
+summary: Short Rests and Long Rests are downtime procedures that restore specific resources only if their time and interruption requirements are met.
+text: A Short Rest is 1 hour of light activity and requires at least 1 Hit Point to start; when completed, a creature can spend Hit Dice and regain features that recharge on a Short Rest. A Long Rest is at least 8 hours with enough sleep and limited light activity, also requiring at least 1 Hit Point to start; completion restores Hit Points, expended Hit Dice up to the SRD limit, and features that recharge on a Long Rest. Rolling Initiative, casting a non-cantrip spell, taking damage, or 1 hour of strenuous activity interrupts a rest as specified by the rest type.
+sectionType: procedure
+tags:
+  - rest
+  - recovery
+  - hit_dice
+  - resource
+linkedRules: []
+relationships: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#short-rest
+---
+id: death_saves
+title: Death Saves
+summary: A player character at 0 Hit Points makes Death Saving Throws at the start of their turns unless they are stable or otherwise removed from that danger.
+text: Death Saving Throws track successes and failures while a player character is at 0 Hit Points. The roll is a special save with no ability modifier. Three successes stabilize the character, while three failures mean death; a natural 1 counts as two failures, and a natural 20 restores the character to 1 Hit Point. The Unconscious condition usually applies while a creature is at 0 Hit Points and unable to act.
+sectionType: procedure
+tags:
+  - death_save
+  - dying
+  - unconscious
+  - recovery
+linkedRules:
+  - kind: rules_section
+    id: conditions
+relationships:
+  - kind: references_condition
+    target:
+      kind: condition
+      id: unconscious
+    qualifiers: []
+source:
+  - sourceId: srd_5_2_1
+    citation: SRD 5.2.1
+    locator: 08-rules-glossary.md#death-saving-throw

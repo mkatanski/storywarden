@@ -1,0 +1,1104 @@
+records:
+  - kind: spell
+    id: aid
+    name: Aid
+    aliases: []
+    summary: Level 2 Abjuration spell that temporarily increases Hit Points for up to three creatures.
+    text: Up to three creatures in range gain increased current and maximum Hit Points for 8 hours.
+    tags:
+      - cleric
+      - healing
+      - support
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-a-c.md#aid
+    data:
+      level: 2
+      school: Abjuration
+      castingTime: Action
+      range: 30 feet
+      components:
+        - V
+        - S
+        - M
+      duration: 8 hours
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: bane
+    name: Bane
+    aliases: []
+    summary: Level 1 Enchantment spell that penalizes selected enemies' attacks and saves.
+    text: Up to three visible creatures make a Charisma save; failed targets subtract 1d4 from attack rolls and saves while the spell lasts.
+    tags:
+      - cleric
+      - debuff
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Enchantment
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-a-c.md#bane
+    data:
+      level: 1
+      school: Enchantment
+      castingTime: Action
+      range: 30 feet
+      components:
+        - V
+        - S
+        - M
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+      saveAbility: Charisma
+  - kind: spell
+    id: bless
+    name: Bless
+    aliases: []
+    summary: Level 1 Enchantment spell that improves allies' attacks and saves.
+    text: Up to three creatures add 1d4 to attack rolls and saving throws while the spell lasts.
+    tags:
+      - cleric
+      - buff
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Enchantment
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-a-c.md#bless
+    data:
+      level: 1
+      school: Enchantment
+      castingTime: Action
+      range: 30 feet
+      components:
+        - V
+        - S
+        - M
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+  - kind: spell
+    id: command
+    name: Command
+    aliases: []
+    summary: Level 1 Enchantment spell that forces a target to follow a one-word order.
+    text: A visible creature makes a Wisdom save or follows a listed command on its next turn; Grovel can impose Prone.
+    tags:
+      - cleric
+      - control
+      - condition
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Enchantment
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+      - kind: rules_section
+        id: conditions
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: prone }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-a-c.md#command
+    data:
+      level: 1
+      school: Enchantment
+      castingTime: Action
+      range: 60 feet
+      components:
+        - V
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+      saveAbility: Wisdom
+  - kind: spell
+    id: cure_wounds
+    name: Cure Wounds
+    aliases:
+      - Cure Wounds
+    summary: Level 1 Abjuration spell that restores Hit Points by touch.
+    text: A touched creature regains Hit Points based on spell slot level plus the caster's spellcasting ability modifier.
+    tags:
+      - cleric
+      - healing
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-a-c.md#cure-wounds
+    data:
+      level: 1
+      school: Abjuration
+      castingTime: Action
+      range: Touch
+      components:
+        - V
+        - S
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: detect_magic
+    name: Detect Magic
+    aliases: []
+    summary: Level 1 Divination ritual that senses nearby magical effects and auras.
+    text: The caster senses nearby magical effects and can inspect visible magical auras and their schools, subject to blocking materials.
+    tags:
+      - cleric
+      - wizard_origin
+      - detection
+      - ritual
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Divination
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+          - wizard_origin_appendix
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_wizard }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-d-g.md#detect-magic
+    data:
+      level: 1
+      school: Divination
+      castingTime: Action or Ritual
+      range: Self
+      components:
+        - V
+        - S
+      duration: Concentration, up to 10 minutes
+      sourceLists:
+        - cleric
+        - wizard_origin_appendix
+      concentration: true
+      ritual: true
+  - kind: spell
+    id: guidance
+    name: Guidance
+    aliases: []
+    summary: Divination cantrip that boosts one chosen skill check.
+    text: A willing touched creature adds 1d4 to one ability check using a chosen skill while the spell lasts.
+    tags:
+      - cleric
+      - cantrip
+      - buff
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Divination
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-d-g.md#guidance
+    data:
+      level: 0
+      school: Divination
+      castingTime: Action
+      range: Touch
+      components:
+        - V
+        - S
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+  - kind: spell
+    id: guiding_bolt
+    name: Guiding Bolt
+    aliases: []
+    summary: Level 1 Evocation spell attack that deals Radiant damage and grants Advantage on the next attack against the target.
+    text: Make a ranged spell attack; on hit, the target takes Radiant damage and the next attack against it before the caster's next turn has Advantage.
+    tags:
+      - cleric
+      - attack
+      - radiant
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Evocation
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-d-g.md#guiding-bolt
+    data:
+      level: 1
+      school: Evocation
+      castingTime: Action
+      range: 120 feet
+      components:
+        - V
+        - S
+      duration: 1 round
+      sourceLists:
+        - cleric
+      requiresAttackRoll: true
+  - kind: spell
+    id: healing_word
+    name: Healing Word
+    aliases: []
+    summary: Level 1 Abjuration spell that restores Hit Points at range as a Bonus Action.
+    text: A visible creature in range regains Hit Points based on spell slot level plus the caster's spellcasting ability modifier.
+    tags:
+      - cleric
+      - healing
+      - bonus_action
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#healing-word
+    data:
+      level: 1
+      school: Abjuration
+      castingTime: Bonus Action
+      range: 60 feet
+      components:
+        - V
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: hold_person
+    name: Hold Person
+    aliases: []
+    summary: Level 2 Enchantment spell that can Paralyze a Humanoid.
+    text: A visible Humanoid makes a Wisdom save or becomes Paralyzed, with repeat saves at the end of its turns.
+    tags:
+      - cleric
+      - control
+      - condition
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Enchantment
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+      - kind: rules_section
+        id: conditions
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: paralyzed }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#hold-person
+    data:
+      level: 2
+      school: Enchantment
+      castingTime: Action
+      range: 60 feet
+      components:
+        - V
+        - S
+        - M
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+      saveAbility: Wisdom
+  - kind: spell
+    id: lesser_restoration
+    name: Lesser Restoration
+    aliases: []
+    summary: Level 2 Abjuration spell that ends one listed condition on a touched creature.
+    text: The caster touches a creature and ends one supported condition such as Blinded, Paralyzed, or Poisoned.
+    tags:
+      - cleric
+      - restoration
+      - condition
+      - bonus_action
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+      - kind: rules_section
+        id: conditions
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: blinded }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: paralyzed }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: poisoned }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#lesser-restoration
+    data:
+      level: 2
+      school: Abjuration
+      castingTime: Bonus Action
+      range: Touch
+      components:
+        - V
+        - S
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: light
+    name: Light
+    aliases: []
+    summary: Evocation cantrip that makes a touched object shed light.
+    text: A touched unattended object sheds bright and dim light for 1 hour until covered, recast, or the spell ends.
+    tags:
+      - cleric
+      - cantrip
+      - utility
+      - light
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Evocation
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#light
+    data:
+      level: 0
+      school: Evocation
+      castingTime: Action
+      range: Touch
+      components:
+        - V
+        - M
+      duration: 1 hour
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: mage_hand
+    name: Mage Hand
+    aliases: []
+    summary: Conjuration cantrip that creates a spectral hand for simple object interaction.
+    text: A floating hand appears within range and can manipulate small unattended objects, doors, containers, and vials.
+    tags:
+      - wizard_origin
+      - cantrip
+      - utility
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Conjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - wizard_origin_appendix
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_wizard }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#mage-hand
+    data:
+      level: 0
+      school: Conjuration
+      castingTime: Action
+      range: 30 feet
+      components:
+        - V
+        - S
+      duration: 1 minute
+      sourceLists:
+        - wizard_origin_appendix
+  - kind: spell
+    id: minor_illusion
+    name: Minor Illusion
+    aliases: []
+    summary: Illusion cantrip that creates a small sound or object image.
+    text: The caster creates a temporary sound or small object image that can be identified as an illusion with investigation.
+    tags:
+      - wizard_origin
+      - cantrip
+      - illusion
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Illusion
+      - key: sourceList
+        type: string[]
+        values:
+          - wizard_origin_appendix
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_wizard }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-h-m.md#minor-illusion
+    data:
+      level: 0
+      school: Illusion
+      castingTime: Action
+      range: 30 feet
+      components:
+        - S
+        - M
+      duration: 1 minute
+      sourceLists:
+        - wizard_origin_appendix
+  - kind: spell
+    id: prayer_of_healing
+    name: Prayer of Healing
+    aliases: []
+    summary: Level 2 Abjuration spell that heals a small group after a long casting time.
+    text: Up to five creatures who remain in range for the full casting gain Short Rest benefits and regain Hit Points, once per Long Rest per creature.
+    tags:
+      - cleric
+      - healing
+      - rest
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-n-r.md#prayer-of-healing
+    data:
+      level: 2
+      school: Abjuration
+      castingTime: 10 minutes
+      range: 30 feet
+      components:
+        - V
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: prestidigitation
+    name: Prestidigitation
+    aliases: []
+    summary: Transmutation cantrip for minor harmless magical effects.
+    text: The caster creates small sensory, cleaning, warming, marking, lighting, or minor creation effects, with up to three non-instantaneous effects active.
+    tags:
+      - wizard_origin
+      - cantrip
+      - utility
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Transmutation
+      - key: sourceList
+        type: string[]
+        values:
+          - wizard_origin_appendix
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_wizard }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-n-r.md#prestidigitation
+    data:
+      level: 0
+      school: Transmutation
+      castingTime: Action
+      range: 10 feet
+      components:
+        - V
+        - S
+      duration: Up to 1 hour
+      sourceLists:
+        - wizard_origin_appendix
+  - kind: spell
+    id: resistance
+    name: Resistance
+    aliases: []
+    summary: Abjuration cantrip that reduces one instance of a chosen damage type.
+    text: A willing touched creature chooses a damage type and can reduce one matching damage total per turn by 1d4 while the spell lasts.
+    tags:
+      - cleric
+      - cantrip
+      - protection
+      - concentration
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-n-r.md#resistance
+    data:
+      level: 0
+      school: Abjuration
+      castingTime: Action
+      range: Touch
+      components:
+        - V
+        - S
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+  - kind: spell
+    id: sacred_flame
+    name: Sacred Flame
+    aliases: []
+    summary: Evocation cantrip that calls Radiant damage on a visible creature.
+    text: A visible creature makes a Dexterity save or takes Radiant damage, ignoring half and three-quarters cover for the save.
+    tags:
+      - cleric
+      - cantrip
+      - radiant
+      - save
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Evocation
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#sacred-flame
+    data:
+      level: 0
+      school: Evocation
+      castingTime: Action
+      range: 60 feet
+      components:
+        - V
+        - S
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+      saveAbility: Dexterity
+  - kind: spell
+    id: shield_of_faith
+    name: Shield of Faith
+    aliases: []
+    summary: Level 1 Abjuration spell that grants an Armor Class bonus.
+    text: A creature in range gains a +2 Armor Class bonus while the caster maintains Concentration.
+    tags:
+      - cleric
+      - protection
+      - concentration
+      - bonus_action
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: school
+        type: string
+        value: Abjuration
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#shield-of-faith
+    data:
+      level: 1
+      school: Abjuration
+      castingTime: Bonus Action
+      range: 60 feet
+      components:
+        - V
+        - S
+        - M
+      duration: Concentration, up to 10 minutes
+      sourceLists:
+        - cleric
+      concentration: true
+  - kind: spell
+    id: spare_the_dying
+    name: Spare the Dying
+    aliases: []
+    summary: Necromancy cantrip that stabilizes a nearby creature at 0 Hit Points.
+    text: A creature within range that has 0 Hit Points and is not dead becomes Stable.
+    tags:
+      - cleric
+      - cantrip
+      - stabilization
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Necromancy
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#spare-the-dying
+    data:
+      level: 0
+      school: Necromancy
+      castingTime: Action
+      range: 15 feet
+      components:
+        - V
+        - S
+      duration: Instantaneous
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: spiritual_weapon
+    name: Spiritual Weapon
+    aliases: []
+    summary: Level 2 Evocation spell that creates a movable spectral weapon for melee spell attacks.
+    text: A spectral force appears, makes a melee spell attack, and can be moved and used to attack again on later Bonus Actions.
+    tags:
+      - cleric
+      - attack
+      - force
+      - concentration
+      - bonus_action
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Evocation
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#spiritual-weapon
+    data:
+      level: 2
+      school: Evocation
+      castingTime: Bonus Action
+      range: 60 feet
+      components:
+        - V
+        - S
+      duration: Concentration, up to 1 minute
+      sourceLists:
+        - cleric
+      concentration: true
+      requiresAttackRoll: true
+  - kind: spell
+    id: thaumaturgy
+    name: Thaumaturgy
+    aliases: []
+    summary: Transmutation cantrip that creates minor divine wonders.
+    text: The caster creates one minor effect such as altered eyes, a booming voice, flame play, a door motion, phantom sound, or harmless tremors.
+    tags:
+      - cleric
+      - cantrip
+      - utility
+    facets:
+      - key: level
+        type: number
+        value: 0
+      - key: school
+        type: string
+        value: Transmutation
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#thaumaturgy
+    data:
+      level: 0
+      school: Transmutation
+      castingTime: Action
+      range: 30 feet
+      components:
+        - V
+      duration: Up to 1 minute
+      sourceLists:
+        - cleric
+  - kind: spell
+    id: zone_of_truth
+    name: Zone of Truth
+    aliases: []
+    summary: Level 2 Enchantment spell that prevents deliberate lies in an area after failed Charisma saves.
+    text: Creatures entering or starting in the zone make Charisma saves; failed creatures cannot knowingly speak deliberate lies while affected.
+    tags:
+      - cleric
+      - social
+      - save
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: school
+        type: string
+        value: Enchantment
+      - key: sourceList
+        type: string[]
+        values:
+          - cleric
+    linkedRules:
+      - kind: rules_section
+        id: spellcasting_and_concentration
+    relationships:
+      - kind: available_to
+        target: { kind: class, id: cleric }
+        qualifiers: []
+      - kind: available_to
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 07-spells/spells-s-z.md#zone-of-truth
+    data:
+      level: 2
+      school: Enchantment
+      castingTime: Action
+      range: 60 feet
+      components:
+        - V
+        - S
+      duration: 10 minutes
+      sourceLists:
+        - cleric
+      saveAbility: Charisma

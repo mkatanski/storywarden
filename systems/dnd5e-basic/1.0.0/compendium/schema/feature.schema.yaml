@@ -1,0 +1,22 @@
+type: object
+required:
+  - level
+  - sourceType
+  - sourceId
+properties:
+  level:
+    type: integer
+    minimum: 1
+    maximum: 3
+  sourceType:
+    type: string
+    enum:
+      - class
+      - subclass
+      - species
+      - background
+      - feat
+  sourceId:
+    type: string
+    minLength: 1
+additionalProperties: true

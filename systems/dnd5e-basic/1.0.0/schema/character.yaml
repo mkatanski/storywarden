@@ -1,0 +1,609 @@
+type: object
+required:
+  - identity
+  - mechanics
+definitions:
+  championSubclassSelection:
+    type: object
+    required:
+      - kind
+      - id
+    properties:
+      kind:
+        type: string
+        const: subclass
+      id:
+        type: string
+        const: champion
+    additionalProperties: false
+  lifeDomainSubclassSelection:
+    type: object
+    required:
+      - kind
+      - id
+    properties:
+      kind:
+        type: string
+        const: subclass
+      id:
+        type: string
+        const: life_domain
+    additionalProperties: false
+  emptyClassProgressionSelections:
+    type: object
+    if:
+      type: object
+      properties:
+        trackId:
+          const: class_progression
+      required:
+        - trackId
+    then:
+      type: object
+      properties:
+        selections:
+          type: array
+          maxItems: 0
+  classProgressionRank1:
+    type: object
+    properties:
+      trackId:
+        const: class_progression
+      rank:
+        const: 1
+    required:
+      - trackId
+      - rank
+  classProgressionRank1Item:
+    type: object
+    if:
+      type: object
+      properties:
+        trackId:
+          const: class_progression
+      required:
+        - trackId
+    then:
+      type: object
+      properties:
+        rank:
+          const: 1
+      required:
+        - rank
+  classProgressionRank2:
+    type: object
+    properties:
+      trackId:
+        const: class_progression
+      rank:
+        const: 2
+    required:
+      - trackId
+      - rank
+  classProgressionRank2Item:
+    type: object
+    if:
+      type: object
+      properties:
+        trackId:
+          const: class_progression
+      required:
+        - trackId
+    then:
+      type: object
+      properties:
+        rank:
+          const: 2
+      required:
+        - rank
+  classProgressionRank3:
+    type: object
+    properties:
+      trackId:
+        const: class_progression
+      rank:
+        const: 3
+    required:
+      - trackId
+      - rank
+  classProgressionRank3Item:
+    type: object
+    if:
+      type: object
+      properties:
+        trackId:
+          const: class_progression
+      required:
+        - trackId
+    then:
+      type: object
+      properties:
+        rank:
+          const: 3
+      required:
+        - rank
+  noLevel2PreparedSpells:
+    type: array
+    items:
+      type: string
+      not:
+        enum:
+          - aid
+          - hold_person
+          - lesser_restoration
+          - prayer_of_healing
+          - spiritual_weapon
+          - zone_of_truth
+  championClassProgression:
+    type: object
+    required:
+      - trackId
+      - selections
+    properties:
+      trackId:
+        type: string
+        const: class_progression
+      selections:
+        type: array
+        minItems: 1
+        maxItems: 1
+        items:
+          $ref: '#/definitions/championSubclassSelection'
+    additionalProperties: true
+  lifeDomainClassProgression:
+    type: object
+    required:
+      - trackId
+      - selections
+    properties:
+      trackId:
+        type: string
+        const: class_progression
+      selections:
+        type: array
+        minItems: 1
+        maxItems: 1
+        items:
+          $ref: '#/definitions/lifeDomainSubclassSelection'
+    additionalProperties: true
+properties:
+  identity:
+    type: object
+    required:
+      - name
+      - className
+      - species
+      - background
+    properties:
+      name:
+        type: string
+        minLength: 1
+      className:
+        type: string
+        enum:
+          - Fighter
+          - Cleric
+      subclassName:
+        type: string
+        enum:
+          - Champion
+          - Life Domain
+      species:
+        type: string
+        enum:
+          - Human
+          - Dwarf
+          - Halfling
+          - Orc
+      background:
+        type: string
+        enum:
+          - Acolyte
+          - Criminal
+          - Sage
+          - Soldier
+  mechanics:
+    type: object
+    required:
+      - level
+      - advancement
+      - abilities
+      - equipped
+      - preparedSpells
+    properties:
+      level:
+        type: integer
+        minimum: 1
+        maximum: 3
+      proficiencyBonus:
+        type: integer
+        minimum: 2
+        maximum: 2
+      advancement:
+        type: object
+        required:
+          - tracks
+        properties:
+          tracks:
+            type: array
+            items:
+              type: object
+              properties:
+                trackId:
+                  type: string
+                rank:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                selections:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - kind
+                      - id
+                    properties:
+                      kind:
+                        type: string
+                      id:
+                        type: string
+                    additionalProperties: false
+                breakpointIds:
+                  type: array
+                  items:
+                    type: string
+              additionalProperties: true
+        additionalProperties: true
+      abilities:
+        type: object
+        required:
+          - strength
+          - dexterity
+          - constitution
+          - intelligence
+          - wisdom
+          - charisma
+        properties:
+          strength:
+            type: integer
+            minimum: 1
+            maximum: 20
+          dexterity:
+            type: integer
+            minimum: 1
+            maximum: 20
+          constitution:
+            type: integer
+            minimum: 1
+            maximum: 20
+          intelligence:
+            type: integer
+            minimum: 1
+            maximum: 20
+          wisdom:
+            type: integer
+            minimum: 1
+            maximum: 20
+          charisma:
+            type: integer
+            minimum: 1
+            maximum: 20
+        additionalProperties: false
+      equipped:
+        type: object
+        required:
+          - armor
+          - shield
+          - weapons
+        properties:
+          armor:
+            type:
+              - string
+              - 'null'
+          shield:
+            type:
+              - string
+              - 'null'
+          weapons:
+            type: array
+            items:
+              type: string
+        additionalProperties: false
+      preparedSpells:
+        type: array
+        items:
+          type: string
+    additionalProperties: true
+  narrative:
+    type: object
+    additionalProperties: true
+additionalProperties: false
+allOf:
+  - if:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            level:
+              enum:
+                - 1
+                - 2
+          required:
+            - level
+      required:
+        - mechanics
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          not:
+            properties:
+              subclassName:
+                type: string
+            required:
+              - subclassName
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  items:
+                    $ref: '#/definitions/emptyClassProgressionSelections'
+            preparedSpells:
+              $ref: '#/definitions/noLevel2PreparedSpells'
+  - if:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 1
+          required:
+            - level
+      required:
+        - mechanics
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  contains:
+                    $ref: '#/definitions/classProgressionRank1'
+                  items:
+                    $ref: '#/definitions/classProgressionRank1Item'
+  - if:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 2
+          required:
+            - level
+      required:
+        - mechanics
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  contains:
+                    $ref: '#/definitions/classProgressionRank2'
+                  items:
+                    $ref: '#/definitions/classProgressionRank2Item'
+  - if:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 3
+          required:
+            - level
+      required:
+        - mechanics
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  contains:
+                    $ref: '#/definitions/classProgressionRank3'
+                  items:
+                    $ref: '#/definitions/classProgressionRank3Item'
+  - if:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 3
+          required:
+            - level
+      required:
+        - mechanics
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            subclassName:
+              type: string
+          required:
+            - subclassName
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Fighter
+            subclassName:
+              type: string
+          required:
+            - className
+            - subclassName
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            subclassName:
+              const: Champion
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Cleric
+            subclassName:
+              type: string
+          required:
+            - className
+            - subclassName
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            subclassName:
+              const: Life Domain
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Fighter
+          required:
+            - className
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 3
+          required:
+            - level
+      required:
+        - identity
+        - mechanics
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            subclassName:
+              const: Champion
+          required:
+            - subclassName
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  contains:
+                    $ref: '#/definitions/championClassProgression'
+                  items:
+                    type: object
+                    if:
+                      type: object
+                      properties:
+                        trackId:
+                          const: class_progression
+                      required:
+                        - trackId
+                    then:
+                      $ref: '#/definitions/championClassProgression'
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Cleric
+          required:
+            - className
+        mechanics:
+          type: object
+          properties:
+            level:
+              const: 3
+          required:
+            - level
+      required:
+        - identity
+        - mechanics
+    then:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            subclassName:
+              const: Life Domain
+          required:
+            - subclassName
+        mechanics:
+          type: object
+          properties:
+            advancement:
+              type: object
+              properties:
+                tracks:
+                  type: array
+                  contains:
+                    $ref: '#/definitions/lifeDomainClassProgression'
+                  items:
+                    type: object
+                    if:
+                      type: object
+                      properties:
+                        trackId:
+                          const: class_progression
+                      required:
+                        - trackId
+                    then:
+                      $ref: '#/definitions/lifeDomainClassProgression'

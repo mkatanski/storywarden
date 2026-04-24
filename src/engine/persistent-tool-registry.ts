@@ -299,6 +299,20 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         }
       : undefined
   });
+  const buildRuntimeCollectionsView = (characterId: string) => {
+    const owner = { kind: 'character' as const, id: characterId };
+
+    return {
+      ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
+        itemRef: item.itemRef,
+        location: item.location,
+        ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
+      })),
+      preparedPowerRefs: ownedRuntimeCollections
+        .listPowerState(owner)
+        .prepared.map((prepared) => prepared.powerRef)
+    };
+  };
   const entityInstantiation = createEntityInstantiationService({
     entities: encounterEntities,
     resolveBlueprint: (blueprintRef) => {
@@ -410,14 +424,12 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     effectStateService,
     eventLog,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    refreshCharacterProjection: ({ characterId, reason: _reason }) => {
-      const character = getScopedRuntimeCharacter(characterId);
-
-      return projectionService.reconcileCharacterState({
-        character,
+    refreshCharacterProjection: ({ characterId, reason: _reason }) =>
+      characterService.refreshCharacterProjection({
+        campaignId: options.campaignId,
+        characterId,
         trigger: 'runtime_collection_mutated'
-      });
-    },
+      }),
     resourceRepo: runtimeSubjectResources,
     resourceStateService,
     recoveryService,
@@ -594,6 +606,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         character,
         advancementDerivedStateService,
         advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+        runtimeCollections: buildRuntimeCollectionsView(character.id),
         characterRepo: characters,
         mappings: system.character.mappings
       });

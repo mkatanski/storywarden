@@ -1,0 +1,421 @@
+records:
+  - kind: creature
+    id: bandit
+    name: Bandit
+    aliases: []
+    summary: Low-CR humanoid outlaw with scimitar and light crossbow attacks.
+    tags: [humanoid, enemy]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.125
+      - key: creatureType
+        type: string
+        value: Humanoid
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-a-c.md#bandit }]
+    data:
+      size: Medium or Small
+      creatureType: Humanoid
+      alignment: Neutral
+      armorClass: 12
+      hitPoints: { average: 11, formula: 2d8 + 2 }
+      speed: { walk: 30 }
+      challengeRating: 0.125
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 11, modifier: 0, save: 0 }
+        dexterity: { score: 12, modifier: 1, save: 1 }
+        constitution: { score: 12, modifier: 1, save: 1 }
+        intelligence: { score: 10, modifier: 0, save: 0 }
+        wisdom: { score: 10, modifier: 0, save: 0 }
+        charisma: { score: 10, modifier: 0, save: 0 }
+      senses:
+        - { type: Passive Perception, value: 10 }
+      languages: [Common, Thieves' Cant]
+      gear: [leather_armor, light_crossbow, scimitar]
+      actions:
+        - name: Scimitar
+          type: melee_attack
+          attackBonus: 3
+          reach: 5 ft.
+          damage: [{ average: 4, dice: 1d6 + 1, type: Slashing }]
+          summary: Melee weapon attack.
+        - name: Light Crossbow
+          type: ranged_attack
+          attackBonus: 3
+          range: 80/320 ft.
+          damage: [{ average: 5, dice: 1d8 + 1, type: Piercing }]
+          summary: Ranged weapon attack.
+  - kind: creature
+    id: giant_rat
+    name: Giant Rat
+    aliases: []
+    summary: Small beast with darkvision, climbing movement, and Pack Tactics.
+    tags: [beast, animal]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.125
+      - key: creatureType
+        type: string
+        value: Beast
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: incapacitated }
+        qualifiers: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 12-animals/animals-d-g.md#giant-rat }]
+    data:
+      size: Small
+      creatureType: Beast
+      alignment: Unaligned
+      armorClass: 13
+      hitPoints: { average: 7, formula: 2d6 }
+      speed: { walk: 30, climb: 30 }
+      challengeRating: 0.125
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 7, modifier: -2, save: -2 }
+        dexterity: { score: 16, modifier: 3, save: 5 }
+        constitution: { score: 11, modifier: 0, save: 0 }
+        intelligence: { score: 2, modifier: -4, save: -4 }
+        wisdom: { score: 10, modifier: 0, save: 0 }
+        charisma: { score: 4, modifier: -3, save: -3 }
+      skills: { Perception: 2 }
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 12 }
+      languages: [None]
+      traits:
+        - name: Pack Tactics
+          summary: Has advantage on attacks against a creature if an ally is within 5 feet of it and not Incapacitated.
+      actions:
+        - name: Bite
+          type: melee_attack
+          attackBonus: 5
+          reach: 5 ft.
+          damage: [{ average: 5, dice: 1d4 + 3, type: Piercing }]
+          summary: Melee bite attack.
+  - kind: creature
+    id: goblin_boss
+    name: Goblin Boss
+    aliases: []
+    summary: Small fey goblinoid leader with multiattack, Nimble Escape, and Redirect Attack.
+    tags: [fey, goblinoid]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 1
+      - key: creatureType
+        type: string
+        value: Fey
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-d-g.md#goblin-boss }]
+    data:
+      size: Small
+      creatureType: Fey (Goblinoid)
+      alignment: Chaotic Neutral
+      armorClass: 17
+      hitPoints: { average: 21, formula: 6d6 }
+      speed: { walk: 30 }
+      challengeRating: 1
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 10, modifier: 0, save: 0 }
+        dexterity: { score: 14, modifier: 2, save: 2 }
+        constitution: { score: 10, modifier: 0, save: 0 }
+        intelligence: { score: 10, modifier: 0, save: 0 }
+        wisdom: { score: 8, modifier: -1, save: -1 }
+        charisma: { score: 10, modifier: 0, save: 0 }
+      skills: { Stealth: 6 }
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 9 }
+      languages: [Common, Goblin]
+      gear: [chain_shirt, scimitar, shield, shortbow]
+      actions:
+        - name: Multiattack
+          type: multiattack
+          summary: Makes two attacks using Scimitar or Shortbow in any combination.
+        - name: Scimitar
+          type: melee_attack
+          attackBonus: 4
+          reach: 5 ft.
+          damage: [{ average: 5, dice: 1d6 + 2, type: Slashing }]
+          summary: Melee weapon attack; adds 1d4 Slashing damage if the attack had advantage.
+        - name: Shortbow
+          type: ranged_attack
+          attackBonus: 4
+          range: 80/320 ft.
+          damage: [{ average: 5, dice: 1d6 + 2, type: Piercing }]
+          summary: Ranged weapon attack; adds 1d4 Piercing damage if the attack had advantage.
+      bonusActions:
+        - name: Nimble Escape
+          summary: Takes the Disengage or Hide action.
+      reactions:
+        - name: Redirect Attack
+          summary: Swaps places with a nearby Small or Medium ally, making that ally the target of an attack against the goblin.
+  - kind: creature
+    id: goblin_minion
+    name: Goblin Minion
+    aliases: []
+    summary: Small fey goblinoid skirmisher with dagger attacks and Nimble Escape.
+    tags: [fey, goblinoid]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.125
+      - key: creatureType
+        type: string
+        value: Fey
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-d-g.md#goblin-minion }]
+    data:
+      size: Small
+      creatureType: Fey (Goblinoid)
+      alignment: Chaotic Neutral
+      armorClass: 12
+      hitPoints: { average: 7, formula: 2d6 }
+      speed: { walk: 30 }
+      challengeRating: 0.125
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 8, modifier: -1, save: -1 }
+        dexterity: { score: 15, modifier: 2, save: 2 }
+        constitution: { score: 10, modifier: 0, save: 0 }
+        intelligence: { score: 10, modifier: 0, save: 0 }
+        wisdom: { score: 8, modifier: -1, save: -1 }
+        charisma: { score: 8, modifier: -1, save: -1 }
+      skills: { Stealth: 6 }
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 9 }
+      languages: [Common, Goblin]
+      gear: [dagger]
+      actions:
+        - name: Dagger
+          type: melee_or_ranged_attack
+          attackBonus: 4
+          reach: 5 ft.
+          range: 20/60 ft.
+          damage: [{ average: 4, dice: 1d4 + 2, type: Piercing }]
+          summary: Melee or ranged weapon attack.
+      bonusActions:
+        - name: Nimble Escape
+          summary: Takes the Disengage or Hide action.
+  - kind: creature
+    id: goblin_warrior
+    name: Goblin Warrior
+    aliases: []
+    summary: Small fey goblinoid combatant with shield, scimitar, shortbow, and Nimble Escape.
+    tags: [fey, goblinoid]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.25
+      - key: creatureType
+        type: string
+        value: Fey
+    linkedRules: []
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-d-g.md#goblin-warrior }]
+    data:
+      size: Small
+      creatureType: Fey (Goblinoid)
+      alignment: Chaotic Neutral
+      armorClass: 15
+      hitPoints: { average: 10, formula: 3d6 }
+      speed: { walk: 30 }
+      challengeRating: 0.25
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 8, modifier: -1, save: -1 }
+        dexterity: { score: 15, modifier: 2, save: 2 }
+        constitution: { score: 10, modifier: 0, save: 0 }
+        intelligence: { score: 10, modifier: 0, save: 0 }
+        wisdom: { score: 8, modifier: -1, save: -1 }
+        charisma: { score: 8, modifier: -1, save: -1 }
+      skills: { Stealth: 6 }
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 9 }
+      languages: [Common, Goblin]
+      gear: [leather_armor, scimitar, shield, shortbow]
+      actions:
+        - name: Scimitar
+          type: melee_attack
+          attackBonus: 4
+          reach: 5 ft.
+          damage: [{ average: 5, dice: 1d6 + 2, type: Slashing }]
+          summary: Melee weapon attack; adds 1d4 Slashing damage if the attack had advantage.
+        - name: Shortbow
+          type: ranged_attack
+          attackBonus: 4
+          range: 80/320 ft.
+          damage: [{ average: 5, dice: 1d6 + 2, type: Piercing }]
+          summary: Ranged weapon attack; adds 1d4 Piercing damage if the attack had advantage.
+      bonusActions:
+        - name: Nimble Escape
+          summary: Takes the Disengage or Hide action.
+  - kind: creature
+    id: skeleton
+    name: Skeleton
+    aliases: []
+    summary: Undead archer and swordsman vulnerable to bludgeoning and immune to poison.
+    tags: [undead]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.25
+      - key: creatureType
+        type: string
+        value: Undead
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: poisoned }
+        qualifiers: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-s-z.md#skeleton }]
+    data:
+      size: Medium
+      creatureType: Undead
+      alignment: Lawful Evil
+      armorClass: 13
+      hitPoints: { average: 13, formula: 2d8 + 4 }
+      speed: { walk: 30 }
+      challengeRating: 0.25
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 10, modifier: 0, save: 0 }
+        dexterity: { score: 16, modifier: 3, save: 3 }
+        constitution: { score: 15, modifier: 2, save: 2 }
+        intelligence: { score: 6, modifier: -2, save: -2 }
+        wisdom: { score: 8, modifier: -1, save: -1 }
+        charisma: { score: 5, modifier: -3, save: -3 }
+      vulnerabilities: [Bludgeoning]
+      immunities: [Poison, Exhaustion, Poisoned]
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 9 }
+      languages: [Understands Common plus one other language but cannot speak]
+      gear: [shortbow, shortsword]
+      actions:
+        - name: Shortsword
+          type: melee_attack
+          attackBonus: 5
+          reach: 5 ft.
+          damage: [{ average: 6, dice: 1d6 + 3, type: Piercing }]
+          summary: Melee weapon attack.
+        - name: Shortbow
+          type: ranged_attack
+          attackBonus: 5
+          range: 80/320 ft.
+          damage: [{ average: 6, dice: 1d6 + 3, type: Piercing }]
+          summary: Ranged weapon attack.
+  - kind: creature
+    id: wolf
+    name: Wolf
+    aliases: []
+    summary: Pack-hunting beast whose bite can knock smaller targets Prone.
+    tags: [beast, animal]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.25
+      - key: creatureType
+        type: string
+        value: Beast
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: incapacitated }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: prone }
+        qualifiers: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 12-animals/animals-s-z.md#wolf }]
+    data:
+      size: Medium
+      creatureType: Beast
+      alignment: Unaligned
+      armorClass: 12
+      hitPoints: { average: 11, formula: 2d8 + 2 }
+      speed: { walk: 40 }
+      challengeRating: 0.25
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 14, modifier: 2, save: 2 }
+        dexterity: { score: 15, modifier: 2, save: 2 }
+        constitution: { score: 12, modifier: 1, save: 1 }
+        intelligence: { score: 3, modifier: -4, save: -4 }
+        wisdom: { score: 12, modifier: 1, save: 1 }
+        charisma: { score: 6, modifier: -2, save: -2 }
+      skills: { Perception: 5, Stealth: 4 }
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 15 }
+      languages: [None]
+      traits:
+        - name: Pack Tactics
+          summary: Has advantage on attack rolls against a creature if an ally is within 5 feet of it and not Incapacitated.
+      actions:
+        - name: Bite
+          type: melee_attack
+          attackBonus: 4
+          reach: 5 ft.
+          damage: [{ average: 5, dice: 1d6 + 2, type: Piercing }]
+          summary: Melee bite attack; a Medium or smaller target has the Prone condition on hit.
+  - kind: creature
+    id: zombie
+    name: Zombie
+    aliases: []
+    summary: Durable undead with Undead Fortitude and a slam attack.
+    tags: [undead]
+    facets:
+      - key: challengeRating
+        type: number
+        value: 0.25
+      - key: creatureType
+        type: string
+        value: Undead
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: poisoned }
+        qualifiers: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 11-monsters/monsters-s-z.md#zombie }]
+    data:
+      size: Medium
+      creatureType: Undead
+      alignment: Neutral Evil
+      armorClass: 8
+      hitPoints: { average: 15, formula: 2d8 + 6 }
+      speed: { walk: 30 }
+      challengeRating: 0.25
+      proficiencyBonus: 2
+      abilities:
+        strength: { score: 13, modifier: 1, save: 1 }
+        dexterity: { score: 6, modifier: -2, save: -2 }
+        constitution: { score: 16, modifier: 3, save: 3 }
+        intelligence: { score: 3, modifier: -4, save: -4 }
+        wisdom: { score: 6, modifier: -2, save: -2 }
+        charisma: { score: 5, modifier: -3, save: -3 }
+      immunities: [Poison, Exhaustion, Poisoned]
+      senses:
+        - { type: Darkvision, rangeFeet: 60 }
+        - { type: Passive Perception, value: 8 }
+      languages: [Understands Common plus one other language but cannot speak]
+      traits:
+        - name: Undead Fortitude
+          summary: When reduced to 0 HP, makes a Constitution save unless the damage is Radiant or from a Critical Hit; on success drops to 1 HP instead.
+      actions:
+        - name: Slam
+          type: melee_attack
+          attackBonus: 3
+          reach: 5 ft.
+          damage: [{ average: 5, dice: 1d8 + 1, type: Bludgeoning }]
+          summary: Melee slam attack.

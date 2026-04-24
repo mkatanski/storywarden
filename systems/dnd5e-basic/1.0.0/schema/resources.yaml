@@ -1,0 +1,121 @@
+resources:
+  - id: hit_points
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /defense/hitPointsMax
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /defense/hitPointsMax
+      default: 0
+  - id: hit_dice
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/hitDiceMax
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/hitDiceMax
+      default: 0
+  - id: second_wind
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/secondWindMax
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/secondWindMax
+      default: 0
+  - id: action_surge
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/actionSurgeMax
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/actionSurgeMax
+      default: 0
+  - id: channel_divinity
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/channelDivinityMax
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/channelDivinityMax
+      default: 0
+  - id: spell_slot_1
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/spellSlots/1
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/spellSlots/1
+      default: 0
+  - id: spell_slot_2
+    visibility: public
+    initialValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/spellSlots/2
+      default: 0
+    maxValue:
+      kind: character_pointer
+      source: derived_cache
+      path: /resources/spellSlots/2
+      default: 0
+recoveries:
+  - id: short_rest
+    requirements:
+      minimumElapsed:
+        unit: hour
+        amount: 1
+      interruptionsInvalidate: true
+    resourceChanges:
+      - resourceId: second_wind
+        mode: restore_to_max
+      - resourceId: action_surge
+        mode: restore_to_max
+      - resourceId: channel_divinity
+        mode: restore_by_amount
+        amount: 1
+  - id: long_rest
+    requirements:
+      minimumElapsed:
+        unit: hour
+        amount: 8
+      interruptionsInvalidate: true
+    resourceChanges:
+      - resourceId: hit_points
+        mode: restore_to_max
+      - resourceId: hit_dice
+        mode: restore_to_max
+      - resourceId: second_wind
+        mode: restore_to_max
+      - resourceId: action_surge
+        mode: restore_to_max
+      - resourceId: channel_divinity
+        mode: restore_to_max
+      - resourceId: spell_slot_1
+        mode: restore_to_max
+      - resourceId: spell_slot_2
+        mode: restore_to_max

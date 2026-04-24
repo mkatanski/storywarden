@@ -36,6 +36,7 @@ This strategy is phased:
 
 - Phase 1: first playable SRD module
 - Phase 2: rich AI-assisted campaign building and story-rich runtime support
+- Phase 2.5: broader D&D module expansion on top of the Phase 2 artifact model
 - Phase 3: text-first campaign import and normalization
 
 ## 2. Product Intent
@@ -978,7 +979,35 @@ The repo can truthfully claim:
 - the AI GM can run those campaigns from durable local setting and campaign
   artifacts rather than only from premise seeds and recap
 
-### 13.3 Phase 3: Text-First Campaign Import
+### 13.3 Phase 2.5: D&D Module Expansion
+
+### Must-have scope
+
+- broader class, subclass, species, background, and feat coverage
+- deferred spellcasting models such as spellbooks and known-spell classes
+- richer item and inventory semantics such as attunement, charges, and
+  containers where they are needed for supported play
+- broader spell, creature, item, and feature coverage
+- deeper D&D rules automation for mechanics still handled as bounded rulings in
+  the first slice
+- validation and live-play proof for stronger D&D compatibility claims
+
+### Minimum success claim
+
+The repo can truthfully claim:
+
+- `dnd5e-basic` goes materially beyond the first focused level 1-3 proof
+- broader D&D-compatible play is supported without turning the core runtime
+  into a D&D-specific engine
+
+### Should not block Phase 2.5
+
+- text-first campaign import
+- complete coverage of every published D&D-compatible option
+- redesign of the Phase 1 capability model unless real usage proves it
+  insufficient
+
+### 13.4 Phase 3: Text-First Campaign Import
 
 ### Must-have scope
 

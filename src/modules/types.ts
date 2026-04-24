@@ -21,6 +21,23 @@ export const characterMappingsSchema = z.object({
   resourcePaths: z.record(z.string(), safeJsonPointerPathSchema).default({})
 }).strict();
 
+const runtimeCollectionItemSeedSchema = z.object({
+  path: safeJsonPointerPathSchema,
+  kind: z.string().min(1),
+  location: z.enum(['carried', 'equipped', 'assigned']),
+  assignmentKey: z.string().min(1).optional()
+}).strict();
+
+const runtimeCollectionPreparedPowerSeedSchema = z.object({
+  path: safeJsonPointerPathSchema,
+  kind: z.string().min(1)
+}).strict();
+
+export const characterRuntimeCollectionsSchema = z.object({
+  itemSeeds: z.array(runtimeCollectionItemSeedSchema).default([]),
+  preparedPowerSeeds: z.array(runtimeCollectionPreparedPowerSeedSchema).default([])
+}).strict();
+
 const resolutionContractSchema = z.object({
   profiles: z.string().min(1)
 }).strict();
@@ -75,7 +92,8 @@ function validateRulesCompendiumCapabilityContract(
 
 export const characterContractSchema = z.object({
   creation: z.string().min(1),
-  mappings: characterMappingsSchema
+  mappings: characterMappingsSchema,
+  runtimeCollections: characterRuntimeCollectionsSchema.optional()
 }).strict();
 
 export const moduleManifestSchema = z
@@ -135,6 +153,7 @@ export type LoadedSystemModule = Omit<
     schemaPath: string;
     creationPath: string;
     mappings: z.infer<typeof characterMappingsSchema>;
+    runtimeCollections?: z.infer<typeof characterRuntimeCollectionsSchema>;
   };
   templates?: {
     charactersRoot: string;
@@ -186,7 +205,8 @@ export const rawModuleManifestSchema = z
     }).strict(),
     character: z.object({
       creation: z.string().min(1),
-      mappings: characterMappingsSchema
+      mappings: characterMappingsSchema,
+      runtimeCollections: characterRuntimeCollectionsSchema.optional()
     }).strict(),
     capabilities: capabilityDeclarationSchema.optional(),
     resolution: resolutionContractSchema.optional(),

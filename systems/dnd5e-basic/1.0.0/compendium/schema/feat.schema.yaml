@@ -1,0 +1,8 @@
+type: object
+required:
+  - featType
+properties:
+  featType:
+    type: string
+    minLength: 1
+additionalProperties: true

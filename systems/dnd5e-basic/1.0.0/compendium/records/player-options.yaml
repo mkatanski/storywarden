@@ -1,0 +1,1631 @@
+records:
+  - kind: class
+    id: fighter
+    name: Fighter
+    aliases: []
+    summary: Martial expert using weapons, armor, stamina, and tactical training.
+    text: Normalized SRD class record for Fighter levels 1-3.
+    tags:
+      - martial
+    facets:
+      - key: role
+        type: string
+        value: martial
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: fighting_style }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: second_wind }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: weapon_mastery }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: action_surge }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: tactical_mind }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: fighter_subclass }
+        qualifiers: []
+      - kind: offers_subclass
+        target: { kind: subclass, id: champion }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      hitDie: d10
+      primaryAbility:
+        - Strength
+        - Dexterity
+      supportedLevels:
+        min: 1
+        max: 3
+      featureIds:
+        - fighting_style
+        - second_wind
+        - weapon_mastery
+        - action_surge
+        - tactical_mind
+        - fighter_subclass
+  - kind: class
+    id: cleric
+    name: Cleric
+    aliases: []
+    summary: Divine spellcaster using Wisdom, prepared spells, and Channel Divinity.
+    text: Normalized SRD class record for Cleric levels 1-3.
+    tags:
+      - divine
+      - spellcaster
+    facets:
+      - key: role
+        type: string
+        value: divine
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: cleric_spellcasting }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: divine_order }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: channel_divinity }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: divine_spark }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: turn_undead }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: cleric_subclass }
+        qualifiers: []
+      - kind: offers_subclass
+        target: { kind: subclass, id: life_domain }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: aid }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: bane }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: bless }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: command }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: cure_wounds }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: detect_magic }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: guidance }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: guiding_bolt }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: healing_word }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: hold_person }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: lesser_restoration }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: light }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: prayer_of_healing }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: resistance }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: sacred_flame }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: shield_of_faith }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: spare_the_dying }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: spiritual_weapon }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: thaumaturgy }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: zone_of_truth }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      hitDie: d8
+      primaryAbility:
+        - Wisdom
+      supportedLevels:
+        min: 1
+        max: 3
+      spellcastingAbility: Wisdom
+      featureIds:
+        - cleric_spellcasting
+        - divine_order
+        - channel_divinity
+        - divine_spark
+        - turn_undead
+        - cleric_subclass
+
+  - kind: subclass
+    id: champion
+    name: Champion
+    aliases: []
+    summary: Fighter subclass focused on physical excellence and reliable critical hits.
+    text: Normalized SRD subclass record for Champion at level 3.
+    tags:
+      - fighter
+      - martial
+    facets:
+      - key: class
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: improved_critical }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: remarkable_athlete }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      classId: fighter
+      selectionLevel: 3
+      featureIds:
+        - improved_critical
+        - remarkable_athlete
+  - kind: subclass
+    id: life_domain
+    name: Life Domain
+    aliases: []
+    summary: Cleric subclass focused on healing, vitality, and restorative domain spells.
+    text: Normalized SRD subclass record for Life Domain at level 3.
+    tags:
+      - cleric
+      - healing
+    facets:
+      - key: class
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: disciple_of_life }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: life_domain_spells }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: preserve_life }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      classId: cleric
+      selectionLevel: 3
+      featureIds:
+        - disciple_of_life
+        - life_domain_spells
+        - preserve_life
+
+  - kind: background
+    id: acolyte
+    name: Acolyte
+    aliases: []
+    summary: Religious background with Insight, Religion, and Magic Initiate (Cleric).
+    text: Normalized SRD background record.
+    tags:
+      - origin
+      - religious
+    facets:
+      - key: originType
+        type: string
+        value: background
+    linkedRules: []
+    relationships:
+      - kind: grants_feat
+        target: { kind: feat, id: magic_initiate_cleric }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      abilityScores:
+        - Intelligence
+        - Wisdom
+        - Charisma
+      skillProficiencies:
+        - Insight
+        - Religion
+      toolProficiencies:
+        - Calligrapher's Supplies
+      featId: magic_initiate_cleric
+  - kind: background
+    id: criminal
+    name: Criminal
+    aliases: []
+    summary: Underworld background with Sleight of Hand, Stealth, and Alert.
+    text: Normalized SRD background record.
+    tags:
+      - origin
+      - underworld
+    facets:
+      - key: originType
+        type: string
+        value: background
+    linkedRules: []
+    relationships:
+      - kind: grants_feat
+        target: { kind: feat, id: alert }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      abilityScores:
+        - Dexterity
+        - Constitution
+        - Intelligence
+      skillProficiencies:
+        - Sleight of Hand
+        - Stealth
+      toolProficiencies:
+        - Thieves' Tools
+      featId: alert
+  - kind: background
+    id: sage
+    name: Sage
+    aliases: []
+    summary: Scholarly background with Arcana, History, and Magic Initiate (Wizard).
+    text: Normalized SRD background record.
+    tags:
+      - origin
+      - scholarly
+    facets:
+      - key: originType
+        type: string
+        value: background
+    linkedRules: []
+    relationships:
+      - kind: grants_feat
+        target: { kind: feat, id: magic_initiate_wizard }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      abilityScores:
+        - Constitution
+        - Intelligence
+        - Wisdom
+      skillProficiencies:
+        - Arcana
+        - History
+      toolProficiencies:
+        - Calligrapher's Supplies
+      featId: magic_initiate_wizard
+  - kind: background
+    id: soldier
+    name: Soldier
+    aliases: []
+    summary: Military background with Athletics, Intimidation, and Savage Attacker.
+    text: Normalized SRD background record.
+    tags:
+      - origin
+      - military
+    facets:
+      - key: originType
+        type: string
+        value: background
+    linkedRules: []
+    relationships:
+      - kind: grants_feat
+        target: { kind: feat, id: savage_attacker }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      abilityScores:
+        - Strength
+        - Dexterity
+        - Constitution
+      skillProficiencies:
+        - Athletics
+        - Intimidation
+      toolProficiencies:
+        - Gaming Set
+      featId: savage_attacker
+
+  - kind: species
+    id: human
+    name: Human
+    aliases: []
+    summary: Adaptable Humanoid species with Resourceful, Skillful, and Versatile traits.
+    text: Normalized SRD species record.
+    tags:
+      - humanoid
+    facets:
+      - key: size
+        type: string
+        value: medium_or_small
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: human_resourceful }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: human_skillful }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: human_versatile_skilled }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      creatureType: Humanoid
+      size:
+        - Medium
+        - Small
+      speed: 30
+      featureIds:
+        - human_resourceful
+        - human_skillful
+        - human_versatile_skilled
+  - kind: species
+    id: dwarf
+    name: Dwarf
+    aliases: []
+    summary: Hardy Humanoid species with Darkvision, poison resilience, toughness, and Stonecunning.
+    text: Normalized SRD species record including Darkvision metadata without adding an extra feature record.
+    tags:
+      - humanoid
+    facets:
+      - key: size
+        type: string
+        value: medium
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: dwarven_resilience }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: dwarven_toughness }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: stonecunning }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      creatureType: Humanoid
+      size:
+        - Medium
+      speed: 30
+      senses:
+        - type: Darkvision
+          rangeFeet: 120
+      featureIds:
+        - dwarven_resilience
+        - dwarven_toughness
+        - stonecunning
+  - kind: species
+    id: halfling
+    name: Halfling
+    aliases: []
+    summary: Small Humanoid species with Brave, Luck, Nimbleness, and stealth traits.
+    text: Normalized SRD species record.
+    tags:
+      - humanoid
+    facets:
+      - key: size
+        type: string
+        value: small
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: halfling_brave }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: halfling_luck }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: halfling_nimbleness }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: naturally_stealthy }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      creatureType: Humanoid
+      size:
+        - Small
+      speed: 30
+      featureIds:
+        - halfling_brave
+        - halfling_luck
+        - halfling_nimbleness
+        - naturally_stealthy
+  - kind: species
+    id: orc
+    name: Orc
+    aliases: []
+    summary: Strong Humanoid species with Adrenaline Rush, Darkvision, and Relentless Endurance.
+    text: Normalized SRD species record.
+    tags:
+      - humanoid
+    facets:
+      - key: size
+        type: string
+        value: medium
+    linkedRules: []
+    relationships:
+      - kind: grants_feature
+        target: { kind: feature, id: orc_adrenaline_rush }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: orc_darkvision }
+        qualifiers: []
+      - kind: grants_feature
+        target: { kind: feature, id: orc_relentless_endurance }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      creatureType: Humanoid
+      size:
+        - Medium
+      speed: 30
+      featureIds:
+        - orc_adrenaline_rush
+        - orc_darkvision
+        - orc_relentless_endurance
+
+  - kind: feat
+    id: alert
+    name: Alert
+    aliases: []
+    summary: Origin feat improving Initiative and allowing Initiative swaps.
+    text: Normalized SRD feat record.
+    tags:
+      - origin
+      - initiative
+    facets:
+      - key: featType
+        type: string
+        value: origin
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: origin
+      benefits:
+        - initiative_proficiency
+        - initiative_swap
+  - kind: feat
+    id: defense
+    name: Defense
+    aliases: []
+    summary: Fighting Style feat granting an Armor Class bonus while armored.
+    text: Normalized SRD feat record.
+    tags:
+      - fighting_style
+      - armor
+    facets:
+      - key: featType
+        type: string
+        value: fighting_style
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: fighting_style
+      prerequisite: Fighting Style feature
+      armorClassBonus: 1
+  - kind: feat
+    id: magic_initiate_cleric
+    name: Magic Initiate (Cleric)
+    aliases:
+      - Magic Initiate
+    summary: Origin feat granting constrained Phase 1 Cleric-origin spell choices.
+    text: Normalized SRD feat record bounded to the Phase 1 Cleric spell subset; this is not full Cleric class spell-list access.
+    tags:
+      - origin
+      - spellcasting
+      - cleric
+    facets:
+      - key: featType
+        type: string
+        value: origin
+    linkedRules: []
+    relationships:
+      - kind: offers_spell
+        target: { kind: spell, id: aid }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: bane }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: bless }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: command }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: cure_wounds }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: detect_magic }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: guidance }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: guiding_bolt }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: healing_word }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: hold_person }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: lesser_restoration }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: light }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: prayer_of_healing }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: resistance }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: sacred_flame }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: shield_of_faith }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: spare_the_dying }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: spiritual_weapon }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: thaumaturgy }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: zone_of_truth }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: origin
+      selectionScope: phase1_cleric_spell_subset
+      cantripChoices: 2
+      level1SpellChoices: 1
+      repeatableByDifferentSpellList: true
+  - kind: feat
+    id: magic_initiate_wizard
+    name: Magic Initiate (Wizard)
+    aliases:
+      - Magic Initiate
+    summary: Origin feat granting constrained Sage Wizard-origin appendix spell choices.
+    text: Normalized SRD feat record bounded to the Sage Wizard-origin appendix; this is not Wizard class or full Wizard spell-list support.
+    tags:
+      - origin
+      - spellcasting
+      - wizard_origin
+    facets:
+      - key: featType
+        type: string
+        value: origin
+    linkedRules: []
+    relationships:
+      - kind: offers_spell
+        target: { kind: spell, id: detect_magic }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: mage_hand }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: minor_illusion }
+        qualifiers: []
+      - kind: offers_spell
+        target: { kind: spell, id: prestidigitation }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: origin
+      selectionScope: sage_wizard_origin_appendix
+      cantripChoices: 2
+      level1SpellChoices: 1
+      repeatableByDifferentSpellList: true
+  - kind: feat
+    id: savage_attacker
+    name: Savage Attacker
+    aliases: []
+    summary: Origin feat improving weapon damage reliability once per turn.
+    text: Normalized SRD feat record.
+    tags:
+      - origin
+      - weapon
+    facets:
+      - key: featType
+        type: string
+        value: origin
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: origin
+      trigger: weapon_hit
+      frequency: once_per_turn
+  - kind: feat
+    id: skilled
+    name: Skilled
+    aliases: []
+    summary: Origin feat granting any three skill or tool proficiencies.
+    text: Normalized SRD feat record.
+    tags:
+      - origin
+      - proficiency
+    facets:
+      - key: featType
+        type: string
+        value: origin
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 05-feats.md
+    data:
+      featType: origin
+      proficiencyChoices: 3
+      proficiencyChoiceTypes:
+        - skill
+        - tool
+
+  - kind: feature
+    id: fighting_style
+    name: Fighting Style
+    aliases: []
+    summary: Level 1 Fighter feature granting a Fighting Style feat; Defense is recommended.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - feat_choice
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 1
+      sourceType: class
+      sourceId: fighter
+      recommendedFeatId: defense
+  - kind: feature
+    id: second_wind
+    name: Second Wind
+    aliases: []
+    summary: Level 1 Fighter feature using a Bonus Action to regain Hit Points.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - healing
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 1
+      sourceType: class
+      sourceId: fighter
+      usesAtLevel3: 2
+      recovery:
+        shortRest: 1
+        longRest: all
+  - kind: feature
+    id: weapon_mastery
+    name: Weapon Mastery
+    aliases: []
+    summary: Level 1 Fighter feature enabling mastery properties for three weapon kinds.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - weapon
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 1
+      sourceType: class
+      sourceId: fighter
+      masteryChoicesAtLevel3: 3
+  - kind: feature
+    id: action_surge
+    name: Action Surge
+    aliases: []
+    summary: Level 2 Fighter feature granting one extra non-Magic action on your turn.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - action_economy
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 2
+      sourceType: class
+      sourceId: fighter
+      excludedAction: Magic
+      recovery: short_or_long_rest
+  - kind: feature
+    id: tactical_mind
+    name: Tactical Mind
+    aliases: []
+    summary: Level 2 Fighter feature spending Second Wind to boost a failed ability check.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - ability_check
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 2
+      sourceType: class
+      sourceId: fighter
+      die: 1d10
+      expendsSecondWindOnlyOnSuccess: true
+  - kind: feature
+    id: fighter_subclass
+    name: Fighter Subclass
+    aliases: []
+    summary: Level 3 Fighter feature selecting a Fighter subclass; Champion is supported.
+    text: Normalized SRD feature record.
+    tags:
+      - fighter
+      - subclass
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: fighter
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 3
+      sourceType: class
+      sourceId: fighter
+      supportedSubclassIds:
+        - champion
+  - kind: feature
+    id: improved_critical
+    name: Improved Critical
+    aliases: []
+    summary: Level 3 Champion feature making weapon and Unarmed Strike critical hits on 19-20.
+    text: Normalized SRD feature record.
+    tags:
+      - champion
+      - critical_hit
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: champion
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 3
+      sourceType: subclass
+      sourceId: champion
+      criticalRange:
+        - 19
+        - 20
+  - kind: feature
+    id: remarkable_athlete
+    name: Remarkable Athlete
+    aliases: []
+    summary: Level 3 Champion feature improving Initiative, Athletics, and post-critical movement.
+    text: Normalized SRD feature record.
+    tags:
+      - champion
+      - mobility
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: champion
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/fighter.md
+    data:
+      level: 3
+      sourceType: subclass
+      sourceId: champion
+      advantage:
+        - Initiative
+        - Strength (Athletics)
+      postCriticalMovement: half_speed_no_opportunity_attacks
+
+  - kind: feature
+    id: cleric_spellcasting
+    name: Spellcasting
+    aliases: []
+    summary: Level 1 Cleric feature for Wisdom-based prepared Cleric spellcasting.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - spellcasting
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 1
+      sourceType: class
+      sourceId: cleric
+      spellcastingAbility: Wisdom
+      cantripsKnownAtLevel3: 3
+      preparedSpellsAtLevel3: 6
+      spellSlotsAtLevel3:
+        level1: 4
+        level2: 2
+  - kind: feature
+    id: divine_order
+    name: Divine Order
+    aliases: []
+    summary: Level 1 Cleric feature choosing Protector or Thaumaturge sacred role.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - choice
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 1
+      sourceType: class
+      sourceId: cleric
+      options:
+        - protector
+        - thaumaturge
+  - kind: feature
+    id: channel_divinity
+    name: Channel Divinity
+    aliases: []
+    summary: Level 2 Cleric feature fueling Divine Spark, Turn Undead, and subclass options.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - channel_divinity
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 2
+      sourceType: class
+      sourceId: cleric
+      usesAtLevel3: 2
+      recovery:
+        shortRest: 1
+        longRest: all
+  - kind: feature
+    id: divine_spark
+    name: Divine Spark
+    aliases: []
+    summary: Level 2 Cleric Channel Divinity option for healing or Radiant/Necrotic damage.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - channel_divinity
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 2
+      sourceType: class
+      sourceId: cleric
+      rangeFeet: 30
+      dieAtLevel3: 1d8
+      damageTypes:
+        - Necrotic
+        - Radiant
+      saveAbility: Constitution
+  - kind: feature
+    id: turn_undead
+    name: Turn Undead
+    aliases: []
+    summary: Level 2 Cleric Channel Divinity option frightening and incapacitating Undead.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - channel_divinity
+      - undead
+    facets:
+      - key: level
+        type: number
+        value: 2
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: frightened }
+        qualifiers: []
+      - kind: references_condition
+        target: { kind: condition, id: incapacitated }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 2
+      sourceType: class
+      sourceId: cleric
+      rangeFeet: 30
+      targetCreatureType: Undead
+      saveAbility: Wisdom
+      duration: 1 minute
+      conditionIds:
+        - frightened
+        - incapacitated
+  - kind: feature
+    id: cleric_subclass
+    name: Cleric Subclass
+    aliases: []
+    summary: Level 3 Cleric feature selecting a Cleric subclass; Life Domain is supported.
+    text: Normalized SRD feature record.
+    tags:
+      - cleric
+      - subclass
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: cleric
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 3
+      sourceType: class
+      sourceId: cleric
+      supportedSubclassIds:
+        - life_domain
+  - kind: feature
+    id: disciple_of_life
+    name: Disciple of Life
+    aliases: []
+    summary: Level 3 Life Domain feature adding healing to spell-slot healing spells.
+    text: Normalized SRD feature record.
+    tags:
+      - life_domain
+      - healing
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: life_domain
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 3
+      sourceType: subclass
+      sourceId: life_domain
+      healingBonusFormula: 2 + spell_slot_level
+  - kind: feature
+    id: life_domain_spells
+    name: Life Domain Spells
+    aliases: []
+    summary: Level 3 Life Domain feature always preparing Aid, Bless, Cure Wounds, and Lesser Restoration.
+    text: Normalized SRD feature record.
+    tags:
+      - life_domain
+      - spellcasting
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: life_domain
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 3
+      sourceType: subclass
+      sourceId: life_domain
+      alwaysPreparedSpellIds:
+        - aid
+        - bless
+        - cure_wounds
+        - lesser_restoration
+  - kind: feature
+    id: preserve_life
+    name: Preserve Life
+    aliases: []
+    summary: Level 3 Life Domain Channel Divinity option distributing healing among Bloodied creatures.
+    text: Normalized SRD feature record.
+    tags:
+      - life_domain
+      - channel_divinity
+      - healing
+    facets:
+      - key: level
+        type: number
+        value: 3
+      - key: source
+        type: string
+        value: life_domain
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 03-classes/cleric.md
+    data:
+      level: 3
+      sourceType: subclass
+      sourceId: life_domain
+      healingPoolFormula: 5 * cleric_level
+      rangeFeet: 30
+      targetRestriction: bloodied_creatures
+
+  - kind: feature
+    id: human_resourceful
+    name: Resourceful
+    aliases: []
+    summary: Human trait granting Heroic Inspiration after finishing a Long Rest.
+    text: Normalized SRD species feature record.
+    tags:
+      - human
+      - inspiration
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: human
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: human
+      trigger: long_rest_finished
+  - kind: feature
+    id: human_skillful
+    name: Skillful
+    aliases: []
+    summary: Human trait granting proficiency in one skill of choice.
+    text: Normalized SRD species feature record.
+    tags:
+      - human
+      - proficiency
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: human
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: human
+      skillChoices: 1
+  - kind: feature
+    id: human_versatile_skilled
+    name: Versatile
+    aliases:
+      - Versatile (Skilled)
+    summary: Human trait granting an Origin feat; this slice recommends Skilled.
+    text: Normalized SRD species feature record.
+    tags:
+      - human
+      - feat_choice
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: human
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: human
+      recommendedFeatId: skilled
+  - kind: feature
+    id: dwarven_resilience
+    name: Dwarven Resilience
+    aliases: []
+    summary: Dwarf trait granting poison resistance and Advantage against the Poisoned condition.
+    text: Normalized SRD species feature record.
+    tags:
+      - dwarf
+      - poison
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: dwarf
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: poisoned }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: dwarf
+      damageResistance:
+        - Poison
+      advantageAgainstConditionIds:
+        - poisoned
+  - kind: feature
+    id: dwarven_toughness
+    name: Dwarven Toughness
+    aliases: []
+    summary: Dwarf trait increasing Hit Point maximum by 1 per level.
+    text: Normalized SRD species feature record.
+    tags:
+      - dwarf
+      - hit_points
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: dwarf
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: dwarf
+      hitPointBonusPerLevel: 1
+  - kind: feature
+    id: stonecunning
+    name: Stonecunning
+    aliases: []
+    summary: Dwarf trait granting temporary Tremorsense while on or touching stone.
+    text: Normalized SRD species feature record.
+    tags:
+      - dwarf
+      - senses
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: dwarf
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: dwarf
+      actionType: Bonus Action
+      sense: Tremorsense
+      rangeFeet: 60
+      duration: 10 minutes
+      usesFormula: proficiency_bonus
+      recovery: long_rest
+  - kind: feature
+    id: halfling_brave
+    name: Brave
+    aliases: []
+    summary: Halfling trait granting Advantage against the Frightened condition.
+    text: Normalized SRD species feature record.
+    tags:
+      - halfling
+      - fear
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: halfling
+    linkedRules: []
+    relationships:
+      - kind: references_condition
+        target: { kind: condition, id: frightened }
+        qualifiers: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: halfling
+      advantageAgainstConditionIds:
+        - frightened
+  - kind: feature
+    id: halfling_luck
+    name: Luck
+    aliases:
+      - Halfling Luck
+    summary: Halfling trait rerolling a d20 Test result of 1.
+    text: Normalized SRD species feature record.
+    tags:
+      - halfling
+      - d20_test
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: halfling
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: halfling
+      rerollD20Result: 1
+  - kind: feature
+    id: halfling_nimbleness
+    name: Halfling Nimbleness
+    aliases: []
+    summary: Halfling trait allowing movement through spaces of larger creatures.
+    text: Normalized SRD species feature record.
+    tags:
+      - halfling
+      - movement
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: halfling
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: halfling
+      canMoveThroughLargerCreatureSpaces: true
+  - kind: feature
+    id: naturally_stealthy
+    name: Naturally Stealthy
+    aliases: []
+    summary: Halfling trait allowing Hide when obscured by a larger creature.
+    text: Normalized SRD species feature record.
+    tags:
+      - halfling
+      - stealth
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: halfling
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: halfling
+      hideWithLargerCreatureObscurement: true
+  - kind: feature
+    id: orc_adrenaline_rush
+    name: Adrenaline Rush
+    aliases: []
+    summary: Orc trait taking Dash as a Bonus Action and gaining Temporary Hit Points.
+    text: Normalized SRD species feature record.
+    tags:
+      - orc
+      - movement
+      - temporary_hit_points
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: orc
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: orc
+      actionType: Bonus Action
+      action: Dash
+      temporaryHitPointsFormula: proficiency_bonus
+      usesFormula: proficiency_bonus
+      recovery: short_or_long_rest
+  - kind: feature
+    id: orc_darkvision
+    name: Darkvision
+    aliases:
+      - Orc Darkvision
+    summary: Orc trait granting Darkvision out to 120 feet.
+    text: Normalized SRD species feature record.
+    tags:
+      - orc
+      - senses
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: orc
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: orc
+      sense: Darkvision
+      rangeFeet: 120
+  - kind: feature
+    id: orc_relentless_endurance
+    name: Relentless Endurance
+    aliases: []
+    summary: Orc trait dropping to 1 Hit Point instead of 0 once per Long Rest.
+    text: Normalized SRD species feature record.
+    tags:
+      - orc
+      - survivability
+    facets:
+      - key: level
+        type: number
+        value: 1
+      - key: source
+        type: string
+        value: orc
+    linkedRules: []
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 04-character-origins.md
+    data:
+      level: 1
+      sourceType: species
+      sourceId: orc
+      trigger: reduced_to_0_hp_not_killed_outright
+      resultHitPoints: 1
+      recovery: long_rest

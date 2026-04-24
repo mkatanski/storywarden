@@ -1,0 +1,73 @@
+effects:
+  - id: blinded
+    visibility: public
+    exclusiveSlotKey: blinded
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: charmed
+    visibility: public
+    exclusiveSlotKey: charmed
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: concentration
+    visibility: public
+    exclusiveSlotKey: concentration
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: frightened
+    visibility: public
+    exclusiveSlotKey: frightened
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: grappled
+    visibility: public
+    exclusiveSlotKey: grappled
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: incapacitated
+    visibility: public
+    exclusiveSlotKey: incapacitated
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: invisible
+    visibility: public
+    exclusiveSlotKey: invisible
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: paralyzed
+    visibility: public
+    exclusiveSlotKey: paralyzed
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: poisoned
+    visibility: public
+    exclusiveSlotKey: poisoned
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: prone
+    visibility: public
+    exclusiveSlotKey: prone
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: restrained
+    visibility: public
+    exclusiveSlotKey: restrained
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite
+  - id: unconscious
+    visibility: public
+    exclusiveSlotKey: unconscious
+    exclusiveBehavior: supersede
+    duration:
+      kind: indefinite

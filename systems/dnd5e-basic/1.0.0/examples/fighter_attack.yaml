@@ -1,0 +1,121 @@
+id: fighter_attack
+kind: resolution
+ruleIds:
+  - attack_and_damage
+characters:
+  - id: rowan_ironvale
+    role: actor
+    moduleSheet:
+      identity:
+        name: Rowan Ironvale
+        className: Fighter
+        subclassName: Champion
+        species: Human
+        background: Soldier
+      mechanics:
+        level: 3
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 3
+              selections:
+                - kind: subclass
+                  id: champion
+              breakpointIds: []
+        abilities:
+          strength: 17
+          dexterity: 13
+          constitution: 15
+          intelligence: 8
+          wisdom: 12
+          charisma: 10
+        equipped:
+          armor: chain_mail
+          shield: null
+          weapons:
+            - greatsword
+        preparedSpells: []
+      narrative:
+        origin: Veteran guard from the Briarbridge road patrol.
+    derivedCache:
+      progression: { totalLevel: 3, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 28, armorClass: 16 }
+      resources:
+        hitDiceMax: 3
+        secondWindMax: 2
+        actionSurgeMax: 1
+        channelDivinityMax: 0
+        spellSlots: { 1: 0, 2: 0 }
+      checks: { default: { total: 0 } }
+      saves: { default: { total: 0 } }
+      attacks: { default: { hitBonus: 5 } }
+      spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
+      access: { grantedFeatures: [] }
+  - id: goblin_warrior
+    role: opponent
+    moduleSheet:
+      identity:
+        name: Goblin Warrior
+        className: Fighter
+        species: Orc
+        background: Criminal
+      mechanics:
+        level: 1
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 1
+              selections: []
+              breakpointIds: []
+        abilities:
+          strength: 8
+          dexterity: 15
+          constitution: 10
+          intelligence: 10
+          wisdom: 8
+          charisma: 8
+        equipped:
+          armor: null
+          shield: shield
+          weapons:
+            - scimitar
+        preparedSpells: []
+      narrative:
+        origin: Goblin Warrior stat block proxy for authoring harness proof.
+    derivedCache:
+      progression: { totalLevel: 1, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 10, armorClass: 15 }
+      resources:
+        hitDiceMax: 1
+        secondWindMax: 0
+        actionSurgeMax: 0
+        channelDivinityMax: 0
+        spellSlots: { 1: 0, 2: 0 }
+      checks: { default: { total: 0 } }
+      saves: { default: { total: 0 } }
+      attacks: { default: { hitBonus: 4 } }
+      spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
+      access: { grantedFeatures: [] }
+request:
+  method: attack
+  payload:
+    profileId: weapon_attack
+    actorSubject:
+      kind: character
+      id: rowan_ironvale
+    opponentSubject:
+      kind: character
+      id: goblin_warrior
+    actor:
+      source: rolled
+      seed: 1
+expect:
+  kind: attack
+  profileId: weapon_attack
+  sourceOfResolution: rolled
+  classification: success
+  target:
+    kind: armor_class
+    value: 15

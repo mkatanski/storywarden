@@ -2,14 +2,16 @@
 
 ## Summary
 
-`codex-dm` now has a completed platform layer on `main`.
+`codex-dm` now has a completed platform layer and a focused first
+`dnd5e-basic` module slice.
 
-The platform-readiness epics are done. The next major milestone is no longer another platform epic. It is the first real D&D system module.
+The platform-readiness epics are done. The first real D&D system module now
+exists as a narrow SRD-backed slice rather than a broad D&D implementation.
 
 The repo is therefore in this state:
 
 - platform: ready
-- first serious game module: not started
+- first serious game module: focused level 1-3 `dnd5e-basic@1.0.0` slice
 - architecture stance: still system-agnostic
 
 ## What The App Can Do Right Now
@@ -169,6 +171,23 @@ The repo is therefore in this state:
 - ship:
   - a minimal smoke pack: `systems/example-fantasy/0.2.0/`
   - a richer reference pack: `systems/reference-adventure/0.1.0/`
+  - a focused SRD-backed D&D slice: `systems/dnd5e-basic/1.0.0/`
+
+### D&D Basic Slice
+
+`systems/dnd5e-basic/1.0.0/` is the first focused playable module slice. It
+supports Fighter and Cleric characters from levels 1-3, a bounded set of
+species/backgrounds, starter equipment, selected Cleric and origin spells,
+starter monsters, runtime mechanics definitions, starter character templates,
+and authoring-only proof examples.
+
+It is not a complete D&D game. It does not include the full SRD, broad class or
+species coverage, full condition automation, full spellcasting edge cases,
+attunement, charges, rich containers, or a runtime adventure/campaign artifact
+model.
+
+Phase 1 still needs manual live-play proof through the GM runtime before this
+slice should be treated as fully play-validated.
 
 ## Operator-Facing Commands
 
@@ -201,42 +220,36 @@ In the live REPL, the app currently supports:
 
 ## Important Current Limits
 
-The platform is ready, but the repo does not yet contain a real D&D rules/content module.
+The platform is ready and the repo contains a focused first D&D rules/content
+module slice, but not a full D&D game.
 
 What is still missing:
 
-- D&D classes, species, backgrounds, items, spells, monsters, and progression
-  data
-- a first playable D&D module under `systems/dnd5e-basic/...`
-- module-authored legality/configuration for the supported D&D slice on top of
-  the shipped runtime seams
+- broader D&D classes, species, backgrounds, items, spells, monsters, and
+  progression data outside the focused level 1-3 slice
+- manual live-play proof through the GM runtime
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
+- full automated condition modifier behavior
 - vector retrieval
 - hybrid/plugin module execution
 - cloud sync or multi-user product layers
 
 ## Immediate Next Steps
 
-The next work should be the first D&D module and its validation proof, not
-another generic platform foundation epic.
+The next work should be validation and live-play proof for the focused
+`dnd5e-basic` slice, not another generic platform foundation epic.
 
 Recommended order:
 
-1. lock the first playable D&D slice
-2. scaffold `systems/dnd5e-basic/1.0.0/`
-3. author:
-   - character schema
-   - resources/effects
-   - cadence/resolution definitions
-   - inventory, powers, and creature configuration on top of the shipped
-     runtime seams
-   - prompt fragments
-   - starter rules and normalized compendium data
-4. prove it with:
+1. run final module validation for `dnd5e-basic@1.0.0`
+2. run manual live-play proof scenarios through the GM runtime
+3. record any gaps as focused follow-up issues rather than expanding Phase 1
+   into a broad D&D implementation
+4. keep the proof boundary clear:
    - `npm run module:check -- dnd5e-basic@1.0.0`
-   - end-to-end local sessions
-   - live-play proof scenarios
+   - authoring-only `examples/`
+   - manual GM runtime play proof
 
 ## After The First D&D Module
 

@@ -1,0 +1,38 @@
+identity:
+  name: Elian Voss
+  className: Cleric
+  subclassName: Life Domain
+  species: Dwarf
+  background: Acolyte
+mechanics:
+  level: 3
+  proficiencyBonus: 2
+  advancement:
+    tracks:
+      - trackId: class_progression
+        rank: 3
+        selections:
+          - kind: subclass
+            id: life_domain
+        breakpointIds: []
+  abilities:
+    strength: 14
+    dexterity: 8
+    constitution: 14
+    intelligence: 10
+    wisdom: 17
+    charisma: 12
+  equipped:
+    armor: chain_shirt
+    shield: shield
+    weapons:
+      - mace
+  preparedSpells:
+    - bless
+    - cure_wounds
+    - guiding_bolt
+    - shield_of_faith
+    - aid
+    - lesser_restoration
+narrative:
+  origin: Shrine keeper investigating the disturbance below Briarbridge.

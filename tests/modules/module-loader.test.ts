@@ -582,7 +582,12 @@ describe('loadSystemModule', () => {
         '    sourceKinds:',
         '      - class',
         '    targetKinds:',
-        '      - feature'
+        '      - feature',
+        '  - id: cross_reference',
+        '    sourceKinds:',
+        '      - rules_section',
+        '    targetKinds:',
+        '      - rules_section'
       ],
       sourcesLines: [
         'sources:',

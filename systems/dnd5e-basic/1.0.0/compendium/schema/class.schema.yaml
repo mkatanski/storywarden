@@ -1,0 +1,34 @@
+type: object
+required:
+  - hitDie
+  - primaryAbility
+  - supportedLevels
+properties:
+  hitDie:
+    type: string
+    enum:
+      - d8
+      - d10
+  primaryAbility:
+    type: array
+    items:
+      type: string
+      enum:
+        - Strength
+        - Dexterity
+        - Wisdom
+    minItems: 1
+  supportedLevels:
+    type: object
+    required:
+      - min
+      - max
+    properties:
+      min:
+        type: integer
+        minimum: 1
+      max:
+        type: integer
+        maximum: 3
+    additionalProperties: false
+additionalProperties: true

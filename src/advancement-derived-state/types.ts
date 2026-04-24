@@ -45,6 +45,17 @@ export type CompiledCharacterDerivedState = {
   derivedCacheView: Record<string, unknown>;
 };
 
+export type DerivedRuntimeCollectionItemView = {
+  itemRef: PackScopedRef;
+  location: string;
+  assignmentKey?: string;
+};
+
+export type DerivedRuntimeCollectionsView = {
+  ownedItems: DerivedRuntimeCollectionItemView[];
+  preparedPowerRefs: PackScopedRef[];
+};
+
 export type AdvancementDerivedStateProvider = {
   id: string;
   version: string;
@@ -52,6 +63,7 @@ export type AdvancementDerivedStateProvider = {
     characterId: string;
     sheetVersion: number;
     moduleSheet: Record<string, unknown>;
+    runtimeCollections?: DerivedRuntimeCollectionsView;
     config: AdvancementDerivedActorStateConfig;
     lookup: Record<string, unknown>;
   }): CompiledCharacterDerivedState;

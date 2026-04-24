@@ -1,0 +1,268 @@
+records:
+  - kind: condition
+    id: blinded
+    name: Blinded
+    aliases: []
+    summary: The creature cannot see and suffers sight-based penalties.
+    text: A Blinded creature cannot see, automatically fails sight-based ability checks, has Disadvantage on attack rolls, and attacks against it have Advantage.
+    tags:
+      - condition
+      - senses
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: blinded
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#blinded-condition
+    data:
+      runtimeEffectId: blinded
+      appliedMechanically: false
+  - kind: condition
+    id: charmed
+    name: Charmed
+    aliases: []
+    summary: The creature is socially constrained against the charmer.
+    text: A Charmed creature cannot attack the charmer or target the charmer with harmful abilities or magical effects, and the charmer has Advantage on social checks against it.
+    tags:
+      - condition
+      - social
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: charmed
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#charmed-condition
+    data:
+      runtimeEffectId: charmed
+      appliedMechanically: false
+  - kind: condition
+    id: frightened
+    name: Frightened
+    aliases: []
+    summary: The creature is impaired while the fear source is in view.
+    text: A Frightened creature has Disadvantage on ability checks and attack rolls while the source of fear is within line of sight, and it cannot willingly move closer to that source.
+    tags:
+      - condition
+      - fear
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: frightened
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#frightened-condition
+    data:
+      runtimeEffectId: frightened
+      appliedMechanically: false
+  - kind: condition
+    id: grappled
+    name: Grappled
+    aliases: []
+    summary: The creature is held in place by a grappler or restraining effect.
+    text: A Grappled creature's Speed is 0 and cannot increase. The condition ends if the grappler is Incapacitated, the grappled creature leaves the grapple's range, or another rule ends the grapple.
+    tags:
+      - condition
+      - movement
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: grappled
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#grappled-condition
+    data:
+      runtimeEffectId: grappled
+      appliedMechanically: false
+  - kind: condition
+    id: incapacitated
+    name: Incapacitated
+    aliases: []
+    summary: The creature cannot act or concentrate.
+    text: An Incapacitated creature cannot take actions, Bonus Actions, or Reactions. Its Concentration breaks, speech is limited, and it has Disadvantage on Initiative if Incapacitated when Initiative is rolled.
+    tags:
+      - condition
+      - action_denial
+      - concentration
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: incapacitated
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#incapacitated-condition
+    data:
+      runtimeEffectId: incapacitated
+      appliedMechanically: false
+  - kind: condition
+    id: invisible
+    name: Invisible
+    aliases: []
+    summary: The creature cannot be seen without special senses or magic.
+    text: An Invisible creature has Advantage on Initiative if Invisible when Initiative is rolled, attacks against it have Disadvantage, and its attacks have Advantage unless a rule or sense negates the benefit.
+    tags:
+      - condition
+      - senses
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: invisible
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#invisible-condition
+    data:
+      runtimeEffectId: invisible
+      appliedMechanically: false
+  - kind: condition
+    id: paralyzed
+    name: Paralyzed
+    aliases: []
+    summary: The creature is Incapacitated, immobile, and especially vulnerable.
+    text: A Paralyzed creature has the Incapacitated condition, cannot move or speak, automatically fails Strength and Dexterity saves, attacks against it have Advantage, and hits from nearby attackers are Critical Hits.
+    tags:
+      - condition
+      - action_denial
+      - critical_hit
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: paralyzed
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#paralyzed-condition
+    data:
+      runtimeEffectId: paralyzed
+      appliedMechanically: false
+  - kind: condition
+    id: poisoned
+    name: Poisoned
+    aliases: []
+    summary: The creature is impaired by poison.
+    text: A Poisoned creature has Disadvantage on attack rolls and ability checks.
+    tags:
+      - condition
+      - poison
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: poisoned
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#poisoned-condition
+    data:
+      runtimeEffectId: poisoned
+      appliedMechanically: false
+  - kind: condition
+    id: prone
+    name: Prone
+    aliases: []
+    summary: The creature is lying down and must crawl or stand to move normally.
+    text: A Prone creature's only movement option is crawling unless it stands up. It has Disadvantage on attack rolls, attacks against it within 5 feet have Advantage, and other attacks against it have Disadvantage.
+    tags:
+      - condition
+      - movement
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: prone
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#prone-condition
+    data:
+      runtimeEffectId: prone
+      appliedMechanically: false
+  - kind: condition
+    id: restrained
+    name: Restrained
+    aliases: []
+    summary: The creature is held back and easier to hit.
+    text: A Restrained creature's Speed is 0 and cannot increase. Its attack rolls have Disadvantage, attacks against it have Advantage, and it has Disadvantage on Dexterity saving throws.
+    tags:
+      - condition
+      - movement
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: restrained
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#restrained-condition
+    data:
+      runtimeEffectId: restrained
+      appliedMechanically: false
+  - kind: condition
+    id: unconscious
+    name: Unconscious
+    aliases: []
+    summary: The creature is inert, unaware, and unable to act.
+    text: An Unconscious creature has the Incapacitated and Prone conditions, drops what it is holding, cannot move or speak, is unaware of surroundings, automatically fails Strength and Dexterity saves, and is especially vulnerable to nearby hits.
+    tags:
+      - condition
+      - action_denial
+      - dying
+    facets:
+      - key: runtimeEffect
+        type: string
+        value: unconscious
+    linkedRules:
+      - kind: rules_section
+        id: conditions
+    relationships: []
+    source:
+      - sourceId: srd_5_2_1
+        citation: SRD 5.2.1
+        locator: 08-rules-glossary.md#unconscious-condition
+    data:
+      runtimeEffectId: unconscious
+      appliedMechanically: false

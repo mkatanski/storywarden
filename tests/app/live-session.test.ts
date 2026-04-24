@@ -1364,6 +1364,146 @@ tone:
     );
   });
 
+  it('refreshes dnd5e derived mechanics from owned collection mutations in live sessions', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const characters = createCharacterRepository(db);
+    const derivedState = createCharacterDerivedStateRepository(db);
+    const campaignId = 'campaign-dnd-owned-refresh';
+    const characterId = 'pc_cleric_1';
+
+    campaigns.ensure({
+      id: campaignId,
+      name: 'D&D Owned Refresh',
+      playMode: 'solo',
+      systemModuleId: 'dnd5e-basic',
+      systemModuleVersion: '1.0.0',
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    await fs.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), {
+      recursive: true
+    });
+    await fs.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({
+        locale: 'en',
+        version: 1
+      }),
+      'utf8'
+    );
+    characters.upsert({
+      id: characterId,
+      campaignId,
+      systemModuleId: 'dnd5e-basic',
+      systemModuleVersion: '1.0.0',
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: {
+          name: 'Elian',
+          className: 'Cleric',
+          species: 'Dwarf',
+          background: 'Acolyte'
+        },
+        mechanics: {
+          level: 3,
+          advancement: {
+            tracks: [
+              {
+                trackId: 'class_progression',
+                rank: 3,
+                selections: [{ kind: 'subclass', id: 'life_domain' }],
+                breakpointIds: []
+              }
+            ]
+          },
+          abilities: {
+            strength: 14,
+            dexterity: 8,
+            constitution: 14,
+            intelligence: 10,
+            wisdom: 17,
+            charisma: 12
+          },
+          equipped: {
+            armor: 'chain_shirt',
+            shield: null,
+            weapons: ['mace']
+          },
+          preparedSpells: ['bless']
+        }
+      },
+      derivedCache: {
+        displayName: 'Elian',
+        summary: ['Cleric'],
+        defense: {
+          armorClass: 12
+        }
+      }
+    });
+    derivedState.upsert({
+      characterId,
+      advancementState: {
+        tracks: []
+      },
+      document: {
+        providerId: 'dnd5e_srd_v1',
+        providerVersion: '1',
+        sourceSheetVersion: 1,
+        compiledAt: '2026-04-24T12:00:00.000Z',
+        outputs: [
+          {
+            kind: 'access_ref',
+            id: 'prepared_spell',
+            ref: { kind: 'spell', id: 'bless' }
+          }
+        ]
+      }
+    });
+
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        campaignId,
+        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        runNarration: async (_input, _context, helpers) => {
+          const item = (await helpers.registry.execute('grant_owned_item', {
+            owner: { kind: 'character', id: characterId },
+            itemRef: { kind: 'item', id: 'chain_mail' },
+            quantity: 1
+          })) as { id: string };
+
+          await helpers.registry.execute('set_owned_item_location', {
+            itemInstanceId: item.id,
+            location: 'equipped',
+            assignmentKey: 'armor'
+          });
+
+          return 'equipped';
+        }
+      }
+    );
+
+    await expect(session.handleInput('Equip the chain mail.')).resolves.toEqual({
+      output: 'equipped'
+    });
+    expect(characters.get(characterId)?.derivedCache).toEqual(
+      expect.objectContaining({
+        defense: expect.objectContaining({
+          armorClass: 16
+        })
+      })
+    );
+  });
+
   it('keeps owned collections stable while encounter entities are instantiated and removed in live sessions', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');

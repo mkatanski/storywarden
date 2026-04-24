@@ -1,0 +1,66 @@
+recipes:
+  - id: starter_class_reference
+    seedKinds:
+      - class
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - grants_feature
+      - offers_subclass
+      - offers_spell
+      - available_to
+    allowFollowupHop: true
+    maxRecords: 30
+    maxRulesSections: 12
+    maxRelationships: 60
+  - id: spell_use
+    seedKinds:
+      - spell
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - available_to
+      - references_condition
+    allowFollowupHop: true
+    maxRecords: 12
+    maxRulesSections: 8
+    maxRelationships: 20
+  - id: feature_use
+    seedKinds:
+      - feature
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - references_condition
+    allowFollowupHop: false
+    maxRecords: 8
+    maxRulesSections: 8
+    maxRelationships: 12
+  - id: attack
+    seedKinds:
+      - item
+      - creature
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - references_condition
+    allowFollowupHop: false
+    maxRecords: 8
+    maxRulesSections: 8
+    maxRelationships: 12
+  - id: rest_or_recovery
+    seedKinds:
+      - feature
+      - condition
+    includeDirectLinkedRules: true
+    relationshipKinds: []
+    allowFollowupHop: false
+    maxRecords: 8
+    maxRulesSections: 8
+    maxRelationships: 8
+  - id: creature_lookup
+    seedKinds:
+      - creature
+    includeDirectLinkedRules: true
+    relationshipKinds:
+      - references_condition
+    allowFollowupHop: true
+    maxRecords: 10
+    maxRulesSections: 8
+    maxRelationships: 20

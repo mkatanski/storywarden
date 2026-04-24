@@ -1,0 +1,114 @@
+kinds:
+  - id: class
+    dataSchema: schema/class.schema.yaml
+    filterableFacetKeys:
+      - role
+    relationshipKinds:
+      - grants_feature
+      - offers_subclass
+      - offers_spell
+  - id: subclass
+    dataSchema: schema/subclass.schema.yaml
+    filterableFacetKeys:
+      - class
+    relationshipKinds:
+      - grants_feature
+  - id: background
+    dataSchema: schema/background.schema.yaml
+    filterableFacetKeys:
+      - originType
+    relationshipKinds:
+      - grants_feat
+      - grants_item
+      - offers_spell
+  - id: species
+    dataSchema: schema/species.schema.yaml
+    filterableFacetKeys:
+      - size
+    relationshipKinds:
+      - grants_feature
+  - id: feat
+    dataSchema: schema/feat.schema.yaml
+    filterableFacetKeys:
+      - featType
+    relationshipKinds:
+      - offers_spell
+  - id: feature
+    dataSchema: schema/feature.schema.yaml
+    filterableFacetKeys:
+      - level
+      - source
+    relationshipKinds:
+      - references_condition
+  - id: spell
+    dataSchema: schema/spell.schema.yaml
+    filterableFacetKeys:
+      - level
+      - school
+      - sourceList
+    relationshipKinds:
+      - available_to
+      - references_condition
+  - id: item
+    dataSchema: schema/item.schema.yaml
+    filterableFacetKeys:
+      - itemType
+      - category
+    relationshipKinds: []
+  - id: creature
+    dataSchema: schema/creature.schema.yaml
+    filterableFacetKeys:
+      - challengeRating
+      - creatureType
+    relationshipKinds:
+      - references_condition
+  - id: condition
+    dataSchema: schema/condition.schema.yaml
+    filterableFacetKeys:
+      - runtimeEffect
+    relationshipKinds: []
+relationshipKinds:
+  - id: grants_feature
+    sourceKinds:
+      - class
+      - subclass
+      - species
+    targetKinds:
+      - feature
+  - id: offers_subclass
+    sourceKinds:
+      - class
+    targetKinds:
+      - subclass
+  - id: grants_feat
+    sourceKinds:
+      - background
+    targetKinds:
+      - feat
+  - id: grants_item
+    sourceKinds:
+      - background
+    targetKinds:
+      - item
+  - id: offers_spell
+    sourceKinds:
+      - class
+      - background
+      - feat
+    targetKinds:
+      - spell
+  - id: available_to
+    sourceKinds:
+      - spell
+    targetKinds:
+      - class
+      - background
+      - feat
+  - id: references_condition
+    sourceKinds:
+      - rules_section
+      - feature
+      - spell
+      - creature
+    targetKinds:
+      - condition

@@ -8,12 +8,14 @@ import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
+import { createCharacterDerivedStateRepository } from '../../src/db/repositories/character-derived-state-repository.js';
 import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
 import { createOwnedItemRepository } from '../../src/db/repositories/owned-item-repository.js';
 import { createPreparedPowerRepository } from '../../src/db/repositories/prepared-power-repository.js';
 import { createCharacterService } from '../../src/characters/service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import { createOwnedRuntimeCollectionsService } from '../../src/owned-runtime-collections/service.js';
+import { createAdvancementDerivedStateService } from '../../src/advancement-derived-state/service.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -54,6 +56,31 @@ const advancementLookup = {
   resolveNumericScale: vi.fn(() => 2),
   resolveGrantedAccess: vi.fn(() => [])
 };
+
+function createDnd5eBasicLookup() {
+  return {
+    resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
+    resolveNumericScale: ({ scaleId, rank }: { scaleId: string; rank: number }) =>
+      scaleId === 'proficiency_bonus' && rank >= 1 ? 2 : 0,
+    resolveGrantedAccess: () =>
+      [
+        'bless',
+        'cure_wounds',
+        'guiding_bolt',
+        'shield_of_faith',
+        'healing_word',
+        'command',
+        'detect_magic',
+        'bane',
+        'aid',
+        'hold_person',
+        'lesser_restoration',
+        'prayer_of_healing',
+        'spiritual_weapon',
+        'zone_of_truth'
+      ].map((id) => ({ kind: 'spell' as const, id }))
+  };
+}
 
 describe('createCharacterService', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
@@ -660,6 +687,184 @@ describe('createCharacterService', () => {
       granted: [],
       prepared: []
     });
+  });
+
+  it('seeds canonical owned collections from dnd5e-basic starter sheets on import', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const derivedRepo = createCharacterDerivedStateRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Briarbridge',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url)
+    );
+    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
+      ownedItems: createOwnedItemRepository(db),
+      preparedPowers: createPreparedPowerRepository(db),
+      listGrantedPowerRefs: (owner) =>
+        derivedRepo.get(owner.id)?.document.outputs.flatMap((output) =>
+          output.kind === 'access_ref' ? [output.ref] : []
+        ) ?? []
+    });
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService: createCharacterStateProjectionService({
+        resourceRepo,
+        effectRepo,
+        resources: system.resources,
+        effects: system.effects
+      }),
+      advancementDerivedStateService: createAdvancementDerivedStateService({
+        system,
+        repo: derivedRepo,
+        now: () => '2026-04-24T00:00:00.000Z'
+      }),
+      advancementDerivedStateLookup: createDnd5eBasicLookup(),
+      ownedRuntimeCollections,
+      system
+    });
+
+    const imported = service.importLibraryCharacter({
+      campaignId,
+      templateId: 'briarbridge-cleric'
+    });
+    const owner = { kind: 'character' as const, id: imported.characterId };
+
+    expect(
+      ownedRuntimeCollections
+        .listOwnedItems(owner)
+        .map((item) => ({
+          itemRef: item.itemRef,
+          location: item.location,
+          assignmentKey: item.assignmentKey
+        }))
+        .sort((left, right) =>
+          String(left.assignmentKey).localeCompare(String(right.assignmentKey))
+        )
+    ).toEqual([
+      {
+        itemRef: { kind: 'item', id: 'chain_shirt' },
+        location: 'equipped',
+        assignmentKey: 'armor'
+      },
+      {
+        itemRef: { kind: 'item', id: 'shield' },
+        location: 'equipped',
+        assignmentKey: 'shield'
+      },
+      {
+        itemRef: { kind: 'item', id: 'mace' },
+        location: 'equipped',
+        assignmentKey: 'weapon'
+      }
+    ]);
+    expect(
+      ownedRuntimeCollections
+        .listPowerState(owner)
+        .prepared.map((power) => power.powerRef)
+        .sort((left, right) => left.id.localeCompare(right.id))
+    ).toEqual([
+      { kind: 'spell', id: 'aid' },
+      { kind: 'spell', id: 'bless' },
+      { kind: 'spell', id: 'cure_wounds' },
+      { kind: 'spell', id: 'guiding_bolt' },
+      { kind: 'spell', id: 'lesser_restoration' },
+      { kind: 'spell', id: 'shield_of_faith' }
+    ]);
+  });
+
+  it('refreshes dnd5e-basic derived mechanics from canonical owned collection mutations', () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const repo = createCharacterRepository(db);
+    const derivedRepo = createCharacterDerivedStateRepository(db);
+    const resourceRepo = createCharacterResourceRepository(db);
+    const effectRepo = createCharacterEffectRepository(db);
+    const campaignId = campaigns.create({
+      name: 'Briarbridge',
+      playMode: 'solo'
+    });
+    const system = loadSystemModule(
+      new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url)
+    );
+    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
+      ownedItems: createOwnedItemRepository(db),
+      preparedPowers: createPreparedPowerRepository(db),
+      listGrantedPowerRefs: (owner) =>
+        derivedRepo.get(owner.id)?.document.outputs.flatMap((output) =>
+          output.kind === 'access_ref' ? [output.ref] : []
+        ) ?? []
+    });
+    const service = createCharacterService({
+      dataDir,
+      repo,
+      transaction: createTransactionRunner(db),
+      projectionService: createCharacterStateProjectionService({
+        resourceRepo,
+        effectRepo,
+        resources: system.resources,
+        effects: system.effects
+      }),
+      advancementDerivedStateService: createAdvancementDerivedStateService({
+        system,
+        repo: derivedRepo,
+        now: () => '2026-04-24T00:00:00.000Z'
+      }),
+      advancementDerivedStateLookup: createDnd5eBasicLookup(),
+      ownedRuntimeCollections,
+      system
+    });
+    const imported = service.importLibraryCharacter({
+      campaignId,
+      templateId: 'briarbridge-cleric'
+    });
+    const owner = { kind: 'character' as const, id: imported.characterId };
+    const chainShirt = ownedRuntimeCollections
+      .listOwnedItems(owner)
+      .find((item) => item.itemRef.id === 'chain_shirt');
+
+    expect(chainShirt).toBeDefined();
+    ownedRuntimeCollections.setItemLocation({
+      itemInstanceId: chainShirt!.id,
+      location: 'carried'
+    });
+    const chainMail = ownedRuntimeCollections.grantItem({
+      owner,
+      itemRef: { kind: 'item', id: 'chain_mail' },
+      quantity: 1
+    });
+    ownedRuntimeCollections.setItemLocation({
+      itemInstanceId: chainMail.id,
+      location: 'equipped',
+      assignmentKey: 'armor'
+    });
+
+    service.refreshCharacterProjection({
+      campaignId,
+      characterId: imported.characterId,
+      trigger: 'runtime_collection_mutated'
+    });
+
+    expect(repo.get(imported.characterId)?.derivedCache).toEqual(
+      expect.objectContaining({
+        defense: expect.objectContaining({
+          armorClass: 18
+        })
+      })
+    );
   });
 
   it('rolls back character and runtime resource writes when reconciliation fails', () => {

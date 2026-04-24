@@ -1,0 +1,90 @@
+id: short_rest_recovery
+kind: recovery
+ruleIds:
+  - rest_and_recovery
+characters:
+  - id: rowan_ironvale
+    role: actor
+    moduleSheet:
+      identity:
+        name: Rowan Ironvale
+        className: Fighter
+        subclassName: Champion
+        species: Human
+        background: Soldier
+      mechanics:
+        level: 3
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 3
+              selections:
+                - kind: subclass
+                  id: champion
+              breakpointIds: []
+        abilities:
+          strength: 17
+          dexterity: 13
+          constitution: 15
+          intelligence: 8
+          wisdom: 12
+          charisma: 10
+        equipped:
+          armor: chain_mail
+          shield: null
+          weapons:
+            - greatsword
+        preparedSpells: []
+      narrative:
+        origin: Veteran guard from the Briarbridge road patrol.
+    derivedCache:
+      progression: { totalLevel: 3, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 28, armorClass: 16 }
+      resources:
+        hitDiceMax: 3
+        secondWindMax: 2
+        actionSurgeMax: 1
+        channelDivinityMax: 0
+        spellSlots: { 1: 0, 2: 0 }
+      checks: { default: { total: 0 } }
+      saves: { default: { total: 0 } }
+      attacks: { default: { hitBonus: 5 } }
+      spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
+      access: { grantedFeatures: [] }
+request:
+  method: apply
+  payload:
+    characterId: rowan_ironvale
+    recoveryId: short_rest
+    context:
+      elapsed:
+        unit: hour
+        amount: 1
+      interrupted: false
+    reasonCode: short_rest_after_shrine_threshold
+expect:
+  characterId: rowan_ironvale
+  recoveryId: short_rest
+  reasonCode: short_rest_after_shrine_threshold
+  resourceChanges:
+    - resourceId: second_wind
+      changeKind: restored
+      before: { currentValue: 2, maxValue: 2 }
+      after: { currentValue: 2, maxValue: 2 }
+      reasonCode: short_rest_after_shrine_threshold
+      visibility: public
+    - resourceId: action_surge
+      changeKind: restored
+      before: { currentValue: 1, maxValue: 1 }
+      after: { currentValue: 1, maxValue: 1 }
+      reasonCode: short_rest_after_shrine_threshold
+      visibility: public
+    - characterId: rowan_ironvale
+      resourceId: channel_divinity
+      changeKind: restored
+      before: { currentValue: 0, maxValue: 0 }
+      after: { currentValue: 0, maxValue: 0 }
+      reasonCode: short_rest_after_shrine_threshold
+      visibility: public
+  effectChanges: []

@@ -1,0 +1,200 @@
+type: prompt_assisted
+steps:
+  - id: class
+    prompt: Choose Fighter or Cleric for this D&D Basic slice.
+    target: /identity/className
+    options:
+      - id: fighter
+        label: Fighter
+        apply:
+          - op: set
+            path: /identity/className
+            value: Fighter
+          - op: set
+            path: /mechanics/abilities
+            value:
+              strength: 17
+              dexterity: 13
+              constitution: 15
+              intelligence: 8
+              wisdom: 12
+              charisma: 10
+          - op: set
+            path: /mechanics/equipped
+            value:
+              armor: chain_mail
+              shield: null
+              weapons:
+                - greatsword
+          - op: set
+            path: /mechanics/preparedSpells
+            value: []
+      - id: cleric
+        label: Cleric
+        apply:
+          - op: set
+            path: /identity/className
+            value: Cleric
+          - op: set
+            path: /mechanics/abilities
+            value:
+              strength: 14
+              dexterity: 8
+              constitution: 14
+              intelligence: 10
+              wisdom: 17
+              charisma: 12
+          - op: set
+            path: /mechanics/equipped
+            value:
+              armor: chain_shirt
+              shield: shield
+              weapons:
+                - mace
+          - op: set
+            path: /mechanics/preparedSpells
+            value:
+              - bless
+              - cure_wounds
+              - guiding_bolt
+              - shield_of_faith
+  - id: level
+    prompt: Choose level 1, 2, or 3 for this D&D Basic slice.
+    target: /mechanics
+    options:
+      - id: level-1
+        label: Level 1
+        apply:
+          - op: set
+            path: /mechanics/level
+            value: 1
+          - op: set
+            path: /mechanics/proficiencyBonus
+            value: 2
+          - op: set
+            path: /mechanics/advancement
+            value:
+              tracks:
+                - trackId: class_progression
+                  rank: 1
+                  selections: []
+                  breakpointIds: []
+      - id: level-2
+        label: Level 2
+        apply:
+          - op: set
+            path: /mechanics/level
+            value: 2
+          - op: set
+            path: /mechanics/proficiencyBonus
+            value: 2
+          - op: set
+            path: /mechanics/advancement
+            value:
+              tracks:
+                - trackId: class_progression
+                  rank: 2
+                  selections: []
+                  breakpointIds: []
+      - id: level-3
+        label: Level 3
+        apply:
+          - op: set
+            path: /mechanics/level
+            value: 3
+          - op: set
+            path: /mechanics/proficiencyBonus
+            value: 2
+          - op: set
+            path: /mechanics/advancement
+            value:
+              tracks:
+                - trackId: class_progression
+                  rank: 3
+                  selections: []
+                  breakpointIds: []
+  - id: subclass
+    prompt: At level 3, choose Champion for Fighter or Life Domain for Cleric. Choose No subclass for levels 1-2.
+    target: /identity/subclassName
+    options:
+      - id: no-subclass
+        label: No subclass
+        apply: []
+      - id: champion
+        label: Champion
+        apply:
+          - op: set
+            path: /identity/subclassName
+            value: Champion
+          - op: set
+            path: /mechanics/advancement/tracks/0/selections
+            value:
+              - kind: subclass
+                id: champion
+      - id: life-domain
+        label: Life Domain
+        apply:
+          - op: set
+            path: /identity/subclassName
+            value: Life Domain
+          - op: set
+            path: /mechanics/advancement/tracks/0/selections
+            value:
+              - kind: subclass
+                id: life_domain
+  - id: species
+    prompt: Choose Human, Dwarf, Halfling, or Orc for this D&D Basic slice.
+    target: /identity/species
+    options:
+      - id: human
+        label: Human
+        apply:
+          - op: set
+            path: /identity/species
+            value: Human
+      - id: dwarf
+        label: Dwarf
+        apply:
+          - op: set
+            path: /identity/species
+            value: Dwarf
+      - id: halfling
+        label: Halfling
+        apply:
+          - op: set
+            path: /identity/species
+            value: Halfling
+      - id: orc
+        label: Orc
+        apply:
+          - op: set
+            path: /identity/species
+            value: Orc
+  - id: background
+    prompt: Choose Acolyte, Criminal, Sage, or Soldier for this D&D Basic slice.
+    target: /identity/background
+    options:
+      - id: acolyte
+        label: Acolyte
+        apply:
+          - op: set
+            path: /identity/background
+            value: Acolyte
+      - id: criminal
+        label: Criminal
+        apply:
+          - op: set
+            path: /identity/background
+            value: Criminal
+      - id: sage
+        label: Sage
+        apply:
+          - op: set
+            path: /identity/background
+            value: Sage
+      - id: soldier
+        label: Soldier
+        apply:
+          - op: set
+            path: /identity/background
+            value: Soldier

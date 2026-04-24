@@ -1,0 +1,27 @@
+type: object
+required:
+  - abilityScores
+  - skillProficiencies
+  - featId
+properties:
+  abilityScores:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    minItems: 1
+  skillProficiencies:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    minItems: 1
+  featId:
+    type: string
+    minLength: 1
+  toolProficiencies:
+    type: array
+    items:
+      type: string
+      minLength: 1
+additionalProperties: true

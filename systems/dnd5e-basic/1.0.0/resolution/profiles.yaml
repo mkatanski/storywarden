@@ -1,0 +1,69 @@
+profiles:
+  - id: ability_check
+    kind: check
+    modifier:
+      terms:
+        - label: Ability check total
+          source: derived_cache
+          scope: actor
+          path: /checks/default/total
+
+  - id: saving_throw
+    kind: save
+    modifier:
+      terms:
+        - label: Saving throw total
+          source: derived_cache
+          scope: actor
+          path: /saves/default/total
+
+  - id: weapon_attack
+    kind: attack
+    modifier:
+      terms:
+        - label: Weapon attack hit bonus
+          source: derived_cache
+          scope: actor
+          path: /attacks/default/hitBonus
+    target:
+      label: Armor Class
+      targetKind: armor_class
+      source: derived_cache
+      scope: opponent
+      path: /defense/armorClass
+
+  - id: spell_attack
+    kind: attack
+    modifier:
+      terms:
+        - label: Spell attack modifier
+          source: derived_cache
+          scope: actor
+          path: /spellcasting/spellAttackModifier
+    target:
+      label: Armor Class
+      targetKind: armor_class
+      source: derived_cache
+      scope: opponent
+      path: /defense/armorClass
+
+  - id: spell_save
+    kind: contest
+    actorModifier:
+      terms:
+        - label: Caster fixed save DC marker
+          source: constant
+          value: 0
+    actorPassive:
+      terms:
+        - label: Spell save DC
+          source: derived_cache
+          scope: actor
+          path: /spellcasting/spellSaveDc
+    opponentModifier:
+      terms:
+        - label: Saving throw total
+          source: derived_cache
+          scope: opponent
+          path: /saves/default/total
+    ties: opponent_wins
