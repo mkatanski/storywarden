@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx src/cli.tsx",
     "module:check": "tsx src/module-check-cli.ts",
@@ -15,7 +18,7 @@
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@openai/codex-sdk": "^0.121.0",
     "ajv": "^8.17.1",
-    "better-sqlite3": "^11.8.0",
+    "better-sqlite3": "^13.2.0",
     "chalk": "^5.6.2",
     "ink": "^7.0.1",
     "marked": "^15.0.12",

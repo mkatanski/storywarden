@@ -4,6 +4,8 @@ Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex 
 
 ## Commands
 
+Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use` picks it up.
+
 - `npm install`
 - `npm run dev`
 - `npm run module:check -- reference-adventure@0.1.0`
