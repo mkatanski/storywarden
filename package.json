@@ -12,6 +12,7 @@
     "test": "vitest run --no-file-parallelism",
     "test:watch": "vitest",
     "check": "tsc --noEmit",
+    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
