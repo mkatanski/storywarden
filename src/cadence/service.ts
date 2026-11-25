@@ -1,14 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type { Visibility } from '../audit/types.js';
-import type { CadenceDefinitionsDocument, CadenceDerivedContext, CadenceMutationResult, CadenceSnapshot, CadenceCommand, ProgressionRecord, ProgressionRecordKind, ProgressionScopeType } from './types.js';
-import type { EffectExpiryContext, RuntimeDuration } from '../character-state/effect-state-service.js';
+import type {
+  CadenceDefinitionsDocument,
+  CadenceDerivedContext,
+  CadenceMutationResult,
+  CadenceSnapshot,
+  CadenceCommand,
+  ProgressionRecord,
+  ProgressionRecordKind,
+  ProgressionScopeType
+} from './types.js';
+import type {
+  EffectExpiryContext,
+  RuntimeDuration
+} from '../character-state/effect-state-service.js';
 import type { RecoveryContext } from '../character-state/recovery-service.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
-import {
-  getRestKindDefinition,
-  hasCadenceCounter,
-  hasTravelPace
-} from './definitions.js';
+import { getRestKindDefinition, hasCadenceCounter, hasTravelPace } from './definitions.js';
 
 type ProgressionRepository = {
   appendBatch(input: {
@@ -75,10 +83,7 @@ type EventLogLike = {
 };
 
 type EffectServiceLike = {
-  evaluateEffectExpiry(input: {
-    subject: RuntimeSubjectRef;
-    context: EffectExpiryContext;
-  }): {
+  evaluateEffectExpiry(input: { subject: RuntimeSubjectRef; context: EffectExpiryContext }): {
     expiringEffectIds: string[];
     durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
   };

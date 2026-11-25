@@ -1,7 +1,7 @@
-import React, {useState} from 'react';
-import {render} from 'ink-testing-library';
-import {describe, expect, it, vi} from 'vitest';
-import {InputBox} from '../../src/tui/components/input-box.js';
+import React, { useState } from 'react';
+import { render } from 'ink-testing-library';
+import { describe, expect, it, vi } from 'vitest';
+import { InputBox } from '../../src/tui/components/input-box.js';
 
 type HarnessProps = {
   onSubmit?: (value: string) => void;
@@ -9,7 +9,7 @@ type HarnessProps = {
   suppressSubmit?: boolean;
 };
 
-function Harness({onSubmit, initial = '', suppressSubmit}: HarnessProps) {
+function Harness({ onSubmit, initial = '', suppressSubmit }: HarnessProps) {
   const [value, setValue] = useState(initial);
   return (
     <InputBox
@@ -25,7 +25,7 @@ const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve)
 
 describe('InputBox', () => {
   it('renders typed characters in the buffer', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('hello');
     await tick();
@@ -33,7 +33,7 @@ describe('InputBox', () => {
   });
 
   it('inserts a newline when Alt+Enter is pressed', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('hello');
     await tick();
@@ -47,7 +47,7 @@ describe('InputBox', () => {
 
   it('submits the joined buffer on plain Enter without calling onChange', async () => {
     const onSubmit = vi.fn();
-    const {stdin} = render(<Harness onSubmit={onSubmit} />);
+    const { stdin } = render(<Harness onSubmit={onSubmit} />);
     await tick();
     stdin.write('hello');
     await tick();
@@ -60,7 +60,7 @@ describe('InputBox', () => {
   });
 
   it('clears the buffer on Ctrl+U', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('hello');
     await tick();
@@ -71,7 +71,7 @@ describe('InputBox', () => {
   });
 
   it('accepts paste bursts with embedded newlines', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('line one\nline two');
     await tick();
@@ -81,7 +81,7 @@ describe('InputBox', () => {
   });
 
   it('deletes the last character on Backspace', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('abc');
     await tick();
@@ -92,10 +92,8 @@ describe('InputBox', () => {
     expect(frame).not.toMatch(/abc/);
   });
 
-  it(
-    'preserves the preferred column across consecutive vertical moves',
-    async () => {
-    const {stdin, lastFrame} = render(
+  it('preserves the preferred column across consecutive vertical moves', async () => {
+    const { stdin, lastFrame } = render(
       <Harness initial={'longlongline\nshort\nanotherlongline'} />
     );
     await tick();
@@ -120,13 +118,11 @@ describe('InputBox', () => {
     await tick();
     const finalFrame = lastFrame() ?? '';
     expect(finalFrame).toContain('anotherlon\u2588gline');
-    },
-    20000
-  );
+  }, 20000);
 
   it('skips submit and does not insert a newline when suppressSubmit is true', async () => {
     const onSubmit = vi.fn();
-    const {stdin, lastFrame} = render(
+    const { stdin, lastFrame } = render(
       <Harness onSubmit={onSubmit} suppressSubmit initial="hello" />
     );
     await tick();
@@ -140,7 +136,7 @@ describe('InputBox', () => {
   });
 
   it('drops SGR mouse fragments from the input buffer', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('[<0;10;5M');
     await tick();
@@ -149,7 +145,7 @@ describe('InputBox', () => {
   });
 
   it('strips SGR mouse fragment and keeps trailing printable chars', async () => {
-    const {stdin, lastFrame} = render(<Harness />);
+    const { stdin, lastFrame } = render(<Harness />);
     await tick();
     stdin.write('[<0;1;1Ma');
     await tick();
@@ -158,22 +154,18 @@ describe('InputBox', () => {
     expect(frame).not.toMatch(/\[</);
   });
 
-  it(
-    'inserts characters at the cursor when moved with left arrow',
-    async () => {
-      const {stdin, lastFrame} = render(<Harness />);
-      await tick();
-      stdin.write('abc');
-      await tick();
-      stdin.write('\u001b[D');
-      await tick();
-      stdin.write('X');
-      await tick();
-      // The visible frame includes a cursor block (█) inserted at the cursor;
-      // strip it before asserting the logical buffer "abXc".
-      const frame = (lastFrame() ?? '').replace(/\u2588/g, '');
-      expect(frame).toContain('abXc');
-    },
-    10000
-  );
+  it('inserts characters at the cursor when moved with left arrow', async () => {
+    const { stdin, lastFrame } = render(<Harness />);
+    await tick();
+    stdin.write('abc');
+    await tick();
+    stdin.write('\u001b[D');
+    await tick();
+    stdin.write('X');
+    await tick();
+    // The visible frame includes a cursor block (█) inserted at the cursor;
+    // strip it before asserting the logical buffer "abXc".
+    const frame = (lastFrame() ?? '').replace(/\u2588/g, '');
+    expect(frame).toContain('abXc');
+  }, 10000);
 });

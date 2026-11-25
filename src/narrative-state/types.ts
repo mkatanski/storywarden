@@ -2,17 +2,9 @@ import { z } from 'zod';
 import { visibilitySchema } from '../audit/types.js';
 
 const narrativeDefinitionIdSchema = z.string().trim().min(1);
-const detailSchemaDocumentSchema = z.union([
-  z.boolean(),
-  z.record(z.string(), z.unknown())
-]);
+const detailSchemaDocumentSchema = z.union([z.boolean(), z.record(z.string(), z.unknown())]);
 
-export const narrativeRefKindSchema = z.enum([
-  'character',
-  'npc',
-  'location',
-  'campaign'
-]);
+export const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
 
 function validateVisibilityOverridePolicy(
   value: {
@@ -123,6 +115,4 @@ export const narrativeDefinitionsDocumentSchema = z
   });
 
 export type NarrativeRefKind = z.infer<typeof narrativeRefKindSchema>;
-export type NarrativeDefinitionsDocument = z.infer<
-  typeof narrativeDefinitionsDocumentSchema
->;
+export type NarrativeDefinitionsDocument = z.infer<typeof narrativeDefinitionsDocumentSchema>;

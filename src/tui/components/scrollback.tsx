@@ -1,21 +1,21 @@
-import React, {useEffect} from 'react';
-import {Box, Text} from 'ink';
-import {Spinner} from '@inkjs/ui';
-import type {Message} from '../hooks/use-messages.js';
-import type {Selection} from '../hooks/use-selection.js';
-import {renderMarkdown} from '../markdown/render.js';
+import React, { useEffect } from 'react';
+import { Box, Text } from 'ink';
+import { Spinner } from '@inkjs/ui';
+import type { Message } from '../hooks/use-messages.js';
+import type { Selection } from '../hooks/use-selection.js';
+import { renderMarkdown } from '../markdown/render.js';
 
 type MessageRole = Message['role'];
 
 const LABELS: Record<MessageRole, string> = {
   user: 'you ▸',
   gm: 'GM  ▸',
-  system: 'sys ▸',
+  system: 'sys ▸'
 };
 const COLORS: Record<MessageRole, string> = {
   user: 'cyan',
   gm: 'green',
-  system: 'gray',
+  system: 'gray'
 };
 const LABEL_WIDTH = 6;
 const ANSI_SGR = /\u001b\[[0-9;]*m/g;
@@ -74,8 +74,7 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
   const color = COLORS[message.role];
   const dim = message.role === 'system';
   const raw = message.role === 'gm' ? renderMarkdown(message.text) : message.text;
-  const bodyLines =
-    message.role === 'gm' ? raw.split('\n') : wrapPlain(raw, bodyWidth);
+  const bodyLines = message.role === 'gm' ? raw.split('\n') : wrapPlain(raw, bodyWidth);
   const first = bodyLines[0] ?? '';
   lines.push({
     key: `${message.id}-0`,
@@ -86,7 +85,7 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
       </Box>
     ),
     text: message.role === 'gm' ? stripAnsi(first) : first,
-    meta: {role: message.role, label, color, dim, isFirstRow: true},
+    meta: { role: message.role, label, color, dim, isFirstRow: true }
   });
   for (let i = 1; i < bodyLines.length; i++) {
     const bodyLine = bodyLines[i] ?? '';
@@ -99,22 +98,19 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
         </Box>
       ),
       text: message.role === 'gm' ? stripAnsi(bodyLine) : bodyLine,
-      meta: {role: message.role, label, color, dim, isFirstRow: false},
+      meta: { role: message.role, label, color, dim, isFirstRow: false }
     });
   }
   lines.push({
     key: `${message.id}-spacer`,
     node: <Text> </Text>,
     text: '',
-    meta: null,
+    meta: null
   });
   return lines;
 }
 
-export function buildScrollbackLines(
-  messages: Message[],
-  bodyWidth: number,
-): Line[] {
+export function buildScrollbackLines(messages: Message[], bodyWidth: number): Line[] {
   const allLines: Line[] = [];
   for (const m of messages) {
     allLines.push(...messageToLines(m, bodyWidth));
@@ -123,16 +119,13 @@ export function buildScrollbackLines(
 }
 
 function normalizeSelection(selection: Selection): {
-  start: {line: number; col: number};
-  end: {line: number; col: number};
+  start: { line: number; col: number };
+  end: { line: number; col: number };
 } {
-  const {anchor, focus} = selection;
+  const { anchor, focus } = selection;
   const startFirst =
-    anchor.line < focus.line ||
-    (anchor.line === focus.line && anchor.col <= focus.col);
-  return startFirst
-    ? {start: anchor, end: focus}
-    : {start: focus, end: anchor};
+    anchor.line < focus.line || (anchor.line === focus.line && anchor.col <= focus.col);
+  return startFirst ? { start: anchor, end: focus } : { start: focus, end: anchor };
 }
 
 function buildHighlightedNode(line: Line, selStart: number, selEnd: number): React.ReactNode {
@@ -152,14 +145,10 @@ function buildHighlightedNode(line: Line, selStart: number, selEnd: number): Rea
       </Box>
     );
   }
-  const {label, color, dim, isFirstRow} = meta;
+  const { label, color, dim, isFirstRow } = meta;
   return (
     <Box>
-      {isFirstRow ? (
-        <Text color={color}>{label} </Text>
-      ) : (
-        <Text>{' '.repeat(LABEL_WIDTH)}</Text>
-      )}
+      {isFirstRow ? <Text color={color}>{label} </Text> : <Text>{' '.repeat(LABEL_WIDTH)}</Text>}
       <Text dimColor={dim}>{pre}</Text>
       <Text inverse>{selected}</Text>
       <Text dimColor={dim}>{post}</Text>
@@ -167,12 +156,9 @@ function buildHighlightedNode(line: Line, selStart: number, selEnd: number): Rea
   );
 }
 
-export function applySelectionHighlight(
-  lines: Line[],
-  selection: Selection | null,
-): Line[] {
+export function applySelectionHighlight(lines: Line[], selection: Selection | null): Line[] {
   if (!selection) return lines;
-  const {start, end} = normalizeSelection(selection);
+  const { start, end } = normalizeSelection(selection);
   if (start.line === end.line && start.col === end.col) return lines;
   return lines.map((line, index) => {
     if (index < start.line || index > end.line) return line;
@@ -194,7 +180,7 @@ export function applySelectionHighlight(
     }
     return {
       ...line,
-      node: buildHighlightedNode(line, selStart, selEnd),
+      node: buildHighlightedNode(line, selStart, selEnd)
     };
   });
 }
@@ -206,7 +192,7 @@ export function Scrollback({
   viewportHeight,
   viewportWidth,
   selection = null,
-  onLinesComputed,
+  onLinesComputed
 }: Props) {
   const bodyWidth = Math.max(8, viewportWidth - LABEL_WIDTH - 1);
   const baseLines: Line[] = buildScrollbackLines(messages, bodyWidth);
@@ -220,7 +206,7 @@ export function Scrollback({
         </Box>
       ),
       text: '',
-      meta: null,
+      meta: null
     });
   }
   const total = allLines.length;
@@ -232,7 +218,7 @@ export function Scrollback({
     if (onLinesComputed) {
       onLinesComputed(
         allLines.map((l) => l.text),
-        offset,
+        offset
       );
     }
   }, [messages.length, offset, pending, viewportHeight, viewportWidth, onLinesComputed, allLines]);
@@ -246,4 +232,4 @@ export function Scrollback({
   );
 }
 
-export {messageToLines};
+export { messageToLines };

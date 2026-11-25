@@ -1095,10 +1095,7 @@ describe('startMcpServer runtime tools', () => {
           reasonCode: 'investigated'
         }
       ],
-      [
-        'list_narrative_state',
-        {}
-      ],
+      ['list_narrative_state', {}],
       [
         'record_narrative_influence',
         {
@@ -1199,7 +1196,10 @@ describe('startMcpServer runtime tools', () => {
       ],
       ['interrupt_rest', { restStateId: 'rest_1' }],
       ['get_compendium_entry', { kind: 'spell', idOrName: 'Ember Dart' }],
-      ['search_compendium', { kind: 'spell', query: 'fire', filters: [{ key: 'level', equals: 1 }] }],
+      [
+        'search_compendium',
+        { kind: 'spell', query: 'fire', filters: [{ key: 'level', equals: 1 }] }
+      ],
       [
         'get_related_compendium',
         {
@@ -1246,8 +1246,9 @@ describe('startMcpServer runtime tools', () => {
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
     expect(
-      [...mcpHarness.tools.keys()].filter((toolName): toolName is (typeof runtimeToolNames)[number] =>
-        runtimeToolNames.includes(toolName as (typeof runtimeToolNames)[number])
+      [...mcpHarness.tools.keys()].filter(
+        (toolName): toolName is (typeof runtimeToolNames)[number] =>
+          runtimeToolNames.includes(toolName as (typeof runtimeToolNames)[number])
       )
     ).toEqual(runtimeToolNames);
 
@@ -1271,36 +1272,37 @@ describe('startMcpServer runtime tools', () => {
       .outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const upsertRelationshipStateOutputSchema = mcpHarness.tools.get('upsert_relationship_state')!.config
-      .outputSchema as {
+    const upsertRelationshipStateOutputSchema = mcpHarness.tools.get('upsert_relationship_state')!
+      .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeConsequenceOutputSchema = mcpHarness.tools.get('record_narrative_consequence')!.config
-      .outputSchema as {
+    const recordNarrativeConsequenceOutputSchema = mcpHarness.tools.get(
+      'record_narrative_consequence'
+    )!.config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const advanceNarrativeThreadOutputSchema = mcpHarness.tools.get('advance_narrative_thread')!.config
-      .outputSchema as {
+    const advanceNarrativeThreadOutputSchema = mcpHarness.tools.get('advance_narrative_thread')!
+      .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const promoteNarrativeStateOutputSchema = mcpHarness.tools.get('promote_narrative_state')!.config
-      .outputSchema as {
+    const promoteNarrativeStateOutputSchema = mcpHarness.tools.get('promote_narrative_state')!
+      .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const resolveNarrativeStateOutputSchema = mcpHarness.tools.get('resolve_narrative_state')!.config
-      .outputSchema as {
+    const resolveNarrativeStateOutputSchema = mcpHarness.tools.get('resolve_narrative_state')!
+      .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
     const listNarrativeStateOutputSchema = mcpHarness.tools.get('list_narrative_state')!.config
       .outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeInfluenceOutputSchema = mcpHarness.tools.get('record_narrative_influence')!.config
-      .outputSchema as {
+    const recordNarrativeInfluenceOutputSchema = mcpHarness.tools.get('record_narrative_influence')!
+      .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeInfluenceInputSchema = mcpHarness.tools.get('record_narrative_influence')!.config
-      .inputSchema as {
+    const recordNarrativeInfluenceInputSchema = mcpHarness.tools.get('record_narrative_influence')!
+      .config.inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
     const startRestInputSchema = mcpHarness.tools.get('start_rest')!.config.inputSchema as {
@@ -1358,12 +1360,12 @@ describe('startMcpServer runtime tools', () => {
         id: 'thr-1',
         campaignId: 'campaign-1',
         kind: 'unresolved_debt',
-        title: 'Resolve the seer\'s debt',
+        title: "Resolve the seer's debt",
         subjectRefKind: 'npc',
         subjectRefId: 'seer',
         targetRefKind: 'location',
         targetRefId: 'sanctum',
-        summary: 'The party prepares to settle the seer\'s debt.',
+        summary: "The party prepares to settle the seer's debt.",
         visibility: 'public',
         promotion: 'none',
         status: 'open',
@@ -1455,12 +1457,12 @@ describe('startMcpServer runtime tools', () => {
             id: 'thr-1',
             campaignId: 'campaign-1',
             kind: 'unresolved_debt',
-            title: 'Resolve the seer\'s debt',
+            title: "Resolve the seer's debt",
             subjectRefKind: 'npc',
             subjectRefId: 'seer',
             targetRefKind: 'location',
             targetRefId: 'sanctum',
-            summary: 'The party prepares to settle the seer\'s debt.',
+            summary: "The party prepares to settle the seer's debt.",
             visibility: 'public',
             promotion: 'none',
             status: 'open',
@@ -1483,26 +1485,41 @@ describe('startMcpServer runtime tools', () => {
       }
     } as const;
 
-    expect(registerNarrativeRefOutputSchema.safeParse(narrativeOutputs.register_narrative_ref).success).toBe(true);
+    expect(
+      registerNarrativeRefOutputSchema.safeParse(narrativeOutputs.register_narrative_ref).success
+    ).toBe(true);
     expect(
       registerNarrativeRefOutputSchema.safeParse({
         ...narrativeOutputs.register_narrative_ref,
         extra: true
       }).success
     ).toBe(false);
-    expect(upsertRelationshipStateOutputSchema.safeParse(narrativeOutputs.upsert_relationship_state).success).toBe(
-      true
-    );
-    expect(recordNarrativeConsequenceOutputSchema.safeParse(narrativeOutputs.record_narrative_consequence).success).toBe(
-      true
-    );
-    expect(advanceNarrativeThreadOutputSchema.safeParse(narrativeOutputs.advance_narrative_thread).success).toBe(true);
-    expect(promoteNarrativeStateOutputSchema.safeParse(narrativeOutputs.promote_narrative_state).success).toBe(true);
-    expect(resolveNarrativeStateOutputSchema.safeParse(narrativeOutputs.resolve_narrative_state).success).toBe(true);
-    expect(listNarrativeStateOutputSchema.safeParse(narrativeOutputs.list_narrative_state).success).toBe(true);
-    expect(recordNarrativeInfluenceOutputSchema.safeParse(narrativeOutputs.record_narrative_influence).success).toBe(
-      true
-    );
+    expect(
+      upsertRelationshipStateOutputSchema.safeParse(narrativeOutputs.upsert_relationship_state)
+        .success
+    ).toBe(true);
+    expect(
+      recordNarrativeConsequenceOutputSchema.safeParse(
+        narrativeOutputs.record_narrative_consequence
+      ).success
+    ).toBe(true);
+    expect(
+      advanceNarrativeThreadOutputSchema.safeParse(narrativeOutputs.advance_narrative_thread)
+        .success
+    ).toBe(true);
+    expect(
+      promoteNarrativeStateOutputSchema.safeParse(narrativeOutputs.promote_narrative_state).success
+    ).toBe(true);
+    expect(
+      resolveNarrativeStateOutputSchema.safeParse(narrativeOutputs.resolve_narrative_state).success
+    ).toBe(true);
+    expect(
+      listNarrativeStateOutputSchema.safeParse(narrativeOutputs.list_narrative_state).success
+    ).toBe(true);
+    expect(
+      recordNarrativeInfluenceOutputSchema.safeParse(narrativeOutputs.record_narrative_influence)
+        .success
+    ).toBe(true);
     expect(
       recordNarrativeInfluenceOutputSchema.safeParse({
         ...narrativeOutputs.record_narrative_influence,
@@ -1615,10 +1632,7 @@ describe('startMcpServer runtime tools', () => {
       const reply = await registeredTool!.handler(toolInputs.get(toolName) ?? {});
       const output = outputs.get(toolName);
 
-      expect(mcpHarness.execute).toHaveBeenCalledWith(
-        toolName,
-        toolInputs.get(toolName) ?? {}
-      );
+      expect(mcpHarness.execute).toHaveBeenCalledWith(toolName, toolInputs.get(toolName) ?? {});
       expect(reply).toEqual({
         content: [{ type: 'text', text: JSON.stringify(output) }],
         structuredContent: output

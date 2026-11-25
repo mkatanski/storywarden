@@ -1,13 +1,13 @@
-import {Chalk} from 'chalk';
-import {Marked} from 'marked';
-import {markedTerminal} from 'marked-terminal';
+import { Chalk } from 'chalk';
+import { Marked } from 'marked';
+import { markedTerminal } from 'marked-terminal';
 
 const MAX_BYTES = 8 * 1024;
 
 // Force a color level so ANSI styles are emitted even when stdout is not a TTY
 // (e.g. during tests). The TUI always renders through Ink which handles its
 // own ANSI output, so forcing level 1 here is safe.
-const styler = new Chalk({level: 1});
+const styler = new Chalk({ level: 1 });
 
 function truncateToBytes(input: string, maxBytes: number): string {
   const buffer = Buffer.from(input, 'utf8');
@@ -56,6 +56,6 @@ function getMarked(width: number): Marked {
 export function renderMarkdown(input: string): string {
   const raw = truncateToBytes(input, MAX_BYTES);
   const width = Math.max(20, (process.stdout.columns ?? 80) - 6);
-  const output = getMarked(width).parse(raw, {async: false}) as string;
+  const output = getMarked(width).parse(raw, { async: false }) as string;
   return output.replace(/\n+$/, '');
 }

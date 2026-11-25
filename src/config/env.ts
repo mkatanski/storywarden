@@ -1,15 +1,9 @@
-import {
-  appConfigSchema,
-  appProviderSchema,
-  type AppConfig
-} from '../core/types.js';
+import { appConfigSchema, appProviderSchema, type AppConfig } from '../core/types.js';
 
 type EnvInput = Record<string, string | undefined>;
 
 export function loadConfig(env: EnvInput): AppConfig {
-  const provider = appProviderSchema.parse(
-    env.CODEX_DM_PROVIDER?.trim() || 'codex_subscription'
-  );
+  const provider = appProviderSchema.parse(env.CODEX_DM_PROVIDER?.trim() || 'codex_subscription');
   const openAiApiKey = env.OPENAI_API_KEY?.trim() || undefined;
 
   if (provider === 'openai_api' && !openAiApiKey) {

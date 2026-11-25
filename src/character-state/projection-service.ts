@@ -3,11 +3,7 @@ import type { RuntimeCharacter } from '../characters/types.js';
 import type { RuntimeSubjectEffectStateRow } from '../db/repositories/runtime-subject-effect-repository.js';
 import type { RuntimeSubjectResourceStateRow } from '../db/repositories/runtime-subject-resource-repository.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
-import type {
-  EffectsDocument,
-  ResourceNumericSource,
-  ResourcesDocument
-} from './types.js';
+import type { EffectsDocument, ResourceNumericSource, ResourcesDocument } from './types.js';
 
 type ResourceRepoLike = {
   get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;

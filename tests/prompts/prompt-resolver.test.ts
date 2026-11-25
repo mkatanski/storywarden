@@ -6,10 +6,7 @@ describe('resolvePromptBundle', () => {
     const bundle = resolvePromptBundle({
       campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
       locale: 'pl',
-      modulePromptsRoot: new URL(
-        '../../systems/example-fantasy/0.2.0/prompts/',
-        import.meta.url
-      ),
+      modulePromptsRoot: new URL('../../systems/example-fantasy/0.2.0/prompts/', import.meta.url),
       defaultLocale: 'en',
       fragments: ['gm_contract', 'gm_narration']
     });
@@ -22,10 +19,7 @@ describe('resolvePromptBundle', () => {
     const bundle = resolvePromptBundle({
       campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
       locale: 'fr',
-      modulePromptsRoot: new URL(
-        '../../systems/example-fantasy/0.2.0/prompts/',
-        import.meta.url
-      ),
+      modulePromptsRoot: new URL('../../systems/example-fantasy/0.2.0/prompts/', import.meta.url),
       defaultLocale: 'en',
       fragments: ['rules_rulings']
     });
@@ -38,10 +32,7 @@ describe('resolvePromptBundle', () => {
       resolvePromptBundle({
         campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
         locale: 'pl',
-        modulePromptsRoot: new URL(
-          '../../systems/example-fantasy/0.2.0/prompts/',
-          import.meta.url
-        ),
+        modulePromptsRoot: new URL('../../systems/example-fantasy/0.2.0/prompts/', import.meta.url),
         defaultLocale: 'en',
         fragments: ['missing_fragment']
       })
@@ -52,10 +43,7 @@ describe('resolvePromptBundle', () => {
     const bundle = resolvePromptBundle({
       campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
       locale: 'en',
-      modulePromptsRoot: new URL(
-        '../../systems/example-fantasy/0.2.0/prompts/',
-        import.meta.url
-      ),
+      modulePromptsRoot: new URL('../../systems/example-fantasy/0.2.0/prompts/', import.meta.url),
       defaultLocale: 'en',
       fragments: ['gm_contract'],
       optionalFragments: ['session_opening', 'session_wrap_up']
@@ -71,10 +59,7 @@ describe('resolvePromptBundle', () => {
       resolvePromptBundle({
         campaignDir: new URL('../fixtures/campaign-alpha/', import.meta.url),
         locale: '../outside',
-        modulePromptsRoot: new URL(
-          '../../systems/example-fantasy/0.2.0/prompts/',
-          import.meta.url
-        ),
+        modulePromptsRoot: new URL('../../systems/example-fantasy/0.2.0/prompts/', import.meta.url),
         defaultLocale: 'en',
         fragments: ['gm_contract']
       })

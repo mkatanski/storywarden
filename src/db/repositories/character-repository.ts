@@ -43,8 +43,7 @@ function summarizeRuntimeRow(row: {
   return {
     id: row.id,
     kind: row.kind,
-    displayName:
-      typeof derivedCache.displayName === 'string' ? derivedCache.displayName : row.id,
+    displayName: typeof derivedCache.displayName === 'string' ? derivedCache.displayName : row.id,
     summary: parseSummary(derivedCache.summary),
     sourceLibraryId: row.sourceLibraryId ?? undefined
   };

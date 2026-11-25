@@ -9,10 +9,7 @@ import { createCharacterCreationService } from '../../src/characters/creation-se
 import { createCharacterSchemaValidator } from '../../src/characters/schema-validator.js';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import type { RuntimeSubjectResourceStateRow } from '../../src/db/repositories/runtime-subject-resource-repository.js';
-import {
-  loadModuleExampleEntries,
-  runModuleExamples
-} from '../../src/modules/examples.js';
+import { loadModuleExampleEntries, runModuleExamples } from '../../src/modules/examples.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import { createResolutionService } from '../../src/resolution/service.js';
 import type { RuntimeSubjectRef } from '../../src/runtime-subjects/types.js';
@@ -148,7 +145,9 @@ function compileStarterDerivedCache(fileName: string) {
   };
 }
 
-function pointerTerms(profile: NonNullable<ReturnType<typeof loadSystemModule>['resolution']>['profiles'][number]) {
+function pointerTerms(
+  profile: NonNullable<ReturnType<typeof loadSystemModule>['resolution']>['profiles'][number]
+) {
   switch (profile.kind) {
     case 'check':
     case 'save':
@@ -223,10 +222,7 @@ describe('dnd5e-basic module', () => {
 
   it('keeps implementation status language out of GM-facing prompt fragments', () => {
     for (const fragment of ['gm_contract.md', 'gm_narration.md', 'rules_rulings.md']) {
-      const promptText = fs.readFileSync(
-        path.join(moduleRoot, 'prompts', 'en', fragment),
-        'utf8'
-      );
+      const promptText = fs.readFileSync(path.join(moduleRoot, 'prompts', 'en', fragment), 'utf8');
 
       expect(promptText).not.toMatch(/\bskeleton\b/i);
       expect(promptText).not.toMatch(/\blight D&D\b/i);
@@ -596,15 +592,15 @@ describe('dnd5e-basic module', () => {
       'spell_save',
       'weapon_attack'
     ]);
-    expect(system.cadence?.definitions.counters.map((counter) => counter.id)).toContain(
-      'round'
-    );
+    expect(system.cadence?.definitions.counters.map((counter) => counter.id)).toContain('round');
     expect(
       system.effects.effects.find((effect) => effect.id === 'concentration')?.duration
     ).toEqual({
       kind: 'indefinite'
     });
-    expect(system.resolution?.profiles.find((profile) => profile.id === 'spell_save')).toMatchObject({
+    expect(
+      system.resolution?.profiles.find((profile) => profile.id === 'spell_save')
+    ).toMatchObject({
       kind: 'contest',
       actorModifier: {
         terms: [
@@ -643,9 +639,7 @@ describe('dnd5e-basic module', () => {
     for (const fileName of ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml']) {
       const actor = compileStarterDerivedCache(fileName);
       const opponent = compileStarterDerivedCache(
-        fileName === 'ironvale-fighter.yaml'
-          ? 'briarbridge-cleric.yaml'
-          : 'ironvale-fighter.yaml'
+        fileName === 'ironvale-fighter.yaml' ? 'briarbridge-cleric.yaml' : 'ironvale-fighter.yaml'
       );
 
       for (const resource of system.resources.resources) {
@@ -668,8 +662,7 @@ describe('dnd5e-basic module', () => {
           }
 
           const subject = term.scope === 'actor' ? actor : opponent;
-          const root =
-            term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
+          const root = term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
           expect(getPointer(root, term.path), `${fileName} ${profile.id} ${term.path}`).toEqual(
             expect.any(Number)
           );
@@ -750,9 +743,7 @@ describe('dnd5e-basic module', () => {
       );
 
       for (const [resourceId, maxValue] of Object.entries(expected)) {
-        expect(resources.get(resourceId)?.maxValue, `${fileName} ${resourceId}`).toBe(
-          maxValue
-        );
+        expect(resources.get(resourceId)?.maxValue, `${fileName} ${resourceId}`).toBe(maxValue);
       }
     }
   });
@@ -868,9 +859,7 @@ describe('dnd5e-basic module', () => {
       'spellcasting_and_concentration'
     ]);
     expect(
-      system.rules.every((rule) =>
-        rule.source.some((source) => source.sourceId === 'srd_5_2_1')
-      )
+      system.rules.every((rule) => rule.source.some((source) => source.sourceId === 'srd_5_2_1'))
     ).toBe(true);
 
     const conditions = system.compendium?.records
@@ -911,9 +900,9 @@ describe('dnd5e-basic module', () => {
     expect(conditionRuntimeEffectIds?.every((effectId) => effectIds.has(effectId as string))).toBe(
       true
     );
-    expect(
-      system.rules.find((rule) => rule.id === 'conditions')?.source[0]?.locator
-    ).toBe('08-rules-glossary.md#condition');
+    expect(system.rules.find((rule) => rule.id === 'conditions')?.source[0]?.locator).toBe(
+      '08-rules-glossary.md#condition'
+    );
   });
 
   it('ships only the approved player option records', () => {
@@ -1056,8 +1045,7 @@ describe('dnd5e-basic module', () => {
 
           return gear
             .filter(
-              (itemId): itemId is string =>
-                typeof itemId === 'string' && !itemIds.has(itemId)
+              (itemId): itemId is string => typeof itemId === 'string' && !itemIds.has(itemId)
             )
             .map((itemId) => `${record.id}:${itemId}`);
         })
@@ -1075,7 +1063,7 @@ describe('dnd5e-basic module', () => {
     );
   });
 
-  it('sources Hunter\'s Kit from the SRD Soldier origin equipment', () => {
+  it("sources Hunter's Kit from the SRD Soldier origin equipment", () => {
     expect(recordSourceLocators('item', 'hunters_kit')).toEqual([
       '04-character-origins.md#soldier'
     ]);
@@ -1113,9 +1101,7 @@ describe('dnd5e-basic module', () => {
     expect(relationshipTargets('spell', 'mage_hand', 'available_to')).toEqual([
       'feat:magic_initiate_wizard'
     ]);
-    expect(relationshipTargets('spell', 'mage_hand', 'available_to')).not.toContain(
-      'class:wizard'
-    );
+    expect(relationshipTargets('spell', 'mage_hand', 'available_to')).not.toContain('class:wizard');
     expect(relationshipTargets('spell', 'detect_magic', 'available_to')).toEqual([
       'class:cleric',
       'feat:magic_initiate_cleric',
@@ -1157,9 +1143,7 @@ describe('dnd5e-basic module', () => {
 
     const examples = entries.flatMap((entry) => (entry.ok ? [entry.value] : []));
     const guidingBolt = examples.find((example) => example.id === 'cleric_guiding_bolt');
-    const turnUndead = examples.find(
-      (example) => example.id === 'channel_divinity_turn_undead'
-    );
+    const turnUndead = examples.find((example) => example.id === 'channel_divinity_turn_undead');
 
     expect(guidingBolt).toMatchObject({
       kind: 'resolution',
@@ -1187,9 +1171,10 @@ describe('dnd5e-basic module', () => {
 
     const results = await runModuleExamples(system, examplesRoot, examples);
 
-    expect(results.every((result) => result.ok), JSON.stringify(results, null, 2)).toBe(
-      true
-    );
+    expect(
+      results.every((result) => result.ok),
+      JSON.stringify(results, null, 2)
+    ).toBe(true);
   });
 
   it('ships the Shrine Below Briarbridge as authoring proof material, not runtime data', () => {

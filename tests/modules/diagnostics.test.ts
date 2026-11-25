@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createModuleDiagnostic,
-  formatModuleDiagnostics
-} from '../../src/modules/diagnostics.js';
+import { createModuleDiagnostic, formatModuleDiagnostics } from '../../src/modules/diagnostics.js';
 
 describe('module diagnostics formatting', () => {
   it('groups diagnostics by file or module scope and prints summary counts', () => {

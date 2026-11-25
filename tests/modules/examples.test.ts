@@ -107,20 +107,12 @@ describe('module examples', () => {
 
     writeFileSync(
       path.join(examplesDir, 'unsupported.yaml'),
-      [
-        'id: unsupported',
-        'kind: action',
-        'expect: {}'
-      ].join('\n'),
+      ['id: unsupported', 'kind: action', 'expect: {}'].join('\n'),
       'utf8'
     );
     writeFileSync(
       path.join(examplesDir, 'malformed.yaml'),
-      [
-        'id: malformed',
-        'kind: resolution',
-        'request: ['
-      ].join('\n'),
+      ['id: malformed', 'kind: resolution', 'request: ['].join('\n'),
       'utf8'
     );
 

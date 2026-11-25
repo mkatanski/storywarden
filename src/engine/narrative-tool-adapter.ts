@@ -69,11 +69,19 @@ type NarrativeStateServiceLike = {
     refId: string;
     displayName: string;
     metadata?: Record<string, unknown>;
-  }): { refKind: 'npc' | 'location'; refId: string; displayName: string; status: 'active' | 'retired'; metadataJson: string };
+  }): {
+    refKind: 'npc' | 'location';
+    refId: string;
+    displayName: string;
+    status: 'active' | 'retired';
+    metadataJson: string;
+  };
   upsertRelationshipState(input: UpsertRelationshipStateToolInput): RelationshipStateRow;
   recordNarrativeConsequence(input: RecordNarrativeConsequenceToolInput): NarrativeConsequenceRow;
   advanceNarrativeThread(input: AdvanceNarrativeThreadToolInput): NarrativeThreadRow;
-  promoteNarrativeState(input: PromoteNarrativeStateToolInput): RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
+  promoteNarrativeState(
+    input: PromoteNarrativeStateToolInput
+  ): RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
   resolveNarrativeState(input: ResolveNarrativeStateToolInput): {
     stateType: ResolveNarrativeStateToolInput['stateType'];
     stateId: string;
@@ -99,9 +107,7 @@ type NarrativeToolAdapterInput = {
   getEventMetadata?: () => { turnId: string; policyVersionId: number } | undefined;
 };
 
-function stateVisibility(state: {
-  visibility: Visibility;
-}) {
+function stateVisibility(state: { visibility: Visibility }) {
   return state.visibility;
 }
 
@@ -122,7 +128,13 @@ function appendNarrativeEvent(input: {
   visibility: Visibility;
   metadata?: { turnId?: string; policyVersionId?: number };
 }) {
-  return input.eventLog.append(input.sessionId, input.kind, input.payload, input.visibility, input.metadata);
+  return input.eventLog.append(
+    input.sessionId,
+    input.kind,
+    input.payload,
+    input.visibility,
+    input.metadata
+  );
 }
 
 function persistNarrativeInfluence(

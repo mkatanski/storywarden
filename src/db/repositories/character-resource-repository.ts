@@ -54,19 +54,23 @@ function hydrateRow(row: CharacterResourceStateSqlRow): CharacterResourceStateRo
 
 export function createCharacterResourceRepository(db: GameDb) {
   return {
-    upsert(input: {
-      characterId: string;
-      resourceId: string;
-      currentValue: number;
-      maxValue: number;
-      visibility: Visibility;
-    } | {
-      subject: RuntimeSubjectRef;
-      resourceId: string;
-      currentValue: number;
-      maxValue: number;
-      visibility: Visibility;
-    }) {
+    upsert(
+      input:
+        | {
+            characterId: string;
+            resourceId: string;
+            currentValue: number;
+            maxValue: number;
+            visibility: Visibility;
+          }
+        | {
+            subject: RuntimeSubjectRef;
+            resourceId: string;
+            currentValue: number;
+            maxValue: number;
+            visibility: Visibility;
+          }
+    ) {
       const characterId =
         'characterId' in input ? input.characterId : assertCharacterSubject(input.subject);
 

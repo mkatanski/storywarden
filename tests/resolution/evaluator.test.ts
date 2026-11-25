@@ -22,8 +22,18 @@ describe('evaluateSummedValue', () => {
       evaluateSummedValue(
         {
           terms: [
-            { label: 'Dex mod', source: 'module_sheet', scope: 'actor', path: '/mechanics/abilities/dex/mod' },
-            { label: 'Stealth total', source: 'derived_cache', scope: 'actor', path: '/checks/stealth/total' },
+            {
+              label: 'Dex mod',
+              source: 'module_sheet',
+              scope: 'actor',
+              path: '/mechanics/abilities/dex/mod'
+            },
+            {
+              label: 'Stealth total',
+              source: 'derived_cache',
+              scope: 'actor',
+              path: '/checks/stealth/total'
+            },
             { label: 'Flat bonus', source: 'constant', value: 2 }
           ]
         },
@@ -72,7 +82,10 @@ describe('evaluateSummedValue', () => {
             }
           ]
         },
-        { actor: { moduleSheet: {}, derivedCache: { checks: { stealth: { total: null } } } }, opponent: null }
+        {
+          actor: { moduleSheet: {}, derivedCache: { checks: { stealth: { total: null } } } },
+          opponent: null
+        }
       )
     ).toThrowError('Resolution term "Null value" did not resolve to a number');
   });

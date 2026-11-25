@@ -1,4 +1,4 @@
-import {useReducer} from 'react';
+import { useReducer } from 'react';
 
 export type MessageRole = 'user' | 'gm' | 'system';
 
@@ -9,13 +9,9 @@ export type Message = {
 };
 
 export type MessagesAction =
-  | {type: 'append'; message: Message}
-  | {type: 'replaceLast'; message: Message};
+  { type: 'append'; message: Message } | { type: 'replaceLast'; message: Message };
 
-export function messagesReducer(
-  state: Message[],
-  action: MessagesAction,
-): Message[] {
+export function messagesReducer(state: Message[], action: MessagesAction): Message[] {
   if (action.type === 'append') {
     return [...state, action.message];
   }

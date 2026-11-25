@@ -11,16 +11,16 @@ import { createToolRegistry } from '../../src/engine/tool-registry.js';
 
 function createResolutionStubs() {
   return {
-      resolveSave: async () => ({
-        kind: 'save' as const,
-        profileId: 'stub-save',
-        sourceOfResolution: 'rolled' as const,
-        rollVisibility: 'public' as const,
-        classification: 'failure' as const,
-        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
-        rolls: [],
-        modifiers: [],
-        total: 0,
+    resolveSave: async () => ({
+      kind: 'save' as const,
+      profileId: 'stub-save',
+      sourceOfResolution: 'rolled' as const,
+      rollVisibility: 'public' as const,
+      classification: 'failure' as const,
+      actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+      rolls: [],
+      modifiers: [],
+      total: 0,
       target: {
         kind: 'dc' as const,
         value: 10,
@@ -28,16 +28,16 @@ function createResolutionStubs() {
       },
       specialFlags: []
     }),
-      resolveAttack: async () => ({
-        kind: 'attack' as const,
-        profileId: 'stub-attack',
-        sourceOfResolution: 'rolled' as const,
-        rollVisibility: 'public' as const,
-        classification: 'failure' as const,
-        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
-        rolls: [],
-        modifiers: [],
-        total: 0,
+    resolveAttack: async () => ({
+      kind: 'attack' as const,
+      profileId: 'stub-attack',
+      sourceOfResolution: 'rolled' as const,
+      rollVisibility: 'public' as const,
+      classification: 'failure' as const,
+      actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+      rolls: [],
+      modifiers: [],
+      total: 0,
       target: {
         kind: 'armor_class' as const,
         value: 10,
@@ -50,12 +50,12 @@ function createResolutionStubs() {
       profileId: 'stub-contest',
       sourceOfResolution: 'rolled' as const,
       rollVisibility: 'public' as const,
-        classification: 'failure' as const,
-        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
-        opponentSubject: { kind: 'encounter_entity' as const, id: 'stub-opponent' },
-        rolls: [],
-        modifiers: [],
-        opponentModifiers: [],
+      classification: 'failure' as const,
+      actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+      opponentSubject: { kind: 'encounter_entity' as const, id: 'stub-opponent' },
+      rolls: [],
+      modifiers: [],
+      opponentModifiers: [],
       total: 0,
       target: {
         kind: 'opposed_total' as const,
@@ -65,16 +65,16 @@ function createResolutionStubs() {
       },
       specialFlags: []
     }),
-      resolveCheck: async () => ({
-        kind: 'check' as const,
-        profileId: 'stub-check',
-        sourceOfResolution: 'rolled' as const,
-        rollVisibility: 'public' as const,
-        classification: 'failure' as const,
-        actorSubject: { kind: 'character' as const, id: 'stub-actor' },
-        rolls: [],
-        modifiers: [],
-        total: 0,
+    resolveCheck: async () => ({
+      kind: 'check' as const,
+      profileId: 'stub-check',
+      sourceOfResolution: 'rolled' as const,
+      rollVisibility: 'public' as const,
+      classification: 'failure' as const,
+      actorSubject: { kind: 'character' as const, id: 'stub-actor' },
+      rolls: [],
+      modifiers: [],
+      total: 0,
       target: {
         kind: 'dc' as const,
         value: 10,
@@ -87,7 +87,10 @@ function createResolutionStubs() {
 
 function createResourceStubs() {
   return {
-    getRuntimeState: async (input: Record<string, unknown>) => ({ kind: 'get_runtime_state', input }),
+    getRuntimeState: async (input: Record<string, unknown>) => ({
+      kind: 'get_runtime_state',
+      input
+    }),
     getCharacterRuntimeState: async (input: Record<string, unknown>) => ({ input }),
     spendSubjectResource: async (input: Record<string, unknown>) => ({
       kind: 'spend_subject_resource',

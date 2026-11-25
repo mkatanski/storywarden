@@ -83,23 +83,29 @@ type EffectRepoLike = {
 type RuntimeToolAdapterTransactionRunner = <T>(work: () => T) => T;
 
 type CharacterProjectionRefreshReason =
-  | 'owned_item_granted'
-  | 'owned_item_location_changed'
-  | 'power_prepared'
-  | 'power_unprepared';
+  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
 
 type RuntimeToolAdapterInput = {
   campaignId: string;
   effectRepo: EffectRepoLike;
   effectStateService: Pick<
     EffectStateService,
-    'applyEffect' | 'evaluateEffectExpiry' | 'expireEffects' | 'listEffects' | 'listCharacterEffects' | 'removeEffect'
+    | 'applyEffect'
+    | 'evaluateEffectExpiry'
+    | 'expireEffects'
+    | 'listEffects'
+    | 'listCharacterEffects'
+    | 'removeEffect'
   >;
   eventLog: EventLogLike;
   resourceRepo: ResourceRepoLike;
   resourceStateService: Pick<
     ResourceStateService,
-    'listResources' | 'listCharacterResources' | 'restoreResource' | 'setResourceValue' | 'spendResource'
+    | 'listResources'
+    | 'listCharacterResources'
+    | 'restoreResource'
+    | 'setResourceValue'
+    | 'spendResource'
   >;
   ownedRuntimeCollections?: Pick<
     OwnedRuntimeCollectionsService,
@@ -177,7 +183,9 @@ export type RuntimeToolAdapter = {
     }>;
     spendSubjectResource?(input: SpendSubjectResourceToolInput): Promise<ResourceMutationResult>;
     spendResource(input: SpendResourceToolInput): Promise<ResourceMutationResult>;
-    restoreSubjectResource?(input: RestoreSubjectResourceToolInput): Promise<ResourceMutationResult>;
+    restoreSubjectResource?(
+      input: RestoreSubjectResourceToolInput
+    ): Promise<ResourceMutationResult>;
     restoreResource(input: RestoreResourceToolInput): Promise<ResourceMutationResult>;
     setSubjectResourceValue?(
       input: SetSubjectResourceValueToolInput
@@ -189,8 +197,12 @@ export type RuntimeToolAdapter = {
     evaluateSubjectEffectExpiry?(
       input: EvaluateSubjectEffectExpiryToolInput
     ): Promise<ReturnType<EffectStateService['evaluateEffectExpiry']>>;
-    evaluateEffectExpiry(input: EvaluateEffectExpiryToolInput): Promise<ReturnType<EffectStateService['evaluateEffectExpiry']>>;
-    expireEffects(input: ExpireEffectsToolInput): Promise<ReturnType<EffectStateService['expireEffects']>>;
+    evaluateEffectExpiry(
+      input: EvaluateEffectExpiryToolInput
+    ): Promise<ReturnType<EffectStateService['evaluateEffectExpiry']>>;
+    expireEffects(
+      input: ExpireEffectsToolInput
+    ): Promise<ReturnType<EffectStateService['expireEffects']>>;
     applySubjectRecovery?(input: ApplySubjectRecoveryToolInput): Promise<RecoveryApplicationResult>;
     applyRecovery(input: ApplyRecoveryToolInput): Promise<RecoveryApplicationResult>;
     listOwnedItems?(input: ListOwnedItemsToolInput): Promise<{ items: OwnedItemInstance[] }>;
@@ -898,9 +910,10 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
           }));
           const visibilityEffects = Array.from(
             new Map(
-              [...existingEffects, ...scopedDurationUpdates.map((update) =>
-                getScopedEffectState(update.effectStateId)
-              )].map((effect) => [effect.id, effect] as const)
+              [
+                ...existingEffects,
+                ...scopedDurationUpdates.map((update) => getScopedEffectState(update.effectStateId))
+              ].map((effect) => [effect.id, effect] as const)
             ).values()
           );
           const result = input.effectStateService.expireEffects({

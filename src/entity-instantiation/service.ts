@@ -20,10 +20,7 @@ export type EntityInstantiationService = {
   }): {
     entity: InstantiatedEncounterEntity;
   };
-  remove(input: {
-    entityId: string;
-    reasonCode: string;
-  }): {
+  remove(input: { entityId: string; reasonCode: string }): {
     entityId: string;
     removedCombatantIds: string[];
   };

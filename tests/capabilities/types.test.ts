@@ -38,10 +38,7 @@ describe('capability foundation types', () => {
   it('rejects duplicate capability family declarations', () => {
     expect(() =>
       capabilityDeclarationSchema.parse({
-        families: [
-          'rules_compendium_access',
-          'rules_compendium_access'
-        ]
+        families: ['rules_compendium_access', 'rules_compendium_access']
       })
     ).toThrowError(/Duplicate capability family id: rules_compendium_access/);
   });
@@ -105,9 +102,7 @@ describe('capability foundation types', () => {
   });
 
   it('requires explicit kind and id for pack-scoped refs', () => {
-    expect(() =>
-      packScopedRefSchema.parse({ id: 'magic_missile' })
-    ).toThrowError(/kind/i);
+    expect(() => packScopedRefSchema.parse({ id: 'magic_missile' })).toThrowError(/kind/i);
   });
 
   it('requires advancement-derived-state config when the family is declared', () => {

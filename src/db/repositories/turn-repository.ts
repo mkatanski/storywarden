@@ -88,75 +88,74 @@ export function createTurnRepository(db: GameDb) {
     };
   });
 
-  const completeTurn = db.transaction((input: {
-    id: string;
-    playerInputEventId: number;
-    gmResponseEventId: number;
-  }) => {
-    const turn = getTurnState(input.id);
+  const completeTurn = db.transaction(
+    (input: { id: string; playerInputEventId: number; gmResponseEventId: number }) => {
+      const turn = getTurnState(input.id);
 
-    if (!turn) {
-      throw new Error(`Cannot complete missing turn ${input.id}`);
-    }
-
-    if (turn.status !== 'in_progress') {
-      throw new Error(`Cannot complete turn ${input.id} because it is not in_progress`);
-    }
-
-    for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
-      const event = getTurnEvent(eventId);
-
-      if (!event) {
-        throw new Error(`Cannot complete turn ${input.id} with missing event ${eventId}`);
+      if (!turn) {
+        throw new Error(`Cannot complete missing turn ${input.id}`);
       }
 
-      assertEventLinkedToTurn(turn, event, input.id);
-    }
+      if (turn.status !== 'in_progress') {
+        throw new Error(`Cannot complete turn ${input.id} because it is not in_progress`);
+      }
 
-    db.prepare(
-      `UPDATE turns
+      for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
+        const event = getTurnEvent(eventId);
+
+        if (!event) {
+          throw new Error(`Cannot complete turn ${input.id} with missing event ${eventId}`);
+        }
+
+        assertEventLinkedToTurn(turn, event, input.id);
+      }
+
+      db.prepare(
+        `UPDATE turns
        SET status = 'completed',
            player_input_event_id = ?,
            gm_response_event_id = ?,
            completed_at = CURRENT_TIMESTAMP
        WHERE id = ?`
-    ).run(input.playerInputEventId, input.gmResponseEventId, input.id);
-  });
-
-  const recordGmResponseEventId = db.transaction((input: {
-    id: string;
-    gmResponseEventId: number;
-  }) => {
-    const turn = getTurnState(input.id);
-
-    if (!turn) {
-      throw new Error(`Cannot update missing turn ${input.id}`);
+      ).run(input.playerInputEventId, input.gmResponseEventId, input.id);
     }
+  );
 
-    if (turn.status !== 'in_progress') {
-      throw new Error(`Cannot update turn ${input.id} because it is not in_progress`);
-    }
+  const recordGmResponseEventId = db.transaction(
+    (input: { id: string; gmResponseEventId: number }) => {
+      const turn = getTurnState(input.id);
 
-    const event = getTurnEvent(input.gmResponseEventId);
+      if (!turn) {
+        throw new Error(`Cannot update missing turn ${input.id}`);
+      }
 
-    if (!event) {
-      throw new Error(`Cannot update turn ${input.id} with missing event ${input.gmResponseEventId}`);
-    }
+      if (turn.status !== 'in_progress') {
+        throw new Error(`Cannot update turn ${input.id} because it is not in_progress`);
+      }
 
-    assertEventLinkedToTurn(turn, event, input.id);
+      const event = getTurnEvent(input.gmResponseEventId);
 
-    if (turn.gmResponseEventId !== null && turn.gmResponseEventId !== input.gmResponseEventId) {
-      throw new Error(
-        `Cannot update turn ${input.id} with conflicting gm_response_event_id ${input.gmResponseEventId}`
-      );
-    }
+      if (!event) {
+        throw new Error(
+          `Cannot update turn ${input.id} with missing event ${input.gmResponseEventId}`
+        );
+      }
 
-    db.prepare(
-      `UPDATE turns
+      assertEventLinkedToTurn(turn, event, input.id);
+
+      if (turn.gmResponseEventId !== null && turn.gmResponseEventId !== input.gmResponseEventId) {
+        throw new Error(
+          `Cannot update turn ${input.id} with conflicting gm_response_event_id ${input.gmResponseEventId}`
+        );
+      }
+
+      db.prepare(
+        `UPDATE turns
        SET gm_response_event_id = COALESCE(gm_response_event_id, ?)
        WHERE id = ?`
-    ).run(input.gmResponseEventId, input.id);
-  });
+      ).run(input.gmResponseEventId, input.id);
+    }
+  );
 
   function getTurnState(id: string) {
     return db
@@ -193,7 +192,9 @@ export function createTurnRepository(db: GameDb) {
     }
 
     if (event.turnId !== turn.id) {
-      throw new Error(`Cannot update turn ${turnId} with event ${event.id} not linked to that turn`);
+      throw new Error(
+        `Cannot update turn ${turnId} with event ${event.id} not linked to that turn`
+      );
     }
 
     if (event.policyVersionId !== turn.policyVersionId) {
@@ -203,69 +204,71 @@ export function createTurnRepository(db: GameDb) {
     }
   }
 
-  const failTurn = db.transaction((input: {
-    id: string;
-    playerInputEventId?: number | null;
-    gmResponseEventId?: number | null;
-  }) => {
-    const turn = getTurnState(input.id);
+  const failTurn = db.transaction(
+    (input: {
+      id: string;
+      playerInputEventId?: number | null;
+      gmResponseEventId?: number | null;
+    }) => {
+      const turn = getTurnState(input.id);
 
-    if (!turn) {
-      throw new Error(`Cannot fail missing turn ${input.id}`);
-    }
-
-    if (turn.status !== 'in_progress') {
-      throw new Error(`Cannot fail turn ${input.id} because it is not in_progress`);
-    }
-
-    for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
-      if (eventId === undefined || eventId === null) {
-        continue;
+      if (!turn) {
+        throw new Error(`Cannot fail missing turn ${input.id}`);
       }
 
-      const event = getTurnEvent(eventId);
-
-      if (!event) {
-        throw new Error(`Cannot fail turn ${input.id} with missing event ${eventId}`);
+      if (turn.status !== 'in_progress') {
+        throw new Error(`Cannot fail turn ${input.id} because it is not in_progress`);
       }
 
-      assertEventLinkedToTurn(turn, event, input.id);
-    }
+      for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
+        if (eventId === undefined || eventId === null) {
+          continue;
+        }
 
-    db.prepare(
-      `UPDATE turns
+        const event = getTurnEvent(eventId);
+
+        if (!event) {
+          throw new Error(`Cannot fail turn ${input.id} with missing event ${eventId}`);
+        }
+
+        assertEventLinkedToTurn(turn, event, input.id);
+      }
+
+      db.prepare(
+        `UPDATE turns
        SET status = 'failed',
            player_input_event_id = COALESCE(?, player_input_event_id),
            gm_response_event_id = COALESCE(?, gm_response_event_id),
            completed_at = CURRENT_TIMESTAMP
        WHERE id = ?`
-    ).run(input.playerInputEventId ?? null, input.gmResponseEventId ?? null, input.id);
-  });
+      ).run(input.playerInputEventId ?? null, input.gmResponseEventId ?? null, input.id);
+    }
+  );
 
   return {
     start(input: { sessionId: string; policyVersionId: number }) {
       return startTurn(input);
     },
-    complete(input: {
-      id: string;
-      playerInputEventId: number;
-      gmResponseEventId: number;
-    }) {
+    complete(input: { id: string; playerInputEventId: number; gmResponseEventId: number }) {
       completeTurn(input);
     },
     recordGmResponseEventId(input: { id: string; gmResponseEventId: number }) {
       recordGmResponseEventId(input);
     },
-    fail(input: string | {
-      id: string;
-      playerInputEventId?: number | null;
-      gmResponseEventId?: number | null;
-    }) {
+    fail(
+      input:
+        | string
+        | {
+            id: string;
+            playerInputEventId?: number | null;
+            gmResponseEventId?: number | null;
+          }
+    ) {
       failTurn(typeof input === 'string' ? { id: input } : input);
     },
     get(id: string): TurnRecord | null {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                id,
@@ -280,12 +283,12 @@ export function createTurnRepository(db: GameDb) {
              FROM turns
              WHERE id = ?`
           )
-          .get(id) as TurnRecord | undefined
-      ) ?? null;
+          .get(id) as TurnRecord | undefined) ?? null
+      );
     },
     getLatestForSession(sessionId: string): TurnRecord | null {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                id,
@@ -302,8 +305,8 @@ export function createTurnRepository(db: GameDb) {
              ORDER BY sequence DESC
              LIMIT 1`
           )
-          .get(sessionId) as TurnRecord | undefined
-      ) ?? null;
+          .get(sessionId) as TurnRecord | undefined) ?? null
+      );
     }
   };
 }

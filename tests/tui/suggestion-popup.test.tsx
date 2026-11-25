@@ -1,17 +1,13 @@
 import React from 'react';
-import {render} from 'ink-testing-library';
-import {describe, expect, it} from 'vitest';
-import {COMMAND_CATALOG} from '../../src/app/command-catalog.js';
-import {SuggestionPopup} from '../../src/tui/components/suggestion-popup.js';
+import { render } from 'ink-testing-library';
+import { describe, expect, it } from 'vitest';
+import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
+import { SuggestionPopup } from '../../src/tui/components/suggestion-popup.js';
 
 describe('SuggestionPopup', () => {
   it('filters idle commands by prefix "ca" and marks the selected row', () => {
-    const {lastFrame} = render(
-      <SuggestionPopup
-        commands={COMMAND_CATALOG.idle}
-        filter="ca"
-        selectedIndex={0}
-      />
+    const { lastFrame } = render(
+      <SuggestionPopup commands={COMMAND_CATALOG.idle} filter="ca" selectedIndex={0} />
     );
 
     const frame = lastFrame() ?? '';
@@ -27,12 +23,8 @@ describe('SuggestionPopup', () => {
   });
 
   it('renders every idle command when the filter is empty', () => {
-    const {lastFrame} = render(
-      <SuggestionPopup
-        commands={COMMAND_CATALOG.idle}
-        filter=""
-        selectedIndex={0}
-      />
+    const { lastFrame } = render(
+      <SuggestionPopup commands={COMMAND_CATALOG.idle} filter="" selectedIndex={0} />
     );
 
     const frame = lastFrame() ?? '';
@@ -43,12 +35,8 @@ describe('SuggestionPopup', () => {
   });
 
   it('moves the selection marker when selectedIndex changes', () => {
-    const {lastFrame} = render(
-      <SuggestionPopup
-        commands={COMMAND_CATALOG.idle}
-        filter=""
-        selectedIndex={1}
-      />
+    const { lastFrame } = render(
+      <SuggestionPopup commands={COMMAND_CATALOG.idle} filter="" selectedIndex={1} />
     );
 
     const frame = lastFrame() ?? '';

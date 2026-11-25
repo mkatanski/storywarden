@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { PackScopedRef } from '../../capabilities/types.js';
 import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
-import type { OwnedItemInstance, OwnedItemLocation } from '../../owned-runtime-collections/types.js';
+import type {
+  OwnedItemInstance,
+  OwnedItemLocation
+} from '../../owned-runtime-collections/types.js';
 
 type OwnedItemSqlRow = {
   id: string;
@@ -147,7 +150,7 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
          WHERE id = ?`
       ).run(
         input.location,
-        input.location === 'carried' ? null : input.assignmentKey ?? null,
+        input.location === 'carried' ? null : (input.assignmentKey ?? null),
         input.id
       );
 

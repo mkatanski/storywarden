@@ -51,9 +51,7 @@ export function buildGmLifecycleInstructions(context: GmLifecycleContext) {
   const enginePolicySection = `Runtime engine policy:\n${JSON.stringify(context.enginePolicy, null, 2)}`;
   const policySection = `Policy summary:\n${JSON.stringify(context.policySummary, null, 2)}`;
   const playModeSection = `Session play mode: ${context.playMode}`;
-  const openingKindSection = context.openingKind
-    ? `Opening kind: ${context.openingKind}`
-    : null;
+  const openingKindSection = context.openingKind ? `Opening kind: ${context.openingKind}` : null;
 
   return `
 ${buildGmContract()}

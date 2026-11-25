@@ -37,10 +37,7 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
   advancementDerivedStateLookup?: Record<string, unknown>;
   consumer: string;
 }) {
-  if (
-    !input.system.advancementDerivedActorState ||
-    input.advancementDerivedStateLookup
-  ) {
+  if (!input.system.advancementDerivedActorState || input.advancementDerivedStateLookup) {
     return;
   }
 
@@ -120,10 +117,7 @@ export function createAdvancementDerivedStateService(input: {
         }
       };
     },
-    upsert(inputValue: {
-      characterId: string;
-      compiled: CompiledCharacterDerivedState;
-    }) {
+    upsert(inputValue: { characterId: string; compiled: CompiledCharacterDerivedState }) {
       input.repo.upsert({
         characterId: inputValue.characterId,
         advancementState: inputValue.compiled.advancementState,

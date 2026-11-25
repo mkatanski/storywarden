@@ -18,9 +18,7 @@ describe('loadConfig', () => {
   });
 
   it('requires OPENAI_API_KEY when the explicit API provider is selected', () => {
-    expect(() =>
-      loadConfig({ CODEX_DM_PROVIDER: 'openai_api' })
-    ).toThrowError(
+    expect(() => loadConfig({ CODEX_DM_PROVIDER: 'openai_api' })).toThrowError(
       'OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api'
     );
   });

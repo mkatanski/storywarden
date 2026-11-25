@@ -28,70 +28,68 @@ const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
 
 export function createCampaignRepository(db: GameDb) {
-  const syncActivePolicyVersion = db.transaction((input: {
-    id: string;
-    activePolicyVersion: number;
-    locale?: string;
-  }) => {
-    const campaign = db
-      .prepare(
-        `SELECT id
+  const syncActivePolicyVersion = db.transaction(
+    (input: { id: string; activePolicyVersion: number; locale?: string }) => {
+      const campaign = db
+        .prepare(
+          `SELECT id
          FROM campaigns
          WHERE id = ?`
-      )
-      .get(input.id) as { id: string } | undefined;
+        )
+        .get(input.id) as { id: string } | undefined;
 
-    if (!campaign) {
-      throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
-    }
+      if (!campaign) {
+        throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
+      }
 
-    const policyVersion = db
-      .prepare(
-        `SELECT 1
+      const policyVersion = db
+        .prepare(
+          `SELECT 1
          FROM campaign_policy_versions
          WHERE campaign_id = ?
            AND version = ?`
-      )
-      .get(input.id, input.activePolicyVersion) as { 1: number } | undefined;
+        )
+        .get(input.id, input.activePolicyVersion) as { 1: number } | undefined;
 
-    if (!policyVersion) {
-      throw new Error(
-        `Cannot set active policy version ${input.activePolicyVersion} for campaign ${input.id}`
-      );
-    }
+      if (!policyVersion) {
+        throw new Error(
+          `Cannot set active policy version ${input.activePolicyVersion} for campaign ${input.id}`
+        );
+      }
 
-    db.prepare(
-      `UPDATE campaign_policy_versions
+      db.prepare(
+        `UPDATE campaign_policy_versions
        SET status = 'superseded'
        WHERE campaign_id = ?
          AND version != ?
          AND status = 'active'`
-    ).run(input.id, input.activePolicyVersion);
+      ).run(input.id, input.activePolicyVersion);
 
-    db.prepare(
-      `UPDATE campaign_policy_versions
+      db.prepare(
+        `UPDATE campaign_policy_versions
        SET status = 'active',
            activated_at = COALESCE(activated_at, CURRENT_TIMESTAMP)
        WHERE campaign_id = ?
          AND version = ?`
-    ).run(input.id, input.activePolicyVersion);
+      ).run(input.id, input.activePolicyVersion);
 
-    if (input.locale === undefined) {
-      db.prepare(
-        `UPDATE campaigns
+      if (input.locale === undefined) {
+        db.prepare(
+          `UPDATE campaigns
          SET active_policy_version = ?
          WHERE id = ?`
-      ).run(input.activePolicyVersion, input.id);
-      return;
-    }
+        ).run(input.activePolicyVersion, input.id);
+        return;
+      }
 
-    db.prepare(
-      `UPDATE campaigns
+      db.prepare(
+        `UPDATE campaigns
        SET active_policy_version = ?,
            locale = ?
        WHERE id = ?`
-    ).run(input.activePolicyVersion, input.locale, input.id);
-  });
+      ).run(input.activePolicyVersion, input.locale, input.id);
+    }
+  );
 
   const seedPolicyVersionForCampaign = db.transaction((campaignId: string) => {
     const campaign = db
@@ -128,13 +126,11 @@ export function createCampaignRepository(db: GameDb) {
     });
   });
 
-  const setActivePolicy = db.transaction((input: {
-    id: string;
-    activePolicyVersion: number;
-    locale: string;
-  }) => {
-    syncActivePolicyVersion(input);
-  });
+  const setActivePolicy = db.transaction(
+    (input: { id: string; activePolicyVersion: number; locale: string }) => {
+      syncActivePolicyVersion(input);
+    }
+  );
 
   return {
     ensure(input: CampaignInput) {
@@ -157,11 +153,9 @@ export function createCampaignRepository(db: GameDb) {
         name: input.name,
         playMode: input.playMode,
         systemModuleId: input.systemModuleId ?? DEFAULT_SYSTEM_MODULE_ID,
-        systemModuleVersion:
-          input.systemModuleVersion ?? DEFAULT_SYSTEM_MODULE_VERSION,
+        systemModuleVersion: input.systemModuleVersion ?? DEFAULT_SYSTEM_MODULE_VERSION,
         locale: input.locale ?? DEFAULT_LOCALE,
-        activePolicyVersion:
-          input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
+        activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
       });
 
       seedPolicyVersionForCampaign(id);
@@ -197,9 +191,9 @@ export function createCampaignRepository(db: GameDb) {
     },
     get(id: string): CampaignRecord | null {
       return (
-        db
-        .prepare(
-          `SELECT
+        (db
+          .prepare(
+            `SELECT
              id,
              name,
              play_mode AS playMode,
@@ -208,9 +202,9 @@ export function createCampaignRepository(db: GameDb) {
              locale,
              active_policy_version AS activePolicyVersion
            FROM campaigns WHERE id = ?`
-        )
-        .get(id) as CampaignRecord | null
-      ) ?? null;
+          )
+          .get(id) as CampaignRecord | null) ?? null
+      );
     },
     list(): CampaignRecord[] {
       return db

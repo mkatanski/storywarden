@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  createCodexClient,
-  buildCodexClientOptions
-} from '../../src/providers/codex-sdk.js';
+import { createCodexClient, buildCodexClientOptions } from '../../src/providers/codex-sdk.js';
 import type { AppConfig } from '../../src/core/types.js';
 
 const subscriptionConfig: AppConfig = {

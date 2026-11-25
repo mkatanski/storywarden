@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {renderMarkdown} from '../../src/tui/markdown/render.js';
+import { describe, expect, it } from 'vitest';
+import { renderMarkdown } from '../../src/tui/markdown/render.js';
 
 describe('renderMarkdown', () => {
   it('wraps bold in ANSI bold sequences', () => {
@@ -23,9 +23,7 @@ describe('renderMarkdown', () => {
     const emoji = '✨'.repeat(3000); // 3000 × 3 bytes = 9000 bytes
     const out = renderMarkdown(emoji);
     expect(out).toMatch(/… \(truncated\)/);
-    expect(
-      Buffer.byteLength(out.replace(/\u001b\[[0-9;]*m/g, ''), 'utf8')
-    ).toBeLessThanOrEqual(
+    expect(Buffer.byteLength(out.replace(/\u001b\[[0-9;]*m/g, ''), 'utf8')).toBeLessThanOrEqual(
       8 * 1024 + 64 // generous buffer for the marker tail plus a potential U+FFFD replacement
     );
   });
@@ -36,9 +34,7 @@ describe('renderMarkdown', () => {
     try {
       const out = renderMarkdown('a '.repeat(200).trim());
       const longestLine = Math.max(
-        ...out
-          .split('\n')
-          .map((l) => l.replace(/\u001b\[[0-9;]*m/g, '').length)
+        ...out.split('\n').map((l) => l.replace(/\u001b\[[0-9;]*m/g, '').length)
       );
       expect(longestLine).toBeLessThanOrEqual(40);
     } finally {

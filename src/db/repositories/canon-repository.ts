@@ -3,12 +3,7 @@ import type { GameDb } from '../database.js';
 
 export function createCanonRepository(db: GameDb) {
   return {
-    promote(input: {
-      campaignId: string;
-      kind: string;
-      title: string;
-      body: string;
-    }) {
+    promote(input: { campaignId: string; kind: string; title: string; body: string }) {
       const id = randomUUID();
 
       db.prepare(

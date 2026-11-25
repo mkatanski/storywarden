@@ -26,14 +26,8 @@ export type OwnedRuntimeCollectionsService = {
     assignmentKey?: string;
   }): OwnedItemInstance;
   listOwnedItems(owner: RuntimeSubjectRef): OwnedItemInstance[];
-  preparePower(input: {
-    owner: RuntimeSubjectRef;
-    powerRef: PackScopedRef;
-  }): PreparedPowerState;
-  unpreparePower(input: {
-    owner: RuntimeSubjectRef;
-    powerRef: PackScopedRef;
-  }): void;
+  preparePower(input: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): PreparedPowerState;
+  unpreparePower(input: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): void;
   listPowerState(owner: RuntimeSubjectRef): PowerStateView;
   reconcileCharacterCollections(input: {
     owner: RuntimeSubjectRef;

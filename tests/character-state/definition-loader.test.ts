@@ -80,10 +80,7 @@ describe('loadCharacterStateDefinitions', () => {
 
   it('allows empty runtime resource and effect definition documents', () => {
     const { resourcesPath, effectsPath } = writeDefinitionFiles(
-      [
-        'resources: []',
-        'recoveries: []'
-      ].join('\n'),
+      ['resources: []', 'recoveries: []'].join('\n'),
       ['effects: []'].join('\n')
     );
 

@@ -129,9 +129,7 @@ tone:
         expect.objectContaining({ version: 3, status: 'draft' })
       ])
     );
-    expect(
-      eventLog.listOwnerAudit('session-1').map((entry) => entry.payload)
-    ).toEqual([
+    expect(eventLog.listOwnerAudit('session-1').map((entry) => entry.payload)).toEqual([
       expect.objectContaining({
         changeKind: 'version_created',
         path: 'judgment.failForward',

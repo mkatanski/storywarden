@@ -28,7 +28,7 @@ function sumTrackRanks(tracks: Array<{ rank?: number }>) {
 
 function readRecord(input: unknown): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input)
-    ? input as Record<string, unknown>
+    ? (input as Record<string, unknown>)
     : {};
 }
 
@@ -49,15 +49,11 @@ function classNameFromSheet(moduleSheet: Record<string, unknown>) {
 }
 
 function speciesIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).species)
-    .toLowerCase()
-    .replaceAll(' ', '_');
+  return readString(readRecord(moduleSheet.identity).species).toLowerCase().replaceAll(' ', '_');
 }
 
 function backgroundIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).background)
-    .toLowerCase()
-    .replaceAll(' ', '_');
+  return readString(readRecord(moduleSheet.identity).background).toLowerCase().replaceAll(' ', '_');
 }
 
 function mechanicsFromSheet(moduleSheet: Record<string, unknown>) {
@@ -98,8 +94,7 @@ function equippedState(input: {
   runtimeCollections?: DerivedRuntimeCollectionsView;
 }) {
   return (
-    equippedFromRuntimeCollections(input.runtimeCollections) ??
-    equippedFromSheet(input.moduleSheet)
+    equippedFromRuntimeCollections(input.runtimeCollections) ?? equippedFromSheet(input.moduleSheet)
   );
 }
 
@@ -380,10 +375,7 @@ export const dnd5eSrdV1Provider = {
     config: AdvancementDerivedActorStateConfig;
     lookup: Dnd5eSrdLookup;
   }): CompiledCharacterDerivedState {
-    const canonical = getPointer(
-      input.moduleSheet,
-      input.config.canonicalAdvancementPath
-    );
+    const canonical = getPointer(input.moduleSheet, input.config.canonicalAdvancementPath);
     const advancementState = advancementStateSchema.parse(canonical);
     const providerAdvancementView: ProviderAdvancementView = {
       tracks: advancementState.tracks.map((track) => ({

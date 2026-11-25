@@ -576,18 +576,22 @@ describe('createCadenceProjector', () => {
     ]);
 
     expect(
-      db.prepare(
-        `SELECT status
+      db
+        .prepare(
+          `SELECT status
          FROM travel_states
          WHERE travel_state_id = ?`
-      ).get('travel_1') as { status: string } | undefined
+        )
+        .get('travel_1') as { status: string } | undefined
     ).toEqual({ status: 'ended' });
     expect(
-      db.prepare(
-        `SELECT status
+      db
+        .prepare(
+          `SELECT status
          FROM rest_states
          WHERE rest_state_id = ?`
-      ).get('rest_1') as { status: string } | undefined
+        )
+        .get('rest_1') as { status: string } | undefined
     ).toEqual({ status: 'interrupted' });
     expect(projector.buildSnapshot(sessionId)).toMatchObject({
       activeTravel: {

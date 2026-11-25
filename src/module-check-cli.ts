@@ -44,9 +44,7 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  console.log(
-    `OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
-  );
+  console.log(`OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`);
 }
 
 const entrypoint = process.argv[1];

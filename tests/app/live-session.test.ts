@@ -35,9 +35,7 @@ async function createTempDir() {
 }
 
 afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
-  );
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
   await Promise.all(
     tempSystemRoots.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
   );
@@ -93,10 +91,7 @@ async function createCapabilityEnabledRepoSystem() {
   await fs.writeFile(definitionsPath, YAML.stringify(definitions), 'utf8');
   await fs.writeFile(
     path.join(targetRoot, 'compendium', 'schema', 'creature.schema.yaml'),
-    [
-      'type: object',
-      'additionalProperties: true'
-    ].join('\n'),
+    ['type: object', 'additionalProperties: true'].join('\n'),
     'utf8'
   );
 
@@ -134,7 +129,9 @@ async function createCapabilityEnabledRepoSystem() {
   const profilesDocument = YAML.parse(await fs.readFile(profilesPath, 'utf8')) as {
     profiles: Array<Record<string, unknown>>;
   };
-  const longswordAttack = profilesDocument.profiles.find((profile) => profile.id === 'longsword_attack');
+  const longswordAttack = profilesDocument.profiles.find(
+    (profile) => profile.id === 'longsword_attack'
+  );
 
   if (longswordAttack && typeof longswordAttack.target === 'object' && longswordAttack.target) {
     (longswordAttack.target as Record<string, unknown>).source = 'module_sheet';
@@ -255,7 +252,9 @@ describe('createLiveSession', () => {
       {
         runNarration: async (input, context) => {
           expect(context.contextPacket.recap).toBe('');
-          expect(context.contextPacket.recentDialogue).toEqual(['Player: Enter the flooded ruins.']);
+          expect(context.contextPacket.recentDialogue).toEqual([
+            'Player: Enter the flooded ruins.'
+          ]);
           return `Narrated: ${input}`;
         }
       }
@@ -311,51 +310,25 @@ describe('createLiveSession', () => {
     );
     await expect(
       fs.readFile(
-        path.join(
-          dataDir,
-          'campaigns',
-          'default-campaign',
-          'policy',
-          'policy.v1.yaml'
-        ),
+        path.join(dataDir, 'campaigns', 'default-campaign', 'policy', 'policy.v1.yaml'),
         'utf8'
       )
-    ).resolves.toEqual(
-      expect.stringContaining('schemaVersion: 1')
-    );
+    ).resolves.toEqual(expect.stringContaining('schemaVersion: 1'));
     await expect(
       fs.readFile(
-        path.join(
-          dataDir,
-          'campaigns',
-          'default-campaign',
-          'policy',
-          'policy.v1.yaml'
-        ),
+        path.join(dataDir, 'campaigns', 'default-campaign', 'policy', 'policy.v1.yaml'),
         'utf8'
       )
     ).resolves.toEqual(expect.stringContaining('engine:\n  locale: en'));
     await expect(
       fs.readFile(
-        path.join(
-          dataDir,
-          'campaigns',
-          'default-campaign',
-          'policy',
-          'policy.v1.yaml'
-        ),
+        path.join(dataDir, 'campaigns', 'default-campaign', 'policy', 'policy.v1.yaml'),
         'utf8'
       )
     ).resolves.toEqual(expect.stringContaining('judgment:\n  rollDisposition: standard'));
     await expect(
       fs.readFile(
-        path.join(
-          dataDir,
-          'campaigns',
-          'default-campaign',
-          'policy',
-          'policy.v1.yaml'
-        ),
+        path.join(dataDir, 'campaigns', 'default-campaign', 'policy', 'policy.v1.yaml'),
         'utf8'
       )
     ).resolves.toEqual(expect.stringContaining('tone:\n  narrationDensity: balanced'));
@@ -387,9 +360,7 @@ describe('createLiveSession', () => {
     const chooseResult = await session.handleInput('/character choose scout');
     expect(chooseResult.output).toContain('Ask where the character learned their craft.');
 
-    const finishResult = await session.handleInput(
-      '/character choose Moss-road caravan child'
-    );
+    const finishResult = await session.handleInput('/character choose Moss-road caravan child');
     expect(finishResult.output).toContain('Character draft completed:');
 
     const listResult = await session.handleInput('/character list');
@@ -486,9 +457,7 @@ describe('createLiveSession', () => {
     }
 
     const listResult = await session.handleInput('/character list');
-    expect(listResult.output.split('\n')).toEqual([
-      'Tamsin Vale: Scout | Border watch apprentice'
-    ]);
+    expect(listResult.output.split('\n')).toEqual(['Tamsin Vale: Scout | Border watch apprentice']);
 
     const checkpointResult = await session.handleInput('/checkpoint scoped-party');
     const checkpoint = db
@@ -555,9 +524,7 @@ describe('createLiveSession', () => {
       /event log unavailable/
     );
 
-    expect(
-      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
-    ).toEqual({
+    expect(db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()).toEqual({
       count: 0
     });
     expect(
@@ -566,12 +533,14 @@ describe('createLiveSession', () => {
       count: 0
     });
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind IN ('character_imported', 'character_state_reconciled')`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({
       count: 0
     });
@@ -608,13 +577,11 @@ describe('createLiveSession', () => {
       END;
     `);
 
-    await expect(
-      session.handleInput('/character choose Moss-road caravan child')
-    ).rejects.toThrow(/event log unavailable/);
+    await expect(session.handleInput('/character choose Moss-road caravan child')).rejects.toThrow(
+      /event log unavailable/
+    );
 
-    expect(
-      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
-    ).toEqual({
+    expect(db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()).toEqual({
       count: 0
     });
     expect(
@@ -623,22 +590,26 @@ describe('createLiveSession', () => {
       count: 0
     });
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind IN ('character_created', 'character_state_reconciled')`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({
       count: 0
     });
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind = 'character_creation_started'`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({
       count: 1
     });
@@ -785,16 +756,19 @@ describe('createLiveSession', () => {
         .filter(
           (event) =>
             event.kind === 'character_state_reconciled' &&
-            (event.payload as { characterId?: string; trigger?: string }).characterId === characterId &&
+            (event.payload as { characterId?: string; trigger?: string }).characterId ===
+              characterId &&
             (event.payload as { trigger?: string }).trigger === 'startup'
         )
     ).toEqual([]);
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM runtime_subject_resource_states
          WHERE subject_kind = 'character' AND subject_id = ?`
-      ).get(characterId)
+        )
+        .get(characterId)
     ).toEqual({
       count: 0
     });
@@ -966,9 +940,7 @@ describe('createLiveSession', () => {
         'recovery_applied'
       ])
     );
-    expect(
-      runtimeEvents.filter((event) => event.kind === 'resource_state_changed')
-    ).toEqual(
+    expect(runtimeEvents.filter((event) => event.kind === 'resource_state_changed')).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           visibility: 'gm_hidden',
@@ -1884,13 +1856,7 @@ tone:
     expect(result.output).toContain('Campaign drafted: The Bell of Tides (solo)');
     await expect(
       fs.readFile(
-        path.join(
-          dataDir,
-          'campaigns',
-          'default-campaign',
-          'bell-of-tides',
-          'campaign.md'
-        ),
+        path.join(dataDir, 'campaigns', 'default-campaign', 'bell-of-tides', 'campaign.md'),
         'utf8'
       )
     ).resolves.toBe('# The Bell of Tides (solo)\n\nBuilt from mysterious ruins.\n');

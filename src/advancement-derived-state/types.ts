@@ -11,9 +11,7 @@ export const lookupRoleRequirementSchema = z.enum(['required', 'optional']);
 export const advancementDerivedActorStateConfigSchema = z
   .object({
     canonicalAdvancementPath: safeJsonPointerPathSchema,
-    lookupRoles: z
-      .record(z.string().min(1), lookupRoleRequirementSchema)
-      .default({}),
+    lookupRoles: z.record(z.string().min(1), lookupRoleRequirementSchema).default({}),
     compatibility: z
       .object({
         derivedCacheLayout: z.string().trim().min(1)

@@ -219,9 +219,7 @@ describe('game repositories', () => {
       summary: 'The omen redirects the party.'
     });
 
-    expect(
-      createPendingNarrativeInfluenceRepository(db).listByTurn(turn.id)
-    ).toEqual([
+    expect(createPendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
         turnId: turn.id,
@@ -233,7 +231,9 @@ describe('game repositories', () => {
       })
     ]);
 
-    expect(createPendingNarrativeInfluenceRepository(db).listFinalizableBySession(sessionId)).toEqual([
+    expect(
+      createPendingNarrativeInfluenceRepository(db).listFinalizableBySession(sessionId)
+    ).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
         turnId: turn.id,
@@ -673,7 +673,11 @@ describe('game repositories', () => {
 
     for (const file of fs
       .readdirSync(migrationsDir)
-      .filter((entry) => entry.endsWith('.sql') && entry < '0017_runtime_subjects_owned_collections_and_entities.sql')
+      .filter(
+        (entry) =>
+          entry.endsWith('.sql') &&
+          entry < '0017_runtime_subjects_owned_collections_and_entities.sql'
+      )
       .sort()) {
       db.exec(fs.readFileSync(new URL(file, migrationsDir), 'utf8'));
       db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
@@ -867,17 +871,7 @@ describe('game repositories', () => {
        initiative_score,
        tie_breaker
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      'enc_1',
-      'npc_1',
-      null,
-      'Bandit',
-      'foes',
-      'active',
-      1,
-      12,
-      0
-    );
+    ).run('enc_1', 'npc_1', null, 'Bandit', 'foes', 'active', 1, 12, 0);
 
     db.prepare(
       `UPDATE encounter_states
@@ -888,9 +882,9 @@ describe('game repositories', () => {
     expect(() => runMigrations(db)).not.toThrow();
 
     expect(
-      db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(
-        '0020_cadence_combatant_subject_backfill.sql'
-      )
+      db
+        .prepare('SELECT name FROM schema_migrations WHERE name = ?')
+        .get('0020_cadence_combatant_subject_backfill.sql')
     ).toBeTruthy();
 
     expect(
@@ -964,11 +958,7 @@ describe('game repositories', () => {
          WHERE type = 'table' AND name = 'narrative_threads'`
       )
       .get() as { sql: string };
-    const explanationColumns = db
-      .prepare(
-        `PRAGMA table_info(turn_explanations)`
-      )
-      .all() as Array<{
+    const explanationColumns = db.prepare(`PRAGMA table_info(turn_explanations)`).all() as Array<{
       name: string;
       notnull: number;
       dflt_value: string | null;
@@ -989,9 +979,7 @@ describe('game repositories', () => {
     );
     expect(relationshipSchema.sql).not.toContain('source_ref_kind IN');
     expect(relationshipSchema.sql).not.toContain('target_ref_kind IN');
-    expect(consequenceSchema.sql).toContain(
-      "CHECK (scope IN ('scene', 'session', 'campaign'))"
-    );
+    expect(consequenceSchema.sql).toContain("CHECK (scope IN ('scene', 'session', 'campaign'))");
     expect(consequenceSchema.sql).toContain(
       "CHECK (status IN ('active', 'resolved', 'superseded', 'retired'))"
     );
@@ -1023,8 +1011,9 @@ describe('game repositories', () => {
     });
 
     expect(() =>
-      db.prepare(
-        `INSERT INTO narrative_consequences (
+      db
+        .prepare(
+          `INSERT INTO narrative_consequences (
            id,
            campaign_id,
            kind,
@@ -1037,24 +1026,26 @@ describe('game repositories', () => {
            promotion,
            status
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        'con_invalid',
-        campaignId,
-        'favor_owed',
-        'organization',
-        null,
-        'campaign',
-        'Invalid subject pairing',
-        '{}',
-        'public',
-        'none',
-        'active'
-      )
+        )
+        .run(
+          'con_invalid',
+          campaignId,
+          'favor_owed',
+          'organization',
+          null,
+          'campaign',
+          'Invalid subject pairing',
+          '{}',
+          'public',
+          'none',
+          'active'
+        )
     ).toThrow();
 
     expect(() =>
-      db.prepare(
-        `INSERT INTO narrative_threads (
+      db
+        .prepare(
+          `INSERT INTO narrative_threads (
            id,
            campaign_id,
            kind,
@@ -1066,18 +1057,19 @@ describe('game repositories', () => {
            promotion,
            status
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        'thr_invalid',
-        campaignId,
-        'unresolved_debt',
-        'Invalid target pairing',
-        'faction',
-        null,
-        'Invalid target pairing',
-        'public',
-        'none',
-        'open'
-      )
+        )
+        .run(
+          'thr_invalid',
+          campaignId,
+          'unresolved_debt',
+          'Invalid target pairing',
+          'faction',
+          null,
+          'Invalid target pairing',
+          'public',
+          'none',
+          'open'
+        )
     ).toThrow();
   });
 
@@ -1122,33 +1114,22 @@ describe('game repositories', () => {
     });
 
     expect(() =>
-      eventLog.append(
-        sessionId,
-        'gm_response',
-        { text: 'Missing turn' },
-        'public',
-        { turnId: 'missing-turn' }
-      )
+      eventLog.append(sessionId, 'gm_response', { text: 'Missing turn' }, 'public', {
+        turnId: 'missing-turn'
+      })
     ).toThrow(/turn/i);
 
     expect(() =>
-      eventLog.append(
-        sessionId,
-        'gm_response',
-        { text: 'Policy mismatch' },
-        'public',
-        { turnId: turn.id, policyVersionId: 2 }
-      )
+      eventLog.append(sessionId, 'gm_response', { text: 'Policy mismatch' }, 'public', {
+        turnId: turn.id,
+        policyVersionId: 2
+      })
     ).toThrow(/policy version/i);
 
     expect(() =>
-      eventLog.append(
-        sessionId,
-        'gm_response',
-        { text: 'Standalone policy metadata' },
-        'public',
-        { policyVersionId: 1 }
-      )
+      eventLog.append(sessionId, 'gm_response', { text: 'Standalone policy metadata' }, 'public', {
+        policyVersionId: 1
+      })
     ).toThrow(/turn/i);
 
     const playerInputEventId = eventLog.append(

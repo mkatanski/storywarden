@@ -10,7 +10,10 @@ import { createPreparedPowerRepository } from '../../src/db/repositories/prepare
 import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
-import { createRuntimeToolAdapter, aggregateRuntimeEventVisibility } from '../../src/engine/runtime-tool-adapter.js';
+import {
+  createRuntimeToolAdapter,
+  aggregateRuntimeEventVisibility
+} from '../../src/engine/runtime-tool-adapter.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 import { createOwnedRuntimeCollectionsService } from '../../src/owned-runtime-collections/service.js';
 
@@ -45,8 +48,12 @@ function seedRuntimeAdapter(options?: {
       removedCombatantIds: string[];
     };
   };
-  ownedRuntimeCollections?: Parameters<typeof createRuntimeToolAdapter>[0]['ownedRuntimeCollections'];
-  refreshCharacterProjection?: Parameters<typeof createRuntimeToolAdapter>[0]['refreshCharacterProjection'];
+  ownedRuntimeCollections?: Parameters<
+    typeof createRuntimeToolAdapter
+  >[0]['ownedRuntimeCollections'];
+  refreshCharacterProjection?: Parameters<
+    typeof createRuntimeToolAdapter
+  >[0]['refreshCharacterProjection'];
 }) {
   const db = createDatabase(':memory:');
   runMigrations(db);
@@ -310,15 +317,15 @@ function seedRuntimeAdapter(options?: {
 
 describe('aggregateRuntimeEventVisibility', () => {
   it('uses explicit most-restrictive precedence rather than input order', () => {
-    expect(
-      aggregateRuntimeEventVisibility(['reveal_later', 'gm_hidden', 'owner_audit'])
-    ).toBe('gm_hidden');
-    expect(
-      aggregateRuntimeEventVisibility(['owner_audit', 'reveal_later', 'gm_hidden'])
-    ).toBe('gm_hidden');
-    expect(
-      aggregateRuntimeEventVisibility(['public', 'reveal_later', 'owner_audit'])
-    ).toBe('owner_audit');
+    expect(aggregateRuntimeEventVisibility(['reveal_later', 'gm_hidden', 'owner_audit'])).toBe(
+      'gm_hidden'
+    );
+    expect(aggregateRuntimeEventVisibility(['owner_audit', 'reveal_later', 'gm_hidden'])).toBe(
+      'gm_hidden'
+    );
+    expect(aggregateRuntimeEventVisibility(['public', 'reveal_later', 'owner_audit'])).toBe(
+      'owner_audit'
+    );
     expect(aggregateRuntimeEventVisibility([])).toBe('public');
   });
 });
@@ -438,7 +445,10 @@ describe('createRuntimeToolAdapter', () => {
       .filter((event) => event.kind === 'effect_state_changed')
       .filter((event) => {
         const payload = event.payload as { effectStateId?: string };
-        return payload.effectStateId === first.effectStateId || payload.effectStateId === second.effectStateId;
+        return (
+          payload.effectStateId === first.effectStateId ||
+          payload.effectStateId === second.effectStateId
+        );
       });
 
     expect(supersessionEvents).toEqual(

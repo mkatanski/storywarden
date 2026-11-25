@@ -17,9 +17,7 @@ function collectionLabel(kind: 'resource' | 'recovery' | 'effect') {
 }
 
 function formatValidationIssues(issues: ValidationIssue[]) {
-  return issues
-    .map((issue) => `${issue.path}: ${issue.message}`)
-    .join('; ');
+  return issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ');
 }
 
 function addDuplicateIdIssue(
@@ -55,10 +53,7 @@ function collectDuplicateIdIssues<T extends { id: string }>(
   });
 }
 
-function validateDefinitionIntegrity(
-  resources: ResourcesDocument,
-  effects: EffectsDocument
-) {
+function validateDefinitionIntegrity(resources: ResourcesDocument, effects: EffectsDocument) {
   const issues: ValidationIssue[] = [];
 
   collectDuplicateIdIssues(resources.resources, 'resource', issues);

@@ -58,7 +58,9 @@ function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
   } as NarrativeDefinitionsDocument;
 }
 
-function createServiceHarness(definitions: NarrativeDefinitionsDocument = createNarrativeDefinitions()) {
+function createServiceHarness(
+  definitions: NarrativeDefinitionsDocument = createNarrativeDefinitions()
+) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 

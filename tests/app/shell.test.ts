@@ -128,9 +128,9 @@ describe('createCliShell', () => {
     expect((await shell.handleInput('/character choose scout')).output).toContain(
       'learned their craft'
     );
-    expect(
-      (await shell.handleInput('/character choose Moss-road caravan child')).output
-    ).toContain('GM opening: The campfire gutters in the rain.');
+    expect((await shell.handleInput('/character choose Moss-road caravan child')).output).toContain(
+      'GM opening: The campfire gutters in the rain.'
+    );
 
     const campaignId = campaigns.list()[0]?.id;
 
@@ -248,9 +248,9 @@ describe('createCliShell', () => {
     const campaignId = campaigns.list()[0]?.id;
 
     expect(campaignId).toBeTruthy();
-    expect(campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []).toEqual([
-      'closed'
-    ]);
+    expect(
+      campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []
+    ).toEqual(['closed']);
     await expect(shell.handleInput('/campaign status')).resolves.toEqual({
       output: expect.stringMatching(/^Campaign: .+\nSession: none$/)
     });
@@ -260,10 +260,9 @@ describe('createCliShell', () => {
     await expect(shell.handleInput(`/campaign resume ${campaignId}`)).rejects.toThrow(
       'opening failed'
     );
-    expect(campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []).toEqual([
-      'closed',
-      'closed'
-    ]);
+    expect(
+      campaignId ? sessions.listByCampaign(campaignId).map((session) => session.status) : []
+    ).toEqual(['closed', 'closed']);
   });
 
   it('resumes an open session or creates a new one after closure', async () => {
@@ -303,9 +302,7 @@ describe('createCliShell', () => {
       throw new Error('Expected a persisted campaign id');
     }
 
-    expect(sessions.listByCampaign(campaignId).map((session) => session.status)).toEqual([
-      'open'
-    ]);
+    expect(sessions.listByCampaign(campaignId).map((session) => session.status)).toEqual(['open']);
     await expect(shell.handleInput('/campaign end-session')).resolves.toEqual({
       output: expect.stringContaining('Session ended.')
     });

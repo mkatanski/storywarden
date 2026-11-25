@@ -185,7 +185,9 @@ export function formatModuleDiagnostics(diagnostics: ModuleDiagnostic[]) {
     lines.push(group.label);
 
     for (const diagnostic of group.diagnostics) {
-      lines.push(`  ${diagnostic.severity.toUpperCase()} ${diagnostic.code}: ${diagnostic.message}`);
+      lines.push(
+        `  ${diagnostic.severity.toUpperCase()} ${diagnostic.code}: ${diagnostic.message}`
+      );
 
       if (diagnostic.file && diagnostic.path) {
         lines.push(`    Path: ${diagnostic.path}`);

@@ -1,18 +1,18 @@
 export type MouseButton = 'left' | 'middle' | 'right';
 
 export type MouseEvent =
-  | {kind: 'wheel-up';   x: number; y: number}
-  | {kind: 'wheel-down'; x: number; y: number}
-  | {kind: 'press';      button: MouseButton; x: number; y: number}
-  | {kind: 'drag';       button: MouseButton; x: number; y: number}
-  | {kind: 'release';    x: number; y: number};
+  | { kind: 'wheel-up'; x: number; y: number }
+  | { kind: 'wheel-down'; x: number; y: number }
+  | { kind: 'press'; button: MouseButton; x: number; y: number }
+  | { kind: 'drag'; button: MouseButton; x: number; y: number }
+  | { kind: 'release'; x: number; y: number };
 
 const SGR_PATTERN = /\u001b?\[<(\d+);(\d+);(\d+)([Mm])/g;
 
 const BUTTON_BY_LOW_BITS: Record<number, MouseButton> = {
   0: 'left',
   1: 'middle',
-  2: 'right',
+  2: 'right'
 };
 
 export function parseMouseEvents(input: string): MouseEvent[] {
@@ -27,11 +27,11 @@ export function parseMouseEvents(input: string): MouseEvent[] {
     if (Number.isNaN(code) || Number.isNaN(x) || Number.isNaN(y)) continue;
 
     if (code === 64) {
-      events.push({kind: 'wheel-up', x, y});
+      events.push({ kind: 'wheel-up', x, y });
       continue;
     }
     if (code === 65) {
-      events.push({kind: 'wheel-down', x, y});
+      events.push({ kind: 'wheel-down', x, y });
       continue;
     }
 
@@ -40,10 +40,10 @@ export function parseMouseEvents(input: string): MouseEvent[] {
     if (!button) continue;
 
     if (!isPress) {
-      events.push({kind: 'release', x, y});
+      events.push({ kind: 'release', x, y });
       continue;
     }
-    events.push({kind: hasMotion ? 'drag' : 'press', button, x, y});
+    events.push({ kind: hasMotion ? 'drag' : 'press', button, x, y });
   }
   return events;
 }

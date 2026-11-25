@@ -97,11 +97,7 @@ function toDirectoryUrl(dir: string) {
 }
 
 function buildCampaignDir(dataDir: string, campaignId: string) {
-  return path.join(
-    dataDir,
-    'campaigns',
-    assertSafePathSegment(campaignId, 'campaignId')
-  );
+  return path.join(dataDir, 'campaigns', assertSafePathSegment(campaignId, 'campaignId'));
 }
 
 function ensureCampaignPolicyFile(input: {
@@ -169,8 +165,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
 
   function getInstalledSystem(systemModuleId: string, systemModuleVersion: string) {
     const system = getInstalledSystems().find(
-      (candidate) =>
-        candidate.id === systemModuleId && candidate.version === systemModuleVersion
+      (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
     );
 
     if (!system) {
@@ -241,7 +236,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     const openSession = sessions.getLatestOpenByCampaign(input.campaignId);
     const previousSession = openSession
       ? null
-      : sessions.listByCampaign(input.campaignId)[0] ?? null;
+      : (sessions.listByCampaign(input.campaignId)[0] ?? null);
     const sessionTitle = openSession?.title ?? buildNextSessionTitle(input.campaignId);
     const sessionId =
       openSession?.id ??
@@ -274,8 +269,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       runNarration: options.runNarration,
       runLifecycleNarration: options.runLifecycleNarration,
       advancementDerivedStateLookup:
-        options.advancementDerivedStateLookup ??
-        runtimeSupport.advancementDerivedStateLookup,
+        options.advancementDerivedStateLookup ?? runtimeSupport.advancementDerivedStateLookup,
       generateCharacterSuggestion: options.generateCharacterSuggestion,
       generateDraft: options.generateDraft
     });
@@ -572,10 +566,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     return null;
   }
 
-  async function handleCampaignCommand(
-    input: string,
-    args: string[]
-  ): Promise<ShellResponse> {
+  async function handleCampaignCommand(input: string, args: string[]): Promise<ShellResponse> {
     const [action, ...rest] = args;
 
     if (!action) {
@@ -624,7 +615,8 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       state.activeSessionId = null;
 
       return {
-        output: 'Choose a system by typing <system-id>@<version>. Start with /systems if you need a list.'
+        output:
+          'Choose a system by typing <system-id>@<version>. Start with /systems if you need a list.'
       };
     }
 
@@ -798,10 +790,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     };
   }
 
-  function buildOnboardingView(
-    current: CreateCampaignState,
-    phase: Phase
-  ): ShellViewState {
+  function buildOnboardingView(current: CreateCampaignState, phase: Phase): ShellViewState {
     const base: ShellViewState = {
       phase,
       activeCampaign: undefined,
@@ -861,7 +850,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     }
 
     const campaign = state.activeCampaignId
-      ? campaigns.get(state.activeCampaignId) ?? undefined
+      ? (campaigns.get(state.activeCampaignId) ?? undefined)
       : undefined;
     const session =
       state.activeCampaignId && state.activeSessionId

@@ -255,29 +255,25 @@ describe('createResolutionService', () => {
     const service = createService();
 
     expect(() =>
-      service.resolveCheck(
-        {
-          profileId: 'stealth',
-          actorCharacterId: 'pc-1',
-          actor: { source: 'rolled', seed: 7 },
-          target: {
-            kind: 'dc',
-            value: 8,
-            visibility: 'public'
-          }
-        } as any
-      )
+      service.resolveCheck({
+        profileId: 'stealth',
+        actorCharacterId: 'pc-1',
+        actor: { source: 'rolled', seed: 7 },
+        target: {
+          kind: 'dc',
+          value: 8,
+          visibility: 'public'
+        }
+      } as any)
     ).toThrow(/invalid subject reference/);
 
     expect(() =>
-      service.resolveAttack(
-        {
-          profileId: 'longsword_attack',
-          actorCharacterId: 'pc-1',
-          opponentCharacterId: 'npc-1',
-          actor: { source: 'rolled', seed: 7 }
-        } as any
-      )
+      service.resolveAttack({
+        profileId: 'longsword_attack',
+        actorCharacterId: 'pc-1',
+        opponentCharacterId: 'npc-1',
+        actor: { source: 'rolled', seed: 7 }
+      } as any)
     ).toThrow(/invalid subject reference/);
   });
 
@@ -810,5 +806,4 @@ describe('createResolutionService', () => {
       }).specialFlags
     ).toEqual(['nat_20']);
   });
-
 });

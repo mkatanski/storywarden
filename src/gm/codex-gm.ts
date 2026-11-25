@@ -25,9 +25,7 @@ type CreateCodexClient = (
   config: AppConfig,
   overrides?: Partial<CodexOptions>
 ) => {
-  startThread: (
-    options?: Record<string, unknown>
-  ) => {
+  startThread: (options?: Record<string, unknown>) => {
     run: (input: string) => Promise<{ finalResponse: string }>;
   };
 };
@@ -148,9 +146,7 @@ export function createCodexGmRuntime(
   const client = createClient(config, {
     config: buildMcpServerConfig(options)
   });
-  let thread:
-    | ReturnType<typeof client.startThread>
-    | null = null;
+  let thread: ReturnType<typeof client.startThread> | null = null;
 
   return {
     async runTurn(input: string, context: GmRunContext) {

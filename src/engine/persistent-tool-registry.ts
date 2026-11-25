@@ -87,10 +87,7 @@ function assertContainedSystemPath(rootDir: string, ...segments: string[]) {
   const absolutePath = path.resolve(rootRealPath, ...segments);
   const lexicalRelativePath = path.relative(rootRealPath, absolutePath);
 
-  if (
-    lexicalRelativePath.startsWith('..') ||
-    path.isAbsolute(lexicalRelativePath)
-  ) {
+  if (lexicalRelativePath.startsWith('..') || path.isAbsolute(lexicalRelativePath)) {
     throw new Error(
       `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`
     );

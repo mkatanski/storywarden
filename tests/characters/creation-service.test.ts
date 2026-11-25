@@ -17,9 +17,7 @@ function copyExampleModule(sourceDir: string, targetDir: string) {
 }
 
 function loadExampleFantasySystem() {
-  return loadSystemModule(
-    new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
-  );
+  return loadSystemModule(new URL('../../systems/example-fantasy/0.2.0/', import.meta.url));
 }
 
 describe('createCharacterCreationService', () => {

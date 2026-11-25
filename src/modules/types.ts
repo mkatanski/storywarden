@@ -14,52 +14,70 @@ import {
   sourceCatalogDocumentSchema
 } from '../rules/types.js';
 
-export const characterMappingsSchema = z.object({
-  displayName: safeJsonPointerPathSchema,
-  summary: z.array(safeJsonPointerPathSchema).default([]),
-  primaryTraits: z.array(safeJsonPointerPathSchema).default([]),
-  resourcePaths: z.record(z.string(), safeJsonPointerPathSchema).default({})
-}).strict();
+export const characterMappingsSchema = z
+  .object({
+    displayName: safeJsonPointerPathSchema,
+    summary: z.array(safeJsonPointerPathSchema).default([]),
+    primaryTraits: z.array(safeJsonPointerPathSchema).default([]),
+    resourcePaths: z.record(z.string(), safeJsonPointerPathSchema).default({})
+  })
+  .strict();
 
-const runtimeCollectionItemSeedSchema = z.object({
-  path: safeJsonPointerPathSchema,
-  kind: z.string().min(1),
-  location: z.enum(['carried', 'equipped', 'assigned']),
-  assignmentKey: z.string().min(1).optional()
-}).strict();
+const runtimeCollectionItemSeedSchema = z
+  .object({
+    path: safeJsonPointerPathSchema,
+    kind: z.string().min(1),
+    location: z.enum(['carried', 'equipped', 'assigned']),
+    assignmentKey: z.string().min(1).optional()
+  })
+  .strict();
 
-const runtimeCollectionPreparedPowerSeedSchema = z.object({
-  path: safeJsonPointerPathSchema,
-  kind: z.string().min(1)
-}).strict();
+const runtimeCollectionPreparedPowerSeedSchema = z
+  .object({
+    path: safeJsonPointerPathSchema,
+    kind: z.string().min(1)
+  })
+  .strict();
 
-export const characterRuntimeCollectionsSchema = z.object({
-  itemSeeds: z.array(runtimeCollectionItemSeedSchema).default([]),
-  preparedPowerSeeds: z.array(runtimeCollectionPreparedPowerSeedSchema).default([])
-}).strict();
+export const characterRuntimeCollectionsSchema = z
+  .object({
+    itemSeeds: z.array(runtimeCollectionItemSeedSchema).default([]),
+    preparedPowerSeeds: z.array(runtimeCollectionPreparedPowerSeedSchema).default([])
+  })
+  .strict();
 
-const resolutionContractSchema = z.object({
-  profiles: z.string().min(1)
-}).strict();
+const resolutionContractSchema = z
+  .object({
+    profiles: z.string().min(1)
+  })
+  .strict();
 
-const cadenceContractSchema = z.object({
-  definitions: z.string().min(1)
-}).strict();
+const cadenceContractSchema = z
+  .object({
+    definitions: z.string().min(1)
+  })
+  .strict();
 
-const narrativeContractSchema = z.object({
-  definitions: z.string().min(1)
-}).strict();
+const narrativeContractSchema = z
+  .object({
+    definitions: z.string().min(1)
+  })
+  .strict();
 
-const templatesContractSchema = z.object({
-  characters: z.string().min(1)
-}).strict();
+const templatesContractSchema = z
+  .object({
+    characters: z.string().min(1)
+  })
+  .strict();
 
-const compendiumContractSchema = z.object({
-  definitions: z.string().trim().min(1),
-  sources: z.string().trim().min(1),
-  records: z.array(z.string().trim().min(1)).min(1),
-  recipes: z.string().trim().min(1)
-}).strict();
+const compendiumContractSchema = z
+  .object({
+    definitions: z.string().trim().min(1),
+    sources: z.string().trim().min(1),
+    records: z.array(z.string().trim().min(1)).min(1),
+    recipes: z.string().trim().min(1)
+  })
+  .strict();
 
 function validateRulesCompendiumCapabilityContract(
   manifest: {
@@ -76,8 +94,7 @@ function validateRulesCompendiumCapabilityContract(
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['compendium'],
-      message:
-        'compendium requires capabilities.families to include "rules_compendium_access"'
+      message: 'compendium requires capabilities.families to include "rules_compendium_access"'
     });
   }
 
@@ -90,11 +107,13 @@ function validateRulesCompendiumCapabilityContract(
   }
 }
 
-export const characterContractSchema = z.object({
-  creation: z.string().min(1),
-  mappings: characterMappingsSchema,
-  runtimeCollections: characterRuntimeCollectionsSchema.optional()
-}).strict();
+export const characterContractSchema = z
+  .object({
+    creation: z.string().min(1),
+    mappings: characterMappingsSchema,
+    runtimeCollections: characterRuntimeCollectionsSchema.optional()
+  })
+  .strict();
 
 export const moduleManifestSchema = z
   .object({
@@ -104,11 +123,13 @@ export const moduleManifestSchema = z
     engineVersion: z.number().int().min(1),
     defaultLocale: z.string().min(2),
     supportedLocales: z.array(z.string().min(2)).min(1),
-    schema: z.object({
-      character: z.string().min(1),
-      resources: z.string().min(1),
-      effects: z.string().min(1)
-    }).strict(),
+    schema: z
+      .object({
+        character: z.string().min(1),
+        resources: z.string().min(1),
+        effects: z.string().min(1)
+      })
+      .strict(),
     character: characterContractSchema,
     capabilities: capabilityDeclarationSchema.optional(),
     resolution: resolutionContractSchema.optional(),
@@ -117,12 +138,16 @@ export const moduleManifestSchema = z
     templates: templatesContractSchema.optional(),
     compendium: compendiumContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
-    prompts: z.object({
-      root: z.string().min(1)
-    }).strict(),
-    extensions: z.object({
-      mode: z.enum(['declarative'])
-    }).strict()
+    prompts: z
+      .object({
+        root: z.string().min(1)
+      })
+      .strict(),
+    extensions: z
+      .object({
+        mode: z.enum(['declarative'])
+      })
+      .strict()
   })
   .strict()
   .superRefine((manifest, ctx) => {
@@ -198,16 +223,20 @@ export const rawModuleManifestSchema = z
     engineVersion: z.number().int().min(1),
     defaultLocale: z.string().min(2),
     supportedLocales: z.array(z.string().min(2)).min(1),
-    schema: z.object({
-      character: z.string().min(1),
-      resources: z.string().min(1),
-      effects: z.string().min(1)
-    }).strict(),
-    character: z.object({
-      creation: z.string().min(1),
-      mappings: characterMappingsSchema,
-      runtimeCollections: characterRuntimeCollectionsSchema.optional()
-    }).strict(),
+    schema: z
+      .object({
+        character: z.string().min(1),
+        resources: z.string().min(1),
+        effects: z.string().min(1)
+      })
+      .strict(),
+    character: z
+      .object({
+        creation: z.string().min(1),
+        mappings: characterMappingsSchema,
+        runtimeCollections: characterRuntimeCollectionsSchema.optional()
+      })
+      .strict(),
     capabilities: capabilityDeclarationSchema.optional(),
     resolution: resolutionContractSchema.optional(),
     cadence: cadenceContractSchema.optional(),
@@ -215,12 +244,16 @@ export const rawModuleManifestSchema = z
     templates: templatesContractSchema.optional(),
     compendium: compendiumContractSchema.optional(),
     rules: z.array(z.string().min(1)).default([]),
-    prompts: z.object({
-      root: z.string().min(1)
-    }).strict(),
-    extensions: z.object({
-      mode: z.string().min(1)
-    }).strict()
+    prompts: z
+      .object({
+        root: z.string().min(1)
+      })
+      .strict(),
+    extensions: z
+      .object({
+        mode: z.string().min(1)
+      })
+      .strict()
   })
   .strict()
   .superRefine((manifest, ctx) => {

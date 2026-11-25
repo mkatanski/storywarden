@@ -34,16 +34,19 @@ function isIndex(segment: string) {
   return /^[0-9]+$/.test(segment);
 }
 
-export const safeJsonPointerPathSchema = z.string().min(1).superRefine((pointer, ctx) => {
-  try {
-    pointerSegments(pointer);
-  } catch (error) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: error instanceof Error ? error.message : String(error)
-    });
-  }
-});
+export const safeJsonPointerPathSchema = z
+  .string()
+  .min(1)
+  .superRefine((pointer, ctx) => {
+    try {
+      pointerSegments(pointer);
+    } catch (error) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
 
 export function getPointer(value: unknown, pointer: string): unknown {
   const segments = pointerSegments(pointer);
@@ -79,9 +82,7 @@ export function setPointer<T>(value: T, pointer: string, nextValue: unknown): T 
     const segment = segments[index];
     if (!Object.hasOwn(current, segment)) {
       const nextSegment = segments[index + 1];
-      const nextContainer: Record<string, unknown> | unknown[] = isIndex(nextSegment)
-        ? []
-        : {};
+      const nextContainer: Record<string, unknown> | unknown[] = isIndex(nextSegment) ? [] : {};
       current[segment] = nextContainer;
       current = nextContainer as Record<string, unknown>;
       continue;

@@ -49,9 +49,7 @@ function resolveContainedReadablePath(input: {
   const relativeToRoot = path.relative(rootRealPath, absolutePath);
 
   if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-    throw new Error(
-      `${input.description} escapes module root: ${input.relativeOrAbsolutePath}`
-    );
+    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
   }
 
   let resolvedPath: string;
@@ -66,13 +64,8 @@ function resolveContainedReadablePath(input: {
 
   const resolvedRelativeToRoot = path.relative(rootRealPath, resolvedPath);
 
-  if (
-    resolvedRelativeToRoot.startsWith('..') ||
-    path.isAbsolute(resolvedRelativeToRoot)
-  ) {
-    throw new Error(
-      `${input.description} escapes module root: ${input.relativeOrAbsolutePath}`
-    );
+  if (resolvedRelativeToRoot.startsWith('..') || path.isAbsolute(resolvedRelativeToRoot)) {
+    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
   }
 
   const stats = fs.statSync(resolvedPath);
@@ -107,18 +100,16 @@ export function loadCompendiumBundle(input: {
   );
   const sources = sourceCatalogDocumentSchema.parse(parseYamlFile(input.sourcesPath));
   const recordEntries = input.recordFiles.flatMap((recordFile) =>
-    compendiumRecordsDocumentSchema.parse(parseYamlFile(recordFile.path)).records.map(
-      (record, recordIndex) => ({
+    compendiumRecordsDocumentSchema
+      .parse(parseYamlFile(recordFile.path))
+      .records.map((record, recordIndex) => ({
         record,
         sourceFile: recordFile.relativePath,
         recordIndex
-      })
-    )
+      }))
   );
   const records = recordEntries.map((entry) => entry.record);
-  const recipes = playBundleRecipeDocumentSchema.parse(
-    parseYamlFile(input.recipesPath)
-  ).recipes;
+  const recipes = playBundleRecipeDocumentSchema.parse(parseYamlFile(input.recipesPath)).recipes;
 
   for (const kind of definitions.kinds) {
     const schemaPath = resolveContainedReadablePath({

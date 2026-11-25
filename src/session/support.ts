@@ -1,10 +1,7 @@
 import type { CharacterSummary, SceneState } from '../core/types.js';
 
 type EventLogLike = {
-  listRecent: (
-    sessionId: string,
-    limit?: number
-  ) => Array<{ kind: string; payload: unknown }>;
+  listRecent: (sessionId: string, limit?: number) => Array<{ kind: string; payload: unknown }>;
 };
 
 type CharacterSummarySource = {
@@ -43,10 +40,7 @@ export function appendRecap(previous: string, input: string, output: string) {
   return lines.slice(-RECAP_LINE_LIMIT).join('\n');
 }
 
-export function coerceSceneState(
-  input: Record<string, unknown>,
-  current: SceneState
-): SceneState {
+export function coerceSceneState(input: Record<string, unknown>, current: SceneState): SceneState {
   const round =
     typeof input.round === 'number' && Number.isInteger(input.round) && input.round >= 0
       ? input.round
@@ -56,8 +50,7 @@ export function coerceSceneState(
       typeof input.locationId === 'string' && input.locationId.trim()
         ? input.locationId
         : current.locationId,
-    title:
-      typeof input.title === 'string' && input.title.trim() ? input.title : current.title,
+    title: typeof input.title === 'string' && input.title.trim() ? input.title : current.title,
     summary: typeof input.summary === 'string' ? input.summary : current.summary,
     activeNpcIds: coerceStringArray(input.activeNpcIds, current.activeNpcIds),
     openThreads: coerceStringArray(input.openThreads, current.openThreads),
@@ -71,11 +64,7 @@ export function coerceSceneState(
   return next;
 }
 
-export function listRecentDialogue(
-  eventLog: EventLogLike,
-  sessionId: string,
-  limit: number
-) {
+export function listRecentDialogue(eventLog: EventLogLike, sessionId: string, limit: number) {
   return eventLog
     .listRecent(sessionId, limit)
     .reverse()
@@ -98,11 +87,7 @@ export function listRecentDialogue(
     });
 }
 
-export function listCheckpointLabels(
-  eventLog: EventLogLike,
-  sessionId: string,
-  limit: number
-) {
+export function listCheckpointLabels(eventLog: EventLogLike, sessionId: string, limit: number) {
   const labels = new Set<string>();
 
   for (const event of eventLog.listRecent(sessionId, limit).reverse()) {

@@ -46,9 +46,7 @@ describe('studio service', () => {
         theme: 'unsafe paths',
         playMode: 'solo'
       })
-    ).rejects.toThrow(
-      'Generated campaign slug must be a single safe path segment'
-    );
+    ).rejects.toThrow('Generated campaign slug must be a single safe path segment');
   });
 
   it('removes generated files if canon promotion fails', async () => {
@@ -71,9 +69,7 @@ describe('studio service', () => {
       })
     ).rejects.toThrow('canon unavailable');
 
-    await expect(
-      fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')
-    ).rejects.toThrow();
+    await expect(fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')).rejects.toThrow();
   });
 
   it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {
@@ -99,9 +95,9 @@ describe('studio service', () => {
       })
     ).rejects.toThrow('Campaign draft already exists for slug: shared-slug');
 
-    await expect(
-      fs.readFile(`${rootDir}/shared-slug/campaign.md`, 'utf8')
-    ).resolves.toBe('# First Draft\n\nKeep the original file.\n');
+    await expect(fs.readFile(`${rootDir}/shared-slug/campaign.md`, 'utf8')).resolves.toBe(
+      '# First Draft\n\nKeep the original file.\n'
+    );
   });
 
   it('allows only one concurrent draft creation for the same slug', async () => {
@@ -128,9 +124,7 @@ describe('studio service', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
-    expect(
-      results.find((result) => result.status === 'rejected')
-    ).toMatchObject({
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
       reason: expect.objectContaining({
         message: 'Campaign draft already exists for slug: shared-slug'
       })

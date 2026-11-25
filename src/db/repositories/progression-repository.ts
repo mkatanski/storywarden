@@ -22,31 +22,32 @@ export type ProgressionRepository = {
 };
 
 export function createProgressionRepository(db: GameDb): ProgressionRepository {
-  const appendBatchTx = db.transaction((input: {
-    sessionId: string;
-    originTurnId: string;
-    originPolicyVersionId: number;
-    records: Array<{
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      kind: ProgressionRecordKind;
-      payload: Record<string, unknown>;
-    }>;
-  }) => {
-    const next = db
-      .prepare(
-        `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
+  const appendBatchTx = db.transaction(
+    (input: {
+      sessionId: string;
+      originTurnId: string;
+      originPolicyVersionId: number;
+      records: Array<{
+        scopeType: ProgressionScopeType;
+        scopeId: string;
+        kind: ProgressionRecordKind;
+        payload: Record<string, unknown>;
+      }>;
+    }) => {
+      const next = db
+        .prepare(
+          `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
          FROM progression_records
          WHERE session_id = ?`
-      )
-      .get(input.sessionId) as { currentSequence: number };
+        )
+        .get(input.sessionId) as { currentSequence: number };
 
-    return input.records.map((record, index) => {
-      const id = randomUUID();
-      const sequence = next.currentSequence + index + 1;
+      return input.records.map((record, index) => {
+        const id = randomUUID();
+        const sequence = next.currentSequence + index + 1;
 
-      db.prepare(
-        `INSERT INTO progression_records (
+        db.prepare(
+          `INSERT INTO progression_records (
            id,
            session_id,
            sequence,
@@ -57,32 +58,33 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
            origin_turn_id,
            origin_policy_version_id
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        id,
-        input.sessionId,
-        sequence,
-        record.scopeType,
-        record.scopeId,
-        record.kind,
-        JSON.stringify(record.payload),
-        input.originTurnId,
-        input.originPolicyVersionId
-      );
+        ).run(
+          id,
+          input.sessionId,
+          sequence,
+          record.scopeType,
+          record.scopeId,
+          record.kind,
+          JSON.stringify(record.payload),
+          input.originTurnId,
+          input.originPolicyVersionId
+        );
 
-      return {
-        id,
-        sessionId: input.sessionId,
-        sequence,
-        scopeType: record.scopeType,
-        scopeId: record.scopeId,
-        kind: record.kind,
-        payload: record.payload,
-        originTurnId: input.originTurnId,
-        originPolicyVersionId: input.originPolicyVersionId,
-        createdAt: ''
-      } satisfies ProgressionRecord;
-    });
-  });
+        return {
+          id,
+          sessionId: input.sessionId,
+          sequence,
+          scopeType: record.scopeType,
+          scopeId: record.scopeId,
+          kind: record.kind,
+          payload: record.payload,
+          originTurnId: input.originTurnId,
+          originPolicyVersionId: input.originPolicyVersionId,
+          createdAt: ''
+        } satisfies ProgressionRecord;
+      });
+    }
+  );
 
   return {
     appendBatch(input) {

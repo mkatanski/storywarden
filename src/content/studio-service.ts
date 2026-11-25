@@ -21,11 +21,7 @@ export function createStudioService(deps: {
   promoteDraft?: (input: { draft: Draft; markdown: string }) => Promise<string> | string;
 }) {
   return {
-    async generateCampaign(input: {
-      rootDir: string;
-      theme: string;
-      playMode: PlayMode;
-    }) {
+    async generateCampaign(input: { rootDir: string; theme: string; playMode: PlayMode }) {
       const draft = await deps.generateDraft(input);
       const rootDir = path.resolve(input.rootDir);
       const slug = assertValidSlug(draft.slug);
@@ -33,11 +29,7 @@ export function createStudioService(deps: {
       const file = path.join(dir, 'campaign.md');
       const relativeDir = path.relative(rootDir, dir);
 
-      if (
-        relativeDir === '' ||
-        relativeDir.startsWith('..') ||
-        path.isAbsolute(relativeDir)
-      ) {
+      if (relativeDir === '' || relativeDir.startsWith('..') || path.isAbsolute(relativeDir)) {
         throw new Error('Generated campaign path must stay under rootDir');
       }
 

@@ -18,24 +18,26 @@ function writeModuleFile(rootDir: string, lines: string[]) {
   writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
 }
 
-function createRuleFileLines(options: {
-  id?: string;
-  title?: string;
-  summary?: string;
-  text?: string;
-  sectionType?: string;
-  tags?: string[];
-  linkedRules?: string[];
-  relationships?: Array<{
-    kind: string;
-    targetKind: string;
-    targetId: string;
-  }>;
-  sourceId?: string;
-  citation?: string;
-  locator?: string;
-  extraLines?: string[];
-} = {}) {
+function createRuleFileLines(
+  options: {
+    id?: string;
+    title?: string;
+    summary?: string;
+    text?: string;
+    sectionType?: string;
+    tags?: string[];
+    linkedRules?: string[];
+    relationships?: Array<{
+      kind: string;
+      targetKind: string;
+      targetId: string;
+    }>;
+    sourceId?: string;
+    citation?: string;
+    locator?: string;
+    extraLines?: string[];
+  } = {}
+) {
   const lines = [
     `id: ${options.id ?? 'ability_checks'}`,
     `title: ${options.title ?? 'Ability Checks'}`,
@@ -43,7 +45,7 @@ function createRuleFileLines(options: {
     `text: ${options.text ?? 'Roll when the outcome is uncertain.'}`,
     `sectionType: ${options.sectionType ?? 'procedure'}`,
     'tags:',
-    ...((options.tags ?? ['core', 'resolution']).map((tag) => `  - ${tag}`))
+    ...(options.tags ?? ['core', 'resolution']).map((tag) => `  - ${tag}`)
   ];
 
   if ((options.linkedRules ?? []).length > 0) {
@@ -101,49 +103,39 @@ function writeCompendiumBundle(
   const schemaDir = path.join(compendiumDir, 'schema');
 
   mkdirSync(schemaDir, { recursive: true });
-  writeFileSync(
-    path.join(compendiumDir, 'definitions.yaml'),
-    input.definitionsLines.join('\n')
-  );
-  writeFileSync(
-    path.join(compendiumDir, 'sources.yaml'),
-    input.sourcesLines.join('\n')
-  );
-  writeFileSync(
-    path.join(compendiumDir, 'records.yaml'),
-    input.recordsLines.join('\n')
-  );
-  writeFileSync(
-    path.join(compendiumDir, 'recipes.yaml'),
-    input.recipesLines.join('\n')
-  );
+  writeFileSync(path.join(compendiumDir, 'definitions.yaml'), input.definitionsLines.join('\n'));
+  writeFileSync(path.join(compendiumDir, 'sources.yaml'), input.sourcesLines.join('\n'));
+  writeFileSync(path.join(compendiumDir, 'records.yaml'), input.recordsLines.join('\n'));
+  writeFileSync(path.join(compendiumDir, 'recipes.yaml'), input.recipesLines.join('\n'));
 
   for (const [fileName, lines] of Object.entries(input.schemaFiles)) {
     writeFileSync(path.join(schemaDir, fileName), lines.join('\n'));
   }
 }
 
-function createModuleRoot(options: {
-  defaultLocale?: string;
-  supportedLocales?: string[];
-  extensionsMode?: string;
-  rulesPaths?: string[];
-  extraTopLevelLines?: string[];
-  extraSchemaLines?: string[];
-  extraCharacterLines?: string[];
-  extraPromptsLines?: string[];
-  extraExtensionsLines?: string[];
-  extraNarrativeLines?: string[];
-  ruleFileLines?: string[];
-  characterSchemaLines?: string[];
-  characterCreationLines?: string[];
-  resourcesDocumentLines?: string[];
-  effectsDocumentLines?: string[];
-  omitSchemaFiles?: string[];
-  omitCharacterMetadata?: boolean;
-  omitPromptsRoot?: boolean;
-  promptsRoot?: string;
-} = {}) {
+function createModuleRoot(
+  options: {
+    defaultLocale?: string;
+    supportedLocales?: string[];
+    extensionsMode?: string;
+    rulesPaths?: string[];
+    extraTopLevelLines?: string[];
+    extraSchemaLines?: string[];
+    extraCharacterLines?: string[];
+    extraPromptsLines?: string[];
+    extraExtensionsLines?: string[];
+    extraNarrativeLines?: string[];
+    ruleFileLines?: string[];
+    characterSchemaLines?: string[];
+    characterCreationLines?: string[];
+    resourcesDocumentLines?: string[];
+    effectsDocumentLines?: string[];
+    omitSchemaFiles?: string[];
+    omitCharacterMetadata?: boolean;
+    omitPromptsRoot?: boolean;
+    promptsRoot?: string;
+  } = {}
+) {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-loader-'));
   const schemaDir = path.join(rootDir, 'schema');
   const creationDir = path.join(rootDir, 'creation');
@@ -151,11 +143,7 @@ function createModuleRoot(options: {
   const promptsDir = path.join(rootDir, 'prompts');
   const narrativeDir = path.join(rootDir, 'narrative');
   const templatesCharactersDir = path.join(rootDir, 'templates', 'characters');
-  const schemaFiles = [
-    'character.yaml',
-    'resources.yaml',
-    'effects.yaml'
-  ];
+  const schemaFiles = ['character.yaml', 'resources.yaml', 'effects.yaml'];
   const resourcesDocumentLines = [
     ...(options.resourcesDocumentLines ?? [
       'resources:',
@@ -293,12 +281,7 @@ function createModuleRoot(options: {
     );
   }
 
-  writeFileSync(
-    ruleFile,
-    (
-      options.ruleFileLines ?? createRuleFileLines()
-    ).join('\n')
-  );
+  writeFileSync(ruleFile, (options.ruleFileLines ?? createRuleFileLines()).join('\n'));
 
   writeModuleFile(rootDir, [
     'id: example-fantasy',
@@ -307,7 +290,7 @@ function createModuleRoot(options: {
     'engineVersion: 1',
     `defaultLocale: ${options.defaultLocale ?? 'en'}`,
     'supportedLocales:',
-    ...((options.supportedLocales ?? ['en']).map((locale) => `  - ${locale}`)),
+    ...(options.supportedLocales ?? ['en']).map((locale) => `  - ${locale}`),
     'schema:',
     '  character: schema/character.yaml',
     '  resources: schema/resources.yaml',
@@ -333,10 +316,7 @@ function createModuleRoot(options: {
     `  root: ${options.promptsRoot ?? 'prompts'}`,
     ...(options.extraPromptsLines ?? []),
     ...(options.extraNarrativeLines
-      ? [
-          'narrative:',
-          '  definitions: narrative/definitions.yaml'
-        ]
+      ? ['narrative:', '  definitions: narrative/definitions.yaml']
       : []),
     'extensions:',
     `  mode: ${options.extensionsMode ?? 'declarative'}`,
@@ -770,11 +750,7 @@ describe('loadSystemModule', () => {
         '    targetKinds:',
         '      - feature'
       ],
-      sourcesLines: [
-        'sources:',
-        '  - id: core_rules',
-        '    title: Core Rules'
-      ],
+      sourcesLines: ['sources:', '  - id: core_rules', '    title: Core Rules'],
       recordsLines: [
         'records:',
         '  - kind: spell',
@@ -801,16 +777,8 @@ describe('loadSystemModule', () => {
       ],
       recipesLines: ['recipes: []'],
       schemaFiles: {
-        'class.schema.yaml': [
-          'type: object',
-          'properties: {}',
-          'additionalProperties: true'
-        ],
-        'feature.schema.yaml': [
-          'type: object',
-          'properties: {}',
-          'additionalProperties: true'
-        ]
+        'class.schema.yaml': ['type: object', 'properties: {}', 'additionalProperties: true'],
+        'feature.schema.yaml': ['type: object', 'properties: {}', 'additionalProperties: true']
       }
     });
 
@@ -845,11 +813,7 @@ describe('loadSystemModule', () => {
         '      - role',
         'relationshipKinds: []'
       ],
-      sourcesLines: [
-        'sources:',
-        '  - id: core_rules',
-        '    title: Core Rules'
-      ],
+      sourcesLines: ['sources:', '  - id: core_rules', '    title: Core Rules'],
       recordsLines: [
         'records:',
         '  - kind: class',
@@ -932,11 +896,7 @@ describe('loadSystemModule', () => {
         '    dataSchema: schema/class.schema.yaml',
         'relationshipKinds: []'
       ],
-      sourcesLines: [
-        'sources:',
-        '  - id: core_rules',
-        '    title: Core Rules'
-      ],
+      sourcesLines: ['sources:', '  - id: core_rules', '    title: Core Rules'],
       recordsLines: [
         'records:',
         '  - kind: class',
@@ -976,11 +936,7 @@ describe('loadSystemModule', () => {
   it('rejects rules_compendium_access without a compendium block', () => {
     const moduleRoot = createModuleRoot({
       effectsDocumentLines: ['effects: []'],
-      extraTopLevelLines: [
-        'capabilities:',
-        '  families:',
-        '    - rules_compendium_access'
-      ]
+      extraTopLevelLines: ['capabilities:', '  families:', '    - rules_compendium_access']
     });
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
@@ -1010,10 +966,7 @@ describe('loadSystemModule', () => {
 
   it('loads modules with empty runtime resource and effect definition collections', () => {
     const moduleRoot = createModuleRoot({
-      resourcesDocumentLines: [
-        'resources: []',
-        'recoveries: []'
-      ],
+      resourcesDocumentLines: ['resources: []', 'recoveries: []'],
       effectsDocumentLines: ['effects: []']
     });
 
@@ -1132,11 +1085,7 @@ describe('loadSystemModule', () => {
         '    dataSchema: schema/class.schema.yaml',
         'relationshipKinds: []'
       ],
-      sourcesLines: [
-        'sources:',
-        '  - id: core_rules',
-        '    title: Core Rules'
-      ],
+      sourcesLines: ['sources:', '  - id: core_rules', '    title: Core Rules'],
       recordsLines: [
         'records:',
         '  - kind: class',
@@ -1308,11 +1257,7 @@ describe('loadSystemModule', () => {
 
   it('rejects malformed character creation documents', () => {
     const moduleRoot = createModuleRoot({
-      characterCreationLines: [
-        'type: prompt_assisted',
-        'steps:',
-        '  not-an-array: true'
-      ]
+      characterCreationLines: ['type: prompt_assisted', 'steps:', '  not-an-array: true']
     });
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
@@ -1322,10 +1267,7 @@ describe('loadSystemModule', () => {
 
   it('rejects invalid character mapping resource path pointers before runtime use', () => {
     const moduleRoot = createModuleRoot({
-      extraCharacterLines: [
-        '    resourcePaths:',
-        '      stamina: not-a-pointer'
-      ]
+      extraCharacterLines: ['    resourcePaths:', '      stamina: not-a-pointer']
     });
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
@@ -1360,18 +1302,13 @@ describe('loadSystemModule', () => {
       ]
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /target/i
-    );
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(/target/i);
   });
 
   it('rejects empty authoring pointers before runtime use', () => {
     const moduleRoot = createModuleRoot({
       effectsDocumentLines: ['effects: []'],
-      extraCharacterLines: [
-        '    resourcePaths:',
-        '      stamina: ""'
-      ]
+      extraCharacterLines: ['    resourcePaths:', '      stamina: ""']
     });
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
@@ -1480,9 +1417,7 @@ describe('loadSystemModule', () => {
       omitCharacterMetadata: true
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /character/i
-    );
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(/character/i);
   });
 
   it('rejects unsupported extension modes', () => {
@@ -1558,10 +1493,7 @@ describe('loadSystemModule', () => {
     );
     writeFileSync(
       path.join(creationDir, 'character.yaml'),
-      [
-        'type: prompt_assisted',
-        'steps: []'
-      ].join('\n')
+      ['type: prompt_assisted', 'steps: []'].join('\n')
     );
     writeFileSync(
       path.join(moduleRoot, 'module.yaml'),
@@ -1597,9 +1529,9 @@ describe('loadSystemModule', () => {
     );
     symlinkSync(escapedPromptsRoot, path.join(moduleRoot, 'prompts'));
 
-    expect(() =>
-      loadSystemModule(pathToFileURL(moduleRoot + path.sep))
-    ).toThrowError(/Resolved module path "prompts" escapes module root/);
+    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+      /Resolved module path "prompts" escapes module root/
+    );
   });
 
   it('rejects unknown top-level manifest keys', () => {

@@ -51,54 +51,54 @@ function createNarrativeHarness() {
     characters,
     narrativeRefs
   });
-    const narrativeStateService = createNarrativeStateService({
-      campaignId,
-      definitions: {
-        relationshipKinds: [
-          {
-            id: 'trust',
-            sourceKinds: ['npc'],
-            targetKinds: ['npc'],
-            directional: false,
-            valueMode: 'integer',
-            defaultVisibility: 'public',
-            allowVisibilityOverride: false
-          }
-        ],
-        consequenceKinds: [
-          {
-            id: 'favor_owed',
-            subjectKinds: ['npc'],
-            targetKinds: ['campaign'],
-            scopes: ['campaign'],
-            detailSchema: 'favor_owed',
-            defaultVisibility: 'owner_audit',
-            allowedVisibilityOverrides: ['gm_hidden', 'reveal_later']
-          }
-        ],
-        detailSchemas: {
-          favor_owed: {
-            type: 'object',
-            required: ['clue'],
-            additionalProperties: false,
-            properties: {
-              clue: {
-                type: 'string',
-                minLength: 1
-              }
+  const narrativeStateService = createNarrativeStateService({
+    campaignId,
+    definitions: {
+      relationshipKinds: [
+        {
+          id: 'trust',
+          sourceKinds: ['npc'],
+          targetKinds: ['npc'],
+          directional: false,
+          valueMode: 'integer',
+          defaultVisibility: 'public',
+          allowVisibilityOverride: false
+        }
+      ],
+      consequenceKinds: [
+        {
+          id: 'favor_owed',
+          subjectKinds: ['npc'],
+          targetKinds: ['campaign'],
+          scopes: ['campaign'],
+          detailSchema: 'favor_owed',
+          defaultVisibility: 'owner_audit',
+          allowedVisibilityOverrides: ['gm_hidden', 'reveal_later']
+        }
+      ],
+      detailSchemas: {
+        favor_owed: {
+          type: 'object',
+          required: ['clue'],
+          additionalProperties: false,
+          properties: {
+            clue: {
+              type: 'string',
+              minLength: 1
             }
           }
-        },
-        threadKinds: [
-          {
-            id: 'unresolved_debt',
-            subjectKinds: ['npc'],
-            targetKinds: ['location'],
-            defaultVisibility: 'public',
-            allowVisibilityOverride: true
-          }
-        ]
+        }
       },
+      threadKinds: [
+        {
+          id: 'unresolved_debt',
+          subjectKinds: ['npc'],
+          targetKinds: ['location'],
+          defaultVisibility: 'public',
+          allowVisibilityOverride: true
+        }
+      ]
+    },
     resolver,
     refs: narrativeRefs,
     relationships,
@@ -185,7 +185,7 @@ describe('createNarrativeToolAdapter', () => {
 
     const thread = await adapter.handlers.advanceNarrativeThread({
       kind: 'unresolved_debt',
-      title: 'Resolve the seer\'s debt',
+      title: "Resolve the seer's debt",
       subject: {
         kind: 'npc',
         id: 'seer'
@@ -194,7 +194,7 @@ describe('createNarrativeToolAdapter', () => {
         kind: 'location',
         id: 'sanctum'
       },
-      summary: 'The party prepares to settle the seer\'s debt.'
+      summary: "The party prepares to settle the seer's debt."
     });
 
     const promotedRelationship = await adapter.handlers.promoteNarrativeState({
@@ -282,7 +282,8 @@ describe('createNarrativeToolAdapter', () => {
   });
 
   it('records narrative influence explanations with state ids and outcome links', async () => {
-    const { adapter, campaignId, eventLog, explanations, sessionId, turn } = createNarrativeHarness();
+    const { adapter, campaignId, eventLog, explanations, sessionId, turn } =
+      createNarrativeHarness();
 
     await adapter.handlers.registerNarrativeRef({
       refKind: 'npc',
@@ -456,16 +457,19 @@ describe('createNarrativeToolAdapter', () => {
       })
     ]);
     expect(
-      eventLog.listRecent(sessionId, 2).some(
-        (event) =>
-          event.kind === 'narrative_influence_recorded' &&
-          event.visibility === 'public' &&
-          Array.isArray(event.payload) === false &&
-          typeof event.payload === 'object' &&
-          event.payload !== null &&
-          (event.payload as { stateIds?: string[]; outcomeEventId?: number | null }).outcomeEventId === outcomeEventId &&
-          (event.payload as { stateIds?: string[] }).stateIds?.[0] === relationship.id
-      )
+      eventLog
+        .listRecent(sessionId, 2)
+        .some(
+          (event) =>
+            event.kind === 'narrative_influence_recorded' &&
+            event.visibility === 'public' &&
+            Array.isArray(event.payload) === false &&
+            typeof event.payload === 'object' &&
+            event.payload !== null &&
+            (event.payload as { stateIds?: string[]; outcomeEventId?: number | null })
+              .outcomeEventId === outcomeEventId &&
+            (event.payload as { stateIds?: string[] }).stateIds?.[0] === relationship.id
+        )
     ).toBe(true);
   });
 
@@ -542,14 +546,16 @@ describe('createNarrativeToolAdapter', () => {
       })
     ]);
     expect(
-      eventLog.listRecent(sessionId, 2).some(
-        (event) =>
-          event.kind === 'narrative_influence_recorded' &&
-          event.visibility === 'public' &&
-          typeof event.payload === 'object' &&
-          event.payload !== null &&
-          (event.payload as { outcomeEventId?: number | null }).outcomeEventId === outcomeEventId
-      )
+      eventLog
+        .listRecent(sessionId, 2)
+        .some(
+          (event) =>
+            event.kind === 'narrative_influence_recorded' &&
+            event.visibility === 'public' &&
+            typeof event.payload === 'object' &&
+            event.payload !== null &&
+            (event.payload as { outcomeEventId?: number | null }).outcomeEventId === outcomeEventId
+        )
     ).toBe(true);
   });
 });

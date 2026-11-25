@@ -1,5 +1,5 @@
-import {useInput} from 'ink';
-import {parseMouseEvents, type MouseEvent} from '../mouse/parse.js';
+import { useInput } from 'ink';
+import { parseMouseEvents, type MouseEvent } from '../mouse/parse.js';
 
 export function useMouse(onEvent: (event: MouseEvent) => void): void {
   useInput((input) => {

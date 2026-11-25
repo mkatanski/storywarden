@@ -1,21 +1,23 @@
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import { pathToFileURL } from 'node:url';
 import React from 'react';
-import {render} from 'ink';
-import {createCliShell} from './app/shell.js';
-import {App} from './tui/app.js';
+import { render } from 'ink';
+import { createCliShell } from './app/shell.js';
+import { App } from './tui/app.js';
 
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   process.loadEnvFile?.();
 
   if (!process.stdin.isTTY) {
-    console.error('codex-dm TUI requires a TTY. Drive the shell programmatically via createCliShell.');
+    console.error(
+      'codex-dm TUI requires a TTY. Drive the shell programmatically via createCliShell.'
+    );
     process.exitCode = 1;
     return;
   }
 
   const shell = createCliShell(env);
-  const instance = render(<App shell={shell} />, {alternateScreen: true});
+  const instance = render(<App shell={shell} />, { alternateScreen: true });
   try {
     await instance.waitUntilExit();
   } finally {

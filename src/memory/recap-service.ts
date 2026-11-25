@@ -7,8 +7,7 @@ export function createRecapService(db: GameDb) {
     },
     read(sessionId: string) {
       const row = db.prepare('SELECT recap FROM sessions WHERE id = ?').get(sessionId) as
-        | { recap: string }
-        | undefined;
+        { recap: string } | undefined;
 
       return row?.recap ?? '';
     }

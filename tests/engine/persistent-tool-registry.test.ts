@@ -75,10 +75,7 @@ async function createCapabilityEnabledSystem(systemsRoot: string) {
   await fs.writeFile(definitionsPath, YAML.stringify(definitions), 'utf8');
   await fs.writeFile(
     path.join(targetRoot, 'compendium', 'schema', 'creature.schema.yaml'),
-    [
-      'type: object',
-      'additionalProperties: true'
-    ].join('\n'),
+    ['type: object', 'additionalProperties: true'].join('\n'),
     'utf8'
   );
 
@@ -116,7 +113,9 @@ async function createCapabilityEnabledSystem(systemsRoot: string) {
   const profilesDocument = YAML.parse(await fs.readFile(profilesPath, 'utf8')) as {
     profiles: Array<Record<string, unknown>>;
   };
-  const longswordAttack = profilesDocument.profiles.find((profile) => profile.id === 'longsword_attack');
+  const longswordAttack = profilesDocument.profiles.find(
+    (profile) => profile.id === 'longsword_attack'
+  );
 
   if (longswordAttack && typeof longswordAttack.target === 'object' && longswordAttack.target) {
     (longswordAttack.target as Record<string, unknown>).source = 'module_sheet';
@@ -139,9 +138,7 @@ function createSpellGrantLookup(powerId: string) {
 }
 
 afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
-  );
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 describe('createPersistentToolRegistry', () => {
@@ -196,13 +193,15 @@ describe('createPersistentToolRegistry', () => {
     });
 
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'
            AND payload_json LIKE '%"trigger":"startup"%'`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({
       count: 1
     });
@@ -217,13 +216,15 @@ describe('createPersistentToolRegistry', () => {
     });
 
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'
            AND payload_json LIKE '%"trigger":"startup"%'`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({
       count: 1
     });
@@ -472,19 +473,23 @@ describe('createPersistentToolRegistry', () => {
     });
 
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM runtime_subject_resource_states
          WHERE subject_kind = 'character' AND subject_id = ?`
-      ).get(characterId)
+        )
+        .get(characterId)
     ).toEqual({ count: 0 });
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual({ count: 0 });
   });
 
@@ -669,30 +674,36 @@ resources:
     ).rejects.toThrow(/event log unavailable/);
 
     expect(
-      db.prepare(
-        `SELECT
+      db
+        .prepare(
+          `SELECT
            sheet_version AS sheetVersion,
            module_sheet_json AS moduleSheetJson
          FROM runtime_characters
          WHERE id = ?`
-      ).get(characterId)
+        )
+        .get(characterId)
     ).toEqual(beforeCharacter);
     expect(
-      db.prepare(
-        `SELECT
+      db
+        .prepare(
+          `SELECT
            current_value AS currentValue,
            max_value AS maxValue
          FROM runtime_subject_resource_states
          WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
-      ).get(characterId)
+        )
+        .get(characterId)
     ).toEqual(beforeResource);
     expect(
-      db.prepare(
-        `SELECT COUNT(*) AS count
+      db
+        .prepare(
+          `SELECT COUNT(*) AS count
          FROM event_log
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'`
-      ).get(session.sessionId)
+        )
+        .get(session.sessionId)
     ).toEqual(beforeReconciledEventCount);
   });
 
@@ -1297,7 +1308,7 @@ resources:
       })
     ]);
 
-  expect(
+    expect(
       db
         .prepare(
           `SELECT kind, visibility, payload_json AS payloadJson

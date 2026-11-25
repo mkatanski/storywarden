@@ -130,12 +130,10 @@ export type CadenceSnapshot = {
     encounterId: string;
     activeCombatantId: string | null;
     activeTurnNumber: number;
-    primaryCounter:
-      | {
-          counterKey: string;
-          value: number | null;
-        }
-      | null;
+    primaryCounter: {
+      counterKey: string;
+      value: number | null;
+    } | null;
     combatants: Array<{
       combatantId: string;
       subject: RuntimeSubjectRef;

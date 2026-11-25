@@ -170,12 +170,14 @@ export function createCadenceProjector(input: {
         input.state.replaceCombatants(
           record.scopeId,
           input.state.listEncounterCombatants(record.scopeId).map((combatant) => {
-            const orderEntry = (record.payload.order as Array<{
-              combatantId: string;
-              rank: number;
-              score?: number;
-              tieBreaker?: number;
-            }>).find((entry) => entry.combatantId === combatant.combatantId);
+            const orderEntry = (
+              record.payload.order as Array<{
+                combatantId: string;
+                rank: number;
+                score?: number;
+                tieBreaker?: number;
+              }>
+            ).find((entry) => entry.combatantId === combatant.combatantId);
 
             return {
               ...combatant,
@@ -257,10 +259,7 @@ export function createCadenceProjector(input: {
           const previousTravelState = input.state.getActiveTravelState(record.sessionId);
           const travelStateId = String(record.payload.travelStateId);
 
-          if (
-            previousTravelState &&
-            previousTravelState.travelStateId !== travelStateId
-          ) {
+          if (previousTravelState && previousTravelState.travelStateId !== travelStateId) {
             input.state.upsertTravelState({
               ...previousTravelState,
               status: 'ended'
@@ -326,7 +325,9 @@ export function createCadenceProjector(input: {
         });
         return;
       default:
-        throw new Error(`Unsupported progression record kind: ${(record as { kind: string }).kind}`);
+        throw new Error(
+          `Unsupported progression record kind: ${(record as { kind: string }).kind}`
+        );
     }
   }
 
@@ -358,8 +359,9 @@ export function createCadenceProjector(input: {
               activeCombatantId: activeEncounter.activeCombatantId,
               activeTurnNumber: activeEncounter.activeTurnNumber,
               primaryCounter,
-              combatants: input.state.listEncounterCombatants(activeEncounter.encounterId).map(
-                (combatant) => ({
+              combatants: input.state
+                .listEncounterCombatants(activeEncounter.encounterId)
+                .map((combatant) => ({
                   combatantId: combatant.combatantId,
                   subject: combatant.subject,
                   displayName: combatant.displayName,
@@ -371,8 +373,7 @@ export function createCadenceProjector(input: {
                     ? { initiativeScore: combatant.initiativeScore }
                     : {}),
                   participationStatus: combatant.participationStatus
-                })
-              ),
+                })),
               activeCombatantSlots: activeEncounter.activeCombatantId
                 ? input.state.listCombatantSlots(
                     activeEncounter.encounterId,

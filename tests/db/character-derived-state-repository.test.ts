@@ -80,9 +80,7 @@ describe('character derived state repository', () => {
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T13:00:00.000Z',
-        outputs: [
-          { kind: 'resource_ceiling', id: 'hit_dice', value: 2 }
-        ]
+        outputs: [{ kind: 'resource_ceiling', id: 'hit_dice', value: 2 }]
       }
     });
 
@@ -103,9 +101,7 @@ describe('character derived state repository', () => {
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T13:00:00.000Z',
-        outputs: [
-          { kind: 'resource_ceiling', id: 'hit_dice', value: 2 }
-        ]
+        outputs: [{ kind: 'resource_ceiling', id: 'hit_dice', value: 2 }]
       }
     });
 

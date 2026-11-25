@@ -1,4 +1,4 @@
-import type {Message} from './hooks/use-messages.js';
+import type { Message } from './hooks/use-messages.js';
 
 export function buildDebugChatSamples(): Message[] {
   return [

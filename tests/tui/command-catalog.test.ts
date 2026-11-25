@@ -1,6 +1,6 @@
-import {readFileSync} from 'node:fs';
-import {describe, expect, it} from 'vitest';
-import {COMMAND_CATALOG} from '../../src/app/command-catalog.js';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
 
 // Session commands that legitimately do not appear in the README's
 // "In the live REPL" listing. Keep this list small and intentional;

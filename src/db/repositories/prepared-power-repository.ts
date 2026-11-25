@@ -12,10 +12,7 @@ type PreparedPowerSqlRow = {
 };
 
 export type PreparedPowerRepository = {
-  create(input: {
-    owner: RuntimeSubjectRef;
-    powerRef: PackScopedRef;
-  }): PreparedPowerState;
+  create(input: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): PreparedPowerState;
   get(owner: RuntimeSubjectRef, powerRef: PackScopedRef): PreparedPowerState | null;
   listByOwner(owner: RuntimeSubjectRef): PreparedPowerState[];
   delete(owner: RuntimeSubjectRef, powerRef: PackScopedRef): void;

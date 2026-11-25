@@ -61,15 +61,7 @@ describe('loadCadenceDefinitions', () => {
     const file = path.join(root, 'definitions.yaml');
 
     mkdirSync(root, { recursive: true });
-    writeFileSync(
-      file,
-      [
-        'counters:',
-        '  - id: exchange',
-        '  - id: round'
-      ].join('\n'),
-      'utf8'
-    );
+    writeFileSync(file, ['counters:', '  - id: exchange', '  - id: round'].join('\n'), 'utf8');
 
     expect(loadCadenceDefinitions(file).counters.map((counter) => counter.id)).toEqual([
       'exchange',
