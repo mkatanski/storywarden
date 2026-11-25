@@ -1,14 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import type { ModelReasoningEffort as SdkModelReasoningEffort } from '@openai/codex-sdk';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createCodexClient, buildCodexClientOptions } from '../../src/providers/codex-sdk.js';
-import type { AppConfig } from '../../src/core/types.js';
+import type { AppConfig, ModelReasoningEffort } from '../../src/core/types.js';
 
 const subscriptionConfig: AppConfig = {
   provider: 'codex_subscription',
   openAiApiKey: undefined,
-  model: 'gpt-5.4',
-  modelReasoningEffort: 'xhigh',
+  model: 'gpt-6.2-sol',
+  modelReasoningEffort: 'medium',
   dataDir: '.codex-dm-data'
 };
+
+describe('ModelReasoningEffort', () => {
+  it('matches the reasoning efforts of the pinned Codex SDK', () => {
+    // Fails `npm run check` when an SDK update adds or removes an effort level.
+    expectTypeOf<ModelReasoningEffort>().toEqualTypeOf<SdkModelReasoningEffort>();
+  });
+});
 
 describe('buildCodexClientOptions', () => {
   it('uses stored Codex/ChatGPT credentials in subscription mode', () => {
@@ -69,8 +77,8 @@ describe('createCodexClient', () => {
     expect(makeCodex).toHaveBeenCalledWith({});
     expect(startThread).toHaveBeenCalledWith({
       approvalPolicy: 'never',
-      model: 'gpt-5.4',
-      modelReasoningEffort: 'xhigh',
+      model: 'gpt-6.2-sol',
+      modelReasoningEffort: 'medium',
       networkAccessEnabled: false,
       skipGitRepoCheck: true,
       workingDirectory: '/tmp/codex-dm'

@@ -45,6 +45,11 @@ If you are running verification from repo root while extra git worktrees exist u
 
 - `npm test -- tests/narrative-state/*.test.ts tests/engine/narrative-tool-adapter.test.ts tests/app/live-session.test.ts`
 
+### MCP Tools / Codex SDK
+
+- `npm test -- tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
+- `tests/mcp/server-stdio.test.ts` is the only test that runs the MCP server through the real MCP SDK; see `docs/codex-runtime-notes.md`
+
 ## When To Add Tests
 
 Add or update tests when changing:
@@ -69,3 +74,4 @@ Add or update tests when changing:
 - `/audit` durability after many public events
 - narrative influence explanation linkage
 - authoring-only `examples/` staying out of runtime boot
+- MCP tool schemas that cannot be converted to JSON Schema, which break `tools/list` for every tool

@@ -70,6 +70,31 @@ Avoid saying:
 - "fully replaced system prompt"
 - "no coding prompt remains"
 
+## SDK And CLI Version
+
+`@openai/codex-sdk` bundles a Codex CLI of the same version (`@openai/codex`). The SDK runs `codex exec` and turns `ThreadOptions` into CLI flags and `--config` overrides. Updating the SDK therefore also updates the agent runtime.
+
+The GM runtime depends on these Codex config keys:
+
+- `developer_instructions` (the GM contract)
+- `mcp_servers.codex_dm.command` and `mcp_servers.codex_dm.args` (the local MCP server)
+- `model_reasoning_effort`, `approval_policy` and `sandbox_workspace_write.network_access`, set by the SDK from `ThreadOptions`
+
+Checked against SDK and CLI 0.172.0 on 2026-11-25: `codex debug prompt-input` shows the developer instructions in the model input, and `codex mcp list` shows the `codex_dm` server built from the overrides.
+
+When updating the SDK again:
+
+- diff `node_modules/@openai/codex-sdk/dist/index.d.ts` and `index.js` against the previous version
+- check the config keys above with `codex debug prompt-input -c ...` and `codex mcp list -c ...`
+- run `npx codex debug models` to confirm the default model in `src/config/env.ts` is still in the catalog
+- `tests/providers/codex-sdk.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
+
+## MCP Tool Schemas
+
+The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`.
+
+`tests/mcp/server.test.ts` mocks the MCP SDK and cannot catch this. `tests/mcp/server-stdio.test.ts` starts the server with the exact command the GM runtime gives Codex and lists the tools through the real MCP SDK client. Keep it passing when adding or changing tools.
+
 ## Related Docs
 
 - `docs/billing-and-auth.md`

@@ -12,9 +12,28 @@ describe('loadConfig', () => {
   it('uses stable defaults for model and data directory', () => {
     const config = loadConfig({});
 
-    expect(config.model).toBe('gpt-5.4');
-    expect(config.modelReasoningEffort).toBe('xhigh');
+    expect(config.model).toBe('gpt-6.2-sol');
+    expect(config.modelReasoningEffort).toBe('medium');
     expect(config.dataDir).toBe('.codex-dm-data');
+  });
+
+  it('accepts every reasoning effort the Codex SDK supports', () => {
+    for (const effort of [
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+      'ultra',
+      'persistent'
+    ]) {
+      expect(loadConfig({ OPENAI_REASONING_EFFORT: effort }).modelReasoningEffort).toBe(effort);
+    }
+  });
+
+  it('rejects a reasoning effort the Codex SDK does not know', () => {
+    expect(() => loadConfig({ OPENAI_REASONING_EFFORT: 'extreme' })).toThrowError();
   });
 
   it('requires OPENAI_API_KEY when the explicit API provider is selected', () => {
