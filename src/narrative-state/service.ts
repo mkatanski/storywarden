@@ -546,8 +546,8 @@ export function createNarrativeStateService(input: {
       strengthValue?: number;
       rankKey?: string;
     }) {
-      const source = resolveRef(relationship.source)!;
-      const target = resolveRef(relationship.target)!;
+      const source = input.resolver.assertResolvable(relationship.source);
+      const target = input.resolver.assertResolvable(relationship.target);
       const definition = relationshipDefinition(relationship.kind);
 
       const normalized = resolveRelationshipEndpoints(

@@ -9,7 +9,7 @@ import { createCadenceProjector } from '../cadence/projector.js';
 import { createCadenceService } from '../cadence/service.js';
 import { loadConfig } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
-import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
+import type { AppConfig, PlayMode } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterDerivedStateRepository } from '../db/repositories/character-derived-state-repository.js';
@@ -47,7 +47,7 @@ import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
-import type { GmLifecycleContext, GmPolicySummary, GmRunContext, GmRuntime } from '../gm/types.js';
+import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
 import { buildContextPacket } from '../memory/context-packet.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -152,7 +152,6 @@ const DEFAULT_CAMPAIGN_LOCALE = 'en';
 const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
-const DEFAULT_SESSION_ID = 'default-session';
 const DEFAULT_SESSION_TITLE = 'Current Session';
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
 
@@ -640,7 +639,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     effectStateService,
     eventLog,
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    refreshCharacterProjection: ({ characterId, reason: _reason }) =>
+    refreshCharacterProjection: ({ characterId }) =>
       characterService.refreshCharacterProjection({
         campaignId,
         characterId,
@@ -1110,18 +1109,28 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           systemModuleId: activeCampaign.systemModuleId,
           systemModuleVersion: activeCampaign.systemModuleVersion
         });
+  // gmRuntime is only null when both narration callbacks are injected, so the fallbacks below
+  // that need it are never used in that case.
+  const requireGmRuntime = () => {
+    if (!gmRuntime) {
+      throw new Error('GM runtime is not available when narration callbacks are injected');
+    }
+
+    return gmRuntime;
+  };
+  const injectedRunNarration = options.runNarration;
   const runNarration =
-    options.runNarration ??
+    injectedRunNarration ??
     (async (input: string, context: GmRunContext) => {
-      return gmRuntime!.runTurn(input, context);
+      return requireGmRuntime().runTurn(input, context);
     });
   const runLifecycleNarration =
     options.runLifecycleNarration ??
-    (options.runNarration
+    (injectedRunNarration
       ? async (input: string, context: GmLifecycleContext, helpers: TurnHelpers) => {
           const policyVersionId = campaigns.get(campaignId)?.activePolicyVersion ?? 1;
 
-          return options.runNarration!(
+          return injectedRunNarration(
             input,
             {
               ...context,
@@ -1132,7 +1141,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           );
         }
       : async (input: string, context: GmLifecycleContext) => {
-          return gmRuntime!.runLifecycle(input, context);
+          return requireGmRuntime().runLifecycle(input, context);
         });
 
   function buildNarrationContext(input: {
@@ -1479,7 +1488,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         return { output: 'Usage: /rules <query>' };
       }
 
-      const hit = rules.search(query, { packId: rulesPackId })[0];
+      const hit = rules.search(query, { packId: rulesPackId }).at(0);
       eventLog.append(sessionId, 'rules_lookup', { query });
 
       return {
@@ -1676,17 +1685,15 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId
       });
-      if (gmResponseEventId !== null) {
-        turns.recordGmResponseEventId({
-          id: turn.id,
-          gmResponseEventId
-        });
-        narrativeToolAdapter.finalizePendingNarrativeInfluences({
-          turnId: turn.id,
-          policyVersionId: turn.policyVersionId,
-          outcomeEventId: gmResponseEventId
-        });
-      }
+      turns.recordGmResponseEventId({
+        id: turn.id,
+        gmResponseEventId
+      });
+      narrativeToolAdapter.finalizePendingNarrativeInfluences({
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId,
+        outcomeEventId: gmResponseEventId
+      });
 
       sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
 
@@ -1764,7 +1771,7 @@ export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-
         return { output: 'Usage: /rules <query>' };
       }
 
-      const hit = rules.search(query, { packId: rulesPackId })[0];
+      const hit = rules.search(query, { packId: rulesPackId }).at(0);
       eventLog.append(sessionId, 'rules_lookup', { query });
 
       return {

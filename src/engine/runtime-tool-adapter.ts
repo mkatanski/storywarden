@@ -182,20 +182,18 @@ export type RuntimeToolAdapter = {
         stateJson: string;
       }>;
     }>;
-    spendSubjectResource?(input: SpendSubjectResourceToolInput): Promise<ResourceMutationResult>;
+    spendSubjectResource(input: SpendSubjectResourceToolInput): Promise<ResourceMutationResult>;
     spendResource(input: SpendResourceToolInput): Promise<ResourceMutationResult>;
-    restoreSubjectResource?(
-      input: RestoreSubjectResourceToolInput
-    ): Promise<ResourceMutationResult>;
+    restoreSubjectResource(input: RestoreSubjectResourceToolInput): Promise<ResourceMutationResult>;
     restoreResource(input: RestoreResourceToolInput): Promise<ResourceMutationResult>;
-    setSubjectResourceValue?(
+    setSubjectResourceValue(
       input: SetSubjectResourceValueToolInput
     ): Promise<ResourceMutationResult>;
     setResourceValue(input: SetResourceValueToolInput): Promise<ResourceMutationResult>;
-    applySubjectEffect?(input: ApplySubjectEffectToolInput): Promise<ApplyEffectResult>;
+    applySubjectEffect(input: ApplySubjectEffectToolInput): Promise<ApplyEffectResult>;
     applyEffect(input: ApplyEffectToolInput): Promise<ApplyEffectResult>;
     removeEffect(input: RemoveEffectToolInput): Promise<RemoveEffectResult>;
-    evaluateSubjectEffectExpiry?(
+    evaluateSubjectEffectExpiry(
       input: EvaluateSubjectEffectExpiryToolInput
     ): Promise<ReturnType<EffectStateService['evaluateEffectExpiry']>>;
     evaluateEffectExpiry(
@@ -204,7 +202,7 @@ export type RuntimeToolAdapter = {
     expireEffects(
       input: ExpireEffectsToolInput
     ): Promise<ReturnType<EffectStateService['expireEffects']>>;
-    applySubjectRecovery?(input: ApplySubjectRecoveryToolInput): Promise<RecoveryApplicationResult>;
+    applySubjectRecovery(input: ApplySubjectRecoveryToolInput): Promise<RecoveryApplicationResult>;
     applyRecovery(input: ApplyRecoveryToolInput): Promise<RecoveryApplicationResult>;
     listOwnedItems?(input: ListOwnedItemsToolInput): Promise<{ items: OwnedItemInstance[] }>;
     grantOwnedItem?(input: GrantOwnedItemToolInput): Promise<OwnedItemInstance>;
@@ -729,7 +727,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async spendResource({ characterId, resourceId, amount, reasonCode }) {
-        return this.spendSubjectResource!({
+        return this.spendSubjectResource({
           subject: {
             kind: 'character',
             id: characterId
@@ -762,7 +760,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async restoreResource({ characterId, resourceId, amount, reasonCode }) {
-        return this.restoreSubjectResource!({
+        return this.restoreSubjectResource({
           subject: {
             kind: 'character',
             id: characterId
@@ -795,7 +793,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async setResourceValue({ characterId, resourceId, value, reasonCode }) {
-        return this.setSubjectResourceValue!({
+        return this.setSubjectResourceValue({
           subject: {
             kind: 'character',
             id: characterId
@@ -867,7 +865,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async applyEffect({ characterId, effectId, reasonCode, state }) {
-        return this.applySubjectEffect!({
+        return this.applySubjectEffect({
           subject: {
             kind: 'character',
             id: characterId
@@ -918,7 +916,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async evaluateEffectExpiry({ characterId, context }) {
-        return this.evaluateSubjectEffectExpiry!({
+        return this.evaluateSubjectEffectExpiry({
           subject: {
             kind: 'character',
             id: characterId
@@ -1049,7 +1047,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
         });
       },
       async applyRecovery({ characterId, recoveryId, context, reasonCode }) {
-        return this.applySubjectRecovery!({
+        return this.applySubjectRecovery({
           subject: {
             kind: 'character',
             id: characterId

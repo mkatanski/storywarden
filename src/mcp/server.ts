@@ -1984,7 +1984,7 @@ export async function startMcpServer(options: CliOptions) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  startMcpServer(parseArgs(process.argv.slice(2))).catch((error) => {
+  startMcpServer(parseArgs(process.argv.slice(2))).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
 
     console.error(message);

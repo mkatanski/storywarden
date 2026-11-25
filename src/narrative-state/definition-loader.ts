@@ -14,13 +14,13 @@ function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
       ajv.compile(schema);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid detail schema "${schemaId}": ${message}`);
+      throw new Error(`Invalid detail schema "${schemaId}": ${message}`, { cause: error });
     }
   }
 }
 
 export function loadNarrativeDefinitions(filePath: string): NarrativeDefinitionsDocument {
-  const parsed = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
   const definitions = narrativeDefinitionsDocumentSchema.parse(parsed);
   validateDetailSchemas(definitions);
   return definitions;

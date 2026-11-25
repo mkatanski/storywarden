@@ -26,7 +26,7 @@ function loadPolicyVersion(campaignDir: string, version: number) {
 }
 
 function parsePolicyValue(rawValue: string) {
-  const parsed = YAML.parse(rawValue);
+  const parsed: unknown = YAML.parse(rawValue);
 
   if (parsed === undefined) {
     throw new Error('Policy value cannot be empty');

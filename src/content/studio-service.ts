@@ -43,7 +43,7 @@ export function createStudioService(deps: {
         });
       } catch (error) {
         if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-          throw new Error(`Campaign draft already exists for slug: ${slug}`);
+          throw new Error(`Campaign draft already exists for slug: ${slug}`, { cause: error });
         }
 
         throw error;

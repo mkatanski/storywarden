@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Ajv } from 'ajv';
+import { Ajv, type AnySchema } from 'ajv';
 import YAML from 'yaml';
 import { creationConfigSchema } from '../characters/creation-service.js';
 import { createCharacterSchemaValidator } from '../characters/schema-validator.js';
@@ -178,14 +178,15 @@ function resolveOptionalReadableModulePath(
   }
 }
 
-function parseYamlDocument(pathname: string) {
+function parseYamlDocument(pathname: string): unknown {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 
-function parseYamlDocuments(pathname: string) {
-  return YAML.parseAllDocuments(fs.readFileSync(pathname, 'utf8')).map((document) =>
-    document.toJS()
-  );
+function parseYamlDocuments(pathname: string): unknown[] {
+  return YAML.parseAllDocuments(fs.readFileSync(pathname, 'utf8')).map((document) => {
+    const value: unknown = document.toJS();
+    return value;
+  });
 }
 
 function validateCharacterSchemaDocument(
@@ -195,7 +196,8 @@ function validateCharacterSchemaDocument(
   diagnostics: ModuleDiagnostic[]
 ) {
   try {
-    ajv.compile(parseYamlDocument(characterSchemaPath));
+    // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
+    ajv.compile(parseYamlDocument(characterSchemaPath) as AnySchema);
   } catch (error) {
     addPathDiagnostic(
       diagnostics,
@@ -459,7 +461,7 @@ function validateLoadedCompendiumIntegrity(input: {
   const knownRefs = new Set(compendium.records.map((record) => `${record.kind}:${record.id}`));
 
   function recordLocation(recordIndex: number) {
-    const entry = compendium.recordEntries[recordIndex];
+    const entry = compendium.recordEntries.at(recordIndex);
 
     return {
       file: entry?.sourceFile ?? definitionsFile,
@@ -1187,17 +1189,8 @@ function validateLoadedModuleIntegrity(input: {
   rules: LoadedRuleDocument[];
   diagnostics: ModuleDiagnostic[];
 }) {
-  const {
-    identity,
-    resources,
-    effects,
-    resolution,
-    cadence,
-    narrative,
-    compendium,
-    rules,
-    diagnostics
-  } = input;
+  const { identity, resources, effects, resolution, cadence, compendium, rules, diagnostics } =
+    input;
 
   const counterIds = new Set(cadence?.definitions.counters.map((counter) => counter.id) ?? []);
   const resolutionProfileIds = new Set(resolution?.profiles.map((profile) => profile.id) ?? []);
@@ -1241,7 +1234,7 @@ function validateLoadedModuleIntegrity(input: {
             rootDir: identity.rootDir,
             moduleId: identity.moduleId,
             moduleVersion: identity.moduleVersion,
-            file: cadence?.definitionsFile ?? 'cadence/definitions.yaml',
+            file: cadence.definitionsFile,
             path: `restKinds[${restKindIndex}].completionRecoveries[${recoveryIndex}]`,
             related: [
               {

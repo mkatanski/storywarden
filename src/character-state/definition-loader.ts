@@ -34,8 +34,8 @@ function addDuplicateIdIssue(
   });
 }
 
-function collectDuplicateIdIssues<T extends { id: string }>(
-  items: T[],
+function collectDuplicateIdIssues(
+  items: { id: string }[],
   kind: 'resource' | 'recovery' | 'effect',
   issues: ValidationIssue[]
 ) {
@@ -105,8 +105,8 @@ export function loadCharacterStateDefinitions(input: {
   resources: ResourcesDocument;
   effects: EffectsDocument;
 } {
-  const rawResources = YAML.parse(fs.readFileSync(input.resourcesPath, 'utf8'));
-  const rawEffects = YAML.parse(fs.readFileSync(input.effectsPath, 'utf8'));
+  const rawResources: unknown = YAML.parse(fs.readFileSync(input.resourcesPath, 'utf8'));
+  const rawEffects: unknown = YAML.parse(fs.readFileSync(input.effectsPath, 'utf8'));
 
   const resources = resourcesDocumentSchema.parse(rawResources);
   const effects = effectsDocumentSchema.parse(rawEffects);

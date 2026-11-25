@@ -55,7 +55,7 @@ export function main(argv = process.argv.slice(2)) {
 const entrypoint = process.argv[1];
 
 if (entrypoint && import.meta.url === pathToFileURL(path.resolve(entrypoint)).href) {
-  void main().catch((error) => {
+  void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
 
     console.error(message);

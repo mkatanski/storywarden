@@ -10,7 +10,6 @@ import type { NarrativeThreadRow } from '../db/repositories/narrative-thread-rep
 import type { RelationshipStateRow } from '../db/repositories/relationship-state-repository.js';
 import type {
   AdvanceNarrativeThreadToolInput,
-  ListNarrativeStateToolInput,
   PromoteNarrativeStateToolInput,
   RecordNarrativeConsequenceToolInput,
   RecordNarrativeInfluenceToolInput,
@@ -434,7 +433,7 @@ export function createNarrativeToolAdapter(input: NarrativeToolAdapterInput) {
           });
         });
       },
-      listNarrativeState(_input: ListNarrativeStateToolInput) {
+      listNarrativeState() {
         return promiseTry(() => {
           return input.narrativeStateService.listNarrativeState();
         });
@@ -463,7 +462,7 @@ export function createNarrativeToolAdapter(input: NarrativeToolAdapterInput) {
             );
             const explanationRef = randomUUID();
 
-            if (toolInput.outcomeEventId === undefined || toolInput.outcomeEventId === null) {
+            if (toolInput.outcomeEventId === undefined) {
               const pendingRecord = input.pendingNarrativeInfluences.enqueue({
                 explanationRef,
                 turnId: metadata.turnId,

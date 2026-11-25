@@ -323,7 +323,7 @@ function isYamlFile(fileName: string) {
   return /\.ya?ml$/i.test(fileName);
 }
 
-function readExampleDocument(filePath: string) {
+function readExampleDocument(filePath: string): unknown {
   return YAML.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
@@ -503,17 +503,11 @@ function validateExampleReferences(input: {
       addReferenceIssue(`Unknown resource id "${resourceId}"`, 'request.payload.resourceId');
     }
 
-    if (
-      input.example.request.method === 'spend' ||
-      input.example.request.method === 'restore' ||
-      input.example.request.method === 'set'
-    ) {
-      assertKnownCharacterId(
-        input.example.request.payload.characterId,
-        'Unknown resource characterId',
-        'request.payload.characterId'
-      );
-    }
+    assertKnownCharacterId(
+      input.example.request.payload.characterId,
+      'Unknown resource characterId',
+      'request.payload.characterId'
+    );
   }
 
   if (input.example.kind === 'effect') {

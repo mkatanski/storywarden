@@ -83,7 +83,7 @@ function applyChoiceOperations(
   return option.apply.reduce(
     (currentSheet, operation) => setPointer(currentSheet, operation.path, operation.value),
     sheet
-  ) as Record<string, unknown>;
+  );
 }
 
 function getStepIndex(config: CreationConfig, stepId: string) {
@@ -97,7 +97,7 @@ function getNextStep(config: CreationConfig, stepId: string) {
     throw new Error(`Unknown creation step: ${stepId}`);
   }
 
-  return config.steps[currentIndex + 1] ?? null;
+  return config.steps.at(currentIndex + 1) ?? null;
 }
 
 function pointerRelation(left: string, right: string) {
@@ -132,9 +132,9 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
   const errorPaths =
     error.keyword === 'required'
       ? [
-          `${error.instancePath || ''}/${String(
+          `${error.instancePath || ''}/${
             (error.params as { missingProperty: string }).missingProperty
-          )}`.replace(/\/+/g, '/')
+          }`.replace(/\/+/g, '/')
         ]
       : [error.instancePath || ''];
 
@@ -175,7 +175,7 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
   return {
     async startDraft(inputValue: { seedPrompt: string }): Promise<CharacterCreationDraft> {
       const suggestion = await input.suggest({ seedPrompt: inputValue.seedPrompt });
-      const firstStep = config.steps[0] ?? null;
+      const firstStep = config.steps.at(0) ?? null;
       const suggestedStep = suggestion.suggestedStepId
         ? (config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
         : null;

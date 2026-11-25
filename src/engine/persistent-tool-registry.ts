@@ -426,7 +426,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     effectStateService,
     eventLog,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    refreshCharacterProjection: ({ characterId, reason: _reason }) =>
+    refreshCharacterProjection: ({ characterId }) =>
       characterService.refreshCharacterProjection({
         campaignId: options.campaignId,
         characterId,

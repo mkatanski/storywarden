@@ -264,13 +264,13 @@ function spellSlots(input: { className: string; level: number }) {
 }
 
 function originGrantedAccess(moduleSheet: Record<string, unknown>): PackScopedRef[] {
-  const speciesFeatureIds: Record<string, string[]> = {
+  const speciesFeatureIds: Partial<Record<string, string[]>> = {
     human: ['human_resourceful', 'human_skillful', 'human_versatile_skilled'],
     dwarf: ['dwarven_resilience', 'dwarven_toughness', 'stonecunning'],
     halfling: ['halfling_brave', 'halfling_luck', 'halfling_nimbleness', 'naturally_stealthy'],
     orc: ['orc_adrenaline_rush', 'orc_darkvision', 'orc_relentless_endurance']
   };
-  const backgroundFeatIds: Record<string, string> = {
+  const backgroundFeatIds: Partial<Record<string, string>> = {
     acolyte: 'magic_initiate_cleric',
     criminal: 'alert',
     sage: 'magic_initiate_wizard',

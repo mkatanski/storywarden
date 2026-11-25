@@ -174,10 +174,6 @@ type PlayBundleRecipeRow = {
   maxRelationships: number;
 };
 
-function parseJson<T>(value: string): T {
-  return JSON.parse(value) as T;
-}
-
 export function createRulesService(db: GameDb) {
   const insertSection = db.prepare(
     `INSERT OR REPLACE INTO rules_sections
@@ -562,10 +558,10 @@ export function createRulesService(db: GameDb) {
       ...(row.summary ? { summary: row.summary } : {}),
       text: row.text,
       ...(row.sectionType ? { sectionType: row.sectionType } : {}),
-      tags: parseJson<string[]>(row.tagsJson),
-      linkedRules: parseJson<PackScopedRef[]>(row.linkedRulesJson),
-      relationships: parseJson<RelationshipEdge[]>(row.relationshipsJson),
-      source: parseJson<SourceAttribution[]>(row.sourceJson)
+      tags: JSON.parse(row.tagsJson) as string[],
+      linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
+      relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
+      source: JSON.parse(row.sourceJson) as SourceAttribution[]
     };
   }
 
@@ -574,15 +570,15 @@ export function createRulesService(db: GameDb) {
       kind: row.kind,
       id: row.id,
       name: row.name,
-      aliases: parseJson<string[]>(row.aliasesJson),
+      aliases: JSON.parse(row.aliasesJson) as string[],
       summary: row.summary,
       ...(row.text ? { text: row.text } : {}),
-      tags: parseJson<string[]>(row.tagsJson),
-      facets: parseJson<FacetValue[]>(row.facetsJson),
-      linkedRules: parseJson<PackScopedRef[]>(row.linkedRulesJson),
-      relationships: parseJson<RelationshipEdge[]>(row.relationshipsJson),
-      source: parseJson<SourceAttribution[]>(row.sourceJson),
-      data: parseJson<unknown>(row.dataJson)
+      tags: JSON.parse(row.tagsJson) as string[],
+      facets: JSON.parse(row.facetsJson) as FacetValue[],
+      linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
+      relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
+      source: JSON.parse(row.sourceJson) as SourceAttribution[],
+      data: JSON.parse(row.dataJson) as unknown
     };
   }
 
@@ -591,16 +587,16 @@ export function createRulesService(db: GameDb) {
       kind: row.relationshipKind,
       source: { kind: row.sourceKind, id: row.sourceId },
       target: { kind: row.targetKind, id: row.targetId },
-      qualifiers: parseJson<FacetValue[]>(row.qualifiersJson)
+      qualifiers: JSON.parse(row.qualifiersJson) as FacetValue[]
     };
   }
 
   function materializeRecipe(row: PlayBundleRecipeRow): PlayBundleRecipe {
     return {
       id: row.id,
-      seedKinds: parseJson<string[]>(row.seedKindsJson),
+      seedKinds: JSON.parse(row.seedKindsJson) as string[],
       includeDirectLinkedRules: Boolean(row.includeDirectLinkedRules),
-      relationshipKinds: parseJson<string[]>(row.relationshipKindsJson),
+      relationshipKinds: JSON.parse(row.relationshipKindsJson) as string[],
       allowFollowupHop: Boolean(row.allowFollowupHop),
       maxRecords: row.maxRecords,
       maxRulesSections: row.maxRulesSections,

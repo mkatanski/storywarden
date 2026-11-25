@@ -682,6 +682,22 @@ function normalizeRequiredStringValue(value: unknown, label: string) {
   return String(result.data).trim();
 }
 
+/**
+ * Converts a primitive tool input to a string the way `String()` does. Objects and other
+ * non-primitives are rejected instead of becoming "[object Object]".
+ */
+function toolValueToString(value: unknown, label: string) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  throw new Error(`${label} must be a string`);
+}
+
 function normalizePackScopedRef(
   value: unknown,
   label: string
@@ -1111,7 +1127,11 @@ export function createToolRegistry(deps: ToolDeps) {
         case 'update_scene_state':
           return deps.saveScene(input);
         case 'save_checkpoint':
-          return { checkpointId: await deps.saveCheckpoint(String(input.label ?? 'manual')) };
+          return {
+            checkpointId: await deps.saveCheckpoint(
+              toolValueToString(input.label ?? 'manual', 'label')
+            )
+          };
         case 'load_checkpoint':
           return deps.loadCheckpoint(String(input.checkpointId ?? input.id));
         case 'list_characters':
@@ -1313,7 +1333,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'start_combat',
-            encounterId: input.encounterId ? String(input.encounterId) : undefined,
+            encounterId: input.encounterId
+              ? toolValueToString(input.encounterId, 'encounterId')
+              : undefined,
             counterKey: String(input.counterKey),
             combatants: Array.isArray(input.combatants)
               ? input.combatants.map((combatant) => {
@@ -1328,7 +1350,7 @@ export function createToolRegistry(deps: ToolDeps) {
                       id: String(subjectRecord.id)
                     },
                     ...(typeof combatantRecord.sideKey === 'string'
-                      ? { sideKey: String(combatantRecord.sideKey) }
+                      ? { sideKey: combatantRecord.sideKey }
                       : {})
                   };
                 })
@@ -1371,7 +1393,7 @@ export function createToolRegistry(deps: ToolDeps) {
                 'character' | 'encounter_entity',
               id: String((input.subject as Record<string, unknown>).id)
             },
-            ...(typeof input.sideKey === 'string' ? { sideKey: String(input.sideKey) } : {})
+            ...(typeof input.sideKey === 'string' ? { sideKey: input.sideKey } : {})
           });
         case 'remove_combatant':
           if (!deps.executeCadence) {
@@ -1477,7 +1499,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'set_travel_pace',
-            travelStateId: input.travelStateId ? String(input.travelStateId) : undefined,
+            travelStateId: input.travelStateId
+              ? toolValueToString(input.travelStateId, 'travelStateId')
+              : undefined,
             paceId: String(input.paceId)
           });
         case 'start_rest':
@@ -1487,7 +1511,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'start_rest',
-            restStateId: input.restStateId ? String(input.restStateId) : undefined,
+            restStateId: input.restStateId
+              ? toolValueToString(input.restStateId, 'restStateId')
+              : undefined,
             restKindId: String(input.restKindId),
             subjects: normalizeStartRestSubjects(input.subjects)
           });

@@ -154,7 +154,7 @@ export function createCodexGmRuntime(
       await fs.writeFile(
         turnContextFile,
         JSON.stringify(
-          context.turnId && context.policyVersionId !== undefined
+          context.turnId
             ? {
                 turnId: context.turnId,
                 policyVersionId: context.policyVersionId

@@ -199,7 +199,7 @@ export function createTurnRepository(db: GameDb) {
 
     if (event.policyVersionId !== turn.policyVersionId) {
       throw new Error(
-        `Cannot update turn ${turnId} with event ${event.id} from policy version ${event.policyVersionId}`
+        `Cannot update turn ${turnId} with event ${event.id} from policy version ${String(event.policyVersionId)}`
       );
     }
   }

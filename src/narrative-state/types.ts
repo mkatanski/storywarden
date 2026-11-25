@@ -102,7 +102,7 @@ export const narrativeDefinitionsDocumentSchema = z
     addDuplicateIdIssues(value.threadKinds, 'threadKinds', ctx);
 
     value.consequenceKinds.forEach((definition, index) => {
-      if (value.detailSchemas[definition.detailSchema] !== undefined) {
+      if (Object.hasOwn(value.detailSchemas, definition.detailSchema)) {
         return;
       }
 

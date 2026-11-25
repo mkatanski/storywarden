@@ -32,7 +32,7 @@ export function buildCampaignCharacterPath(root: string, campaignId: string, cha
 }
 
 export function readYamlFile(filePath: string): Record<string, unknown> {
-  const parsed = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
 
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`YAML file must contain an object document: ${filePath}`);

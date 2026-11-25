@@ -58,7 +58,7 @@ function validateEventLink(
 
   if (event.policyVersionId !== turn.policyVersionId) {
     throw new Error(
-      `Cannot attach explanation to ${label} ${event.id} from policy version ${event.policyVersionId}`
+      `Cannot attach explanation to ${label} ${event.id} from policy version ${String(event.policyVersionId)}`
     );
   }
 }

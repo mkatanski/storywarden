@@ -388,7 +388,7 @@ export function createEffectStateService(input: {
         : null;
 
       if (conflictingEffect && definition.exclusiveBehavior === 'reject') {
-        throw new Error(`Exclusive slot already occupied: ${definition.exclusiveSlotKey}`);
+        throw new Error(`Exclusive slot already occupied: ${String(definition.exclusiveSlotKey)}`);
       }
 
       if (conflictingEffect && definition.exclusiveBehavior === 'supersede') {

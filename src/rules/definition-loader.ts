@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Ajv } from 'ajv';
+import { Ajv, type AnySchema } from 'ajv';
 import YAML from 'yaml';
 import { z } from 'zod';
 import {
@@ -81,7 +81,7 @@ function resolveContainedReadablePath(input: {
   return resolvedPath;
 }
 
-export function parseYamlFile(pathname: string) {
+export function parseYamlFile(pathname: string): unknown {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 
@@ -122,11 +122,13 @@ export function loadCompendiumBundle(input: {
 
     if (!validate) {
       try {
-        validate = ajv.compile(parseYamlFile(schemaPath));
+        // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
+        validate = ajv.compile(parseYamlFile(schemaPath) as AnySchema);
         compiledSchemaCache.set(schemaPath, validate);
       } catch (error) {
         throw new Error(
-          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toMessage(error)}`
+          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toMessage(error)}`,
+          { cause: error }
         );
       }
     }

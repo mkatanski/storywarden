@@ -46,6 +46,11 @@ type ResolvedParticipant = {
   specialFlags: ResolutionSpecialFlag[];
 };
 
+/** Shape check only: an unknown kind or id is reported later as "subject not found". */
+function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
+  return typeof value === 'object' && value !== null && 'kind' in value && 'id' in value;
+}
+
 function baseRollVisibility(source: 'rolled' | 'hidden_roll'): ResolutionVisibility {
   return source === 'hidden_roll' ? 'hidden' : 'public';
 }
@@ -185,8 +190,10 @@ export function createResolutionService(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getRuntimeSubject(subject: RuntimeSubjectRef) {
-    if (!subject || typeof subject !== 'object' || !('kind' in subject) || !('id' in subject)) {
+  // Requests can arrive without a valid subject at runtime (for example the legacy
+  // actorCharacterId shape), so the subject is checked as unknown input.
+  function getRuntimeSubject(subject: unknown) {
+    if (!isSubjectReference(subject)) {
       throw new Error('Resolution subject not found: invalid subject reference');
     }
 

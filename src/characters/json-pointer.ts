@@ -66,8 +66,9 @@ export function getPointer(value: unknown, pointer: string): unknown {
 
 export function setPointer<T>(value: T, pointer: string, nextValue: unknown): T {
   const segments = pointerSegments(pointer);
+  const lastSegment = segments.at(-1);
 
-  if (segments.length === 0) {
+  if (lastSegment === undefined) {
     return nextValue as T;
   }
 
@@ -101,6 +102,6 @@ export function setPointer<T>(value: T, pointer: string, nextValue: unknown): T 
     current = nextContainer as Record<string, unknown>;
   }
 
-  current[segments.at(-1)!] = nextValue;
+  current[lastSegment] = nextValue;
   return root as T;
 }

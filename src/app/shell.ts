@@ -313,7 +313,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
   }
 
   async function finishOnboardingIfReady() {
-    if (!onboarding || onboarding.kind !== 'campaign_create' || onboarding.step !== 'character') {
+    if (!onboarding || onboarding.step !== 'character') {
       return null;
     }
 
@@ -332,7 +332,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
   async function handleOnboardingCharacterCommand(
     command: ParsedCommand
   ): Promise<ShellResponse | null> {
-    if (!onboarding || onboarding.kind !== 'campaign_create' || onboarding.step !== 'character') {
+    if (!onboarding || onboarding.step !== 'character') {
       return null;
     }
 
@@ -444,7 +444,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     input: string,
     command: ParsedCommand | null
   ): Promise<ShellResponse | null> {
-    if (!onboarding || onboarding.kind !== 'campaign_create') {
+    if (!onboarding) {
       return null;
     }
 
@@ -552,18 +552,16 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       });
     }
 
-    if (onboarding.step === 'character') {
-      if (command?.name === 'character') {
-        return handleOnboardingCharacterCommand(command);
-      }
+    if (command?.name === 'character') {
+      return handleOnboardingCharacterCommand(command);
+    }
 
-      if (!command) {
-        return {
-          output: onboarding.activeDraft
-            ? 'Use /character choose <value> to continue the active character draft.'
-            : CHARACTER_ONBOARDING_MESSAGE
-        };
-      }
+    if (!command) {
+      return {
+        output: onboarding.activeDraft
+          ? 'Use /character choose <value> to continue the active character draft.'
+          : CHARACTER_ONBOARDING_MESSAGE
+      };
     }
 
     return null;
@@ -585,7 +583,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
             ? 'No campaigns.'
             : rows
                 .map((campaign) => {
-                  const latestSession = sessions.listByCampaign(campaign.id)[0] ?? null;
+                  const latestSession = sessions.listByCampaign(campaign.id).at(0);
                   const latestSessionSummary = latestSession
                     ? `latest-session=${latestSession.title} [${latestSession.status}]`
                     : 'latest-session=none';
@@ -694,7 +692,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
         return { output: 'No active session.' };
       }
 
-      let wrapUpOutput = '';
+      let wrapUpOutput: string;
 
       try {
         wrapUpOutput = (await state.attachedSession.runSessionWrapUp()).output;
@@ -817,28 +815,24 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       };
     }
 
-    if (current.step === 'character') {
-      const campaign = campaigns.get(current.campaignId);
+    const campaign = campaigns.get(current.campaignId);
 
-      if (campaign) {
-        return {
-          ...base,
-          ...viewFromCampaign(campaign),
-          playMode: current.playMode
-        };
-      }
-
+    if (campaign) {
       return {
         ...base,
-        activeCampaign: {
-          id: current.campaignId,
-          name: current.campaignName
-        },
+        ...viewFromCampaign(campaign),
         playMode: current.playMode
       };
     }
 
-    return base;
+    return {
+      ...base,
+      activeCampaign: {
+        id: current.campaignId,
+        name: current.campaignName
+      },
+      playMode: current.playMode
+    };
   }
 
   function getState(): ShellViewState {
