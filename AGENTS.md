@@ -79,6 +79,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## How To Work Safely
 
+- Never push to `main`. Work on a branch and open a pull request; the repo allows squash merges only, and the pull request title becomes the commit subject on `main`. `.githooks/pre-push` blocks pushes to `main` once `git config core.hooksPath .githooks` is set.
 - Preserve the separation between storytelling and mechanics.
 - Keep system-specific behavior in system modules, not in core runtime code.
 - If you change bootstrap, also inspect:
