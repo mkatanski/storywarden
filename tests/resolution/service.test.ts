@@ -1,4 +1,5 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createResolutionService } from '../../src/resolution/service.js';
 import type {
   AttackResolutionRequest,

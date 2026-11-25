@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { runTranscript } from '../../src/app/bootstrap.js';
 
 describe('golden session', () => {

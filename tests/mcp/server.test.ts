@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 
 const mcpHarness = vi.hoisted(() => {
   const tools = new Map<

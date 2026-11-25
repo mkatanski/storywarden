@@ -2,7 +2,8 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createCharacterCreationService } from '../../src/characters/creation-service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 

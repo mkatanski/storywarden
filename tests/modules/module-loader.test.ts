@@ -11,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 
 function writeModuleFile(rootDir: string, lines: string[]) {

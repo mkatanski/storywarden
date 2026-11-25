@@ -2,7 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 import { formatModuleDiagnostics, hasModuleErrors } from '../../src/modules/diagnostics.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import {

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createEffectStateService } from '../../src/character-state/effect-state-service.js';
 import { createRecoveryService } from '../../src/character-state/recovery-service.js';
 import { createResourceStateService } from '../../src/character-state/resource-state-service.js';
