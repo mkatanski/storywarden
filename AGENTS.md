@@ -100,6 +100,11 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/narrative-state/*.test.ts`
   - `tests/engine/narrative-tool-adapter.test.ts`
   - `tests/app/live-session.test.ts`
+- If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
+  - `tests/mcp/server.test.ts`
+  - `tests/mcp/server-stdio.test.ts`
+  - `tests/providers/codex-sdk.test.ts`
+  - `docs/codex-runtime-notes.md`
 - If you change module authoring contracts, inspect:
   - `tests/modules/module-check.test.ts`
   - `tests/modules/module-loader.test.ts`

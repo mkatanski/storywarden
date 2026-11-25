@@ -367,7 +367,10 @@ const recoveryApplicationResultSchema = z.object({
   effectChanges: z.array(removeEffectResultSchema)
 });
 
-const narrativeIdSchema = z.union([z.string().min(1), z.number(), z.bigint()]);
+// MCP tool schemas must be expressible in JSON Schema, and JSON-RPC arguments cannot carry a
+// bigint, so ids accepted over MCP are strings or numbers only. The engine registry still
+// accepts bigint ids from in-process callers.
+const narrativeIdSchema = z.union([z.string().min(1), z.number()]);
 const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
 const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
@@ -1087,7 +1090,7 @@ export async function startMcpServer(options: CliOptions) {
     {
       description: 'Remove one active runtime effect.',
       inputSchema: {
-        effectStateId: z.union([z.string().min(1), z.number().int(), z.bigint()]),
+        effectStateId: z.union([z.string().min(1), z.number().int()]),
         reasonCode: z.string().min(1)
       },
       outputSchema: removeEffectResultSchema.shape
@@ -1125,7 +1128,7 @@ export async function startMcpServer(options: CliOptions) {
     {
       description: 'Commit effect expiry and duration updates after evaluation.',
       inputSchema: {
-        effectStateIds: z.array(z.union([z.string().min(1), z.number().int(), z.bigint()])),
+        effectStateIds: z.array(z.union([z.string().min(1), z.number().int()])),
         durationUpdates: z.array(durationUpdateSchema),
         reasonCode: z.string().min(1)
       },
@@ -1147,7 +1150,7 @@ export async function startMcpServer(options: CliOptions) {
       description: 'Apply a module-defined recovery to runtime resources and effects.',
       inputSchema: {
         characterId: z.string().min(1),
-        recoveryId: z.union([z.string().min(1), z.number().int(), z.bigint()]),
+        recoveryId: z.union([z.string().min(1), z.number().int()]),
         context: recoveryContextSchema,
         reasonCode: z.string().min(1)
       },

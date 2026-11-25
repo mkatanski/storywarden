@@ -55,9 +55,15 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 - `CODEX_DM_PROVIDER` defaults to `codex_subscription`
 - `OPENAI_API_KEY` is only required when `CODEX_DM_PROVIDER=openai_api`
-- `OPENAI_MODEL` defaults to `gpt-5.4`
-- `OPENAI_REASONING_EFFORT` defaults to `xhigh`
+- `OPENAI_MODEL` defaults to `gpt-6.2-sol`
+- `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
+
+### Default model
+
+The default is `gpt-6.2-sol` with `medium` reasoning effort, chosen on 2026-11-25 from the model catalog of the Codex CLI bundled with `@openai/codex-sdk` 0.172. Game mechanics run in deterministic MCP tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. `gpt-6.2-sol` is the catalog's fast default model, and `medium` keeps turns responsive and cheaper than the previous `gpt-5.4` + `xhigh` default (`gpt-5.4` is no longer in the catalog).
+
+For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, slower, 272k context instead of 500k) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn. `npx codex debug models` lists the models and reasoning levels the bundled Codex CLI knows.
 
 See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.

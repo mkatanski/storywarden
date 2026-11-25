@@ -15,8 +15,8 @@ const tempDirs: string[] = [];
 const subscriptionConfig: AppConfig = {
   provider: 'codex_subscription',
   openAiApiKey: undefined,
-  model: 'gpt-5.4',
-  modelReasoningEffort: 'xhigh',
+  model: 'gpt-6.2-sol',
+  modelReasoningEffort: 'medium',
   dataDir: '.codex-dm-data'
 };
 

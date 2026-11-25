@@ -13,8 +13,8 @@ export function loadConfig(env: EnvInput): AppConfig {
   return appConfigSchema.parse({
     provider,
     openAiApiKey,
-    model: env.OPENAI_MODEL?.trim() || 'gpt-5.4',
-    modelReasoningEffort: env.OPENAI_REASONING_EFFORT?.trim() || 'xhigh',
+    model: env.OPENAI_MODEL?.trim() || 'gpt-6.2-sol',
+    modelReasoningEffort: env.OPENAI_REASONING_EFFORT?.trim() || 'medium',
     dataDir: env.CODEX_DM_DATA_DIR?.trim() || '.codex-dm-data'
   });
 }

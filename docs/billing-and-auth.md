@@ -105,6 +105,12 @@ Recommendation:
 
 - treat this as a separate operational mode from subscription-backed use
 
+### Model and reasoning effort
+
+Both modes use the same `OPENAI_MODEL` and `OPENAI_REASONING_EFFORT` settings, which default to `gpt-6.2-sol` and `medium` (see the README for why).
+
+A more capable model or a higher reasoning effort uses more tokens per GM turn. In `codex_subscription` mode that uses up the plan's Codex limits faster. In `openai_api` mode it costs more per turn.
+
 ## Future Guardrails
 
 If future features are added, they should keep this separation explicit.
