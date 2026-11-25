@@ -43,5 +43,5 @@ export function readYamlFile(filePath: string): Record<string, unknown> {
 
 export function writeYamlFile(filePath: string, value: unknown) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, `${YAML.stringify(value)}`, 'utf8');
+  fs.writeFileSync(filePath, YAML.stringify(value), 'utf8');
 }

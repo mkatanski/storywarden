@@ -584,8 +584,12 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
       return removedCombatantIds;
     },
-    clearResources: (subject) => runtimeSubjectResources.deleteBySubject(subject),
-    clearEffects: (subject) => runtimeSubjectEffects.deleteBySubject(subject)
+    clearResources: (subject) => {
+      runtimeSubjectResources.deleteBySubject(subject);
+    },
+    clearEffects: (subject) => {
+      runtimeSubjectEffects.deleteBySubject(subject);
+    }
   });
   const recoveryService = createRecoveryService({
     recoveries: initialResources.system.resources.recoveries,

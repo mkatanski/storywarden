@@ -37,7 +37,9 @@ describe('createEntityInstantiationService', () => {
       }),
       seedSubjectState,
       removeCombatantsForSubject: () => [],
-      clearResources: (subject) => resources.deleteBySubject(subject),
+      clearResources: (subject) => {
+        resources.deleteBySubject(subject);
+      },
       clearEffects: () => undefined
     });
 
@@ -118,8 +120,12 @@ describe('createEntityInstantiationService', () => {
       }),
       seedSubjectState: () => undefined,
       removeCombatantsForSubject,
-      clearResources: (subject) => resources.deleteBySubject(subject),
-      clearEffects: (subject) => effects.deleteBySubject(subject)
+      clearResources: (subject) => {
+        resources.deleteBySubject(subject);
+      },
+      clearEffects: (subject) => {
+        effects.deleteBySubject(subject);
+      }
     });
 
     expect(service.remove({ entityId: 'wolf_1', reasonCode: 'fled' })).toEqual({

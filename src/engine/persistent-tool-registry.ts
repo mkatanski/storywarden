@@ -379,8 +379,12 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
       return removedCombatantIds;
     },
-    clearResources: (subject) => runtimeSubjectResources.deleteBySubject(subject),
-    clearEffects: (subject) => runtimeSubjectEffects.deleteBySubject(subject)
+    clearResources: (subject) => {
+      runtimeSubjectResources.deleteBySubject(subject);
+    },
+    clearEffects: (subject) => {
+      runtimeSubjectEffects.deleteBySubject(subject);
+    }
   });
   const recoveryService = createRecoveryService({
     recoveries: system.resources.recoveries,

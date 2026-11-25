@@ -193,6 +193,8 @@ describe('createCliShell dispose()', () => {
 
     shell.dispose();
 
-    expect(() => shell.dispose()).not.toThrow();
+    expect(() => {
+      shell.dispose();
+    }).not.toThrow();
   });
 });

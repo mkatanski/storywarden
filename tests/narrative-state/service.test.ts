@@ -55,7 +55,7 @@ function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
         allowVisibilityOverride: true
       }
     ]
-  } as NarrativeDefinitionsDocument;
+  };
 }
 
 function createServiceHarness(
@@ -334,7 +334,7 @@ describe('createNarrativeStateService', () => {
       consequenceKinds: [],
       detailSchemas: {},
       threadKinds: []
-    } as NarrativeDefinitionsDocument);
+    });
 
     service.registerNarrativeRef({
       refKind: 'npc',
@@ -401,7 +401,7 @@ describe('createNarrativeStateService', () => {
       consequenceKinds: [],
       detailSchemas: {},
       threadKinds: []
-    } as NarrativeDefinitionsDocument);
+    });
 
     service.registerNarrativeRef({
       refKind: 'npc',

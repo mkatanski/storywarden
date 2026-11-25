@@ -181,8 +181,12 @@ export function App({ shell }: Props) {
 
   useEffect(() => {
     if (selectionState.copiedCharCount === null) return;
-    const id = setTimeout(() => selectionDispatch({ type: 'clear' }), 1500);
-    return () => clearTimeout(id);
+    const id = setTimeout(() => {
+      selectionDispatch({ type: 'clear' });
+    }, 1500);
+    return () => {
+      clearTimeout(id);
+    };
   }, [selectionState.copiedCharCount]);
 
   useEffect(() => {

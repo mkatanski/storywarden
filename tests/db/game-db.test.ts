@@ -99,13 +99,13 @@ describe('game repositories', () => {
       gmResponseEventId
     });
 
-    expect(() =>
+    expect(() => {
       campaigns.setActivePolicy({
         id: campaignId,
         activePolicyVersion: 2,
         locale: 'pl'
-      })
-    ).toThrow(/policy version/i);
+      });
+    }).toThrow(/policy version/i);
 
     policyVersions.upsert({
       campaignId,
@@ -390,13 +390,13 @@ describe('game repositories', () => {
       })
     ]);
 
-    expect(() =>
+    expect(() => {
       policyVersions.upsert({
         campaignId,
         version: 3,
         status: 'draft'
-      })
-    ).toThrow(/active policy version/i);
+      });
+    }).toThrow(/active policy version/i);
   });
 
   it('keeps a single active policy version and rejects missing activation targets', () => {
@@ -437,13 +437,13 @@ describe('game repositories', () => {
       })
     ]);
 
-    expect(() =>
+    expect(() => {
       policyVersions.activate({
         campaignId,
         version: 3,
         activatedAt: '2026-04-19T12:00:00.000Z'
-      })
-    ).toThrow(/policy version/i);
+      });
+    }).toThrow(/policy version/i);
   });
 
   it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
@@ -459,21 +459,21 @@ describe('game repositories', () => {
       activePolicyVersion: 1
     });
 
-    expect(() =>
+    expect(() => {
       campaigns.setActivePolicy({
         id: 'missing-campaign',
         activePolicyVersion: 1,
         locale: 'pl'
-      })
-    ).toThrow(/campaign/i);
+      });
+    }).toThrow(/campaign/i);
 
-    expect(() =>
+    expect(() => {
       campaigns.setActivePolicy({
         id: campaignId,
         activePolicyVersion: 2,
         locale: 'pl'
-      })
-    ).toThrow(/policy version/i);
+      });
+    }).toThrow(/policy version/i);
 
     policyVersions.upsert({
       campaignId,
@@ -879,7 +879,9 @@ describe('game repositories', () => {
        WHERE encounter_id = ?`
     ).run('npc_1', 'enc_1');
 
-    expect(() => runMigrations(db)).not.toThrow();
+    expect(() => {
+      runMigrations(db);
+    }).not.toThrow();
 
     expect(
       db
@@ -1144,21 +1146,21 @@ describe('game repositories', () => {
       text: 'Not linked to the turn.'
     });
 
-    expect(() =>
+    expect(() => {
       turns.complete({
         id: turn.id,
         playerInputEventId,
         gmResponseEventId: 9999
-      })
-    ).toThrow(/event/i);
+      });
+    }).toThrow(/event/i);
 
-    expect(() =>
+    expect(() => {
       turns.complete({
         id: turn.id,
         playerInputEventId,
         gmResponseEventId: unlinkedEventId
-      })
-    ).toThrow(/turn/i);
+      });
+    }).toThrow(/turn/i);
 
     const gmResponseLinkedEventId = eventLog.append(
       sessionId,
@@ -1180,14 +1182,16 @@ describe('game repositories', () => {
       })
     );
 
-    expect(() => turns.fail(turn.id)).toThrow(/in_progress/i);
-    expect(() =>
+    expect(() => {
+      turns.fail(turn.id);
+    }).toThrow(/in_progress/i);
+    expect(() => {
       turns.complete({
         id: turn.id,
         playerInputEventId,
         gmResponseEventId: gmResponseLinkedEventId
-      })
-    ).toThrow(/in_progress/i);
+      });
+    }).toThrow(/in_progress/i);
 
     const secondTurn = turns.start({
       sessionId,
@@ -1202,14 +1206,16 @@ describe('game repositories', () => {
       })
     );
 
-    expect(() =>
+    expect(() => {
       turns.complete({
         id: secondTurn.id,
         playerInputEventId,
         gmResponseEventId: gmResponseLinkedEventId
-      })
-    ).toThrow(/in_progress/i);
-    expect(() => turns.fail(secondTurn.id)).toThrow(/in_progress/i);
+      });
+    }).toThrow(/in_progress/i);
+    expect(() => {
+      turns.fail(secondTurn.id);
+    }).toThrow(/in_progress/i);
   });
 
   it('stores runtime characters with module-owned sheets and derived cache', () => {
@@ -1440,7 +1446,7 @@ describe('game repositories', () => {
       })
     ).toThrow();
 
-    expect(() =>
+    expect(() => {
       characters.upsert({
         id: 'pc_orphan',
         campaignId: 'missing_campaign',
@@ -1454,7 +1460,7 @@ describe('game repositories', () => {
           mechanics: { core: { focus: 'awareness' } },
           resources: { stamina: { current: 6, max: 6 } }
         }
-      })
-    ).toThrow();
+      });
+    }).toThrow();
   });
 });

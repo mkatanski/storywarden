@@ -69,7 +69,7 @@ export function listRecentDialogue(eventLog: EventLogLike, sessionId: string, li
     .listRecent(sessionId, limit)
     .reverse()
     .flatMap((event) => {
-      if (DIALOGUE_EVENT_KINDS.has(event.kind) === false) {
+      if (!DIALOGUE_EVENT_KINDS.has(event.kind)) {
         return [];
       }
 

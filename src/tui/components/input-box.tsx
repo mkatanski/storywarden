@@ -34,22 +34,22 @@ function isPrintable(input: string, key: Key): boolean {
 function locateCursor(lines: string[], cursor: number): { row: number; col: number } {
   let remaining = cursor;
   for (let row = 0; row < lines.length; row++) {
-    const len = lines[row]!.length;
+    const len = lines[row].length;
     if (remaining <= len) {
       return { row, col: remaining };
     }
     remaining -= len + 1;
   }
   const row = lines.length - 1;
-  return { row, col: lines[row]!.length };
+  return { row, col: lines[row].length };
 }
 
 function offsetForRowCol(lines: string[], row: number, col: number): number {
   let offset = 0;
   for (let i = 0; i < row; i++) {
-    offset += lines[i]!.length + 1;
+    offset += lines[i].length + 1;
   }
-  const clampedCol = Math.min(col, lines[row]!.length);
+  const clampedCol = Math.min(col, lines[row].length);
   return offset + clampedCol;
 }
 

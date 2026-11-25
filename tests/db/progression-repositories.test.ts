@@ -146,7 +146,7 @@ describe('progression and cadence repositories', () => {
       initiativeOrderVersion: null
     });
 
-    expect(() =>
+    expect(() => {
       cadenceState.upsertEncounter({
         encounterId: 'enc_2',
         sessionId,
@@ -154,16 +154,16 @@ describe('progression and cadence repositories', () => {
         activeCombatantId: 'ghost',
         activeTurnNumber: 1,
         initiativeOrderVersion: null
-      })
-    ).toThrow();
+      });
+    }).toThrow();
 
-    expect(() =>
+    expect(() => {
       cadenceState.replaceCombatantSlots('enc_1', 'ghost', [
         {
           slotKey: 'main',
           state: 'open'
         }
-      ])
-    ).toThrow();
+      ]);
+    }).toThrow();
   });
 });

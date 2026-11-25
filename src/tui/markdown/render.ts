@@ -56,6 +56,6 @@ function getMarked(width: number): Marked {
 export function renderMarkdown(input: string): string {
   const raw = truncateToBytes(input, MAX_BYTES);
   const width = Math.max(20, (process.stdout.columns ?? 80) - 6);
-  const output = getMarked(width).parse(raw, { async: false }) as string;
+  const output = getMarked(width).parse(raw, { async: false });
   return output.replace(/\n+$/, '');
 }

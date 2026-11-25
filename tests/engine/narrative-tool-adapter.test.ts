@@ -463,7 +463,7 @@ describe('createNarrativeToolAdapter', () => {
           (event) =>
             event.kind === 'narrative_influence_recorded' &&
             event.visibility === 'public' &&
-            Array.isArray(event.payload) === false &&
+            !Array.isArray(event.payload) &&
             typeof event.payload === 'object' &&
             event.payload !== null &&
             (event.payload as { stateIds?: string[]; outcomeEventId?: number | null })

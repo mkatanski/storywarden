@@ -369,7 +369,7 @@ function normalizeRuntimeSubjectRef(value: unknown, label: string): RuntimeSubje
   return {
     kind,
     id: normalizeRequiredIdValue(record.id, `${label}.id`)
-  } as RuntimeSubjectRef;
+  };
 }
 
 function normalizeOwnedItemLocation(value: unknown, label: string): OwnedItemLocation {

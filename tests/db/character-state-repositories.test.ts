@@ -82,39 +82,39 @@ describe('character state repositories', () => {
   it('rejects fractional runtime resource values', () => {
     const { resourceRepo } = seedRuntimeCharacter();
 
-    expect(() =>
+    expect(() => {
       resourceRepo.upsert({
         characterId: 'pc_1',
         resourceId: 'stamina',
         currentValue: 4.5,
         maxValue: 6,
         visibility: 'public'
-      })
-    ).toThrow();
+      });
+    }).toThrow();
 
-    expect(() =>
+    expect(() => {
       resourceRepo.upsert({
         characterId: 'pc_1',
         resourceId: 'stamina',
         currentValue: 4,
         maxValue: 6.5,
         visibility: 'public'
-      })
-    ).toThrow();
+      });
+    }).toThrow();
   });
 
   it('rejects runtime resource values above the maximum', () => {
     const { resourceRepo } = seedRuntimeCharacter();
 
-    expect(() =>
+    expect(() => {
       resourceRepo.upsert({
         characterId: 'pc_1',
         resourceId: 'stamina',
         currentValue: 7,
         maxValue: 6,
         visibility: 'public'
-      })
-    ).toThrow();
+      });
+    }).toThrow();
   });
 
   it('enforces one active effect per exclusive slot per character', () => {
@@ -186,7 +186,7 @@ describe('character state repositories', () => {
       })
     ]);
 
-    expect(() =>
+    expect(() => {
       effectRepo.create({
         id: 'fx_3',
         characterId: 'pc_1',
@@ -197,7 +197,7 @@ describe('character state repositories', () => {
         durationJson: JSON.stringify({ kind: 'indefinite' }),
         stateJson: '{}',
         appliedAt: '2026-04-19T10:05:00.000Z'
-      })
-    ).toThrow();
+      });
+    }).toThrow();
   });
 });

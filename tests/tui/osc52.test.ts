@@ -12,7 +12,7 @@ describe('buildOsc52', () => {
     const out = buildOsc52(huge);
     const match = out.match(/\u001b]52;c;([^\u0007]*)\u0007/);
     expect(match).not.toBeNull();
-    const decoded = Buffer.from(match![1]!, 'base64').toString('utf8');
+    const decoded = Buffer.from(match![1], 'base64').toString('utf8');
     expect(decoded.length).toBe(64 * 1024);
     expect(decoded).toBe('x'.repeat(64 * 1024));
   });

@@ -278,7 +278,7 @@ describe('createPersistentToolRegistry', () => {
       .all(session.sessionId) as Array<{ payloadJson: string }>;
 
     expect(startupEvents).toHaveLength(1);
-    expect(JSON.parse(startupEvents[0]!.payloadJson)).toMatchObject({
+    expect(JSON.parse(startupEvents[0].payloadJson)).toMatchObject({
       characterId,
       trigger: 'startup',
       initializedResources: [],

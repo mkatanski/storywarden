@@ -992,7 +992,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'resource': {
@@ -1026,7 +1026,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'effect': {
@@ -1051,7 +1051,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'recovery': {
@@ -1068,7 +1068,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'cadence': {
@@ -1079,7 +1079,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       default: {

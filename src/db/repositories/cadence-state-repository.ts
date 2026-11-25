@@ -383,7 +383,7 @@ export function createCadenceStateRepository(db: GameDb) {
         subject: {
           kind: combatant.subjectKind,
           id: combatant.subjectId
-        } as RuntimeSubjectRef,
+        },
         characterId:
           combatant.subjectKind === 'character' ? combatant.subjectId : combatant.characterId,
         displayName: combatant.displayName,

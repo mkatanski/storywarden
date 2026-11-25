@@ -828,7 +828,9 @@ describe('rules service', () => {
       ]
     };
 
-    expect(() => service.indexPack(pack)).toThrow('boom');
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow('boom');
     expect(db.prepare('SELECT COUNT(*) AS count FROM rules_sections').get()).toEqual({
       count: 0
     });
@@ -849,7 +851,9 @@ describe('rules service', () => {
       name: 'Mage Duplicate'
     });
 
-    expect(() => service.indexPack(pack)).toThrow(/Duplicate compendium record id: class:mage/);
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow(/Duplicate compendium record id: class:mage/);
   });
 
   it('rejects duplicate play bundle recipe ids while indexing a pack', () => {
@@ -864,6 +868,8 @@ describe('rules service', () => {
       maxRecords: 5
     });
 
-    expect(() => service.indexPack(pack)).toThrow(/Duplicate play bundle recipe id: spell_use/);
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow(/Duplicate play bundle recipe id: spell_use/);
   });
 });

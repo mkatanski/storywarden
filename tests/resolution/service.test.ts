@@ -32,7 +32,7 @@ const legacyCheckRequest: CheckResolutionRequest = {
   }
 };
 
-void legacyCheckRequest;
+legacyCheckRequest;
 
 const actor = {
   id: 'pc-1',
