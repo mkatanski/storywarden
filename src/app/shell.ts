@@ -16,6 +16,7 @@ import { discoverInstalledModules } from '../modules/discovery.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { parseCommand, type ParsedCommand } from '../terminal/commands.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type EnvInput = Record<string, string | undefined>;
 
@@ -185,20 +186,22 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     ].join('\n');
   }
 
-  async function listSystems(): Promise<ShellResponse> {
-    const systems = getInstalledSystems();
+  function listSystems(): Promise<ShellResponse> {
+    return promiseTry(() => {
+      const systems = getInstalledSystems();
 
-    return {
-      output:
-        systems.length === 0
-          ? 'No installed systems.'
-          : systems
-              .map(
-                (system) =>
-                  `${system.displayName} (${system.id}@${system.version}) | default=${system.defaultLocale} | locales=${system.supportedLocales.join(', ')}`
-              )
-              .join('\n')
-    };
+      return {
+        output:
+          systems.length === 0
+            ? 'No installed systems.'
+            : systems
+                .map(
+                  (system) =>
+                    `${system.displayName} (${system.id}@${system.version}) | default=${system.defaultLocale} | locales=${system.supportedLocales.join(', ')}`
+                )
+                .join('\n')
+      };
+    });
   }
 
   function beginCharacterOnboarding(input: {

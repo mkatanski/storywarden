@@ -18,6 +18,7 @@ import type {
   ResolveNarrativeStateToolInput,
   UpsertRelationshipStateToolInput
 } from './tool-registry.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type EventLogLike = {
   append(
@@ -231,254 +232,270 @@ export function createNarrativeToolAdapter(input: NarrativeToolAdapterInput) {
       input.pendingNarrativeInfluences.deleteByTurn(turnId);
     },
     handlers: {
-      async registerNarrativeRef(toolInput: RegisterNarrativeRefToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.registerNarrativeRef({
-            refKind: toolInput.refKind as 'npc' | 'location',
-            refId: toolInput.refId,
-            displayName: toolInput.displayName,
-            ...(toolInput.metadata ? { metadata: toolInput.metadata } : {})
-          });
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'narrative_ref_registered',
-            payload: {
-              refKind: result.refKind,
-              refId: result.refId,
-              displayName: result.displayName,
-              status: result.status,
-              metadata: toolInput.metadata ?? {}
-            },
-            visibility: 'owner_audit',
-            metadata: input.getEventMetadata?.()
-          });
-
-          return result;
-        });
-      },
-      async upsertRelationshipState(toolInput: UpsertRelationshipStateToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.upsertRelationshipState(toolInput);
-          const metadata = input.getEventMetadata?.();
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'relationship_state_changed',
-            payload: {
-              stateId: result.id,
-              kind: result.kind,
-              source: {
-                kind: result.sourceRefKind,
-                id: result.sourceRefId
-              },
-              target: {
-                kind: result.targetRefKind,
-                id: result.targetRefId
-              },
-              summary: result.summary,
-              visibility: result.visibility,
-              promotion: result.promotion,
-              status: result.status,
-              strengthValue: result.strengthValue,
-              rankKey: result.rankKey
-            },
-            visibility: stateVisibility(result),
-            metadata
-          });
-
-          return result;
-        });
-      },
-      async recordNarrativeConsequence(toolInput: RecordNarrativeConsequenceToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.recordNarrativeConsequence(toolInput);
-          const metadata = input.getEventMetadata?.();
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'narrative_consequence_recorded',
-            payload: {
-              stateId: result.id,
-              kind: result.kind,
-              subject: result.subjectRefKind
-                ? {
-                    kind: result.subjectRefKind,
-                    id: result.subjectRefId
-                  }
-                : undefined,
-              target: result.targetRefKind
-                ? {
-                    kind: result.targetRefKind,
-                    id: result.targetRefId
-                  }
-                : undefined,
-              scope: result.scope,
-              summary: result.summary,
-              detail: (() => {
-                try {
-                  return JSON.parse(result.detailJson) as unknown;
-                } catch {
-                  return null;
-                }
-              })(),
-              visibility: result.visibility,
-              promotion: result.promotion,
-              status: result.status
-            },
-            visibility: stateVisibility(result),
-            metadata
-          });
-
-          return result;
-        });
-      },
-      async advanceNarrativeThread(toolInput: AdvanceNarrativeThreadToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.advanceNarrativeThread(toolInput);
-          const metadata = input.getEventMetadata?.();
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'narrative_thread_changed',
-            payload: {
-              stateId: result.id,
-              kind: result.kind,
-              title: result.title,
-              subject: result.subjectRefKind
-                ? {
-                    kind: result.subjectRefKind,
-                    id: result.subjectRefId
-                  }
-                : undefined,
-              target: result.targetRefKind
-                ? {
-                    kind: result.targetRefKind,
-                    id: result.targetRefId
-                  }
-                : undefined,
-              summary: result.summary,
-              visibility: result.visibility,
-              promotion: result.promotion,
-              status: result.status
-            },
-            visibility: stateVisibility(result),
-            metadata
-          });
-
-          return result;
-        });
-      },
-      async promoteNarrativeState(toolInput: PromoteNarrativeStateToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.promoteNarrativeState(toolInput);
-          const metadata = input.getEventMetadata?.();
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'narrative_state_promoted',
-            payload: {
-              stateType: toolInput.stateType,
-              stateId: toolInput.stateId,
-              promotion: toolInput.promotion,
-              visibility: result.visibility,
-              status: result.status
-            },
-            visibility: stateVisibility(result),
-            metadata
-          });
-
-          return result;
-        });
-      },
-      async resolveNarrativeState(toolInput: ResolveNarrativeStateToolInput) {
-        return withTransaction(() => {
-          const result = input.narrativeStateService.resolveNarrativeState(toolInput);
-          const metadata = input.getEventMetadata?.();
-
-          appendNarrativeEvent({
-            eventLog: input.eventLog,
-            sessionId: input.sessionId,
-            kind: 'narrative_state_resolved',
-            payload: {
-              stateType: result.stateType,
-              stateId: result.stateId,
-              fromStatus: result.fromStatus,
-              toStatus: result.toStatus,
-              reasonCode: result.reasonCode,
-              replacementStateId: result.replacementStateId,
-              visibility: result.row.visibility
-            },
-            visibility: stateVisibility(result.row),
-            metadata
-          });
-
-          return result;
-        });
-      },
-      async listNarrativeState(_input: ListNarrativeStateToolInput) {
-        return input.narrativeStateService.listNarrativeState();
-      },
-      async recordNarrativeInfluence(toolInput: RecordNarrativeInfluenceToolInput) {
-        return withTransaction(() => {
-          const metadata = input.getEventMetadata?.();
-
-          if (!metadata) {
-            throw new Error('record_narrative_influence requires turn metadata');
-          }
-
-          const snapshot = input.narrativeStateService.listNarrativeState();
-          const states = toolInput.stateIds.map((stateId) => {
-            const row = findNarrativeStateById(snapshot, stateId);
-
-            if (!row) {
-              throw new Error(`Narrative state not found: ${stateId}`);
-            }
-
-            return row;
-          });
-          const visibility = aggregateRuntimeEventVisibility(
-            states.map((state) => state.visibility)
-          );
-          const explanationRef = randomUUID();
-
-          if (toolInput.outcomeEventId === undefined || toolInput.outcomeEventId === null) {
-            const pendingRecord = input.pendingNarrativeInfluences.enqueue({
-              explanationRef,
-              turnId: metadata.turnId,
-              policyVersionId: metadata.policyVersionId,
-              stateIds: toolInput.stateIds,
-              visibility,
-              summary: toolInput.summary
+      registerNarrativeRef(toolInput: RegisterNarrativeRefToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.registerNarrativeRef({
+              refKind: toolInput.refKind as 'npc' | 'location',
+              refId: toolInput.refId,
+              displayName: toolInput.displayName,
+              ...(toolInput.metadata ? { metadata: toolInput.metadata } : {})
             });
 
-            return {
-              ...pendingRecord,
-              eventId: null,
-              outcomeEventId: null
-            };
-          }
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'narrative_ref_registered',
+              payload: {
+                refKind: result.refKind,
+                refId: result.refId,
+                displayName: result.displayName,
+                status: result.status,
+                metadata: toolInput.metadata ?? {}
+              },
+              visibility: 'owner_audit',
+              metadata: input.getEventMetadata?.()
+            });
 
-          return persistNarrativeInfluence(
-            input,
-            {
-              explanationRef,
-              turnId: metadata.turnId,
-              policyVersionId: metadata.policyVersionId,
-              stateIds: toolInput.stateIds,
-              visibility,
-              decisionKind: 'narrative_influence',
-              summary: toolInput.summary,
-              createdAt: new Date().toISOString()
-            },
-            toolInput.outcomeEventId,
-            metadata
-          );
+            return result;
+          });
+        });
+      },
+      upsertRelationshipState(toolInput: UpsertRelationshipStateToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.upsertRelationshipState(toolInput);
+            const metadata = input.getEventMetadata?.();
+
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'relationship_state_changed',
+              payload: {
+                stateId: result.id,
+                kind: result.kind,
+                source: {
+                  kind: result.sourceRefKind,
+                  id: result.sourceRefId
+                },
+                target: {
+                  kind: result.targetRefKind,
+                  id: result.targetRefId
+                },
+                summary: result.summary,
+                visibility: result.visibility,
+                promotion: result.promotion,
+                status: result.status,
+                strengthValue: result.strengthValue,
+                rankKey: result.rankKey
+              },
+              visibility: stateVisibility(result),
+              metadata
+            });
+
+            return result;
+          });
+        });
+      },
+      recordNarrativeConsequence(toolInput: RecordNarrativeConsequenceToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.recordNarrativeConsequence(toolInput);
+            const metadata = input.getEventMetadata?.();
+
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'narrative_consequence_recorded',
+              payload: {
+                stateId: result.id,
+                kind: result.kind,
+                subject: result.subjectRefKind
+                  ? {
+                      kind: result.subjectRefKind,
+                      id: result.subjectRefId
+                    }
+                  : undefined,
+                target: result.targetRefKind
+                  ? {
+                      kind: result.targetRefKind,
+                      id: result.targetRefId
+                    }
+                  : undefined,
+                scope: result.scope,
+                summary: result.summary,
+                detail: (() => {
+                  try {
+                    return JSON.parse(result.detailJson) as unknown;
+                  } catch {
+                    return null;
+                  }
+                })(),
+                visibility: result.visibility,
+                promotion: result.promotion,
+                status: result.status
+              },
+              visibility: stateVisibility(result),
+              metadata
+            });
+
+            return result;
+          });
+        });
+      },
+      advanceNarrativeThread(toolInput: AdvanceNarrativeThreadToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.advanceNarrativeThread(toolInput);
+            const metadata = input.getEventMetadata?.();
+
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'narrative_thread_changed',
+              payload: {
+                stateId: result.id,
+                kind: result.kind,
+                title: result.title,
+                subject: result.subjectRefKind
+                  ? {
+                      kind: result.subjectRefKind,
+                      id: result.subjectRefId
+                    }
+                  : undefined,
+                target: result.targetRefKind
+                  ? {
+                      kind: result.targetRefKind,
+                      id: result.targetRefId
+                    }
+                  : undefined,
+                summary: result.summary,
+                visibility: result.visibility,
+                promotion: result.promotion,
+                status: result.status
+              },
+              visibility: stateVisibility(result),
+              metadata
+            });
+
+            return result;
+          });
+        });
+      },
+      promoteNarrativeState(toolInput: PromoteNarrativeStateToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.promoteNarrativeState(toolInput);
+            const metadata = input.getEventMetadata?.();
+
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'narrative_state_promoted',
+              payload: {
+                stateType: toolInput.stateType,
+                stateId: toolInput.stateId,
+                promotion: toolInput.promotion,
+                visibility: result.visibility,
+                status: result.status
+              },
+              visibility: stateVisibility(result),
+              metadata
+            });
+
+            return result;
+          });
+        });
+      },
+      resolveNarrativeState(toolInput: ResolveNarrativeStateToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const result = input.narrativeStateService.resolveNarrativeState(toolInput);
+            const metadata = input.getEventMetadata?.();
+
+            appendNarrativeEvent({
+              eventLog: input.eventLog,
+              sessionId: input.sessionId,
+              kind: 'narrative_state_resolved',
+              payload: {
+                stateType: result.stateType,
+                stateId: result.stateId,
+                fromStatus: result.fromStatus,
+                toStatus: result.toStatus,
+                reasonCode: result.reasonCode,
+                replacementStateId: result.replacementStateId,
+                visibility: result.row.visibility
+              },
+              visibility: stateVisibility(result.row),
+              metadata
+            });
+
+            return result;
+          });
+        });
+      },
+      listNarrativeState(_input: ListNarrativeStateToolInput) {
+        return promiseTry(() => {
+          return input.narrativeStateService.listNarrativeState();
+        });
+      },
+      recordNarrativeInfluence(toolInput: RecordNarrativeInfluenceToolInput) {
+        return promiseTry(() => {
+          return withTransaction(() => {
+            const metadata = input.getEventMetadata?.();
+
+            if (!metadata) {
+              throw new Error('record_narrative_influence requires turn metadata');
+            }
+
+            const snapshot = input.narrativeStateService.listNarrativeState();
+            const states = toolInput.stateIds.map((stateId) => {
+              const row = findNarrativeStateById(snapshot, stateId);
+
+              if (!row) {
+                throw new Error(`Narrative state not found: ${stateId}`);
+              }
+
+              return row;
+            });
+            const visibility = aggregateRuntimeEventVisibility(
+              states.map((state) => state.visibility)
+            );
+            const explanationRef = randomUUID();
+
+            if (toolInput.outcomeEventId === undefined || toolInput.outcomeEventId === null) {
+              const pendingRecord = input.pendingNarrativeInfluences.enqueue({
+                explanationRef,
+                turnId: metadata.turnId,
+                policyVersionId: metadata.policyVersionId,
+                stateIds: toolInput.stateIds,
+                visibility,
+                summary: toolInput.summary
+              });
+
+              return {
+                ...pendingRecord,
+                eventId: null,
+                outcomeEventId: null
+              };
+            }
+
+            return persistNarrativeInfluence(
+              input,
+              {
+                explanationRef,
+                turnId: metadata.turnId,
+                policyVersionId: metadata.policyVersionId,
+                stateIds: toolInput.stateIds,
+                visibility,
+                decisionKind: 'narrative_influence',
+                summary: toolInput.summary,
+                createdAt: new Date().toISOString()
+              },
+              toolInput.outcomeEventId,
+              metadata
+            );
+          });
         });
       }
     }

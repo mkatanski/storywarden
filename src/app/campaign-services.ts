@@ -93,7 +93,7 @@ export function createCampaignServices(input: {
   });
   const creationService = createCharacterCreationService({
     system,
-    suggest: input.generateCharacterSuggestion ?? (async () => ({}))
+    suggest: input.generateCharacterSuggestion ?? (() => Promise.resolve({}))
   });
   const isScopedCharacter = (characterId: string) => {
     const character = characters.get(characterId);

@@ -17,6 +17,7 @@ import type {
 import type { RecoveryContext } from '../character-state/recovery-service.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { getRestKindDefinition, hasCadenceCounter, hasTravelPace } from './definitions.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type ProgressionRepository = {
   appendBatch(input: {
@@ -438,248 +439,250 @@ export function createCadenceService(input: {
     getCadenceState() {
       return input.projector.buildSnapshot(input.sessionId);
     },
-    async execute(command: CadenceCommand): Promise<CadenceMutationResult> {
-      switch (command.kind) {
-        case 'start_combat': {
-          assertKnownCounter(command.counterKey);
-          assertRosterContainsCombatant(command.combatants, command.activeCombatantId);
-          assertInitiativeOrderReferencesRoster(command.initiativeOrder, command.combatants);
-          const encounterId = command.encounterId ?? randomUUID();
+    execute(command: CadenceCommand): Promise<CadenceMutationResult> {
+      return promiseTry(() => {
+        switch (command.kind) {
+          case 'start_combat': {
+            assertKnownCounter(command.counterKey);
+            assertRosterContainsCombatant(command.combatants, command.activeCombatantId);
+            assertInitiativeOrderReferencesRoster(command.initiativeOrder, command.combatants);
+            const encounterId = command.encounterId ?? randomUUID();
 
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: encounterId,
-              kind: 'combat_started',
-              payload: { encounterId }
-            },
-            ...command.combatants.map((combatant) => ({
-              scopeType: 'encounter' as const,
-              scopeId: encounterId,
-              kind: 'combatant_added' as const,
-              payload: combatant
-            })),
-            {
-              scopeType: 'encounter',
-              scopeId: encounterId,
-              kind: 'initiative_order_set',
-              payload: {
-                order: command.initiativeOrder
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: encounterId,
+                kind: 'combat_started',
+                payload: { encounterId }
+              },
+              ...command.combatants.map((combatant) => ({
+                scopeType: 'encounter' as const,
+                scopeId: encounterId,
+                kind: 'combatant_added' as const,
+                payload: combatant
+              })),
+              {
+                scopeType: 'encounter',
+                scopeId: encounterId,
+                kind: 'initiative_order_set',
+                payload: {
+                  order: command.initiativeOrder
+                }
+              },
+              {
+                scopeType: 'encounter',
+                scopeId: encounterId,
+                kind: 'round_advanced',
+                payload: {
+                  counterKey: command.counterKey,
+                  amount: 1
+                }
+              },
+              {
+                scopeType: 'encounter',
+                scopeId: encounterId,
+                kind: 'turn_started',
+                payload: {
+                  combatantId: command.activeCombatantId,
+                  turnNumber: 1
+                }
+              },
+              ...getActionSlotOpenRecords(encounterId, command.activeCombatantId, 'turn_started'),
+              ...getActionSlotOpenRecords(encounterId, command.activeCombatantId, 'round_advanced')
+            ]);
+          }
+          case 'end_combat':
+            assertEncounter(command.encounterId);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'combat_ended',
+                payload: {
+                  encounterId: command.encounterId
+                }
               }
-            },
-            {
-              scopeType: 'encounter',
-              scopeId: encounterId,
-              kind: 'round_advanced',
-              payload: {
-                counterKey: command.counterKey,
-                amount: 1
+            ]);
+          case 'add_combatant':
+            assertEncounter(command.encounterId);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'combatant_added',
+                payload: command
               }
-            },
-            {
-              scopeType: 'encounter',
-              scopeId: encounterId,
-              kind: 'turn_started',
-              payload: {
-                combatantId: command.activeCombatantId,
-                turnNumber: 1
+            ]);
+          case 'remove_combatant':
+            assertEncounter(command.encounterId);
+            assertEncounterCombatant(command.encounterId, command.combatantId);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'combatant_removed',
+                payload: {
+                  combatantId: command.combatantId
+                }
               }
-            },
-            ...getActionSlotOpenRecords(encounterId, command.activeCombatantId, 'turn_started'),
-            ...getActionSlotOpenRecords(encounterId, command.activeCombatantId, 'round_advanced')
-          ]);
-        }
-        case 'end_combat':
-          assertEncounter(command.encounterId);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'combat_ended',
-              payload: {
-                encounterId: command.encounterId
+            ]);
+          case 'set_initiative_order':
+            assertEncounter(command.encounterId);
+            assertInitiativeOrderReferencesRoster(
+              command.order,
+              input.cadenceState.listEncounterCombatants(command.encounterId)
+            );
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'initiative_order_set',
+                payload: {
+                  order: command.order
+                }
               }
-            }
-          ]);
-        case 'add_combatant':
-          assertEncounter(command.encounterId);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'combatant_added',
-              payload: command
-            }
-          ]);
-        case 'remove_combatant':
-          assertEncounter(command.encounterId);
-          assertEncounterCombatant(command.encounterId, command.combatantId);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'combatant_removed',
-              payload: {
-                combatantId: command.combatantId
+            ]);
+          case 'advance_round':
+            assertEncounter(command.encounterId);
+            assertKnownCounter(command.counterKey);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'round_advanced',
+                payload: {
+                  counterKey: command.counterKey,
+                  amount: command.amount
+                }
               }
-            }
-          ]);
-        case 'set_initiative_order':
-          assertEncounter(command.encounterId);
-          assertInitiativeOrderReferencesRoster(
-            command.order,
-            input.cadenceState.listEncounterCombatants(command.encounterId)
-          );
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'initiative_order_set',
-              payload: {
-                order: command.order
+            ]);
+          case 'start_combat_turn':
+            assertEncounter(command.encounterId);
+            assertEncounterCombatant(command.encounterId, command.combatantId);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'turn_started',
+                payload: {
+                  combatantId: command.combatantId,
+                  turnNumber: command.turnNumber
+                }
+              },
+              ...getActionSlotOpenRecords(command.encounterId, command.combatantId, 'turn_started')
+            ]);
+          case 'end_combat_turn':
+            assertEncounter(command.encounterId);
+            assertEncounterCombatant(command.encounterId, command.combatantId);
+            return commit([
+              {
+                scopeType: 'encounter',
+                scopeId: command.encounterId,
+                kind: 'turn_ended',
+                payload: {
+                  combatantId: command.combatantId,
+                  turnNumber: command.turnNumber
+                }
               }
-            }
-          ]);
-        case 'advance_round':
-          assertEncounter(command.encounterId);
-          assertKnownCounter(command.counterKey);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'round_advanced',
-              payload: {
-                counterKey: command.counterKey,
-                amount: command.amount
+            ]);
+          case 'consume_action_slot':
+            assertEncounter(command.encounterId);
+            assertEncounterCombatant(command.encounterId, command.combatantId);
+            assertOpenSlot(command.encounterId, command.combatantId, command.slotKey);
+            return commit([
+              {
+                scopeType: 'combatant',
+                scopeId: command.combatantId,
+                kind: 'action_slot_consumed',
+                payload: {
+                  encounterId: command.encounterId,
+                  combatantId: command.combatantId,
+                  slotKey: command.slotKey
+                }
               }
-            }
-          ]);
-        case 'start_combat_turn':
-          assertEncounter(command.encounterId);
-          assertEncounterCombatant(command.encounterId, command.combatantId);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'turn_started',
-              payload: {
-                combatantId: command.combatantId,
-                turnNumber: command.turnNumber
+            ]);
+          case 'advance_time':
+            return commit([
+              {
+                scopeType: 'session',
+                scopeId: input.sessionId,
+                kind: 'time_advanced',
+                payload: {
+                  unit: command.unit,
+                  amount: command.amount
+                }
               }
-            },
-            ...getActionSlotOpenRecords(command.encounterId, command.combatantId, 'turn_started')
-          ]);
-        case 'end_combat_turn':
-          assertEncounter(command.encounterId);
-          assertEncounterCombatant(command.encounterId, command.combatantId);
-          return commit([
-            {
-              scopeType: 'encounter',
-              scopeId: command.encounterId,
-              kind: 'turn_ended',
-              payload: {
-                combatantId: command.combatantId,
-                turnNumber: command.turnNumber
+            ]);
+          case 'set_travel_pace':
+            assertKnownTravelPace(command.paceId);
+            return commit([
+              {
+                scopeType: 'session',
+                scopeId: input.sessionId,
+                kind: 'travel_pace_set',
+                payload: {
+                  travelStateId: command.travelStateId ?? randomUUID(),
+                  paceId: command.paceId
+                }
               }
-            }
-          ]);
-        case 'consume_action_slot':
-          assertEncounter(command.encounterId);
-          assertEncounterCombatant(command.encounterId, command.combatantId);
-          assertOpenSlot(command.encounterId, command.combatantId, command.slotKey);
-          return commit([
-            {
-              scopeType: 'combatant',
-              scopeId: command.combatantId,
-              kind: 'action_slot_consumed',
-              payload: {
-                encounterId: command.encounterId,
-                combatantId: command.combatantId,
-                slotKey: command.slotKey
+            ]);
+          case 'start_rest':
+            getKnownRestKind(command.restKindId);
+            return commit([
+              {
+                scopeType: 'session',
+                scopeId: input.sessionId,
+                kind: 'rest_started',
+                payload: {
+                  restStateId: command.restStateId ?? randomUUID(),
+                  restKindId: command.restKindId,
+                  subjects: command.subjects
+                }
               }
-            }
-          ]);
-        case 'advance_time':
-          return commit([
-            {
-              scopeType: 'session',
-              scopeId: input.sessionId,
-              kind: 'time_advanced',
-              payload: {
-                unit: command.unit,
-                amount: command.amount
-              }
-            }
-          ]);
-        case 'set_travel_pace':
-          assertKnownTravelPace(command.paceId);
-          return commit([
-            {
-              scopeType: 'session',
-              scopeId: input.sessionId,
-              kind: 'travel_pace_set',
-              payload: {
-                travelStateId: command.travelStateId ?? randomUUID(),
-                paceId: command.paceId
-              }
-            }
-          ]);
-        case 'start_rest':
-          getKnownRestKind(command.restKindId);
-          return commit([
-            {
-              scopeType: 'session',
-              scopeId: input.sessionId,
-              kind: 'rest_started',
-              payload: {
-                restStateId: command.restStateId ?? randomUUID(),
-                restKindId: command.restKindId,
-                subjects: command.subjects
-              }
-            }
-          ]);
-        case 'complete_rest': {
-          const activeRest = getActiveRestState(command.restStateId);
-          const restKind = getKnownRestKind(activeRest.restKindId);
-          const activeRestMetadata = JSON.parse(activeRest.metadataJson) as {
-            subjects?: unknown;
-          };
+            ]);
+          case 'complete_rest': {
+            const activeRest = getActiveRestState(command.restStateId);
+            const restKind = getKnownRestKind(activeRest.restKindId);
+            const activeRestMetadata = JSON.parse(activeRest.metadataJson) as {
+              subjects?: unknown;
+            };
 
-          return commit([
-            {
-              scopeType: 'session',
-              scopeId: input.sessionId,
-              kind: 'rest_completed',
-              payload: {
-                restStateId: command.restStateId,
-                restKindId: activeRest.restKindId,
-                elapsedUnit: command.elapsed.unit,
-                elapsedAmount: command.elapsed.amount,
-                interrupted: command.interrupted,
-                subjects: parseCharacterSubjects(activeRestMetadata.subjects),
-                completionRecoveries: restKind.completionRecoveries
+            return commit([
+              {
+                scopeType: 'session',
+                scopeId: input.sessionId,
+                kind: 'rest_completed',
+                payload: {
+                  restStateId: command.restStateId,
+                  restKindId: activeRest.restKindId,
+                  elapsedUnit: command.elapsed.unit,
+                  elapsedAmount: command.elapsed.amount,
+                  interrupted: command.interrupted,
+                  subjects: parseCharacterSubjects(activeRestMetadata.subjects),
+                  completionRecoveries: restKind.completionRecoveries
+                }
               }
-            }
-          ]);
-        }
-        case 'interrupt_rest': {
-          const activeRest = getActiveRestState(command.restStateId);
+            ]);
+          }
+          case 'interrupt_rest': {
+            const activeRest = getActiveRestState(command.restStateId);
 
-          return commit([
-            {
-              scopeType: 'session',
-              scopeId: input.sessionId,
-              kind: 'rest_interrupted',
-              payload: {
-                restStateId: command.restStateId,
-                restKindId: activeRest.restKindId
+            return commit([
+              {
+                scopeType: 'session',
+                scopeId: input.sessionId,
+                kind: 'rest_interrupted',
+                payload: {
+                  restStateId: command.restStateId,
+                  restKindId: activeRest.restKindId
+                }
               }
-            }
-          ]);
+            ]);
+          }
+          default:
+            throw new Error(`Unsupported cadence command: ${(command as { kind: string }).kind}`);
         }
-        default:
-          throw new Error(`Unsupported cadence command: ${(command as { kind: string }).kind}`);
-      }
+      });
     }
   };
 }

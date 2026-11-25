@@ -76,6 +76,7 @@ import {
   listRecentDialogue
 } from '../session/support.js';
 import { parseCommand } from '../terminal/commands.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type SessionInputResult = {
   output: string;
@@ -690,7 +691,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   });
   const creationService = createCharacterCreationService({
     system: initialResources.system,
-    suggest: options.generateCharacterSuggestion ?? (async () => ({}))
+    suggest: options.generateCharacterSuggestion ?? (() => Promise.resolve({}))
   });
   let activeCharacterDraft: Awaited<ReturnType<typeof creationService.startDraft>> | null = null;
   const isScopedCharacter = (
@@ -939,127 +940,164 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const saveCheckpoint = async (label: string) => {
-    const session = sessions.get(sessionId);
-    const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-    const snapshot = buildCheckpointSnapshot({
-      campaignId,
-      recap: session?.recap ?? '',
-      scene,
-      sessionId,
-      sessions: {
-        ...sessions,
-        listCharacterSummaries: () => listScopedCharacterSummaries()
-      },
-      events: eventLog
-    });
-    const checkpointId = checkpointService.save(label, snapshot);
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(sessionId);
+      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId,
+        recap: session?.recap ?? '',
+        scene,
+        sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
 
-    eventLog.append(sessionId, 'checkpoint_saved', {
-      checkpointId,
-      label
-    });
+      eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
 
-    return checkpointId;
-  };
+      return checkpointId;
+    });
 
   const registry = createToolRegistry({
-    lookupRule: async (query) => {
-      const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
+    lookupRule: (query) =>
+      promiseTry(() => {
+        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
 
-      eventLog.append(sessionId, 'rules_lookup', { query });
+        eventLog.append(sessionId, 'rules_lookup', { query });
 
-      return hits;
-    },
-    getCompendiumEntry: async (input) =>
-      rules.getCompendiumEntry({
-        packId: rulesPackId,
-        kind: input.kind,
-        idOrName: input.idOrName
+        return hits;
       }),
-    searchCompendium: async (input) =>
-      rules.searchCompendium({
-        packId: rulesPackId,
-        kind: input.kind,
-        query: input.query,
-        filters: input.filters
-      }),
-    getRelatedCompendium: async (input) =>
-      rules.getRelated({
-        packId: rulesPackId,
-        ref: input.ref,
-        direction: input.direction,
-        relationshipKinds: input.relationshipKinds,
-        targetKinds: input.targetKinds,
-        limit: input.limit
-      }),
-    buildPlayRulesBundle: async (input) =>
-      rules.buildPlayBundle({
-        packId: rulesPackId,
-        recipeId: input.recipeId,
-        focusRefs: input.focusRefs
-      }),
-    loadScene: async () => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-    saveScene: async (input) => {
-      const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const next = coerceSceneState(input as Record<string, unknown>, current);
+    getCompendiumEntry: (input) =>
+      promiseTry(() =>
+        rules.getCompendiumEntry({
+          packId: rulesPackId,
+          kind: input.kind,
+          idOrName: input.idOrName
+        })
+      ),
+    searchCompendium: (input) =>
+      promiseTry(() =>
+        rules.searchCompendium({
+          packId: rulesPackId,
+          kind: input.kind,
+          query: input.query,
+          filters: input.filters
+        })
+      ),
+    getRelatedCompendium: (input) =>
+      promiseTry(() =>
+        rules.getRelated({
+          packId: rulesPackId,
+          ref: input.ref,
+          direction: input.direction,
+          relationshipKinds: input.relationshipKinds,
+          targetKinds: input.targetKinds,
+          limit: input.limit
+        })
+      ),
+    buildPlayRulesBundle: (input) =>
+      promiseTry(() =>
+        rules.buildPlayBundle({
+          packId: rulesPackId,
+          recipeId: input.recipeId,
+          focusRefs: input.focusRefs
+        })
+      ),
+    loadScene: () => promiseTry(() => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE),
+    saveScene: (input) =>
+      promiseTry(() => {
+        const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+        const next = coerceSceneState(input as Record<string, unknown>, current);
 
-      sessions.setSceneState(sessionId, next);
-      eventLog.append(sessionId, 'scene_updated', next);
-    },
+        sessions.setSceneState(sessionId, next);
+        eventLog.append(sessionId, 'scene_updated', next);
+      }),
     saveCheckpoint,
-    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
-    listCharacters: async () => listScopedCharacterSummaries(),
-    exportCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      return characterService.exportCharacter({
-        campaignId,
-        characterId
-      });
-    },
-    reloadCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      commitCharacterReconciliation(
-        () => ({
-          characterId,
-          ...characterService.reloadCharacter({
-            campaignId,
-            characterId
-          })
-        }),
-        ({ characterId, reconciliation }) => {
-          runtimeToolAdapter.appendCharacterStateReconciledEvent({
+    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
+    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
+    exportCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        return characterService.exportCharacter({
+          campaignId,
+          characterId
+        });
+      }),
+    reloadCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        commitCharacterReconciliation(
+          () => ({
             characterId,
-            reconciliation
-          });
-        }
-      );
-      return { ok: true as const };
-    },
-    getCadenceState: async () => cadenceService.getCadenceState(),
+            ...characterService.reloadCharacter({
+              campaignId,
+              characterId
+            })
+          }),
+          ({ characterId, reconciliation }) => {
+            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+              characterId,
+              reconciliation
+            });
+          }
+        );
+        return { ok: true as const };
+      }),
+    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
     ...narrativeToolAdapter.handlers,
-    resolveCheck: async (input) => {
-      const result = resolutionService.resolveCheck(input);
-      eventLog.append(sessionId, 'resolution_resolved', result, resolutionEventVisibility(result));
-      return result;
-    },
-    resolveSave: async (input) => {
-      const result = resolutionService.resolveSave(input);
-      eventLog.append(sessionId, 'resolution_resolved', result, resolutionEventVisibility(result));
-      return result;
-    },
-    resolveAttack: async (input) => {
-      const result = resolutionService.resolveAttack(input);
-      eventLog.append(sessionId, 'resolution_resolved', result, resolutionEventVisibility(result));
-      return result;
-    },
-    resolveContest: async (input) => {
-      const result = resolutionService.resolveContest(input);
-      eventLog.append(sessionId, 'resolution_resolved', result, resolutionEventVisibility(result));
-      return result;
-    }
+    resolveCheck: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveCheck(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveSave: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveSave(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveAttack: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveAttack(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveContest: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveContest(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      })
   });
 
   const gmRuntime =
@@ -1778,19 +1816,21 @@ export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-
   };
 }
 
-export async function runTranscript(inputs: string[]) {
-  const session = createTranscriptSession();
-  const outputs: string[] = [];
+export function runTranscript(inputs: string[]) {
+  return promiseTry(() => {
+    const session = createTranscriptSession();
+    const outputs: string[] = [];
 
-  for (const [index, input] of inputs.entries()) {
-    const result = session.handleInput(input, inputs.slice(0, index + 1));
-    outputs.push(result.output);
-  }
+    for (const [index, input] of inputs.entries()) {
+      const result = session.handleInput(input, inputs.slice(0, index + 1));
+      outputs.push(result.output);
+    }
 
-  return {
-    outputs,
-    checkpoints: session.checkpoints,
-    events: session.listEvents(50),
-    model: session.model
-  };
+    return {
+      outputs,
+      checkpoints: session.checkpoints,
+      events: session.listEvents(50),
+      model: session.model
+    };
+  });
 }

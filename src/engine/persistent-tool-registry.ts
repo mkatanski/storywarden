@@ -53,6 +53,7 @@ import {
   coerceSceneState,
   DEFAULT_SCENE_STATE
 } from '../session/support.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -629,150 +630,168 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   });
 
   return createToolRegistry({
-    lookupRule: async (query) => {
-      const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
+    lookupRule: (query) =>
+      promiseTry(() => {
+        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
 
-      eventLog.append(options.sessionId, 'rules_lookup', { query });
+        eventLog.append(options.sessionId, 'rules_lookup', { query });
 
-      return hits;
-    },
-    getCompendiumEntry: async (input) =>
-      rules.getCompendiumEntry({
-        packId: rulesPackId,
-        kind: input.kind,
-        idOrName: input.idOrName
+        return hits;
       }),
-    searchCompendium: async (input) =>
-      rules.searchCompendium({
-        packId: rulesPackId,
-        kind: input.kind,
-        query: input.query,
-        filters: input.filters
+    getCompendiumEntry: (input) =>
+      promiseTry(() =>
+        rules.getCompendiumEntry({
+          packId: rulesPackId,
+          kind: input.kind,
+          idOrName: input.idOrName
+        })
+      ),
+    searchCompendium: (input) =>
+      promiseTry(() =>
+        rules.searchCompendium({
+          packId: rulesPackId,
+          kind: input.kind,
+          query: input.query,
+          filters: input.filters
+        })
+      ),
+    getRelatedCompendium: (input) =>
+      promiseTry(() =>
+        rules.getRelated({
+          packId: rulesPackId,
+          ref: input.ref,
+          direction: input.direction,
+          relationshipKinds: input.relationshipKinds,
+          targetKinds: input.targetKinds,
+          limit: input.limit
+        })
+      ),
+    buildPlayRulesBundle: (input) =>
+      promiseTry(() =>
+        rules.buildPlayBundle({
+          packId: rulesPackId,
+          recipeId: input.recipeId,
+          focusRefs: input.focusRefs
+        })
+      ),
+    loadScene: () =>
+      promiseTry(() => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE),
+    saveScene: (input) =>
+      promiseTry(() => {
+        const current = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+        const next = coerceSceneState(input as Record<string, unknown>, current);
+
+        sessions.setSceneState(options.sessionId, next);
+        eventLog.append(options.sessionId, 'scene_updated', next);
+
+        return { ok: true, scene: next };
       }),
-    getRelatedCompendium: async (input) =>
-      rules.getRelated({
-        packId: rulesPackId,
-        ref: input.ref,
-        direction: input.direction,
-        relationshipKinds: input.relationshipKinds,
-        targetKinds: input.targetKinds,
-        limit: input.limit
-      }),
-    buildPlayRulesBundle: async (input) =>
-      rules.buildPlayBundle({
-        packId: rulesPackId,
-        recipeId: input.recipeId,
-        focusRefs: input.focusRefs
-      }),
-    loadScene: async () => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE,
-    saveScene: async (input) => {
-      const current = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-      const next = coerceSceneState(input as Record<string, unknown>, current);
+    saveCheckpoint: (label) =>
+      promiseTry(() => {
+        const session = sessions.get(options.sessionId);
 
-      sessions.setSceneState(options.sessionId, next);
-      eventLog.append(options.sessionId, 'scene_updated', next);
-
-      return { ok: true, scene: next };
-    },
-    saveCheckpoint: async (label) => {
-      const session = sessions.get(options.sessionId);
-
-      if (!session) {
-        throw new Error(`Missing session: ${options.sessionId}`);
-      }
-
-      const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-      const snapshot = buildCheckpointSnapshot({
-        campaignId: session.campaignId,
-        recap: session.recap,
-        scene,
-        sessionId: options.sessionId,
-        sessions: {
-          ...sessions,
-          listCharacterSummaries: () => listScopedCharacterSummaries()
-        },
-        events: eventLog
-      });
-      const checkpointId = checkpointService.save(label, snapshot);
-
-      eventLog.append(options.sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
-
-      return checkpointId;
-    },
-    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
-    listCharacters: async () => listScopedCharacterSummaries(),
-    exportCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      return characterService.exportCharacter({
-        campaignId: options.campaignId,
-        characterId
-      });
-    },
-    reloadCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      commitCharacterReconciliation(
-        () => ({
-          characterId,
-          ...characterService.reloadCharacter({
-            campaignId: options.campaignId,
-            characterId
-          })
-        }),
-        ({ characterId, reconciliation }) => {
-          runtimeToolAdapter.appendCharacterStateReconciledEvent({
-            characterId,
-            reconciliation
-          });
+        if (!session) {
+          throw new Error(`Missing session: ${options.sessionId}`);
         }
-      );
-      return { ok: true as const };
-    },
-    getCadenceState: async () => cadenceService.getCadenceState(),
+
+        const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+        const snapshot = buildCheckpointSnapshot({
+          campaignId: session.campaignId,
+          recap: session.recap,
+          scene,
+          sessionId: options.sessionId,
+          sessions: {
+            ...sessions,
+            listCharacterSummaries: () => listScopedCharacterSummaries()
+          },
+          events: eventLog
+        });
+        const checkpointId = checkpointService.save(label, snapshot);
+
+        eventLog.append(options.sessionId, 'checkpoint_saved', {
+          checkpointId,
+          label
+        });
+
+        return checkpointId;
+      }),
+    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
+    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
+    exportCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        return characterService.exportCharacter({
+          campaignId: options.campaignId,
+          characterId
+        });
+      }),
+    reloadCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        commitCharacterReconciliation(
+          () => ({
+            characterId,
+            ...characterService.reloadCharacter({
+              campaignId: options.campaignId,
+              characterId
+            })
+          }),
+          ({ characterId, reconciliation }) => {
+            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+              characterId,
+              reconciliation
+            });
+          }
+        );
+        return { ok: true as const };
+      }),
+    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
     ...narrativeToolAdapter.handlers,
-    resolveCheck: async (input) => {
-      const result = resolutionService.resolveCheck(input);
-      eventLog.append(
-        options.sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveSave: async (input) => {
-      const result = resolutionService.resolveSave(input);
-      eventLog.append(
-        options.sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveAttack: async (input) => {
-      const result = resolutionService.resolveAttack(input);
-      eventLog.append(
-        options.sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveContest: async (input) => {
-      const result = resolutionService.resolveContest(input);
-      eventLog.append(
-        options.sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    }
+    resolveCheck: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveCheck(input);
+        eventLog.append(
+          options.sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveSave: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveSave(input);
+        eventLog.append(
+          options.sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveAttack: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveAttack(input);
+        eventLog.append(
+          options.sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveContest: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveContest(input);
+        eventLog.append(
+          options.sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      })
   });
 }
