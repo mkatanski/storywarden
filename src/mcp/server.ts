@@ -367,7 +367,7 @@ const recoveryApplicationResultSchema = z.object({
   effectChanges: z.array(removeEffectResultSchema)
 });
 
-const narrativeIdSchema = z.union([z.string().min(1), z.number().finite(), z.bigint()]);
+const narrativeIdSchema = z.union([z.string().min(1), z.number(), z.bigint()]);
 const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
 const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
@@ -400,7 +400,7 @@ const relationshipStateRowSchema = z
     visibility: runtimeVisibilitySchema,
     promotion: z.enum(['none', 'gm_context', 'mechanical_candidate']),
     status: z.enum(['active', 'retired', 'superseded']),
-    strengthValue: z.number().finite().nullable(),
+    strengthValue: z.number().nullable(),
     rankKey: z.string().min(1).nullable(),
     createdAt: z.string(),
     updatedAt: z.string()
@@ -503,7 +503,7 @@ const upsertRelationshipStateInputSchema = z
     summary: z.string().min(1),
     visibility: runtimeVisibilitySchema.optional(),
     promotion: narrativePromotionSchema.optional(),
-    strengthValue: z.number().finite().optional(),
+    strengthValue: z.number().optional(),
     rankKey: z.string().min(1).optional()
   })
   .strict();

@@ -24,9 +24,7 @@ export const facetValueSchema = z.discriminatedUnion('type', [
       values: z.array(z.string().trim().min(1)).min(1)
     })
     .strict(),
-  z
-    .object({ key: definitionIdSchema, type: z.literal('number'), value: z.number().finite() })
-    .strict(),
+  z.object({ key: definitionIdSchema, type: z.literal('number'), value: z.number() }).strict(),
   z.object({ key: definitionIdSchema, type: z.literal('boolean'), value: z.boolean() }).strict()
 ]);
 

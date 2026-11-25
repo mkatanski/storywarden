@@ -42,7 +42,7 @@ export const safeJsonPointerPathSchema = z
       pointerSegments(pointer);
     } catch (error) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: error instanceof Error ? error.message : String(error)
       });
     }

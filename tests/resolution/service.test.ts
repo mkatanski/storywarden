@@ -7,18 +7,18 @@ import type {
   SaveResolutionRequest
 } from '../../src/resolution/types.js';
 
-expectTypeOf<CheckResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<SaveResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ opponentSubject?: unknown }>();
-expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ opponentSubject: unknown }>();
-expectTypeOf<CheckResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<SaveResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
-expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
+expectTypeOf<CheckResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<SaveResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toExtend<{ opponentSubject?: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toExtend<{ opponentSubject: unknown }>();
+expectTypeOf<CheckResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<SaveResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toExtend<{ opponentCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toExtend<{ opponentCharacterId: string }>();
 
 const legacyCheckRequest: CheckResolutionRequest = {
   profileId: 'stealth',

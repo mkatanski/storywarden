@@ -35,7 +35,7 @@ type EffectRepoLike = {
 };
 
 const nonEmptyStringSchema = z.string().trim().min(1);
-const positiveIntegerSchema = z.number().finite().int().positive();
+const positiveIntegerSchema = z.number().int().positive();
 
 const runtimeDurationSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
   z

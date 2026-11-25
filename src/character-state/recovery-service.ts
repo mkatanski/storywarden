@@ -6,7 +6,7 @@ import { normalizeReasonCode } from './resource-state-service.js';
 import type { EffectDefinition, RecoveryDefinition, ResourceDefinition } from './types.js';
 
 const nonEmptyStringSchema = z.string().trim().min(1);
-const positiveIntegerSchema = z.number().finite().int().positive();
+const positiveIntegerSchema = z.number().int().positive();
 
 const recoveryContextSchema = z
   .object({

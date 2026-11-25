@@ -92,7 +92,7 @@ function validateRulesCompendiumCapabilityContract(
 
   if (hasCompendium && !declaresRulesCompendiumAccess) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['compendium'],
       message: 'compendium requires capabilities.families to include "rules_compendium_access"'
     });
@@ -100,7 +100,7 @@ function validateRulesCompendiumCapabilityContract(
 
   if (!hasCompendium && declaresRulesCompendiumAccess) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['capabilities', 'families'],
       message: 'rules_compendium_access requires a compendium block'
     });
@@ -153,7 +153,7 @@ export const moduleManifestSchema = z
   .superRefine((manifest, ctx) => {
     if (!manifest.supportedLocales.includes(manifest.defaultLocale)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['defaultLocale'],
         message: 'defaultLocale must be included in supportedLocales'
       });

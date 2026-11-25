@@ -19,7 +19,7 @@ const rulesPackSchema = z.object({
         title: z.string(),
         text: z.string()
       })
-      .passthrough()
+      .loose()
   ),
   compendium: z
     .object({

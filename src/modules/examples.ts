@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { z, type ZodIssue } from 'zod';
+import { z } from 'zod';
 import { createDatabase, runMigrations, type GameDb } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
@@ -115,7 +115,7 @@ const resolutionAttackRequestSchema = z
     }
 
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['payload', 'opponentSubject'],
       message: 'Attack examples require opponentSubject or targetOverride'
     });
@@ -310,7 +310,7 @@ function toMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function formatZodIssues(issues: ZodIssue[]) {
+function formatZodIssues(issues: z.core.$ZodIssue[]) {
   return issues
     .map((issue) => {
       const pathLabel = issue.path.length > 0 ? issue.path.join('.') : '/';
@@ -327,9 +327,9 @@ function readExampleDocument(filePath: string) {
   return YAML.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
-function exampleCharacterIdIssues(example: ModuleExample): ZodIssue[] {
+function exampleCharacterIdIssues(example: ModuleExample): z.core.$ZodIssue[] {
   const seen = new Set<string>();
-  const issues: ZodIssue[] = [];
+  const issues: z.core.$ZodIssue[] = [];
 
   example.characters.forEach((character, index) => {
     if (seen.has(character.id)) {

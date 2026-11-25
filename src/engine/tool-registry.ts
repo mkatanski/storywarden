@@ -269,15 +269,11 @@ export type RecordNarrativeInfluenceToolInput = {
   summary: string;
 };
 
-const effectStateIdRawSchema = z.union([z.string().trim().min(1), z.number().finite(), z.bigint()]);
+const effectStateIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
-const recoveryIdRawSchema = z.union([z.string().trim().min(1), z.number().finite(), z.bigint()]);
+const recoveryIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
-const narrativeStateIdRawSchema = z.union([
-  z.string().trim().min(1),
-  z.number().finite(),
-  z.bigint()
-]);
+const narrativeStateIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
 const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);

@@ -87,7 +87,7 @@ export const resolutionProfilesDocumentSchema = z
       const firstIndex = seenIds.get(profile.id);
       if (firstIndex !== undefined) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['profiles', index, 'id'],
           message: `Duplicate resolution profile id: ${profile.id}`
         });

@@ -18,7 +18,7 @@ function validateVisibilityOverridePolicy(
     value.allowedVisibilityOverrides !== undefined
   ) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'Only one visibility override mechanism may be declared'
     });
   }
@@ -81,7 +81,7 @@ function addDuplicateIdIssues(
     }
 
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: [kindLabel, index, 'id'],
       message: `Duplicate ${kindLabel.slice(0, -1)} id "${item.id}" first seen at ${kindLabel}[${firstIndex}].id`
     });
@@ -107,7 +107,7 @@ export const narrativeDefinitionsDocumentSchema = z
       }
 
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['consequenceKinds', index, 'detailSchema'],
         message: `Missing detail schema "${definition.detailSchema}" for consequence kind "${definition.id}"`
       });

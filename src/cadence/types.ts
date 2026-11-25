@@ -15,7 +15,7 @@ const initiativeDefinitionSchema = z
   .superRefine((input, ctx) => {
     if (input.mode === 'profile' && !input.profileId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['profileId'],
         message: 'profileId is required when initiative.mode=profile'
       });
@@ -23,7 +23,7 @@ const initiativeDefinitionSchema = z
 
     if (input.mode === 'manual' && input.profileId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['profileId'],
         message: 'profileId is only valid when initiative.mode=profile'
       });
@@ -81,7 +81,7 @@ export const cadenceDefinitionsDocumentSchema = z
 
         if (firstIndex !== undefined) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [collectionName, index, 'id'],
             message: `duplicate cadence id "${item.id}" first seen at ${collectionName}[${firstIndex}].id`
           });
