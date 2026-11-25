@@ -1,6 +1,7 @@
 import { Chalk } from 'chalk';
 import { Marked } from 'marked';
 import { markedTerminal } from 'marked-terminal';
+import { terminalSize } from '../terminal-size.js';
 
 const MAX_BYTES = 8 * 1024;
 
@@ -55,7 +56,7 @@ function getMarked(width: number): Marked {
 
 export function renderMarkdown(input: string): string {
   const raw = truncateToBytes(input, MAX_BYTES);
-  const width = Math.max(20, (process.stdout.columns ?? 80) - 6);
+  const width = Math.max(20, (terminalSize().columns ?? 80) - 6);
   const output = getMarked(width).parse(raw, { async: false });
   return output.replace(/\n+$/, '');
 }

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Text } from 'ink';
 import { renderMarkdown } from '../markdown/render.js';
 import type { Message } from '../hooks/use-messages.js';

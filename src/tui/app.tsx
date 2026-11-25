@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, useApp, useInput } from 'ink';
 import { Header } from './components/header.js';
 import { Scrollback } from './components/scrollback.js';
@@ -14,6 +14,7 @@ import { buildOsc52 } from './mouse/osc52.js';
 import { THINKING_LABEL } from './text.js';
 import { buildDebugChatSamples } from './debug-samples.js';
 import type { CliShell } from '../app/shell.js';
+import { terminalSize } from './terminal-size.js';
 
 type Props = {
   shell: Pick<
@@ -78,8 +79,8 @@ export function App({ shell }: Props) {
 
   const showPopup = slashActive && !popupDismissed && popupMatches.length > 0;
 
-  const totalRows = process.stdout.rows ?? 24;
-  const totalCols = process.stdout.columns ?? 80;
+  const totalRows = terminalSize().rows ?? 24;
+  const totalCols = terminalSize().columns ?? 80;
   const HEADER_ROWS = 2;
   const FOOTER_ROWS = 1;
   const inputContentRows = Math.min(8, Math.max(1, input.split('\n').length));
@@ -243,7 +244,7 @@ export function App({ shell }: Props) {
         return;
       }
       if (key.tab) {
-        const picked = popupMatches[popupIndex] ?? popupMatches[0];
+        const picked = popupMatches.at(popupIndex) ?? popupMatches.at(0);
         if (picked) {
           setInput(`/${picked.name} `);
           setPopupIndex(0);
@@ -252,7 +253,7 @@ export function App({ shell }: Props) {
         return;
       }
       if (key.return && !key.shift && !key.meta) {
-        const picked = popupMatches[popupIndex] ?? popupMatches[0];
+        const picked = popupMatches.at(popupIndex) ?? popupMatches.at(0);
         if (picked) {
           setPopupIndex(0);
           setPopupDismissed(false);
@@ -317,7 +318,9 @@ export function App({ shell }: Props) {
       <InputBox
         value={input}
         onChange={setInput}
-        onSubmit={handleSubmit}
+        onSubmit={(text) => {
+          void handleSubmit(text);
+        }}
         disabled={pending}
         suppressSubmit={showPopup}
       />

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
+import { stripMouseFragments } from '../mouse/strip-fragments.js';
 
 type InputBoxProps = {
   value: string;
@@ -13,12 +14,6 @@ const MAX_VISIBLE_ROWS = 8;
 const CURSOR_CHAR = '\u2588';
 
 type Key = Parameters<Parameters<typeof useInput>[0]>[1];
-
-const MOUSE_OR_CSI_FRAGMENT = /(?:\x1b?\[<\d+;\d+;\d+[Mm])|\x1b\[[\d;]*[A-Za-z]/g;
-
-function stripMouseFragments(input: string): string {
-  return input.replace(MOUSE_OR_CSI_FRAGMENT, '');
-}
 
 function isPrintable(input: string, key: Key): boolean {
   if (input.length === 0) return false;

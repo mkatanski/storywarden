@@ -1,12 +1,11 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import React from 'react';
 import { render } from 'ink';
 import { createCliShell } from './app/shell.js';
 import { App } from './tui/app.js';
 
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  process.loadEnvFile?.();
+  process.loadEnvFile();
 
   if (!process.stdin.isTTY) {
     console.error(
@@ -28,7 +27,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
 const entrypoint = process.argv[1];
 
 if (entrypoint && import.meta.url === pathToFileURL(path.resolve(entrypoint)).href) {
-  void main().catch((error) => {
+  void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);
     process.exitCode = 1;

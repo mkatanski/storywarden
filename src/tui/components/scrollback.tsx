@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import React, { useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { Spinner } from '@inkjs/ui';
@@ -18,7 +19,6 @@ const COLORS: Record<MessageRole, string> = {
   system: 'gray'
 };
 const LABEL_WIDTH = 6;
-const ANSI_SGR = /\u001b\[[0-9;]*m/g;
 
 type Props = {
   messages: Message[];
@@ -64,10 +64,6 @@ function wrapPlain(text: string, width: number): string[] {
   return out;
 }
 
-function stripAnsi(text: string): string {
-  return text.replace(ANSI_SGR, '');
-}
-
 function messageToLines(message: Message, bodyWidth: number): Line[] {
   const lines: Line[] = [];
   const label = LABELS[message.role];
@@ -84,7 +80,7 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
         <Text dimColor={dim}>{first}</Text>
       </Box>
     ),
-    text: message.role === 'gm' ? stripAnsi(first) : first,
+    text: message.role === 'gm' ? stripVTControlCharacters(first) : first,
     meta: { role: message.role, label, color, dim, isFirstRow: true }
   });
   for (let i = 1; i < bodyLines.length; i++) {
@@ -97,7 +93,7 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
           <Text dimColor={dim}>{bodyLine}</Text>
         </Box>
       ),
-      text: message.role === 'gm' ? stripAnsi(bodyLine) : bodyLine,
+      text: message.role === 'gm' ? stripVTControlCharacters(bodyLine) : bodyLine,
       meta: { role: message.role, label, color, dim, isFirstRow: false }
     });
   }
