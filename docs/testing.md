@@ -2,7 +2,7 @@
 
 ## Full Verification
 
-Run these before claiming a change is complete. CI runs them on every push and pull request, plus `npm run module:check` for every module in `systems/`.
+Run these before claiming a change is complete. CI runs them on pull requests to `main` and on pushes to `main`, plus `npm run module:check` for every module in `systems/`.
 
 - `npm run format:check`
 - `npm run lint`

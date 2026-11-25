@@ -1,15 +1,20 @@
 name: CI
 
+# Pull requests test the merge result with main. Every change reaches main through a
+# squash-merged pull request, so main itself only needs one run per merged commit.
 on:
-  push:
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request supersedes its previous run; every commit on main keeps its run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
