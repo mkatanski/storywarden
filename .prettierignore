@@ -1,0 +1,7 @@
+package-lock.json
+
+# Historical design specs and plans. Prettier rewrites the code samples embedded in them.
+docs/superpowers/
+
+# Compendium records keep one SRD entry per line on purpose.
+systems/*/*/compendium/
