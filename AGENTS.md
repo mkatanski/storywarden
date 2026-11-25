@@ -106,10 +106,14 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## Verification
 
-Run these before claiming completion:
+Run these before claiming completion (CI runs the same checks plus `npm run module:check`):
 
+- `npm run format:check`
+- `npm run lint`
 - `npm run check`
 - `npm test`
+
+ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or per-file config; fix the type or the code instead.
 
 If you are verifying `main` while extra git worktrees exist under `.worktrees/`, prefer:
 
