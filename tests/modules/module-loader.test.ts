@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import { describe, it } from 'vitest';
+import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 
@@ -1012,13 +1013,16 @@ describe('loadSystemModule', () => {
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
     const ajv = new Ajv({ allErrors: true, strict: true });
-    const schema = YAML.parse(readFileSync(system.character.schemaPath, 'utf8'));
+    const schema: unknown = YAML.parse(readFileSync(system.character.schemaPath, 'utf8'));
+    if (typeof schema !== 'object' || schema === null) {
+      throw new Error('Expected the example character schema to be a YAML mapping');
+    }
     const validate = ajv.compile(schema);
     const libraryCharacterPath = path.join(
-      system.templates!.charactersRoot,
+      defined(system.templates, 'example-fantasy templates').charactersRoot,
       'apprentice-scout.yaml'
     );
-    const libraryCharacter = YAML.parse(readFileSync(libraryCharacterPath, 'utf8'));
+    const libraryCharacter: unknown = YAML.parse(readFileSync(libraryCharacterPath, 'utf8'));
 
     expect(validate(libraryCharacter)).toBe(true);
     expect(validate.errors).toBeNull();

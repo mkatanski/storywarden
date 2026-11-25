@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import { useSubmit } from '../../src/tui/hooks/use-submit.js';
@@ -52,12 +52,12 @@ describe('useSubmit', () => {
       type: 'append',
       message: { role: 'user', text: 'hi' }
     });
-    expect(first?.message.id).toEqual(expect.any(String));
+    expect(first.message.id).toEqual(expect.any(String));
     expect(second).toMatchObject({
       type: 'append',
       message: { role: 'gm', text: 'ok' }
     });
-    expect(second?.message.id).toEqual(expect.any(String));
+    expect(second.message.id).toEqual(expect.any(String));
   });
 
   it('emits a system reply when the shell is outside session phase', async () => {

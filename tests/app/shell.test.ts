@@ -292,7 +292,7 @@ describe('createCliShell', () => {
           promiseTry(() =>
             context.lifecycleKind === 'session_wrap_up'
               ? 'Wrap-up: The camp settles and the spoils are counted.'
-              : `Opening: ${context.openingKind}`
+              : `Opening: ${String(context.openingKind)}`
           )
       }
     );

@@ -314,7 +314,7 @@ describe('createNarrativeToolAdapter', () => {
       },
       summary: 'The seer trusts the oracle.'
     });
-    const consequence = await adapter.handlers.recordNarrativeConsequence({
+    await adapter.handlers.recordNarrativeConsequence({
       kind: 'favor_owed',
       subject: {
         kind: 'npc',

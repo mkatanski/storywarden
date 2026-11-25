@@ -1,4 +1,3 @@
-import React from 'react';
 import chalk from 'chalk';
 import { render } from 'ink-testing-library';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -87,6 +86,6 @@ describe('Scrollback', () => {
       />
     );
     const frame = lastFrame() ?? '';
-    expect(frame).toMatch(/\u001b\[7mworld\u001b\[27m/);
+    expect(frame).toContain('\u001b[7mworld\u001b[27m');
   });
 });

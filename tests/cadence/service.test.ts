@@ -132,9 +132,7 @@ function createProjectorStub(input: {
         }
 
         if (kind === 'combatant_removed') {
-          const removedCombatantId = String(
-            (record.payload as { combatantId: string }).combatantId
-          );
+          const removedCombatantId = (record.payload as { combatantId: string }).combatantId;
           const encounter = input.cadenceState.getEncounter(String(record.scopeId));
           if (encounter?.activeCombatantId === removedCombatantId) {
             input.cadenceState.upsertEncounter({

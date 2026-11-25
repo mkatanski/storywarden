@@ -33,7 +33,7 @@ const legacyCheckRequest: CheckResolutionRequest = {
   }
 };
 
-legacyCheckRequest;
+expectTypeOf(legacyCheckRequest).toEqualTypeOf<CheckResolutionRequest>();
 
 const actor = {
   id: 'pc-1',
@@ -258,6 +258,7 @@ describe('createResolutionService', () => {
     expect(() =>
       service.resolveCheck({
         profileId: 'stealth',
+        // @ts-expect-error legacy identity fields must not typecheck
         actorCharacterId: 'pc-1',
         actor: { source: 'rolled', seed: 7 },
         target: {
@@ -265,16 +266,17 @@ describe('createResolutionService', () => {
           value: 8,
           visibility: 'public'
         }
-      } as any)
+      })
     ).toThrow(/invalid subject reference/);
 
     expect(() =>
       service.resolveAttack({
         profileId: 'longsword_attack',
+        // @ts-expect-error legacy identity fields must not typecheck
         actorCharacterId: 'pc-1',
         opponentCharacterId: 'npc-1',
         actor: { source: 'rolled', seed: 7 }
-      } as any)
+      })
     ).toThrow(/invalid subject reference/);
   });
 

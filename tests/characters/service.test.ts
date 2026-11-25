@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { describe, it, vi } from 'vitest';
+import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
@@ -102,9 +103,12 @@ describe('createCharacterService', () => {
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
-    const stagedLibraryPath = path.join(system.templates!.charactersRoot, 'apprentice-scout.yaml');
+    const stagedLibraryPath = path.join(
+      defined(system.templates, 'example-fantasy templates').charactersRoot,
+      'apprentice-scout.yaml'
+    );
 
-    const stagedLibraryCharacter = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
+    const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
     db.prepare(
@@ -146,7 +150,9 @@ describe('createCharacterService', () => {
 
     const importedCharacter = repo.get(imported.characterId);
     expect(importedCharacter).not.toBeNull();
-    expect(importedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(defined(importedCharacter, 'imported character').moduleSheet).not.toHaveProperty(
+      'resources'
+    );
     expect(resourceRepo.listByCharacter(imported.characterId)).toEqual([
       expect.objectContaining({
         characterId: imported.characterId,
@@ -219,7 +225,9 @@ describe('createCharacterService', () => {
 
     const reloadedCharacter = repo.get(imported.characterId);
     expect(reloadedCharacter).not.toBeNull();
-    expect(reloadedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(defined(reloadedCharacter, 'reloaded character').moduleSheet).not.toHaveProperty(
+      'resources'
+    );
     expect(resourceRepo.get(imported.characterId, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 4,
@@ -315,10 +323,11 @@ describe('createCharacterService', () => {
       })
     );
 
+    const importedCharacterRecord = defined(importedRecord, 'imported character record');
     repo.upsert({
-      ...importedRecord!,
+      ...importedCharacterRecord,
       derivedCache: {
-        ...importedRecord!.derivedCache,
+        ...importedCharacterRecord.derivedCache,
         caps: {
           focusCurrent: 5,
           focusMax: 8
@@ -835,7 +844,7 @@ describe('createCharacterService', () => {
 
     expect(chainShirt).toBeDefined();
     ownedRuntimeCollections.setItemLocation({
-      itemInstanceId: chainShirt!.id,
+      itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
     const chainMail = ownedRuntimeCollections.grantItem({
@@ -872,7 +881,6 @@ describe('createCharacterService', () => {
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
     const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'

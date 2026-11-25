@@ -13,6 +13,7 @@ import { loadModuleExampleEntries, runModuleExamples } from '../../src/modules/e
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import { createResolutionService } from '../../src/resolution/service.js';
 import type { RuntimeSubjectRef } from '../../src/runtime-subjects/types.js';
+import { defined } from '../support/defined.js';
 
 const moduleUrl = new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url);
 const promptsRoot = fileURLToPath(
@@ -127,7 +128,7 @@ function compileStarterDerivedCache(fileName: string) {
     characterId: fileName,
     sheetVersion: 1,
     moduleSheet,
-    config: system.advancementDerivedActorState!.config,
+    config: defined(system.advancementDerivedActorState, 'advancementDerivedActorState').config,
     lookup: {
       resolveTrackRef: () => ({
         kind: 'class',
@@ -236,12 +237,12 @@ describe('dnd5e-basic module', () => {
     const charactersRoot = system.templates?.charactersRoot;
 
     expect(charactersRoot).toBeDefined();
-    expect(templateFileNames(charactersRoot!)).toEqual([
+    expect(templateFileNames(defined(charactersRoot, 'charactersRoot'))).toEqual([
       'briarbridge-cleric.yaml',
       'ironvale-fighter.yaml'
     ]);
 
-    for (const fileName of templateFileNames(charactersRoot!)) {
+    for (const fileName of templateFileNames(defined(charactersRoot, 'charactersRoot'))) {
       expect(() => validator.validate(readStarterTemplate(fileName))).not.toThrow();
     }
   });
@@ -255,7 +256,7 @@ describe('dnd5e-basic module', () => {
 
     expect(charactersRoot).toBeDefined();
 
-    for (const fileName of templateFileNames(charactersRoot!)) {
+    for (const fileName of templateFileNames(defined(charactersRoot, 'charactersRoot'))) {
       const template = readStarterTemplate(fileName);
       const mechanics = template.mechanics as Record<string, unknown>;
       const equipped = mechanics.equipped as Record<string, unknown>;

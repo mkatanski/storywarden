@@ -1,4 +1,5 @@
 import { beforeEach, describe, it, vi } from 'vitest';
+import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 
 const mcpHarness = vi.hoisted(() => {
@@ -1256,60 +1257,61 @@ describe('startMcpServer runtime tools', () => {
       )
     ).toEqual(runtimeToolNames);
 
-    const registerNarrativeRefSchema = mcpHarness.tools.get('register_narrative_ref')!.config
+    const getRegisteredTool = (toolName: string) =>
+      defined(mcpHarness.tools.get(toolName), `${toolName} tool`);
+    const registerNarrativeRefSchema = getRegisteredTool('register_narrative_ref').config
       .inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const advanceNarrativeThreadSchema = mcpHarness.tools.get('advance_narrative_thread')!.config
+    const advanceNarrativeThreadSchema = getRegisteredTool('advance_narrative_thread').config
       .inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const promoteNarrativeStateSchema = mcpHarness.tools.get('promote_narrative_state')!.config
+    const promoteNarrativeStateSchema = getRegisteredTool('promote_narrative_state').config
       .inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const listNarrativeStateSchema = mcpHarness.tools.get('list_narrative_state')!.config
+    const listNarrativeStateSchema = getRegisteredTool('list_narrative_state').config
       .inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const registerNarrativeRefOutputSchema = mcpHarness.tools.get('register_narrative_ref')!.config
+    const registerNarrativeRefOutputSchema = getRegisteredTool('register_narrative_ref').config
       .outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const upsertRelationshipStateOutputSchema = mcpHarness.tools.get('upsert_relationship_state')!
+    const upsertRelationshipStateOutputSchema = getRegisteredTool('upsert_relationship_state')
       .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeConsequenceOutputSchema = mcpHarness.tools.get(
-      'record_narrative_consequence'
-    )!.config.outputSchema as {
-      safeParse: (input: unknown) => { success: boolean };
-    };
-    const advanceNarrativeThreadOutputSchema = mcpHarness.tools.get('advance_narrative_thread')!
+    const recordNarrativeConsequenceOutputSchema = getRegisteredTool('record_narrative_consequence')
       .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const promoteNarrativeStateOutputSchema = mcpHarness.tools.get('promote_narrative_state')!
-      .config.outputSchema as {
-      safeParse: (input: unknown) => { success: boolean };
-    };
-    const resolveNarrativeStateOutputSchema = mcpHarness.tools.get('resolve_narrative_state')!
-      .config.outputSchema as {
-      safeParse: (input: unknown) => { success: boolean };
-    };
-    const listNarrativeStateOutputSchema = mcpHarness.tools.get('list_narrative_state')!.config
+    const advanceNarrativeThreadOutputSchema = getRegisteredTool('advance_narrative_thread').config
       .outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeInfluenceOutputSchema = mcpHarness.tools.get('record_narrative_influence')!
+    const promoteNarrativeStateOutputSchema = getRegisteredTool('promote_narrative_state').config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const resolveNarrativeStateOutputSchema = getRegisteredTool('resolve_narrative_state').config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const listNarrativeStateOutputSchema = getRegisteredTool('list_narrative_state').config
+      .outputSchema as {
+      safeParse: (input: unknown) => { success: boolean };
+    };
+    const recordNarrativeInfluenceOutputSchema = getRegisteredTool('record_narrative_influence')
       .config.outputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const recordNarrativeInfluenceInputSchema = mcpHarness.tools.get('record_narrative_influence')!
+    const recordNarrativeInfluenceInputSchema = getRegisteredTool('record_narrative_influence')
       .config.inputSchema as {
       safeParse: (input: unknown) => { success: boolean };
     };
-    const startRestInputSchema = mcpHarness.tools.get('start_rest')!.config.inputSchema as {
+    const startRestInputSchema = getRegisteredTool('start_rest').config.inputSchema as {
       subjects: {
         safeParse: (input: unknown) => { success: boolean };
       };
@@ -1633,7 +1635,9 @@ describe('startMcpServer runtime tools', () => {
 
       expect(registeredTool, `missing tool ${toolName}`).toBeDefined();
 
-      const reply = await registeredTool!.handler(toolInputs.get(toolName) ?? {});
+      const reply = await defined(registeredTool, `${toolName} tool`).handler(
+        toolInputs.get(toolName) ?? {}
+      );
       const output = outputs.get(toolName);
 
       expect(mcpHarness.execute).toHaveBeenCalledWith(toolName, toolInputs.get(toolName) ?? {});

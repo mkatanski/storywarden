@@ -530,7 +530,7 @@ describe('createRuntimeToolAdapter', () => {
     });
 
     await expect(
-      adapter.handlers.spendSubjectResource!({
+      adapter.handlers.spendSubjectResource({
         subject,
         resourceId: 'stamina',
         amount: 1,
@@ -574,13 +574,17 @@ describe('createRuntimeToolAdapter', () => {
     const { adapter, eventLog, sessionId } = seedRuntimeAdapter({
       refreshCharacterProjection
     });
-    const item = await adapter.handlers.grantOwnedItem!({
+    if (!adapter.handlers.grantOwnedItem || !adapter.handlers.setOwnedItemLocation) {
+      throw new Error('Expected owned item handlers to be defined');
+    }
+
+    const item = await adapter.handlers.grantOwnedItem({
       owner: { kind: 'character', id: 'pc_1' },
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
 
-    await adapter.handlers.setOwnedItemLocation!({
+    await adapter.handlers.setOwnedItemLocation({
       itemInstanceId: item.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -636,11 +640,14 @@ describe('createRuntimeToolAdapter', () => {
         remove
       }
     });
-    expect(adapter.handlers.instantiateEncounterEntity).toBeTypeOf('function');
-    expect(adapter.handlers.removeEncounterEntity).toBeTypeOf('function');
+    expect(typeof adapter.handlers.instantiateEncounterEntity).toBe('function');
+    expect(typeof adapter.handlers.removeEncounterEntity).toBe('function');
+    if (!adapter.handlers.instantiateEncounterEntity || !adapter.handlers.removeEncounterEntity) {
+      throw new Error('Expected encounter entity handlers to be defined');
+    }
 
     await expect(
-      adapter.handlers.instantiateEncounterEntity!({
+      adapter.handlers.instantiateEncounterEntity({
         encounterId: 'enc_1',
         blueprintRef: { kind: 'creature', id: 'wolf' },
         displayNameOverride: 'Hungry Wolf',
@@ -660,7 +667,7 @@ describe('createRuntimeToolAdapter', () => {
     });
 
     await expect(
-      adapter.handlers.removeEncounterEntity!({
+      adapter.handlers.removeEncounterEntity({
         entityId: 'wolf_1',
         reasonCode: 'fled'
       })
