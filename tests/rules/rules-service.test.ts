@@ -804,7 +804,11 @@ describe('rules service', () => {
 
         return statement;
       },
-      transaction: db.transaction.bind(db)
+      transaction: db.transaction.bind(db),
+      get open() {
+        return db.open;
+      },
+      close: db.close.bind(db)
     });
 
     expect(() => service.search('stealth')).toThrow(

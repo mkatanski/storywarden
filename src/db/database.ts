@@ -9,9 +9,11 @@ type PreparedStatement = {
 };
 
 export type GameDb = {
+  readonly open: boolean;
   prepare: (sql: string) => PreparedStatement;
   exec: (sql: string) => unknown;
-  transaction: <T extends (...args: any[]) => unknown>(fn: T) => T;
+  transaction: <T extends (...args: never[]) => unknown>(fn: T) => T;
+  close: () => unknown;
 };
 
 const Database = createRequire(import.meta.url)('better-sqlite3') as new (

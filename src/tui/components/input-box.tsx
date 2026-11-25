@@ -77,7 +77,7 @@ export function InputBox({
 
   useInput(
     (input, key) => {
-      if (key.return && !key.shift && !key.alt && !key.meta) {
+      if (key.return && !key.shift && !key.meta) {
         if (suppressSubmit) {
           return;
         }
@@ -86,7 +86,7 @@ export function InputBox({
         return;
       }
 
-      if (key.return && (key.shift || key.alt || key.meta)) {
+      if (key.return && (key.shift || key.meta)) {
         preferredColRef.current = null;
         const next = value.slice(0, cursor) + '\n' + value.slice(cursor);
         onChange(next);

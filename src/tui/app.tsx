@@ -258,7 +258,7 @@ export function App({shell}: Props) {
         }
         return;
       }
-      if (key.return && !key.shift && !key.meta && !key.alt) {
+      if (key.return && !key.shift && !key.meta) {
         const picked = popupMatches[popupIndex] ?? popupMatches[0];
         if (picked) {
           setPopupIndex(0);

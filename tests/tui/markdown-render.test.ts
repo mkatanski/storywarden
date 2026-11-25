@@ -32,7 +32,6 @@ describe('renderMarkdown', () => {
 
   it('reflows text to the terminal width', () => {
     const previousColumns = process.stdout.columns;
-    // @ts-expect-error override for test
     process.stdout.columns = 40;
     try {
       const out = renderMarkdown('a '.repeat(200).trim());
@@ -43,7 +42,6 @@ describe('renderMarkdown', () => {
       );
       expect(longestLine).toBeLessThanOrEqual(40);
     } finally {
-      // @ts-expect-error restore
       process.stdout.columns = previousColumns;
     }
   });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { z, type ZodIssue } from 'zod';
-import { createDatabase, runMigrations } from '../db/database.js';
+import { createDatabase, runMigrations, type GameDb } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
 import { createRuntimeSubjectEffectRepository } from '../db/repositories/runtime-subject-effect-repository.js';
@@ -299,12 +299,8 @@ type ExampleIdentity = {
   moduleVersion?: string;
 };
 
-type CloseableGameDb = ReturnType<typeof createDatabase> & {
-  close: () => void;
-};
-
 type ExampleRuntime = {
-  db: CloseableGameDb;
+  db: GameDb;
   characterSchemaValidator: ReturnType<typeof createCharacterSchemaValidator>;
   characterRepo: ReturnType<typeof createCharacterRepository>;
   resolutionService: ReturnType<typeof createResolutionService>;
@@ -752,7 +748,7 @@ export function validateModuleExamples(input: {
   return diagnostics;
 }
 
-function closeExampleDatabase(db: CloseableGameDb | undefined) {
+function closeExampleDatabase(db: GameDb | undefined) {
   db?.close();
 }
 
@@ -760,7 +756,7 @@ function createExampleRuntime(
   system: LoadedSystemModule,
   characters: ModuleExample['characters']
 ): ExampleRuntime {
-  const db = createDatabase(':memory:') as CloseableGameDb;
+  const db = createDatabase(':memory:');
 
   try {
     runMigrations(db);
