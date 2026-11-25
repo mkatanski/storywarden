@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/tui/app.js';
 import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
 import type { CliShell } from '../../src/app/shell.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 type StubShell = Pick<
   CliShell,
@@ -26,7 +27,7 @@ function makeIdleShell(overrides: Partial<StubShell> = {}): StubShell {
       onboardingStep: undefined
     }),
     getAvailableCommands: () => COMMAND_CATALOG.idle,
-    handleInput: vi.fn(async () => ({ output: 'ok' })),
+    handleInput: vi.fn(() => Promise.resolve({ output: 'ok' })),
     dispose: () => {},
     ...overrides
   };
@@ -44,7 +45,7 @@ function makeSessionShell(overrides: Partial<StubShell> = {}): StubShell {
       onboardingStep: undefined
     }),
     getAvailableCommands: () => COMMAND_CATALOG.session,
-    handleInput: vi.fn(async () => ({ output: 'ok' })),
+    handleInput: vi.fn(() => Promise.resolve({ output: 'ok' })),
     dispose: () => {},
     ...overrides
   };
@@ -150,7 +151,7 @@ describe('App', () => {
   });
 
   it('submits plain text and appends a gm reply in session phase', async () => {
-    const handleInput = vi.fn(async () => ({ output: 'ok' }));
+    const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
     const shell = makeSessionShell({ handleInput });
     const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
@@ -166,7 +167,7 @@ describe('App', () => {
   });
 
   it('exits on /quit without calling handleInput', async () => {
-    const handleInput = vi.fn(async () => ({ output: 'ok' }));
+    const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
     const shell = makeIdleShell({ handleInput });
     const { stdin } = render(<App shell={shell} />);
     await tick();
@@ -179,9 +180,11 @@ describe('App', () => {
   });
 
   it('renders an Error: prefixed line when handleInput rejects', async () => {
-    const handleInput = vi.fn(async () => {
-      throw new Error('boom');
-    });
+    const handleInput = vi.fn(() =>
+      promiseTry(() => {
+        throw new Error('boom');
+      })
+    );
     const shell = makeSessionShell({ handleInput });
     const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();

@@ -153,7 +153,7 @@ afterEach(async () => {
 describe('createCodexGmRuntime', () => {
   it('creates a constrained Codex thread, writes AGENTS.md, and injects prompt fragments, policy summary, and the session packet into each turn', async () => {
     const dataDir = await createTempDir();
-    const run = vi.fn(async () => ({ finalResponse: 'The bridge groans but holds.' }));
+    const run = vi.fn(() => Promise.resolve({ finalResponse: 'The bridge groans but holds.' }));
     const startThread = vi.fn(() => ({ run }));
     const createClient = vi.fn(() => ({ startThread }));
     const runtime = createCodexGmRuntime(
@@ -241,7 +241,9 @@ describe('createCodexGmRuntime', () => {
 
   it('runs lifecycle prompts without a player turn envelope', async () => {
     const dataDir = await createTempDir();
-    const run = vi.fn(async () => ({ finalResponse: 'The embers wake as the watch begins.' }));
+    const run = vi.fn(() =>
+      Promise.resolve({ finalResponse: 'The embers wake as the watch begins.' })
+    );
     const startThread = vi.fn(() => ({ run }));
     const createClient = vi.fn(() => ({ startThread }));
     const runtime = createCodexGmRuntime(
@@ -288,7 +290,7 @@ describe('createCodexGmRuntime', () => {
     const dataDir = await createTempDir();
     const createClient = vi.fn(() => ({
       startThread: vi.fn(() => ({
-        run: vi.fn(async () => ({ finalResponse: 'unused' }))
+        run: vi.fn(() => Promise.resolve({ finalResponse: 'unused' }))
       }))
     }));
 

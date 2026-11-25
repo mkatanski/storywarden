@@ -59,6 +59,7 @@ import {
   startMcpServer
 } from '../../src/mcp/server.js';
 import type { CadenceSnapshot } from '../../src/cadence/types.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 const runtimeToolNames = [
   'list_owned_items',
@@ -1220,22 +1221,24 @@ describe('startMcpServer runtime tools', () => {
       ]
     ]);
 
-    mcpHarness.execute.mockImplementation(async (name: string) => {
-      const output = outputs.get(name);
+    mcpHarness.execute.mockImplementation((name: string) =>
+      promiseTry(() => {
+        const output = outputs.get(name);
 
-      switch (name) {
-        case 'get_compendium_entry':
-          return (output as { entry: unknown }).entry;
-        case 'search_compendium':
-          return (output as { records: unknown }).records;
-        case 'get_related_compendium':
-          return (output as { related: unknown }).related;
-        case 'build_play_rules_bundle':
-          return (output as { bundle: unknown }).bundle;
-        default:
-          return output;
-      }
-    });
+        switch (name) {
+          case 'get_compendium_entry':
+            return (output as { entry: unknown }).entry;
+          case 'search_compendium':
+            return (output as { records: unknown }).records;
+          case 'get_related_compendium':
+            return (output as { related: unknown }).related;
+          case 'build_play_rules_bundle':
+            return (output as { bundle: unknown }).bundle;
+          default:
+            return output;
+        }
+      })
+    );
 
     try {
       await startMcpServer(options);

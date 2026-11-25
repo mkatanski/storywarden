@@ -151,7 +151,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -239,7 +239,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -303,7 +303,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -374,7 +374,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -440,7 +440,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -502,7 +502,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -584,7 +584,7 @@ describe('createPersistentToolRegistry', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -716,7 +716,7 @@ resources:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -744,7 +744,7 @@ resources:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -770,7 +770,7 @@ resources:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -813,7 +813,7 @@ resources:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -1347,7 +1347,7 @@ resources:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 

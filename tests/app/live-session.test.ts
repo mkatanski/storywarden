@@ -25,6 +25,7 @@ import { createTurnRepository } from '../../src/db/repositories/turn-repository.
 import { createEventLog } from '../../src/memory/event-log.js';
 import type { GmRunContext } from '../../src/gm/types.js';
 import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 const tempDirs: string[] = [];
 const tempSystemRoots: string[] = [];
@@ -163,9 +164,9 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async (_input, context) =>
-          `Lifecycle: ${context.lifecycleKind}/${context.openingKind ?? 'none'}`
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: (_input, context) =>
+          promiseTry(() => `Lifecycle: ${context.lifecycleKind}/${context.openingKind ?? 'none'}`)
       }
     );
 
@@ -207,7 +208,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => `turn=${context.turnId.length}`
+        runNarration: (_input, context) => promiseTry(() => `turn=${context.turnId.length}`)
       }
     );
 
@@ -224,8 +225,8 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async () => 'Wrap-up complete.'
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: () => Promise.resolve('Wrap-up complete.')
       }
     );
 
@@ -251,13 +252,14 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input, context) => {
-          expect(context.contextPacket.recap).toBe('');
-          expect(context.contextPacket.recentDialogue).toEqual([
-            'Player: Enter the flooded ruins.'
-          ]);
-          return `Narrated: ${input}`;
-        }
+        runNarration: (input, context) =>
+          promiseTry(() => {
+            expect(context.contextPacket.recap).toBe('');
+            expect(context.contextPacket.recentDialogue).toEqual([
+              'Player: Enter the flooded ruins.'
+            ]);
+            return `Narrated: ${input}`;
+          })
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -290,16 +292,17 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => {
-          expect(context.contextPacket.recap).toContain('Player: Enter the flooded ruins.');
-          expect(context.contextPacket.recentDialogue).toEqual([
-            'Player: Enter the flooded ruins.',
-            'GM: Narrated: Enter the flooded ruins.',
-            'Player: Continue deeper.'
-          ]);
-          expect(context.checkpointLabels).toContain('before-door');
-          return 'Continued';
-        }
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            expect(context.contextPacket.recap).toContain('Player: Enter the flooded ruins.');
+            expect(context.contextPacket.recentDialogue).toEqual([
+              'Player: Enter the flooded ruins.',
+              'GM: Narrated: Enter the flooded ruins.',
+              'Player: Continue deeper.'
+            ]);
+            expect(context.checkpointLabels).toContain('before-door');
+            return 'Continued';
+          })
       }
     );
 
@@ -343,12 +346,13 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateCharacterSuggestion: async () => ({
-          narrative: { origin: 'Moss-road caravan child' },
-          stepPrompt: 'Scout or Hedge Mage?',
-          suggestedStepId: 'archetype'
-        }),
-        runNarration: async () => 'unused'
+        generateCharacterSuggestion: () =>
+          Promise.resolve({
+            narrative: { origin: 'Moss-road caravan child' },
+            stepPrompt: 'Scout or Hedge Mage?',
+            suggestedStepId: 'archetype'
+          }),
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -420,18 +424,19 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input, context) => {
-          if (input === 'Check the scoped party.') {
-            expect(context.contextPacket.party).toEqual([
-              expect.objectContaining({
-                id: matchingCharacterId,
-                displayName: 'Mira'
-              })
-            ]);
-          }
+        runNarration: (input, context) =>
+          promiseTry(() => {
+            if (input === 'Check the scoped party.') {
+              expect(context.contextPacket.party).toEqual([
+                expect.objectContaining({
+                  id: matchingCharacterId,
+                  displayName: 'Mira'
+                })
+              ]);
+            }
 
-          return 'unused';
-        }
+            return 'unused';
+          })
       }
     );
 
@@ -506,7 +511,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -555,12 +560,13 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateCharacterSuggestion: async () => ({
-          narrative: { origin: 'Moss-road caravan child' },
-          stepPrompt: 'Scout or Hedge Mage?',
-          suggestedStepId: 'archetype'
-        }),
-        runNarration: async () => 'unused'
+        generateCharacterSuggestion: () =>
+          Promise.resolve({
+            narrative: { origin: 'Moss-road caravan child' },
+            stepPrompt: 'Scout or Hedge Mage?',
+            suggestedStepId: 'archetype'
+          }),
+        runNarration: () => Promise.resolve('unused')
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -626,7 +632,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -698,7 +704,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unchanged'
+        runNarration: () => Promise.resolve('unchanged')
       }
     );
 
@@ -721,7 +727,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -747,7 +753,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unchanged'
+        runNarration: () => Promise.resolve('unchanged')
       }
     );
 
@@ -1034,42 +1040,43 @@ tone:
       },
       {
         campaignId,
-        runNarration: async (_input, context) => {
-          expect(context.enginePolicy).toEqual({
-            locale: 'pl',
-            showDcs: false,
-            allowHiddenRolls: true
-          });
-          expect(context.policySummary).toEqual({
-            version: 2,
-            rollDisposition: 'standard',
-            failForward: 'soft',
-            informationGenerosity: 'medium',
-            retreatSafetyValve: 'soft',
-            rewardCadence: 'standard',
-            narrationDensity: 'rich',
-            npcWarmth: 'warm',
-            kidSafetyLevel: 'cautious'
-          });
-          expect(context.promptBundle.gm_contract).toContain('Jestes');
-          expect(context.contextPacket.enginePolicy).toEqual({
-            locale: 'pl',
-            showDcs: false,
-            allowHiddenRolls: true
-          });
-          expect(context.contextPacket.policySummary).toEqual({
-            version: 2,
-            rollDisposition: 'standard',
-            failForward: 'soft',
-            informationGenerosity: 'medium',
-            retreatSafetyValve: 'soft',
-            rewardCadence: 'standard',
-            narrationDensity: 'rich',
-            npcWarmth: 'warm',
-            kidSafetyLevel: 'cautious'
-          });
-          return 'ok';
-        }
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            expect(context.enginePolicy).toEqual({
+              locale: 'pl',
+              showDcs: false,
+              allowHiddenRolls: true
+            });
+            expect(context.policySummary).toEqual({
+              version: 2,
+              rollDisposition: 'standard',
+              failForward: 'soft',
+              informationGenerosity: 'medium',
+              retreatSafetyValve: 'soft',
+              rewardCadence: 'standard',
+              narrationDensity: 'rich',
+              npcWarmth: 'warm',
+              kidSafetyLevel: 'cautious'
+            });
+            expect(context.promptBundle.gm_contract).toContain('Jestes');
+            expect(context.contextPacket.enginePolicy).toEqual({
+              locale: 'pl',
+              showDcs: false,
+              allowHiddenRolls: true
+            });
+            expect(context.contextPacket.policySummary).toEqual({
+              version: 2,
+              rollDisposition: 'standard',
+              failForward: 'soft',
+              informationGenerosity: 'medium',
+              retreatSafetyValve: 'soft',
+              rewardCadence: 'standard',
+              narrationDensity: 'rich',
+              npcWarmth: 'warm',
+              kidSafetyLevel: 'cautious'
+            });
+            return 'ok';
+          })
       }
     );
 
@@ -1785,48 +1792,49 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => {
-          expect(context.contextPacket.scene).toEqual({
-            locationId: 'flooded-ruins',
-            title: 'Flooded Ruins',
-            summary: 'Scene updated after: Set the opening scene.',
-            activeNpcIds: ['keeper'],
-            openThreads: ['open the sealed door'],
-            round: 1
-          });
-          expect(context.contextPacket.narrative.relationships).toEqual([
-            expect.objectContaining({
-              id: 'rel-1',
-              sourceRefId: 'pc_1',
-              targetRefId: 'keeper'
-            })
-          ]);
-          expect(context.contextPacket.narrative.consequences).toEqual([
-            expect.objectContaining({
-              id: 'con-1',
-              promotion: 'mechanical_candidate'
-            })
-          ]);
-          expect(context.contextPacket.narrative.threads).toEqual([
-            expect.objectContaining({
-              id: 'thread-1',
-              title: 'Who sealed the door?'
-            })
-          ]);
-          expect(context.contextPacket.narrative.promotedContext).toEqual(
-            expect.arrayContaining([
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            expect(context.contextPacket.scene).toEqual({
+              locationId: 'flooded-ruins',
+              title: 'Flooded Ruins',
+              summary: 'Scene updated after: Set the opening scene.',
+              activeNpcIds: ['keeper'],
+              openThreads: ['open the sealed door'],
+              round: 1
+            });
+            expect(context.contextPacket.narrative.relationships).toEqual([
               expect.objectContaining({
-                stateId: 'rel-1',
-                promotion: 'gm_context'
-              }),
+                id: 'rel-1',
+                sourceRefId: 'pc_1',
+                targetRefId: 'keeper'
+              })
+            ]);
+            expect(context.contextPacket.narrative.consequences).toEqual([
               expect.objectContaining({
-                stateId: 'con-1',
+                id: 'con-1',
                 promotion: 'mechanical_candidate'
               })
-            ])
-          );
-          return 'Loaded persisted scene';
-        }
+            ]);
+            expect(context.contextPacket.narrative.threads).toEqual([
+              expect.objectContaining({
+                id: 'thread-1',
+                title: 'Who sealed the door?'
+              })
+            ]);
+            expect(context.contextPacket.narrative.promotedContext).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  stateId: 'rel-1',
+                  promotion: 'gm_context'
+                }),
+                expect.objectContaining({
+                  stateId: 'con-1',
+                  promotion: 'mechanical_candidate'
+                })
+              ])
+            );
+            return 'Loaded persisted scene';
+          })
       }
     );
 
@@ -1843,12 +1851,13 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateDraft: async ({ theme, playMode }) => ({
-          slug: 'bell-of-tides',
-          title: `The Bell of Tides (${playMode})`,
-          synopsis: `Built from ${theme}.`
-        }),
-        runNarration: async (input) => `Narrated: ${input}`
+        generateDraft: ({ theme, playMode }) =>
+          promiseTry(() => ({
+            slug: 'bell-of-tides',
+            title: `The Bell of Tides (${playMode})`,
+            synopsis: `Built from ${theme}.`
+          })),
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
 
@@ -1883,10 +1892,11 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => {
-          seenVersions.push((context.policySummary as { version: number }).version);
-          return 'ok';
-        }
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            seenVersions.push((context.policySummary as { version: number }).version);
+            return 'ok';
+          })
       }
     );
 
@@ -1925,7 +1935,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
 
@@ -1942,7 +1952,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
 
@@ -1985,7 +1995,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
 
@@ -2030,7 +2040,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -2078,7 +2088,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'ok'
+        runNarration: () => Promise.resolve('ok')
       }
     );
 
@@ -2305,7 +2315,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 
@@ -2337,7 +2347,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'ok'
+        runNarration: () => Promise.resolve('ok')
       }
     );
 
@@ -2360,7 +2370,7 @@ tone:
       },
       {
         campaignId: 'campaign-a',
-        runNarration: async () => 'A'
+        runNarration: () => Promise.resolve('A')
       }
     );
     const secondSession = createLiveSession(
@@ -2370,7 +2380,7 @@ tone:
       },
       {
         campaignId: 'campaign-b',
-        runNarration: async () => 'B'
+        runNarration: () => Promise.resolve('B')
       }
     );
 
@@ -2398,9 +2408,10 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => {
-          throw new Error('Narration failed');
-        }
+        runNarration: () =>
+          promiseTry(() => {
+            throw new Error('Narration failed');
+          })
       }
     );
 
@@ -2433,11 +2444,12 @@ tone:
       },
       {
         campaignId: 'campaign-a',
-        generateDraft: async ({ theme, playMode }) => ({
-          slug: 'unused-a',
-          title: `${theme}-${playMode}`,
-          synopsis: 'unused'
-        }),
+        generateDraft: ({ theme, playMode }) =>
+          promiseTry(() => ({
+            slug: 'unused-a',
+            title: `${theme}-${playMode}`,
+            synopsis: 'unused'
+          })),
         runNarration: async (input, _context, helpers) => {
           await helpers.registry.execute('update_scene_state', {
             locationId: 'campaign-a-ruins',
@@ -2462,24 +2474,26 @@ tone:
       },
       {
         campaignId: 'campaign-b',
-        generateDraft: async ({ theme, playMode }) => ({
-          slug: 'unused-b',
-          title: `${theme}-${playMode}`,
-          synopsis: 'unused'
-        }),
-        runNarration: async (_input, context) => {
-          expect(context.contextPacket.recap).toBe('');
-          expect(context.contextPacket.scene).toEqual({
-            locationId: 'camp',
-            title: 'At Camp',
-            summary: 'The party regroups while the next scene takes shape.',
-            activeNpcIds: [],
-            openThreads: [],
-            round: 0
-          });
-          expect(context.checkpointLabels).not.toContain('alpha');
-          return 'B response';
-        }
+        generateDraft: ({ theme, playMode }) =>
+          promiseTry(() => ({
+            slug: 'unused-b',
+            title: `${theme}-${playMode}`,
+            synopsis: 'unused'
+          })),
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            expect(context.contextPacket.recap).toBe('');
+            expect(context.contextPacket.scene).toEqual({
+              locationId: 'camp',
+              title: 'At Camp',
+              summary: 'The party regroups while the next scene takes shape.',
+              activeNpcIds: [],
+              openThreads: [],
+              round: 0
+            });
+            expect(context.checkpointLabels).not.toContain('alpha');
+            return 'B response';
+          })
       }
     );
 
@@ -2488,11 +2502,12 @@ tone:
 
   it('stores campaign drafts in campaign-specific directories', async () => {
     const dataDir = await createTempDir();
-    const sharedDraft = async ({ playMode }: { theme: string; playMode: string }) => ({
-      slug: 'shared-slug',
-      title: `Shared Draft (${playMode})`,
-      synopsis: 'A shared story seed.'
-    });
+    const sharedDraft = ({ playMode }: { theme: string; playMode: string }) =>
+      promiseTry(() => ({
+        slug: 'shared-slug',
+        title: `Shared Draft (${playMode})`,
+        synopsis: 'A shared story seed.'
+      }));
     const firstSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -2501,7 +2516,7 @@ tone:
       {
         campaignId: 'campaign-a',
         generateDraft: sharedDraft,
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
     const secondSession = createLiveSession(
@@ -2512,7 +2527,7 @@ tone:
       {
         campaignId: 'campaign-b',
         generateDraft: sharedDraft,
-        runNarration: async (input) => `Narrated: ${input}`
+        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
       }
     );
 
@@ -2538,11 +2553,13 @@ tone:
 
   it('uses the injected GM runtime when narration is not overridden directly', async () => {
     const dataDir = await createTempDir();
-    const runTurn = vi.fn(async (_input: string, context: GmRunContext) => {
-      expect(context.contextPacket.recentDialogue).toEqual(['Player: Scout the bridge.']);
-      return 'Codex runtime response';
-    });
-    const runLifecycle = vi.fn(async () => 'Lifecycle runtime response');
+    const runTurn = vi.fn((_input: string, context: GmRunContext) =>
+      promiseTry(() => {
+        expect(context.contextPacket.recentDialogue).toEqual(['Player: Scout the bridge.']);
+        return 'Codex runtime response';
+      })
+    );
+    const runLifecycle = vi.fn(() => Promise.resolve('Lifecycle runtime response'));
     const createGmRuntime = vi.fn(() => ({ runTurn, runLifecycle }));
     const session = createLiveSession(
       {
@@ -2871,21 +2888,22 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => {
-          expect(context.contextPacket.scene.locationId).toBe('camp');
-          expect(context.contextPacket.cadence).toMatchObject({
-            activeEncounter: {
-              encounterId: 'enc_1',
-              activeTurnNumber: 1
-            },
-            activeRest: {
-              restKindId: 'breather',
-              status: 'in_progress'
-            }
-          });
+        runNarration: (_input, context) =>
+          promiseTry(() => {
+            expect(context.contextPacket.scene.locationId).toBe('camp');
+            expect(context.contextPacket.cadence).toMatchObject({
+              activeEncounter: {
+                encounterId: 'enc_1',
+                activeTurnNumber: 1
+              },
+              activeRest: {
+                restKindId: 'breather',
+                status: 'in_progress'
+              }
+            });
 
-          return 'Loaded cadence';
-        }
+            return 'Loaded cadence';
+          })
       }
     );
 
@@ -2902,7 +2920,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused'
+        runNarration: () => Promise.resolve('unused')
       }
     );
 

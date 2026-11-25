@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCliShell } from '../../src/app/shell.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 const IDLE_COMMANDS = [
   'systems',
@@ -78,11 +79,13 @@ describe('createCliShell getState()', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async (_input, context) =>
-          context.lifecycleKind === 'session_wrap_up'
-            ? 'Wrap-up: The camp settles.'
-            : `Opening: ${context.openingKind}`
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: (_input, context) =>
+          promiseTry(() =>
+            context.lifecycleKind === 'session_wrap_up'
+              ? 'Wrap-up: The camp settles.'
+              : `Opening: ${context.openingKind}`
+          )
       }
     );
 

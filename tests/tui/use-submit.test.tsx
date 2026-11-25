@@ -3,6 +3,7 @@ import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import { useSubmit } from '../../src/tui/hooks/use-submit.js';
 import type { Message } from '../../src/tui/hooks/use-messages.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 type ShellStub = {
   handleInput: (line: string) => Promise<{ output: string }>;
@@ -38,7 +39,7 @@ describe('useSubmit', () => {
   it('dispatches a user message then a gm reply in the session phase', async () => {
     const shell: ShellStub = {
       getState: () => ({ phase: 'session' }),
-      handleInput: vi.fn(async () => ({ output: 'ok' }))
+      handleInput: vi.fn(() => Promise.resolve({ output: 'ok' }))
     };
     const dispatch = vi.fn<(action: DispatchAction) => void>();
     render(<Harness shell={shell} dispatch={dispatch} />);
@@ -62,7 +63,7 @@ describe('useSubmit', () => {
   it('emits a system reply when the shell is outside session phase', async () => {
     const shell: ShellStub = {
       getState: () => ({ phase: 'idle' }),
-      handleInput: vi.fn(async () => ({ output: 'no session' }))
+      handleInput: vi.fn(() => Promise.resolve({ output: 'no session' }))
     };
     const dispatch = vi.fn<(action: DispatchAction) => void>();
     render(<Harness shell={shell} dispatch={dispatch} />);
@@ -79,9 +80,11 @@ describe('useSubmit', () => {
   it('dispatches a system error message when handleInput rejects', async () => {
     const shell: ShellStub = {
       getState: () => ({ phase: 'session' }),
-      handleInput: vi.fn(async () => {
-        throw new Error('boom');
-      })
+      handleInput: vi.fn(() =>
+        promiseTry(() => {
+          throw new Error('boom');
+        })
+      )
     };
     const dispatch = vi.fn<(action: DispatchAction) => void>();
     render(<Harness shell={shell} dispatch={dispatch} />);

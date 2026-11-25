@@ -397,7 +397,7 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl);
     const service = createCharacterCreationService({
       system,
-      suggest: async () => ({})
+      suggest: () => Promise.resolve({})
     });
 
     const draft = await service.startDraft({ seedPrompt: 'test' });
@@ -460,7 +460,7 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl);
     const service = createCharacterCreationService({
       system,
-      suggest: async () => ({})
+      suggest: () => Promise.resolve({})
     });
 
     const draft = await service.startDraft({ seedPrompt: 'test' });

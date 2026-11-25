@@ -9,6 +9,7 @@ import { createCampaignRepository } from '../../src/db/repositories/campaign-rep
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
 import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 const tempDirs: string[] = [];
 
@@ -110,12 +111,13 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'GM opening: The campfire gutters in the rain.',
-        generateCharacterSuggestion: async () => ({
-          narrative: { origin: 'Road warden' },
-          stepPrompt: 'Scout or Hedge Mage?',
-          suggestedStepId: 'archetype'
-        })
+        runNarration: () => Promise.resolve('GM opening: The campfire gutters in the rain.'),
+        generateCharacterSuggestion: () =>
+          Promise.resolve({
+            narrative: { origin: 'Road warden' },
+            stepPrompt: 'Scout or Hedge Mage?',
+            suggestedStepId: 'archetype'
+          })
       }
     );
 
@@ -155,7 +157,7 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'GM opening: Briarbridge waits.'
+        runNarration: () => Promise.resolve('GM opening: Briarbridge waits.')
       }
     );
 
@@ -207,7 +209,7 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'GM opening: The road waits.'
+        runNarration: () => Promise.resolve('GM opening: The road waits.')
       }
     );
 
@@ -231,9 +233,10 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runLifecycleNarration: async () => {
-          throw new Error('opening failed');
-        }
+        runLifecycleNarration: () =>
+          promiseTry(() => {
+            throw new Error('opening failed');
+          })
       }
     );
 
@@ -278,16 +281,19 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateDraft: async ({ theme }) => ({
-          slug: 'storm-frontier',
-          title: 'Storm Frontier',
-          synopsis: `Built from ${theme}.`
-        }),
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async (_input, context) =>
-          context.lifecycleKind === 'session_wrap_up'
-            ? 'Wrap-up: The camp settles and the spoils are counted.'
-            : `Opening: ${context.openingKind}`
+        generateDraft: ({ theme }) =>
+          promiseTry(() => ({
+            slug: 'storm-frontier',
+            title: 'Storm Frontier',
+            synopsis: `Built from ${theme}.`
+          })),
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: (_input, context) =>
+          promiseTry(() =>
+            context.lifecycleKind === 'session_wrap_up'
+              ? 'Wrap-up: The camp settles and the spoils are counted.'
+              : `Opening: ${context.openingKind}`
+          )
       }
     );
 
@@ -335,14 +341,15 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async (_input, context) => {
-          if (context.lifecycleKind === 'session_wrap_up') {
-            return 'Wrap-up: The party pauses at the shrine threshold.';
-          }
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: (_input, context) =>
+          promiseTry(() => {
+            if (context.lifecycleKind === 'session_wrap_up') {
+              return 'Wrap-up: The party pauses at the shrine threshold.';
+            }
 
-          return `Opening scene: ${context.contextPacket.scene.title}`;
-        }
+            return `Opening scene: ${context.contextPacket.scene.title}`;
+          })
       }
     );
 
@@ -382,14 +389,15 @@ describe('createCliShell', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async () => 'unused',
-        runLifecycleNarration: async (_input, context) => {
-          if (context.lifecycleKind === 'session_wrap_up') {
-            throw new Error('wrap-up failed');
-          }
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: (_input, context) =>
+          promiseTry(() => {
+            if (context.lifecycleKind === 'session_wrap_up') {
+              throw new Error('wrap-up failed');
+            }
 
-          return 'Opening: resume';
-        }
+            return 'Opening: resume';
+          })
       }
     );
 
