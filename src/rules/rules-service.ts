@@ -174,10 +174,6 @@ type PlayBundleRecipeRow = {
   maxRelationships: number;
 };
 
-function parseJson<T>(value: string): T {
-  return JSON.parse(value) as T;
-}
-
 export function createRulesService(db: GameDb) {
   const insertSection = db.prepare(
     `INSERT OR REPLACE INTO rules_sections
@@ -420,13 +416,7 @@ export function createRulesService(db: GameDb) {
         JSON.stringify(section.relationships ?? []),
         JSON.stringify(section.source)
       );
-      insertFts.run(
-        pack.id,
-        section.id,
-        section.title,
-        section.summary ?? '',
-        section.text
-      );
+      insertFts.run(pack.id, section.id, section.title, section.summary ?? '', section.text);
     }
 
     for (const record of pack.compendium?.records ?? []) {
@@ -557,8 +547,7 @@ export function createRulesService(db: GameDb) {
   function isInvalidSearchTermError(error: unknown): boolean {
     return (
       error instanceof Error &&
-      (error.message === 'unterminated string' ||
-        error.message.startsWith('fts5: syntax error'))
+      (error.message === 'unterminated string' || error.message.startsWith('fts5: syntax error'))
     );
   }
 
@@ -569,10 +558,10 @@ export function createRulesService(db: GameDb) {
       ...(row.summary ? { summary: row.summary } : {}),
       text: row.text,
       ...(row.sectionType ? { sectionType: row.sectionType } : {}),
-      tags: parseJson<string[]>(row.tagsJson),
-      linkedRules: parseJson<PackScopedRef[]>(row.linkedRulesJson),
-      relationships: parseJson<RelationshipEdge[]>(row.relationshipsJson),
-      source: parseJson<SourceAttribution[]>(row.sourceJson)
+      tags: JSON.parse(row.tagsJson) as string[],
+      linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
+      relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
+      source: JSON.parse(row.sourceJson) as SourceAttribution[]
     };
   }
 
@@ -581,15 +570,15 @@ export function createRulesService(db: GameDb) {
       kind: row.kind,
       id: row.id,
       name: row.name,
-      aliases: parseJson<string[]>(row.aliasesJson),
+      aliases: JSON.parse(row.aliasesJson) as string[],
       summary: row.summary,
       ...(row.text ? { text: row.text } : {}),
-      tags: parseJson<string[]>(row.tagsJson),
-      facets: parseJson<FacetValue[]>(row.facetsJson),
-      linkedRules: parseJson<PackScopedRef[]>(row.linkedRulesJson),
-      relationships: parseJson<RelationshipEdge[]>(row.relationshipsJson),
-      source: parseJson<SourceAttribution[]>(row.sourceJson),
-      data: parseJson<unknown>(row.dataJson)
+      tags: JSON.parse(row.tagsJson) as string[],
+      facets: JSON.parse(row.facetsJson) as FacetValue[],
+      linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
+      relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
+      source: JSON.parse(row.sourceJson) as SourceAttribution[],
+      data: JSON.parse(row.dataJson) as unknown
     };
   }
 
@@ -598,16 +587,16 @@ export function createRulesService(db: GameDb) {
       kind: row.relationshipKind,
       source: { kind: row.sourceKind, id: row.sourceId },
       target: { kind: row.targetKind, id: row.targetId },
-      qualifiers: parseJson<FacetValue[]>(row.qualifiersJson)
+      qualifiers: JSON.parse(row.qualifiersJson) as FacetValue[]
     };
   }
 
   function materializeRecipe(row: PlayBundleRecipeRow): PlayBundleRecipe {
     return {
       id: row.id,
-      seedKinds: parseJson<string[]>(row.seedKindsJson),
+      seedKinds: JSON.parse(row.seedKindsJson) as string[],
       includeDirectLinkedRules: Boolean(row.includeDirectLinkedRules),
-      relationshipKinds: parseJson<string[]>(row.relationshipKindsJson),
+      relationshipKinds: JSON.parse(row.relationshipKindsJson) as string[],
       allowFollowupHop: Boolean(row.allowFollowupHop),
       maxRecords: row.maxRecords,
       maxRulesSections: row.maxRulesSections,
@@ -617,9 +606,11 @@ export function createRulesService(db: GameDb) {
 
   function getRelatedRecords(input: GetRelatedInput): RelatedRecordResult[] {
     const limit = Math.max(0, input.limit ?? 20);
-    const rows = (input.direction === 'reverse'
-      ? listReverseRelationships.all(input.packId, input.ref.kind, input.ref.id)
-      : listOutboundRelationships.all(input.packId, input.ref.kind, input.ref.id)) as CompendiumRelationshipRow[];
+    const rows = (
+      input.direction === 'reverse'
+        ? listReverseRelationships.all(input.packId, input.ref.kind, input.ref.id)
+        : listOutboundRelationships.all(input.packId, input.ref.kind, input.ref.id)
+    ) as CompendiumRelationshipRow[];
 
     const results: RelatedRecordResult[] = [];
 
@@ -631,10 +622,7 @@ export function createRulesService(db: GameDb) {
       const relatedKind = input.direction === 'reverse' ? row.sourceKind : row.targetKind;
       const relatedId = input.direction === 'reverse' ? row.sourceId : row.targetId;
 
-      if (
-        input.relationshipKinds &&
-        !input.relationshipKinds.includes(row.relationshipKind)
-      ) {
+      if (input.relationshipKinds && !input.relationshipKinds.includes(row.relationshipKind)) {
         continue;
       }
 
@@ -642,11 +630,8 @@ export function createRulesService(db: GameDb) {
         continue;
       }
 
-      const relatedRow = getCompendiumById.get(
-        input.packId,
-        relatedKind,
-        relatedId
-      ) as CompendiumRecordRow | undefined;
+      const relatedRow = getCompendiumById.get(input.packId, relatedKind, relatedId) as
+        CompendiumRecordRow | undefined;
 
       if (!relatedRow) {
         continue;
@@ -673,9 +658,11 @@ export function createRulesService(db: GameDb) {
       const normalizedTerm = normalizeSearchTerm(term);
 
       try {
-        return (options.packId
-          ? searchSectionsByPack.all(options.packId, normalizedTerm)
-          : searchSections.all(normalizedTerm)) as RulesSectionResult[];
+        return (
+          options.packId
+            ? searchSectionsByPack.all(options.packId, normalizedTerm)
+            : searchSections.all(normalizedTerm)
+        ) as RulesSectionResult[];
       } catch (error) {
         if (isInvalidSearchTermError(error)) {
           return [];
@@ -685,31 +672,22 @@ export function createRulesService(db: GameDb) {
       }
     },
     getCompendiumEntry(input: CompendiumLookupInput): CompendiumRecord | null {
-      const byId = getCompendiumById.get(
-        input.packId,
-        input.kind,
-        input.idOrName
-      ) as CompendiumRecordRow | undefined;
+      const byId = getCompendiumById.get(input.packId, input.kind, input.idOrName) as
+        CompendiumRecordRow | undefined;
 
       if (byId) {
         return materializeRecord(byId);
       }
 
-      const byName = getCompendiumByName.get(
-        input.packId,
-        input.kind,
-        input.idOrName
-      ) as CompendiumRecordRow | undefined;
+      const byName = getCompendiumByName.get(input.packId, input.kind, input.idOrName) as
+        CompendiumRecordRow | undefined;
 
       if (byName) {
         return materializeRecord(byName);
       }
 
-      const byAlias = getCompendiumByAlias.get(
-        input.packId,
-        input.kind,
-        input.idOrName
-      ) as CompendiumRecordRow | undefined;
+      const byAlias = getCompendiumByAlias.get(input.packId, input.kind, input.idOrName) as
+        CompendiumRecordRow | undefined;
 
       return byAlias ? materializeRecord(byAlias) : null;
     },
@@ -718,10 +696,7 @@ export function createRulesService(db: GameDb) {
       let baseRows: CompendiumRecordRow[];
 
       if (!query) {
-        baseRows = listCompendiumRowsByKind.all(
-          input.packId,
-          input.kind
-        ) as CompendiumRecordRow[];
+        baseRows = listCompendiumRowsByKind.all(input.packId, input.kind) as CompendiumRecordRow[];
       } else {
         try {
           baseRows = searchCompendiumRowsByText.all(
@@ -764,23 +739,17 @@ export function createRulesService(db: GameDb) {
                 ) as Array<{ recordId: string }>);
         const facetIds = new Set(facetRows.map((row) => row.recordId));
 
-        allowedIds = new Set(
-          [...allowedIds].filter((recordId) => facetIds.has(recordId))
-        );
+        allowedIds = new Set([...allowedIds].filter((recordId) => facetIds.has(recordId)));
       }
 
-      return baseRows
-        .filter((row) => allowedIds.has(row.id))
-        .map((row) => materializeRecord(row));
+      return baseRows.filter((row) => allowedIds.has(row.id)).map((row) => materializeRecord(row));
     },
     getRelated(input: GetRelatedInput): RelatedRecordResult[] {
       return getRelatedRecords(input);
     },
     buildPlayBundle(input: BuildPlayBundleInput): PlayBundle | null {
-      const recipeRow = getPlayBundleRecipe.get(
-        input.packId,
-        input.recipeId
-      ) as PlayBundleRecipeRow | undefined;
+      const recipeRow = getPlayBundleRecipe.get(input.packId, input.recipeId) as
+        PlayBundleRecipeRow | undefined;
 
       if (!recipeRow) {
         return null;
@@ -803,11 +772,8 @@ export function createRulesService(db: GameDb) {
           continue;
         }
 
-        const row = getCompendiumById.get(
-          input.packId,
-          ref.kind,
-          ref.id
-        ) as CompendiumRecordRow | undefined;
+        const row = getCompendiumById.get(input.packId, ref.kind, ref.id) as
+          CompendiumRecordRow | undefined;
 
         if (!row) {
           continue;
@@ -833,10 +799,7 @@ export function createRulesService(db: GameDb) {
               continue;
             }
 
-            const row = getRuleSectionById.get(
-              input.packId,
-              ref.id
-            ) as RulesSectionRow | undefined;
+            const row = getRuleSectionById.get(input.packId, ref.id) as RulesSectionRow | undefined;
 
             if (!row) {
               continue;
@@ -887,10 +850,7 @@ export function createRulesService(db: GameDb) {
             }
 
             const recordKey = `${entry.record.kind}:${entry.record.id}`;
-            if (
-              records.length < recipe.maxRecords &&
-              !seenRecordKeys.has(recordKey)
-            ) {
+            if (records.length < recipe.maxRecords && !seenRecordKeys.has(recordKey)) {
               seenRecordKeys.add(recordKey);
               records.push(entry.record);
               newlyAddedRecords.push(entry.record);

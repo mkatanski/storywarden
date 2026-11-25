@@ -1,11 +1,10 @@
-import React from 'react';
-import {Box, Text} from 'ink';
-import {Spinner} from '@inkjs/ui';
-import {THINKING_LABEL} from '../text.js';
+import { Box, Text } from 'ink';
+import { Spinner } from '@inkjs/ui';
+import { THINKING_LABEL } from '../text.js';
 
-type Props = {pending: boolean; status?: string | null};
+type Props = { pending: boolean; status?: string | null };
 
-export function Footer({pending, status}: Props) {
+export function Footer({ pending, status }: Props) {
   if (pending) {
     return (
       <Box>

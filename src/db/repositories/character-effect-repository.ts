@@ -65,29 +65,33 @@ function hydrateRow(row: CharacterEffectStateSqlRow): CharacterEffectStateRow {
 
 export function createCharacterEffectRepository(db: GameDb) {
   return {
-    create(input: {
-      id: string;
-      characterId: string;
-      effectId: string;
-      status: 'active' | 'expired' | 'removed' | 'superseded';
-      visibility: Visibility;
-      exclusiveSlotKey?: string;
-      durationJson: string;
-      stateJson: string;
-      appliedAt: string;
-      endedAt?: string | null;
-    } | {
-      id: string;
-      subject: RuntimeSubjectRef;
-      effectId: string;
-      status: 'active' | 'expired' | 'removed' | 'superseded';
-      visibility: Visibility;
-      exclusiveSlotKey?: string;
-      durationJson: string;
-      stateJson: string;
-      appliedAt: string;
-      endedAt?: string | null;
-    }) {
+    create(
+      input:
+        | {
+            id: string;
+            characterId: string;
+            effectId: string;
+            status: 'active' | 'expired' | 'removed' | 'superseded';
+            visibility: Visibility;
+            exclusiveSlotKey?: string;
+            durationJson: string;
+            stateJson: string;
+            appliedAt: string;
+            endedAt?: string | null;
+          }
+        | {
+            id: string;
+            subject: RuntimeSubjectRef;
+            effectId: string;
+            status: 'active' | 'expired' | 'removed' | 'superseded';
+            visibility: Visibility;
+            exclusiveSlotKey?: string;
+            durationJson: string;
+            stateJson: string;
+            appliedAt: string;
+            endedAt?: string | null;
+          }
+    ) {
       const characterId =
         'characterId' in input ? input.characterId : assertCharacterSubject(input.subject);
 
@@ -131,10 +135,7 @@ export function createCharacterEffectRepository(db: GameDb) {
          WHERE id = ?`
       ).run(input.status, input.endedAt ?? null, input.id);
     },
-    updateDuration(input: {
-      id: string;
-      durationJson: string;
-    }) {
+    updateDuration(input: { id: string; durationJson: string }) {
       db.prepare(
         `UPDATE runtime_subject_effect_states
          SET duration_json = ?,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
@@ -55,10 +56,12 @@ function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
         allowVisibilityOverride: true
       }
     ]
-  } as NarrativeDefinitionsDocument;
+  };
 }
 
-function createServiceHarness(definitions: NarrativeDefinitionsDocument = createNarrativeDefinitions()) {
+function createServiceHarness(
+  definitions: NarrativeDefinitionsDocument = createNarrativeDefinitions()
+) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -332,7 +335,7 @@ describe('createNarrativeStateService', () => {
       consequenceKinds: [],
       detailSchemas: {},
       threadKinds: []
-    } as NarrativeDefinitionsDocument);
+    });
 
     service.registerNarrativeRef({
       refKind: 'npc',
@@ -399,7 +402,7 @@ describe('createNarrativeStateService', () => {
       consequenceKinds: [],
       detailSchemas: {},
       threadKinds: []
-    } as NarrativeDefinitionsDocument);
+    });
 
     service.registerNarrativeRef({
       refKind: 'npc',

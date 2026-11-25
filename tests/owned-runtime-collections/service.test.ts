@@ -25,21 +25,23 @@ function ref(kind: string, id: string): PackScopedRef {
   return { kind, id };
 }
 
-function createService(options: {
-  listGrantedPowerRefs?: (owner: CharacterOwner) => PackScopedRef[];
-  validateItemLocation?: (input: {
-    owner: CharacterOwner;
-    item: OwnedItemInstance;
-    location: 'carried' | 'equipped' | 'assigned';
-    assignmentKey?: string;
-  }) => void;
-  validatePreparedPower?: (input: {
-    owner: CharacterOwner;
-    powerRef: PackScopedRef;
-    grantedPowerRefs: PackScopedRef[];
-    preparedPowerRefs: PackScopedRef[];
-  }) => void;
-} = {}) {
+function createService(
+  options: {
+    listGrantedPowerRefs?: (owner: CharacterOwner) => PackScopedRef[];
+    validateItemLocation?: (input: {
+      owner: CharacterOwner;
+      item: OwnedItemInstance;
+      location: 'carried' | 'equipped' | 'assigned';
+      assignmentKey?: string;
+    }) => void;
+    validatePreparedPower?: (input: {
+      owner: CharacterOwner;
+      powerRef: PackScopedRef;
+      grantedPowerRefs: PackScopedRef[];
+      preparedPowerRefs: PackScopedRef[];
+    }) => void;
+  } = {}
+) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -191,7 +193,9 @@ describe('createOwnedRuntimeCollectionsService', () => {
       validatePreparedPower: ({ preparedPowerRefs, powerRef }) => {
         if (
           preparedPowerRefs.length >= 1 &&
-          !preparedPowerRefs.some((candidate) => candidate.kind === powerRef.kind && candidate.id === powerRef.id)
+          !preparedPowerRefs.some(
+            (candidate) => candidate.kind === powerRef.kind && candidate.id === powerRef.id
+          )
         ) {
           throw new Error('Preparation limit reached');
         }
@@ -247,9 +251,9 @@ describe('createOwnedRuntimeCollectionsService', () => {
       powerRef: aid
     });
 
-    expect(service.listPowerState(characterOwner).prepared.map((entry) => entry.powerRef.id)).toEqual(
-      ['aid', 'bless']
-    );
+    expect(
+      service.listPowerState(characterOwner).prepared.map((entry) => entry.powerRef.id)
+    ).toEqual(['aid', 'bless']);
   });
 
   it('revalidates equipped items and prepared powers against current legality on reload', () => {

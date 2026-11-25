@@ -108,10 +108,7 @@ export function createRuntimeSubjectEffectRepository(db: GameDb) {
          WHERE id = ?`
       ).run(input.status, input.endedAt ?? null, input.id);
     },
-    updateDuration(input: {
-      id: string;
-      durationJson: string;
-    }) {
+    updateDuration(input: { id: string; durationJson: string }) {
       db.prepare(
         `UPDATE runtime_subject_effect_states
          SET duration_json = ?,

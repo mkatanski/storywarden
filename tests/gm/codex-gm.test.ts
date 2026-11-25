@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 import type { AppConfig } from '../../src/core/types.js';
 import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
 import { createCodexGmRuntime } from '../../src/gm/codex-gm.js';
@@ -46,21 +47,21 @@ const baseContext: GmRunContext = {
     gm_narration: 'Narration fragment for atmospheric pacing.',
     rules_rulings: 'Rules fragment for fair adjudication.'
   },
-    contextPacket: {
-      rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
-      scene: {
-        locationId: 'bridge',
-        title: 'Collapsed Bridge',
+  contextPacket: {
+    rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
+    scene: {
+      locationId: 'bridge',
+      title: 'Collapsed Bridge',
       summary: 'Rain lashes the ruined stone arches.',
       activeNpcIds: ['warden'],
       openThreads: ['cross the ravine'],
       round: 0
     },
-      cadence: {
-        activeEncounter: {
-          encounterId: 'enc_1',
-          activeCombatantId: 'pc_1',
-          activeTurnNumber: 1,
+    cadence: {
+      activeEncounter: {
+        encounterId: 'enc_1',
+        activeCombatantId: 'pc_1',
+        activeTurnNumber: 1,
         primaryCounter: {
           counterKey: 'round',
           value: 1
@@ -69,44 +70,44 @@ const baseContext: GmRunContext = {
         activeCombatantSlots: []
       },
       activeTravel: null,
-        activeRest: null,
-        elapsed: [],
-        counters: []
-      },
-      narrative: {
-        relationships: [],
-        consequences: [],
-        threads: [
-          {
-            id: 'thread-1',
-            kind: 'bridge_tension',
-            title: 'The bridge debt',
-            subjectRefKind: 'character',
-            subjectRefId: 'pc_1',
-            targetRefKind: 'npc',
-            targetRefId: 'warden',
-            summary: 'The warden expects the bridge toll to be paid.',
-            visibility: 'public',
-            promotion: 'gm_context',
-            status: 'open'
-          }
-        ],
-        promotedContext: [
-          {
-            stateId: 'thread-1',
-            stateType: 'thread',
-            kind: 'bridge_tension',
-            summary: 'The warden expects the bridge toll to be paid.',
-            visibility: 'public',
-            promotion: 'gm_context'
-          }
-        ]
-      },
-      party: [],
-      recap: 'The party tracked the smugglers to the ravine.',
-      recentDialogue: ['Player: I test the old rope.'],
-      enginePolicy: {
-        locale: 'pl',
+      activeRest: null,
+      elapsed: [],
+      counters: []
+    },
+    narrative: {
+      relationships: [],
+      consequences: [],
+      threads: [
+        {
+          id: 'thread-1',
+          kind: 'bridge_tension',
+          title: 'The bridge debt',
+          subjectRefKind: 'character',
+          subjectRefId: 'pc_1',
+          targetRefKind: 'npc',
+          targetRefId: 'warden',
+          summary: 'The warden expects the bridge toll to be paid.',
+          visibility: 'public',
+          promotion: 'gm_context',
+          status: 'open'
+        }
+      ],
+      promotedContext: [
+        {
+          stateId: 'thread-1',
+          stateType: 'thread',
+          kind: 'bridge_tension',
+          summary: 'The warden expects the bridge toll to be paid.',
+          visibility: 'public',
+          promotion: 'gm_context'
+        }
+      ]
+    },
+    party: [],
+    recap: 'The party tracked the smugglers to the ravine.',
+    recentDialogue: ['Player: I test the old rope.'],
+    enginePolicy: {
+      locale: 'pl',
       showDcs: false,
       allowHiddenRolls: true
     },
@@ -146,24 +147,26 @@ async function createTempDir() {
 }
 
 afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
-  );
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 describe('createCodexGmRuntime', () => {
   it('creates a constrained Codex thread, writes AGENTS.md, and injects prompt fragments, policy summary, and the session packet into each turn', async () => {
     const dataDir = await createTempDir();
-    const run = vi.fn(async () => ({ finalResponse: 'The bridge groans but holds.' }));
+    const run = vi.fn(() => Promise.resolve({ finalResponse: 'The bridge groans but holds.' }));
     const startThread = vi.fn(() => ({ run }));
     const createClient = vi.fn(() => ({ startThread }));
-    const runtime = createCodexGmRuntime(subscriptionConfig, {
-      campaignId: 'campaign-1',
-      dataDir,
-      sessionId: 'session-1',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    }, createClient);
+    const runtime = createCodexGmRuntime(
+      subscriptionConfig,
+      {
+        campaignId: 'campaign-1',
+        dataDir,
+        sessionId: 'session-1',
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0'
+      },
+      createClient
+    );
 
     const text = await runtime.runTurn('I step onto the bridge.', baseContext);
 
@@ -211,33 +214,17 @@ describe('createCodexGmRuntime', () => {
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Player input:\nI step onto the bridge.')
     );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('update_scene_state')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('Session play mode: solo')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('"title": "Collapsed Bridge"')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('"encounterId": "enc_1"')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('"narrative": {')
-    );
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('update_scene_state'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('Session play mode: solo'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('"title": "Collapsed Bridge"'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('"encounterId": "enc_1"'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('"narrative": {'));
     expect(run).toHaveBeenCalledWith(
       expect.stringContaining('Campaign override contract fragment.')
     );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('Runtime engine policy:')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('"allowHiddenRolls": true')
-    );
-    expect(run).toHaveBeenCalledWith(
-      expect.stringContaining('"failForward": "soft"')
-    );
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('Runtime engine policy:'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('"allowHiddenRolls": true'));
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('"failForward": "soft"'));
     await expect(
       fs.readFile(
         path.join(dataDir, 'runtime', 'campaign-1', 'session-1', 'codex', 'AGENTS.md'),
@@ -254,7 +241,9 @@ describe('createCodexGmRuntime', () => {
 
   it('runs lifecycle prompts without a player turn envelope', async () => {
     const dataDir = await createTempDir();
-    const run = vi.fn(async () => ({ finalResponse: 'The embers wake as the watch begins.' }));
+    const run = vi.fn(() =>
+      Promise.resolve({ finalResponse: 'The embers wake as the watch begins.' })
+    );
     const startThread = vi.fn(() => ({ run }));
     const createClient = vi.fn(() => ({ startThread }));
     const runtime = createCodexGmRuntime(
@@ -301,7 +290,7 @@ describe('createCodexGmRuntime', () => {
     const dataDir = await createTempDir();
     const createClient = vi.fn(() => ({
       startThread: vi.fn(() => ({
-        run: vi.fn(async () => ({ finalResponse: 'unused' }))
+        run: vi.fn(() => Promise.resolve({ finalResponse: 'unused' }))
       }))
     }));
 

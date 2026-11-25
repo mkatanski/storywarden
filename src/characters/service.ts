@@ -20,14 +20,8 @@ import type {
   DerivedRuntimeCollectionsView
 } from '../advancement-derived-state/types.js';
 import type { PackScopedRef } from '../capabilities/types.js';
-import {
-  mergeCharacterSummaryIntoDerivedCache,
-  summarizeModuleSheet
-} from './summary.js';
-import type {
-  OwnedItemInstance,
-  OwnedItemLocation
-} from '../owned-runtime-collections/types.js';
+import { mergeCharacterSummaryIntoDerivedCache, summarizeModuleSheet } from './summary.js';
+import type { OwnedItemInstance, OwnedItemLocation } from '../owned-runtime-collections/types.js';
 import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
 
 type RuntimeCharacterRecord = {
@@ -62,10 +56,7 @@ type CharacterServiceOptions = {
       runtimeCollections?: DerivedRuntimeCollectionsView;
       lookup: Record<string, unknown>;
     }): CompiledCharacterDerivedState | null;
-    upsert(input: {
-      characterId: string;
-      compiled: CompiledCharacterDerivedState;
-    }): void;
+    upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void;
   };
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollections?: Pick<
@@ -151,7 +142,9 @@ function readSeedStringValues(input: unknown) {
     return [];
   }
 
-  return input.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+  return input.filter(
+    (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0
+  );
 }
 
 function buildRuntimeCollectionsView(input: {
@@ -213,7 +206,9 @@ function seedOwnedRuntimeCollectionsFromSheet(input: {
   }
 
   for (const seed of seedConfig.preparedPowerSeeds) {
-    for (const powerId of readSeedStringValues(getPointer(input.character.moduleSheet, seed.path))) {
+    for (const powerId of readSeedStringValues(
+      getPointer(input.character.moduleSheet, seed.path)
+    )) {
       ownedRuntimeCollections.preparePower({
         owner,
         powerRef: { kind: seed.kind, id: powerId }
@@ -277,10 +272,10 @@ export function createCharacterService(options: CharacterServiceOptions) {
   const validator = createCharacterSchemaValidator(options.system.character.schemaPath);
 
   return {
-    persistCompletedDraft(input: {
-      campaignId: string;
-      draft: CharacterCreationDraft;
-    }): { characterId: string; reconciliation: CharacterStateReconciliation } {
+    persistCompletedDraft(input: { campaignId: string; draft: CharacterCreationDraft }): {
+      characterId: string;
+      reconciliation: CharacterStateReconciliation;
+    } {
       const id = randomUUID();
       const moduleSheet = validator.validate(input.draft.sheet);
       const summary = summarizeModuleSheet(
@@ -359,10 +354,10 @@ export function createCharacterService(options: CharacterServiceOptions) {
 
       return { characterId: id, reconciliation };
     },
-    importLibraryCharacter(input: {
-      campaignId: string;
-      templateId: string;
-    }): { characterId: string; reconciliation: CharacterStateReconciliation } {
+    importLibraryCharacter(input: { campaignId: string; templateId: string }): {
+      characterId: string;
+      reconciliation: CharacterStateReconciliation;
+    } {
       const filePath = resolveTemplatePath(options, input.templateId);
       const moduleSheet = validator.validate(readYamlFile(filePath));
       const id = randomUUID();
@@ -463,7 +458,9 @@ export function createCharacterService(options: CharacterServiceOptions) {
     reloadCharacter(input: { campaignId: string; characterId: string }): {
       reconciliation: CharacterStateReconciliation;
       collectionReconciliation?: ReturnType<
-        NonNullable<CharacterServiceOptions['ownedRuntimeCollections']>['reconcileCharacterCollections']
+        NonNullable<
+          CharacterServiceOptions['ownedRuntimeCollections']
+        >['reconcileCharacterCollections']
       >;
     } {
       const character = options.repo.get(input.characterId);
@@ -513,8 +510,8 @@ export function createCharacterService(options: CharacterServiceOptions) {
         }
 
         const owner = { kind: 'character' as const, id: nextRecord.id };
-        const collectionReconciliation = options.ownedRuntimeCollections?.reconcileCharacterCollections(
-          {
+        const collectionReconciliation =
+          options.ownedRuntimeCollections?.reconcileCharacterCollections({
             owner,
             grantedPowerRefs: options.ownedRuntimeCollections.listGrantedPowerRefs(owner),
             isItemAssignmentLegal: (item) =>
@@ -527,8 +524,7 @@ export function createCharacterService(options: CharacterServiceOptions) {
                 character: nextRecord,
                 powerRef
               }) ?? true
-          }
-        );
+          });
         const reconciliation = options.projectionService.reconcileCharacterState({
           character: nextRecord,
           trigger: 'reloaded'

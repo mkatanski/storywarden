@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -217,14 +218,11 @@ describe('rules service', () => {
       id: 'demo',
       system: 'demo20',
       version: '0.2.0',
-      sections: [
-        { id: 'initiative', title: 'Initiative', text: 'Act in strict order.' }
-      ]
+      sections: [{ id: 'initiative', title: 'Initiative', text: 'Act in strict order.' }]
     });
 
     expect(
-      db.prepare('SELECT COUNT(*) AS count FROM rules_sections WHERE pack_id = ?')
-        .get('demo')
+      db.prepare('SELECT COUNT(*) AS count FROM rules_sections WHERE pack_id = ?').get('demo')
     ).toEqual({ count: 1 });
     expect(service.search('stealth')).toEqual([]);
     expect(service.search('strict order')).toEqual([
@@ -241,17 +239,13 @@ describe('rules service', () => {
       id: 'demo@0.1.0',
       system: 'demo',
       version: '0.1.0',
-      sections: [
-        { id: 'combat', title: 'Combat Rules', text: 'Use focus to hold the line.' }
-      ]
+      sections: [{ id: 'combat', title: 'Combat Rules', text: 'Use focus to hold the line.' }]
     });
     service.indexPack({
       id: 'other@0.1.0',
       system: 'other',
       version: '0.1.0',
-      sections: [
-        { id: 'magic', title: 'Magic Rules', text: 'Use focus to shape a spell.' }
-      ]
+      sections: [{ id: 'magic', title: 'Magic Rules', text: 'Use focus to shape a spell.' }]
     });
 
     expect(service.search('focus')).toEqual([
@@ -274,11 +268,13 @@ describe('rules service', () => {
     service.indexPack(createCompendiumPack());
 
     expect(
-      db.prepare(
-        `SELECT summary, section_type AS sectionType, tags_json AS tagsJson
+      db
+        .prepare(
+          `SELECT summary, section_type AS sectionType, tags_json AS tagsJson
          FROM rules_sections
          WHERE pack_id = ? AND section_id = ?`
-      ).get('demo@0.1.0', 'spellcasting_basics')
+        )
+        .get('demo@0.1.0', 'spellcasting_basics')
     ).toEqual({
       summary: 'How spells are cast.',
       sectionType: 'procedure',
@@ -757,9 +753,7 @@ describe('rules service', () => {
       id: 'demo',
       system: 'demo20',
       version: '0.1.0',
-      sections: [
-        { id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }
-      ]
+      sections: [{ id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }]
     });
 
     expect(service.search('')).toEqual([]);
@@ -775,9 +769,7 @@ describe('rules service', () => {
       id: 'demo',
       system: 'demo20',
       version: '0.1.0',
-      sections: [
-        { id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }
-      ]
+      sections: [{ id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }]
     });
 
     expect(service.search('"')).toEqual([]);
@@ -811,9 +803,7 @@ describe('rules service', () => {
       close: db.close.bind(db)
     });
 
-    expect(() => service.search('stealth')).toThrow(
-      'no such table: rules_sections_fts'
-    );
+    expect(() => service.search('stealth')).toThrow('no such table: rules_sections_fts');
   });
 
   it('rolls back pack indexing when a section insert fails', () => {
@@ -839,7 +829,9 @@ describe('rules service', () => {
       ]
     };
 
-    expect(() => service.indexPack(pack)).toThrow('boom');
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow('boom');
     expect(db.prepare('SELECT COUNT(*) AS count FROM rules_sections').get()).toEqual({
       count: 0
     });
@@ -860,7 +852,9 @@ describe('rules service', () => {
       name: 'Mage Duplicate'
     });
 
-    expect(() => service.indexPack(pack)).toThrow(/Duplicate compendium record id: class:mage/);
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow(/Duplicate compendium record id: class:mage/);
   });
 
   it('rejects duplicate play bundle recipe ids while indexing a pack', () => {
@@ -875,6 +869,8 @@ describe('rules service', () => {
       maxRecords: 5
     });
 
-    expect(() => service.indexPack(pack)).toThrow(/Duplicate play bundle recipe id: spell_use/);
+    expect(() => {
+      service.indexPack(pack);
+    }).toThrow(/Duplicate play bundle recipe id: spell_use/);
   });
 });

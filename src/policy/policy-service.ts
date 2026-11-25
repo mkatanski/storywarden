@@ -26,7 +26,7 @@ function loadPolicyVersion(campaignDir: string, version: number) {
 }
 
 function parsePolicyValue(rawValue: string) {
-  const parsed = YAML.parse(rawValue);
+  const parsed: unknown = YAML.parse(rawValue);
 
   if (parsed === undefined) {
     throw new Error('Policy value cannot be empty');
@@ -105,7 +105,7 @@ export function createPolicyService(input: PolicyServiceInput) {
     const policyFile = path.join(policyDir, `policy.v${policy.version}.yaml`);
 
     fs.mkdirSync(policyDir, { recursive: true });
-    fs.writeFileSync(policyFile, `${YAML.stringify(policy)}`, 'utf8');
+    fs.writeFileSync(policyFile, YAML.stringify(policy), 'utf8');
   }
 
   return {

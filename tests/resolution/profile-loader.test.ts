@@ -97,9 +97,7 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(() => loadResolutionProfiles(file)).toThrowError(
-      /Duplicate resolution profile id/i
-    );
+    expect(() => loadResolutionProfiles(file)).toThrowError(/Duplicate resolution profile id/i);
   });
 
   it('rejects paths without a leading slash', () => {
@@ -147,8 +145,6 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(() => loadResolutionProfiles(file)).toThrowError(
-      /Dangerous JSON Pointer segment/i
-    );
+    expect(() => loadResolutionProfiles(file)).toThrowError(/Dangerous JSON Pointer segment/i);
   });
 });

@@ -2,13 +2,7 @@ import { z } from 'zod';
 
 export const playModeSchema = z.enum(['solo', 'kids', 'mixed']);
 export const appProviderSchema = z.enum(['codex_subscription', 'openai_api']);
-export const modelReasoningEffortSchema = z.enum([
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh'
-]);
+export const modelReasoningEffortSchema = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh']);
 
 export const appConfigSchema = z.object({
   provider: appProviderSchema,

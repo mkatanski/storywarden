@@ -1,10 +1,7 @@
 import fs from 'node:fs';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
-import {
-  narrativeDefinitionsDocumentSchema,
-  type NarrativeDefinitionsDocument
-} from './types.js';
+import { narrativeDefinitionsDocumentSchema, type NarrativeDefinitionsDocument } from './types.js';
 
 function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
   const ajv = new Ajv({
@@ -17,15 +14,13 @@ function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
       ajv.compile(schema);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid detail schema "${schemaId}": ${message}`);
+      throw new Error(`Invalid detail schema "${schemaId}": ${message}`, { cause: error });
     }
   }
 }
 
-export function loadNarrativeDefinitions(
-  filePath: string
-): NarrativeDefinitionsDocument {
-  const parsed = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+export function loadNarrativeDefinitions(filePath: string): NarrativeDefinitionsDocument {
+  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
   const definitions = narrativeDefinitionsDocumentSchema.parse(parsed);
   validateDetailSchemas(definitions);
   return definitions;

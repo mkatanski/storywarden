@@ -11,7 +11,10 @@
     "module:check": "tsx src/module-check-cli.ts",
     "test": "vitest run --no-file-parallelism",
     "test:watch": "vitest",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@inkjs/ui": "^2.0.0",
@@ -28,11 +31,16 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.14",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
     "ink-testing-library": "^4.0.0",
+    "prettier": "^3.10.1",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.1.0"
   }
 }

@@ -1,13 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { runTranscript } from '../../src/app/bootstrap.js';
 
 describe('golden session', () => {
   it('produces a recap-ready transcript with stable command handling', async () => {
     const fixturePath = new URL('../fixtures/transcripts/solo-ruins-session.json', import.meta.url);
-    const transcript = JSON.parse(
-      await readFile(fixturePath, 'utf8')
-    ) as string[];
+    const transcript = JSON.parse(await readFile(fixturePath, 'utf8')) as string[];
     const result = await runTranscript(transcript);
 
     expect(result.outputs[1]).toContain('initiative');

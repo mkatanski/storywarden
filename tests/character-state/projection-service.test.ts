@@ -6,6 +6,7 @@ import { createCharacterEffectRepository } from '../../src/db/repositories/chara
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+import { defined } from '../support/defined.js';
 
 function createContext() {
   const db = createDatabase(':memory:');
@@ -45,7 +46,7 @@ function createContext() {
   });
 
   return {
-    character: characters.get(characterId)!,
+    character: defined(characters.get(characterId), 'seeded character'),
     effectRepo,
     resourceRepo,
     projectionService: createCharacterStateProjectionService({

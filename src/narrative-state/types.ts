@@ -2,17 +2,9 @@ import { z } from 'zod';
 import { visibilitySchema } from '../audit/types.js';
 
 const narrativeDefinitionIdSchema = z.string().trim().min(1);
-const detailSchemaDocumentSchema = z.union([
-  z.boolean(),
-  z.record(z.string(), z.unknown())
-]);
+const detailSchemaDocumentSchema = z.union([z.boolean(), z.record(z.string(), z.unknown())]);
 
-export const narrativeRefKindSchema = z.enum([
-  'character',
-  'npc',
-  'location',
-  'campaign'
-]);
+export const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
 
 function validateVisibilityOverridePolicy(
   value: {
@@ -26,7 +18,7 @@ function validateVisibilityOverridePolicy(
     value.allowedVisibilityOverrides !== undefined
   ) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'Only one visibility override mechanism may be declared'
     });
   }
@@ -89,7 +81,7 @@ function addDuplicateIdIssues(
     }
 
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: [kindLabel, index, 'id'],
       message: `Duplicate ${kindLabel.slice(0, -1)} id "${item.id}" first seen at ${kindLabel}[${firstIndex}].id`
     });
@@ -110,12 +102,12 @@ export const narrativeDefinitionsDocumentSchema = z
     addDuplicateIdIssues(value.threadKinds, 'threadKinds', ctx);
 
     value.consequenceKinds.forEach((definition, index) => {
-      if (value.detailSchemas[definition.detailSchema] !== undefined) {
+      if (Object.hasOwn(value.detailSchemas, definition.detailSchema)) {
         return;
       }
 
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['consequenceKinds', index, 'detailSchema'],
         message: `Missing detail schema "${definition.detailSchema}" for consequence kind "${definition.id}"`
       });
@@ -123,6 +115,4 @@ export const narrativeDefinitionsDocumentSchema = z
   });
 
 export type NarrativeRefKind = z.infer<typeof narrativeRefKindSchema>;
-export type NarrativeDefinitionsDocument = z.infer<
-  typeof narrativeDefinitionsDocumentSchema
->;
+export type NarrativeDefinitionsDocument = z.infer<typeof narrativeDefinitionsDocumentSchema>;

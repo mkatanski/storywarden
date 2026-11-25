@@ -31,14 +31,11 @@ type EffectRepoLike = {
     status: 'active' | 'expired' | 'removed' | 'superseded';
     endedAt?: string | null;
   }): void;
-  updateDuration(input: {
-    id: string;
-    durationJson: string;
-  }): void;
+  updateDuration(input: { id: string; durationJson: string }): void;
 };
 
 const nonEmptyStringSchema = z.string().trim().min(1);
-const positiveIntegerSchema = z.number().finite().int().positive();
+const positiveIntegerSchema = z.number().int().positive();
 
 const runtimeDurationSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
   z
@@ -170,28 +167,33 @@ export type ExpireEffectsResult = {
 export type EffectStateService = {
   listEffects(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
   listCharacterEffects(characterId: string): RuntimeSubjectEffectStateRow[];
-  applyEffect(input: {
-    subject: RuntimeSubjectRef;
-    effectId: string;
-    reasonCode: string;
-    state?: Record<string, unknown>;
-  } | {
-    characterId: string;
-    effectId: string;
-    reasonCode: string;
-    state?: Record<string, unknown>;
-  }): ApplyEffectResult;
-  removeEffect(input: {
-    effectStateId: string;
-    reasonCode: string;
-  }): RemoveEffectResult;
-  evaluateEffectExpiry(input: {
-    subject: RuntimeSubjectRef;
-    context: EffectExpiryContext;
-  } | {
-    characterId: string;
-    context: EffectExpiryContext;
-  }): EffectExpiryEvaluation;
+  applyEffect(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          effectId: string;
+          reasonCode: string;
+          state?: Record<string, unknown>;
+        }
+      | {
+          characterId: string;
+          effectId: string;
+          reasonCode: string;
+          state?: Record<string, unknown>;
+        }
+  ): ApplyEffectResult;
+  removeEffect(input: { effectStateId: string; reasonCode: string }): RemoveEffectResult;
+  evaluateEffectExpiry(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          context: EffectExpiryContext;
+        }
+      | {
+          characterId: string;
+          context: EffectExpiryContext;
+        }
+  ): EffectExpiryEvaluation;
   expireEffects(input: {
     effectStateIds: string[];
     durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
@@ -380,12 +382,13 @@ export function createEffectStateService(input: {
       const definition = getEffectDefinition(definitions, effectId);
       const activeEffects = input.effectRepo.listActiveBySubject(subject);
       const conflictingEffect = definition.exclusiveSlotKey
-        ? activeEffects.find((effect) => effect.exclusiveSlotKey === definition.exclusiveSlotKey) ??
-          null
+        ? (activeEffects.find(
+            (effect) => effect.exclusiveSlotKey === definition.exclusiveSlotKey
+          ) ?? null)
         : null;
 
       if (conflictingEffect && definition.exclusiveBehavior === 'reject') {
-        throw new Error(`Exclusive slot already occupied: ${definition.exclusiveSlotKey}`);
+        throw new Error(`Exclusive slot already occupied: ${String(definition.exclusiveSlotKey)}`);
       }
 
       if (conflictingEffect && definition.exclusiveBehavior === 'supersede') {

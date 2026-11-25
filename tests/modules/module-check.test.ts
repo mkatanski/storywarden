@@ -2,7 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 import { formatModuleDiagnostics, hasModuleErrors } from '../../src/modules/diagnostics.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import {
@@ -58,10 +59,7 @@ function createMalformedCreationModuleRoot() {
   mkdirSync(path.join(rootDir, 'creation'), { recursive: true });
   writeFileSync(
     path.join(rootDir, 'creation', 'character.yaml'),
-    [
-      'type: prompt_assisted',
-      'steps: ['
-    ].join('\n')
+    ['type: prompt_assisted', 'steps: ['].join('\n')
   );
 
   return rootDir;
@@ -90,9 +88,7 @@ function createModuleRootWithBrokenStateDefinitionsAndExamples(
 
   writeFileSync(
     path.join(rootDir, 'schema', 'resources.yaml'),
-    [
-      'resources: ['
-    ].join('\n'),
+    ['resources: ['].join('\n'),
     'utf8'
   );
 
@@ -692,9 +688,7 @@ describe('module diagnostics', () => {
   });
 
   it('returns structured diagnostics for invalid module roots', () => {
-    const result = checkSystemModuleRoot(
-      pathToFileURL(createBrokenModuleRoot() + path.sep)
-    );
+    const result = checkSystemModuleRoot(pathToFileURL(createBrokenModuleRoot() + path.sep));
 
     expect(result.diagnostics.length).toBeGreaterThan(0);
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
@@ -973,9 +967,7 @@ describe('module diagnostics', () => {
         expect.objectContaining({
           code: 'module_manifest_invalid',
           file: 'module.yaml',
-          message: expect.stringContaining(
-            'rules_compendium_access requires a compendium block'
-          )
+          message: expect.stringContaining('rules_compendium_access requires a compendium block')
         })
       ])
     );
@@ -984,7 +976,9 @@ describe('module diagnostics', () => {
 
   it('surfaces unknown advancement-derived-state providers during module inspection', () => {
     const result = checkSystemModuleRoot(
-      pathToFileURL(createModuleRootWithAdvancementDerivedStateProvider('unknown_provider') + path.sep)
+      pathToFileURL(
+        createModuleRootWithAdvancementDerivedStateProvider('unknown_provider') + path.sep
+      )
     );
 
     expect(result.diagnostics).toEqual(
@@ -1007,11 +1001,7 @@ describe('module diagnostics', () => {
     mkdirSync(path.join(rootDir, 'examples'), { recursive: true });
     writeFileSync(
       path.join(rootDir, 'examples', 'malformed.yaml'),
-      [
-        'id: malformed',
-        'kind: resolution',
-        'request: ['
-      ].join('\n')
+      ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
     );
 
     const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
@@ -1130,15 +1120,17 @@ describe('module diagnostics', () => {
     expect(output).toContain('ERROR');
     expect(output).toContain('module_missing_file');
     expect(output).toContain('schema/character.yaml');
-    expect(hasModuleErrors([
-      {
-        severity: 'error',
-        code: 'module_missing_file',
-        message: 'Missing required file',
-        file: 'schema/character.yaml',
-        rootDir: '/tmp/example-fantasy/0.2.0'
-      }
-    ])).toBe(true);
+    expect(
+      hasModuleErrors([
+        {
+          severity: 'error',
+          code: 'module_missing_file',
+          message: 'Missing required file',
+          file: 'schema/character.yaml',
+          rootDir: '/tmp/example-fantasy/0.2.0'
+        }
+      ])
+    ).toBe(true);
   });
 
   it('keeps examples authoring-only and outside module.yaml', () => {
@@ -1314,11 +1306,7 @@ describe('module diagnostics', () => {
 
   it('returns diagnostics instead of throwing for malformed example documents', () => {
     const rootDir = createModuleRootWithExamples({
-      'malformed.yaml': [
-        'id: malformed',
-        'kind: resolution',
-        'request: ['
-      ].join('\n')
+      'malformed.yaml': ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
     });
 
     const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
@@ -1341,9 +1329,7 @@ describe('module diagnostics', () => {
 
     await runModuleCheckCli(['example-fantasy@']);
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('module_target_invalid')
-    );
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('module_target_invalid'));
     expect(process.exitCode).toBe(1);
 
     errorSpy.mockRestore();

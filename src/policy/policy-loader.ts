@@ -67,7 +67,7 @@ function normalizeLegacyCampaignPolicy(input: LegacyCampaignPolicy): CampaignPol
 export function loadCampaignPolicy(input: { campaignDir: URL; version: number }) {
   const campaignDir = fileURLToPath(input.campaignDir);
   const filePath = path.join(campaignDir, 'policy', `policy.v${input.version}.yaml`);
-  const raw = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  const raw: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
   const policy = campaignPolicySchema.safeParse(raw);
 
   if (policy.success) {

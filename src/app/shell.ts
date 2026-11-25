@@ -16,6 +16,7 @@ import { discoverInstalledModules } from '../modules/discovery.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { parseCommand, type ParsedCommand } from '../terminal/commands.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type EnvInput = Record<string, string | undefined>;
 
@@ -97,11 +98,7 @@ function toDirectoryUrl(dir: string) {
 }
 
 function buildCampaignDir(dataDir: string, campaignId: string) {
-  return path.join(
-    dataDir,
-    'campaigns',
-    assertSafePathSegment(campaignId, 'campaignId')
-  );
+  return path.join(dataDir, 'campaigns', assertSafePathSegment(campaignId, 'campaignId'));
 }
 
 function ensureCampaignPolicyFile(input: {
@@ -169,8 +166,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
 
   function getInstalledSystem(systemModuleId: string, systemModuleVersion: string) {
     const system = getInstalledSystems().find(
-      (candidate) =>
-        candidate.id === systemModuleId && candidate.version === systemModuleVersion
+      (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
     );
 
     if (!system) {
@@ -190,20 +186,22 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     ].join('\n');
   }
 
-  async function listSystems(): Promise<ShellResponse> {
-    const systems = getInstalledSystems();
+  function listSystems(): Promise<ShellResponse> {
+    return promiseTry(() => {
+      const systems = getInstalledSystems();
 
-    return {
-      output:
-        systems.length === 0
-          ? 'No installed systems.'
-          : systems
-              .map(
-                (system) =>
-                  `${system.displayName} (${system.id}@${system.version}) | default=${system.defaultLocale} | locales=${system.supportedLocales.join(', ')}`
-              )
-              .join('\n')
-    };
+      return {
+        output:
+          systems.length === 0
+            ? 'No installed systems.'
+            : systems
+                .map(
+                  (system) =>
+                    `${system.displayName} (${system.id}@${system.version}) | default=${system.defaultLocale} | locales=${system.supportedLocales.join(', ')}`
+                )
+                .join('\n')
+      };
+    });
   }
 
   function beginCharacterOnboarding(input: {
@@ -241,7 +239,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     const openSession = sessions.getLatestOpenByCampaign(input.campaignId);
     const previousSession = openSession
       ? null
-      : sessions.listByCampaign(input.campaignId)[0] ?? null;
+      : (sessions.listByCampaign(input.campaignId)[0] ?? null);
     const sessionTitle = openSession?.title ?? buildNextSessionTitle(input.campaignId);
     const sessionId =
       openSession?.id ??
@@ -274,8 +272,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       runNarration: options.runNarration,
       runLifecycleNarration: options.runLifecycleNarration,
       advancementDerivedStateLookup:
-        options.advancementDerivedStateLookup ??
-        runtimeSupport.advancementDerivedStateLookup,
+        options.advancementDerivedStateLookup ?? runtimeSupport.advancementDerivedStateLookup,
       generateCharacterSuggestion: options.generateCharacterSuggestion,
       generateDraft: options.generateDraft
     });
@@ -316,7 +313,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
   }
 
   async function finishOnboardingIfReady() {
-    if (!onboarding || onboarding.kind !== 'campaign_create' || onboarding.step !== 'character') {
+    if (!onboarding || onboarding.step !== 'character') {
       return null;
     }
 
@@ -335,7 +332,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
   async function handleOnboardingCharacterCommand(
     command: ParsedCommand
   ): Promise<ShellResponse | null> {
-    if (!onboarding || onboarding.kind !== 'campaign_create' || onboarding.step !== 'character') {
+    if (!onboarding || onboarding.step !== 'character') {
       return null;
     }
 
@@ -447,7 +444,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     input: string,
     command: ParsedCommand | null
   ): Promise<ShellResponse | null> {
-    if (!onboarding || onboarding.kind !== 'campaign_create') {
+    if (!onboarding) {
       return null;
     }
 
@@ -555,27 +552,22 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       });
     }
 
-    if (onboarding.step === 'character') {
-      if (command?.name === 'character') {
-        return handleOnboardingCharacterCommand(command);
-      }
+    if (command?.name === 'character') {
+      return handleOnboardingCharacterCommand(command);
+    }
 
-      if (!command) {
-        return {
-          output: onboarding.activeDraft
-            ? 'Use /character choose <value> to continue the active character draft.'
-            : CHARACTER_ONBOARDING_MESSAGE
-        };
-      }
+    if (!command) {
+      return {
+        output: onboarding.activeDraft
+          ? 'Use /character choose <value> to continue the active character draft.'
+          : CHARACTER_ONBOARDING_MESSAGE
+      };
     }
 
     return null;
   }
 
-  async function handleCampaignCommand(
-    input: string,
-    args: string[]
-  ): Promise<ShellResponse> {
+  async function handleCampaignCommand(input: string, args: string[]): Promise<ShellResponse> {
     const [action, ...rest] = args;
 
     if (!action) {
@@ -591,7 +583,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
             ? 'No campaigns.'
             : rows
                 .map((campaign) => {
-                  const latestSession = sessions.listByCampaign(campaign.id)[0] ?? null;
+                  const latestSession = sessions.listByCampaign(campaign.id).at(0);
                   const latestSessionSummary = latestSession
                     ? `latest-session=${latestSession.title} [${latestSession.status}]`
                     : 'latest-session=none';
@@ -624,7 +616,8 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       state.activeSessionId = null;
 
       return {
-        output: 'Choose a system by typing <system-id>@<version>. Start with /systems if you need a list.'
+        output:
+          'Choose a system by typing <system-id>@<version>. Start with /systems if you need a list.'
       };
     }
 
@@ -699,7 +692,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
         return { output: 'No active session.' };
       }
 
-      let wrapUpOutput = '';
+      let wrapUpOutput: string;
 
       try {
         wrapUpOutput = (await state.attachedSession.runSessionWrapUp()).output;
@@ -798,10 +791,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     };
   }
 
-  function buildOnboardingView(
-    current: CreateCampaignState,
-    phase: Phase
-  ): ShellViewState {
+  function buildOnboardingView(current: CreateCampaignState, phase: Phase): ShellViewState {
     const base: ShellViewState = {
       phase,
       activeCampaign: undefined,
@@ -825,28 +815,24 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       };
     }
 
-    if (current.step === 'character') {
-      const campaign = campaigns.get(current.campaignId);
+    const campaign = campaigns.get(current.campaignId);
 
-      if (campaign) {
-        return {
-          ...base,
-          ...viewFromCampaign(campaign),
-          playMode: current.playMode
-        };
-      }
-
+    if (campaign) {
       return {
         ...base,
-        activeCampaign: {
-          id: current.campaignId,
-          name: current.campaignName
-        },
+        ...viewFromCampaign(campaign),
         playMode: current.playMode
       };
     }
 
-    return base;
+    return {
+      ...base,
+      activeCampaign: {
+        id: current.campaignId,
+        name: current.campaignName
+      },
+      playMode: current.playMode
+    };
   }
 
   function getState(): ShellViewState {
@@ -861,7 +847,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
     }
 
     const campaign = state.activeCampaignId
-      ? campaigns.get(state.activeCampaignId) ?? undefined
+      ? (campaigns.get(state.activeCampaignId) ?? undefined)
       : undefined;
     const session =
       state.activeCampaignId && state.activeSessionId

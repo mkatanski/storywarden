@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
@@ -15,28 +16,20 @@ type CadenceStateStub = Omit<
 > & {
   listElapsedBySession(sessionId: string): CadenceSnapshot['elapsed'];
   listCountersBySession(sessionId: string): CadenceSnapshot['counters'];
-  getActiveTravelState(
-    sessionId: string
-  ):
-    | {
-        travelStateId: string;
-        sessionId: string;
-        paceId: string;
-        status: 'active' | 'ended';
-        metadataJson: string;
-      }
-    | null;
-  getActiveRestState(
-    sessionId: string
-  ):
-    | {
-        restStateId: string;
-        sessionId: string;
-        restKindId: string;
-        status: 'in_progress' | 'completed' | 'interrupted';
-        metadataJson: string;
-      }
-    | null;
+  getActiveTravelState(sessionId: string): {
+    travelStateId: string;
+    sessionId: string;
+    paceId: string;
+    status: 'active' | 'ended';
+    metadataJson: string;
+  } | null;
+  getActiveRestState(sessionId: string): {
+    restStateId: string;
+    sessionId: string;
+    restKindId: string;
+    status: 'in_progress' | 'completed' | 'interrupted';
+    metadataJson: string;
+  } | null;
 };
 
 function createCadenceDefinitions(
@@ -139,7 +132,7 @@ function createProjectorStub(input: {
         }
 
         if (kind === 'combatant_removed') {
-          const removedCombatantId = String((record.payload as { combatantId: string }).combatantId);
+          const removedCombatantId = (record.payload as { combatantId: string }).combatantId;
           const encounter = input.cadenceState.getEncounter(String(record.scopeId));
           if (encounter?.activeCombatantId === removedCombatantId) {
             input.cadenceState.upsertEncounter({
@@ -161,14 +154,16 @@ function createProjectorStub(input: {
         }
 
         if (kind === 'initiative_order_set') {
-          const order = (record.payload as {
-            order: Array<{
-              combatantId: string;
-              rank: number;
-              score?: number;
-              tieBreaker?: number;
-            }>;
-          }).order;
+          const order = (
+            record.payload as {
+              order: Array<{
+                combatantId: string;
+                rank: number;
+                score?: number;
+                tieBreaker?: number;
+              }>;
+            }
+          ).order;
           const combatants = input.cadenceState
             .listEncounterCombatants(String(record.scopeId))
             .map((combatant) => {
@@ -220,7 +215,10 @@ function createProjectorStub(input: {
             combatantId: string;
             slotKey: string;
           };
-          const existing = input.cadenceState.listCombatantSlots(payload.encounterId, payload.combatantId);
+          const existing = input.cadenceState.listCombatantSlots(
+            payload.encounterId,
+            payload.combatantId
+          );
           const state = kind === 'action_slot_opened' ? 'open' : 'consumed';
           input.cadenceState.replaceCombatantSlots(payload.encounterId, payload.combatantId, [
             ...existing.filter((slot) => slot.slotKey !== payload.slotKey),
@@ -330,8 +328,9 @@ function createProjectorStub(input: {
               activeCombatantId: activeEncounter.activeCombatantId,
               activeTurnNumber: activeEncounter.activeTurnNumber,
               primaryCounter,
-              combatants: input.cadenceState.listEncounterCombatants(activeEncounter.encounterId).map(
-                (combatant) => ({
+              combatants: input.cadenceState
+                .listEncounterCombatants(activeEncounter.encounterId)
+                .map((combatant) => ({
                   combatantId: combatant.combatantId,
                   subject: combatant.subject,
                   displayName: combatant.displayName,
@@ -343,8 +342,7 @@ function createProjectorStub(input: {
                     ? { initiativeScore: combatant.initiativeScore }
                     : {}),
                   participationStatus: combatant.participationStatus
-                })
-              ),
+                })),
               activeCombatantSlots: activeEncounter.activeCombatantId
                 ? input.cadenceState.listCombatantSlots(
                     activeEncounter.encounterId,
@@ -367,9 +365,11 @@ function createProjectorStub(input: {
   };
 }
 
-function seedCadenceService(input: {
-  cadenceDefinitions?: CadenceDefinitionsDocument;
-} = {}) {
+function seedCadenceService(
+  input: {
+    cadenceDefinitions?: CadenceDefinitionsDocument;
+  } = {}
+) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -395,10 +395,10 @@ function seedCadenceService(input: {
     policyVersionId: 1
   });
   const effectService = {
-      evaluateEffectExpiry: vi.fn(() => ({
-        expiringEffectIds: [],
-        durationUpdates: []
-      })),
+    evaluateEffectExpiry: vi.fn(() => ({
+      expiringEffectIds: [],
+      durationUpdates: []
+    })),
     expireEffects: vi.fn(() => ({
       expiredEffectIds: [],
       durationUpdates: [],

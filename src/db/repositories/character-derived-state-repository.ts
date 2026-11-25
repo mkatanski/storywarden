@@ -1,7 +1,4 @@
-import type {
-  AdvancementState,
-  DerivedOutputDocument
-} from '../../capabilities/types.js';
+import type { AdvancementState, DerivedOutputDocument } from '../../capabilities/types.js';
 import type { GameDb } from '../database.js';
 
 type CharacterDerivedStateRow = {

@@ -1,20 +1,18 @@
-import React from 'react';
-import {render} from 'ink-testing-library';
-import {describe, expect, it, vi} from 'vitest';
-import {App} from '../../src/tui/app.js';
-import {COMMAND_CATALOG} from '../../src/app/command-catalog.js';
-import type {CliShell} from '../../src/app/shell.js';
+import { render } from 'ink-testing-library';
+import { describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/tui/app.js';
+import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
+import type { CliShell } from '../../src/app/shell.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 type StubShell = Pick<
   CliShell,
   'getWelcomeMessage' | 'getState' | 'getAvailableCommands' | 'handleInput' | 'dispose'
 >;
 
-const tick = (): Promise<void> =>
-  new Promise((resolve) => setImmediate(resolve));
+const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const flushEscape = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 30));
+const flushEscape = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
 
 function makeIdleShell(overrides: Partial<StubShell> = {}): StubShell {
   return {
@@ -25,12 +23,12 @@ function makeIdleShell(overrides: Partial<StubShell> = {}): StubShell {
       activeSession: undefined,
       systemModule: undefined,
       playMode: undefined,
-      onboardingStep: undefined,
+      onboardingStep: undefined
     }),
     getAvailableCommands: () => COMMAND_CATALOG.idle,
-    handleInput: vi.fn(async () => ({output: 'ok'})),
+    handleInput: vi.fn(() => Promise.resolve({ output: 'ok' })),
     dispose: () => {},
-    ...overrides,
+    ...overrides
   };
 }
 
@@ -39,20 +37,20 @@ function makeSessionShell(overrides: Partial<StubShell> = {}): StubShell {
     getWelcomeMessage: () => 'Welcome to codex-dm test shell.',
     getState: () => ({
       phase: 'session',
-      activeCampaign: {id: 'c1', name: 'Camp'},
-      activeSession: {id: 's1', title: 'Session 1'},
+      activeCampaign: { id: 'c1', name: 'Camp' },
+      activeSession: { id: 's1', title: 'Session 1' },
       systemModule: undefined,
       playMode: undefined,
-      onboardingStep: undefined,
+      onboardingStep: undefined
     }),
     getAvailableCommands: () => COMMAND_CATALOG.session,
-    handleInput: vi.fn(async () => ({output: 'ok'})),
+    handleInput: vi.fn(() => Promise.resolve({ output: 'ok' })),
     dispose: () => {},
-    ...overrides,
+    ...overrides
   };
 }
 
-async function seedDebugChat(stdin: {write(input: string): void}): Promise<void> {
+async function seedDebugChat(stdin: { write(input: string): void }): Promise<void> {
   stdin.write('/debug-chat');
   await tick();
   stdin.write('\r');
@@ -63,14 +61,14 @@ async function seedDebugChat(stdin: {write(input: string): void}): Promise<void>
 describe('App', () => {
   it('renders the welcome message on mount', async () => {
     const shell = makeIdleShell();
-    const {lastFrame} = render(<App shell={shell} />);
+    const { lastFrame } = render(<App shell={shell} />);
     await tick();
     expect(lastFrame() ?? '').toContain('Welcome to codex-dm test shell.');
   });
 
   it('shows the slash popup filtered by prefix when input starts with /ca', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -82,7 +80,7 @@ describe('App', () => {
 
   it('completes the first match on Tab keeping the popup visible for the selected command', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -96,7 +94,7 @@ describe('App', () => {
 
   it('dismisses the popup on Esc but preserves the input text', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -112,7 +110,7 @@ describe('App', () => {
 
   it('keeps the popup hidden after Esc while additional letters are typed under the slash prefix', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -129,7 +127,7 @@ describe('App', () => {
 
   it('re-enables the popup after the slash prefix is removed and typed again', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -152,9 +150,9 @@ describe('App', () => {
   });
 
   it('submits plain text and appends a gm reply in session phase', async () => {
-    const handleInput = vi.fn(async () => ({output: 'ok'}));
-    const shell = makeSessionShell({handleInput});
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
+    const shell = makeSessionShell({ handleInput });
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('hi');
     await tick();
@@ -168,9 +166,9 @@ describe('App', () => {
   });
 
   it('exits on /quit without calling handleInput', async () => {
-    const handleInput = vi.fn(async () => ({output: 'ok'}));
-    const shell = makeIdleShell({handleInput});
-    const {stdin} = render(<App shell={shell} />);
+    const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
+    const shell = makeIdleShell({ handleInput });
+    const { stdin } = render(<App shell={shell} />);
     await tick();
     stdin.write('/quit');
     await tick();
@@ -181,11 +179,13 @@ describe('App', () => {
   });
 
   it('renders an Error: prefixed line when handleInput rejects', async () => {
-    const handleInput = vi.fn(async () => {
-      throw new Error('boom');
-    });
-    const shell = makeSessionShell({handleInput});
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const handleInput = vi.fn(() =>
+      promiseTry(() => {
+        throw new Error('boom');
+      })
+    );
+    const shell = makeSessionShell({ handleInput });
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('hi');
     await tick();
@@ -197,7 +197,7 @@ describe('App', () => {
 
   it('handles a synthetic mouse wheel-down via stdin', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     stdin.write('\u001b[<65;5;5M');
     await tick();
@@ -208,7 +208,7 @@ describe('App', () => {
 
   it('moves the scrollback viewport when scrolling up from the sticky bottom', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     await seedDebugChat(stdin);
     const bottomFrame = lastFrame() ?? '';
@@ -220,7 +220,7 @@ describe('App', () => {
 
   it('moves the scrollback viewport when paging up from the sticky bottom', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     await seedDebugChat(stdin);
     const bottomFrame = lastFrame() ?? '';
@@ -232,7 +232,7 @@ describe('App', () => {
 
   it('copies a dragged selection and flashes the footer status', async () => {
     const shell = makeIdleShell();
-    const {stdin, lastFrame} = render(<App shell={shell} />);
+    const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
     await seedDebugChat(stdin);
     stdin.write('\u001b[<0;6;3M');

@@ -22,11 +22,15 @@ function parseStateIdsJson(stateIdsJson: string): string[] {
   try {
     parsed = JSON.parse(stateIdsJson) as unknown;
   } catch {
-    throw new Error('Malformed pending_narrative_influences.state_ids_json: expected JSON array of strings');
+    throw new Error(
+      'Malformed pending_narrative_influences.state_ids_json: expected JSON array of strings'
+    );
   }
 
   if (!Array.isArray(parsed)) {
-    throw new Error('Malformed pending_narrative_influences.state_ids_json: expected JSON array of strings');
+    throw new Error(
+      'Malformed pending_narrative_influences.state_ids_json: expected JSON array of strings'
+    );
   }
 
   return parsed.map((stateId, index) => {
@@ -193,9 +197,7 @@ export function createPendingNarrativeInfluenceRepository(db: GameDb) {
       }));
     },
     deleteByTurn(turnId: string) {
-      return db
-        .prepare('DELETE FROM pending_narrative_influences WHERE turn_id = ?')
-        .run(turnId);
+      return db.prepare('DELETE FROM pending_narrative_influences WHERE turn_id = ?').run(turnId);
     }
   };
 }

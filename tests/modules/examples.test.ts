@@ -2,7 +2,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import {
   loadModuleExampleEntries,
@@ -107,20 +108,12 @@ describe('module examples', () => {
 
     writeFileSync(
       path.join(examplesDir, 'unsupported.yaml'),
-      [
-        'id: unsupported',
-        'kind: action',
-        'expect: {}'
-      ].join('\n'),
+      ['id: unsupported', 'kind: action', 'expect: {}'].join('\n'),
       'utf8'
     );
     writeFileSync(
       path.join(examplesDir, 'malformed.yaml'),
-      [
-        'id: malformed',
-        'kind: resolution',
-        'request: ['
-      ].join('\n'),
+      ['id: malformed', 'kind: resolution', 'request: ['].join('\n'),
       'utf8'
     );
 

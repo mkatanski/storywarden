@@ -3,24 +3,22 @@ import type { AuditEventEntry, Visibility } from '../audit/types.js';
 
 export function createEventLog(db: GameDb) {
   function getTurnMetadata(turnId: string) {
-    return (
-      db
-        .prepare(
-          `SELECT
+    return db
+      .prepare(
+        `SELECT
              id,
              session_id AS sessionId,
              policy_version_id AS policyVersionId
            FROM turns
            WHERE id = ?`
-        )
-        .get(turnId) as
-        | {
-            id: string;
-            sessionId: string;
-            policyVersionId: number;
-          }
-        | undefined
-    );
+      )
+      .get(turnId) as
+      | {
+          id: string;
+          sessionId: string;
+          policyVersionId: number;
+        }
+      | undefined;
   }
 
   return {
@@ -100,14 +98,14 @@ export function createEventLog(db: GameDb) {
            LIMIT ?`
         )
         .all(sessionId, limit) as Array<{
-          eventId: number;
-          kind: string;
-          payloadJson: string;
-          visibility: Visibility | null;
-          turnId: string | null;
-          policyVersionId: number | null;
-          createdAt: string;
-        }>;
+        eventId: number;
+        kind: string;
+        payloadJson: string;
+        visibility: Visibility | null;
+        turnId: string | null;
+        policyVersionId: number | null;
+        createdAt: string;
+      }>;
 
       return rows.map((row): AuditEventEntry => ({
         eventId: row.eventId,
@@ -136,14 +134,14 @@ export function createEventLog(db: GameDb) {
            ORDER BY id ASC`
         )
         .all(sessionId) as Array<{
-          eventId: number;
-          kind: string;
-          payloadJson: string;
-          visibility: Visibility | null;
-          turnId: string | null;
-          policyVersionId: number | null;
-          createdAt: string;
-        }>;
+        eventId: number;
+        kind: string;
+        payloadJson: string;
+        visibility: Visibility | null;
+        turnId: string | null;
+        policyVersionId: number | null;
+        createdAt: string;
+      }>;
 
       return rows.map((row): AuditEventEntry => ({
         eventId: row.eventId,

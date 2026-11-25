@@ -2,9 +2,11 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createCharacterCreationService } from '../../src/characters/creation-service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 function writeFile(filePath: string, content: string) {
   mkdirSync(path.dirname(filePath), { recursive: true });
@@ -17,9 +19,7 @@ function copyExampleModule(sourceDir: string, targetDir: string) {
 }
 
 function loadExampleFantasySystem() {
-  return loadSystemModule(
-    new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
-  );
+  return loadSystemModule(new URL('../../systems/example-fantasy/0.2.0/', import.meta.url));
 }
 
 describe('createCharacterCreationService', () => {
@@ -30,13 +30,14 @@ describe('createCharacterCreationService', () => {
   function createService(system = loadExampleFantasySystem()) {
     return createCharacterCreationService({
       system,
-      suggest: async ({ seedPrompt }) => {
-        expect(seedPrompt).toBe('I want a road scout');
-        return {
-          stepPrompt: 'What kind of wanderer are you?',
-          suggestedStepId: 'archetype'
-        };
-      }
+      suggest: ({ seedPrompt }) =>
+        promiseTry(() => {
+          expect(seedPrompt).toBe('I want a road scout');
+          return {
+            stepPrompt: 'What kind of wanderer are you?',
+            suggestedStepId: 'archetype'
+          };
+        })
     });
   }
 
@@ -158,9 +159,10 @@ describe('createCharacterCreationService', () => {
 
     const service = createCharacterCreationService({
       system: loadSystemModule(pathToFileURL(`${systemDir}/`)),
-      suggest: async () => ({
-        suggestedStepId: 'archetype'
-      })
+      suggest: () =>
+        Promise.resolve({
+          suggestedStepId: 'archetype'
+        })
     });
 
     const draft = await service.startDraft({

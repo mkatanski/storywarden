@@ -11,6 +11,12 @@ Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use
 - `npm run module:check -- reference-adventure@0.1.0`
 - `npm test`
 - `npm run check`
+- `npm run lint`
+- `npm run format` (or `npm run format:check`)
+
+CI runs `format:check`, `lint`, `check`, `test` and `module:check` on pull requests to `main` and on pushes to `main`.
+
+`main` only changes through squash-merged pull requests. After cloning, run `git config core.hooksPath .githooks` once to enable the `pre-push` hook that blocks pushes to `main`.
 
 If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
 

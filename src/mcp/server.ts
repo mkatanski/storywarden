@@ -121,12 +121,7 @@ const sceneStateSchema = z.object({
   round: z.number().int().min(0)
 });
 
-const runtimeVisibilitySchema = z.enum([
-  'public',
-  'gm_hidden',
-  'owner_audit',
-  'reveal_later'
-]);
+const runtimeVisibilitySchema = z.enum(['public', 'gm_hidden', 'owner_audit', 'reveal_later']);
 
 const characterRuntimeSubjectRefSchema = z.object({
   kind: z.literal('character'),
@@ -372,7 +367,7 @@ const recoveryApplicationResultSchema = z.object({
   effectChanges: z.array(removeEffectResultSchema)
 });
 
-const narrativeIdSchema = z.union([z.string().min(1), z.number().finite(), z.bigint()]);
+const narrativeIdSchema = z.union([z.string().min(1), z.number(), z.bigint()]);
 const narrativeRefKindSchema = z.enum(['character', 'npc', 'location', 'campaign']);
 const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
@@ -405,7 +400,7 @@ const relationshipStateRowSchema = z
     visibility: runtimeVisibilitySchema,
     promotion: z.enum(['none', 'gm_context', 'mechanical_candidate']),
     status: z.enum(['active', 'retired', 'superseded']),
-    strengthValue: z.number().finite().nullable(),
+    strengthValue: z.number().nullable(),
     rankKey: z.string().min(1).nullable(),
     createdAt: z.string(),
     updatedAt: z.string()
@@ -508,7 +503,7 @@ const upsertRelationshipStateInputSchema = z
     summary: z.string().min(1),
     visibility: runtimeVisibilitySchema.optional(),
     promotion: narrativePromotionSchema.optional(),
-    strengthValue: z.number().finite().optional(),
+    strengthValue: z.number().optional(),
     rankKey: z.string().min(1).optional()
   })
   .strict();
@@ -746,14 +741,7 @@ function parseArgs(argv: string[]): CliOptions {
     }
   }
 
-  if (
-    !campaignId ||
-    !dataFile ||
-    !systemsRoot ||
-    !systemId ||
-    !systemVersion ||
-    !sessionId
-  ) {
+  if (!campaignId || !dataFile || !systemsRoot || !systemId || !systemVersion || !sessionId) {
     throw new Error(
       'Expected --campaign-id, --data-file, --systems-root, --system-id, --system-version, and --session-id'
     );
@@ -772,7 +760,9 @@ function parseArgs(argv: string[]): CliOptions {
 
 export async function startMcpServer(options: CliOptions) {
   const system = loadSystemModule(
-    pathToFileURL(resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion))
+    pathToFileURL(
+      resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
+    )
   );
   const registry = createPersistentToolRegistry({
     ...options,
@@ -1183,9 +1173,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('register_narrative_ref', input as Record<string, unknown>)) as z.infer<
-          typeof narrativeRefRowSchema
-        >
+        (await registry.execute(
+          'register_narrative_ref',
+          input as Record<string, unknown>
+        )) as z.infer<typeof narrativeRefRowSchema>
       )
   );
 
@@ -1198,9 +1189,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('upsert_relationship_state', input as Record<string, unknown>)) as z.infer<
-          typeof relationshipStateRowSchema
-        >
+        (await registry.execute(
+          'upsert_relationship_state',
+          input as Record<string, unknown>
+        )) as z.infer<typeof relationshipStateRowSchema>
       )
   );
 
@@ -1213,9 +1205,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('record_narrative_consequence', input as Record<string, unknown>)) as z.infer<
-          typeof narrativeConsequenceRowSchema
-        >
+        (await registry.execute(
+          'record_narrative_consequence',
+          input as Record<string, unknown>
+        )) as z.infer<typeof narrativeConsequenceRowSchema>
       )
   );
 
@@ -1228,9 +1221,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('advance_narrative_thread', input as Record<string, unknown>)) as z.infer<
-          typeof narrativeThreadRowSchema
-        >
+        (await registry.execute(
+          'advance_narrative_thread',
+          input as Record<string, unknown>
+        )) as z.infer<typeof narrativeThreadRowSchema>
       )
   );
 
@@ -1243,9 +1237,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('promote_narrative_state', input as Record<string, unknown>)) as z.infer<
-          typeof promoteNarrativeStateResultSchema
-        >
+        (await registry.execute(
+          'promote_narrative_state',
+          input as Record<string, unknown>
+        )) as z.infer<typeof promoteNarrativeStateResultSchema>
       )
   );
 
@@ -1258,9 +1253,10 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute('resolve_narrative_state', input as Record<string, unknown>)) as z.infer<
-          typeof resolveNarrativeStateResultSchema
-        >
+        (await registry.execute(
+          'resolve_narrative_state',
+          input as Record<string, unknown>
+        )) as z.infer<typeof resolveNarrativeStateResultSchema>
       )
   );
 
@@ -1289,9 +1285,10 @@ export async function startMcpServer(options: CliOptions) {
       },
       async (input) =>
         buildReply(
-          (await registry.execute('record_narrative_influence', input as Record<string, unknown>)) as z.infer<
-            typeof narrativeInfluenceExplanationSchema
-          >
+          (await registry.execute(
+            'record_narrative_influence',
+            input as Record<string, unknown>
+          )) as z.infer<typeof narrativeInfluenceExplanationSchema>
         )
     );
   }
@@ -1338,10 +1335,9 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute(
-          'start_combat',
-          input as Record<string, unknown>
-        )) as z.infer<typeof cadenceMutationResultSchema>
+        (await registry.execute('start_combat', input as Record<string, unknown>)) as z.infer<
+          typeof cadenceMutationResultSchema
+        >
       )
   );
 
@@ -1377,10 +1373,9 @@ export async function startMcpServer(options: CliOptions) {
     },
     async (input) =>
       buildReply(
-        (await registry.execute(
-          'add_combatant',
-          input as Record<string, unknown>
-        )) as z.infer<typeof cadenceMutationResultSchema>
+        (await registry.execute('add_combatant', input as Record<string, unknown>)) as z.infer<
+          typeof cadenceMutationResultSchema
+        >
       )
   );
 
@@ -1669,9 +1664,7 @@ export async function startMcpServer(options: CliOptions) {
     },
     async ({ query }) =>
       buildReply({
-        hits: (await registry.execute('lookup_rules', { query })) as z.infer<
-          typeof ruleHitSchema
-        >[]
+        hits: (await registry.execute('lookup_rules', { query })) as z.infer<typeof ruleHitSchema>[]
       })
   );
 
@@ -1991,7 +1984,7 @@ export async function startMcpServer(options: CliOptions) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  startMcpServer(parseArgs(process.argv.slice(2))).catch((error) => {
+  startMcpServer(parseArgs(process.argv.slice(2))).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
 
     console.error(message);

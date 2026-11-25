@@ -25,15 +25,9 @@ type VisibilityPolicyDefinition = {
   allowedVisibilityOverrides?: Visibility[];
 };
 
-type NarrativeStateRow =
-  | RelationshipStateRow
-  | NarrativeConsequenceRow
-  | NarrativeThreadRow;
+type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
 
-function assertVisibilityAllowed(
-  definition: VisibilityPolicyDefinition,
-  requested: Visibility
-) {
+function assertVisibilityAllowed(definition: VisibilityPolicyDefinition, requested: Visibility) {
   if (requested === definition.defaultVisibility) {
     return;
   }
@@ -91,11 +85,7 @@ export function createNarrativeStateService(input: {
       status: 'active' | 'retired';
       metadataJson: string;
     }): void;
-    get(
-      campaignId: string,
-      refKind: 'npc' | 'location',
-      refId: string
-    ): NarrativeRefRow | null;
+    get(campaignId: string, refKind: 'npc' | 'location', refId: string): NarrativeRefRow | null;
   };
   relationships: {
     upsert(input: {
@@ -163,14 +153,21 @@ export function createNarrativeStateService(input: {
       status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
     }): void;
     updatePromotion(id: string, promotion: NarrativePromotion): void;
-    updateStatus(id: string, status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'): void;
+    updateStatus(
+      id: string,
+      status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
+    ): void;
   };
 }) {
   const relationshipKinds = new Map(
-    (input.definitions?.relationshipKinds ?? []).map((definition) => [definition.id, definition] as const)
+    (input.definitions?.relationshipKinds ?? []).map(
+      (definition) => [definition.id, definition] as const
+    )
   );
   const consequenceKinds = new Map(
-    (input.definitions?.consequenceKinds ?? []).map((definition) => [definition.id, definition] as const)
+    (input.definitions?.consequenceKinds ?? []).map(
+      (definition) => [definition.id, definition] as const
+    )
   );
   const detailSchemaValidators = (() => {
     if (!input.definitions) {
@@ -183,10 +180,9 @@ export function createNarrativeStateService(input: {
     });
 
     return new Map(
-      Object.entries(input.definitions.detailSchemas).map(([schemaId, schema]) => [
-        schemaId,
-        ajv.compile(schema)
-      ] as const)
+      Object.entries(input.definitions.detailSchemas).map(
+        ([schemaId, schema]) => [schemaId, ajv.compile(schema)] as const
+      )
     );
   })();
   const threadKinds = new Map(
@@ -301,18 +297,8 @@ export function createNarrativeStateService(input: {
 
     if (definition.directional) {
       if (!directAllowed) {
-        assertRoleRefKind(
-          'source',
-          `relationship kind "${kind}"`,
-          definition.sourceKinds,
-          source
-        );
-        assertRoleRefKind(
-          'target',
-          `relationship kind "${kind}"`,
-          definition.targetKinds,
-          target
-        );
+        assertRoleRefKind('source', `relationship kind "${kind}"`, definition.sourceKinds, source);
+        assertRoleRefKind('target', `relationship kind "${kind}"`, definition.targetKinds, target);
       }
 
       return { source, target };
@@ -351,13 +337,8 @@ export function createNarrativeStateService(input: {
 
     switch (definition.valueMode) {
       case 'none':
-        if (
-          relationship.strengthValue !== undefined ||
-          relationship.rankKey !== undefined
-        ) {
-          throw new Error(
-            `Relationship kind "${kind}" does not allow numeric or ranked values`
-          );
+        if (relationship.strengthValue !== undefined || relationship.rankKey !== undefined) {
+          throw new Error(`Relationship kind "${kind}" does not allow numeric or ranked values`);
         }
         return;
       case 'integer':
@@ -421,10 +402,7 @@ export function createNarrativeStateService(input: {
     return visibility;
   }
 
-  function getStateRecord(
-    stateType: NarrativeStateType,
-    stateId: string
-  ): NarrativeStateRow {
+  function getStateRecord(stateType: NarrativeStateType, stateId: string): NarrativeStateRow {
     if (stateType === 'relationship') {
       const row = input.relationships.get(stateId);
 
@@ -506,17 +484,11 @@ export function createNarrativeStateService(input: {
       throw new Error(`Cannot change thread target for ${existing.id}`);
     }
 
-    if (
-      inputThread.visibility !== undefined &&
-      inputThread.visibility !== existing.visibility
-    ) {
+    if (inputThread.visibility !== undefined && inputThread.visibility !== existing.visibility) {
       throw new Error(`Cannot change thread visibility for ${existing.id}`);
     }
 
-    if (
-      inputThread.promotion !== undefined &&
-      inputThread.promotion !== existing.promotion
-    ) {
+    if (inputThread.promotion !== undefined && inputThread.promotion !== existing.promotion) {
       throw new Error(`Cannot change thread promotion for ${existing.id}`);
     }
   }
@@ -574,8 +546,8 @@ export function createNarrativeStateService(input: {
       strengthValue?: number;
       rankKey?: string;
     }) {
-      const source = resolveRef(relationship.source)!;
-      const target = resolveRef(relationship.target)!;
+      const source = input.resolver.assertResolvable(relationship.source);
+      const target = input.resolver.assertResolvable(relationship.target);
       const definition = relationshipDefinition(relationship.kind);
 
       const normalized = resolveRelationshipEndpoints(
@@ -625,19 +597,27 @@ export function createNarrativeStateService(input: {
       const definition = consequenceDefinition(consequence.kind);
 
       if (definition) {
-        assertRoleRefKind('subject', `consequence kind "${consequence.kind}"`, definition.subjectKinds, subject);
-        assertRoleRefKind('target', `consequence kind "${consequence.kind}"`, definition.targetKinds, target);
+        assertRoleRefKind(
+          'subject',
+          `consequence kind "${consequence.kind}"`,
+          definition.subjectKinds,
+          subject
+        );
+        assertRoleRefKind(
+          'target',
+          `consequence kind "${consequence.kind}"`,
+          definition.targetKinds,
+          target
+        );
 
         if (!definition.scopes.includes(consequence.scope)) {
-          throw new Error(`Invalid scope "${consequence.scope}" for consequence kind "${consequence.kind}"`);
+          throw new Error(
+            `Invalid scope "${consequence.scope}" for consequence kind "${consequence.kind}"`
+          );
         }
       }
 
-      assertConsequenceDetailMatchesSchema(
-        consequence.kind,
-        definition,
-        consequence.detail
-      );
+      assertConsequenceDetailMatchesSchema(consequence.kind, definition, consequence.detail);
 
       const id = randomUUID();
       input.consequences.create({
@@ -707,7 +687,12 @@ export function createNarrativeStateService(input: {
       const definition = threadDefinition(thread.kind);
 
       if (definition) {
-        assertRoleRefKind('subject', `thread kind "${thread.kind}"`, definition.subjectKinds, subject);
+        assertRoleRefKind(
+          'subject',
+          `thread kind "${thread.kind}"`,
+          definition.subjectKinds,
+          subject
+        );
         assertRoleRefKind('target', `thread kind "${thread.kind}"`, definition.targetKinds, target);
       }
 
@@ -769,10 +754,7 @@ export function createNarrativeStateService(input: {
       const row = getStateRecord(resolveInput.stateType, resolveInput.stateId);
       const fromStatus = row.status;
 
-      if (
-        resolveInput.replacementStateId &&
-        !getAnyStateRecord(resolveInput.replacementStateId)
-      ) {
+      if (resolveInput.replacementStateId && !getAnyStateRecord(resolveInput.replacementStateId)) {
         throw new Error(
           `Replacement narrative state not found: ${resolveInput.replacementStateId}`
         );

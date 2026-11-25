@@ -76,11 +76,9 @@ export function createSessionRepository(db: GameDb) {
 
       return id;
     },
-    get(
-      id: string
-    ): SessionRecord | null {
+    get(id: string): SessionRecord | null {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                id,
@@ -92,8 +90,8 @@ export function createSessionRepository(db: GameDb) {
              FROM sessions
              WHERE id = ?`
           )
-          .get(id) as SessionRecord | null
-      ) ?? null;
+          .get(id) as SessionRecord | null) ?? null
+      );
     },
     listByCampaign(campaignId: string): SessionRecord[] {
       return db
@@ -113,7 +111,7 @@ export function createSessionRepository(db: GameDb) {
     },
     getLatestOpenByCampaign(campaignId: string): SessionRecord | null {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                id,
@@ -128,8 +126,8 @@ export function createSessionRepository(db: GameDb) {
              ORDER BY created_at DESC, id DESC
              LIMIT 1`
           )
-          .get(campaignId) as SessionRecord | null
-      ) ?? null;
+          .get(campaignId) as SessionRecord | null) ?? null
+      );
     },
     close(id: string) {
       db.prepare(
@@ -153,12 +151,14 @@ export function createSessionRepository(db: GameDb) {
       return row ? (JSON.parse(row.sceneStateJson) as SceneState) : null;
     },
     setSceneState(id: string, sceneState: SceneState) {
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO session_scene_state (session_id, scene_state_json)
         VALUES (?, ?)
         ON CONFLICT(session_id) DO UPDATE SET
           scene_state_json = excluded.scene_state_json
-      `).run(id, JSON.stringify(sceneState));
+      `
+      ).run(id, JSON.stringify(sceneState));
     }
   };
 

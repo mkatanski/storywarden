@@ -35,39 +35,51 @@ export type ResourceMutationResult = {
 export type ResourceStateService = {
   listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
   listCharacterResources(characterId: string): RuntimeSubjectResourceStateRow[];
-  spendResource(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  } | {
-    characterId: string;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
-  restoreResource(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  } | {
-    characterId: string;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
-  setResourceValue(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    value: number;
-    reasonCode: string;
-  } | {
-    characterId: string;
-    resourceId: string;
-    value: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
+  spendResource(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          resourceId: string;
+          amount: number;
+          reasonCode: string;
+        }
+      | {
+          characterId: string;
+          resourceId: string;
+          amount: number;
+          reasonCode: string;
+        }
+  ): ResourceMutationResult;
+  restoreResource(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          resourceId: string;
+          amount: number;
+          reasonCode: string;
+        }
+      | {
+          characterId: string;
+          resourceId: string;
+          amount: number;
+          reasonCode: string;
+        }
+  ): ResourceMutationResult;
+  setResourceValue(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          resourceId: string;
+          value: number;
+          reasonCode: string;
+        }
+      | {
+          characterId: string;
+          resourceId: string;
+          value: number;
+          reasonCode: string;
+        }
+  ): ResourceMutationResult;
 };
 
 export function normalizeReasonCode(reasonCode: unknown) {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { z, type ZodIssue } from 'zod';
+import { z } from 'zod';
 import { createDatabase, runMigrations, type GameDb } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../db/repositories/character-repository.js';
@@ -33,34 +33,33 @@ const exampleRuntimeSubjectRefSchema = z
     id: exampleStringSchema
   })
   .strict();
-const participantRequestSchema = z
-  .union([
-    z
-      .object({
-        source: z.enum(['rolled', 'hidden_roll']),
-        seed: z.number(),
-        edge: z
-          .object({
-            advantageCount: z.number(),
-            disadvantageCount: z.number()
-          })
-          .strict()
-          .optional()
-      })
-      .strict(),
-    z
-      .object({
-        source: z.literal('passive'),
-        reasonCode: exampleStringSchema
-      })
-      .strict(),
-    z
-      .object({
-        source: z.literal('auto'),
-        reasonCode: exampleStringSchema
-      })
-      .strict()
-  ]);
+const participantRequestSchema = z.union([
+  z
+    .object({
+      source: z.enum(['rolled', 'hidden_roll']),
+      seed: z.number(),
+      edge: z
+        .object({
+          advantageCount: z.number(),
+          disadvantageCount: z.number()
+        })
+        .strict()
+        .optional()
+    })
+    .strict(),
+  z
+    .object({
+      source: z.literal('passive'),
+      reasonCode: exampleStringSchema
+    })
+    .strict(),
+  z
+    .object({
+      source: z.literal('auto'),
+      reasonCode: exampleStringSchema
+    })
+    .strict()
+]);
 
 const exampleCharacterSchema = z
   .object({
@@ -116,7 +115,7 @@ const resolutionAttackRequestSchema = z
     }
 
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['payload', 'opponentSubject'],
       message: 'Attack examples require opponentSubject or targetOverride'
     });
@@ -229,10 +228,7 @@ const effectRemoveRequestSchema = z
 
 const effectExampleSchema = exampleBaseSchema.extend({
   kind: z.literal('effect'),
-  request: z.discriminatedUnion('method', [
-    effectApplyRequestSchema,
-    effectRemoveRequestSchema
-  ])
+  request: z.discriminatedUnion('method', [effectApplyRequestSchema, effectRemoveRequestSchema])
 });
 
 const recoveryExampleSchema = exampleBaseSchema.extend({
@@ -314,7 +310,7 @@ function toMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function formatZodIssues(issues: ZodIssue[]) {
+function formatZodIssues(issues: z.core.$ZodIssue[]) {
   return issues
     .map((issue) => {
       const pathLabel = issue.path.length > 0 ? issue.path.join('.') : '/';
@@ -327,13 +323,13 @@ function isYamlFile(fileName: string) {
   return /\.ya?ml$/i.test(fileName);
 }
 
-function readExampleDocument(filePath: string) {
+function readExampleDocument(filePath: string): unknown {
   return YAML.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
-function exampleCharacterIdIssues(example: ModuleExample): ZodIssue[] {
+function exampleCharacterIdIssues(example: ModuleExample): z.core.$ZodIssue[] {
   const seen = new Set<string>();
-  const issues: ZodIssue[] = [];
+  const issues: z.core.$ZodIssue[] = [];
 
   example.characters.forEach((character, index) => {
     if (seen.has(character.id)) {
@@ -443,11 +439,7 @@ function validateExampleReferences(input: {
     }
   };
 
-  const assertKnownSubjectRef = (
-    subject: unknown,
-    message: string,
-    diagnosticPath: string
-  ) => {
+  const assertKnownSubjectRef = (subject: unknown, message: string, diagnosticPath: string) => {
     if (!subject || typeof subject !== 'object' || Array.isArray(subject)) {
       addReferenceIssue(`${message} must be an object`, diagnosticPath);
       return;
@@ -474,7 +466,11 @@ function validateExampleReferences(input: {
   if (input.example.kind === 'resolution') {
     const profileId = input.example.request.payload.profileId;
 
-    if (typeof profileId === 'string' && knownIds.profileIds && !knownIds.profileIds.has(profileId)) {
+    if (
+      typeof profileId === 'string' &&
+      knownIds.profileIds &&
+      !knownIds.profileIds.has(profileId)
+    ) {
       addReferenceIssue(
         `Unknown resolution profile id "${profileId}"`,
         'request.payload.profileId'
@@ -487,10 +483,7 @@ function validateExampleReferences(input: {
       'request.payload.actorSubject'
     );
 
-    if (
-      input.example.request.method === 'attack' ||
-      input.example.request.method === 'contest'
-    ) {
+    if (input.example.request.method === 'attack' || input.example.request.method === 'contest') {
       assertKnownSubjectRef(
         input.example.request.payload.opponentSubject,
         'Unknown resolution opponentSubject',
@@ -502,21 +495,19 @@ function validateExampleReferences(input: {
   if (input.example.kind === 'resource') {
     const resourceId = input.example.request.payload.resourceId;
 
-    if (typeof resourceId === 'string' && knownIds.resourceIds && !knownIds.resourceIds.has(resourceId)) {
+    if (
+      typeof resourceId === 'string' &&
+      knownIds.resourceIds &&
+      !knownIds.resourceIds.has(resourceId)
+    ) {
       addReferenceIssue(`Unknown resource id "${resourceId}"`, 'request.payload.resourceId');
     }
 
-    if (
-      input.example.request.method === 'spend' ||
-      input.example.request.method === 'restore' ||
-      input.example.request.method === 'set'
-    ) {
-      assertKnownCharacterId(
-        input.example.request.payload.characterId,
-        'Unknown resource characterId',
-        'request.payload.characterId'
-      );
-    }
+    assertKnownCharacterId(
+      input.example.request.payload.characterId,
+      'Unknown resource characterId',
+      'request.payload.characterId'
+    );
   }
 
   if (input.example.kind === 'effect') {
@@ -538,7 +529,11 @@ function validateExampleReferences(input: {
   if (input.example.kind === 'recovery') {
     const recoveryId = input.example.request.payload.recoveryId;
 
-    if (typeof recoveryId === 'string' && knownIds.recoveryIds && !knownIds.recoveryIds.has(recoveryId)) {
+    if (
+      typeof recoveryId === 'string' &&
+      knownIds.recoveryIds &&
+      !knownIds.recoveryIds.has(recoveryId)
+    ) {
       addReferenceIssue(`Unknown recovery id "${recoveryId}"`, 'request.payload.recoveryId');
     }
 
@@ -613,10 +608,7 @@ function validateExampleReferences(input: {
         break;
       case 'set_travel_pace':
         if (knownIds.travelPaceIds && !knownIds.travelPaceIds.has(command.paceId)) {
-          addReferenceIssue(
-            `Unknown travel pace id "${command.paceId}"`,
-            'request.command.paceId'
-          );
+          addReferenceIssue(`Unknown travel pace id "${command.paceId}"`, 'request.command.paceId');
         }
         break;
       case 'start_rest':
@@ -677,19 +669,14 @@ export function loadModuleExampleEntries(examplesDir: string): ModuleExampleEntr
 }
 
 export function loadModuleExamples(examplesDir: string): ModuleExample[] {
-  return loadModuleExampleEntries(examplesDir).flatMap((entry) =>
-    entry.ok ? [entry.value] : []
-  );
+  return loadModuleExampleEntries(examplesDir).flatMap((entry) => (entry.ok ? [entry.value] : []));
 }
 
 export function validateModuleExamples(input: {
   identity: ExampleIdentity;
   knownIds?: ExampleKnownIds;
   examplesDir: string;
-  characterSchemaValidator?: Pick<
-    ReturnType<typeof createCharacterSchemaValidator>,
-    'validate'
-  >;
+  characterSchemaValidator?: Pick<ReturnType<typeof createCharacterSchemaValidator>, 'validate'>;
 }): ModuleDiagnostic[] {
   if (!fs.existsSync(input.examplesDir)) {
     return [];
@@ -706,13 +693,7 @@ export function validateModuleExamples(input: {
       try {
         input.characterSchemaValidator?.validate(sheet);
       } catch (error) {
-        addExampleDiagnostic(
-          diagnostics,
-          input.identity,
-          fileName,
-          toMessage(error),
-          sheetPath
-        );
+        addExampleDiagnostic(diagnostics, input.identity, fileName, toMessage(error), sheetPath);
       }
     };
 
@@ -824,14 +805,13 @@ function createExampleRuntime(
       effectService,
       transaction: <T>(work: () => T) => db.transaction(work)()
     });
-    const cadenceDefinitions =
-      system.cadence?.definitions ?? {
-        initiative: undefined,
-        counters: [],
-        actionSlots: [],
-        travelPaces: [],
-        restKinds: []
-      };
+    const cadenceDefinitions = system.cadence?.definitions ?? {
+      initiative: undefined,
+      counters: [],
+      actionSlots: [],
+      travelPaces: [],
+      restKinds: []
+    };
     const cadenceProjector = createCadenceProjector({
       state: cadenceState,
       cadenceDefinitions
@@ -1006,7 +986,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'resource': {
@@ -1040,7 +1020,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'effect': {
@@ -1065,7 +1045,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'recovery': {
@@ -1082,7 +1062,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       case 'cadence': {
@@ -1093,7 +1073,7 @@ async function runSingleExample(
           kind: example.kind,
           ok: matchesExpectedFields(result, example.expect),
           expected: example.expect,
-          actual: result as Record<string, unknown>
+          actual: result
         };
       }
       default: {

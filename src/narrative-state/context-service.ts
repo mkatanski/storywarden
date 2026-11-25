@@ -88,11 +88,7 @@ function buildRelevantRefSet(input: RelevantRefInput) {
   ]);
 }
 
-function hasRelevantRef(
-  refs: Set<string>,
-  refKind?: string | null,
-  refId?: string | null
-) {
+function hasRelevantRef(refs: Set<string>, refKind?: string | null, refId?: string | null) {
   return !!refKind && !!refId && refs.has(`${refKind}:${refId}`);
 }
 

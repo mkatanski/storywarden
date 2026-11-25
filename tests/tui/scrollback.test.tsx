@@ -1,10 +1,9 @@
-import React from 'react';
 import chalk from 'chalk';
-import {render} from 'ink-testing-library';
-import {afterAll, beforeAll, describe, expect, it} from 'vitest';
-import {Scrollback} from '../../src/tui/components/scrollback.js';
-import type {Message} from '../../src/tui/hooks/use-messages.js';
-import type {Selection} from '../../src/tui/hooks/use-selection.js';
+import { render } from 'ink-testing-library';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Scrollback } from '../../src/tui/components/scrollback.js';
+import type { Message } from '../../src/tui/hooks/use-messages.js';
+import type { Selection } from '../../src/tui/hooks/use-selection.js';
 
 describe('Scrollback', () => {
   let previousChalkLevel: typeof chalk.level;
@@ -18,10 +17,10 @@ describe('Scrollback', () => {
 
   it('renders both user and gm messages when pending is null', () => {
     const messages: Message[] = [
-      {id: '1', role: 'user', text: 'hello there'},
-      {id: '2', role: 'gm', text: 'greetings traveler'}
+      { id: '1', role: 'user', text: 'hello there' },
+      { id: '2', role: 'gm', text: 'greetings traveler' }
     ];
-    const {lastFrame} = render(
+    const { lastFrame } = render(
       <Scrollback
         messages={messages}
         pending={null}
@@ -36,7 +35,7 @@ describe('Scrollback', () => {
   });
 
   it('renders the pending spinner label when pending is set', () => {
-    const {lastFrame} = render(
+    const { lastFrame } = render(
       <Scrollback
         messages={[]}
         pending="GM is thinking…"
@@ -50,12 +49,12 @@ describe('Scrollback', () => {
   });
 
   it('slices the visible window according to scrollOffset', () => {
-    const messages: Message[] = Array.from({length: 8}, (_, i) => ({
+    const messages: Message[] = Array.from({ length: 8 }, (_, i) => ({
       id: `m${i}`,
       role: 'user' as const,
       text: `message ${i}`
     }));
-    const {lastFrame} = render(
+    const { lastFrame } = render(
       <Scrollback
         messages={messages}
         pending={null}
@@ -70,15 +69,13 @@ describe('Scrollback', () => {
   });
 
   it('renders an inverse-video slice over the selected region', () => {
-    const messages: Message[] = [
-      {id: 'm0', role: 'user', text: 'hello world'}
-    ];
+    const messages: Message[] = [{ id: 'm0', role: 'user', text: 'hello world' }];
     const selection: Selection = {
-      anchor: {line: 0, col: 6},
-      focus: {line: 0, col: 11},
-      active: false,
+      anchor: { line: 0, col: 6 },
+      focus: { line: 0, col: 11 },
+      active: false
     };
-    const {lastFrame} = render(
+    const { lastFrame } = render(
       <Scrollback
         messages={messages}
         pending={null}
@@ -89,6 +86,6 @@ describe('Scrollback', () => {
       />
     );
     const frame = lastFrame() ?? '';
-    expect(frame).toMatch(/\u001b\[7mworld\u001b\[27m/);
+    expect(frame).toContain('\u001b[7mworld\u001b[27m');
   });
 });

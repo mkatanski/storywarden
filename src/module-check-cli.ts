@@ -2,57 +2,60 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkInstalledModules, parseModuleTarget } from './modules/checker.js';
 import { createModuleDiagnostic, formatModuleDiagnostics } from './modules/diagnostics.js';
+import { promiseTry } from './core/promise-try.js';
 
 const SYSTEMS_ROOT = new URL('../systems/', import.meta.url);
 
-export async function main(argv = process.argv.slice(2)) {
-  const targetArg = argv.find((argument) => argument !== '--');
-  let target;
+export function main(argv = process.argv.slice(2)) {
+  return promiseTry(() => {
+    const targetArg = argv.find((argument) => argument !== '--');
+    let target;
 
-  if (targetArg) {
-    try {
-      target = parseModuleTarget(targetArg);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(
-        formatModuleDiagnostics([
-          createModuleDiagnostic({
-            code: 'module_target_invalid',
-            message,
-            path: 'module-target'
-          })
-        ])
-      );
+    if (targetArg) {
+      try {
+        target = parseModuleTarget(targetArg);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(
+          formatModuleDiagnostics([
+            createModuleDiagnostic({
+              code: 'module_target_invalid',
+              message,
+              path: 'module-target'
+            })
+          ])
+        );
+        process.exitCode = 1;
+        return;
+      }
+    }
+
+    const result = checkInstalledModules({
+      systemsRoot: SYSTEMS_ROOT,
+      target
+    });
+
+    if (result.hasErrors) {
+      console.error(formatModuleDiagnostics(result.diagnostics));
       process.exitCode = 1;
       return;
     }
-  }
 
-  const result = checkInstalledModules({
-    systemsRoot: SYSTEMS_ROOT,
-    target
+    if (result.modules.length === 0) {
+      console.log('OK');
+      return;
+    }
+
+    console.log(
+      `OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
+    );
   });
-
-  if (result.hasErrors) {
-    console.error(formatModuleDiagnostics(result.diagnostics));
-    process.exitCode = 1;
-    return;
-  }
-
-  if (result.modules.length === 0) {
-    console.log('OK');
-    return;
-  }
-
-  console.log(
-    `OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
-  );
 }
 
 const entrypoint = process.argv[1];
 
 if (entrypoint && import.meta.url === pathToFileURL(path.resolve(entrypoint)).href) {
-  void main().catch((error) => {
+  void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
 
     console.error(message);

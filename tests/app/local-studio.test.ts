@@ -15,9 +15,7 @@ async function createTempDir() {
 }
 
 afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
-  );
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 describe('createLocalStudio', () => {
@@ -29,11 +27,12 @@ describe('createLocalStudio', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateDraft: async () => ({
-          slug: 'bell-of-tides',
-          title: 'The Bell of Tides',
-          synopsis: 'A ruined abbey calls from below the marsh.'
-        })
+        generateDraft: () =>
+          Promise.resolve({
+            slug: 'bell-of-tides',
+            title: 'The Bell of Tides',
+            synopsis: 'A ruined abbey calls from below the marsh.'
+          })
       }
     );
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
@@ -408,34 +409,34 @@ describe('createEffectStateService', () => {
         remaining: 1
       }
     }
-  ])('rejects duration updates inconsistent with module-owned duration rules for $effectId', ({
-    effectId,
-    invalidDuration
-  }) => {
-    const { service, effectRepo } = seedService();
-    const applied = service.applyEffect({
-      subject: characterSubject,
-      effectId,
-      reasonCode: 'apply'
-    });
+  ])(
+    'rejects duration updates inconsistent with module-owned duration rules for $effectId',
+    ({ effectId, invalidDuration }) => {
+      const { service, effectRepo } = seedService();
+      const applied = service.applyEffect({
+        subject: characterSubject,
+        effectId,
+        reasonCode: 'apply'
+      });
 
-    expect(() =>
-      service.expireEffects({
-        effectStateIds: [],
-        durationUpdates: [
-          {
-            effectStateId: applied.effectStateId,
-            duration: invalidDuration
-          }
-        ],
-        reasonCode: 'expire'
-      })
-    ).toThrow(/Invalid duration update/);
+      expect(() =>
+        service.expireEffects({
+          effectStateIds: [],
+          durationUpdates: [
+            {
+              effectStateId: applied.effectStateId,
+              duration: invalidDuration
+            }
+          ],
+          reasonCode: 'expire'
+        })
+      ).toThrow(/Invalid duration update/);
 
-    expect(effectRepo.get(applied.effectStateId)).toMatchObject({
-      status: 'active'
-    });
-  });
+      expect(effectRepo.get(applied.effectStateId)).toMatchObject({
+        status: 'active'
+      });
+    }
+  );
 
   it('does not partially persist earlier duration updates when a later update violates duration rules', () => {
     const { service, effectRepo } = seedService();

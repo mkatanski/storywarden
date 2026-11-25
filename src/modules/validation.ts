@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Ajv } from 'ajv';
+import { Ajv, type AnySchema } from 'ajv';
 import YAML from 'yaml';
 import { creationConfigSchema } from '../characters/creation-service.js';
 import { createCharacterSchemaValidator } from '../characters/schema-validator.js';
@@ -21,11 +21,7 @@ import {
 } from '../rules/definition-loader.js';
 import { validateModuleExamples } from './examples.js';
 import type { LoadedSystemModule, ModuleManifest, ModuleRule } from './types.js';
-import {
-  createModuleDiagnostic,
-  hasModuleErrors,
-  type ModuleDiagnostic
-} from './diagnostics.js';
+import { createModuleDiagnostic, hasModuleErrors, type ModuleDiagnostic } from './diagnostics.js';
 import { z } from 'zod';
 import { moduleRuleSchema, rawModuleManifestSchema } from './types.js';
 
@@ -120,10 +116,7 @@ function resolveReadableModulePath(
     const absolutePath = path.resolve(rootRealPath, relativePath);
     const relativeToLexicalRoot = path.relative(rootRealPath, absolutePath);
 
-    if (
-      relativeToLexicalRoot.startsWith('..') ||
-      path.isAbsolute(relativeToLexicalRoot)
-    ) {
+    if (relativeToLexicalRoot.startsWith('..') || path.isAbsolute(relativeToLexicalRoot)) {
       throw new Error(
         `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
       );
@@ -145,9 +138,7 @@ function resolveReadableModulePath(
     }
 
     if (kind === 'directory' && !stats.isDirectory()) {
-      throw new Error(
-        `Expected ${description} to resolve to a directory: ${relativePath}`
-      );
+      throw new Error(`Expected ${description} to resolve to a directory: ${relativePath}`);
     }
 
     fs.accessSync(resolvedPath, fs.constants.R_OK);
@@ -181,26 +172,21 @@ function resolveOptionalReadableModulePath(
       return null;
     }
 
-    return resolveReadableModulePath(
-      identity,
-      relativePath,
-      kind,
-      description,
-      diagnostics
-    );
+    return resolveReadableModulePath(identity, relativePath, kind, description, diagnostics);
   } catch {
     return null;
   }
 }
 
-function parseYamlDocument(pathname: string) {
+function parseYamlDocument(pathname: string): unknown {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 
-function parseYamlDocuments(pathname: string) {
-  return YAML.parseAllDocuments(fs.readFileSync(pathname, 'utf8')).map((document) =>
-    document.toJS()
-  );
+function parseYamlDocuments(pathname: string): unknown[] {
+  return YAML.parseAllDocuments(fs.readFileSync(pathname, 'utf8')).map((document) => {
+    const value: unknown = document.toJS();
+    return value;
+  });
 }
 
 function validateCharacterSchemaDocument(
@@ -210,7 +196,8 @@ function validateCharacterSchemaDocument(
   diagnostics: ModuleDiagnostic[]
 ) {
   try {
-    ajv.compile(parseYamlDocument(characterSchemaPath));
+    // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
+    ajv.compile(parseYamlDocument(characterSchemaPath) as AnySchema);
   } catch (error) {
     addPathDiagnostic(
       diagnostics,
@@ -263,9 +250,7 @@ function validateRawManifest(
   const manifestPath = path.join(rootDir, 'module.yaml');
 
   try {
-    const manifest = rawModuleManifestSchema.parse(
-      parseYamlDocument(manifestPath)
-    );
+    const manifest = rawModuleManifestSchema.parse(parseYamlDocument(manifestPath));
 
     if (manifest.extensions.mode !== 'declarative') {
       addDiagnostic(diagnostics, {
@@ -457,15 +442,8 @@ function validateLoadedCompendiumIntegrity(input: {
   recipeFile: string;
   diagnostics: ModuleDiagnostic[];
 }) {
-  const {
-    identity,
-    compendium,
-    ruleIds,
-    definitionsFile,
-    sourcesFile,
-    recipeFile,
-    diagnostics
-  } = input;
+  const { identity, compendium, ruleIds, definitionsFile, sourcesFile, recipeFile, diagnostics } =
+    input;
   const kindDefinitions = new Map(
     compendium.definitions.kinds.map((kindDefinition) => [kindDefinition.id, kindDefinition])
   );
@@ -480,12 +458,10 @@ function validateLoadedCompendiumIntegrity(input: {
   const knownSourceIds = new Set(
     compendium.sources.sources.map((sourceDefinition) => sourceDefinition.id)
   );
-  const knownRefs = new Set(
-    compendium.records.map((record) => `${record.kind}:${record.id}`)
-  );
+  const knownRefs = new Set(compendium.records.map((record) => `${record.kind}:${record.id}`));
 
   function recordLocation(recordIndex: number) {
-    const entry = compendium.recordEntries[recordIndex];
+    const entry = compendium.recordEntries.at(recordIndex);
 
     return {
       file: entry?.sourceFile ?? definitionsFile,
@@ -649,10 +625,7 @@ function validateLoadedCompendiumIntegrity(input: {
         });
       }
 
-      if (
-        kindDefinition &&
-        !kindDefinition.relationshipKinds.includes(relationship.kind)
-      ) {
+      if (kindDefinition && !kindDefinition.relationshipKinds.includes(relationship.kind)) {
         addDiagnostic(diagnostics, {
           code: 'module_compendium_invalid',
           message: `Record "${record.kind}:${record.id}" uses relationship kind "${relationship.kind}" not allowed for source kind "${record.kind}"`,
@@ -673,10 +646,7 @@ function validateLoadedCompendiumIntegrity(input: {
         });
       }
 
-      if (
-        relationshipDefinition &&
-        !relationshipDefinition.sourceKinds.includes(record.kind)
-      ) {
+      if (relationshipDefinition && !relationshipDefinition.sourceKinds.includes(record.kind)) {
         addDiagnostic(diagnostics, {
           code: 'module_compendium_invalid',
           message: `Relationship kind "${relationship.kind}" does not allow source kind "${record.kind}"`,
@@ -722,10 +692,7 @@ function validateLoadedCompendiumIntegrity(input: {
       }
 
       const qualifierDefinitions = new Map(
-        relationshipDefinition?.qualifierKeys.map((qualifier) => [
-          qualifier.key,
-          qualifier
-        ]) ?? []
+        relationshipDefinition?.qualifierKeys.map((qualifier) => [qualifier.key, qualifier]) ?? []
       );
 
       relationship.qualifiers.forEach((qualifier, qualifierIndex) => {
@@ -1031,10 +998,7 @@ function validateLoadedRuleIntegrity(input: {
         });
       }
 
-      if (
-        relationshipDefinition &&
-        !relationshipDefinition.sourceKinds.includes('rules_section')
-      ) {
+      if (relationshipDefinition && !relationshipDefinition.sourceKinds.includes('rules_section')) {
         addDiagnostic(diagnostics, {
           code: 'module_rule_invalid',
           message: `Relationship kind "${relationship.kind}" does not allow source kind "rules_section"`,
@@ -1080,10 +1044,7 @@ function validateLoadedRuleIntegrity(input: {
       }
 
       const qualifierDefinitions = new Map(
-        relationshipDefinition?.qualifierKeys.map((qualifier) => [
-          qualifier.key,
-          qualifier
-        ]) ?? []
+        relationshipDefinition?.qualifierKeys.map((qualifier) => [qualifier.key, qualifier]) ?? []
       );
 
       relationship.qualifiers.forEach((qualifier, qualifierIndex) => {
@@ -1228,22 +1189,11 @@ function validateLoadedModuleIntegrity(input: {
   rules: LoadedRuleDocument[];
   diagnostics: ModuleDiagnostic[];
 }) {
-  const {
-    identity,
-    resources,
-    effects,
-    resolution,
-    cadence,
-    narrative,
-    compendium,
-    rules,
-    diagnostics
-  } = input;
+  const { identity, resources, effects, resolution, cadence, compendium, rules, diagnostics } =
+    input;
 
   const counterIds = new Set(cadence?.definitions.counters.map((counter) => counter.id) ?? []);
-  const resolutionProfileIds = new Set(
-    resolution?.profiles.map((profile) => profile.id) ?? []
-  );
+  const resolutionProfileIds = new Set(resolution?.profiles.map((profile) => profile.id) ?? []);
 
   if (cadence?.definitions.initiative?.mode === 'profile') {
     const profileId = cadence.definitions.initiative.profileId;
@@ -1284,7 +1234,7 @@ function validateLoadedModuleIntegrity(input: {
             rootDir: identity.rootDir,
             moduleId: identity.moduleId,
             moduleVersion: identity.moduleVersion,
-            file: cadence?.definitionsFile ?? 'cadence/definitions.yaml',
+            file: cadence.definitionsFile,
             path: `restKinds[${restKindIndex}].completionRecoveries[${recoveryIndex}]`,
             related: [
               {
@@ -1485,8 +1435,7 @@ export function inspectSystemModule(
     : null;
 
   const advancementDerivedActorState =
-    advancementDerivedActorStateConfigPath &&
-    manifest.capabilities?.advancementDerivedActorState
+    advancementDerivedActorStateConfigPath && manifest.capabilities?.advancementDerivedActorState
       ? (() => {
           const provider = manifest.capabilities.advancementDerivedActorState.provider;
           const providerKnown = hasAdvancementDerivedStateProvider(provider);
@@ -1789,8 +1738,7 @@ export function inspectSystemModule(
     compendium: compendium
       ? {
           bundle: compendium,
-          definitionsFile:
-            manifest.compendium?.definitions ?? 'compendium/definitions.yaml',
+          definitionsFile: manifest.compendium?.definitions ?? 'compendium/definitions.yaml',
           sourcesFile: manifest.compendium?.sources ?? 'compendium/sources.yaml',
           recipeFile: manifest.compendium?.recipes ?? 'compendium/recipes.yaml'
         }
@@ -1822,9 +1770,7 @@ export function inspectSystemModule(
               resourceIds: new Set(
                 stateDefinitions.resources.resources.map((resource) => resource.id)
               ),
-              effectIds: new Set(
-                stateDefinitions.effects.effects.map((effect) => effect.id)
-              ),
+              effectIds: new Set(stateDefinitions.effects.effects.map((effect) => effect.id)),
               recoveryIds: new Set(
                 stateDefinitions.resources.recoveries.map((recovery) => recovery.id)
               )
@@ -1832,25 +1778,15 @@ export function inspectSystemModule(
           : {}),
         ...(resolution
           ? {
-              profileIds: new Set(
-                resolution.profiles.map((profile) => profile.id)
-              )
+              profileIds: new Set(resolution.profiles.map((profile) => profile.id))
             }
           : {}),
         ...(cadence
           ? {
-              counterIds: new Set(
-                cadence.definitions.counters.map((counter) => counter.id)
-              ),
-              travelPaceIds: new Set(
-                cadence.definitions.travelPaces.map((pace) => pace.id)
-              ),
-              restKindIds: new Set(
-                cadence.definitions.restKinds.map((restKind) => restKind.id)
-              ),
-              actionSlotIds: new Set(
-                cadence.definitions.actionSlots.map((slot) => slot.id)
-              )
+              counterIds: new Set(cadence.definitions.counters.map((counter) => counter.id)),
+              travelPaceIds: new Set(cadence.definitions.travelPaces.map((pace) => pace.id)),
+              restKindIds: new Set(cadence.definitions.restKinds.map((restKind) => restKind.id)),
+              actionSlotIds: new Set(cadence.definitions.actionSlots.map((slot) => slot.id))
             }
           : {})
       };

@@ -1,13 +1,12 @@
-import React from 'react';
-import {Box, Text} from 'ink';
-import type {ShellViewState} from '../../app/shell.js';
+import { Box, Text } from 'ink';
+import type { ShellViewState } from '../../app/shell.js';
 
 type Props = {
   state: ShellViewState;
 };
 
-export function Header({state}: Props) {
-  const {activeCampaign, activeSession, systemModule, playMode, phase} = state;
+export function Header({ state }: Props) {
+  const { activeCampaign, activeSession, systemModule, playMode, phase } = state;
   return (
     <Box flexDirection="column">
       <Box flexDirection="row">

@@ -25,8 +25,8 @@ Goal:
 Current status:
 
 - completed on `main`: `Platform capability model`, `Rules and compendium
-  foundation`, `Derived values and progression`, `Inventory, powers, and
-  creatures runtime support`
+foundation`, `Derived values and progression`, `Inventory, powers, and
+creatures runtime support`
 - complete: focused level 1-3 `First dnd5e-basic module slice` with module
   validation and authoring-only examples
 - remaining in Phase 1: `Validation and live-play proof`
@@ -60,7 +60,7 @@ Parallelism:
 Critical path:
 
 - completed critical-path work: `Platform capability model`, `Derived values
-  and progression`, `Inventory, powers, and creatures runtime support`
+and progression`, `Inventory, powers, and creatures runtime support`
 - remaining critical-path work: `Validation and live-play proof`
 
 Recommended order:
@@ -137,7 +137,7 @@ Parallelism:
   `AI-assisted setting and campaign authoring` once the model boundaries are
   stable enough.
 - `Runtime setting and campaign context assembly` can run in parallel with `GM
-  prep and reference surfaces` once storage and retrieval contracts are clear.
+prep and reference surfaces` once storage and retrieval contracts are clear.
 - `Narrative and canon integration` can advance in parallel with runtime
   context work, but it should follow the approved artifact boundaries rather
   than inventing a second setting or campaign model.
@@ -165,9 +165,9 @@ Ordering note:
 - `Setting/world layer` and `Campaign artifact model` can overlap, but they
   must agree on the world-pack plus campaign-overlay model.
 - `AI-assisted setting and campaign authoring` can overlap with `Setting and
-  campaign storage and indexing` once the artifact models are stable.
+campaign storage and indexing` once the artifact models are stable.
 - `Runtime setting and campaign context assembly` can overlap with `GM prep and
-  reference surfaces`.
+reference surfaces`.
 - `Narrative and canon integration` should start early enough to shape the
   boundaries, even if it finishes later in the phase.
 
@@ -274,7 +274,7 @@ Parallelism:
 - `Attribution and review flow` can run in parallel with normalization once the
   import artifact shape is understood.
 - `Artifact promotion into settings and live campaigns` and `Runtime
-  convergence` should be treated as later-phase epics because they depend on
+convergence` should be treated as later-phase epics because they depend on
   accepted imported artifact shapes and existing campaign-runtime behavior.
 
 Critical path:
@@ -299,7 +299,7 @@ Ordering note:
 - `Import workspace` and `Text ingestion and segmentation` can begin close
   together.
 - `Attribution and review flow` can overlap with `Import classification and
-  normalization`.
+normalization`.
 - `Runtime convergence` should be treated as the final epic because it proves
   imported artifacts behave like normal setting and campaign artifacts at
   runtime.

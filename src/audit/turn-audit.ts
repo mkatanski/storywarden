@@ -47,9 +47,9 @@ function compareOwnerAuditEntries(
   return rightEventId - leftEventId;
 }
 
-export function collectOwnerAuditEntries<T extends { visibility: Visibility; createdAt?: string | null; eventId?: number }>(
-  entries: T[]
-) {
+export function collectOwnerAuditEntries<
+  T extends { visibility: Visibility; createdAt?: string | null; eventId?: number }
+>(entries: T[]) {
   return entries.filter((entry) => entry.visibility !== 'public').sort(compareOwnerAuditEntries);
 }
 

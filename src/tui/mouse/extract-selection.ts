@@ -1,13 +1,8 @@
-export type SelectionAnchor = {line: number; col: number};
+export type SelectionAnchor = { line: number; col: number };
 
-export function extractSelection(
-  lines: string[],
-  a: SelectionAnchor,
-  b: SelectionAnchor,
-): string {
+export function extractSelection(lines: string[], a: SelectionAnchor, b: SelectionAnchor): string {
   if (lines.length === 0) return '';
-  const [start, end] =
-    a.line < b.line || (a.line === b.line && a.col <= b.col) ? [a, b] : [b, a];
+  const [start, end] = a.line < b.line || (a.line === b.line && a.col <= b.col) ? [a, b] : [b, a];
 
   if (start.line === end.line) {
     const text = lines[start.line] ?? '';

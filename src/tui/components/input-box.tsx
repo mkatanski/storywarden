@@ -1,5 +1,6 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {Box, Text, useInput} from 'ink';
+import { useEffect, useRef, useState } from 'react';
+import { Box, Text, useInput } from 'ink';
+import { stripMouseFragments } from '../mouse/strip-fragments.js';
 
 type InputBoxProps = {
   value: string;
@@ -14,13 +15,6 @@ const CURSOR_CHAR = '\u2588';
 
 type Key = Parameters<Parameters<typeof useInput>[0]>[1];
 
-const MOUSE_OR_CSI_FRAGMENT =
-  /(?:\x1b?\[<\d+;\d+;\d+[Mm])|\x1b\[[\d;]*[A-Za-z]/g;
-
-function stripMouseFragments(input: string): string {
-  return input.replace(MOUSE_OR_CSI_FRAGMENT, '');
-}
-
 function isPrintable(input: string, key: Key): boolean {
   if (input.length === 0) return false;
   if (key.ctrl || key.meta || key.escape) return false;
@@ -32,32 +26,25 @@ function isPrintable(input: string, key: Key): boolean {
   return true;
 }
 
-function locateCursor(
-  lines: string[],
-  cursor: number
-): {row: number; col: number} {
+function locateCursor(lines: string[], cursor: number): { row: number; col: number } {
   let remaining = cursor;
   for (let row = 0; row < lines.length; row++) {
-    const len = lines[row]!.length;
+    const len = lines[row].length;
     if (remaining <= len) {
-      return {row, col: remaining};
+      return { row, col: remaining };
     }
     remaining -= len + 1;
   }
   const row = lines.length - 1;
-  return {row, col: lines[row]!.length};
+  return { row, col: lines[row].length };
 }
 
-function offsetForRowCol(
-  lines: string[],
-  row: number,
-  col: number
-): number {
+function offsetForRowCol(lines: string[], row: number, col: number): number {
   let offset = 0;
   for (let i = 0; i < row; i++) {
-    offset += lines[i]!.length + 1;
+    offset += lines[i].length + 1;
   }
-  const clampedCol = Math.min(col, lines[row]!.length);
+  const clampedCol = Math.min(col, lines[row].length);
   return offset + clampedCol;
 }
 
@@ -66,7 +53,7 @@ export function InputBox({
   onChange,
   onSubmit,
   disabled = false,
-  suppressSubmit = false,
+  suppressSubmit = false
 }: InputBoxProps) {
   const [cursor, setCursor] = useState<number>(value.length);
   const preferredColRef = useRef<number | null>(null);
@@ -132,15 +119,13 @@ export function InputBox({
 
       if (key.upArrow || key.downArrow) {
         const lines = value.split('\n');
-        const {row, col} = locateCursor(lines, cursor);
+        const { row, col } = locateCursor(lines, cursor);
         const targetRow = key.upArrow ? row - 1 : row + 1;
         if (targetRow < 0 || targetRow >= lines.length) return;
         if (preferredColRef.current === null) {
           preferredColRef.current = col;
         }
-        setCursor(
-          offsetForRowCol(lines, targetRow, preferredColRef.current)
-        );
+        setCursor(offsetForRowCol(lines, targetRow, preferredColRef.current));
         return;
       }
 
@@ -160,29 +145,22 @@ export function InputBox({
         setCursor(cursor + cleaned.length);
       }
     },
-    {isActive: !disabled}
+    { isActive: !disabled }
   );
 
   const lines = value.split('\n');
-  const {row: cursorRow, col: cursorCol} = locateCursor(lines, cursor);
+  const { row: cursorRow, col: cursorCol } = locateCursor(lines, cursor);
   const start = Math.max(0, cursorRow - (MAX_VISIBLE_ROWS - 1));
   const end = Math.min(lines.length, start + MAX_VISIBLE_ROWS);
   const visibleLines = lines.slice(start, end);
 
   return (
-    <Box
-      borderStyle="round"
-      borderDimColor={disabled}
-      paddingX={1}
-      flexDirection="column"
-    >
+    <Box borderStyle="round" borderDimColor={disabled} paddingX={1} flexDirection="column">
       {visibleLines.map((line, i) => {
         const absoluteRow = start + i;
         const isCursorRow = absoluteRow === cursorRow && !disabled;
         if (!isCursorRow) {
-          return (
-            <Text key={`row-${absoluteRow}`}>{line.length > 0 ? line : ' '}</Text>
-          );
+          return <Text key={`row-${absoluteRow}`}>{line.length > 0 ? line : ' '}</Text>;
         }
         const left = line.slice(0, cursorCol);
         const right = line.slice(cursorCol);

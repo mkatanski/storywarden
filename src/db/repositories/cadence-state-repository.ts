@@ -36,7 +36,7 @@ export function createCadenceStateRepository(db: GameDb) {
     },
     getSession(sessionId: string) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                session_id AS sessionId,
@@ -55,8 +55,8 @@ export function createCadenceStateRepository(db: GameDb) {
               activeRestStateId: string | null;
               lastProgressionSequence: number;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     },
     addElapsed(input: {
       scopeType: ProgressionScopeType;
@@ -75,13 +75,9 @@ export function createCadenceStateRepository(db: GameDb) {
            total_amount = progression_elapsed_state.total_amount + excluded.total_amount`
       ).run(input.scopeType, input.scopeId, input.unit, input.amount);
     },
-    getElapsed(input: {
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      unit: string;
-    }) {
+    getElapsed(input: { scopeType: ProgressionScopeType; scopeId: string; unit: string }) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                scope_type AS scopeType,
@@ -98,8 +94,8 @@ export function createCadenceStateRepository(db: GameDb) {
               unit: string;
               totalAmount: number;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     },
     listElapsedBySession(sessionId: string) {
       return db
@@ -165,13 +161,9 @@ export function createCadenceStateRepository(db: GameDb) {
            value = excluded.value`
       ).run(input.scopeType, input.scopeId, input.counterKey, input.value);
     },
-    getCounter(input: {
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      counterKey: string;
-    }) {
+    getCounter(input: { scopeType: ProgressionScopeType; scopeId: string; counterKey: string }) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                scope_type AS scopeType,
@@ -188,8 +180,8 @@ export function createCadenceStateRepository(db: GameDb) {
               counterKey: string;
               value: number;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     },
     listCountersBySession(sessionId: string) {
       return db
@@ -271,7 +263,7 @@ export function createCadenceStateRepository(db: GameDb) {
     },
     getEncounter(encounterId: string) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                encounter_id AS encounterId,
@@ -292,8 +284,8 @@ export function createCadenceStateRepository(db: GameDb) {
               activeTurnNumber: number;
               initiativeOrderVersion: number | null;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     },
     replaceCombatants(
       encounterId: string,
@@ -391,7 +383,7 @@ export function createCadenceStateRepository(db: GameDb) {
         subject: {
           kind: combatant.subjectKind,
           id: combatant.subjectId
-        } as RuntimeSubjectRef,
+        },
         characterId:
           combatant.subjectKind === 'character' ? combatant.subjectId : combatant.characterId,
         displayName: combatant.displayName,
@@ -459,17 +451,11 @@ export function createCadenceStateRepository(db: GameDb) {
            pace_id = excluded.pace_id,
            status = excluded.status,
            metadata_json = excluded.metadata_json`
-      ).run(
-        input.travelStateId,
-        input.sessionId,
-        input.paceId,
-        input.status,
-        input.metadataJson
-      );
+      ).run(input.travelStateId, input.sessionId, input.paceId, input.status, input.metadataJson);
     },
     getActiveTravelState(sessionId: string) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                travel_state_id AS travelStateId,
@@ -494,8 +480,8 @@ export function createCadenceStateRepository(db: GameDb) {
               status: 'active' | 'ended';
               metadataJson: string;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     },
     upsertRestState(input: {
       restStateId: string;
@@ -516,17 +502,11 @@ export function createCadenceStateRepository(db: GameDb) {
            rest_kind_id = excluded.rest_kind_id,
            status = excluded.status,
            metadata_json = excluded.metadata_json`
-      ).run(
-        input.restStateId,
-        input.sessionId,
-        input.restKindId,
-        input.status,
-        input.metadataJson
-      );
+      ).run(input.restStateId, input.sessionId, input.restKindId, input.status, input.metadataJson);
     },
     getActiveRestState(sessionId: string) {
       return (
-        db
+        (db
           .prepare(
             `SELECT
                rest_state_id AS restStateId,
@@ -551,8 +531,8 @@ export function createCadenceStateRepository(db: GameDb) {
               status: 'in_progress' | 'completed' | 'interrupted';
               metadataJson: string;
             }
-          | undefined
-      ) ?? null;
+          | undefined) ?? null
+      );
     }
   };
 }

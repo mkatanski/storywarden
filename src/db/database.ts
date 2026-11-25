@@ -51,9 +51,8 @@ export function runMigrations(db: GameDb): void {
   });
 
   for (const file of migrationFiles) {
-    const applied = db
-      .prepare('SELECT 1 FROM schema_migrations WHERE name = ?')
-      .get(file) as { 1: number } | undefined;
+    const applied = db.prepare('SELECT 1 FROM schema_migrations WHERE name = ?').get(file) as
+      { 1: number } | undefined;
 
     if (applied) {
       continue;

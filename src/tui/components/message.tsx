@@ -1,12 +1,11 @@
-import React from 'react';
-import {Box, Text} from 'ink';
-import {renderMarkdown} from '../markdown/render.js';
-import type {Message} from '../hooks/use-messages.js';
+import { Box, Text } from 'ink';
+import { renderMarkdown } from '../markdown/render.js';
+import type { Message } from '../hooks/use-messages.js';
 
-const LABELS = {user: 'you', gm: 'GM ', system: 'sys'} as const;
-const COLORS = {user: 'cyan', gm: 'green', system: 'gray'} as const;
+const LABELS = { user: 'you', gm: 'GM ', system: 'sys' } as const;
+const COLORS = { user: 'cyan', gm: 'green', system: 'gray' } as const;
 
-export function MessageView({message}: {message: Message}) {
+export function MessageView({ message }: { message: Message }) {
   const label = LABELS[message.role];
   const color = COLORS[message.role];
   const body = message.role === 'gm' ? renderMarkdown(message.text) : message.text;

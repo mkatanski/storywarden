@@ -9,15 +9,8 @@ import {
   type EffectExpiryContext,
   type RuntimeDuration
 } from '../character-state/effect-state-service.js';
-import {
-  parseRecoveryContext,
-  type RecoveryContext
-} from '../character-state/recovery-service.js';
-import type {
-  CadenceCommand,
-  CadenceMutationResult,
-  CadenceSnapshot
-} from '../cadence/types.js';
+import { parseRecoveryContext, type RecoveryContext } from '../character-state/recovery-service.js';
+import type { CadenceCommand, CadenceMutationResult, CadenceSnapshot } from '../cadence/types.js';
 import { normalizeReasonCode } from '../character-state/resource-state-service.js';
 import type {
   AttackResolutionRequest,
@@ -276,23 +269,11 @@ export type RecordNarrativeInfluenceToolInput = {
   summary: string;
 };
 
-const effectStateIdRawSchema = z.union([
-  z.string().trim().min(1),
-  z.number().finite(),
-  z.bigint()
-]);
+const effectStateIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
-const recoveryIdRawSchema = z.union([
-  z.string().trim().min(1),
-  z.number().finite(),
-  z.bigint()
-]);
+const recoveryIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
-const narrativeStateIdRawSchema = z.union([
-  z.string().trim().min(1),
-  z.number().finite(),
-  z.bigint()
-]);
+const narrativeStateIdRawSchema = z.union([z.string().trim().min(1), z.number(), z.bigint()]);
 
 const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
@@ -384,7 +365,7 @@ function normalizeRuntimeSubjectRef(value: unknown, label: string): RuntimeSubje
   return {
     kind,
     id: normalizeRequiredIdValue(record.id, `${label}.id`)
-  } as RuntimeSubjectRef;
+  };
 }
 
 function normalizeOwnedItemLocation(value: unknown, label: string): OwnedItemLocation {
@@ -701,6 +682,22 @@ function normalizeRequiredStringValue(value: unknown, label: string) {
   return String(result.data).trim();
 }
 
+/**
+ * Converts a primitive tool input to a string the way `String()` does. Objects and other
+ * non-primitives are rejected instead of becoming "[object Object]".
+ */
+function toolValueToString(value: unknown, label: string) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  throw new Error(`${label} must be a string`);
+}
+
 function normalizePackScopedRef(
   value: unknown,
   label: string
@@ -728,9 +725,7 @@ function normalizePackScopedRefArray(
   return value.map((entry, index) => normalizePackScopedRef(entry, `${label}[${index}]`));
 }
 
-function normalizeCompendiumFilters(
-  value: unknown
-): SearchCompendiumToolInput['filters'] {
+function normalizeCompendiumFilters(value: unknown): SearchCompendiumToolInput['filters'] {
   if (!Array.isArray(value)) {
     throw new Error('filters must be an array');
   }
@@ -743,11 +738,7 @@ function normalizeCompendiumFilters(
     const typedEntry = entry as Record<string, unknown>;
     const equals = typedEntry.equals;
 
-    if (
-      typeof equals !== 'string' &&
-      typeof equals !== 'number' &&
-      typeof equals !== 'boolean'
-    ) {
+    if (typeof equals !== 'string' && typeof equals !== 'number' && typeof equals !== 'boolean') {
       throw new Error(`filters[${index}].equals must be a string, number, or boolean`);
     }
 
@@ -758,9 +749,7 @@ function normalizeCompendiumFilters(
   });
 }
 
-function normalizeRelatedDirection(
-  value: unknown
-): GetRelatedCompendiumToolInput['direction'] {
+function normalizeRelatedDirection(value: unknown): GetRelatedCompendiumToolInput['direction'] {
   if (value === undefined) {
     return 'outbound';
   }
@@ -782,10 +771,7 @@ function normalizeVisibilityValue(value: unknown, label: string): Visibility {
   return result.data;
 }
 
-function normalizeRegisterNarrativeRefKindValue(
-  value: unknown,
-  label: string
-): 'npc' | 'location' {
+function normalizeRegisterNarrativeRefKindValue(value: unknown, label: string): 'npc' | 'location' {
   const result = narrativeRegisterRefKindSchema.safeParse(value);
 
   if (!result.success) {
@@ -841,7 +827,9 @@ function normalizeNarrativeThreadNextStatusValue(
   const result = narrativeThreadNextStatusSchema.safeParse(value);
 
   if (!result.success) {
-    throw new Error(`${label} must be one of ${narrativeThreadNextStatusSchema.options.join(', ')}`);
+    throw new Error(
+      `${label} must be one of ${narrativeThreadNextStatusSchema.options.join(', ')}`
+    );
   }
 
   return result.data;
@@ -875,9 +863,7 @@ function normalizeRequiredStringArray(input: unknown, label: string) {
     throw new Error(`${label} must be a non-empty string`);
   }
 
-  return input.map((value, index) =>
-    normalizeRequiredStringValue(value, `${label}[${index}]`)
-  );
+  return input.map((value, index) => normalizeRequiredStringValue(value, `${label}[${index}]`));
 }
 
 function normalizeStartRestSubjects(input: unknown) {
@@ -962,9 +948,7 @@ function normalizeUpsertRelationshipStateInput(
     ...(input.promotion !== undefined
       ? { promotion: normalizeNarrativePromotionValue(input.promotion, 'promotion') }
       : {}),
-    ...(input.strengthValue !== undefined
-      ? { strengthValue: Number(input.strengthValue) }
-      : {}),
+    ...(input.strengthValue !== undefined ? { strengthValue: Number(input.strengthValue) } : {}),
     ...(input.rankKey !== undefined
       ? { rankKey: normalizeRequiredStringValue(input.rankKey, 'rankKey') }
       : {})
@@ -1016,7 +1000,9 @@ function normalizeAdvanceNarrativeThreadInput(
       : undefined;
 
   return {
-    ...(input.threadId !== undefined ? { threadId: normalizeRequiredStringValue(input.threadId, 'threadId') } : {}),
+    ...(input.threadId !== undefined
+      ? { threadId: normalizeRequiredStringValue(input.threadId, 'threadId') }
+      : {}),
     kind: normalizeRequiredStringValue(input.kind, 'kind'),
     title: normalizeRequiredStringValue(input.title, 'title'),
     ...(subject ? { subject } : {}),
@@ -1053,7 +1039,12 @@ function normalizeResolveNarrativeStateInput(
     terminalStatus: normalizeNarrativeTerminalStatusValue(input.terminalStatus, 'terminalStatus'),
     reasonCode: normalizeReasonCode(input.reasonCode),
     ...(input.replacementStateId
-      ? { replacementStateId: normalizeRequiredStringValue(input.replacementStateId, 'replacementStateId') }
+      ? {
+          replacementStateId: normalizeRequiredStringValue(
+            input.replacementStateId,
+            'replacementStateId'
+          )
+        }
       : {})
   };
 }
@@ -1072,10 +1063,7 @@ function normalizeRecordNarrativeInfluenceInput(
 
 export function createToolRegistry(deps: ToolDeps) {
   return {
-    async execute(
-      name: string,
-      input: Record<string, unknown>
-    ) {
+    async execute(name: string, input: Record<string, unknown>) {
       switch (name) {
         case 'roll_dice':
           return rollDice(String(input.notation), Number(input.seed));
@@ -1139,7 +1127,11 @@ export function createToolRegistry(deps: ToolDeps) {
         case 'update_scene_state':
           return deps.saveScene(input);
         case 'save_checkpoint':
-          return { checkpointId: await deps.saveCheckpoint(String(input.label ?? 'manual')) };
+          return {
+            checkpointId: await deps.saveCheckpoint(
+              toolValueToString(input.label ?? 'manual', 'label')
+            )
+          };
         case 'load_checkpoint':
           return deps.loadCheckpoint(String(input.checkpointId ?? input.id));
         case 'list_characters':
@@ -1341,7 +1333,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'start_combat',
-            encounterId: input.encounterId ? String(input.encounterId) : undefined,
+            encounterId: input.encounterId
+              ? toolValueToString(input.encounterId, 'encounterId')
+              : undefined,
             counterKey: String(input.counterKey),
             combatants: Array.isArray(input.combatants)
               ? input.combatants.map((combatant) => {
@@ -1356,7 +1350,7 @@ export function createToolRegistry(deps: ToolDeps) {
                       id: String(subjectRecord.id)
                     },
                     ...(typeof combatantRecord.sideKey === 'string'
-                      ? { sideKey: String(combatantRecord.sideKey) }
+                      ? { sideKey: combatantRecord.sideKey }
                       : {})
                   };
                 })
@@ -1396,11 +1390,10 @@ export function createToolRegistry(deps: ToolDeps) {
             displayName: String(input.displayName),
             subject: {
               kind: String((input.subject as Record<string, unknown>).kind) as
-                | 'character'
-                | 'encounter_entity',
+                'character' | 'encounter_entity',
               id: String((input.subject as Record<string, unknown>).id)
             },
-            ...(typeof input.sideKey === 'string' ? { sideKey: String(input.sideKey) } : {})
+            ...(typeof input.sideKey === 'string' ? { sideKey: input.sideKey } : {})
           });
         case 'remove_combatant':
           if (!deps.executeCadence) {
@@ -1417,9 +1410,7 @@ export function createToolRegistry(deps: ToolDeps) {
             throw new Error('Encounter entity tool not configured: instantiate_encounter_entity');
           }
 
-          return deps.instantiateEncounterEntity(
-            normalizeInstantiateEncounterEntityInput(input)
-          );
+          return deps.instantiateEncounterEntity(normalizeInstantiateEncounterEntityInput(input));
         case 'remove_encounter_entity':
           if (!deps.removeEncounterEntity) {
             throw new Error('Encounter entity tool not configured: remove_encounter_entity');
@@ -1508,7 +1499,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'set_travel_pace',
-            travelStateId: input.travelStateId ? String(input.travelStateId) : undefined,
+            travelStateId: input.travelStateId
+              ? toolValueToString(input.travelStateId, 'travelStateId')
+              : undefined,
             paceId: String(input.paceId)
           });
         case 'start_rest':
@@ -1518,7 +1511,9 @@ export function createToolRegistry(deps: ToolDeps) {
 
           return deps.executeCadence({
             kind: 'start_rest',
-            restStateId: input.restStateId ? String(input.restStateId) : undefined,
+            restStateId: input.restStateId
+              ? toolValueToString(input.restStateId, 'restStateId')
+              : undefined,
             restKindId: String(input.restKindId),
             subjects: normalizeStartRestSubjects(input.subjects)
           });

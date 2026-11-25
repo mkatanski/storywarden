@@ -9,7 +9,7 @@ import { createCadenceProjector } from '../cadence/projector.js';
 import { createCadenceService } from '../cadence/service.js';
 import { loadConfig } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
-import type { AppConfig, PlayMode, SceneState } from '../core/types.js';
+import type { AppConfig, PlayMode } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCharacterDerivedStateRepository } from '../db/repositories/character-derived-state-repository.js';
@@ -47,12 +47,7 @@ import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { createToolRegistry } from '../engine/tool-registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
-import type {
-  GmLifecycleContext,
-  GmPolicySummary,
-  GmRunContext,
-  GmRuntime
-} from '../gm/types.js';
+import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
 import { buildContextPacket } from '../memory/context-packet.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -81,6 +76,7 @@ import {
   listRecentDialogue
 } from '../session/support.js';
 import { parseCommand } from '../terminal/commands.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type SessionInputResult = {
   output: string;
@@ -131,11 +127,7 @@ type LiveSessionOptions = {
       systemModuleVersion: string;
     }
   ) => GmRuntime;
-  runNarration?: (
-    input: string,
-    context: GmRunContext,
-    helpers: TurnHelpers
-  ) => Promise<string>;
+  runNarration?: (input: string, context: GmRunContext, helpers: TurnHelpers) => Promise<string>;
   runLifecycleNarration?: (
     input: string,
     context: GmLifecycleContext,
@@ -160,7 +152,6 @@ const DEFAULT_CAMPAIGN_LOCALE = 'en';
 const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
-const DEFAULT_SESSION_ID = 'default-session';
 const DEFAULT_SESSION_TITLE = 'Current Session';
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
 
@@ -202,9 +193,7 @@ function buildRulesContext(
   return Array.from(hits.values()).slice(0, 5);
 }
 
-function buildAuditOutput(
-  entries: Array<AuditEventEntry | OwnerAuditEntry>
-) {
+function buildAuditOutput(entries: Array<AuditEventEntry | OwnerAuditEntry>) {
   const entriesToSerialize = collectOwnerAuditEntries(entries);
 
   return serializeOwnerAudit(entriesToSerialize);
@@ -285,18 +274,10 @@ function toDirectoryUrl(dir: string) {
 }
 
 function buildCampaignDir(dataDir: string, campaignId: string) {
-  return path.join(
-    dataDir,
-    'campaigns',
-    assertSafePathSegment(campaignId, 'campaignId')
-  );
+  return path.join(dataDir, 'campaigns', assertSafePathSegment(campaignId, 'campaignId'));
 }
 
-function ensureCampaignPolicyFile(input: {
-  campaignDir: string;
-  locale: string;
-  version: number;
-}) {
+function ensureCampaignPolicyFile(input: { campaignDir: string; locale: string; version: number }) {
   const policyDir = path.join(input.campaignDir, 'policy');
   const policyFile = path.join(policyDir, `policy.v${input.version}.yaml`);
 
@@ -379,10 +360,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const narrativeThreads = createNarrativeThreadRepository(db);
   const policyVersions = createPolicyVersionRepository(db);
   const rules = createRulesService(db);
-  const campaignId = assertSafePathSegment(
-    options.campaignId ?? DEFAULT_CAMPAIGN_ID,
-    'campaignId'
-  );
+  const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
   const playMode = options.playMode ?? 'solo';
   const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
   const existingCampaign = campaigns.get(campaignId);
@@ -606,8 +584,12 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
       return removedCombatantIds;
     },
-    clearResources: (subject) => runtimeSubjectResources.deleteBySubject(subject),
-    clearEffects: (subject) => runtimeSubjectEffects.deleteBySubject(subject)
+    clearResources: (subject) => {
+      runtimeSubjectResources.deleteBySubject(subject);
+    },
+    clearEffects: (subject) => {
+      runtimeSubjectEffects.deleteBySubject(subject);
+    }
   });
   const recoveryService = createRecoveryService({
     recoveries: initialResources.system.resources.recoveries,
@@ -657,7 +639,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     effectStateService,
     eventLog,
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    refreshCharacterProjection: ({ characterId, reason: _reason }) =>
+    refreshCharacterProjection: ({ characterId }) =>
       characterService.refreshCharacterProjection({
         campaignId,
         characterId,
@@ -708,13 +690,9 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   });
   const creationService = createCharacterCreationService({
     system: initialResources.system,
-    suggest:
-      options.generateCharacterSuggestion ??
-      (async () => ({}))
+    suggest: options.generateCharacterSuggestion ?? (() => Promise.resolve({}))
   });
-  let activeCharacterDraft:
-    | Awaited<ReturnType<typeof creationService.startDraft>>
-    | null = null;
+  let activeCharacterDraft: Awaited<ReturnType<typeof creationService.startDraft>> | null = null;
   const isScopedCharacter = (
     character: ReturnType<typeof characters.get>
   ): character is NonNullable<ReturnType<typeof characters.get>> =>
@@ -828,15 +806,14 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
   function getCharacterDisplayName(characterId: string) {
     return (
-      listScopedCharacterSummaries().find((summary) => summary.id === characterId)
-        ?.displayName ?? characterId
+      listScopedCharacterSummaries().find((summary) => summary.id === characterId)?.displayName ??
+      characterId
     );
   }
 
-  function commitCharacterReconciliation<T extends { characterId: string; reconciliation: unknown }>(
-    work: () => T,
-    appendEvents: (result: T) => void
-  ) {
+  function commitCharacterReconciliation<
+    T extends { characterId: string; reconciliation: unknown }
+  >(work: () => T, appendEvents: (result: T) => void) {
     return transaction(() => {
       const result = work();
       appendEvents(result);
@@ -962,174 +939,198 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const saveCheckpoint = async (label: string) => {
-    const session = sessions.get(sessionId);
-    const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-    const snapshot = buildCheckpointSnapshot({
-      campaignId,
-      recap: session?.recap ?? '',
-      scene,
-      sessionId,
-      sessions: {
-        ...sessions,
-        listCharacterSummaries: () => listScopedCharacterSummaries()
-      },
-      events: eventLog
-    });
-    const checkpointId = checkpointService.save(label, snapshot);
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(sessionId);
+      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId,
+        recap: session?.recap ?? '',
+        scene,
+        sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
 
-    eventLog.append(sessionId, 'checkpoint_saved', {
-      checkpointId,
-      label
-    });
+      eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
 
-    return checkpointId;
-  };
+      return checkpointId;
+    });
 
   const registry = createToolRegistry({
-    lookupRule: async (query) => {
-      const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
+    lookupRule: (query) =>
+      promiseTry(() => {
+        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
 
-      eventLog.append(sessionId, 'rules_lookup', { query });
+        eventLog.append(sessionId, 'rules_lookup', { query });
 
-      return hits;
-    },
-    getCompendiumEntry: async (input) =>
-      rules.getCompendiumEntry({
-        packId: rulesPackId,
-        kind: input.kind,
-        idOrName: input.idOrName
+        return hits;
       }),
-    searchCompendium: async (input) =>
-      rules.searchCompendium({
-        packId: rulesPackId,
-        kind: input.kind,
-        query: input.query,
-        filters: input.filters
-      }),
-    getRelatedCompendium: async (input) =>
-      rules.getRelated({
-        packId: rulesPackId,
-        ref: input.ref,
-        direction: input.direction,
-        relationshipKinds: input.relationshipKinds,
-        targetKinds: input.targetKinds,
-        limit: input.limit
-      }),
-    buildPlayRulesBundle: async (input) =>
-      rules.buildPlayBundle({
-        packId: rulesPackId,
-        recipeId: input.recipeId,
-        focusRefs: input.focusRefs
-      }),
-    loadScene: async () => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-    saveScene: async (input) => {
-      const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const next = coerceSceneState(input as Record<string, unknown>, current);
+    getCompendiumEntry: (input) =>
+      promiseTry(() =>
+        rules.getCompendiumEntry({
+          packId: rulesPackId,
+          kind: input.kind,
+          idOrName: input.idOrName
+        })
+      ),
+    searchCompendium: (input) =>
+      promiseTry(() =>
+        rules.searchCompendium({
+          packId: rulesPackId,
+          kind: input.kind,
+          query: input.query,
+          filters: input.filters
+        })
+      ),
+    getRelatedCompendium: (input) =>
+      promiseTry(() =>
+        rules.getRelated({
+          packId: rulesPackId,
+          ref: input.ref,
+          direction: input.direction,
+          relationshipKinds: input.relationshipKinds,
+          targetKinds: input.targetKinds,
+          limit: input.limit
+        })
+      ),
+    buildPlayRulesBundle: (input) =>
+      promiseTry(() =>
+        rules.buildPlayBundle({
+          packId: rulesPackId,
+          recipeId: input.recipeId,
+          focusRefs: input.focusRefs
+        })
+      ),
+    loadScene: () => promiseTry(() => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE),
+    saveScene: (input) =>
+      promiseTry(() => {
+        const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+        const next = coerceSceneState(input as Record<string, unknown>, current);
 
-      sessions.setSceneState(sessionId, next);
-      eventLog.append(sessionId, 'scene_updated', next);
-    },
+        sessions.setSceneState(sessionId, next);
+        eventLog.append(sessionId, 'scene_updated', next);
+      }),
     saveCheckpoint,
-    loadCheckpoint: async (checkpointId) => checkpointService.load(checkpointId),
-    listCharacters: async () => listScopedCharacterSummaries(),
-    exportCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      return characterService.exportCharacter({
-        campaignId,
-        characterId
-      });
-    },
-    reloadCharacter: async ({ characterId }) => {
-      assertScopedCharacter(characterId);
-      commitCharacterReconciliation(
-        () => ({
-          characterId,
-          ...characterService.reloadCharacter({
-            campaignId,
-            characterId
-          })
-        }),
-        ({ characterId, reconciliation }) => {
-          runtimeToolAdapter.appendCharacterStateReconciledEvent({
+    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
+    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
+    exportCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        return characterService.exportCharacter({
+          campaignId,
+          characterId
+        });
+      }),
+    reloadCharacter: ({ characterId }) =>
+      promiseTry(() => {
+        assertScopedCharacter(characterId);
+        commitCharacterReconciliation(
+          () => ({
             characterId,
-            reconciliation
-          });
-        }
-      );
-      return { ok: true as const };
-    },
-    getCadenceState: async () => cadenceService.getCadenceState(),
+            ...characterService.reloadCharacter({
+              campaignId,
+              characterId
+            })
+          }),
+          ({ characterId, reconciliation }) => {
+            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+              characterId,
+              reconciliation
+            });
+          }
+        );
+        return { ok: true as const };
+      }),
+    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,
     ...narrativeToolAdapter.handlers,
-    resolveCheck: async (input) => {
-      const result = resolutionService.resolveCheck(input);
-      eventLog.append(
-        sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveSave: async (input) => {
-      const result = resolutionService.resolveSave(input);
-      eventLog.append(
-        sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveAttack: async (input) => {
-      const result = resolutionService.resolveAttack(input);
-      eventLog.append(
-        sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    },
-    resolveContest: async (input) => {
-      const result = resolutionService.resolveContest(input);
-      eventLog.append(
-        sessionId,
-        'resolution_resolved',
-        result,
-        resolutionEventVisibility(result)
-      );
-      return result;
-    }
+    resolveCheck: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveCheck(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveSave: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveSave(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveAttack: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveAttack(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      }),
+    resolveContest: (input) =>
+      promiseTry(() => {
+        const result = resolutionService.resolveContest(input);
+        eventLog.append(
+          sessionId,
+          'resolution_resolved',
+          result,
+          resolutionEventVisibility(result)
+        );
+        return result;
+      })
   });
 
-  const gmRuntime = options.runNarration && options.runLifecycleNarration
-    ? null
-    : (options.createGmRuntime ?? createCodexGmRuntime)(config, {
-        campaignId,
-        dataDir,
-        sessionId,
-        systemModuleId: activeCampaign.systemModuleId,
-        systemModuleVersion: activeCampaign.systemModuleVersion
-      });
+  const gmRuntime =
+    options.runNarration && options.runLifecycleNarration
+      ? null
+      : (options.createGmRuntime ?? createCodexGmRuntime)(config, {
+          campaignId,
+          dataDir,
+          sessionId,
+          systemModuleId: activeCampaign.systemModuleId,
+          systemModuleVersion: activeCampaign.systemModuleVersion
+        });
+  // gmRuntime is only null when both narration callbacks are injected, so the fallbacks below
+  // that need it are never used in that case.
+  const requireGmRuntime = () => {
+    if (!gmRuntime) {
+      throw new Error('GM runtime is not available when narration callbacks are injected');
+    }
+
+    return gmRuntime;
+  };
+  const injectedRunNarration = options.runNarration;
   const runNarration =
-    options.runNarration ??
+    injectedRunNarration ??
     (async (input: string, context: GmRunContext) => {
-      return gmRuntime!.runTurn(input, context);
+      return requireGmRuntime().runTurn(input, context);
     });
   const runLifecycleNarration =
     options.runLifecycleNarration ??
-    (options.runNarration
-      ? (async (
-          input: string,
-          context: GmLifecycleContext,
-          helpers: TurnHelpers
-        ) => {
+    (injectedRunNarration
+      ? async (input: string, context: GmLifecycleContext, helpers: TurnHelpers) => {
           const policyVersionId = campaigns.get(campaignId)?.activePolicyVersion ?? 1;
 
-          return options.runNarration!(
+          return injectedRunNarration(
             input,
             {
               ...context,
@@ -1138,11 +1139,10 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             },
             helpers
           );
-        })
-      :
-    (async (input: string, context: GmLifecycleContext) => {
-      return gmRuntime!.runLifecycle(input, context);
-    }));
+        }
+      : async (input: string, context: GmLifecycleContext) => {
+          return requireGmRuntime().runLifecycle(input, context);
+        });
 
   function buildNarrationContext(input: {
     prompt: string;
@@ -1488,7 +1488,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         return { output: 'Usage: /rules <query>' };
       }
 
-      const hit = rules.search(query, { packId: rulesPackId })[0];
+      const hit = rules.search(query, { packId: rulesPackId }).at(0);
       eventLog.append(sessionId, 'rules_lookup', { query });
 
       return {
@@ -1566,7 +1566,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
         if (!Number.isInteger(fromVersion) || !Number.isInteger(toVersion)) {
           return {
-            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+            output:
+              'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
           };
         }
 
@@ -1583,7 +1584,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
         if (!pathExpression || !rawValue) {
           return {
-            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+            output:
+              'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
           };
         }
 
@@ -1599,7 +1601,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
         if (!Number.isInteger(version)) {
           return {
-            output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+            output:
+              'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
           };
         }
 
@@ -1611,7 +1614,8 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       }
 
       return {
-        output: 'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
+        output:
+          'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>'
       };
     }
 
@@ -1661,16 +1665,10 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     let gmResponseEventId: number | null = null;
 
     try {
-      playerInputEventId = eventLog.append(
-        sessionId,
-        'player_input',
-        { text: input },
-        'public',
-        {
-          turnId: turn.id,
-          policyVersionId: turn.policyVersionId
-        }
-      );
+      playerInputEventId = eventLog.append(sessionId, 'player_input', { text: input }, 'public', {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      });
       activeRuntimeTurnMetadata = {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId
@@ -1683,27 +1681,19 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       });
       const output = await runNarration(input, context, { registry });
 
-      gmResponseEventId = eventLog.append(
-        sessionId,
-        'gm_response',
-        { text: output },
-        'public',
-        {
-          turnId: turn.id,
-          policyVersionId: turn.policyVersionId
-        }
-      );
-      if (gmResponseEventId !== null) {
-        turns.recordGmResponseEventId({
-          id: turn.id,
-          gmResponseEventId
-        });
-        narrativeToolAdapter.finalizePendingNarrativeInfluences({
-          turnId: turn.id,
-          policyVersionId: turn.policyVersionId,
-          outcomeEventId: gmResponseEventId
-        });
-      }
+      gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text: output }, 'public', {
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId
+      });
+      turns.recordGmResponseEventId({
+        id: turn.id,
+        gmResponseEventId
+      });
+      narrativeToolAdapter.finalizePendingNarrativeInfluences({
+        turnId: turn.id,
+        policyVersionId: turn.policyVersionId,
+        outcomeEventId: gmResponseEventId
+      });
 
       sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
 
@@ -1781,7 +1771,7 @@ export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-
         return { output: 'Usage: /rules <query>' };
       }
 
-      const hit = rules.search(query, { packId: rulesPackId })[0];
+      const hit = rules.search(query, { packId: rulesPackId }).at(0);
       eventLog.append(sessionId, 'rules_lookup', { query });
 
       return {
@@ -1833,19 +1823,21 @@ export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-
   };
 }
 
-export async function runTranscript(inputs: string[]) {
-  const session = createTranscriptSession();
-  const outputs: string[] = [];
+export function runTranscript(inputs: string[]) {
+  return promiseTry(() => {
+    const session = createTranscriptSession();
+    const outputs: string[] = [];
 
-  for (const [index, input] of inputs.entries()) {
-    const result = session.handleInput(input, inputs.slice(0, index + 1));
-    outputs.push(result.output);
-  }
+    for (const [index, input] of inputs.entries()) {
+      const result = session.handleInput(input, inputs.slice(0, index + 1));
+      outputs.push(result.output);
+    }
 
-  return {
-    outputs,
-    checkpoints: session.checkpoints,
-    events: session.listEvents(50),
-    model: session.model
-  };
+    return {
+      outputs,
+      checkpoints: session.checkpoints,
+      events: session.listEvents(50),
+      model: session.model
+    };
+  });
 }

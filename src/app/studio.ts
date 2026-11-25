@@ -6,6 +6,7 @@ import { createDatabase, runMigrations } from '../db/database.js';
 import { createCanonRepository } from '../db/repositories/canon-repository.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCodexClient } from '../providers/codex-sdk.js';
+import { promiseTry } from '../core/promise-try.js';
 
 type EnvInput = Record<string, string | undefined>;
 
@@ -111,12 +112,14 @@ export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
     promoteDraft:
       options.autoPromote === false
         ? undefined
-        : async ({ draft, markdown }) =>
-            canon.promote({
-              campaignId,
-              kind: 'campaign_draft',
-              title: draft.title,
-              body: markdown
-            })
+        : ({ draft, markdown }) =>
+            promiseTry(() =>
+              canon.promote({
+                campaignId,
+                kind: 'campaign_draft',
+                title: draft.title,
+                body: markdown
+              })
+            )
   });
 }

@@ -33,10 +33,7 @@ type ResolutionServiceOptions = {
   getSubject: (subject: RuntimeSubjectRef) => ResolutionSubject | null;
 };
 
-type RolledParticipantRequest = Extract<
-  ParticipantRequest,
-  { source: 'rolled' | 'hidden_roll' }
->;
+type RolledParticipantRequest = Extract<ParticipantRequest, { source: 'rolled' | 'hidden_roll' }>;
 
 type ResolvedParticipant = {
   sourceOfResolution: ParticipantRequest['source'];
@@ -48,6 +45,11 @@ type ResolvedParticipant = {
   total: number;
   specialFlags: ResolutionSpecialFlag[];
 };
+
+/** Shape check only: an unknown kind or id is reported later as "subject not found". */
+function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
+  return typeof value === 'object' && value !== null && 'kind' in value && 'id' in value;
+}
 
 function baseRollVisibility(source: 'rolled' | 'hidden_roll'): ResolutionVisibility {
   return source === 'hidden_roll' ? 'hidden' : 'public';
@@ -95,7 +97,9 @@ function resolveAutoClassification(
   return requestedClassification ?? 'success';
 }
 
-function createAttackTargetValue(profile: Extract<ResolutionProfile, { kind: 'attack' }>): SummedValue {
+function createAttackTargetValue(
+  profile: Extract<ResolutionProfile, { kind: 'attack' }>
+): SummedValue {
   return {
     terms: [
       {
@@ -134,9 +138,7 @@ function resolvePassiveTotal(
 }
 
 export function createResolutionService(options: ResolutionServiceOptions) {
-  const profiles = new Map(
-    options.profiles.map((profile) => [profile.id, profile] as const)
-  );
+  const profiles = new Map(options.profiles.map((profile) => [profile.id, profile] as const));
 
   function getProfile(profileId: string) {
     const profile = profiles.get(profileId);
@@ -188,13 +190,10 @@ export function createResolutionService(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getRuntimeSubject(subject: RuntimeSubjectRef) {
-    if (
-      !subject ||
-      typeof subject !== 'object' ||
-      !('kind' in subject) ||
-      !('id' in subject)
-    ) {
+  // Requests can arrive without a valid subject at runtime (for example the legacy
+  // actorCharacterId shape), so the subject is checked as unknown input.
+  function getRuntimeSubject(subject: unknown) {
+    if (!isSubjectReference(subject)) {
       throw new Error('Resolution subject not found: invalid subject reference');
     }
 
@@ -245,9 +244,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
     }
 
     const rolled = rollDice('2d20', seed);
-    const keptValue = isAdvantage
-      ? Math.max(...rolled.rolls)
-      : Math.min(...rolled.rolls);
+    const keptValue = isAdvantage ? Math.max(...rolled.rolls) : Math.min(...rolled.rolls);
     const keptIndex = rolled.rolls.indexOf(keptValue);
     const dropped = rolled.rolls.filter((_, index) => index !== keptIndex);
     const total = keptValue + modifier;
@@ -265,7 +262,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
       },
       total,
       rollVisibility: baseRollVisibility(source),
-      appliedRollMode: isAdvantage ? 'advantage' as const : 'disadvantage' as const,
+      appliedRollMode: isAdvantage ? ('advantage' as const) : ('disadvantage' as const),
       specialFlags: buildSpecialFlags(keptValue)
     };
   }
@@ -336,7 +333,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
           specialFlags: []
         };
       }
-    };
+    }
   }
 
   return {
@@ -348,7 +345,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         input.actor,
         profile.modifier,
         profile.passive,
-        null,
+        null
       );
       const classification =
         input.actor.source === 'auto'
@@ -383,7 +380,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         input.actor,
         profile.modifier,
         profile.passive,
-        null,
+        null
       );
       const classification =
         input.actor.source === 'auto'
@@ -424,10 +421,10 @@ export function createResolutionService(options: ResolutionServiceOptions) {
             );
           }
 
-          const evaluatedTarget = evaluateSummedValue(
-            createAttackTargetValue(profile),
-            { actor, opponent }
-          );
+          const evaluatedTarget = evaluateSummedValue(createAttackTargetValue(profile), {
+            actor,
+            opponent
+          });
 
           return {
             kind: profile.target.targetKind,
@@ -440,15 +437,12 @@ export function createResolutionService(options: ResolutionServiceOptions) {
         input.actor,
         profile.modifier,
         undefined,
-        opponent,
+        opponent
       );
       const classification =
         input.actor.source === 'auto'
           ? resolveAutoClassification(input.requestedClassification)
-          : resolveClassification(
-              resolved.total >= target.value,
-              input.requestedClassification
-            );
+          : resolveClassification(resolved.total >= target.value, input.requestedClassification);
 
       return {
         kind: 'attack',
@@ -497,18 +491,14 @@ export function createResolutionService(options: ResolutionServiceOptions) {
       );
       const actorWins =
         actorResolved.total > opponentResolved.total ||
-        (actorResolved.total === opponentResolved.total &&
-          profile.ties === 'actor_wins');
+        (actorResolved.total === opponentResolved.total && profile.ties === 'actor_wins');
 
       return {
         kind: 'contest',
         profileId: profile.id,
         sourceOfResolution: actorResolved.sourceOfResolution,
         rollVisibility: aggregateVisibility,
-        classification: resolveClassification(
-          actorWins,
-          input.requestedClassification
-        ),
+        classification: resolveClassification(actorWins, input.requestedClassification),
         appliedRollMode: actorResolved.appliedRollMode,
         reasonCode: actorResolved.reasonCode,
         actorSubject: input.actorSubject,
@@ -523,10 +513,7 @@ export function createResolutionService(options: ResolutionServiceOptions) {
           value: opponentResolved.total,
           visibility: opponentResolved.rollVisibility
         },
-        specialFlags: [
-          ...actorResolved.specialFlags,
-          ...opponentResolved.specialFlags
-        ]
+        specialFlags: [...actorResolved.specialFlags, ...opponentResolved.specialFlags]
       };
     }
   } satisfies {

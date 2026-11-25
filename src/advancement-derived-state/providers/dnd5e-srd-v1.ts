@@ -28,7 +28,7 @@ function sumTrackRanks(tracks: Array<{ rank?: number }>) {
 
 function readRecord(input: unknown): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input)
-    ? input as Record<string, unknown>
+    ? (input as Record<string, unknown>)
     : {};
 }
 
@@ -49,15 +49,11 @@ function classNameFromSheet(moduleSheet: Record<string, unknown>) {
 }
 
 function speciesIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).species)
-    .toLowerCase()
-    .replaceAll(' ', '_');
+  return readString(readRecord(moduleSheet.identity).species).toLowerCase().replaceAll(' ', '_');
 }
 
 function backgroundIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).background)
-    .toLowerCase()
-    .replaceAll(' ', '_');
+  return readString(readRecord(moduleSheet.identity).background).toLowerCase().replaceAll(' ', '_');
 }
 
 function mechanicsFromSheet(moduleSheet: Record<string, unknown>) {
@@ -98,8 +94,7 @@ function equippedState(input: {
   runtimeCollections?: DerivedRuntimeCollectionsView;
 }) {
   return (
-    equippedFromRuntimeCollections(input.runtimeCollections) ??
-    equippedFromSheet(input.moduleSheet)
+    equippedFromRuntimeCollections(input.runtimeCollections) ?? equippedFromSheet(input.moduleSheet)
   );
 }
 
@@ -269,13 +264,13 @@ function spellSlots(input: { className: string; level: number }) {
 }
 
 function originGrantedAccess(moduleSheet: Record<string, unknown>): PackScopedRef[] {
-  const speciesFeatureIds: Record<string, string[]> = {
+  const speciesFeatureIds: Partial<Record<string, string[]>> = {
     human: ['human_resourceful', 'human_skillful', 'human_versatile_skilled'],
     dwarf: ['dwarven_resilience', 'dwarven_toughness', 'stonecunning'],
     halfling: ['halfling_brave', 'halfling_luck', 'halfling_nimbleness', 'naturally_stealthy'],
     orc: ['orc_adrenaline_rush', 'orc_darkvision', 'orc_relentless_endurance']
   };
-  const backgroundFeatIds: Record<string, string> = {
+  const backgroundFeatIds: Partial<Record<string, string>> = {
     acolyte: 'magic_initiate_cleric',
     criminal: 'alert',
     sage: 'magic_initiate_wizard',
@@ -380,10 +375,7 @@ export const dnd5eSrdV1Provider = {
     config: AdvancementDerivedActorStateConfig;
     lookup: Dnd5eSrdLookup;
   }): CompiledCharacterDerivedState {
-    const canonical = getPointer(
-      input.moduleSheet,
-      input.config.canonicalAdvancementPath
-    );
+    const canonical = getPointer(input.moduleSheet, input.config.canonicalAdvancementPath);
     const advancementState = advancementStateSchema.parse(canonical);
     const providerAdvancementView: ProviderAdvancementView = {
       tracks: advancementState.tracks.map((track) => ({

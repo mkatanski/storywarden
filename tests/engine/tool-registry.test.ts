@@ -8,10 +8,12 @@ import type {
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCheckpointService } from '../../src/engine/checkpoints.js';
 import { createToolRegistry } from '../../src/engine/tool-registry.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 function createResolutionStubs() {
   return {
-      resolveSave: async () => ({
+    resolveSave: () =>
+      Promise.resolve({
         kind: 'save' as const,
         profileId: 'stub-save',
         sourceOfResolution: 'rolled' as const,
@@ -21,14 +23,15 @@ function createResolutionStubs() {
         rolls: [],
         modifiers: [],
         total: 0,
-      target: {
-        kind: 'dc' as const,
-        value: 10,
-        visibility: 'public' as const
-      },
-      specialFlags: []
-    }),
-      resolveAttack: async () => ({
+        target: {
+          kind: 'dc' as const,
+          value: 10,
+          visibility: 'public' as const
+        },
+        specialFlags: []
+      }),
+    resolveAttack: () =>
+      Promise.resolve({
         kind: 'attack' as const,
         profileId: 'stub-attack',
         sourceOfResolution: 'rolled' as const,
@@ -38,34 +41,36 @@ function createResolutionStubs() {
         rolls: [],
         modifiers: [],
         total: 0,
-      target: {
-        kind: 'armor_class' as const,
-        value: 10,
-        visibility: 'public' as const
-      },
-      specialFlags: []
-    }),
-    resolveContest: async () => ({
-      kind: 'contest' as const,
-      profileId: 'stub-contest',
-      sourceOfResolution: 'rolled' as const,
-      rollVisibility: 'public' as const,
+        target: {
+          kind: 'armor_class' as const,
+          value: 10,
+          visibility: 'public' as const
+        },
+        specialFlags: []
+      }),
+    resolveContest: () =>
+      Promise.resolve({
+        kind: 'contest' as const,
+        profileId: 'stub-contest',
+        sourceOfResolution: 'rolled' as const,
+        rollVisibility: 'public' as const,
         classification: 'failure' as const,
         actorSubject: { kind: 'character' as const, id: 'stub-actor' },
         opponentSubject: { kind: 'encounter_entity' as const, id: 'stub-opponent' },
         rolls: [],
         modifiers: [],
         opponentModifiers: [],
-      total: 0,
-      target: {
-        kind: 'opposed_total' as const,
-        participant: 'opponent' as const,
-        value: 10,
-        visibility: 'public' as const
-      },
-      specialFlags: []
-    }),
-      resolveCheck: async () => ({
+        total: 0,
+        target: {
+          kind: 'opposed_total' as const,
+          participant: 'opponent' as const,
+          value: 10,
+          visibility: 'public' as const
+        },
+        specialFlags: []
+      }),
+    resolveCheck: () =>
+      Promise.resolve({
         kind: 'check' as const,
         profileId: 'stub-check',
         sourceOfResolution: 'rolled' as const,
@@ -75,66 +80,83 @@ function createResolutionStubs() {
         rolls: [],
         modifiers: [],
         total: 0,
-      target: {
-        kind: 'dc' as const,
-        value: 10,
-        visibility: 'public' as const
-      },
-      specialFlags: []
-    })
+        target: {
+          kind: 'dc' as const,
+          value: 10,
+          visibility: 'public' as const
+        },
+        specialFlags: []
+      })
   };
 }
 
 function createResourceStubs() {
   return {
-    getRuntimeState: async (input: Record<string, unknown>) => ({ kind: 'get_runtime_state', input }),
-    getCharacterRuntimeState: async (input: Record<string, unknown>) => ({ input }),
-    spendSubjectResource: async (input: Record<string, unknown>) => ({
-      kind: 'spend_subject_resource',
-      input
-    }),
-    spendResource: async (input: Record<string, unknown>) => ({ kind: 'spend', input }),
-    restoreSubjectResource: async (input: Record<string, unknown>) => ({
-      kind: 'restore_subject_resource',
-      input
-    }),
-    restoreResource: async (input: Record<string, unknown>) => ({ kind: 'restore', input }),
-    setSubjectResourceValue: async (input: Record<string, unknown>) => ({
-      kind: 'set_subject_resource_value',
-      input
-    }),
-    setResourceValue: async (input: Record<string, unknown>) => ({ kind: 'set', input })
+    getRuntimeState: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'get_runtime_state',
+        input
+      }),
+    getCharacterRuntimeState: (input: Record<string, unknown>) => Promise.resolve({ input }),
+    spendSubjectResource: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'spend_subject_resource',
+        input
+      }),
+    spendResource: (input: Record<string, unknown>) => Promise.resolve({ kind: 'spend', input }),
+    restoreSubjectResource: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'restore_subject_resource',
+        input
+      }),
+    restoreResource: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'restore', input }),
+    setSubjectResourceValue: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'set_subject_resource_value',
+        input
+      }),
+    setResourceValue: (input: Record<string, unknown>) => Promise.resolve({ kind: 'set', input })
   };
 }
 
 function createEffectStubs() {
   return {
-    applySubjectEffect: async (input: Record<string, unknown>) => ({
-      kind: 'apply_subject_effect',
-      input
-    }),
-    applyEffect: async (input: Record<string, unknown>) => ({ kind: 'apply', input }),
-    removeEffect: async (input: Record<string, unknown>) => ({ kind: 'remove', input }),
-    evaluateSubjectEffectExpiry: async (input: Record<string, unknown>) => ({
-      kind: 'evaluate_subject_effect_expiry',
-      input
-    }),
-    evaluateEffectExpiry: async (input: Record<string, unknown>) => ({ kind: 'evaluate', input }),
-    expireEffects: async (input: Record<string, unknown>) => ({ kind: 'expire', input })
+    applySubjectEffect: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'apply_subject_effect',
+        input
+      }),
+    applyEffect: (input: Record<string, unknown>) => Promise.resolve({ kind: 'apply', input }),
+    removeEffect: (input: Record<string, unknown>) => Promise.resolve({ kind: 'remove', input }),
+    evaluateSubjectEffectExpiry: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'evaluate_subject_effect_expiry',
+        input
+      }),
+    evaluateEffectExpiry: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'evaluate', input }),
+    expireEffects: (input: Record<string, unknown>) => Promise.resolve({ kind: 'expire', input })
   };
 }
 
 function createCollectionStubs() {
   return {
-    listOwnedItems: async (input: Record<string, unknown>) => ({ kind: 'list_items', input }),
-    grantOwnedItem: async (input: Record<string, unknown>) => ({ kind: 'grant_item', input }),
-    setOwnedItemLocation: async (input: Record<string, unknown>) => ({
-      kind: 'set_item_location',
-      input
-    }),
-    listPowerState: async (input: Record<string, unknown>) => ({ kind: 'list_power', input }),
-    preparePower: async (input: Record<string, unknown>) => ({ kind: 'prepare_power', input }),
-    unpreparePower: async (input: Record<string, unknown>) => ({ kind: 'unprepare_power', input })
+    listOwnedItems: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'list_items', input }),
+    grantOwnedItem: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'grant_item', input }),
+    setOwnedItemLocation: (input: Record<string, unknown>) =>
+      Promise.resolve({
+        kind: 'set_item_location',
+        input
+      }),
+    listPowerState: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'list_power', input }),
+    preparePower: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'prepare_power', input }),
+    unpreparePower: (input: Record<string, unknown>) =>
+      Promise.resolve({ kind: 'unprepare_power', input })
   };
 }
 
@@ -173,32 +195,34 @@ function createCadenceStubs() {
   };
 
   return {
-    getCadenceState: async (): Promise<CadenceSnapshot> => ({
-      activeEncounter: null,
-      activeTravel: null,
-      activeRest: null,
-      elapsed: [],
-      counters: []
-    }),
-    executeCadence: async (input: CadenceCommand): Promise<CadenceMutationResult> => ({
-      ok: true as const,
-      cadence: {
+    getCadenceState: (): Promise<CadenceSnapshot> =>
+      Promise.resolve({
         activeEncounter: null,
         activeTravel: null,
         activeRest: null,
         elapsed: [],
         counters: []
-      },
-      committedRecords: [
-        {
-          id: 'rec_1',
-          kind: toCommittedKind(input.kind),
-          scopeType: 'session' as const,
-          scopeId: 'session_1'
-        }
-      ],
-      derivedContexts: []
-    })
+      }),
+    executeCadence: (input: CadenceCommand): Promise<CadenceMutationResult> =>
+      promiseTry(() => ({
+        ok: true as const,
+        cadence: {
+          activeEncounter: null,
+          activeTravel: null,
+          activeRest: null,
+          elapsed: [],
+          counters: []
+        },
+        committedRecords: [
+          {
+            id: 'rec_1',
+            kind: toCommittedKind(input.kind),
+            scopeType: 'session' as const,
+            scopeId: 'session_1'
+          }
+        ],
+        derivedContexts: []
+      }))
   };
 }
 
@@ -206,53 +230,56 @@ describe('tool registry', () => {
   it('normalizes start_rest subjects without legacy characterIds', async () => {
     let cadenceInput: CadenceCommand | null = null;
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createEffectStubs(),
-      getCadenceState: async () => ({
-        activeEncounter: null,
-        activeTravel: null,
-        activeRest: null,
-        elapsed: [],
-        counters: []
-      }),
-      executeCadence: async (input) => {
-        cadenceInput = input;
-        return {
-          ok: true as const,
-          cadence: {
-            activeEncounter: null,
-            activeTravel: null,
-            activeRest: null,
-            elapsed: [],
-            counters: []
-          },
-          committedRecords: [
-            {
-              id: 'rec_1',
-              kind: 'rest_started',
-              scopeType: 'session' as const,
-              scopeId: 'session_1'
-            }
-          ],
-          derivedContexts: []
-        };
-      }
+      getCadenceState: () =>
+        Promise.resolve({
+          activeEncounter: null,
+          activeTravel: null,
+          activeRest: null,
+          elapsed: [],
+          counters: []
+        }),
+      executeCadence: (input) =>
+        promiseTry(() => {
+          cadenceInput = input;
+          return {
+            ok: true as const,
+            cadence: {
+              activeEncounter: null,
+              activeTravel: null,
+              activeRest: null,
+              elapsed: [],
+              counters: []
+            },
+            committedRecords: [
+              {
+                id: 'rec_1',
+                kind: 'rest_started',
+                scopeType: 'session' as const,
+                scopeId: 'session_1'
+              }
+            ],
+            derivedContexts: []
+          };
+        })
     });
 
     await registry.execute('start_rest', {
@@ -271,22 +298,23 @@ describe('tool registry', () => {
 
   it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
-      applyRecovery: async () => ({ ok: true }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
+      applyRecovery: () => Promise.resolve({ ok: true }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -339,46 +367,49 @@ describe('tool registry', () => {
   it('rejects non-character start_rest subjects instead of dropping them', async () => {
     let executed = false;
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createEffectStubs(),
-      getCadenceState: async () => ({
-        activeEncounter: null,
-        activeTravel: null,
-        activeRest: null,
-        elapsed: [],
-        counters: []
-      }),
-      executeCadence: async () => {
-        executed = true;
-        return {
-          ok: true as const,
-          cadence: {
-            activeEncounter: null,
-            activeTravel: null,
-            activeRest: null,
-            elapsed: [],
-            counters: []
-          },
-          committedRecords: [],
-          derivedContexts: []
-        };
-      }
+      getCadenceState: () =>
+        Promise.resolve({
+          activeEncounter: null,
+          activeTravel: null,
+          activeRest: null,
+          elapsed: [],
+          counters: []
+        }),
+      executeCadence: () =>
+        promiseTry(() => {
+          executed = true;
+          return {
+            ok: true as const,
+            cadence: {
+              activeEncounter: null,
+              activeTravel: null,
+              activeRest: null,
+              elapsed: [],
+              counters: []
+            },
+            committedRecords: [],
+            derivedContexts: []
+          };
+        })
     });
 
     await expect(
@@ -392,21 +423,22 @@ describe('tool registry', () => {
 
   it('rolls dice deterministically when given a seed', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs()
     });
@@ -429,21 +461,22 @@ describe('tool registry', () => {
     runMigrations(db);
     const checkpoints = createCheckpointService(db);
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async (label) => checkpoints.save(label, { label }),
-      loadCheckpoint: async (checkpointId) => checkpoints.load(checkpointId),
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: (label) => promiseTry(() => checkpoints.save(label, { label })),
+      loadCheckpoint: (checkpointId) => promiseTry(() => checkpoints.load(checkpointId)),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs()
     });
@@ -467,28 +500,30 @@ describe('tool registry', () => {
 
   it('routes character tools to provided handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [
-        {
-          id: 'pc-1',
-          kind: 'player',
-          displayName: 'Nim',
-          summary: ['Scout']
-        }
-      ],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () =>
+        Promise.resolve([
+          {
+            id: 'pc-1',
+            kind: 'player',
+            displayName: 'Nim',
+            summary: ['Scout']
+          }
+        ]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs()
     });
@@ -511,21 +546,22 @@ describe('tool registry', () => {
 
   it('routes cadence tools to the provided cadence service', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createCadenceStubs()
@@ -557,98 +593,103 @@ describe('tool registry', () => {
 
   it('routes resolution tools to provided handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
-      resolveSave: async () => ({
-        kind: 'save',
-        profileId: 'dex-save',
-        sourceOfResolution: 'rolled',
-        rollVisibility: 'public',
-        classification: 'success',
-        actorSubject: { kind: 'character', id: 'pc-1' },
-        rolls: [],
-        modifiers: [],
-        total: 14,
-        target: {
-          kind: 'dc',
-          value: 12,
-          visibility: 'public'
-        },
-        specialFlags: []
-      }),
-      resolveAttack: async () => {
-        return {
-          kind: 'attack',
-          profileId: 'longsword',
+      resolveSave: () =>
+        Promise.resolve({
+          kind: 'save',
+          profileId: 'dex-save',
           sourceOfResolution: 'rolled',
           rollVisibility: 'public',
           classification: 'success',
           actorSubject: { kind: 'character', id: 'pc-1' },
-          opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
           rolls: [],
           modifiers: [],
-          total: 17,
+          total: 14,
           target: {
-            kind: 'armor_class',
-            value: 15,
+            kind: 'dc',
+            value: 12,
             visibility: 'public'
           },
           specialFlags: []
-        };
-      },
-      resolveContest: async () => {
-        return {
-          kind: 'contest',
-          profileId: 'grapple',
+        }),
+      resolveAttack: () =>
+        promiseTry(() => {
+          return {
+            kind: 'attack',
+            profileId: 'longsword',
+            sourceOfResolution: 'rolled',
+            rollVisibility: 'public',
+            classification: 'success',
+            actorSubject: { kind: 'character', id: 'pc-1' },
+            opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
+            rolls: [],
+            modifiers: [],
+            total: 17,
+            target: {
+              kind: 'armor_class',
+              value: 15,
+              visibility: 'public'
+            },
+            specialFlags: []
+          };
+        }),
+      resolveContest: () =>
+        promiseTry(() => {
+          return {
+            kind: 'contest',
+            profileId: 'grapple',
+            sourceOfResolution: 'rolled',
+            rollVisibility: 'public',
+            classification: 'success',
+            actorSubject: { kind: 'character', id: 'pc-1' },
+            opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
+            rolls: [],
+            modifiers: [],
+            opponentModifiers: [],
+            total: 16,
+            target: {
+              kind: 'opposed_total',
+              participant: 'opponent',
+              value: 13,
+              visibility: 'public'
+            },
+            specialFlags: []
+          };
+        }),
+      resolveCheck: () =>
+        Promise.resolve({
+          kind: 'check',
+          profileId: 'stealth',
           sourceOfResolution: 'rolled',
           rollVisibility: 'public',
           classification: 'success',
           actorSubject: { kind: 'character', id: 'pc-1' },
-          opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
           rolls: [],
           modifiers: [],
-          opponentModifiers: [],
-          total: 16,
+          total: 15,
           target: {
-            kind: 'opposed_total',
-            participant: 'opponent',
-            value: 13,
+            kind: 'dc',
+            value: 10,
             visibility: 'public'
           },
           specialFlags: []
-        };
-      },
-      resolveCheck: async () => ({
-        kind: 'check',
-        profileId: 'stealth',
-        sourceOfResolution: 'rolled',
-        rollVisibility: 'public',
-        classification: 'success',
-        actorSubject: { kind: 'character', id: 'pc-1' },
-        rolls: [],
-        modifiers: [],
-        total: 15,
-        target: {
-          kind: 'dc',
-          value: 10,
-          visibility: 'public'
-        },
-        specialFlags: []
-      })
+        })
     });
 
     await expect(
@@ -706,37 +747,42 @@ describe('tool registry', () => {
       set: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
-      getCharacterRuntimeState: async (input: Record<string, unknown>) => {
-        calls.state.push(input);
-        return { input };
-      },
-      spendResource: async (input: Record<string, unknown>) => {
-        calls.spend.push(input);
-        return { kind: 'spend', input };
-      },
-      restoreResource: async (input: Record<string, unknown>) => {
-        calls.restore.push(input);
-        return { kind: 'restore', input };
-      },
-      setResourceValue: async (input: Record<string, unknown>) => {
-        calls.set.push(input);
-        return { kind: 'set', input };
-      },
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
+      getCharacterRuntimeState: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.state.push(input);
+          return { input };
+        }),
+      spendResource: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.spend.push(input);
+          return { kind: 'spend', input };
+        }),
+      restoreResource: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.restore.push(input);
+          return { kind: 'restore', input };
+        }),
+      setResourceValue: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.set.push(input);
+          return { kind: 'set', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -831,25 +877,26 @@ describe('tool registry', () => {
 
   it('rejects malformed resource reason codes before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
-      getCharacterRuntimeState: async () => ({ ok: true }),
-      spendResource: async () => ({ ok: true }),
-      restoreResource: async () => ({ ok: true }),
-      setResourceValue: async () => ({ ok: true }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
+      getCharacterRuntimeState: () => Promise.resolve({ ok: true }),
+      spendResource: () => Promise.resolve({ ok: true }),
+      restoreResource: () => Promise.resolve({ ok: true }),
+      setResourceValue: () => Promise.resolve({ ok: true }),
       ...createResolutionStubs()
     });
 
@@ -882,45 +929,52 @@ describe('tool registry', () => {
       unpreparePower: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
-      listOwnedItems: async (input: Record<string, unknown>) => {
-        calls.listItems.push(input);
-        return { kind: 'list_items', input };
-      },
-      grantOwnedItem: async (input: Record<string, unknown>) => {
-        calls.grantItem.push(input);
-        return { kind: 'grant_item', input };
-      },
-      setOwnedItemLocation: async (input: Record<string, unknown>) => {
-        calls.setLocation.push(input);
-        return { kind: 'set_item_location', input };
-      },
-      listPowerState: async (input: Record<string, unknown>) => {
-        calls.listPower.push(input);
-        return { kind: 'list_power', input };
-      },
-      preparePower: async (input: Record<string, unknown>) => {
-        calls.preparePower.push(input);
-        return { kind: 'prepare_power', input };
-      },
-      unpreparePower: async (input: Record<string, unknown>) => {
-        calls.unpreparePower.push(input);
-        return { kind: 'unprepare_power', input };
-      },
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
+      listOwnedItems: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.listItems.push(input);
+          return { kind: 'list_items', input };
+        }),
+      grantOwnedItem: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.grantItem.push(input);
+          return { kind: 'grant_item', input };
+        }),
+      setOwnedItemLocation: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.setLocation.push(input);
+          return { kind: 'set_item_location', input };
+        }),
+      listPowerState: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.listPower.push(input);
+          return { kind: 'list_power', input };
+        }),
+      preparePower: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.preparePower.push(input);
+          return { kind: 'prepare_power', input };
+        }),
+      unpreparePower: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.unpreparePower.push(input);
+          return { kind: 'unprepare_power', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1041,21 +1095,22 @@ describe('tool registry', () => {
 
   it('rejects malformed collection owners before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createCollectionStubs(),
       ...createResolutionStubs()
     });
@@ -1081,29 +1136,32 @@ describe('tool registry', () => {
       remove: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
-      instantiateEncounterEntity: async (input: Record<string, unknown>) => {
-        calls.instantiate.push(input);
-        return { kind: 'instantiate_encounter_entity', input };
-      },
-      removeEncounterEntity: async (input: Record<string, unknown>) => {
-        calls.remove.push(input);
-        return { kind: 'remove_encounter_entity', input };
-      },
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
+      instantiateEncounterEntity: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.instantiate.push(input);
+          return { kind: 'instantiate_encounter_entity', input };
+        }),
+      removeEncounterEntity: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.remove.push(input);
+          return { kind: 'remove_encounter_entity', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1160,38 +1218,43 @@ describe('tool registry', () => {
       expire: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
-      applyEffect: async (input: Record<string, unknown>) => {
-        calls.apply.push(input);
-        return { kind: 'apply', input };
-      },
-      removeEffect: async (input: Record<string, unknown>) => {
-        calls.remove.push(input);
-        return { kind: 'remove', input };
-      },
-      evaluateEffectExpiry: async (input: Record<string, unknown>) => {
-        calls.evaluate.push(input);
-        return { kind: 'evaluate', input };
-      },
-      expireEffects: async (input: Record<string, unknown>) => {
-        calls.expire.push(input);
-        return { kind: 'expire', input };
-      },
+      applyEffect: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.apply.push(input);
+          return { kind: 'apply', input };
+        }),
+      removeEffect: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.remove.push(input);
+          return { kind: 'remove', input };
+        }),
+      evaluateEffectExpiry: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.evaluate.push(input);
+          return { kind: 'evaluate', input };
+        }),
+      expireEffects: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.expire.push(input);
+          return { kind: 'expire', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1326,27 +1389,29 @@ describe('tool registry', () => {
       recover: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      applyRecovery: async (input: Record<string, unknown>) => {
-        calls.recover.push(input);
-        return { kind: 'recover', input };
-      },
+      applyRecovery: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.recover.push(input);
+          return { kind: 'recover', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1405,56 +1470,65 @@ describe('tool registry', () => {
       recordNarrativeInfluence: [] as Array<Record<string, unknown>>
     };
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      registerNarrativeRef: async (input: Record<string, unknown>) => {
-        calls.registerNarrativeRef.push(input);
-        return { kind: 'register', input };
-      },
-      upsertRelationshipState: async (input: Record<string, unknown>) => {
-        calls.upsertRelationshipState.push(input);
-        return { kind: 'relationship', input };
-      },
-      recordNarrativeConsequence: async (input: Record<string, unknown>) => {
-        calls.recordNarrativeConsequence.push(input);
-        return { kind: 'consequence', input };
-      },
-      advanceNarrativeThread: async (input: Record<string, unknown>) => {
-        calls.advanceNarrativeThread.push(input);
-        return { kind: 'thread', input };
-      },
-      promoteNarrativeState: async (input: Record<string, unknown>) => {
-        calls.promoteNarrativeState.push(input);
-        return { kind: 'promote', input };
-      },
-      resolveNarrativeState: async (input: Record<string, unknown>) => {
-        calls.resolveNarrativeState.push(input);
-        return { kind: 'resolve', input };
-      },
-      listNarrativeState: async () => ({
-        relationships: [{ id: 'rel-1' }],
-        consequences: [{ id: 'con-1' }],
-        threads: [{ id: 'thr-1' }]
-      }),
-      recordNarrativeInfluence: async (input: Record<string, unknown>) => {
-        calls.recordNarrativeInfluence.push(input);
-        return { kind: 'influence', input };
-      },
+      registerNarrativeRef: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.registerNarrativeRef.push(input);
+          return { kind: 'register', input };
+        }),
+      upsertRelationshipState: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.upsertRelationshipState.push(input);
+          return { kind: 'relationship', input };
+        }),
+      recordNarrativeConsequence: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.recordNarrativeConsequence.push(input);
+          return { kind: 'consequence', input };
+        }),
+      advanceNarrativeThread: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.advanceNarrativeThread.push(input);
+          return { kind: 'thread', input };
+        }),
+      promoteNarrativeState: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.promoteNarrativeState.push(input);
+          return { kind: 'promote', input };
+        }),
+      resolveNarrativeState: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.resolveNarrativeState.push(input);
+          return { kind: 'resolve', input };
+        }),
+      listNarrativeState: () =>
+        Promise.resolve({
+          relationships: [{ id: 'rel-1' }],
+          consequences: [{ id: 'con-1' }],
+          threads: [{ id: 'thr-1' }]
+        }),
+      recordNarrativeInfluence: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          calls.recordNarrativeInfluence.push(input);
+          return { kind: 'influence', input };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1641,30 +1715,31 @@ describe('tool registry', () => {
 
   it('rejects invalid narrative enum values before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      registerNarrativeRef: async () => ({ ok: true }),
-      upsertRelationshipState: async () => ({ ok: true }),
-      recordNarrativeConsequence: async () => ({ ok: true }),
-      advanceNarrativeThread: async () => ({ ok: true }),
-      promoteNarrativeState: async () => ({ ok: true }),
-      resolveNarrativeState: async () => ({ ok: true }),
-      recordNarrativeInfluence: async () => ({ ok: true }),
+      registerNarrativeRef: () => Promise.resolve({ ok: true }),
+      upsertRelationshipState: () => Promise.resolve({ ok: true }),
+      recordNarrativeConsequence: () => Promise.resolve({ ok: true }),
+      advanceNarrativeThread: () => Promise.resolve({ ok: true }),
+      promoteNarrativeState: () => Promise.resolve({ ok: true }),
+      resolveNarrativeState: () => Promise.resolve({ ok: true }),
+      recordNarrativeInfluence: () => Promise.resolve({ ok: true }),
       ...createResolutionStubs()
     });
 
@@ -1764,24 +1839,25 @@ describe('tool registry', () => {
 
   it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      recordNarrativeInfluence: async () => ({ ok: true }),
+      recordNarrativeInfluence: () => Promise.resolve({ ok: true }),
       ...createResolutionStubs()
     });
 
@@ -1797,27 +1873,29 @@ describe('tool registry', () => {
   it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
     const recordedInputs: Array<Record<string, unknown>> = [];
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      recordNarrativeInfluence: async (input: Record<string, unknown>) => {
-        recordedInputs.push(input);
-        return { ok: true };
-      },
+      recordNarrativeInfluence: (input: Record<string, unknown>) =>
+        promiseTry(() => {
+          recordedInputs.push(input);
+          return { ok: true };
+        }),
       ...createResolutionStubs()
     });
 
@@ -1838,24 +1916,25 @@ describe('tool registry', () => {
 
   it('rejects omitted recovery ids before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
-      applyRecovery: async () => ({ ok: true }),
+      applyRecovery: () => Promise.resolve({ ok: true }),
       ...createResolutionStubs()
     });
 
@@ -1889,21 +1968,22 @@ describe('tool registry', () => {
 
   it('rejects malformed effect reason codes before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -1935,21 +2015,22 @@ describe('tool registry', () => {
 
   it('rejects missing effect-state ids before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -1986,21 +2067,22 @@ describe('tool registry', () => {
 
   it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -2037,21 +2119,22 @@ describe('tool registry', () => {
 
   it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -2085,25 +2168,26 @@ describe('tool registry', () => {
 
   it('routes compendium entry lookup, search, related traversal, and play bundles', async () => {
     const registry = createToolRegistry({
-      lookupRule: async () => null,
-      getCompendiumEntry: async (input) => ({ tool: 'getCompendiumEntry', input }),
-      searchCompendium: async (input) => ({ tool: 'searchCompendium', input }),
-      getRelatedCompendium: async (input) => ({ tool: 'getRelatedCompendium', input }),
-      buildPlayRulesBundle: async (input) => ({ tool: 'buildPlayRulesBundle', input }),
-      loadScene: async () => ({
-        title: 'Ruins',
-        round: 0,
-        locationId: 'ruins',
-        summary: '',
-        activeNpcIds: [],
-        openThreads: []
-      }),
-      saveScene: async () => undefined,
-      saveCheckpoint: async () => 'cp_1',
-      loadCheckpoint: async () => null,
-      listCharacters: async () => [],
-      exportCharacter: async () => ({ filePath: '/tmp/pc.yaml' }),
-      reloadCharacter: async () => ({ ok: true as const }),
+      lookupRule: () => Promise.resolve(null),
+      getCompendiumEntry: (input) => Promise.resolve({ tool: 'getCompendiumEntry', input }),
+      searchCompendium: (input) => Promise.resolve({ tool: 'searchCompendium', input }),
+      getRelatedCompendium: (input) => Promise.resolve({ tool: 'getRelatedCompendium', input }),
+      buildPlayRulesBundle: (input) => Promise.resolve({ tool: 'buildPlayRulesBundle', input }),
+      loadScene: () =>
+        Promise.resolve({
+          title: 'Ruins',
+          round: 0,
+          locationId: 'ruins',
+          summary: '',
+          activeNpcIds: [],
+          openThreads: []
+        }),
+      saveScene: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve('cp_1'),
+      loadCheckpoint: () => Promise.resolve(null),
+      listCharacters: () => Promise.resolve([]),
+      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc.yaml' }),
+      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResolutionStubs()
     });
 

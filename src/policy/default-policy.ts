@@ -1,7 +1,4 @@
-export function buildDefaultCampaignPolicyFileContents(input: {
-  locale: string;
-  version: number;
-}) {
+export function buildDefaultCampaignPolicyFileContents(input: { locale: string; version: number }) {
   return `schemaVersion: 1
 version: ${input.version}
 engine:

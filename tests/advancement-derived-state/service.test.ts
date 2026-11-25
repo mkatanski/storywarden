@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAdvancementDerivedStateService } from '../../src/advancement-derived-state/service.js';
+import { defined } from '../support/defined.js';
 
 describe('createAdvancementDerivedStateService', () => {
   it('marks missing or mismatched persisted projections as stale and upserts compiled documents', () => {
@@ -97,7 +98,7 @@ describe('createAdvancementDerivedStateService', () => {
 
     service.upsert({
       characterId: character.id,
-      compiled: compiled!
+      compiled: defined(compiled, 'compiled projection')
     });
 
     expect(fakeProvider.compile).toHaveBeenCalledTimes(1);

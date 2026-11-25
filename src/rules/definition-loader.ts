@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Ajv } from 'ajv';
+import { Ajv, type AnySchema } from 'ajv';
 import YAML from 'yaml';
 import { z } from 'zod';
 import {
@@ -49,9 +49,7 @@ function resolveContainedReadablePath(input: {
   const relativeToRoot = path.relative(rootRealPath, absolutePath);
 
   if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-    throw new Error(
-      `${input.description} escapes module root: ${input.relativeOrAbsolutePath}`
-    );
+    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
   }
 
   let resolvedPath: string;
@@ -66,13 +64,8 @@ function resolveContainedReadablePath(input: {
 
   const resolvedRelativeToRoot = path.relative(rootRealPath, resolvedPath);
 
-  if (
-    resolvedRelativeToRoot.startsWith('..') ||
-    path.isAbsolute(resolvedRelativeToRoot)
-  ) {
-    throw new Error(
-      `${input.description} escapes module root: ${input.relativeOrAbsolutePath}`
-    );
+  if (resolvedRelativeToRoot.startsWith('..') || path.isAbsolute(resolvedRelativeToRoot)) {
+    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
   }
 
   const stats = fs.statSync(resolvedPath);
@@ -88,7 +81,7 @@ function resolveContainedReadablePath(input: {
   return resolvedPath;
 }
 
-export function parseYamlFile(pathname: string) {
+export function parseYamlFile(pathname: string): unknown {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 
@@ -107,18 +100,16 @@ export function loadCompendiumBundle(input: {
   );
   const sources = sourceCatalogDocumentSchema.parse(parseYamlFile(input.sourcesPath));
   const recordEntries = input.recordFiles.flatMap((recordFile) =>
-    compendiumRecordsDocumentSchema.parse(parseYamlFile(recordFile.path)).records.map(
-      (record, recordIndex) => ({
+    compendiumRecordsDocumentSchema
+      .parse(parseYamlFile(recordFile.path))
+      .records.map((record, recordIndex) => ({
         record,
         sourceFile: recordFile.relativePath,
         recordIndex
-      })
-    )
+      }))
   );
   const records = recordEntries.map((entry) => entry.record);
-  const recipes = playBundleRecipeDocumentSchema.parse(
-    parseYamlFile(input.recipesPath)
-  ).recipes;
+  const recipes = playBundleRecipeDocumentSchema.parse(parseYamlFile(input.recipesPath)).recipes;
 
   for (const kind of definitions.kinds) {
     const schemaPath = resolveContainedReadablePath({
@@ -131,11 +122,13 @@ export function loadCompendiumBundle(input: {
 
     if (!validate) {
       try {
-        validate = ajv.compile(parseYamlFile(schemaPath));
+        // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
+        validate = ajv.compile(parseYamlFile(schemaPath) as AnySchema);
         compiledSchemaCache.set(schemaPath, validate);
       } catch (error) {
         throw new Error(
-          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toMessage(error)}`
+          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toMessage(error)}`,
+          { cause: error }
         );
       }
     }

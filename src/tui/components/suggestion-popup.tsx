@@ -1,6 +1,5 @@
-import React from 'react';
-import {Box, Text} from 'ink';
-import type {CommandSuggestion} from '../../app/command-catalog.js';
+import { Box, Text } from 'ink';
+import type { CommandSuggestion } from '../../app/command-catalog.js';
 
 type Props = {
   commands: CommandSuggestion[];
@@ -8,19 +7,14 @@ type Props = {
   selectedIndex: number;
 };
 
-export function filterCommands(
-  commands: CommandSuggestion[],
-  filter: string
-): CommandSuggestion[] {
+export function filterCommands(commands: CommandSuggestion[], filter: string): CommandSuggestion[] {
   const needle = filter.trim().toLowerCase();
   const matches =
-    needle === ''
-      ? commands
-      : commands.filter((c) => c.name.toLowerCase().startsWith(needle));
+    needle === '' ? commands : commands.filter((c) => c.name.toLowerCase().startsWith(needle));
   return matches.slice(0, 8);
 }
 
-export function SuggestionPopup({commands, filter, selectedIndex}: Props) {
+export function SuggestionPopup({ commands, filter, selectedIndex }: Props) {
   const matches = filterCommands(commands, filter);
   if (matches.length === 0) {
     return null;
@@ -35,7 +29,7 @@ export function SuggestionPopup({commands, filter, selectedIndex}: Props) {
             <Text color={i === selectedIndex ? 'cyan' : undefined}>
               {marker} /{cmd.name}
               <Text dimColor>{argsHint}</Text>
-              <Text dimColor>  {cmd.summary}</Text>
+              <Text dimColor> {cmd.summary}</Text>
             </Text>
           </Box>
         );

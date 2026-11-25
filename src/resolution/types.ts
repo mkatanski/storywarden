@@ -20,10 +20,7 @@ const numericConstantTermSchema = z
   })
   .strict();
 
-export const numericTermSchema = z.union([
-  numericPointerTermSchema,
-  numericConstantTermSchema
-]);
+export const numericTermSchema = z.union([numericPointerTermSchema, numericConstantTermSchema]);
 
 export const summedValueSchema = z
   .object({
@@ -90,7 +87,7 @@ export const resolutionProfilesDocumentSchema = z
       const firstIndex = seenIds.get(profile.id);
       if (firstIndex !== undefined) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['profiles', index, 'id'],
           message: `Duplicate resolution profile id: ${profile.id}`
         });
@@ -143,10 +140,7 @@ export type ParticipantRequest =
 
 export type ResolutionVisibility = 'public' | 'hidden';
 
-export type ResolutionClassification =
-  | 'success'
-  | 'success_with_cost'
-  | 'failure';
+export type ResolutionClassification = 'success' | 'success_with_cost' | 'failure';
 
 export type ResolutionSpecialFlag = 'nat_1' | 'nat_20';
 
@@ -249,7 +243,4 @@ export type ContestResolutionResult = BaseResolutionResult & {
 };
 
 export type ResolutionResult =
-  | CheckResolutionResult
-  | SaveResolutionResult
-  | AttackResolutionResult
-  | ContestResolutionResult;
+  CheckResolutionResult | SaveResolutionResult | AttackResolutionResult | ContestResolutionResult;

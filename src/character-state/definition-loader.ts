@@ -17,9 +17,7 @@ function collectionLabel(kind: 'resource' | 'recovery' | 'effect') {
 }
 
 function formatValidationIssues(issues: ValidationIssue[]) {
-  return issues
-    .map((issue) => `${issue.path}: ${issue.message}`)
-    .join('; ');
+  return issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ');
 }
 
 function addDuplicateIdIssue(
@@ -36,8 +34,8 @@ function addDuplicateIdIssue(
   });
 }
 
-function collectDuplicateIdIssues<T extends { id: string }>(
-  items: T[],
+function collectDuplicateIdIssues(
+  items: { id: string }[],
   kind: 'resource' | 'recovery' | 'effect',
   issues: ValidationIssue[]
 ) {
@@ -55,10 +53,7 @@ function collectDuplicateIdIssues<T extends { id: string }>(
   });
 }
 
-function validateDefinitionIntegrity(
-  resources: ResourcesDocument,
-  effects: EffectsDocument
-) {
+function validateDefinitionIntegrity(resources: ResourcesDocument, effects: EffectsDocument) {
   const issues: ValidationIssue[] = [];
 
   collectDuplicateIdIssues(resources.resources, 'resource', issues);
@@ -110,8 +105,8 @@ export function loadCharacterStateDefinitions(input: {
   resources: ResourcesDocument;
   effects: EffectsDocument;
 } {
-  const rawResources = YAML.parse(fs.readFileSync(input.resourcesPath, 'utf8'));
-  const rawEffects = YAML.parse(fs.readFileSync(input.effectsPath, 'utf8'));
+  const rawResources: unknown = YAML.parse(fs.readFileSync(input.resourcesPath, 'utf8'));
+  const rawEffects: unknown = YAML.parse(fs.readFileSync(input.effectsPath, 'utf8'));
 
   const resources = resourcesDocumentSchema.parse(rawResources);
   const effects = effectsDocumentSchema.parse(rawEffects);

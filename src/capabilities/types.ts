@@ -21,8 +21,7 @@ export const advancementDerivedActorStateCapabilitySchema = z
 export const capabilityDeclarationSchema = z
   .object({
     families: z.array(capabilityFamilyIdSchema).default([]),
-    advancementDerivedActorState:
-      advancementDerivedActorStateCapabilitySchema.optional()
+    advancementDerivedActorState: advancementDerivedActorStateCapabilitySchema.optional()
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -31,7 +30,7 @@ export const capabilityDeclarationSchema = z
     for (const [index, family] of input.families.entries()) {
       if (seen.has(family)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['families', index],
           message: `Duplicate capability family id: ${family}`
         });
@@ -45,19 +44,17 @@ export const capabilityDeclarationSchema = z
 
     if (input.advancementDerivedActorState && !hasFamily) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['advancementDerivedActorState'],
-        message:
-          'advancementDerivedActorState requires the advancement_derived_actor_state family'
+        message: 'advancementDerivedActorState requires the advancement_derived_actor_state family'
       });
     }
 
     if (hasFamily && !input.advancementDerivedActorState) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['advancementDerivedActorState'],
-        message:
-          'advancement_derived_actor_state requires advancementDerivedActorState config'
+        message: 'advancement_derived_actor_state requires advancementDerivedActorState config'
       });
     }
   });
@@ -152,7 +149,7 @@ export const derivedOutputDocumentSchema = z
         }
 
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['outputs', index, 'id'],
           message: `Duplicate derived output id: ${output.id}`
         });

@@ -1,4 +1,5 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createResolutionService } from '../../src/resolution/service.js';
 import type {
   AttackResolutionRequest,
@@ -7,18 +8,18 @@ import type {
   SaveResolutionRequest
 } from '../../src/resolution/types.js';
 
-expectTypeOf<CheckResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<SaveResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<AttackResolutionRequest>().toMatchTypeOf<{ opponentSubject?: unknown }>();
-expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ actorSubject: unknown }>();
-expectTypeOf<ContestResolutionRequest>().toMatchTypeOf<{ opponentSubject: unknown }>();
-expectTypeOf<CheckResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<SaveResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<AttackResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
-expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ actorCharacterId: string }>();
-expectTypeOf<ContestResolutionRequest>().not.toMatchTypeOf<{ opponentCharacterId: string }>();
+expectTypeOf<CheckResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<SaveResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<AttackResolutionRequest>().toExtend<{ opponentSubject?: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toExtend<{ actorSubject: unknown }>();
+expectTypeOf<ContestResolutionRequest>().toExtend<{ opponentSubject: unknown }>();
+expectTypeOf<CheckResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<SaveResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<AttackResolutionRequest>().not.toExtend<{ opponentCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
+expectTypeOf<ContestResolutionRequest>().not.toExtend<{ opponentCharacterId: string }>();
 
 const legacyCheckRequest: CheckResolutionRequest = {
   profileId: 'stealth',
@@ -32,7 +33,7 @@ const legacyCheckRequest: CheckResolutionRequest = {
   }
 };
 
-void legacyCheckRequest;
+expectTypeOf(legacyCheckRequest).toEqualTypeOf<CheckResolutionRequest>();
 
 const actor = {
   id: 'pc-1',
@@ -255,29 +256,27 @@ describe('createResolutionService', () => {
     const service = createService();
 
     expect(() =>
-      service.resolveCheck(
-        {
-          profileId: 'stealth',
-          actorCharacterId: 'pc-1',
-          actor: { source: 'rolled', seed: 7 },
-          target: {
-            kind: 'dc',
-            value: 8,
-            visibility: 'public'
-          }
-        } as any
-      )
+      service.resolveCheck({
+        profileId: 'stealth',
+        // @ts-expect-error legacy identity fields must not typecheck
+        actorCharacterId: 'pc-1',
+        actor: { source: 'rolled', seed: 7 },
+        target: {
+          kind: 'dc',
+          value: 8,
+          visibility: 'public'
+        }
+      })
     ).toThrow(/invalid subject reference/);
 
     expect(() =>
-      service.resolveAttack(
-        {
-          profileId: 'longsword_attack',
-          actorCharacterId: 'pc-1',
-          opponentCharacterId: 'npc-1',
-          actor: { source: 'rolled', seed: 7 }
-        } as any
-      )
+      service.resolveAttack({
+        profileId: 'longsword_attack',
+        // @ts-expect-error legacy identity fields must not typecheck
+        actorCharacterId: 'pc-1',
+        opponentCharacterId: 'npc-1',
+        actor: { source: 'rolled', seed: 7 }
+      })
     ).toThrow(/invalid subject reference/);
   });
 
@@ -810,5 +809,4 @@ describe('createResolutionService', () => {
       }).specialFlags
     ).toEqual(['nat_20']);
   });
-
 });

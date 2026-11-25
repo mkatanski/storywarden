@@ -1,19 +1,20 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {Box, useApp, useInput} from 'ink';
-import {Header} from './components/header.js';
-import {Scrollback} from './components/scrollback.js';
-import {SuggestionPopup, filterCommands} from './components/suggestion-popup.js';
-import {InputBox} from './components/input-box.js';
-import {Footer} from './components/footer.js';
-import {useMessages} from './hooks/use-messages.js';
-import {useMouse} from './hooks/use-mouse.js';
-import {useSelection, type Selection} from './hooks/use-selection.js';
-import {useSubmit} from './hooks/use-submit.js';
-import {extractSelection} from './mouse/extract-selection.js';
-import {buildOsc52} from './mouse/osc52.js';
-import {THINKING_LABEL} from './text.js';
-import {buildDebugChatSamples} from './debug-samples.js';
-import type {CliShell} from '../app/shell.js';
+import { useEffect, useRef, useState } from 'react';
+import { Box, useApp, useInput } from 'ink';
+import { Header } from './components/header.js';
+import { Scrollback } from './components/scrollback.js';
+import { SuggestionPopup, filterCommands } from './components/suggestion-popup.js';
+import { InputBox } from './components/input-box.js';
+import { Footer } from './components/footer.js';
+import { useMessages } from './hooks/use-messages.js';
+import { useMouse } from './hooks/use-mouse.js';
+import { useSelection, type Selection } from './hooks/use-selection.js';
+import { useSubmit } from './hooks/use-submit.js';
+import { extractSelection } from './mouse/extract-selection.js';
+import { buildOsc52 } from './mouse/osc52.js';
+import { THINKING_LABEL } from './text.js';
+import { buildDebugChatSamples } from './debug-samples.js';
+import type { CliShell } from '../app/shell.js';
+import { terminalSize } from './terminal-size.js';
 
 type Props = {
   shell: Pick<
@@ -25,10 +26,10 @@ type Props = {
 const STICKY_BOTTOM = -1;
 const LABEL_WIDTH = 6;
 
-export function App({shell}: Props) {
-  const {exit} = useApp();
+export function App({ shell }: Props) {
+  const { exit } = useApp();
   const [messages, dispatch] = useMessages();
-  const {submit, pending} = useSubmit(shell, dispatch);
+  const { submit, pending } = useSubmit(shell, dispatch);
   const [input, setInput] = useState('');
   const [popupIndex, setPopupIndex] = useState(0);
   const [popupDismissed, setPopupDismissed] = useState(false);
@@ -39,7 +40,7 @@ export function App({shell}: Props) {
     firstVisibleBufferLine: number;
   }>({
     lines: [],
-    firstVisibleBufferLine: 0,
+    firstVisibleBufferLine: 0
   });
   const selectionSnapshotRef = useRef<Selection | null>(selectionState.selection);
   useEffect(() => {
@@ -61,15 +62,14 @@ export function App({shell}: Props) {
       message: {
         id: crypto.randomUUID(),
         role: 'system',
-        text: shell.getWelcomeMessage(),
-      },
+        text: shell.getWelcomeMessage()
+      }
     });
   }, [dispatch, shell]);
 
   const state = shell.getState();
   const allCommands = shell.getAvailableCommands();
-  const slashActive =
-    input.trimStart().startsWith('/') && !input.includes('\n');
+  const slashActive = input.trimStart().startsWith('/') && !input.includes('\n');
   const filter = slashActive ? input.trimStart().slice(1) : '';
   const popupMatches = slashActive ? filterCommands(allCommands, filter) : [];
 
@@ -79,8 +79,8 @@ export function App({shell}: Props) {
 
   const showPopup = slashActive && !popupDismissed && popupMatches.length > 0;
 
-  const totalRows = process.stdout.rows ?? 24;
-  const totalCols = process.stdout.columns ?? 80;
+  const totalRows = terminalSize().rows ?? 24;
+  const totalCols = terminalSize().columns ?? 80;
   const HEADER_ROWS = 2;
   const FOOTER_ROWS = 1;
   const inputContentRows = Math.min(8, Math.max(1, input.split('\n').length));
@@ -88,17 +88,14 @@ export function App({shell}: Props) {
   const popupRows = showPopup ? Math.min(8, popupMatches.length) + 2 : 0;
   const viewportHeight = Math.max(
     3,
-    totalRows - HEADER_ROWS - FOOTER_ROWS - INPUT_ROWS - popupRows,
+    totalRows - HEADER_ROWS - FOOTER_ROWS - INPUT_ROWS - popupRows
   );
 
   const Y_TOP = HEADER_ROWS;
   const Y_BOTTOM = Y_TOP + viewportHeight;
 
   function getMaxScrollOffset(): number {
-    return Math.max(
-      0,
-      scrollbackLinesRef.current.lines.length - viewportHeight,
-    );
+    return Math.max(0, scrollbackLinesRef.current.lines.length - viewportHeight);
   }
 
   function scrollUp(step: number): void {
@@ -119,16 +116,12 @@ export function App({shell}: Props) {
     });
   }
 
-  function toBufferCoord(
-    x: number,
-    y: number,
-  ): {line: number; col: number} | null {
+  function toBufferCoord(x: number, y: number): { line: number; col: number } | null {
     if (y < Y_TOP || y >= Y_BOTTOM) return null;
     const terminalRow = y - Y_TOP;
-    const bufferLine =
-      scrollbackLinesRef.current.firstVisibleBufferLine + terminalRow;
+    const bufferLine = scrollbackLinesRef.current.firstVisibleBufferLine + terminalRow;
     const col = Math.max(0, x - LABEL_WIDTH);
-    return {line: bufferLine, col};
+    return { line: bufferLine, col };
   }
 
   useMouse((event) => {
@@ -144,11 +137,11 @@ export function App({shell}: Props) {
       const coord = toBufferCoord(event.x, event.y);
       if (coord) {
         selectionSnapshotRef.current = {
-          anchor: {line: coord.line, col: coord.col},
-          focus: {line: coord.line, col: coord.col},
-          active: true,
+          anchor: { line: coord.line, col: coord.col },
+          focus: { line: coord.line, col: coord.col },
+          active: true
         };
-        selectionDispatch({type: 'press', line: coord.line, col: coord.col});
+        selectionDispatch({ type: 'press', line: coord.line, col: coord.col });
       }
       return;
     }
@@ -159,10 +152,10 @@ export function App({shell}: Props) {
       if (coord) {
         selectionSnapshotRef.current = {
           ...current,
-          focus: {line: coord.line, col: coord.col},
-          active: true,
+          focus: { line: coord.line, col: coord.col },
+          active: true
         };
-        selectionDispatch({type: 'drag', line: coord.line, col: coord.col});
+        selectionDispatch({ type: 'drag', line: coord.line, col: coord.col });
       }
       return;
     }
@@ -172,14 +165,14 @@ export function App({shell}: Props) {
         const text = extractSelection(
           scrollbackLinesRef.current.lines,
           current.anchor,
-          current.focus,
+          current.focus
         );
         if (text.length > 0) {
           process.stdout.write(buildOsc52(text));
-          selectionDispatch({type: 'copied', count: text.length});
+          selectionDispatch({ type: 'copied', count: text.length });
           selectionSnapshotRef.current = null;
         } else {
-          selectionDispatch({type: 'clear'});
+          selectionDispatch({ type: 'clear' });
           selectionSnapshotRef.current = null;
         }
       }
@@ -189,48 +182,51 @@ export function App({shell}: Props) {
 
   useEffect(() => {
     if (selectionState.copiedCharCount === null) return;
-    const id = setTimeout(() => selectionDispatch({type: 'clear'}), 1500);
-    return () => clearTimeout(id);
+    const id = setTimeout(() => {
+      selectionDispatch({ type: 'clear' });
+    }, 1500);
+    return () => {
+      clearTimeout(id);
+    };
   }, [selectionState.copiedCharCount]);
 
   useEffect(() => {
-    selectionDispatch({type: 'clear'});
+    selectionDispatch({ type: 'clear' });
   }, [messages.length]);
 
   useEffect(() => {
     if (showPopup) {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       selectionSnapshotRef.current = null;
     }
   }, [showPopup]);
 
   useEffect(() => {
-    selectionDispatch({type: 'clear'});
+    selectionDispatch({ type: 'clear' });
     selectionSnapshotRef.current = null;
   }, [totalRows, totalCols]);
 
-  const effectiveOffset =
-    scrollOffset === STICKY_BOTTOM ? Number.MAX_SAFE_INTEGER : scrollOffset;
+  const effectiveOffset = scrollOffset === STICKY_BOTTOM ? Number.MAX_SAFE_INTEGER : scrollOffset;
 
   useInput((_, key) => {
     if (showPopup) return;
     if (key.pageUp) {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       scrollUp(Math.max(1, Math.floor(viewportHeight / 2)));
       return;
     }
     if (key.pageDown) {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       scrollDown(Math.max(1, Math.floor(viewportHeight / 2)));
       return;
     }
     if (key.ctrl && (key.home || key.upArrow)) {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       setScrollOffset(0);
       return;
     }
     if (key.ctrl && (key.end || key.downArrow)) {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       setScrollOffset(STICKY_BOTTOM);
       return;
     }
@@ -240,9 +236,7 @@ export function App({shell}: Props) {
     (_, key) => {
       if (!showPopup) return;
       if (key.upArrow) {
-        setPopupIndex(
-          (i) => (i - 1 + popupMatches.length) % popupMatches.length,
-        );
+        setPopupIndex((i) => (i - 1 + popupMatches.length) % popupMatches.length);
         return;
       }
       if (key.downArrow) {
@@ -250,7 +244,7 @@ export function App({shell}: Props) {
         return;
       }
       if (key.tab) {
-        const picked = popupMatches[popupIndex] ?? popupMatches[0];
+        const picked = popupMatches.at(popupIndex) ?? popupMatches.at(0);
         if (picked) {
           setInput(`/${picked.name} `);
           setPopupIndex(0);
@@ -259,7 +253,7 @@ export function App({shell}: Props) {
         return;
       }
       if (key.return && !key.shift && !key.meta) {
-        const picked = popupMatches[popupIndex] ?? popupMatches[0];
+        const picked = popupMatches.at(popupIndex) ?? popupMatches.at(0);
         if (picked) {
           setPopupIndex(0);
           setPopupDismissed(false);
@@ -273,15 +267,15 @@ export function App({shell}: Props) {
         return;
       }
     },
-    {isActive: showPopup},
+    { isActive: showPopup }
   );
 
   const handleSubmit = async (text: string) => {
-    selectionDispatch({type: 'clear'});
+    selectionDispatch({ type: 'clear' });
     const line = text.trim();
     if (line === '') return;
     if (line === '/quit') {
-      selectionDispatch({type: 'clear'});
+      selectionDispatch({ type: 'clear' });
       selectionSnapshotRef.current = null;
       setInput('');
       exit();
@@ -292,7 +286,7 @@ export function App({shell}: Props) {
       setPopupDismissed(false);
       setScrollOffset(STICKY_BOTTOM);
       for (const message of buildDebugChatSamples()) {
-        dispatch({type: 'append', message});
+        dispatch({ type: 'append', message });
       }
       return;
     }
@@ -314,21 +308,19 @@ export function App({shell}: Props) {
           viewportWidth={totalCols}
           selection={selectionState.selection}
           onLinesComputed={(lines, firstVisibleBufferLine) => {
-            scrollbackLinesRef.current = {lines, firstVisibleBufferLine};
+            scrollbackLinesRef.current = { lines, firstVisibleBufferLine };
           }}
         />
       </Box>
       {showPopup && (
-        <SuggestionPopup
-          commands={allCommands}
-          filter={filter}
-          selectedIndex={popupIndex}
-        />
+        <SuggestionPopup commands={allCommands} filter={filter} selectedIndex={popupIndex} />
       )}
       <InputBox
         value={input}
         onChange={setInput}
-        onSubmit={handleSubmit}
+        onSubmit={(text) => {
+          void handleSubmit(text);
+        }}
         disabled={pending}
         suppressSubmit={showPopup}
       />

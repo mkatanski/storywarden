@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
+import { expect } from '../support/expect.js';
 import { createStudioService } from '../../src/content/studio-service.js';
+import { promiseTry } from '../../src/core/promise-try.js';
 
 const rootDir = '.tmp-campaigns';
 
@@ -11,11 +13,12 @@ afterEach(async () => {
 describe('studio service', () => {
   it('writes a generated campaign draft to local files before canon promotion', async () => {
     const service = createStudioService({
-      generateDraft: async () => ({
-        slug: 'bell-of-tides',
-        title: 'The Bell of Tides',
-        synopsis: 'A ruined abbey calls from below the marsh.'
-      })
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'bell-of-tides',
+          title: 'The Bell of Tides',
+          synopsis: 'A ruined abbey calls from below the marsh.'
+        })
     });
 
     const result = await service.generateCampaign({
@@ -33,11 +36,12 @@ describe('studio service', () => {
 
   it('rejects generated campaign slugs that attempt path traversal', async () => {
     const service = createStudioService({
-      generateDraft: async () => ({
-        slug: '../../outside',
-        title: 'Unsafe Draft',
-        synopsis: 'This should stay under the campaign root.'
-      })
+      generateDraft: () =>
+        Promise.resolve({
+          slug: '../../outside',
+          title: 'Unsafe Draft',
+          synopsis: 'This should stay under the campaign root.'
+        })
     });
 
     await expect(
@@ -46,21 +50,21 @@ describe('studio service', () => {
         theme: 'unsafe paths',
         playMode: 'solo'
       })
-    ).rejects.toThrow(
-      'Generated campaign slug must be a single safe path segment'
-    );
+    ).rejects.toThrow('Generated campaign slug must be a single safe path segment');
   });
 
   it('removes generated files if canon promotion fails', async () => {
     const service = createStudioService({
-      generateDraft: async () => ({
-        slug: 'broken-promotion',
-        title: 'Broken Promotion',
-        synopsis: 'This should roll back local files.'
-      }),
-      promoteDraft: async () => {
-        throw new Error('canon unavailable');
-      }
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'broken-promotion',
+          title: 'Broken Promotion',
+          synopsis: 'This should roll back local files.'
+        }),
+      promoteDraft: () =>
+        promiseTry(() => {
+          throw new Error('canon unavailable');
+        })
     });
 
     await expect(
@@ -71,18 +75,17 @@ describe('studio service', () => {
       })
     ).rejects.toThrow('canon unavailable');
 
-    await expect(
-      fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')
-    ).rejects.toThrow();
+    await expect(fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')).rejects.toThrow();
   });
 
   it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {
     const service = createStudioService({
-      generateDraft: async () => ({
-        slug: 'shared-slug',
-        title: 'First Draft',
-        synopsis: 'Keep the original file.'
-      })
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'shared-slug',
+          title: 'First Draft',
+          synopsis: 'Keep the original file.'
+        })
     });
 
     await service.generateCampaign({
@@ -99,18 +102,19 @@ describe('studio service', () => {
       })
     ).rejects.toThrow('Campaign draft already exists for slug: shared-slug');
 
-    await expect(
-      fs.readFile(`${rootDir}/shared-slug/campaign.md`, 'utf8')
-    ).resolves.toBe('# First Draft\n\nKeep the original file.\n');
+    await expect(fs.readFile(`${rootDir}/shared-slug/campaign.md`, 'utf8')).resolves.toBe(
+      '# First Draft\n\nKeep the original file.\n'
+    );
   });
 
   it('allows only one concurrent draft creation for the same slug', async () => {
     const service = createStudioService({
-      generateDraft: async () => ({
-        slug: 'shared-slug',
-        title: 'Concurrent Draft',
-        synopsis: 'Only one writer should win.'
-      })
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'shared-slug',
+          title: 'Concurrent Draft',
+          synopsis: 'Only one writer should win.'
+        })
     });
 
     const results = await Promise.allSettled([
@@ -128,9 +132,7 @@ describe('studio service', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
-    expect(
-      results.find((result) => result.status === 'rejected')
-    ).toMatchObject({
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
       reason: expect.objectContaining({
         message: 'Campaign draft already exists for slug: shared-slug'
       })

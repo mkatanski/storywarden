@@ -1,7 +1,7 @@
 import { dnd5eSrdV1Provider } from './providers/dnd5e-srd-v1.js';
 import type { AdvancementDerivedStateProvider } from './types.js';
 
-const builtInProviders: Record<string, AdvancementDerivedStateProvider> = {
+const builtInProviders: Partial<Record<string, AdvancementDerivedStateProvider>> = {
   [dnd5eSrdV1Provider.id]: dnd5eSrdV1Provider
 };
 

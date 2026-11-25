@@ -2,7 +2,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { defined } from '../support/defined.js';
+import { expect } from '../support/expect.js';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
@@ -22,23 +24,25 @@ function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'tr
 }
 
 function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<string, unknown>) {
-  const compile = vi.fn((input: {
-    characterId: string;
-    sheetVersion: number;
-    moduleSheet: Record<string, unknown>;
-    lookup: Record<string, unknown>;
-  }) => ({
-    advancementState: { tracks: [] },
-    providerAdvancementView: { tracks: [] },
-    document: {
-      providerId: 'dnd5e_srd_v1',
-      providerVersion: '1',
-      sourceSheetVersion: input.sheetVersion,
-      compiledAt: '2026-04-20T12:00:00.000Z',
-      outputs: []
-    },
-    derivedCacheView
-  }));
+  const compile = vi.fn(
+    (input: {
+      characterId: string;
+      sheetVersion: number;
+      moduleSheet: Record<string, unknown>;
+      lookup: Record<string, unknown>;
+    }) => ({
+      advancementState: { tracks: [] },
+      providerAdvancementView: { tracks: [] },
+      document: {
+        providerId: 'dnd5e_srd_v1',
+        providerVersion: '1',
+        sourceSheetVersion: input.sheetVersion,
+        compiledAt: '2026-04-20T12:00:00.000Z',
+        outputs: []
+      },
+      derivedCacheView
+    })
+  );
   const upsert = vi.fn();
 
   return {
@@ -100,11 +104,11 @@ describe('createCharacterService', () => {
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
     );
     const stagedLibraryPath = path.join(
-      system.templates!.charactersRoot,
+      defined(system.templates, 'example-fantasy templates').charactersRoot,
       'apprentice-scout.yaml'
     );
 
-    const stagedLibraryCharacter = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
+    const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
     db.prepare(
@@ -146,7 +150,9 @@ describe('createCharacterService', () => {
 
     const importedCharacter = repo.get(imported.characterId);
     expect(importedCharacter).not.toBeNull();
-    expect(importedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(defined(importedCharacter, 'imported character').moduleSheet).not.toHaveProperty(
+      'resources'
+    );
     expect(resourceRepo.listByCharacter(imported.characterId)).toEqual([
       expect.objectContaining({
         characterId: imported.characterId,
@@ -219,7 +225,9 @@ describe('createCharacterService', () => {
 
     const reloadedCharacter = repo.get(imported.characterId);
     expect(reloadedCharacter).not.toBeNull();
-    expect(reloadedCharacter!.moduleSheet).not.toHaveProperty('resources');
+    expect(defined(reloadedCharacter, 'reloaded character').moduleSheet).not.toHaveProperty(
+      'resources'
+    );
     expect(resourceRepo.get(imported.characterId, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 4,
@@ -228,10 +236,7 @@ describe('createCharacterService', () => {
       })
     );
 
-    expect(service.listSummaries(campaignId)[0]?.summary).toEqual([
-      'Scout',
-      'River watch'
-    ]);
+    expect(service.listSummaries(campaignId)[0]?.summary).toEqual(['Scout', 'River watch']);
   }, 15000);
 
   it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', () => {
@@ -318,10 +323,11 @@ describe('createCharacterService', () => {
       })
     );
 
+    const importedCharacterRecord = defined(importedRecord, 'imported character record');
     repo.upsert({
-      ...importedRecord!,
+      ...importedCharacterRecord,
       derivedCache: {
-        ...importedRecord!.derivedCache,
+        ...importedCharacterRecord.derivedCache,
         caps: {
           focusCurrent: 5,
           focusMax: 8
@@ -579,14 +585,14 @@ describe('createCharacterService', () => {
         isItemAssignmentLegal: ({ character, item }) =>
           item.assignmentKey !== 'armor' ||
           Boolean(
-            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)?.core
-              ?.armorAllowed
+            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
+              ?.core?.armorAllowed
           ),
         isPreparationLegal: ({ character, powerRef }) =>
           powerRef.id !== 'bless' ||
           Boolean(
-            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)?.core
-              ?.blessAllowed
+            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
+              ?.core?.blessAllowed
           )
       },
       system
@@ -703,16 +709,16 @@ describe('createCharacterService', () => {
       name: 'Briarbridge',
       playMode: 'solo'
     });
-    const system = loadSystemModule(
-      new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url)
-    );
+    const system = loadSystemModule(new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url));
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
       ownedItems: createOwnedItemRepository(db),
       preparedPowers: createPreparedPowerRepository(db),
       listGrantedPowerRefs: (owner) =>
-        derivedRepo.get(owner.id)?.document.outputs.flatMap((output) =>
-          output.kind === 'access_ref' ? [output.ref] : []
-        ) ?? []
+        derivedRepo
+          .get(owner.id)
+          ?.document.outputs.flatMap((output) =>
+            output.kind === 'access_ref' ? [output.ref] : []
+          ) ?? []
     });
     const service = createCharacterService({
       dataDir,
@@ -797,16 +803,16 @@ describe('createCharacterService', () => {
       name: 'Briarbridge',
       playMode: 'solo'
     });
-    const system = loadSystemModule(
-      new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url)
-    );
+    const system = loadSystemModule(new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url));
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
       ownedItems: createOwnedItemRepository(db),
       preparedPowers: createPreparedPowerRepository(db),
       listGrantedPowerRefs: (owner) =>
-        derivedRepo.get(owner.id)?.document.outputs.flatMap((output) =>
-          output.kind === 'access_ref' ? [output.ref] : []
-        ) ?? []
+        derivedRepo
+          .get(owner.id)
+          ?.document.outputs.flatMap((output) =>
+            output.kind === 'access_ref' ? [output.ref] : []
+          ) ?? []
     });
     const service = createCharacterService({
       dataDir,
@@ -838,7 +844,7 @@ describe('createCharacterService', () => {
 
     expect(chainShirt).toBeDefined();
     ownedRuntimeCollections.setItemLocation({
-      itemInstanceId: chainShirt!.id,
+      itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
     const chainMail = ownedRuntimeCollections.grantItem({
@@ -875,7 +881,6 @@ describe('createCharacterService', () => {
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
     const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -910,9 +915,7 @@ describe('createCharacterService', () => {
       })
     ).toThrow('reconciliation failed');
 
-    expect(
-      db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()
-    ).toEqual({
+    expect(db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()).toEqual({
       count: 0
     });
     expect(

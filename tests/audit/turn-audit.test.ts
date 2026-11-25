@@ -285,16 +285,18 @@ describe('serializeOwnerAudit', () => {
           stateIds: ['state-1']
         }
       ])
-    ).toBe(`Audit: ${JSON.stringify(
-      [
-        {
-          kind: 'dc_assigned',
-          payload: { dc: 15, label: 'Survival' },
-          visibility: 'owner_audit'
-        }
-      ],
-      null,
-      2
-    )}`);
+    ).toBe(
+      `Audit: ${JSON.stringify(
+        [
+          {
+            kind: 'dc_assigned',
+            payload: { dc: 15, label: 'Survival' },
+            visibility: 'owner_audit'
+          }
+        ],
+        null,
+        2
+      )}`
+    );
   });
 });

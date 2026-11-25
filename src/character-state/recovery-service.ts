@@ -6,7 +6,7 @@ import { normalizeReasonCode } from './resource-state-service.js';
 import type { EffectDefinition, RecoveryDefinition, ResourceDefinition } from './types.js';
 
 const nonEmptyStringSchema = z.string().trim().min(1);
-const positiveIntegerSchema = z.number().finite().int().positive();
+const positiveIntegerSchema = z.number().int().positive();
 
 const recoveryContextSchema = z
   .object({
@@ -42,17 +42,21 @@ export type RecoveryApplicationResult = {
 };
 
 export type RecoveryStateService = {
-  applyRecovery(input: {
-    subject: RuntimeSubjectRef;
-    recoveryId: string;
-    context: unknown;
-    reasonCode: string;
-  } | {
-    characterId: string;
-    recoveryId: string;
-    context: unknown;
-    reasonCode: string;
-  }): RecoveryApplicationResult;
+  applyRecovery(
+    input:
+      | {
+          subject: RuntimeSubjectRef;
+          recoveryId: string;
+          context: unknown;
+          reasonCode: string;
+        }
+      | {
+          characterId: string;
+          recoveryId: string;
+          context: unknown;
+          reasonCode: string;
+        }
+  ): RecoveryApplicationResult;
 };
 
 type RecoveryTransactionRunner = <T>(work: () => T) => T;
@@ -122,7 +126,9 @@ function getRuntimeResourceRow(
   subject: RuntimeSubjectRef,
   resourceId: string
 ) {
-  const row = resourceService.listResources(subject).find((entry) => entry.resourceId === resourceId);
+  const row = resourceService
+    .listResources(subject)
+    .find((entry) => entry.resourceId === resourceId);
 
   if (!row) {
     throw new Error(

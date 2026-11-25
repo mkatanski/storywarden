@@ -2,10 +2,17 @@
 
 ## Full Verification
 
-Run these before claiming a change is complete:
+Run these before claiming a change is complete. CI runs them on pull requests to `main` and on pushes to `main`, plus `npm run module:check` for every module in `systems/`.
 
+- `npm run format:check`
+- `npm run lint`
 - `npm run check`
 - `npm test`
+
+## Test Helpers
+
+- `tests/support/expect.ts`: the Vitest `expect` with asymmetric matchers (`expect.any`, `expect.objectContaining`, ...) typed as `unknown` instead of `any`. Import `expect` from here when a matcher sits inside an expected object, otherwise typed linting reports an unsafe `any` assignment.
+- `tests/support/defined.ts`: `defined(value, description)` narrows away `null` and `undefined` or throws. Use it instead of non-null assertions (`value!`).
 
 If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
 

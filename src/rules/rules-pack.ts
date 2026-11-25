@@ -13,30 +13,37 @@ const rulesPackSchema = z.object({
   system: z.string(),
   version: z.string(),
   sections: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      text: z.string()
-    }).passthrough()
+    z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        text: z.string()
+      })
+      .loose()
   ),
-  compendium: z.object({
-    definitions: z.object({
-      kinds: z.array(compendiumKindDefinitionSchema).default([]),
-      relationshipKinds: z.array(relationshipKindDefinitionSchema).default([])
-    }).default({
-      kinds: [],
-      relationshipKinds: []
-    }),
-    records: z.array(compendiumRecordSchema).default([]),
-    recipes: z.array(playBundleRecipeSchema).default([])
-  }).optional().default({
-    definitions: {
-      kinds: [],
-      relationshipKinds: []
-    },
-    records: [],
-    recipes: []
-  })
+  compendium: z
+    .object({
+      definitions: z
+        .object({
+          kinds: z.array(compendiumKindDefinitionSchema).default([]),
+          relationshipKinds: z.array(relationshipKindDefinitionSchema).default([])
+        })
+        .default({
+          kinds: [],
+          relationshipKinds: []
+        }),
+      records: z.array(compendiumRecordSchema).default([]),
+      recipes: z.array(playBundleRecipeSchema).default([])
+    })
+    .optional()
+    .default({
+      definitions: {
+        kinds: [],
+        relationshipKinds: []
+      },
+      records: [],
+      recipes: []
+    })
 });
 
 export type RulesPack = z.input<typeof rulesPackSchema>;

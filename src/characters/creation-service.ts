@@ -57,9 +57,7 @@ type CharacterCreationServiceInput = {
 };
 
 function readCreationConfig(creationPath: string): CreationConfig {
-  return creationConfigSchema.parse(
-    YAML.parse(fs.readFileSync(creationPath, 'utf8'))
-  );
+  return creationConfigSchema.parse(YAML.parse(fs.readFileSync(creationPath, 'utf8')));
 }
 
 function createBaseSheet(narrative?: Record<string, unknown>) {
@@ -85,7 +83,7 @@ function applyChoiceOperations(
   return option.apply.reduce(
     (currentSheet, operation) => setPointer(currentSheet, operation.path, operation.value),
     sheet
-  ) as Record<string, unknown>;
+  );
 }
 
 function getStepIndex(config: CreationConfig, stepId: string) {
@@ -99,7 +97,7 @@ function getNextStep(config: CreationConfig, stepId: string) {
     throw new Error(`Unknown creation step: ${stepId}`);
   }
 
-  return config.steps[currentIndex + 1] ?? null;
+  return config.steps.at(currentIndex + 1) ?? null;
 }
 
 function pointerRelation(left: string, right: string) {
@@ -107,11 +105,7 @@ function pointerRelation(left: string, right: string) {
     return left === right;
   }
 
-  return (
-    left === right ||
-    left.startsWith(`${right}/`) ||
-    right.startsWith(`${left}/`)
-  );
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
 
 function buildPendingTargets(config: CreationConfig, currentStepId: string | null) {
@@ -125,9 +119,7 @@ function buildPendingTargets(config: CreationConfig, currentStepId: string | nul
     throw new Error(`Unknown creation step: ${currentStepId}`);
   }
 
-  return config.steps
-    .slice(startIndex)
-    .flatMap((step) => (step.target ? [step.target] : []));
+  return config.steps.slice(startIndex).flatMap((step) => (step.target ? [step.target] : []));
 }
 
 function formatValidationErrors(errors: ErrorObject[]) {
@@ -140,9 +132,9 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
   const errorPaths =
     error.keyword === 'required'
       ? [
-          `${error.instancePath || ''}/${String(
+          `${error.instancePath || ''}/${
             (error.params as { missingProperty: string }).missingProperty
-          )}`.replace(/\/+/g, '/')
+          }`.replace(/\/+/g, '/')
         ]
       : [error.instancePath || ''];
 
@@ -152,10 +144,10 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
 }
 
 function createDraftValidator(schemaPath: string) {
-const ajv = new Ajv({
-  allErrors: true,
-  strict: true
-});
+  const ajv = new Ajv({
+    allErrors: true,
+    strict: true
+  });
   const schema = YAML.parse(fs.readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
   const validate = ajv.compile(schema);
 
@@ -183,9 +175,9 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
   return {
     async startDraft(inputValue: { seedPrompt: string }): Promise<CharacterCreationDraft> {
       const suggestion = await input.suggest({ seedPrompt: inputValue.seedPrompt });
-      const firstStep = config.steps[0] ?? null;
+      const firstStep = config.steps.at(0) ?? null;
       const suggestedStep = suggestion.suggestedStepId
-        ? config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null
+        ? (config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
         : null;
       const activeStep = suggestedStep ?? firstStep;
       const sheet = validateDraft(
@@ -207,9 +199,7 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
       optionId: string;
     }): CharacterCreationDraft {
       if (inputValue.draft.currentStepId !== inputValue.stepId) {
-        throw new Error(
-          `Creation draft is not at step "${inputValue.stepId}"`
-        );
+        throw new Error(`Creation draft is not at step "${inputValue.stepId}"`);
       }
 
       const step = config.steps.find((entry) => entry.id === inputValue.stepId);
@@ -225,9 +215,7 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
       const option = step.options.find((entry) => entry.id === inputValue.optionId);
 
       if (!option) {
-        throw new Error(
-          `Unknown option "${inputValue.optionId}" for step "${inputValue.stepId}"`
-        );
+        throw new Error(`Unknown option "${inputValue.optionId}" for step "${inputValue.stepId}"`);
       }
 
       const nextStep = getNextStep(config, step.id);
@@ -250,9 +238,7 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
       value: unknown;
     }): CharacterCreationDraft {
       if (inputValue.draft.currentStepId !== inputValue.stepId) {
-        throw new Error(
-          `Creation draft is not at step "${inputValue.stepId}"`
-        );
+        throw new Error(`Creation draft is not at step "${inputValue.stepId}"`);
       }
 
       const step = config.steps.find((entry) => entry.id === inputValue.stepId);

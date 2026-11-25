@@ -15,34 +15,30 @@ type EventRecord = {
 };
 
 function getTurn(db: GameDb, turnId: string): TurnRecord | undefined {
-  return (
-    db
-      .prepare(
-        `SELECT
+  return db
+    .prepare(
+      `SELECT
            id,
            session_id AS sessionId,
            policy_version_id AS policyVersionId
          FROM turns
          WHERE id = ?`
-      )
-      .get(turnId) as TurnRecord | undefined
-  );
+    )
+    .get(turnId) as TurnRecord | undefined;
 }
 
 function getEvent(db: GameDb, eventId: number): EventRecord | undefined {
-  return (
-    db
-      .prepare(
-        `SELECT
+  return db
+    .prepare(
+      `SELECT
            id,
            session_id AS sessionId,
            turn_id AS turnId,
            policy_version_id AS policyVersionId
          FROM event_log
          WHERE id = ?`
-      )
-      .get(eventId) as EventRecord | undefined
-  );
+    )
+    .get(eventId) as EventRecord | undefined;
 }
 
 function validateEventLink(
@@ -51,18 +47,18 @@ function validateEventLink(
   turn: TurnRecord
 ): void {
   if (event.sessionId !== turn.sessionId) {
-    throw new Error(
-      `Cannot attach explanation to ${label} ${event.id} from another session`
-    );
+    throw new Error(`Cannot attach explanation to ${label} ${event.id} from another session`);
   }
 
   if (event.turnId !== turn.id) {
-    throw new Error(`Cannot attach explanation to ${label} ${event.id} not linked to turn ${turn.id}`);
+    throw new Error(
+      `Cannot attach explanation to ${label} ${event.id} not linked to turn ${turn.id}`
+    );
   }
 
   if (event.policyVersionId !== turn.policyVersionId) {
     throw new Error(
-      `Cannot attach explanation to ${label} ${event.id} from policy version ${event.policyVersionId}`
+      `Cannot attach explanation to ${label} ${event.id} from policy version ${String(event.policyVersionId)}`
     );
   }
 }
@@ -135,63 +131,66 @@ function hydrateOwnerAuditEntry(row: {
 }
 
 export function createExplanationRepository(db: GameDb) {
-  const create = db.transaction((input: {
-    explanationRef: string;
-    eventId: number;
-    turnId: string;
-    policyVersionId: number;
-    stateIds: string[];
-    visibility: Visibility;
-    decisionKind: string;
-    summary: string;
-    outcomeEventId?: number | null;
-  }) => {
-    const turn = getTurn(db, input.turnId);
+  const create = db.transaction(
+    (input: {
+      explanationRef: string;
+      eventId: number;
+      turnId: string;
+      policyVersionId: number;
+      stateIds: string[];
+      visibility: Visibility;
+      decisionKind: string;
+      summary: string;
+      outcomeEventId?: number | null;
+    }) => {
+      const turn = getTurn(db, input.turnId);
 
-    if (!turn) {
-      throw new Error(`Cannot create explanation for missing turn ${input.turnId}`);
-    }
-
-    if (turn.policyVersionId !== input.policyVersionId) {
-      throw new Error(
-        `Cannot create explanation for turn ${input.turnId} with policy version ${input.policyVersionId}`
-      );
-    }
-
-    const event = getEvent(db, input.eventId);
-
-    if (!event) {
-      throw new Error(`Cannot create explanation for missing event ${input.eventId}`);
-    }
-
-    validateEventLink('event', event, turn);
-
-    const existing = db
-      .prepare(
-        `SELECT explanation_ref AS explanationRef
-         FROM turn_explanations
-         WHERE event_log_id = ?`
-      )
-      .get(input.eventId) as { explanationRef: string } | undefined;
-
-    if (existing) {
-      throw new Error(
-        `Cannot create duplicate explanation for event ${input.eventId}; existing explanation is ${existing.explanationRef}`
-      );
-    }
-
-    if (input.outcomeEventId !== undefined && input.outcomeEventId !== null) {
-      const outcomeEvent = getEvent(db, input.outcomeEventId);
-
-      if (!outcomeEvent) {
-        throw new Error(`Cannot create explanation with missing outcome event ${input.outcomeEventId}`);
+      if (!turn) {
+        throw new Error(`Cannot create explanation for missing turn ${input.turnId}`);
       }
 
-      validateEventLink('outcome event', outcomeEvent, turn);
-    }
+      if (turn.policyVersionId !== input.policyVersionId) {
+        throw new Error(
+          `Cannot create explanation for turn ${input.turnId} with policy version ${input.policyVersionId}`
+        );
+      }
 
-    db.prepare(
-      `INSERT INTO turn_explanations (
+      const event = getEvent(db, input.eventId);
+
+      if (!event) {
+        throw new Error(`Cannot create explanation for missing event ${input.eventId}`);
+      }
+
+      validateEventLink('event', event, turn);
+
+      const existing = db
+        .prepare(
+          `SELECT explanation_ref AS explanationRef
+         FROM turn_explanations
+         WHERE event_log_id = ?`
+        )
+        .get(input.eventId) as { explanationRef: string } | undefined;
+
+      if (existing) {
+        throw new Error(
+          `Cannot create duplicate explanation for event ${input.eventId}; existing explanation is ${existing.explanationRef}`
+        );
+      }
+
+      if (input.outcomeEventId !== undefined && input.outcomeEventId !== null) {
+        const outcomeEvent = getEvent(db, input.outcomeEventId);
+
+        if (!outcomeEvent) {
+          throw new Error(
+            `Cannot create explanation with missing outcome event ${input.outcomeEventId}`
+          );
+        }
+
+        validateEventLink('outcome event', outcomeEvent, turn);
+      }
+
+      db.prepare(
+        `INSERT INTO turn_explanations (
          explanation_ref,
          event_log_id,
          turn_id,
@@ -202,46 +201,47 @@ export function createExplanationRepository(db: GameDb) {
          summary,
          outcome_event_id
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      input.explanationRef,
-      input.eventId,
-      input.turnId,
-      input.policyVersionId,
-      JSON.stringify(input.stateIds),
-      input.visibility,
-      input.decisionKind,
-      input.summary,
-      input.outcomeEventId ?? null
-    );
+      ).run(
+        input.explanationRef,
+        input.eventId,
+        input.turnId,
+        input.policyVersionId,
+        JSON.stringify(input.stateIds),
+        input.visibility,
+        input.decisionKind,
+        input.summary,
+        input.outcomeEventId ?? null
+      );
 
-    const row = db
-      .prepare(
-        `SELECT
+      const row = db
+        .prepare(
+          `SELECT
            ${EXPLANATION_COLUMNS}
          FROM turn_explanations
          WHERE event_log_id = ?`
-      )
-      .get(input.eventId) as
-      | {
-          explanationRef: string;
-          eventId: number;
-          turnId: string;
-          policyVersionId: number;
-          stateIdsJson: string | null;
-          visibility: Visibility;
-          decisionKind: string;
-          summary: string;
-          outcomeEventId: number | null;
-          createdAt: string;
-        }
-      | undefined;
+        )
+        .get(input.eventId) as
+        | {
+            explanationRef: string;
+            eventId: number;
+            turnId: string;
+            policyVersionId: number;
+            stateIdsJson: string | null;
+            visibility: Visibility;
+            decisionKind: string;
+            summary: string;
+            outcomeEventId: number | null;
+            createdAt: string;
+          }
+        | undefined;
 
-    if (!row) {
-      throw new Error(`Failed to load explanation for event ${input.eventId}`);
+      if (!row) {
+        throw new Error(`Failed to load explanation for event ${input.eventId}`);
+      }
+
+      return hydrateOwnerAuditEntry(row);
     }
-
-    return hydrateOwnerAuditEntry(row);
-  });
+  );
 
   return {
     create(input: {

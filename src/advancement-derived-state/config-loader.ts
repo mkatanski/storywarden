@@ -8,6 +8,6 @@ import {
 export function loadAdvancementDerivedActorStateConfig(
   filePath: string
 ): AdvancementDerivedActorStateConfig {
-  const parsed = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
   return advancementDerivedActorStateConfigSchema.parse(parsed);
 }
