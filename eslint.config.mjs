@@ -15,6 +15,20 @@ export default defineConfig(
         projectService: true,
         tsconfigRootDir: import.meta.dirname
       }
+    },
+    rules: {
+      // Same options as strictTypeChecked, except numbers are allowed in template strings.
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowNumber: true,
+          allowRegExp: false
+        }
+      ]
     }
   },
   {
