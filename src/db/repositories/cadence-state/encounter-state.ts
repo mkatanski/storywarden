@@ -1,12 +1,39 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+
+const encounterStatusSchema = z.enum(['active', 'ended']);
+
+const encounterRowSchema = z.object({
+  encounterId: z.string(),
+  sessionId: z.string(),
+  status: encounterStatusSchema,
+  activeCombatantId: z.string().nullable(),
+  activeTurnNumber: z.number().int(),
+  initiativeOrderVersion: z.number().int().nullable()
+});
 
 // Encounter rows: status, the active combatant and turn, and the initiative order version.
 export function createEncounterStateRepository(db: GameDb) {
+  const selectEncounter = prepareRowQuery(db, {
+    label: 'encounter state',
+    row: encounterRowSchema,
+    sql: `SELECT
+               encounter_id AS encounterId,
+               session_id AS sessionId,
+               status,
+               active_combatant_id AS activeCombatantId,
+               active_turn_number AS activeTurnNumber,
+               initiative_order_version AS initiativeOrderVersion
+             FROM encounter_states
+             WHERE encounter_id = ?`
+  });
+
   return {
     upsertEncounter(input: {
       encounterId: string;
       sessionId: string;
-      status: 'active' | 'ended';
+      status: z.infer<typeof encounterStatusSchema>;
       activeCombatantId: string | null;
       activeTurnNumber: number;
       initiativeOrderVersion: number | null;
@@ -35,30 +62,7 @@ export function createEncounterStateRepository(db: GameDb) {
       );
     },
     getEncounter(encounterId: string) {
-      return (
-        (db
-          .prepare(
-            `SELECT
-               encounter_id AS encounterId,
-               session_id AS sessionId,
-               status,
-               active_combatant_id AS activeCombatantId,
-               active_turn_number AS activeTurnNumber,
-               initiative_order_version AS initiativeOrderVersion
-             FROM encounter_states
-             WHERE encounter_id = ?`
-          )
-          .get(encounterId) as
-          | {
-              encounterId: string;
-              sessionId: string;
-              status: 'active' | 'ended';
-              activeCombatantId: string | null;
-              activeTurnNumber: number;
-              initiativeOrderVersion: number | null;
-            }
-          | undefined) ?? null
-      );
+      return selectEncounter.get(encounterId) ?? null;
     }
   };
 }
