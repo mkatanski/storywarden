@@ -1,10 +1,10 @@
 import { toErrorMessage } from '../../core/error-message.js';
 import { loadCompendiumBundle } from '../../rules/definition-loader.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { RawModuleManifest } from './manifest.js';
+import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';
 
-type CompendiumContract = NonNullable<RawModuleManifest['compendium']>;
+type CompendiumContract = NonNullable<ModuleManifest['compendium']>;
 
 type ResolvedRecordFile = { relativePath: string; path: string };
 
@@ -91,7 +91,7 @@ function reportCompendiumBundleInvalid(
  * Resolves and loads the `compendium` block. Returns `undefined` when it is not declared and
  * `null` when a file fails to resolve or the bundle fails to load.
  */
-export function loadCompendiumSection(manifest: RawModuleManifest, sink: ModuleDiagnosticsSink) {
+export function loadCompendiumSection(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
   const contract = manifest.compendium;
 
   if (!contract) {

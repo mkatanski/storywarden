@@ -3,7 +3,11 @@ import {
   summarizeModuleSheet
 } from '../characters/summary.js';
 import type { RuntimeCharacter } from '../characters/types.js';
-import type { CompiledCharacterDerivedState, DerivedRuntimeCollectionsView } from './types.js';
+import type {
+  AdvancementDerivedStateLookup,
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView
+} from './types.js';
 
 type AdvancementDerivedStateServiceLike = {
   isEnabled?: () => boolean;
@@ -13,7 +17,7 @@ type AdvancementDerivedStateServiceLike = {
     sheetVersion: number;
     moduleSheet: Record<string, unknown>;
     runtimeCollections?: DerivedRuntimeCollectionsView;
-    lookup: Record<string, unknown>;
+    lookup: AdvancementDerivedStateLookup;
   }): CompiledCharacterDerivedState | null;
   upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void;
 };
@@ -21,7 +25,7 @@ type AdvancementDerivedStateServiceLike = {
 export function rebuildCharacterDerivedStateIfStale(input: {
   character: RuntimeCharacter;
   advancementDerivedStateService?: AdvancementDerivedStateServiceLike;
-  advancementDerivedStateLookup?: Record<string, unknown>;
+  advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   runtimeCollections?: DerivedRuntimeCollectionsView;
   characterRepo: {
     upsert(input: RuntimeCharacter): void;

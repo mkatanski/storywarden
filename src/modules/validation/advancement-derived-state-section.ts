@@ -2,7 +2,7 @@ import { loadAdvancementDerivedActorStateConfig } from '../../advancement-derive
 import { hasAdvancementDerivedStateProvider } from '../../advancement-derived-state/provider-registry.js';
 import { toErrorMessage } from '../../core/error-message.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { RawModuleManifest } from './manifest.js';
+import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';
 
 /**
@@ -10,7 +10,7 @@ import { resolveReadableModulePath } from './module-paths.js';
  * capability is not declared or its config path does not resolve, and `null` when it is invalid.
  */
 export function loadAdvancementDerivedActorStateSection(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sink: ModuleDiagnosticsSink
 ) {
   const capability = manifest.capabilities?.advancementDerivedActorState;

@@ -6,17 +6,9 @@ import type {
   PackScopedRef
 } from '../capabilities/types.js';
 
-export const lookupRoleRequirementSchema = z.enum(['required', 'optional']);
-
 export const advancementDerivedActorStateConfigSchema = z
   .object({
-    canonicalAdvancementPath: safeJsonPointerPathSchema,
-    lookupRoles: z.record(z.string().min(1), lookupRoleRequirementSchema).default({}),
-    compatibility: z
-      .object({
-        derivedCacheLayout: z.string().trim().min(1)
-      })
-      .strict()
+    canonicalAdvancementPath: safeJsonPointerPathSchema
   })
   .strict();
 
@@ -54,16 +46,43 @@ export type DerivedRuntimeCollectionsView = {
   preparedPowerRefs: PackScopedRef[];
 };
 
-export type AdvancementDerivedStateProvider = {
+/**
+ * A lookup as callers hold it: an object whose shape only the provider it is meant for knows.
+ * The provider checks it with its `lookupSchema` before compiling.
+ */
+export type AdvancementDerivedStateLookup = Record<string, unknown>;
+
+export type AdvancementDerivedStateCompileInput<TLookup> = {
+  characterId: string;
+  sheetVersion: number;
+  moduleSheet: Record<string, unknown>;
+  runtimeCollections?: DerivedRuntimeCollectionsView;
+  config: AdvancementDerivedActorStateConfig;
+  lookup: TLookup;
+};
+
+/**
+ * A deterministic provider that compiles a character's advancement into derived state.
+ * `TLookup` is the surface it reads authored rules data through; `lookupSchema` checks that a
+ * caller-supplied lookup has that shape.
+ */
+export type AdvancementDerivedStateProvider<TLookup extends AdvancementDerivedStateLookup> = {
   id: string;
   version: string;
-  createDefaultLookup?: () => Record<string, unknown>;
-  compile(input: {
-    characterId: string;
-    sheetVersion: number;
-    moduleSheet: Record<string, unknown>;
-    runtimeCollections?: DerivedRuntimeCollectionsView;
-    config: AdvancementDerivedActorStateConfig;
-    lookup: Record<string, unknown>;
-  }): CompiledCharacterDerivedState;
+  lookupSchema: z.ZodType<TLookup>;
+  createDefaultLookup?: () => TLookup;
+  compile: (input: AdvancementDerivedStateCompileInput<TLookup>) => CompiledCharacterDerivedState;
+};
+
+/**
+ * A provider as the registry and the derived-state service hold it: its lookup type is erased,
+ * and `compile` checks the lookup it is given (see `withLookupCheck`).
+ */
+export type RegisteredAdvancementDerivedStateProvider = {
+  id: string;
+  version: string;
+  createDefaultLookup?: () => AdvancementDerivedStateLookup;
+  compile: (
+    input: AdvancementDerivedStateCompileInput<AdvancementDerivedStateLookup>
+  ) => CompiledCharacterDerivedState;
 };

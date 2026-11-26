@@ -1,27 +1,48 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { toErrorMessage } from '../../core/error-message.js';
+import {
+  PathEscapeError,
+  PathKindError,
+  resolveContainedReadablePath
+} from '../../filesystem/contained-path.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 
 type PathKind = 'file' | 'directory';
 
-function normalizePathError(
+/** Node error codes for a path, or a parent of it, that does not resolve. */
+const UNRESOLVED_PATH_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
+
+/** Node error codes for a path that resolves but may not be read. */
+const UNREADABLE_PATH_CODES: ReadonlySet<unknown> = new Set(['EACCES', 'EPERM']);
+
+function nodeErrorCode(error: unknown): unknown {
+  return error instanceof Error && 'code' in error ? error.code : undefined;
+}
+
+/** Turns a failure to resolve a module path into the message of its diagnostic. */
+function describePathError(
   error: unknown,
   relativePath: string,
   description: string,
   kind: PathKind
 ) {
-  const message = toErrorMessage(error);
-
-  if (
-    message.includes('escapes module root') ||
-    message.startsWith('Expected ') ||
-    message.includes(relativePath)
-  ) {
-    return message;
+  if (error instanceof PathEscapeError || error instanceof PathKindError) {
+    return error.message;
   }
 
-  return `Expected ${description} to resolve to a ${kind}: ${relativePath}`;
+  const code = nodeErrorCode(error);
+  const unresolved = `Expected ${description} to resolve to a ${kind}: ${relativePath}`;
+
+  if (UNRESOLVED_PATH_CODES.has(code)) {
+    return unresolved;
+  }
+
+  if (UNREADABLE_PATH_CODES.has(code)) {
+    return `Expected ${description} to be readable: ${relativePath}`;
+  }
+
+  return `${unresolved} (${toErrorMessage(error)})`;
 }
 
 export function resolveReadableModulePath(
@@ -34,43 +55,17 @@ export function resolveReadableModulePath(
   const { identity } = sink;
 
   try {
-    const rootRealPath = fs.realpathSync(identity.rootDir);
-    const absolutePath = path.resolve(rootRealPath, relativePath);
-    const relativeToLexicalRoot = path.relative(rootRealPath, absolutePath);
-
-    if (relativeToLexicalRoot.startsWith('..') || path.isAbsolute(relativeToLexicalRoot)) {
-      throw new Error(
-        `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
-      );
-    }
-
-    const resolvedPath = fs.realpathSync(absolutePath);
-    const relativeToRoot = path.relative(rootRealPath, resolvedPath);
-
-    if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-      throw new Error(
-        `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
-      );
-    }
-
-    const stats = fs.statSync(resolvedPath);
-
-    if (kind === 'file' && !stats.isFile()) {
-      throw new Error(`Expected ${description} to resolve to a file: ${relativePath}`);
-    }
-
-    if (kind === 'directory' && !stats.isDirectory()) {
-      throw new Error(`Expected ${description} to resolve to a directory: ${relativePath}`);
-    }
-
-    fs.accessSync(resolvedPath, fs.constants.R_OK);
-
-    return resolvedPath;
+    return resolveContainedReadablePath({
+      rootDir: identity.rootDir,
+      segments: [relativePath],
+      kind,
+      escapeMessage: `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`,
+      kindMessage: `Expected ${description} to resolve to a ${kind}: ${relativePath}`
+    });
   } catch (error) {
-    const message = normalizePathError(error, relativePath, description, kind);
     sink.fileError(
       failureCode ?? (kind === 'file' ? 'module_file_invalid' : 'module_directory_invalid'),
-      message,
+      describePathError(error, relativePath, description, kind),
       relativePath
     );
     return null;

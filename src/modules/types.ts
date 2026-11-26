@@ -115,6 +115,11 @@ export const characterContractSchema = z
   })
   .strict();
 
+/**
+ * The `module.yaml` manifest. Two rules are left to `validateModuleManifest` instead of this
+ * schema, so that each gets its own diagnostic and the rest of the module is still checked:
+ * `extensions.mode` must be `declarative`, and `defaultLocale` must be one of `supportedLocales`.
+ */
 export const moduleManifestSchema = z
   .object({
     id: z.string().min(1),
@@ -145,22 +150,12 @@ export const moduleManifestSchema = z
       .strict(),
     extensions: z
       .object({
-        mode: z.enum(['declarative'])
+        mode: z.string().min(1)
       })
       .strict()
   })
   .strict()
-  .superRefine((manifest, ctx) => {
-    if (!manifest.supportedLocales.includes(manifest.defaultLocale)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['defaultLocale'],
-        message: 'defaultLocale must be included in supportedLocales'
-      });
-    }
-
-    validateRulesCompendiumCapabilityContract(manifest, ctx);
-  });
+  .superRefine(validateRulesCompendiumCapabilityContract);
 
 export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
 
@@ -214,48 +209,3 @@ export type LoadedSystemModule = Omit<
   };
   rules: z.infer<typeof rulesSectionSchema>[];
 };
-
-export const rawModuleManifestSchema = z
-  .object({
-    id: z.string().min(1),
-    version: z.string().min(1),
-    displayName: z.string().min(1),
-    engineVersion: z.number().int().min(1),
-    defaultLocale: z.string().min(2),
-    supportedLocales: z.array(z.string().min(2)).min(1),
-    schema: z
-      .object({
-        character: z.string().min(1),
-        resources: z.string().min(1),
-        effects: z.string().min(1)
-      })
-      .strict(),
-    character: z
-      .object({
-        creation: z.string().min(1),
-        mappings: characterMappingsSchema,
-        runtimeCollections: characterRuntimeCollectionsSchema.optional()
-      })
-      .strict(),
-    capabilities: capabilityDeclarationSchema.optional(),
-    resolution: resolutionContractSchema.optional(),
-    cadence: cadenceContractSchema.optional(),
-    narrative: narrativeContractSchema.optional(),
-    templates: templatesContractSchema.optional(),
-    compendium: compendiumContractSchema.optional(),
-    rules: z.array(z.string().min(1)).default([]),
-    prompts: z
-      .object({
-        root: z.string().min(1)
-      })
-      .strict(),
-    extensions: z
-      .object({
-        mode: z.string().min(1)
-      })
-      .strict()
-  })
-  .strict()
-  .superRefine((manifest, ctx) => {
-    validateRulesCompendiumCapabilityContract(manifest, ctx);
-  });

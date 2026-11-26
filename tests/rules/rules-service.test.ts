@@ -873,4 +873,71 @@ describe('rules service', () => {
       service.indexPack(pack);
     }).toThrow(/Duplicate play bundle recipe id: spell_use/);
   });
+
+  it('returns every JSON column of a stored record exactly as it was indexed', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const pack = createCompendiumPack();
+
+    service.indexPack(pack);
+
+    expect(
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'spell', idOrName: 'ember_dart' })
+    ).toEqual(requireCompendium(pack).records.find((record) => record.id === 'ember_dart'));
+  });
+
+  it('rejects malformed JSON read back from the database', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+    db.prepare(
+      `UPDATE compendium_records SET facets_json = ? WHERE pack_id = ? AND record_id = ?`
+    ).run(JSON.stringify([{ key: 'level', type: 'number', value: 'one' }]), 'demo@0.1.0', 'mage');
+    db.prepare(
+      `UPDATE compendium_records SET tags_json = ? WHERE pack_id = ? AND record_id = ?`
+    ).run('not json', 'demo@0.1.0', 'priest');
+
+    expect(() =>
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'class', idOrName: 'mage' })
+    ).toThrow(/Invalid facets_json stored for compendium record class:mage/);
+    expect(() =>
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'class', idOrName: 'priest' })
+    ).toThrow(/Invalid tags_json stored for compendium record class:priest/);
+  });
+
+  it('rejects malformed rules section and recipe JSON read back from the database', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+    db.prepare(`UPDATE rules_sections SET source_json = ? WHERE pack_id = ?`).run(
+      JSON.stringify([{ citation: 'Core Rules' }]),
+      'demo@0.1.0'
+    );
+
+    expect(() =>
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toThrow(/Invalid source_json stored for rules section "spellcasting_basics"/);
+
+    db.prepare(`UPDATE play_bundle_recipes SET seed_kinds_json = ? WHERE pack_id = ?`).run(
+      JSON.stringify({ kinds: ['spell'] }),
+      'demo@0.1.0'
+    );
+
+    expect(() =>
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toThrow(/Invalid seed_kinds_json stored for play bundle recipe "spell_use"/);
+  });
 });

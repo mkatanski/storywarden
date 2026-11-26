@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
 import { createStudioService } from '../../src/content/studio-service.js';
@@ -51,6 +53,30 @@ describe('studio service', () => {
         playMode: 'solo'
       })
     ).rejects.toThrow('Generated campaign slug must be a single safe path segment');
+  });
+
+  it('refuses a draft directory that is a symlink leading outside the campaign root', async () => {
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-outside-'));
+    const service = createStudioService({
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'linked-draft',
+          title: 'Linked Draft',
+          synopsis: 'This should not land outside the campaign root.'
+        })
+    });
+
+    await fs.mkdir(rootDir, { recursive: true });
+    await fs.symlink(outsideDir, path.join(rootDir, 'linked-draft'), 'dir');
+
+    await expect(
+      service.generateCampaign({
+        rootDir,
+        theme: 'symlink escape',
+        playMode: 'solo'
+      })
+    ).rejects.toThrow('Generated campaign path must stay under rootDir');
+    await expect(fs.readdir(outsideDir)).resolves.toEqual([]);
   });
 
   it('removes generated files if canon promotion fails', async () => {

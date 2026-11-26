@@ -1,13 +1,11 @@
-import { Ajv, type AnySchema } from 'ajv';
 import { creationConfigSchema } from '../../characters/creation-service.js';
 import { loadCharacterStateDefinitions } from '../../character-state/definition-loader.js';
 import { toErrorMessage } from '../../core/error-message.js';
+import { compileJsonSchema } from '../../core/json-schema.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { RawModuleManifest } from './manifest.js';
+import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';
 import { parseYamlDocument } from './yaml-documents.js';
-
-const ajv = new Ajv({ allErrors: true, strict: true });
 
 function validateCharacterSchemaDocument(
   sink: ModuleDiagnosticsSink,
@@ -15,8 +13,7 @@ function validateCharacterSchemaDocument(
   relativePath: string
 ) {
   try {
-    // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
-    ajv.compile(parseYamlDocument(characterSchemaPath) as AnySchema);
+    compileJsonSchema(parseYamlDocument(characterSchemaPath));
   } catch (error) {
     sink.fileError(
       'module_character_schema_invalid',
@@ -57,7 +54,7 @@ function validateCharacterCreationDocument(
 
 /** Resolves and validates `schema.character`, then `character.creation`. */
 export function loadCharacterDocumentSections(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sink: ModuleDiagnosticsSink
 ) {
   const characterSchemaPath = resolveReadableModulePath(
@@ -86,10 +83,7 @@ export function loadCharacterDocumentSections(
 }
 
 /** Resolves `schema.resources` and `schema.effects` and loads them as one character state bundle. */
-export function loadCharacterStateSection(
-  manifest: RawModuleManifest,
-  sink: ModuleDiagnosticsSink
-) {
+export function loadCharacterStateSection(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
   const resourcesPath = resolveReadableModulePath(
     sink,
     manifest.schema.resources,

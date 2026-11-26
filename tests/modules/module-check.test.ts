@@ -52,12 +52,7 @@ function createModuleRootWithAdvancementDerivedStateProvider(provider: string) {
   mkdirSync(path.join(rootDir, 'capabilities'), { recursive: true });
   writeFileSync(
     path.join(rootDir, 'capabilities', 'advancement-derived-state.yaml'),
-    [
-      'canonicalAdvancementPath: /mechanics/advancement',
-      'lookupRoles: {}',
-      'compatibility:',
-      '  derivedCacheLayout: dnd5e_srd_v1'
-    ].join('\n'),
+    'canonicalAdvancementPath: /mechanics/advancement',
     'utf8'
   );
   writeFileSync(modulePath, manifest, 'utf8');
@@ -128,6 +123,25 @@ describe('module diagnostics', () => {
     expect(result.diagnostics.length).toBeGreaterThan(0);
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
     expect(formatModuleDiagnostics(result.diagnostics)).toContain('schema/missing-character.yaml');
+  });
+
+  it('accepts a character schema with an $id every time the module is checked', () => {
+    const rootDir = createModuleRootWithExamples({});
+    const schemaPath = path.join(rootDir, 'schema', 'character.yaml');
+
+    writeFileSync(
+      schemaPath,
+      `$id: https://example.test/character.schema.json\n${readFileSync(schemaPath, 'utf8')}`,
+      'utf8'
+    );
+
+    const root = pathToFileURL(rootDir + path.sep);
+    const first = checkSystemModuleRoot(root);
+    const second = checkSystemModuleRoot(root);
+
+    expect(formatModuleDiagnostics(first.diagnostics)).toBe('');
+    expect(formatModuleDiagnostics(second.diagnostics)).toBe('');
+    expect(second.module?.id).toBe('example-fantasy');
   });
 
   it('surfaces duplicate capability declarations as module manifest diagnostics', () => {

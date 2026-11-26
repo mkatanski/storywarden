@@ -1,30 +1,24 @@
+import type { z } from 'zod';
+import type { PackScopedRef } from '../../capabilities/types.js';
 import type { GameDb } from '../../db/database.js';
+import type {
+  compendiumRecordSchema,
+  facetValueSchema,
+  playBundleRecipeSchema,
+  relationshipEdgeSchema,
+  rulesSectionSchema,
+  sourceAttributionSchema
+} from '../types.js';
 
 export type PreparedStatement = ReturnType<GameDb['prepare']>;
 
-export type PackScopedRef = {
-  kind: string;
-  id: string;
-};
+export type { PackScopedRef };
 
-export type SourceAttribution = {
-  sourceId: string;
-  citation: string;
-  locator?: string;
-  excerptRef?: string;
-};
+export type SourceAttribution = z.infer<typeof sourceAttributionSchema>;
 
-export type FacetValue =
-  | { key: string; type: 'string'; value: string }
-  | { key: string; type: 'string[]'; values: string[] }
-  | { key: string; type: 'number'; value: number }
-  | { key: string; type: 'boolean'; value: boolean };
+export type FacetValue = z.infer<typeof facetValueSchema>;
 
-export type RelationshipEdge = {
-  kind: string;
-  target: PackScopedRef;
-  qualifiers: FacetValue[];
-};
+export type RelationshipEdge = z.infer<typeof relationshipEdgeSchema>;
 
 export type RulesSectionResult = {
   packId: string;
@@ -33,32 +27,9 @@ export type RulesSectionResult = {
   text: string;
 };
 
-export type RulesSectionRecord = {
-  id: string;
-  title: string;
-  summary?: string;
-  text: string;
-  sectionType?: string;
-  tags: string[];
-  linkedRules: PackScopedRef[];
-  relationships: RelationshipEdge[];
-  source: SourceAttribution[];
-};
+export type RulesSectionRecord = z.infer<typeof rulesSectionSchema>;
 
-export type CompendiumRecord = {
-  kind: string;
-  id: string;
-  name: string;
-  aliases: string[];
-  summary: string;
-  text?: string;
-  tags: string[];
-  facets: FacetValue[];
-  linkedRules: PackScopedRef[];
-  relationships: RelationshipEdge[];
-  source: SourceAttribution[];
-  data: unknown;
-};
+export type CompendiumRecord = z.infer<typeof compendiumRecordSchema>;
 
 export type CompendiumRelationship = {
   kind: string;
@@ -103,16 +74,7 @@ export type RelatedRecordResult = {
   record: CompendiumRecord;
 };
 
-export type PlayBundleRecipe = {
-  id: string;
-  seedKinds: string[];
-  includeDirectLinkedRules: boolean;
-  relationshipKinds: string[];
-  allowFollowupHop: boolean;
-  maxRecords: number;
-  maxRulesSections: number;
-  maxRelationships: number;
-};
+export type PlayBundleRecipe = z.infer<typeof playBundleRecipeSchema>;
 
 export type BuildPlayBundleInput = {
   packId: string;
