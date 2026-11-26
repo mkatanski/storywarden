@@ -1,0 +1,315 @@
+import { describe, expect, it } from 'vitest';
+import { createDatabase, runMigrations } from '../../../src/db/database.js';
+import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
+import { createPolicyVersionRepository } from '../../../src/db/repositories/policy-version-repository.js';
+import { createSessionRepository } from '../../../src/db/repositories/session-repository.js';
+
+describe('game repositories', () => {
+  it('stores system module pinning and locale on campaigns', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    campaigns.ensure({
+      id: 'camp-1',
+      name: 'Local Campaign',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      locale: 'pl',
+      activePolicyVersion: 1
+    });
+
+    expect(campaigns.get('camp-1')).toEqual(
+      expect.objectContaining({
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0',
+        locale: 'pl',
+        activePolicyVersion: 1
+      })
+    );
+
+    expect(policyVersions.listByCampaign('camp-1')).toEqual([
+      expect.objectContaining({
+        campaignId: 'camp-1',
+        version: 1,
+        status: 'active'
+      })
+    ]);
+  });
+
+  it('keeps campaign and lifecycle activation in sync across activation paths', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 3,
+      status: 'draft'
+    });
+
+    policyVersions.activate({
+      campaignId,
+      version: 3,
+      activatedAt: '2026-04-19T12:00:00.000Z'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 3
+      })
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 3,
+        status: 'active',
+        activatedAt: '2026-04-19T12:00:00.000Z'
+      })
+    ]);
+
+    expect(() => {
+      policyVersions.upsert({
+        campaignId,
+        version: 3,
+        status: 'draft'
+      });
+    }).toThrow(/active policy version/i);
+  });
+
+  it('keeps a single active policy version and rejects missing activation targets', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'active',
+      activatedAt: '2026-04-19T11:00:00.000Z'
+    });
+
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    expect(() => {
+      policyVersions.activate({
+        campaignId,
+        version: 3,
+        activatedAt: '2026-04-19T12:00:00.000Z'
+      });
+    }).toThrow(/policy version/i);
+  });
+
+  it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const policyVersions = createPolicyVersionRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      activePolicyVersion: 1
+    });
+
+    expect(() => {
+      campaigns.setActivePolicy({
+        id: 'missing-campaign',
+        activePolicyVersion: 1,
+        locale: 'pl'
+      });
+    }).toThrow(/campaign/i);
+
+    expect(() => {
+      campaigns.setActivePolicy({
+        id: campaignId,
+        activePolicyVersion: 2,
+        locale: 'pl'
+      });
+    }).toThrow(/policy version/i);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+  });
+
+  it('lists campaigns and enforces one open session per campaign', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = createCampaignRepository(db);
+    const sessions = createSessionRepository(db);
+
+    const ashfallId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    const tidewatchId = campaigns.create({
+      name: 'Tidewatch',
+      playMode: 'mixed',
+      systemModuleId: 'reference-adventure',
+      systemModuleVersion: '0.1.0',
+      activePolicyVersion: 1
+    });
+
+    db.prepare('UPDATE campaigns SET created_at = ? WHERE id = ?').run(
+      '2026-04-19 08:00:00',
+      ashfallId
+    );
+    db.prepare('UPDATE campaigns SET created_at = ? WHERE id = ?').run(
+      '2026-04-19 09:00:00',
+      tidewatchId
+    );
+
+    const openAshfallSessionId = sessions.create({
+      campaignId: ashfallId,
+      title: 'Session 1'
+    });
+
+    expect(sessions.get(openAshfallSessionId)).toEqual(
+      expect.objectContaining({
+        id: openAshfallSessionId,
+        campaignId: ashfallId,
+        title: 'Session 1',
+        status: 'open',
+        closedAt: null
+      })
+    );
+
+    expect(() =>
+      sessions.create({
+        campaignId: ashfallId,
+        title: 'Session 2'
+      })
+    ).toThrow(/open session/i);
+
+    sessions.close(openAshfallSessionId);
+
+    const secondAshfallSessionId = sessions.create({
+      campaignId: ashfallId,
+      title: 'Session 2'
+    });
+    sessions.create({
+      campaignId: tidewatchId,
+      title: 'Session 1'
+    });
+
+    expect(campaigns.list()).toEqual([
+      expect.objectContaining({
+        id: tidewatchId,
+        name: 'Tidewatch',
+        playMode: 'mixed',
+        systemModuleId: 'reference-adventure',
+        systemModuleVersion: '0.1.0'
+      }),
+      expect.objectContaining({
+        id: ashfallId,
+        name: 'Ashfall',
+        playMode: 'solo',
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0'
+      })
+    ]);
+
+    expect(sessions.getLatestOpenByCampaign(ashfallId)).toEqual(
+      expect.objectContaining({
+        id: secondAshfallSessionId,
+        title: 'Session 2',
+        status: 'open'
+      })
+    );
+    expect(sessions.listByCampaign(ashfallId).map((session) => session.status)).toEqual([
+      'open',
+      'closed'
+    ]);
+  });
+});
