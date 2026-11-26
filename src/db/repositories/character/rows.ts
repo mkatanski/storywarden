@@ -21,15 +21,6 @@ export type RuntimeCharacterSummaryRow = {
   derivedCacheJson: string;
 };
 
-/** A row of the pre-module `characters` table. */
-export type LegacyCharacterRow = {
-  id: string;
-  name: string;
-  level: number;
-  hpCurrent: number;
-  hpMax: number;
-};
-
 export function hydrateRuntimeCharacter(row: RuntimeCharacterRow) {
   return {
     ...row,
@@ -59,14 +50,5 @@ export function summarizeRuntimeRow(row: RuntimeCharacterSummaryRow): CharacterS
     displayName: typeof derivedCache.displayName === 'string' ? derivedCache.displayName : row.id,
     summary: parseSummary(derivedCache.summary),
     sourceLibraryId: row.sourceLibraryId ?? undefined
-  };
-}
-
-export function summarizeLegacyRow(row: LegacyCharacterRow): CharacterSummary {
-  return {
-    id: row.id,
-    kind: 'legacy',
-    displayName: row.name,
-    summary: [`Level ${row.level}`, `HP ${row.hpCurrent}/${row.hpMax}`]
   };
 }

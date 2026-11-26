@@ -111,13 +111,6 @@ describe('createCharacterService', () => {
     const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
-    db.prepare(
-      `
-        INSERT INTO characters (id, campaign_id, name, level, hp_current, hp_max)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `
-    ).run('legacy_pc', campaignId, 'Rook', 2, 8, 8);
-
     const service = createCharacterService({
       dataDir,
       repo,
@@ -170,12 +163,6 @@ describe('createCharacterService', () => {
         displayName: 'Tamsin Vale',
         summary: ['Scout', 'Border watch apprentice'],
         sourceLibraryId: 'apprentice-scout'
-      },
-      {
-        id: 'legacy_pc',
-        kind: 'legacy',
-        displayName: 'Rook',
-        summary: ['Level 2', 'HP 8/8']
       }
     ]);
 
