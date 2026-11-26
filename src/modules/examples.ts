@@ -2,24 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { z } from 'zod';
-import { createDatabase, runMigrations, type GameDb } from '../db/database.js';
-import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
-import { createCharacterRepository } from '../db/repositories/character-repository.js';
-import { createRuntimeSubjectEffectRepository } from '../db/repositories/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '../db/repositories/runtime-subject-resource-repository.js';
-import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
-import { createProgressionRepository } from '../db/repositories/progression-repository.js';
-import { createSessionRepository } from '../db/repositories/session-repository.js';
-import { createTurnRepository } from '../db/repositories/turn-repository.js';
-import { createEventLog } from '../memory/event-log.js';
+import type { GameDb } from '../db/database.js';
 import { createCharacterSchemaValidator } from '../characters/schema-validator.js';
-import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
-import { createResourceStateService } from '../character-state/resource-state-service.js';
-import { createEffectStateService } from '../character-state/effect-state-service.js';
-import { createRecoveryService } from '../character-state/recovery-service.js';
-import { createResolutionService } from '../resolution/service.js';
-import { createCadenceProjector } from '../cadence/projector.js';
-import { createCadenceService } from '../cadence/service.js';
+import {
+  createCampaignRuntime,
+  createSessionRuntime,
+  openStorage,
+  type CampaignRuntime,
+  type SessionRuntime,
+  type Storage
+} from '../runtime/index.js';
 import { cadenceCommandSchema } from '../cadence/types.js';
 import type { ModuleDiagnostic } from './diagnostics.js';
 import { createModuleDiagnostic } from './diagnostics.js';
@@ -298,12 +290,12 @@ type ExampleIdentity = {
 type ExampleRuntime = {
   db: GameDb;
   characterSchemaValidator: ReturnType<typeof createCharacterSchemaValidator>;
-  characterRepo: ReturnType<typeof createCharacterRepository>;
-  resolutionService: ReturnType<typeof createResolutionService>;
-  resourceService: ReturnType<typeof createResourceStateService>;
-  effectService: ReturnType<typeof createEffectStateService>;
-  recoveryService: ReturnType<typeof createRecoveryService>;
-  cadenceService: ReturnType<typeof createCadenceService>;
+  characterRepo: Storage['repos']['characters'];
+  resolutionService: CampaignRuntime['resolutionService'];
+  resourceService: CampaignRuntime['resourceStateService'];
+  effectService: CampaignRuntime['effectStateService'];
+  recoveryService: CampaignRuntime['recoveryService'];
+  cadenceService: SessionRuntime['cadenceService'];
 };
 
 function toMessage(error: unknown) {
@@ -737,20 +729,11 @@ function createExampleRuntime(
   system: LoadedSystemModule,
   characters: ModuleExample['characters']
 ): ExampleRuntime {
-  const db = createDatabase(':memory:');
+  const storage = openStorage(':memory:');
 
   try {
-    runMigrations(db);
-
-    const campaigns = createCampaignRepository(db);
-    const characterRepo = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
-    const progression = createProgressionRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const eventLog = createEventLog(db);
+    const { campaigns, sessions, turns } = storage.repos;
+    const characterRepo = storage.repos.characters;
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',
       playMode: 'solo',
@@ -783,134 +766,47 @@ function createExampleRuntime(
       });
     }
 
-    const projectionService = createCharacterStateProjectionService({
-      resourceRepo,
-      effectRepo,
-      resources: system.resources,
-      effects: system.effects
+    const campaignRuntime = createCampaignRuntime(storage, {
+      campaign: {
+        id: campaignId,
+        systemModuleId: system.id,
+        systemModuleVersion: system.version
+      },
+      system
     });
-    const resourceService = createResourceStateService({
-      resourceRepo,
-      resources: system.resources.resources
-    });
-    const effectService = createEffectStateService({
-      effectRepo,
-      effectDefinitions: system.effects.effects
-    });
-    const recoveryService = createRecoveryService({
-      recoveries: system.resources.recoveries,
-      resourceDefinitions: system.resources.resources,
-      effectDefinitions: system.effects.effects,
-      resourceService,
-      effectService,
-      transaction: <T>(work: () => T) => db.transaction(work)()
-    });
-    const cadenceDefinitions = system.cadence?.definitions ?? {
-      initiative: undefined,
-      counters: [],
-      actionSlots: [],
-      travelPaces: [],
-      restKinds: []
-    };
-    const cadenceProjector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions
+    const { cadenceService } = createSessionRuntime(campaignRuntime, {
+      sessionId,
+      getEventMetadata: () => ({
+        turnId: turn.id,
+        policyVersionId: 1
+      }),
+      turnContextAvailable: true
     });
 
+    // Examples reconcile projection only: no events, no derived-state repair, no rules index.
     for (const character of characters) {
       const record = characterRepo.get(character.id);
 
       if (record) {
-        projectionService.reconcileCharacterState({
+        campaignRuntime.projectionService.reconcileCharacterState({
           character: record,
           trigger: 'startup'
         });
       }
     }
 
-    const cadenceEffectService = {
-      evaluateEffectExpiry: ({
-        subject,
-        context
-      }: {
-        subject: { kind: 'character' | 'encounter_entity'; id: string };
-        context: Parameters<typeof effectService.evaluateEffectExpiry>[0]['context'];
-      }) =>
-        subject.kind === 'character'
-          ? effectService.evaluateEffectExpiry({
-              characterId: subject.id,
-              context
-            })
-          : {
-              expiringEffectIds: [],
-              durationUpdates: []
-            },
-      expireEffects: (input: Parameters<typeof effectService.expireEffects>[0]) =>
-        effectService.expireEffects(input)
-    };
-    const cadenceRecoveryService = {
-      applyRecovery: ({
-        subject,
-        recoveryId,
-        context,
-        reasonCode
-      }: {
-        subject: { kind: 'character' | 'encounter_entity'; id: string };
-        recoveryId: string;
-        context: Parameters<typeof recoveryService.applyRecovery>[0]['context'];
-        reasonCode: string;
-      }) => {
-        if (subject.kind !== 'character') {
-          return undefined;
-        }
-
-        return recoveryService.applyRecovery({
-          characterId: subject.id,
-          recoveryId,
-          context,
-          reasonCode
-        });
-      }
-    };
-    const cadenceService = createCadenceService({
-      sessionId,
-      progression,
-      cadenceState,
-      projector: cadenceProjector,
-      cadenceDefinitions,
-      eventLog,
-      listCharacterIds: () => characters.map((character) => character.id),
-      effectService: cadenceEffectService,
-      recoveryService: cadenceRecoveryService,
-      getEventMetadata: () => ({
-        turnId: turn.id,
-        policyVersionId: 1
-      }),
-      transaction: <T>(work: () => T) => db.transaction(work)()
-    });
-    const resolutionService = createResolutionService({
-      profiles: system.resolution?.profiles ?? [],
-      getSubject: (subject) => {
-        if (subject.kind !== 'character') {
-          return null;
-        }
-
-        return characterRepo.get(subject.id);
-      }
-    });
-
     return {
-      db,
+      db: storage.db,
       characterSchemaValidator,
       characterRepo,
-      resolutionService,
-      resourceService,
-      effectService,
-      recoveryService,
+      resolutionService: campaignRuntime.resolutionService,
+      resourceService: campaignRuntime.resourceStateService,
+      effectService: campaignRuntime.effectStateService,
+      recoveryService: campaignRuntime.recoveryService,
       cadenceService
     };
   } catch (error) {
-    closeExampleDatabase(db);
+    closeExampleDatabase(storage.db);
     throw error;
   }
 }

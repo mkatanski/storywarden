@@ -1,48 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { buildTurnExplanationDossier, serializeTurnExplanation } from '../audit/explain-turn.js';
 import { collectOwnerAuditEntries, serializeOwnerAudit } from '../audit/turn-audit.js';
 import type { AuditEventEntry, OwnerAuditEntry } from '../audit/types.js';
-import type { PackScopedRef } from '../capabilities/types.js';
-import { createCadenceProjector } from '../cadence/projector.js';
-import { createCadenceService } from '../cadence/service.js';
 import { loadConfig } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
 import type { AppConfig, PlayMode } from '../core/types.js';
-import { createDatabase, runMigrations } from '../db/database.js';
-import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
-import { createCharacterDerivedStateRepository } from '../db/repositories/character-derived-state-repository.js';
-import { createCharacterRepository } from '../db/repositories/character-repository.js';
-import { createEncounterEntityRepository } from '../db/repositories/encounter-entity-repository.js';
-import { createOwnedItemRepository } from '../db/repositories/owned-item-repository.js';
-import { createPreparedPowerRepository } from '../db/repositories/prepared-power-repository.js';
-import { createRuntimeSubjectEffectRepository } from '../db/repositories/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '../db/repositories/runtime-subject-resource-repository.js';
-import { createCadenceStateRepository } from '../db/repositories/cadence-state-repository.js';
-import { createExplanationRepository } from '../db/repositories/explanation-repository.js';
-import { createNarrativeConsequenceRepository } from '../db/repositories/narrative-consequence-repository.js';
-import { createNarrativeRefRepository } from '../db/repositories/narrative-ref-repository.js';
-import { createPendingNarrativeInfluenceRepository } from '../db/repositories/pending-narrative-influence-repository.js';
-import { createPolicyVersionRepository } from '../db/repositories/policy-version-repository.js';
-import { createProgressionRepository } from '../db/repositories/progression-repository.js';
-import { createRelationshipStateRepository } from '../db/repositories/relationship-state-repository.js';
-import { createSessionRepository } from '../db/repositories/session-repository.js';
-import { createNarrativeThreadRepository } from '../db/repositories/narrative-thread-repository.js';
-import { createTurnRepository } from '../db/repositories/turn-repository.js';
-import { createCharacterCreationService } from '../characters/creation-service.js';
-import { createCharacterStateProjectionService } from '../character-state/projection-service.js';
-import { createEffectStateService } from '../character-state/effect-state-service.js';
-import { createRecoveryService } from '../character-state/recovery-service.js';
-import { createResourceStateService } from '../character-state/resource-state-service.js';
-import { createCharacterService } from '../characters/service.js';
-import {
-  assertAdvancementDerivedStateLookupConfigured,
-  createAdvancementDerivedStateService
-} from '../advancement-derived-state/service.js';
-import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
-import { createCheckpointService } from '../engine/checkpoints.js';
-import type { ToolContext } from '../tools/context.js';
+import { assertAdvancementDerivedStateLookupConfigured } from '../advancement-derived-state/service.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
 import {
   discardPendingNarrativeInfluences,
@@ -54,26 +19,24 @@ import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
 import { buildContextPacket } from '../memory/context-packet.js';
-import { createEventLog } from '../memory/event-log.js';
-import { loadSystemModule } from '../modules/module-loader.js';
-import { resolveContainedPath } from '../modules/module-root.js';
-import { createNarrativeRefResolver } from '../narrative-state/ref-resolver.js';
-import { createNarrativeStateService } from '../narrative-state/service.js';
-import { createNarrativeContextService } from '../narrative-state/context-service.js';
-import { createEntityInstantiationService } from '../entity-instantiation/service.js';
-import { createOwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
-import type { OwnedItemInstance } from '../owned-runtime-collections/types.js';
 import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { loadCampaignPolicy } from '../policy/policy-loader.js';
 import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summary.js';
 import { createPolicyService } from '../policy/policy-service.js';
 import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
-import { createResolutionService } from '../resolution/service.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
-import { createRulesService } from '../rules/rules-service.js';
+import { loadPinnedSystemModule } from '../modules/module-loader.js';
+import { DEFAULT_SYSTEMS_ROOT } from '../modules/module-root.js';
+import {
+  createCampaignRuntime,
+  createSessionRuntime,
+  openStorage,
+  runSessionStartup,
+  type OwnedRuntimeCollectionsLookup,
+  type Storage
+} from '../runtime/index.js';
 import {
   appendRecap,
-  buildCheckpointSnapshot,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
   listRecentDialogue
@@ -107,18 +70,7 @@ type LiveSessionOptions = {
     synopsis: string;
   }>;
   advancementDerivedStateLookup?: Record<string, unknown>;
-  ownedRuntimeCollectionsLookup?: {
-    isItemAssignmentLegal?: (input: {
-      character: Record<string, unknown>;
-      item: OwnedItemInstance;
-    }) => boolean;
-    isPreparationLegal?: (input: {
-      character: Record<string, unknown>;
-      powerRef: PackScopedRef;
-      preparedPowerRefs?: PackScopedRef[];
-      grantedPowerRefs?: PackScopedRef[];
-    }) => boolean;
-  };
+  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;
   createGmRuntime?: (
     config: AppConfig,
@@ -153,7 +105,6 @@ const DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID = 'example-fantasy';
 const DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION = '0.2.0';
 const DEFAULT_CAMPAIGN_LOCALE = 'en';
 const DEFAULT_CAMPAIGN_POLICY_VERSION = 1;
-const SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
 const DEFAULT_PROMPT_FRAGMENTS = ['gm_contract', 'gm_narration', 'rules_rulings'];
 const DEFAULT_SESSION_TITLE = 'Current Session';
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
@@ -162,11 +113,7 @@ function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
 }
 
-function buildRulesContext(
-  rules: ReturnType<typeof createRulesService>,
-  input: string,
-  packId: string
-) {
+function buildRulesContext(rules: Storage['rules'], input: string, packId: string) {
   const directHits = rules.search(input, { packId }).slice(0, 5);
 
   if (directHits.length > 0) {
@@ -203,7 +150,7 @@ function buildAuditOutput(entries: Array<AuditEventEntry | OwnerAuditEntry>) {
 }
 
 function failTurnSafely(
-  turns: ReturnType<typeof createTurnRepository>,
+  turns: Storage['repos']['turns'],
   input: {
     turnId: string;
     playerInputEventId?: number | null;
@@ -225,8 +172,8 @@ function failTurnSafely(
 }
 
 function serializeTurnExplanationForSession(
-  turns: ReturnType<typeof createTurnRepository>,
-  explanations: ReturnType<typeof createExplanationRepository>,
+  turns: Storage['repos']['turns'],
+  explanations: Storage['repos']['explanations'],
   sessionId: string,
   selector: string,
   currentActivePolicyVersion: number
@@ -301,12 +248,11 @@ function loadCampaignRuntimeResources(input: {
   dataDir: string;
 }) {
   const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
-  const systemRoot = resolveContainedPath(
-    SYSTEMS_ROOT,
+  const system = loadPinnedSystemModule(
+    DEFAULT_SYSTEMS_ROOT,
     input.campaign.systemModuleId,
     input.campaign.systemModuleVersion
   );
-  const system = loadSystemModule(pathToFileURL(systemRoot));
 
   const policy = loadCampaignPolicy({
     campaignDir: toDirectoryUrl(campaignDir),
@@ -331,32 +277,9 @@ function loadCampaignRuntimeResources(input: {
 export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}) {
   const config: AppConfig = loadConfig(env);
   const { dataDir, dataFile } = createLiveDatabase(config, options);
-
-  const db = createDatabase(dataFile);
-
-  runMigrations(db);
-
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const encounterEntities = createEncounterEntityRepository(db);
-  const ownedItems = createOwnedItemRepository(db);
-  const preparedPowers = createPreparedPowerRepository(db);
-  const runtimeSubjectResources = createRuntimeSubjectResourceRepository(db);
-  const runtimeSubjectEffects = createRuntimeSubjectEffectRepository(db);
-  const progression = createProgressionRepository(db);
-  const cadenceState = createCadenceStateRepository(db);
-  const sessions = createSessionRepository(db);
-  const checkpointService = createCheckpointService(db);
-  const eventLog = createEventLog(db);
-  const turns = createTurnRepository(db);
-  const explanations = createExplanationRepository(db);
-  const narrativeRefs = createNarrativeRefRepository(db);
-  const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
-  const relationships = createRelationshipStateRepository(db);
-  const narrativeConsequences = createNarrativeConsequenceRepository(db);
-  const narrativeThreads = createNarrativeThreadRepository(db);
-  const policyVersions = createPolicyVersionRepository(db);
-  const rules = createRulesService(db);
+  const storage = openStorage(dataFile);
+  const { eventLog, rules, transaction } = storage;
+  const { campaigns, sessions, turns, explanations, policyVersions } = storage.repos;
   const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
   const playMode = options.playMode ?? 'solo';
   const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
@@ -403,199 +326,16 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     consumer: 'createLiveSession'
   });
-  const characterDerivedState = createCharacterDerivedStateRepository(db);
-  const advancementDerivedStateService = initialResources.system.advancementDerivedActorState
-    ? createAdvancementDerivedStateService({
-        system: initialResources.system,
-        repo: characterDerivedState
-      })
-    : undefined;
-  const transaction = <T>(work: () => T) => db.transaction(work)();
-  const projectionService = createCharacterStateProjectionService({
-    resourceRepo: runtimeSubjectResources,
-    effectRepo: runtimeSubjectEffects,
-    resources: initialResources.system.resources,
-    effects: initialResources.system.effects
+  const campaignRuntime = createCampaignRuntime(storage, {
+    campaign: activeCampaign,
+    system: initialResources.system,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
+    generateCharacterSuggestion: options.generateCharacterSuggestion
   });
-  const resourceStateService = createResourceStateService({
-    resourceRepo: runtimeSubjectResources,
-    resources: initialResources.system.resources.resources
-  });
-  const effectStateService = createEffectStateService({
-    effectRepo: runtimeSubjectEffects,
-    effectDefinitions: initialResources.system.effects.effects
-  });
-  const getScopedRuntimeCharacter = (characterId: string) => {
-    const character = characters.get(characterId);
-
-    if (
-      !character ||
-      character.campaignId !== campaignId ||
-      character.systemModuleId !== activeCampaign.systemModuleId ||
-      character.systemModuleVersion !== activeCampaign.systemModuleVersion
-    ) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
-  };
-  const listGrantedPowerRefs = (owner: { kind: 'character'; id: string }) => {
-    const derivedState = advancementDerivedStateService?.get(owner.id);
-
-    if (!derivedState) {
-      return [];
-    }
-
-    return derivedState.document.outputs.flatMap((output) =>
-      output.kind === 'access_ref' ? [output.ref] : []
-    );
-  };
-  const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
-    ownedItems,
-    preparedPowers,
-    listGrantedPowerRefs,
-    validateItemLocation: options.ownedRuntimeCollectionsLookup?.isItemAssignmentLegal
-      ? ({ owner, item, location, assignmentKey }) => {
-          const character = getScopedRuntimeCharacter(owner.id);
-          const nextItem = {
-            ...item,
-            location,
-            ...(location === 'carried'
-              ? { assignmentKey: undefined }
-              : assignmentKey !== undefined
-                ? { assignmentKey }
-                : {})
-          };
-
-          if (
-            !options.ownedRuntimeCollectionsLookup?.isItemAssignmentLegal?.({
-              character,
-              item: nextItem
-            })
-          ) {
-            throw new Error(
-              `Illegal item assignment for ${item.itemRef.kind}:${item.itemRef.id} at ${location}`
-            );
-          }
-        }
-      : undefined,
-    validatePreparedPower: options.ownedRuntimeCollectionsLookup?.isPreparationLegal
-      ? ({ owner, powerRef, grantedPowerRefs, preparedPowerRefs }) => {
-          const character = getScopedRuntimeCharacter(owner.id);
-
-          if (
-            !options.ownedRuntimeCollectionsLookup?.isPreparationLegal?.({
-              character,
-              powerRef,
-              grantedPowerRefs,
-              preparedPowerRefs
-            })
-          ) {
-            throw new Error(`Illegal power preparation: ${powerRef.kind}:${powerRef.id}`);
-          }
-        }
-      : undefined
-  });
-  const buildRuntimeCollectionsView = (characterId: string) => {
-    const owner = { kind: 'character' as const, id: characterId };
-
-    return {
-      ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
-        itemRef: item.itemRef,
-        location: item.location,
-        ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
-      })),
-      preparedPowerRefs: ownedRuntimeCollections
-        .listPowerState(owner)
-        .prepared.map((prepared) => prepared.powerRef)
-    };
-  };
-  const rulesPack = createRulesPackFromModule(initialResources.system);
-  const rulesPackId = rulesPack.id;
-  const entityInstantiation = createEntityInstantiationService({
-    entities: encounterEntities,
-    resolveBlueprint: (blueprintRef) => {
-      const record = rules.getCompendiumEntry({
-        packId: rulesPackId,
-        kind: blueprintRef.kind,
-        idOrName: blueprintRef.id
-      });
-
-      if (!record) {
-        throw new Error(`Encounter blueprint not found: ${blueprintRef.kind}:${blueprintRef.id}`);
-      }
-
-      return {
-        name: record.name,
-        summary: [record.summary],
-        moduleState:
-          record.data && typeof record.data === 'object' && !Array.isArray(record.data)
-            ? (record.data as Record<string, unknown>)
-            : {}
-      };
-    },
-    seedSubjectState: () => undefined,
-    removeCombatantsForSubject: (subject) => {
-      const entity = encounterEntities.get(subject.id);
-
-      if (!entity) {
-        return [];
-      }
-
-      const encounter = cadenceState.getEncounter(entity.encounterId);
-
-      if (!encounter) {
-        return [];
-      }
-
-      const combatants = cadenceState.listEncounterCombatants(entity.encounterId);
-      const removedCombatantIds = combatants
-        .filter(
-          (combatant) =>
-            combatant.subject.kind === subject.kind && combatant.subject.id === subject.id
-        )
-        .map((combatant) => combatant.combatantId);
-
-      if (removedCombatantIds.length === 0) {
-        return [];
-      }
-
-      cadenceState.replaceCombatants(
-        entity.encounterId,
-        combatants.filter((combatant) => !removedCombatantIds.includes(combatant.combatantId))
-      );
-
-      for (const combatantId of removedCombatantIds) {
-        cadenceState.replaceCombatantSlots(entity.encounterId, combatantId, []);
-      }
-
-      if (
-        encounter.activeCombatantId &&
-        removedCombatantIds.includes(encounter.activeCombatantId)
-      ) {
-        cadenceState.upsertEncounter({
-          ...encounter,
-          activeCombatantId: null
-        });
-      }
-
-      return removedCombatantIds;
-    },
-    clearResources: (subject) => {
-      runtimeSubjectResources.deleteBySubject(subject);
-    },
-    clearEffects: (subject) => {
-      runtimeSubjectEffects.deleteBySubject(subject);
-    }
-  });
-  const recoveryService = createRecoveryService({
-    recoveries: initialResources.system.resources.recoveries,
-    resourceDefinitions: initialResources.system.resources.resources,
-    effectDefinitions: initialResources.system.effects.effects,
-    resourceService: resourceStateService,
-    effectService: effectStateService,
-    transaction
-  });
+  const { characterScope, characterService, creationService, narrativeContextService } =
+    campaignRuntime;
+  const rulesPackId = campaignRuntime.rulesPack.id;
   const policyService = createPolicyService({
     campaignDir,
     campaignId,
@@ -604,225 +344,48 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     policyVersions,
     eventLog
   });
-  const characterService = createCharacterService({
-    dataDir,
-    repo: characters,
-    transaction,
-    projectionService,
-    advancementDerivedStateService,
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
-    ownedRuntimeCollections,
-    ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
-      ? {
-          isItemAssignmentLegal: ({ character, item }) =>
-            options.ownedRuntimeCollectionsLookup?.isItemAssignmentLegal?.({
-              character,
-              item
-            }) ?? true,
-          isPreparationLegal: ({ character, powerRef }) =>
-            options.ownedRuntimeCollectionsLookup?.isPreparationLegal?.({
-              character,
-              powerRef
-            }) ?? true
-        }
-      : undefined,
-    system: initialResources.system
-  });
   let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
-  const getScopedResolutionCharacter = (id: string) => {
-    const character = characters.get(id);
-
-    if (
-      !character ||
-      character.campaignId !== campaignId ||
-      character.systemModuleId !== activeCampaign.systemModuleId ||
-      character.systemModuleVersion !== activeCampaign.systemModuleVersion
-    ) {
-      return null;
-    }
-
-    return character;
-  };
-  const resolutionService = createResolutionService({
-    profiles: initialResources.system.resolution?.profiles ?? [],
-    getSubject: (subject) => {
-      if (subject.kind === 'character') {
-        return getScopedResolutionCharacter(subject.id);
-      }
-
-      const entity = encounterEntities.get(subject.id);
-
-      if (!entity || entity.status !== 'active') {
-        return null;
-      }
-
-      return {
-        moduleSheet: entity.moduleState,
-        derivedCache: {}
-      };
-    }
-  });
-  const creationService = createCharacterCreationService({
-    system: initialResources.system,
-    suggest: options.generateCharacterSuggestion ?? (() => Promise.resolve({}))
-  });
   let activeCharacterDraft: Awaited<ReturnType<typeof creationService.startDraft>> | null = null;
-  const isScopedCharacter = (
-    character: ReturnType<typeof characters.get>
-  ): character is NonNullable<ReturnType<typeof characters.get>> =>
-    !!character &&
-    character.campaignId === campaignId &&
-    character.systemModuleId === activeCampaign.systemModuleId &&
-    character.systemModuleVersion === activeCampaign.systemModuleVersion;
-  const listScopedCharacterSummaries = () =>
-    characters
-      .listSummaries(campaignId)
-      .filter((summary) => isScopedCharacter(characters.get(summary.id)));
-  const cadenceDefinitions = initialResources.system.cadence?.definitions ?? {
-    initiative: undefined,
-    counters: [],
-    actionSlots: [],
-    travelPaces: [],
-    restKinds: []
-  };
-  const cadenceProjector = createCadenceProjector({
-    state: cadenceState,
-    cadenceDefinitions
+
+  sessions.ensure({
+    id: sessionId,
+    campaignId,
+    title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
   });
-  const cadenceService = createCadenceService({
+
+  const persistedSession = sessions.get(sessionId);
+
+  if (!persistedSession) {
+    throw new Error(`Missing session after initialization: ${sessionId}`);
+  }
+
+  if (persistedSession.campaignId !== campaignId) {
+    throw new Error(
+      `Session ${sessionId} already belongs to campaign ${persistedSession.campaignId}`
+    );
+  }
+
+  if (!sessions.getSceneState(sessionId)) {
+    sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
+  }
+
+  const sessionRuntime = createSessionRuntime(campaignRuntime, {
     sessionId,
-    progression,
-    cadenceState,
-    projector: cadenceProjector,
-    cadenceDefinitions,
-    eventLog,
-    listCharacterIds: () => listScopedCharacterSummaries().map((summary) => summary.id),
-    effectService: {
-      evaluateEffectExpiry: ({ subject, context }) =>
-        subject.kind === 'character'
-          ? effectStateService.evaluateEffectExpiry({
-              characterId: subject.id,
-              context
-            })
-          : {
-              expiringEffectIds: [],
-              durationUpdates: []
-            },
-      expireEffects: (input) => effectStateService.expireEffects(input)
-    },
-    recoveryService: {
-      applyRecovery: ({ subject, recoveryId, context, reasonCode }) => {
-        if (subject.kind !== 'character') {
-          return undefined;
-        }
-
-        return recoveryService.applyRecovery({
-          characterId: subject.id,
-          recoveryId,
-          context,
-          reasonCode
-        });
-      }
-    },
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    transaction
+    turnContextAvailable: true
   });
-  const narrativeContextService = createNarrativeContextService({
-    campaignId,
-    relationships,
-    consequences: narrativeConsequences,
-    threads: narrativeThreads
-  });
-  const narrativeRefResolver = createNarrativeRefResolver({
-    campaignId,
-    campaigns,
-    characters,
-    narrativeRefs
-  });
-  const narrativeStateService = createNarrativeStateService({
-    campaignId,
-    definitions: initialResources.system.narrative?.definitions,
-    resolver: narrativeRefResolver,
-    refs: narrativeRefs,
-    relationships,
-    consequences: narrativeConsequences,
-    threads: narrativeThreads
-  });
-  const saveCheckpoint = (label: string) =>
-    promiseTry(() => {
-      const session = sessions.get(sessionId);
-      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const snapshot = buildCheckpointSnapshot({
-        campaignId,
-        recap: session?.recap ?? '',
-        scene,
-        sessionId,
-        sessions: {
-          ...sessions,
-          listCharacterSummaries: () => listScopedCharacterSummaries()
-        },
-        events: eventLog
-      });
-      const checkpointId = checkpointService.save(label, snapshot);
+  const { toolContext, saveCheckpoint, cadenceService } = sessionRuntime;
 
-      eventLog.append(sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
-
-      return checkpointId;
-    });
-
-  const toolContext: ToolContext = {
-    campaignId,
-    sessionId,
-    systemModuleId: activeCampaign.systemModuleId,
-    systemModuleVersion: activeCampaign.systemModuleVersion,
-    rulesPackId,
-    turnContextAvailable: true,
-    transaction,
-    eventLog,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    characters,
-    resourceRepo: runtimeSubjectResources,
-    effectRepo: runtimeSubjectEffects,
-    resourceStateService,
-    effectStateService,
-    recoveryService,
-    ownedRuntimeCollections,
-    entityInstantiation,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    explanations,
-    pendingNarrativeInfluences,
-    narrativeStateService,
-    rules,
-    sessions,
-    checkpoints: checkpointService,
-    saveCheckpoint,
-    listScopedCharacterSummaries,
-    characterService,
-    cadenceService,
-    resolutionService
-  };
+  drainPendingNarrativeInfluencesForSession(toolContext, sessionId);
+  runSessionStartup(sessionRuntime);
 
   function getFirstRuntimeCharacterId() {
-    for (const { id } of characters.listByCampaign(campaignId)) {
-      if (isScopedCharacter(characters.get(id))) {
-        return id;
-      }
-    }
-
-    return null;
+    return characterScope.list()[0]?.id ?? null;
   }
 
   function getCharacterDisplayName(characterId: string) {
     return (
-      listScopedCharacterSummaries().find((summary) => summary.id === characterId)?.displayName ??
+      characterScope.listSummaries().find((summary) => summary.id === characterId)?.displayName ??
       characterId
     );
   }
@@ -835,20 +398,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       appendEvents(result);
       return result;
     });
-  }
-
-  function reconciliationChanged(reconciliation: {
-    initializedResources: string[];
-    clampedResources: Array<unknown>;
-    maxValueChangedResources: Array<unknown>;
-    visibilityChangedResources: Array<unknown>;
-  }) {
-    return (
-      reconciliation.initializedResources.length > 0 ||
-      reconciliation.clampedResources.length > 0 ||
-      reconciliation.maxValueChangedResources.length > 0 ||
-      reconciliation.visibilityChangedResources.length > 0
-    );
   }
 
   function persistCompletedCharacterDraft(
@@ -874,72 +423,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
     return characterId;
   }
-
-  sessions.ensure({
-    id: sessionId,
-    campaignId,
-    title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
-  });
-
-  const persistedSession = sessions.get(sessionId);
-
-  if (!persistedSession) {
-    throw new Error(`Missing session after initialization: ${sessionId}`);
-  }
-
-  if (persistedSession.campaignId !== campaignId) {
-    throw new Error(
-      `Session ${sessionId} already belongs to campaign ${persistedSession.campaignId}`
-    );
-  }
-
-  if (!sessions.getSceneState(sessionId)) {
-    sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
-  }
-
-  drainPendingNarrativeInfluencesForSession(toolContext, sessionId);
-
-  transaction(() => {
-    for (const { id } of characters.listByCampaign(campaignId)) {
-      const character = characters.get(id);
-
-      if (!character) {
-        continue;
-      }
-
-      if (
-        character.systemModuleId !== activeCampaign.systemModuleId ||
-        character.systemModuleVersion !== activeCampaign.systemModuleVersion
-      ) {
-        continue;
-      }
-
-      const repaired = rebuildCharacterDerivedStateIfStale({
-        character,
-        advancementDerivedStateService,
-        advancementDerivedStateLookup: options.advancementDerivedStateLookup,
-        runtimeCollections: buildRuntimeCollectionsView(character.id),
-        characterRepo: characters,
-        mappings: initialResources.system.character.mappings
-      });
-
-      const reconciliation = projectionService.reconcileCharacterState({
-        character: repaired.character,
-        trigger: 'startup'
-      });
-
-      if (!reconciliationChanged(reconciliation)) {
-        continue;
-      }
-
-      appendCharacterStateReconciledEvent(toolContext, {
-        characterId: character.id,
-        reconciliation
-      });
-    }
-  });
-
-  rules.indexPack(rulesPack);
 
   function loadCurrentCampaignRuntimeResources() {
     const campaign = campaigns.get(campaignId);
@@ -1010,7 +493,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   }): GmRunContext {
     const runtimeResources = loadCurrentCampaignRuntimeResources();
     const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-    const party = listScopedCharacterSummaries();
+    const party = characterScope.listSummaries();
 
     return {
       sessionId,
@@ -1049,7 +532,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   }): GmLifecycleContext {
     const runtimeResources = loadCurrentCampaignRuntimeResources();
     const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-    const party = listScopedCharacterSummaries();
+    const party = characterScope.listSummaries();
 
     return {
       sessionId,
@@ -1179,7 +662,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       const [action, ...rest] = command.args;
 
       if (action === 'list') {
-        const charactersInCampaign = listScopedCharacterSummaries();
+        const charactersInCampaign = characterScope.listSummaries();
 
         return {
           output:
@@ -1595,23 +1078,13 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
 export function createTranscriptSession(env: EnvInput = { OPENAI_API_KEY: 'test-key' }) {
   const config: AppConfig = loadConfig(env);
-  const db = createDatabase(':memory:');
-
-  runMigrations(db);
-
-  const checkpointService = createCheckpointService(db);
-  const rules = createRulesService(db);
-  const eventLog = createEventLog(db);
+  const { rules, eventLog, checkpoints: checkpointService } = openStorage(':memory:');
   const sessionId = 'test-session';
   const checkpoints: Array<{ id: string; label: string }> = [];
-  const system = loadSystemModule(
-    pathToFileURL(
-      resolveContainedPath(
-        SYSTEMS_ROOT,
-        DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
-        DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
-      )
-    )
+  const system = loadPinnedSystemModule(
+    DEFAULT_SYSTEMS_ROOT,
+    DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+    DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
   );
 
   const rulesPack = createRulesPackFromModule(system);

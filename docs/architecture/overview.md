@@ -52,6 +52,7 @@ Responsibilities:
 - `src/character-state/`
 - `src/cadence/`
 - `src/tools/`
+- `src/runtime/`
 - `src/engine/persistent-tool-registry.ts`
 - `src/engine/checkpoints.ts`
 - `src/engine/dice.ts`
