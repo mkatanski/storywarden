@@ -30,32 +30,30 @@ export function createCharacterScope(
   const listSummaries = () =>
     characters.listSummaries(scope.campaignId).filter((summary) => find(summary.id) !== null);
 
-  return {
-    includes,
-    find,
-    require(id: string): ScopedCharacter {
+  const require = (id: string): ScopedCharacter => {
+    const character = find(id);
+
+    if (!character) {
+      throw new Error(`Character not found: ${id}`);
+    }
+
+    return character;
+  };
+
+  const list = (): ScopedCharacter[] =>
+    characters.listByCampaign(scope.campaignId).flatMap(({ id }) => {
       const character = find(id);
 
-      if (!character) {
-        throw new Error(`Character not found: ${id}`);
-      }
+      return character ? [character] : [];
+    });
 
-      return character;
-    },
-    list(): ScopedCharacter[] {
-      return characters.listByCampaign(scope.campaignId).flatMap(({ id }) => {
-        const character = find(id);
+  const listPlayableSummaries = () =>
+    characters
+      .listSummaries(scope.campaignId)
+      .filter((summary) => find(summary.id)?.kind === 'player');
 
-        return character ? [character] : [];
-      });
-    },
-    listSummaries,
-    listPlayableSummaries() {
-      return characters
-        .listSummaries(scope.campaignId)
-        .filter((summary) => find(summary.id)?.kind === 'player');
-    }
-  };
+  // Arrow functions, so callers can pass members around (`listPlayableCharacters: scope.listPlayableSummaries`).
+  return { includes, find, require, list, listSummaries, listPlayableSummaries };
 }
 
 export type CharacterScope = ReturnType<typeof createCharacterScope>;
