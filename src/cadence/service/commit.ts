@@ -1,0 +1,102 @@
+import type { CadenceDerivedContext, CadenceMutationResult } from '../types.js';
+import { applyEpic4SideEffects, type CadenceSideEffectDeps } from './side-effects.js';
+import type { CadenceServiceInput, ProgressionRecordDraft } from './types.js';
+
+export type CadenceCommitDeps = Pick<
+  CadenceServiceInput,
+  'sessionId' | 'progression' | 'projector' | 'eventLog' | 'getEventMetadata' | 'transaction'
+> &
+  CadenceSideEffectDeps;
+
+export type CadenceCommit = (records: Array<ProgressionRecordDraft>) => CadenceMutationResult;
+
+function getMetadata(deps: Pick<CadenceServiceInput, 'getEventMetadata'>) {
+  const metadata = deps.getEventMetadata();
+
+  if (!metadata) {
+    throw new Error('Cadence mutations require active turn metadata');
+  }
+
+  return metadata;
+}
+
+function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedContext[] {
+  const contexts: CadenceDerivedContext[] = [];
+
+  for (const record of records) {
+    if (record.kind === 'time_advanced') {
+      contexts.push({
+        kind: 'elapsed_time',
+        unit: String(record.payload.unit),
+        amount: Number(record.payload.amount)
+      });
+    }
+
+    if (record.kind === 'round_advanced') {
+      contexts.push({
+        kind: 'step_advanced',
+        counter: String(record.payload.counterKey),
+        amount: Number(record.payload.amount)
+      });
+    }
+
+    if (record.kind === 'rest_completed' && Array.isArray(record.payload.completionRecoveries)) {
+      for (const recoveryId of record.payload.completionRecoveries) {
+        contexts.push({
+          kind: 'recovery_completed',
+          recoveryId: String(recoveryId)
+        });
+      }
+    }
+  }
+
+  return contexts;
+}
+
+// Appends the records, projects them, applies effect expiry and recovery, and mirrors the commit
+// to the event log, all in one transaction.
+export function commitProgressionRecords(
+  deps: CadenceCommitDeps,
+  records: Array<ProgressionRecordDraft>
+): CadenceMutationResult {
+  return deps.transaction(() => {
+    const metadata = getMetadata(deps);
+    const derivedContexts = deriveContexts(records);
+    const committed = deps.progression.appendBatch({
+      sessionId: deps.sessionId,
+      originTurnId: metadata.turnId,
+      originPolicyVersionId: metadata.policyVersionId,
+      records
+    });
+
+    deps.projector.applyRecords(deps.sessionId, committed);
+    applyEpic4SideEffects(deps, records);
+    deps.eventLog.append(
+      deps.sessionId,
+      'progression_committed',
+      {
+        committedRecords: committed.map((record) => ({
+          id: record.id,
+          kind: record.kind,
+          scopeType: record.scopeType,
+          scopeId: record.scopeId
+        })),
+        derivedContexts
+      },
+      'public',
+      metadata
+    );
+
+    return {
+      ok: true,
+      cadence: deps.projector.buildSnapshot(deps.sessionId),
+      committedRecords: committed.map((record) => ({
+        id: record.id,
+        kind: record.kind,
+        scopeType: record.scopeType,
+        scopeId: record.scopeId
+      })),
+      derivedContexts
+    };
+  });
+}
