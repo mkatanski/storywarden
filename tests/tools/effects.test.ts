@@ -259,8 +259,7 @@ describe('effect tools', () => {
       removeEffect: vi.fn(),
       evaluateEffectExpiry: vi.fn(),
       expireEffects: vi.fn(),
-      listEffects: vi.fn(),
-      listCharacterEffects: vi.fn()
+      listEffects: vi.fn()
     };
     const registry = createToolRegistry(createFakeToolContext({ effectStateService }), effectTools);
     const invalidCalls: Array<[string, Record<string, unknown>]> = [

@@ -34,52 +34,24 @@ export type ResourceMutationResult = {
 
 export type ResourceStateService = {
   listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
-  listCharacterResources(characterId: string): RuntimeSubjectResourceStateRow[];
-  spendResource(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          resourceId: string;
-          amount: number;
-          reasonCode: string;
-        }
-      | {
-          characterId: string;
-          resourceId: string;
-          amount: number;
-          reasonCode: string;
-        }
-  ): ResourceMutationResult;
-  restoreResource(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          resourceId: string;
-          amount: number;
-          reasonCode: string;
-        }
-      | {
-          characterId: string;
-          resourceId: string;
-          amount: number;
-          reasonCode: string;
-        }
-  ): ResourceMutationResult;
-  setResourceValue(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          resourceId: string;
-          value: number;
-          reasonCode: string;
-        }
-      | {
-          characterId: string;
-          resourceId: string;
-          value: number;
-          reasonCode: string;
-        }
-  ): ResourceMutationResult;
+  spendResource(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    amount: number;
+    reasonCode: string;
+  }): ResourceMutationResult;
+  restoreResource(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    amount: number;
+    reasonCode: string;
+  }): ResourceMutationResult;
+  setResourceValue(input: {
+    subject: RuntimeSubjectRef;
+    resourceId: string;
+    value: number;
+    reasonCode: string;
+  }): ResourceMutationResult;
 };
 
 export function normalizeReasonCode(reasonCode: unknown) {
@@ -169,17 +141,6 @@ function buildMutationResult(input: {
   };
 }
 
-function normalizeSubject(input: { subject: RuntimeSubjectRef } | { characterId: string }) {
-  if ('subject' in input) {
-    return input.subject;
-  }
-
-  return {
-    kind: 'character' as const,
-    id: input.characterId
-  };
-}
-
 export function createResourceStateService(input: {
   resourceRepo: ResourceRepoLike;
   resources: ResourceDefinition[];
@@ -218,15 +179,7 @@ export function createResourceStateService(input: {
     listResources(subject: RuntimeSubjectRef) {
       return input.resourceRepo.listBySubject(subject);
     },
-    listCharacterResources(characterId: string) {
-      return input.resourceRepo.listBySubject({
-        kind: 'character',
-        id: characterId
-      });
-    },
-    spendResource(inputValue) {
-      const subject = normalizeSubject(inputValue);
-      const { resourceId, amount, reasonCode } = inputValue;
+    spendResource({ subject, resourceId, amount, reasonCode }) {
       assertPositiveInteger(amount, 'amount');
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
@@ -246,9 +199,7 @@ export function createResourceStateService(input: {
         }
       });
     },
-    restoreResource(inputValue) {
-      const subject = normalizeSubject(inputValue);
-      const { resourceId, amount, reasonCode } = inputValue;
+    restoreResource({ subject, resourceId, amount, reasonCode }) {
       assertPositiveInteger(amount, 'amount');
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
@@ -262,9 +213,7 @@ export function createResourceStateService(input: {
         }
       });
     },
-    setResourceValue(inputValue) {
-      const subject = normalizeSubject(inputValue);
-      const { resourceId, value, reasonCode } = inputValue;
+    setResourceValue({ subject, resourceId, value, reasonCode }) {
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
       assertKnownResourceDefinition(resourceDefinitions, resourceId);
 

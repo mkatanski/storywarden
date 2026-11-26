@@ -125,7 +125,7 @@ describe('createSessionRuntime', () => {
         moduleSheet: {}
       });
       campaignRuntime.effectStateService.applyEffect({
-        characterId: id,
+        subject: { kind: 'character', id },
         effectId: 'signal_mark',
         reasonCode: 'test_setup'
       });

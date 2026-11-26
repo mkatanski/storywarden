@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeReasonCode } from '../resource-state-service.js';
 import { buildRuntimeDuration, getEffectDefinition } from './definitions.js';
-import { assertActiveEffect, normalizeSubject, nowIso } from './effect-rows.js';
+import { assertActiveEffect, nowIso } from './effect-rows.js';
 import { parseEffectStateId } from './schemas.js';
 import type {
   ApplyEffectResult,
@@ -13,10 +13,8 @@ import type {
 /** Applies an effect, superseding or rejecting on an occupied exclusive slot. */
 export function applyEffect(
   deps: EffectStateDeps,
-  inputValue: Parameters<EffectStateService['applyEffect']>[0]
+  { subject, effectId, reasonCode, state }: Parameters<EffectStateService['applyEffect']>[0]
 ): ApplyEffectResult {
-  const subject = normalizeSubject(inputValue);
-  const { effectId, reasonCode, state } = inputValue;
   const normalizedReasonCode = normalizeReasonCode(reasonCode);
   const definition = getEffectDefinition(deps.definitions, effectId);
   const activeEffects = deps.effectRepo.listActiveBySubject(subject);

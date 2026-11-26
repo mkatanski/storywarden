@@ -41,20 +41,20 @@ function runResourceExample(runtime: ExampleRuntime, example: ExampleOfKind<'res
 
   return method === 'spend'
     ? runtime.resourceService.spendResource({
-        characterId: String(payload.characterId),
+        subject: { kind: 'character', id: String(payload.characterId) },
         resourceId: String(payload.resourceId),
         amount: Number(payload.amount),
         reasonCode: String(payload.reasonCode)
       })
     : method === 'restore'
       ? runtime.resourceService.restoreResource({
-          characterId: String(payload.characterId),
+          subject: { kind: 'character', id: String(payload.characterId) },
           resourceId: String(payload.resourceId),
           amount: Number(payload.amount),
           reasonCode: String(payload.reasonCode)
         })
       : runtime.resourceService.setResourceValue({
-          characterId: String(payload.characterId),
+          subject: { kind: 'character', id: String(payload.characterId) },
           resourceId: String(payload.resourceId),
           value: Number(payload.value),
           reasonCode: String(payload.reasonCode)
@@ -71,7 +71,7 @@ function runEffectExample(runtime: ExampleRuntime, example: ExampleOfKind<'effec
         reasonCode: String(payload.reasonCode)
       })
     : runtime.effectService.applyEffect({
-        characterId: String(payload.characterId),
+        subject: { kind: 'character', id: String(payload.characterId) },
         effectId: String(payload.effectId),
         reasonCode: String(payload.reasonCode),
         state: asRecord(payload.state)
@@ -82,7 +82,7 @@ function runRecoveryExample(runtime: ExampleRuntime, example: ExampleOfKind<'rec
   const payload = asRecord(example.request.payload);
 
   return runtime.recoveryService.applyRecovery({
-    characterId: String(payload.characterId),
+    subject: { kind: 'character', id: String(payload.characterId) },
     recoveryId: String(payload.recoveryId),
     context: payload.context,
     reasonCode: String(payload.reasonCode)

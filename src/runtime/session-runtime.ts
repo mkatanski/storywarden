@@ -39,10 +39,7 @@ function buildCadenceService(campaignRuntime: CampaignRuntime, input: SessionRun
     effectService: {
       evaluateEffectExpiry: ({ subject, context }) =>
         subject.kind === 'character'
-          ? effectStateService.evaluateEffectExpiry({
-              characterId: subject.id,
-              context
-            })
+          ? effectStateService.evaluateEffectExpiry({ subject, context })
           : {
               expiringEffectIds: [],
               durationUpdates: []
@@ -56,7 +53,7 @@ function buildCadenceService(campaignRuntime: CampaignRuntime, input: SessionRun
         }
 
         return recoveryService.applyRecovery({
-          characterId: subject.id,
+          subject,
           recoveryId,
           context,
           reasonCode

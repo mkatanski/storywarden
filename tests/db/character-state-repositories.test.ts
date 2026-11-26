@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
-import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
+
+const pc1 = { kind: 'character' as const, id: 'pc_1' };
 
 function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
@@ -33,8 +35,8 @@ function seedRuntimeCharacter() {
 
   return {
     db,
-    resourceRepo: createCharacterResourceRepository(db),
-    effectRepo: createCharacterEffectRepository(db)
+    resourceRepo: createRuntimeSubjectResourceRepository(db),
+    effectRepo: createRuntimeSubjectEffectRepository(db)
   };
 }
 
@@ -43,7 +45,7 @@ describe('character state repositories', () => {
     const { resourceRepo } = seedRuntimeCharacter();
 
     resourceRepo.upsert({
-      characterId: 'pc_1',
+      subject: pc1,
       resourceId: 'stamina',
       currentValue: 6,
       maxValue: 6,
@@ -51,16 +53,16 @@ describe('character state repositories', () => {
     });
 
     resourceRepo.upsert({
-      characterId: 'pc_1',
+      subject: pc1,
       resourceId: 'stamina',
       currentValue: 4,
       maxValue: 8,
       visibility: 'owner_audit'
     });
 
-    expect(resourceRepo.get('pc_1', 'stamina')).toEqual(
+    expect(resourceRepo.get(pc1, 'stamina')).toEqual(
       expect.objectContaining({
-        characterId: 'pc_1',
+        subject: pc1,
         resourceId: 'stamina',
         currentValue: 4,
         maxValue: 8,
@@ -68,9 +70,9 @@ describe('character state repositories', () => {
       })
     );
 
-    expect(resourceRepo.listByCharacter('pc_1')).toEqual([
+    expect(resourceRepo.listBySubject(pc1)).toEqual([
       expect.objectContaining({
-        characterId: 'pc_1',
+        subject: pc1,
         resourceId: 'stamina',
         currentValue: 4,
         maxValue: 8,
@@ -84,7 +86,7 @@ describe('character state repositories', () => {
 
     expect(() => {
       resourceRepo.upsert({
-        characterId: 'pc_1',
+        subject: pc1,
         resourceId: 'stamina',
         currentValue: 4.5,
         maxValue: 6,
@@ -94,7 +96,7 @@ describe('character state repositories', () => {
 
     expect(() => {
       resourceRepo.upsert({
-        characterId: 'pc_1',
+        subject: pc1,
         resourceId: 'stamina',
         currentValue: 4,
         maxValue: 6.5,
@@ -108,7 +110,7 @@ describe('character state repositories', () => {
 
     expect(() => {
       resourceRepo.upsert({
-        characterId: 'pc_1',
+        subject: pc1,
         resourceId: 'stamina',
         currentValue: 7,
         maxValue: 6,
@@ -122,7 +124,7 @@ describe('character state repositories', () => {
 
     effectRepo.create({
       id: 'fx_1',
-      characterId: 'pc_1',
+      subject: pc1,
       effectId: 'watchful_focus',
       status: 'active',
       visibility: 'public',
@@ -138,7 +140,7 @@ describe('character state repositories', () => {
 
     effectRepo.create({
       id: 'fx_2',
-      characterId: 'pc_1',
+      subject: pc1,
       effectId: 'lingering_worry',
       status: 'expired',
       visibility: 'owner_audit',
@@ -155,32 +157,32 @@ describe('character state repositories', () => {
     expect(effectRepo.get('fx_1')).toEqual(
       expect.objectContaining({
         id: 'fx_1',
-        characterId: 'pc_1',
+        subject: pc1,
         effectId: 'watchful_focus',
         status: 'active',
         exclusiveSlotKey: 'focus'
       })
     );
 
-    expect(effectRepo.listByCharacter('pc_1')).toEqual([
+    expect(effectRepo.listBySubject(pc1)).toEqual([
       expect.objectContaining({
         id: 'fx_2',
-        characterId: 'pc_1',
+        subject: pc1,
         effectId: 'lingering_worry',
         status: 'expired'
       }),
       expect.objectContaining({
         id: 'fx_1',
-        characterId: 'pc_1',
+        subject: pc1,
         effectId: 'watchful_focus',
         status: 'active'
       })
     ]);
 
-    expect(effectRepo.listActiveByCharacter('pc_1')).toEqual([
+    expect(effectRepo.listActiveBySubject(pc1)).toEqual([
       expect.objectContaining({
         id: 'fx_1',
-        characterId: 'pc_1',
+        subject: pc1,
         effectId: 'watchful_focus',
         status: 'active'
       })
@@ -189,7 +191,7 @@ describe('character state repositories', () => {
     expect(() => {
       effectRepo.create({
         id: 'fx_3',
-        characterId: 'pc_1',
+        subject: pc1,
         effectId: 'second_focus',
         status: 'active',
         visibility: 'public',

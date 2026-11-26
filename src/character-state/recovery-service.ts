@@ -42,21 +42,12 @@ export type RecoveryApplicationResult = {
 };
 
 export type RecoveryStateService = {
-  applyRecovery(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          recoveryId: string;
-          context: unknown;
-          reasonCode: string;
-        }
-      | {
-          characterId: string;
-          recoveryId: string;
-          context: unknown;
-          reasonCode: string;
-        }
-  ): RecoveryApplicationResult;
+  applyRecovery(input: {
+    subject: RuntimeSubjectRef;
+    recoveryId: string;
+    context: unknown;
+    reasonCode: string;
+  }): RecoveryApplicationResult;
 };
 
 type RecoveryTransactionRunner = <T>(work: () => T) => T;
@@ -67,9 +58,9 @@ type RecoveryServiceDeps = {
   effectDefinitions: Pick<EffectDefinition, 'id'>[];
   resourceService: Pick<
     ResourceStateService,
-    'listResources' | 'listCharacterResources' | 'restoreResource' | 'setResourceValue'
+    'listResources' | 'restoreResource' | 'setResourceValue'
   >;
-  effectService: Pick<EffectStateService, 'listEffects' | 'listCharacterEffects' | 'removeEffect'>;
+  effectService: Pick<EffectStateService, 'listEffects' | 'removeEffect'>;
   transaction: RecoveryTransactionRunner;
 };
 
@@ -245,25 +236,12 @@ function applyEffectChanges(input: {
   return effectChanges;
 }
 
-function normalizeSubject(input: { subject: RuntimeSubjectRef } | { characterId: string }) {
-  if ('subject' in input) {
-    return input.subject;
-  }
-
-  return {
-    kind: 'character' as const,
-    id: input.characterId
-  };
-}
-
 export function createRecoveryService(input: RecoveryServiceDeps): RecoveryStateService {
   assertRecoveryTargetsKnown(input);
   const recoveryDefinitions = buildRecoveryDefinitionMap(input.recoveries);
 
   return {
-    applyRecovery(inputValue) {
-      const subject = normalizeSubject(inputValue);
-      const { recoveryId, context, reasonCode } = inputValue;
+    applyRecovery({ subject, recoveryId, context, reasonCode }) {
       const normalizedReasonCode = normalizeReasonCode(reasonCode);
       const normalizedContext = parseRecoveryContext(context);
       const recovery = getRecoveryDefinition(recoveryDefinitions, recoveryId);
