@@ -60,7 +60,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## Key Paths
 
-- `src/app/bootstrap.ts`: public entry for the live session (`createLiveSession`, `createTranscriptSession`)
+- `src/app/bootstrap.ts`: public entry for the live session (`createLiveSession`)
 - `src/app/live-session/`: session setup, GM narration and lifecycle, and the slash-command handler map (`command-maps.ts`, one handler per command in `command-handlers/`)
 - `src/app/shell.ts`: the campaign shell used before a session is attached; `src/app/cli-shell/` holds its campaign wizard, campaign commands, and character onboarding
 - `src/gm/`: Codex GM runtime and instruction assembly
@@ -89,6 +89,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - If you change bootstrap, also inspect:
   - `tests/app/live-session/*.test.ts`
   - `tests/gm/codex-gm.test.ts`
+  - `tests/e2e/golden-session.test.ts`
 - If you change rules lookup behavior, inspect:
   - `tests/rules/rules-service.test.ts`
   - `tests/app/live-session/*.test.ts`

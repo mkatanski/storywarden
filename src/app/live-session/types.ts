@@ -73,6 +73,3 @@ export type LiveSessionState = {
 export type LiveCommandHandler = (
   args: string[]
 ) => SessionInputResult | Promise<SessionInputResult>;
-
-/** Handles one transcript slash command; also receives the transcript up to this input. */
-export type TranscriptCommandHandler = (args: string[], transcript: string[]) => SessionInputResult;
