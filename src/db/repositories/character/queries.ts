@@ -1,16 +1,22 @@
+import { z } from 'zod';
 import type { CharacterSummary } from '../../../core/types.js';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
 import {
   hydrateRuntimeCharacter,
-  summarizeRuntimeRow,
-  type RuntimeCharacterRow,
-  type RuntimeCharacterSummaryRow
+  runtimeCharacterRowSchema,
+  runtimeCharacterSummaryRowSchema,
+  summarizeRuntimeRow
 } from './rows.js';
 
-export function getRuntimeCharacter(db: GameDb, id: string) {
-  const row = db
-    .prepare(
-      `
+const characterIdRowSchema = z.object({ id: z.string() });
+
+/** Runtime character reads, prepared once when the repository is created. */
+export function prepareCharacterQueries(db: GameDb) {
+  const selectById = prepareRowQuery(db, {
+    label: 'runtime character',
+    row: runtimeCharacterRowSchema,
+    sql: `
             SELECT
               id,
               campaign_id AS campaignId,
@@ -24,33 +30,21 @@ export function getRuntimeCharacter(db: GameDb, id: string) {
             FROM runtime_characters
             WHERE id = ?
           `
-    )
-    .get(id) as RuntimeCharacterRow | undefined;
-
-  if (!row) {
-    return null;
-  }
-
-  return hydrateRuntimeCharacter(row);
-}
-
-export function listCharacterIdsByCampaign(db: GameDb, campaignId: string) {
-  return db
-    .prepare(
-      `
+  });
+  const selectIdsByCampaign = prepareRowQuery(db, {
+    label: 'runtime character id',
+    row: characterIdRowSchema,
+    sql: `
           SELECT id
           FROM runtime_characters
           WHERE campaign_id = ?
           ORDER BY created_at, id
         `
-    )
-    .all(campaignId) as Array<{ id: string }>;
-}
-
-export function listCharacterSummaries(db: GameDb, campaignId: string): CharacterSummary[] {
-  const rows = db
-    .prepare(
-      `
+  });
+  const selectSummariesByCampaign = prepareRowQuery(db, {
+    label: 'runtime character summary',
+    row: runtimeCharacterSummaryRowSchema,
+    sql: `
           SELECT
             id,
             kind,
@@ -60,8 +54,23 @@ export function listCharacterSummaries(db: GameDb, campaignId: string): Characte
           WHERE campaign_id = ?
           ORDER BY created_at, id
         `
-    )
-    .all(campaignId) as RuntimeCharacterSummaryRow[];
+  });
 
-  return rows.map((row) => summarizeRuntimeRow(row));
+  return {
+    getRuntimeCharacter(id: string) {
+      const row = selectById.get(id);
+
+      if (!row) {
+        return null;
+      }
+
+      return hydrateRuntimeCharacter(row);
+    },
+    listCharacterIdsByCampaign(campaignId: string) {
+      return selectIdsByCampaign.all(campaignId);
+    },
+    listCharacterSummaries(campaignId: string): CharacterSummary[] {
+      return selectSummariesByCampaign.all(campaignId).map((row) => summarizeRuntimeRow(row));
+    }
+  };
 }
