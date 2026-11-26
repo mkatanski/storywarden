@@ -14,7 +14,8 @@ import YAML from 'yaml';
 import { describe, it } from 'vitest';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { loadSystemModule } from '../../src/modules/module-loader.js';
+import { loadPinnedSystemModule, loadSystemModule } from '../../src/modules/module-loader.js';
+import { assertContainedSegments, DEFAULT_SYSTEMS_ROOT } from '../../src/modules/module-root.js';
 
 function writeModuleFile(rootDir: string, lines: string[]) {
   writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
@@ -1607,6 +1608,30 @@ describe('loadSystemModule', () => {
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
       /prompts\.root|prompts/i
+    );
+  });
+});
+
+describe('pinned system module helpers', () => {
+  it('rejects escaping segments lexically without resolving the target', () => {
+    expect(() => {
+      assertContainedSegments(DEFAULT_SYSTEMS_ROOT, '..', 'x');
+    }).toThrowError(/escapes systems root/);
+    expect(() => {
+      assertContainedSegments(DEFAULT_SYSTEMS_ROOT, 'missing-system', '1.0.0');
+    }).not.toThrow();
+  });
+
+  it('loads a pinned module by id and version', () => {
+    const system = loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, 'example-fantasy', '0.2.0');
+
+    expect(system.id).toBe('example-fantasy');
+    expect(system.version).toBe('0.2.0');
+  });
+
+  it('refuses a pinned module outside the systems root', () => {
+    expect(() => loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, '..', 'src')).toThrowError(
+      /escapes systems root/
     );
   });
 });

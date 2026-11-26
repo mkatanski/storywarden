@@ -3,8 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createSystemRuntimeSupport } from '../app/system-runtime-support.js';
 import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
-import { loadSystemModule } from '../modules/module-loader.js';
-import { resolveContainedPath } from '../modules/module-root.js';
+import { loadPinnedSystemModule } from '../modules/module-loader.js';
 
 export { resolutionResultSchema } from '../tools/resolution.js';
 export {
@@ -104,10 +103,10 @@ function parseArgs(argv: string[]): CliOptions {
 }
 
 export async function startMcpServer(options: CliOptions) {
-  const system = loadSystemModule(
-    pathToFileURL(
-      resolveContainedPath(options.systemsRoot, options.systemId, options.systemVersion)
-    )
+  const system = loadPinnedSystemModule(
+    options.systemsRoot,
+    options.systemId,
+    options.systemVersion
   );
   const registry = createPersistentToolRegistry({
     ...options,
