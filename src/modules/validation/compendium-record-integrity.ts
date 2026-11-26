@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { compendiumRecordSchema } from '../../rules/types.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { CompendiumIndex } from './compendium-index.js';
+import { validateLinkedRules } from './linked-rule-checks.js';
 import {
   validateRelationshipAgainstDefinition,
   type RelationshipEdge,
@@ -75,24 +76,23 @@ function validateRecordFacets({ context, record, location }: RecordScope) {
 }
 
 function validateRecordLinkedRules({ context, record, location }: RecordScope) {
-  record.linkedRules.forEach((linkedRule, linkedRuleIndex) => {
-    if (linkedRule.kind === 'rules_section' && context.ruleIds.has(linkedRule.id)) {
-      return;
-    }
-
-    context.sink.error({
+  validateLinkedRules(
+    {
+      sink: context.sink,
       code: 'module_compendium_invalid',
-      message: `Record "${record.kind}:${record.id}" references unknown linked rule "${linkedRule.id}"`,
       file: location.file,
-      path: `records[${location.recordIndex}].linkedRules[${linkedRuleIndex}]`,
-      related: [
+      path: `records[${location.recordIndex}].linkedRules`,
+      owner: `Record "${record.kind}:${record.id}"`,
+      ruleIds: context.ruleIds,
+      unknownRuleRelated: [
         {
           file: context.definitionsFile,
           message: 'Rules must stay scoped to this module pack'
         }
       ]
-    });
-  });
+    },
+    record.linkedRules
+  );
 }
 
 function validateRecordSources({ context, record, location }: RecordScope) {
