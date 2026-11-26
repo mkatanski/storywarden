@@ -48,7 +48,7 @@ In the live REPL:
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version
 - `/quit` exits the session
 
-The TUI takes over the terminal with an alternate screen buffer and handles the mouse itself: the wheel scrolls the chat, click-drag highlights text across messages, and on release the selection is copied to your clipboard via OSC 52. While the TUI is running your terminal's native click-drag selection and `Cmd+f` search are suspended — `Ctrl+End` jumps to the latest message, `Ctrl+Home` scrolls to the oldest, `PgUp`/`PgDn` move by half a screen. Inside tmux set `set -g mouse on` for wheel events to reach the TUI. Input submits on Enter, Shift/Alt+Enter inserts a newline, `Ctrl+C` exits (press twice while the GM is thinking to force-exit).
+The TUI takes over the terminal with an alternate screen buffer and handles the mouse itself: the wheel scrolls the chat, click-drag highlights text across messages, and on release the selection is copied to your clipboard via OSC 52. While the TUI is running your terminal's native click-drag selection and `Cmd+f` search are suspended — `Ctrl+End` jumps to the latest message, `Ctrl+Home` scrolls to the oldest, `PgUp`/`PgDn` move by half a screen. Inside tmux set `set -g mouse on` for wheel events to reach the TUI. Input submits on Enter, Shift/Alt+Enter inserts a newline, `Ctrl+C` exits. While the GM is thinking, the first `Ctrl+C` only shows a hint, because the running GM turn cannot be cancelled; a second `Ctrl+C` before the GM answers force-exits without waiting for it.
 
 ## Environment
 
