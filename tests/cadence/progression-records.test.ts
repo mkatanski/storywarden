@@ -269,10 +269,8 @@ describe('progression repository payload validation', () => {
     expect(committed.map((record) => record.sequence)).toEqual(
       validDrafts.map((_draft, index) => index + 1)
     );
-    // The committed copies carry no storage timestamp; everything else must survive storage.
-    expect(
-      progression.listBySession(sessionId).map((record) => ({ ...record, createdAt: '' }))
-    ).toEqual(committed);
+    // The committed copies carry the stored timestamp, so the records read back match exactly.
+    expect(progression.listBySession(sessionId)).toEqual(committed);
   });
 
   it('rejects an invalid payload at append and writes none of the batch', () => {
