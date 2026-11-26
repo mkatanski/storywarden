@@ -127,7 +127,7 @@ describe('createPersistentToolRegistry', () => {
         reasonCode: 'ability_used'
       })
     ).resolves.toMatchObject({
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resourceId: 'stamina',
       after: {
         currentValue: 5,

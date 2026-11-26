@@ -116,10 +116,10 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   [
     'get_character_runtime_state',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resources: [
         {
-          characterId: 'pc-1',
+          subject: { kind: 'character', id: 'pc-1' },
           resourceId: 'stamina',
           currentValue: 4,
           maxValue: 6,
@@ -129,7 +129,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
       effects: [
         {
           id: 'fx-1',
-          characterId: 'pc-1',
+          subject: { kind: 'character', id: 'pc-1' },
           effectId: 'watchful_focus',
           status: 'active',
           visibility: 'public',
@@ -143,7 +143,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   [
     'spend_resource',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       changeKind: 'spent',
       before: { currentValue: 6, maxValue: 6 },
@@ -155,7 +155,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   [
     'restore_resource',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       changeKind: 'restored',
       before: { currentValue: 4, maxValue: 6 },
@@ -167,7 +167,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   [
     'set_resource_value',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       changeKind: 'set',
       before: { currentValue: 5, maxValue: 6 },
@@ -181,7 +181,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
     {
       effectStateId: 'fx-2',
       effectId: 'watchful_focus',
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       changeKind: 'applied',
       status: 'active',
       reasonCode: 'ability_used',
@@ -194,7 +194,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
     {
       effectStateId: 'fx-2',
       effectId: 'watchful_focus',
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       changeKind: 'removed',
       reasonCode: 'effect_removed',
       visibility: 'public'
@@ -227,12 +227,12 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   [
     'apply_recovery',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       recoveryId: 'breather',
       reasonCode: 'short_rest',
       resourceChanges: [
         {
-          characterId: 'pc-1',
+          subject: { kind: 'character', id: 'pc-1' },
           resourceId: 'stamina',
           changeKind: 'restored',
           before: { currentValue: 3, maxValue: 6 },

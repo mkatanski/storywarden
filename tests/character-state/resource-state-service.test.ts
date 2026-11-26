@@ -105,7 +105,6 @@ describe('createResourceStateService', () => {
         reasonCode: 'cast_spell'
       })
     ).toEqual({
-      characterId: 'pc_1',
       subject: characterSubject,
       resourceId: 'stamina',
       changeKind: 'spent',
@@ -123,7 +122,6 @@ describe('createResourceStateService', () => {
         reasonCode: 'rest'
       })
     ).toEqual({
-      characterId: 'pc_1',
       subject: characterSubject,
       resourceId: 'stamina',
       changeKind: 'restored',
@@ -141,7 +139,6 @@ describe('createResourceStateService', () => {
         reasonCode: 'manual_adjustment'
       })
     ).toEqual({
-      characterId: 'pc_1',
       subject: characterSubject,
       resourceId: 'focus',
       changeKind: 'set',

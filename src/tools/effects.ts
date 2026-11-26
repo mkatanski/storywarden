@@ -10,12 +10,15 @@ import { promiseTry } from '../core/promise-try.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
-import { nonEmptyStringInputSchema, stringOrIntIdInputSchema } from './schemas.js';
-import { characterSubject, withCharacterId } from './support/character-subject.js';
+import {
+  nonEmptyStringInputSchema,
+  runtimeSubjectRefOutputSchema,
+  stringOrIntIdInputSchema
+} from './schemas.js';
+import { characterSubject } from './support/character-subject.js';
 import {
   aggregateRuntimeEventVisibility,
-  appendEffectStateChangedEvent,
-  runtimeSubjectAuditFields
+  appendEffectStateChangedEvent
 } from './support/runtime-events.js';
 import { assertScopedSubject } from './support/scope.js';
 
@@ -79,7 +82,7 @@ const effectExpiryContextInputSchema = z.discriminatedUnion('kind', [
 const applyEffectResultSchema = z.object({
   effectStateId: z.string().min(1),
   effectId: z.string().min(1),
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   changeKind: z.literal('applied'),
   status: z.literal('active'),
   reasonCode: z.string().min(1),
@@ -90,7 +93,7 @@ const applyEffectResultSchema = z.object({
 export const removeEffectResultSchema = z.object({
   effectStateId: z.string().min(1),
   effectId: z.string().min(1),
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   changeKind: z.literal('removed'),
   reasonCode: z.string().min(1),
   visibility: visibilitySchema
@@ -223,16 +226,13 @@ export const effectTools: readonly Tool[] = [
     output: applyEffectResultSchema,
     handler: ({ characterId, effectId, reasonCode, state }, ctx) =>
       promiseTry(() =>
-        withCharacterId(
-          ctx.transaction(() =>
-            applySubjectEffect(ctx, {
-              subject: characterSubject(characterId),
-              effectId,
-              reasonCode,
-              ...(state ? { state } : {})
-            })
-          ),
-          characterId
+        ctx.transaction(() =>
+          applySubjectEffect(ctx, {
+            subject: characterSubject(characterId),
+            effectId,
+            reasonCode,
+            ...(state ? { state } : {})
+          })
         )
       )
   }),
@@ -245,8 +245,8 @@ export const effectTools: readonly Tool[] = [
     }),
     output: removeEffectResultSchema,
     handler: ({ effectStateId, reasonCode }, ctx) =>
-      promiseTry(() => {
-        const result = ctx.transaction(() => {
+      promiseTry(() =>
+        ctx.transaction(() => {
           const metadata = ctx.getEventMetadata();
           const existingEffect = getScopedEffectState(ctx, effectStateId);
           const removed = ctx.effectStateService.removeEffect({ effectStateId, reasonCode });
@@ -268,15 +268,8 @@ export const effectTools: readonly Tool[] = [
           });
 
           return removed;
-        });
-        const { characterId } = result;
-
-        if (characterId === undefined) {
-          throw new Error(`Effect state ${effectStateId} does not belong to a character`);
-        }
-
-        return withCharacterId(result, characterId);
-      })
+        })
+      )
   }),
   defineTool({
     name: 'evaluate_effect_expiry',
@@ -357,7 +350,7 @@ export const effectTools: readonly Tool[] = [
               reasonCode: result.reasonCode,
               effects: expiredEffects.map((effect) => ({
                 effectStateId: effect.id,
-                ...runtimeSubjectAuditFields(effect.subject),
+                subject: effect.subject,
                 effectId: effect.effectId,
                 beforeStatus: effect.status,
                 afterStatus: 'expired',

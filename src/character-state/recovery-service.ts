@@ -34,7 +34,6 @@ export function parseRecoveryContext(input: unknown): RecoveryContext {
 
 export type RecoveryApplicationResult = {
   subject: RuntimeSubjectRef;
-  characterId?: string;
   recoveryId: string;
   reasonCode: string;
   resourceChanges: ResourceMutationResult[];
@@ -276,7 +275,6 @@ export function createRecoveryService(input: RecoveryServiceDeps): RecoveryState
 
         return {
           subject,
-          ...(subject.kind === 'character' ? { characterId: subject.id } : {}),
           recoveryId,
           reasonCode: normalizedReasonCode,
           resourceChanges,

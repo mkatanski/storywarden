@@ -17,7 +17,6 @@ type ResourceRepoLike = {
 
 export type ResourceMutationResult = {
   subject: RuntimeSubjectRef;
-  characterId?: string;
   resourceId: string;
   changeKind: 'spent' | 'restored' | 'set';
   before: {
@@ -125,7 +124,6 @@ function buildMutationResult(input: {
 }): ResourceMutationResult {
   return {
     subject: input.row.subject,
-    ...(input.row.subject.kind === 'character' ? { characterId: input.row.subject.id } : {}),
     resourceId: input.row.resourceId,
     changeKind: input.changeKind,
     before: {

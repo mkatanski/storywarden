@@ -256,7 +256,6 @@ describe('createRecoveryService', () => {
     });
 
     expect(result).toEqual({
-      characterId: 'pc_1',
       subject: {
         kind: 'character',
         id: 'pc_1'

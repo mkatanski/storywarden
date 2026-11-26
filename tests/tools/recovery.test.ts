@@ -6,6 +6,7 @@ import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
+const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
 describe('recovery tools', () => {
   it('applies a recovery with resource, effect, and recovery_applied events', async () => {
@@ -20,15 +21,13 @@ describe('recovery tools', () => {
         reasonCode: 'recover'
       })
     ).resolves.toMatchObject({
-      characterId: 'pc_1',
+      subject: pcSubject,
       recoveryId: 'breather',
       reasonCode: 'recover',
       resourceChanges: [
-        expect.objectContaining({ characterId: 'pc_1', after: { currentValue: 4, maxValue: 6 } })
+        expect.objectContaining({ subject: pcSubject, after: { currentValue: 4, maxValue: 6 } })
       ],
-      effectChanges: [
-        expect.objectContaining({ characterId: 'pc_1', effectStateId: 'fx_recovery' })
-      ]
+      effectChanges: [expect.objectContaining({ subject: pcSubject, effectStateId: 'fx_recovery' })]
     });
 
     expect(resourceRepo.get({ kind: 'character', id: 'pc_1' }, 'stamina')).toMatchObject({
@@ -44,9 +43,14 @@ describe('recovery tools', () => {
     ]);
     expect(eventLog.listRecent(sessionId, 1)).toEqual([
       expect.objectContaining({
-        payload: expect.objectContaining({ recoveryId: 'breather', context: breatherContext })
+        payload: expect.objectContaining({
+          subject: pcSubject,
+          recoveryId: 'breather',
+          context: breatherContext
+        })
       })
     ]);
+    expect(eventLog.listRecent(sessionId, 1)[0]?.payload).not.toHaveProperty('characterId');
   });
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {
@@ -84,7 +88,6 @@ describe('recovery tools', () => {
   it('passes a numeric recovery id as a string', async () => {
     const applyRecovery = vi.fn(() => ({
       subject: { kind: 'character' as const, id: 'pc_1' },
-      characterId: 'pc_1',
       recoveryId: '0',
       reasonCode: 'recover',
       resourceChanges: [],

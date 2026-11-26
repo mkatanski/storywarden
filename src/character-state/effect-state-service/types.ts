@@ -41,7 +41,6 @@ export type ApplyEffectResult = {
   effectStateId: string;
   effectId: string;
   subject: RuntimeSubjectRef;
-  characterId?: string;
   changeKind: 'applied';
   status: 'active';
   reasonCode: string;
@@ -53,7 +52,6 @@ export type RemoveEffectResult = {
   effectStateId: string;
   effectId: string;
   subject: RuntimeSubjectRef;
-  characterId?: string;
   changeKind: 'removed';
   reasonCode: string;
   visibility: EffectDefinition['visibility'];

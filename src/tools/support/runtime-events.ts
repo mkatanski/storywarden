@@ -50,10 +50,6 @@ function reconciliationVisibilities(
   ];
 }
 
-export function runtimeSubjectAuditFields(subject: RuntimeSubjectRef) {
-  return subject.kind === 'character' ? { characterId: subject.id } : { subject };
-}
-
 export function appendResourceStateChangedEvent(input: {
   eventLog: EventLogLike;
   metadata?: EventMetadata;
@@ -65,7 +61,7 @@ export function appendResourceStateChangedEvent(input: {
     input.sessionId,
     'resource_state_changed',
     {
-      ...runtimeSubjectAuditFields(input.result.subject),
+      subject: input.result.subject,
       resourceId: input.result.resourceId,
       changeKind: input.result.changeKind,
       before: input.result.before,
@@ -100,7 +96,7 @@ export function appendEffectStateChangedEvent(input: {
     'effect_state_changed',
     {
       effectStateId: input.effectStateId,
-      ...runtimeSubjectAuditFields(input.subject),
+      subject: input.subject,
       effectId: input.effectId,
       changeKind: input.changeKind,
       beforeStatus: input.beforeStatus,

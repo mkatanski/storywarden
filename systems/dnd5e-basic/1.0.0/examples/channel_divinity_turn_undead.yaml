@@ -114,7 +114,7 @@ request:
       source: channel_divinity_turn_undead
       trackingOnly: true
 expect:
-  characterId: skeleton
+  subject: { kind: character, id: skeleton }
   effectId: frightened
   changeKind: applied
   status: active
