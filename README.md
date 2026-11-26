@@ -100,7 +100,7 @@ The repo ships a minimal smoke pack at `systems/example-fantasy/0.2.0/` and a ri
 reference pack at `systems/reference-adventure/0.1.0/`. Only the reference pack uses
 authoring-only `examples/` files that run through the shared module example harness.
 
-## Current Phase
+## Next Steps
 
 The platform is ready for the first serious game module.
 
