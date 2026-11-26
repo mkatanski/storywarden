@@ -72,10 +72,8 @@ For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capabl
 See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.
 
-## V1 Features
+## Features
 
-- platform-readiness epics are complete on `main`
-- current next major milestone is the first real D&D system module
 - Codex SDK live GM runtime with local subscription or API-backed auth
 - deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, cadence, and narrative state
 - SQLite source of truth
@@ -91,7 +89,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
 - pack-scoped rules and compendium indexing with exact lookup, FTS search, structured filtering, relationship traversal, and play-bundle assembly
-- bounded Phase 1 capability families with shipped foundations for `rules_compendium_access`, `advancement_derived_actor_state`, `owned_runtime_collections`, and `entity_instantiation`
+- bounded capability families with shipped foundations for `rules_compendium_access`, `advancement_derived_actor_state`, `owned_runtime_collections`, and `entity_instantiation`
 - runtime-owned item/prepared-power state and light encounter-entity instantiation wired through explicit runtime subjects
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
