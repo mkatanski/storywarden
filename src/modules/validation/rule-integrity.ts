@@ -1,5 +1,6 @@
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import { indexCompendiumBundle, type CompendiumIndex } from './compendium-index.js';
+import { validateLinkedRules } from './linked-rule-checks.js';
 import {
   validateRelationshipAgainstDefinition,
   type RelationshipEdge,
@@ -50,18 +51,17 @@ function validateRuleLinkedRules(
 ) {
   const rule = ruleDocument.rule;
 
-  rule.linkedRules.forEach((linkedRule, linkedRuleIndex) => {
-    if (linkedRule.kind !== 'rules_section' || ruleIds.has(linkedRule.id)) {
-      return;
-    }
-
-    sink.error({
+  validateLinkedRules(
+    {
+      sink,
       code: 'module_rule_invalid',
-      message: `Rule "${rule.id}" references unknown linked rule "${linkedRule.id}"`,
       file: ruleDocument.relativePath,
-      path: `linkedRules[${linkedRuleIndex}]`
-    });
-  });
+      path: 'linkedRules',
+      owner: `Rule "${rule.id}"`,
+      ruleIds
+    },
+    rule.linkedRules
+  );
 }
 
 /** Checks that a relationship target resolves to a rule or record inside this module pack. */
