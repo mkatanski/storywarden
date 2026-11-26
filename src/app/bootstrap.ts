@@ -42,7 +42,6 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
-import { bridgeToolRegistries, createLegacyToolRegistry } from '../engine/tool-registry.js';
 import type { ToolContext } from '../tools/context.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
 import {
@@ -956,8 +955,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const legacyRegistry = createLegacyToolRegistry();
-  const registry = bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
+  const registry = createToolRegistry(toolContext);
 
   const gmRuntime =
     options.runNarration && options.runLifecycleNarration

@@ -33,7 +33,6 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from './checkpoints.js';
-import { bridgeToolRegistries, createLegacyToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
@@ -632,7 +631,5 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     }
   });
 
-  const legacyRegistry = createLegacyToolRegistry();
-
-  return bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
+  return createToolRegistry(toolContext);
 }

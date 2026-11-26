@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, it, vi } from 'vitest';
+import { beforeEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import type { RegisteredTool } from '../../src/tools/registry.js';
 import { defined } from '../support/defined.js';
@@ -12,7 +12,7 @@ const mcpHarness = vi.hoisted(() => {
       handler: (input: Record<string, unknown>) => Promise<unknown>;
     }
   >();
-  const execute = vi.fn();
+  const execute = () => Promise.reject(new Error('startMcpServer must not call registry.execute'));
   const tableTools: RegisteredTool[] = [];
   const registerTool = vi.fn(
     (
@@ -64,13 +64,6 @@ import {
   runtimeStateEnvelopeSchema,
   startMcpServer
 } from '../../src/mcp/server.js';
-import { promiseTry } from '../../src/core/promise-try.js';
-import { toolTable } from '../../src/tools/tool-table.js';
-import {
-  runtimeToolInputs,
-  runtimeToolNames,
-  runtimeToolOutputs
-} from './runtime-tool-fixtures.js';
 
 describe('mcp server schemas', () => {
   it('accepts Epic 3 roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -167,8 +160,6 @@ describe('mcp server schemas', () => {
   });
 });
 
-type RuntimeToolName = (typeof runtimeToolNames)[number];
-
 const serverOptionsWithoutTurnContext = {
   campaignId: 'campaign-1',
   dataFile: '/tmp/codex-dm.sqlite',
@@ -185,7 +176,6 @@ const serverOptions = {
 
 function resetMcpHarness() {
   mcpHarness.tools.clear();
-  mcpHarness.execute.mockReset();
   mcpHarness.tableTools.splice(0);
   mcpHarness.registerTool.mockClear();
   mcpHarness.connect.mockClear();
@@ -206,20 +196,6 @@ async function startMcpServerQuietly(options: Parameters<typeof startMcpServer>[
 
 function getRegisteredTool(toolName: string) {
   return defined(mcpHarness.tools.get(toolName), `${toolName} tool`);
-}
-
-function isRuntimeToolName(toolName: string): toolName is RuntimeToolName {
-  return runtimeToolNames.includes(toolName as RuntimeToolName);
-}
-
-/** Runtime tools not yet in the tool table, so still registered one by one in `server.ts`. */
-const manuallyRegisteredRuntimeToolNames = runtimeToolNames.filter(
-  (name) => !toolTable.some((tool) => tool.name === name)
-);
-
-/** Stands in for the persistent registry: returns the canned output for a tool. */
-function executeFromFixtures(name: string) {
-  return promiseTry(() => runtimeToolOutputs.get(name));
 }
 
 describe('startMcpServer', () => {
@@ -263,6 +239,25 @@ describe('startMcpServer', () => {
     expect(invoke).toHaveBeenCalledWith({ a: 1 });
   });
 
+  it('registers exactly the tools the registry lists', async () => {
+    const schema = z.object({});
+
+    for (const name of ['first_tool', 'second_tool']) {
+      mcpHarness.tableTools.push({
+        name,
+        description: `The ${name}.`,
+        input: schema,
+        output: schema,
+        invoke: () => Promise.resolve({})
+      });
+    }
+
+    await startMcpServerQuietly(serverOptions);
+
+    expect([...mcpHarness.tools.keys()]).toEqual(['first_tool', 'second_tool']);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(2);
+  });
+
   it('passes provider-derived runtime support into the persistent registry', async () => {
     await startMcpServerQuietly({
       ...serverOptions,
@@ -280,38 +275,4 @@ describe('startMcpServer', () => {
       })
     );
   });
-});
-
-describe('startMcpServer runtime tools', () => {
-  beforeAll(async () => {
-    resetMcpHarness();
-    mcpHarness.execute.mockImplementation(executeFromFixtures);
-    await startMcpServerQuietly(serverOptions);
-  });
-
-  beforeEach(() => {
-    mcpHarness.execute.mockClear();
-  });
-
-  it('registers the runtime tools that are not in the tool table yet', () => {
-    expect(new Set([...mcpHarness.tools.keys()].filter(isRuntimeToolName))).toEqual(
-      new Set(manuallyRegisteredRuntimeToolNames)
-    );
-  });
-
-  it.each(manuallyRegisteredRuntimeToolNames)(
-    '%s forwards its input to the registry and wraps the output in a reply envelope',
-    async (toolName) => {
-      const input = runtimeToolInputs.get(toolName) ?? {};
-      const output = runtimeToolOutputs.get(toolName);
-
-      const reply = await getRegisteredTool(toolName).handler(input);
-
-      expect(mcpHarness.execute).toHaveBeenCalledWith(toolName, input);
-      expect(reply).toEqual({
-        content: [{ type: 'text', text: JSON.stringify(output) }],
-        structuredContent: output
-      });
-    }
-  );
 });

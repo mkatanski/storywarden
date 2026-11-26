@@ -43,13 +43,15 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Narrative State
 
-- `npm test -- tests/narrative-state/*.test.ts tests/engine/narrative-tool-adapter.test.ts tests/app/live-session.test.ts`
+- `npm test -- tests/narrative-state/*.test.ts tests/tools/narrative.test.ts tests/tools/support/narrative-influence.test.ts tests/app/live-session.test.ts`
 
 ### MCP Tools / Codex SDK
 
-- `npm test -- tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
+- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
 - `tests/mcp/server-stdio.test.ts` is the only test that runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
-- `tests/mcp/server.test.ts` mocks the MCP SDK and the registry; its canned tool inputs and outputs live in `tests/mcp/runtime-tool-fixtures.ts`
+- `tests/mcp/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies
+- `tests/tools/tool-table.test.ts` checks every tool in `src/tools/tool-table.ts` against its fixture in `tests/tools/tool-fixtures.ts`: input and output parse, input parsing is idempotent, and both schemas convert to JSON Schema
+- `tests/tools/<domain>.test.ts` drive each domain's tools through `createToolRegistry` with `createFakeToolContext` or a real-database context
 
 ## When To Add Tests
 

@@ -4,7 +4,7 @@ import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 import { narrativeTools } from '../../src/tools/narrative.js';
 import { createToolRegistry } from '../../src/tools/registry.js';
-import { narrativeToolOutputs } from '../mcp/runtime-tool-fixtures.js';
+import { narrativeToolOutputs } from './tool-fixtures.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedNarrativeToolContext } from './support/seed-narrative-tool-context.js';
 

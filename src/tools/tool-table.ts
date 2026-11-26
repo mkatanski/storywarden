@@ -13,7 +13,7 @@ import { rulesTools } from './rules.js';
 import { runtimeStateTools } from './runtime-state.js';
 import { sceneTools } from './scene.js';
 
-/** Every deterministic tool, in registration order. Domain modules are added as they migrate. */
+/** Every deterministic tool, in registration order. */
 export const toolTable: readonly Tool[] = [
   ...diceTools,
   ...rulesTools,
