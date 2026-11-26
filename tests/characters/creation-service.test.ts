@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
+import { CreationStepHasNoOptionsError } from '../../src/characters/creation-errors.js';
 import { createCharacterCreationService } from '../../src/characters/creation-service.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
 import { promiseTry } from '../../src/core/promise-try.js';
@@ -197,7 +198,7 @@ describe('createCharacterCreationService', () => {
         stepId: 'origin',
         optionId: 'caravan'
       })
-    ).toThrow(/does not support options/);
+    ).toThrow(CreationStepHasNoOptionsError);
 
     expect(() =>
       service.applyValue({

@@ -1,4 +1,4 @@
-import { toErrorMessage } from '../../../core/error-message.js';
+import { CreationStepHasNoOptionsError } from '../../../characters/creation-errors.js';
 import type { CampaignRuntime } from '../../../runtime/index.js';
 import type { LiveSessionState, SessionInputResult } from '../types.js';
 import {
@@ -64,9 +64,7 @@ export async function chooseCharacterDraftOption(
       })
     );
   } catch (error) {
-    const message = toErrorMessage(error);
-
-    if (!message.includes('does not support options')) {
+    if (!(error instanceof CreationStepHasNoOptionsError)) {
       throw error;
     }
 
