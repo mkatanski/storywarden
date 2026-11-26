@@ -43,10 +43,10 @@ import {
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
 import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
-import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
 import { bridgeToolRegistries, createLegacyToolRegistry } from '../engine/tool-registry.js';
 import type { ToolContext } from '../tools/context.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
+import { appendCharacterStateReconciledEvent } from '../tools/support/runtime-events.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
@@ -633,21 +633,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     system: initialResources.system
   });
   let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
-  const runtimeToolAdapter = createRuntimeToolAdapter({
-    campaignId,
-    effectRepo: runtimeSubjectEffects,
-    effectStateService,
-    eventLog,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    resourceRepo: runtimeSubjectResources,
-    resourceStateService,
-    recoveryService,
-    sessionId,
-    systemModuleId: activeCampaign.systemModuleId,
-    systemModuleVersion: activeCampaign.systemModuleVersion,
-    characters,
-    transaction
-  });
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
 
@@ -778,6 +763,68 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined
   });
 
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(sessionId);
+      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId,
+        recap: session?.recap ?? '',
+        scene,
+        sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
+
+      eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+
+      return checkpointId;
+    });
+
+  const toolContext: ToolContext = {
+    campaignId,
+    sessionId,
+    systemModuleId: activeCampaign.systemModuleId,
+    systemModuleVersion: activeCampaign.systemModuleVersion,
+    rulesPackId,
+    turnContextAvailable: true,
+    transaction,
+    eventLog,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
+    characters,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    rules,
+    sessions,
+    checkpoints: checkpointService,
+    saveCheckpoint,
+    listScopedCharacterSummaries,
+    characterService,
+    cadenceService,
+    resolutionService
+  };
+
   function getFirstRuntimeCharacterId() {
     for (const { id } of characters.listByCampaign(campaignId)) {
       if (isScopedCharacter(characters.get(id))) {
@@ -833,7 +880,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           characterId,
           draftId: draft.draftId
         });
-        runtimeToolAdapter.appendCharacterStateReconciledEvent({
+        appendCharacterStateReconciledEvent(toolContext, {
           characterId,
           reconciliation
         });
@@ -900,7 +947,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         continue;
       }
 
-      runtimeToolAdapter.appendCharacterStateReconciledEvent({
+      appendCharacterStateReconciledEvent(toolContext, {
         characterId: character.id,
         reconciliation
       });
@@ -923,72 +970,9 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const saveCheckpoint = (label: string) =>
-    promiseTry(() => {
-      const session = sessions.get(sessionId);
-      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const snapshot = buildCheckpointSnapshot({
-        campaignId,
-        recap: session?.recap ?? '',
-        scene,
-        sessionId,
-        sessions: {
-          ...sessions,
-          listCharacterSummaries: () => listScopedCharacterSummaries()
-        },
-        events: eventLog
-      });
-      const checkpointId = checkpointService.save(label, snapshot);
-
-      eventLog.append(sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
-
-      return checkpointId;
-    });
-
-  const toolContext: ToolContext = {
-    campaignId,
-    sessionId,
-    systemModuleId: activeCampaign.systemModuleId,
-    systemModuleVersion: activeCampaign.systemModuleVersion,
-    rulesPackId,
-    turnContextAvailable: true,
-    transaction,
-    eventLog,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    characters,
-    resourceRepo: runtimeSubjectResources,
-    effectRepo: runtimeSubjectEffects,
-    resourceStateService,
-    effectStateService,
-    recoveryService,
-    ownedRuntimeCollections,
-    entityInstantiation,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    explanations,
-    pendingNarrativeInfluences,
-    narrativeStateService,
-    rules,
-    sessions,
-    checkpoints: checkpointService,
-    saveCheckpoint,
-    listScopedCharacterSummaries,
-    characterService,
-    cadenceService,
-    resolutionService
-  };
-
   const legacyRegistry = createLegacyToolRegistry({
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
-    ...runtimeToolAdapter.handlers,
     ...narrativeToolAdapter.handlers,
     resolveCheck: (input) =>
       promiseTry(() => {
@@ -1286,7 +1270,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             }),
           ({ characterId, reconciliation }) => {
             eventLog.append(sessionId, 'character_imported', { characterId, templateId });
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            appendCharacterStateReconciledEvent(toolContext, {
               characterId,
               reconciliation
             });
@@ -1404,7 +1388,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             eventLog.append(sessionId, 'character_reloaded', {
               characterId
             });
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            appendCharacterStateReconciledEvent(toolContext, {
               characterId,
               reconciliation
             });

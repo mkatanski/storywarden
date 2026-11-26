@@ -34,7 +34,6 @@ import {
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from './checkpoints.js';
 import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
-import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
 import { bridgeToolRegistries, createLegacyToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -52,6 +51,7 @@ import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '../session/support
 import { promiseTry } from '../core/promise-try.js';
 import type { ToolContext } from '../tools/context.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
+import { appendCharacterStateReconciledEvent } from '../tools/support/runtime-events.js';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -417,21 +417,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       : undefined,
     system
   });
-  const runtimeToolAdapter = createRuntimeToolAdapter({
-    campaignId: options.campaignId,
-    effectRepo: runtimeSubjectEffects,
-    effectStateService,
-    eventLog,
-    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    resourceRepo: runtimeSubjectResources,
-    resourceStateService,
-    recoveryService,
-    sessionId: options.sessionId,
-    systemModuleId: options.systemId,
-    systemModuleVersion: options.systemVersion,
-    characters,
-    transaction
-  });
   const narrativeRefResolver = createNarrativeRefResolver({
     campaignId: options.campaignId,
     campaigns,
@@ -545,59 +530,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     }
   });
 
-  rules.indexPack(rulesPack);
-
-  const reconciliationChanged = (reconciliation: {
-    initializedResources: string[];
-    clampedResources: Array<unknown>;
-    maxValueChangedResources: Array<unknown>;
-    visibilityChangedResources: Array<unknown>;
-  }) =>
-    reconciliation.initializedResources.length > 0 ||
-    reconciliation.clampedResources.length > 0 ||
-    reconciliation.maxValueChangedResources.length > 0 ||
-    reconciliation.visibilityChangedResources.length > 0;
-
-  transaction(() => {
-    for (const { id } of characters.listByCampaign(options.campaignId)) {
-      const character = characters.get(id);
-
-      if (!character) {
-        continue;
-      }
-
-      if (
-        character.systemModuleId !== options.systemId ||
-        character.systemModuleVersion !== options.systemVersion
-      ) {
-        continue;
-      }
-
-      const repaired = rebuildCharacterDerivedStateIfStale({
-        character,
-        advancementDerivedStateService,
-        advancementDerivedStateLookup: options.advancementDerivedStateLookup,
-        runtimeCollections: buildRuntimeCollectionsView(character.id),
-        characterRepo: characters,
-        mappings: system.character.mappings
-      });
-
-      const reconciliation = projectionService.reconcileCharacterState({
-        character: repaired.character,
-        trigger: 'startup'
-      });
-
-      if (!reconciliationChanged(reconciliation)) {
-        continue;
-      }
-
-      runtimeToolAdapter.appendCharacterStateReconciledEvent({
-        characterId: character.id,
-        reconciliation
-      });
-    }
-  });
-
   const saveCheckpoint = (label: string) =>
     promiseTry(() => {
       const session = sessions.get(options.sessionId);
@@ -665,10 +597,62 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     resolutionService
   };
 
+  rules.indexPack(rulesPack);
+
+  const reconciliationChanged = (reconciliation: {
+    initializedResources: string[];
+    clampedResources: Array<unknown>;
+    maxValueChangedResources: Array<unknown>;
+    visibilityChangedResources: Array<unknown>;
+  }) =>
+    reconciliation.initializedResources.length > 0 ||
+    reconciliation.clampedResources.length > 0 ||
+    reconciliation.maxValueChangedResources.length > 0 ||
+    reconciliation.visibilityChangedResources.length > 0;
+
+  transaction(() => {
+    for (const { id } of characters.listByCampaign(options.campaignId)) {
+      const character = characters.get(id);
+
+      if (!character) {
+        continue;
+      }
+
+      if (
+        character.systemModuleId !== options.systemId ||
+        character.systemModuleVersion !== options.systemVersion
+      ) {
+        continue;
+      }
+
+      const repaired = rebuildCharacterDerivedStateIfStale({
+        character,
+        advancementDerivedStateService,
+        advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+        runtimeCollections: buildRuntimeCollectionsView(character.id),
+        characterRepo: characters,
+        mappings: system.character.mappings
+      });
+
+      const reconciliation = projectionService.reconcileCharacterState({
+        character: repaired.character,
+        trigger: 'startup'
+      });
+
+      if (!reconciliationChanged(reconciliation)) {
+        continue;
+      }
+
+      appendCharacterStateReconciledEvent(toolContext, {
+        characterId: character.id,
+        reconciliation
+      });
+    }
+  });
+
   const legacyRegistry = createLegacyToolRegistry({
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
-    ...runtimeToolAdapter.handlers,
     ...narrativeToolAdapter.handlers,
     resolveCheck: (input) =>
       promiseTry(() => {

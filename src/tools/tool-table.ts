@@ -1,10 +1,13 @@
 import type { Tool } from './define-tool.js';
 import { characterTools } from './characters.js';
 import { diceTools } from './dice.js';
+import { effectTools } from './effects.js';
 import { encounterEntityTools } from './encounter-entities.js';
 import { ownedItemTools } from './owned-items.js';
 import { powerTools } from './powers.js';
+import { recoveryTools } from './recovery.js';
 import { rulesTools } from './rules.js';
+import { runtimeStateTools } from './runtime-state.js';
 import { sceneTools } from './scene.js';
 
 /** Every deterministic tool, in registration order. Domain modules are added as they migrate. */
@@ -15,5 +18,8 @@ export const toolTable: readonly Tool[] = [
   ...sceneTools,
   ...ownedItemTools,
   ...powerTools,
-  ...encounterEntityTools
+  ...encounterEntityTools,
+  ...runtimeStateTools,
+  ...effectTools,
+  ...recoveryTools
 ];

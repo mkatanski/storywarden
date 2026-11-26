@@ -90,56 +90,6 @@ function createResolutionStubs() {
   };
 }
 
-function createResourceStubs() {
-  return {
-    getRuntimeState: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'get_runtime_state',
-        input
-      }),
-    getCharacterRuntimeState: (input: Record<string, unknown>) => Promise.resolve({ input }),
-    spendSubjectResource: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'spend_subject_resource',
-        input
-      }),
-    spendResource: (input: Record<string, unknown>) => Promise.resolve({ kind: 'spend', input }),
-    restoreSubjectResource: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'restore_subject_resource',
-        input
-      }),
-    restoreResource: (input: Record<string, unknown>) =>
-      Promise.resolve({ kind: 'restore', input }),
-    setSubjectResourceValue: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'set_subject_resource_value',
-        input
-      }),
-    setResourceValue: (input: Record<string, unknown>) => Promise.resolve({ kind: 'set', input })
-  };
-}
-
-function createEffectStubs() {
-  return {
-    applySubjectEffect: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'apply_subject_effect',
-        input
-      }),
-    applyEffect: (input: Record<string, unknown>) => Promise.resolve({ kind: 'apply', input }),
-    removeEffect: (input: Record<string, unknown>) => Promise.resolve({ kind: 'remove', input }),
-    evaluateSubjectEffectExpiry: (input: Record<string, unknown>) =>
-      Promise.resolve({
-        kind: 'evaluate_subject_effect_expiry',
-        input
-      }),
-    evaluateEffectExpiry: (input: Record<string, unknown>) =>
-      Promise.resolve({ kind: 'evaluate', input }),
-    expireEffects: (input: Record<string, unknown>) => Promise.resolve({ kind: 'expire', input })
-  };
-}
-
 function createCadenceStubs() {
   const toCommittedKind = (kind: CadenceCommand['kind']): ProgressionRecordKind => {
     switch (kind) {
@@ -210,9 +160,7 @@ describe('tool registry', () => {
   it('normalizes start_rest subjects without legacy characterIds', async () => {
     let cadenceInput: CadenceCommand | null = null;
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
       ...createResolutionStubs(),
-      ...createEffectStubs(),
       getCadenceState: () =>
         Promise.resolve({
           activeEncounter: null,
@@ -260,64 +208,10 @@ describe('tool registry', () => {
     });
   });
 
-  it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
-    const registry = createLegacyToolRegistry({
-      applyRecovery: () => Promise.resolve({ ok: true }),
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('get_runtime_state', {
-        subject: { kind: 'encounter_entity', id: 123 }
-      })
-    ).resolves.toEqual({
-      kind: 'get_runtime_state',
-      input: {
-        subject: { kind: 'encounter_entity', id: '123' }
-      }
-    });
-
-    await expect(
-      registry.execute('spend_subject_resource', {
-        subject: { kind: 'encounter_entity', id: 'wolf-1' },
-        resourceId: 'stamina',
-        amount: '2',
-        reasonCode: 'bite'
-      })
-    ).resolves.toEqual({
-      kind: 'spend_subject_resource',
-      input: {
-        subject: { kind: 'encounter_entity', id: 'wolf-1' },
-        resourceId: 'stamina',
-        amount: 2,
-        reasonCode: 'bite'
-      }
-    });
-
-    await expect(
-      registry.execute('apply_subject_effect', {
-        subject: { kind: 'encounter_entity', id: 'wolf-1' },
-        effectId: 'pack_tactics',
-        reasonCode: 'spawn'
-      })
-    ).resolves.toEqual({
-      kind: 'apply_subject_effect',
-      input: {
-        subject: { kind: 'encounter_entity', id: 'wolf-1' },
-        effectId: 'pack_tactics',
-        reasonCode: 'spawn'
-      }
-    });
-  });
-
   it('rejects non-character start_rest subjects instead of dropping them', async () => {
     let executed = false;
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
       ...createResolutionStubs(),
-      ...createEffectStubs(),
       getCadenceState: () =>
         Promise.resolve({
           activeEncounter: null,
@@ -355,7 +249,6 @@ describe('tool registry', () => {
 
   it('routes cadence tools to the provided cadence service', async () => {
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createCadenceStubs()
     });
@@ -386,7 +279,6 @@ describe('tool registry', () => {
 
   it('routes resolution tools to provided handlers', async () => {
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
       resolveSave: () =>
         Promise.resolve({
           kind: 'save',
@@ -516,371 +408,6 @@ describe('tool registry', () => {
     });
   });
 
-  it('routes resource tools to provided handlers', async () => {
-    const calls = {
-      state: [] as Array<Record<string, unknown>>,
-      spend: [] as Array<Record<string, unknown>>,
-      restore: [] as Array<Record<string, unknown>>,
-      set: [] as Array<Record<string, unknown>>
-    };
-    const registry = createLegacyToolRegistry({
-      getCharacterRuntimeState: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.state.push(input);
-          return { input };
-        }),
-      spendResource: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.spend.push(input);
-          return { kind: 'spend', input };
-        }),
-      restoreResource: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.restore.push(input);
-          return { kind: 'restore', input };
-        }),
-      setResourceValue: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.set.push(input);
-          return { kind: 'set', input };
-        }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('get_character_runtime_state', {
-        characterId: 123,
-        includeHidden: true,
-        ignored: 'value'
-      })
-    ).resolves.toEqual({
-      input: {
-        characterId: '123'
-      }
-    });
-    expect(calls.state).toEqual([{ characterId: '123' }]);
-
-    await expect(
-      registry.execute('spend_resource', {
-        characterId: 123,
-        resourceId: 456,
-        amount: '2',
-        reasonCode: '  cast_spell  '
-      })
-    ).resolves.toEqual({
-      kind: 'spend',
-      input: {
-        characterId: '123',
-        resourceId: '456',
-        amount: 2,
-        reasonCode: 'cast_spell'
-      }
-    });
-    expect(calls.spend).toEqual([
-      {
-        characterId: '123',
-        resourceId: '456',
-        amount: 2,
-        reasonCode: 'cast_spell'
-      }
-    ]);
-
-    await expect(
-      registry.execute('restore_resource', {
-        characterId: 123,
-        resourceId: 456,
-        amount: '3',
-        reasonCode: '  rest '
-      })
-    ).resolves.toEqual({
-      kind: 'restore',
-      input: {
-        characterId: '123',
-        resourceId: '456',
-        amount: 3,
-        reasonCode: 'rest'
-      }
-    });
-    expect(calls.restore).toEqual([
-      {
-        characterId: '123',
-        resourceId: '456',
-        amount: 3,
-        reasonCode: 'rest'
-      }
-    ]);
-
-    await expect(
-      registry.execute('set_resource_value', {
-        characterId: 123,
-        resourceId: 456,
-        value: '1',
-        reasonCode: ' adjust '
-      })
-    ).resolves.toEqual({
-      kind: 'set',
-      input: {
-        characterId: '123',
-        resourceId: '456',
-        value: 1,
-        reasonCode: 'adjust'
-      }
-    });
-    expect(calls.set).toEqual([
-      {
-        characterId: '123',
-        resourceId: '456',
-        value: 1,
-        reasonCode: 'adjust'
-      }
-    ]);
-  });
-
-  it('rejects malformed resource reason codes before dispatching handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      getCharacterRuntimeState: () => Promise.resolve({ ok: true }),
-      spendResource: () => Promise.resolve({ ok: true }),
-      restoreResource: () => Promise.resolve({ ok: true }),
-      setResourceValue: () => Promise.resolve({ ok: true }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('spend_resource', {
-        characterId: 'pc-1',
-        resourceId: 'stamina',
-        amount: '1',
-        reasonCode: undefined
-      })
-    ).rejects.toThrow(/reasonCode must be a non-empty string/);
-
-    await expect(
-      registry.execute('set_resource_value', {
-        characterId: 'pc-1',
-        resourceId: 'stamina',
-        value: '1',
-        reasonCode: '   '
-      })
-    ).rejects.toThrow(/reasonCode must be a non-empty string/);
-  });
-
-  it('routes effect tools to provided handlers', async () => {
-    const calls = {
-      apply: [] as Array<Record<string, unknown>>,
-      remove: [] as Array<Record<string, unknown>>,
-      evaluate: [] as Array<Record<string, unknown>>,
-      expire: [] as Array<Record<string, unknown>>
-    };
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      applyEffect: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.apply.push(input);
-          return { kind: 'apply', input };
-        }),
-      removeEffect: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.remove.push(input);
-          return { kind: 'remove', input };
-        }),
-      evaluateEffectExpiry: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.evaluate.push(input);
-          return { kind: 'evaluate', input };
-        }),
-      expireEffects: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.expire.push(input);
-          return { kind: 'expire', input };
-        }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('apply_effect', {
-        characterId: 123,
-        effectId: 'watchful_focus',
-        reasonCode: '  ability_used  ',
-        state: { stacks: 2 }
-      })
-    ).resolves.toEqual({
-      kind: 'apply',
-      input: {
-        characterId: '123',
-        effectId: 'watchful_focus',
-        reasonCode: 'ability_used',
-        state: { stacks: 2 }
-      }
-    });
-    expect(calls.apply).toEqual([
-      {
-        characterId: '123',
-        effectId: 'watchful_focus',
-        reasonCode: 'ability_used',
-        state: { stacks: 2 }
-      }
-    ]);
-
-    await expect(
-      registry.execute('remove_effect', {
-        effectStateId: 456,
-        reasonCode: '  remove_effect  '
-      })
-    ).resolves.toEqual({
-      kind: 'remove',
-      input: {
-        effectStateId: '456',
-        reasonCode: 'remove_effect'
-      }
-    });
-    expect(calls.remove).toEqual([
-      {
-        effectStateId: '456',
-        reasonCode: 'remove_effect'
-      }
-    ]);
-
-    await expect(
-      registry.execute('evaluate_effect_expiry', {
-        characterId: 789,
-        context: {
-          kind: 'step_advanced',
-          counter: 'round',
-          amount: 3
-        },
-        ignored: true
-      })
-    ).resolves.toEqual({
-      kind: 'evaluate',
-      input: {
-        characterId: '789',
-        context: {
-          kind: 'step_advanced',
-          counter: 'round',
-          amount: 3
-        }
-      }
-    });
-    expect(calls.evaluate).toEqual([
-      {
-        characterId: '789',
-        context: {
-          kind: 'step_advanced',
-          counter: 'round',
-          amount: 3
-        }
-      }
-    ]);
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: [111, 'fx_2'],
-        durationUpdates: [
-          {
-            effectStateId: 222,
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 1
-            }
-          }
-        ],
-        reasonCode: '  expire  '
-      })
-    ).resolves.toEqual({
-      kind: 'expire',
-      input: {
-        effectStateIds: ['111', 'fx_2'],
-        durationUpdates: [
-          {
-            effectStateId: '222',
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 1
-            }
-          }
-        ],
-        reasonCode: 'expire'
-      }
-    });
-    expect(calls.expire).toEqual([
-      {
-        effectStateIds: ['111', 'fx_2'],
-        durationUpdates: [
-          {
-            effectStateId: '222',
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 1
-            }
-          }
-        ],
-        reasonCode: 'expire'
-      }
-    ]);
-  });
-
-  it('routes recovery tools to provided handlers', async () => {
-    const calls = {
-      recover: [] as Array<Record<string, unknown>>
-    };
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      applyRecovery: (input: Record<string, unknown>) =>
-        promiseTry(() => {
-          calls.recover.push(input);
-          return { kind: 'recover', input };
-        }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('apply_recovery', {
-        characterId: 123,
-        recoveryId: 'breather',
-        context: {
-          elapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interrupted: false
-        },
-        reasonCode: '  downtime  '
-      })
-    ).resolves.toEqual({
-      kind: 'recover',
-      input: {
-        characterId: '123',
-        recoveryId: 'breather',
-        context: {
-          elapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interrupted: false
-        },
-        reasonCode: 'downtime'
-      }
-    });
-    expect(calls.recover).toEqual([
-      {
-        characterId: '123',
-        recoveryId: 'breather',
-        context: {
-          elapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interrupted: false
-        },
-        reasonCode: 'downtime'
-      }
-    ]);
-  });
-
   it('routes narrative tools to provided handlers', async () => {
     const calls = {
       registerNarrativeRef: [] as Array<Record<string, unknown>>,
@@ -892,8 +419,6 @@ describe('tool registry', () => {
       recordNarrativeInfluence: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
       registerNarrativeRef: (input: Record<string, unknown>) =>
         promiseTry(() => {
           calls.registerNarrativeRef.push(input);
@@ -1121,8 +646,6 @@ describe('tool registry', () => {
 
   it('rejects invalid narrative enum values before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
       registerNarrativeRef: () => Promise.resolve({ ok: true }),
       upsertRelationshipState: () => Promise.resolve({ ok: true }),
       recordNarrativeConsequence: () => Promise.resolve({ ok: true }),
@@ -1229,8 +752,6 @@ describe('tool registry', () => {
 
   it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
       recordNarrativeInfluence: () => Promise.resolve({ ok: true }),
       ...createResolutionStubs()
     });
@@ -1247,8 +768,6 @@ describe('tool registry', () => {
   it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
     const recordedInputs: Array<Record<string, unknown>> = [];
     const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
       recordNarrativeInfluence: (input: Record<string, unknown>) =>
         promiseTry(() => {
           recordedInputs.push(input);
@@ -1270,178 +789,6 @@ describe('tool registry', () => {
       summary: 'The omen redirects the party.'
     });
     expect(recordedInputs[0]).not.toHaveProperty('outcomeEventId');
-  });
-
-  it('rejects omitted recovery ids before dispatching handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      applyRecovery: () => Promise.resolve({ ok: true }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('apply_recovery', {
-        context: {
-          elapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interrupted: false
-        },
-        reasonCode: 'downtime'
-      })
-    ).rejects.toThrow(/characterId must be a non-empty string/);
-
-    await expect(
-      registry.execute('apply_recovery', {
-        characterId: 'pc-1',
-        context: {
-          elapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interrupted: false
-        },
-        reasonCode: 'downtime'
-      })
-    ).rejects.toThrow(/recoveryId must be a non-empty string/);
-  });
-
-  it('rejects malformed effect reason codes before dispatching handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('apply_effect', {
-        characterId: 'pc-1',
-        effectId: 'watchful_focus',
-        reasonCode: '   '
-      })
-    ).rejects.toThrow(/reasonCode must be a non-empty string/);
-
-    await expect(
-      registry.execute('remove_effect', {
-        effectStateId: 'fx-1',
-        reasonCode: undefined
-      })
-    ).rejects.toThrow(/reasonCode must be a non-empty string/);
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: ['fx-1'],
-        durationUpdates: [],
-        reasonCode: ' '
-      })
-    ).rejects.toThrow(/reasonCode must be a non-empty string/);
-  });
-
-  it('rejects missing effect-state ids before dispatching handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('remove_effect', {
-        reasonCode: 'remove'
-      })
-    ).rejects.toThrow(/effectStateId must be a non-empty string/);
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: [undefined],
-        durationUpdates: [],
-        reasonCode: 'expire'
-      })
-    ).rejects.toThrow(/effectStateIds\[0\] must be a non-empty string/);
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: ['fx-1'],
-        durationUpdates: [
-          {
-            duration: {
-              kind: 'indefinite'
-            }
-          }
-        ],
-        reasonCode: 'expire'
-      })
-    ).rejects.toThrow(/durationUpdates\[0\]\.effectStateId must be a non-empty string/);
-  });
-
-  it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('evaluate_effect_expiry', {
-        characterId: 'pc-1',
-        context: {
-          kind: 'elapsed_time',
-          unit: 'minute',
-          amount: 0
-        }
-      })
-    ).rejects.toThrow(/Invalid effect expiry context/);
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: ['fx-1'],
-        durationUpdates: [
-          {
-            effectStateId: 'fx-1',
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 0
-            }
-          }
-        ],
-        reasonCode: 'expire'
-      })
-    ).rejects.toThrow(/Invalid runtime duration/);
-  });
-
-  it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
-    const registry = createLegacyToolRegistry({
-      ...createResourceStubs(),
-      ...createEffectStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('expire_effects', {
-        effectStateIds: ['fx-1'],
-        durationUpdates: [
-          {
-            effectStateId: 'fx-1',
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 1
-            }
-          },
-          {
-            effectStateId: '  fx-1  ',
-            duration: {
-              kind: 'elapsed_time',
-              unit: 'minute',
-              remaining: 0
-            }
-          }
-        ],
-        reasonCode: 'expire'
-      })
-    ).rejects.toThrow(/Duplicate duration update/);
   });
 });
 
