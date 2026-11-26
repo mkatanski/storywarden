@@ -2,6 +2,7 @@ import type { GameDb } from '../database.js';
 import {
   completeTurn,
   failTurn,
+  prepareTurnCommandLookups,
   recordGmResponseEventId,
   startTurn,
   type CompleteTurnInput,
@@ -9,26 +10,30 @@ import {
   type RecordGmResponseEventIdInput,
   type StartTurnInput
 } from './turn/commands.js';
-import { getLatestTurnForSession, getTurn } from './turn/queries.js';
+import { prepareTurnQueries } from './turn/queries.js';
 import type { TurnRecord } from './turn/rows.js';
 
 export type { TurnRecord } from './turn/rows.js';
 
 export function createTurnRepository(db: GameDb) {
-  const startTurnTransaction = db.transaction((input: StartTurnInput) => startTurn(db, input));
+  const queries = prepareTurnQueries(db);
+  const lookups = prepareTurnCommandLookups(db);
+  const startTurnTransaction = db.transaction((input: StartTurnInput) =>
+    startTurn(db, lookups, input)
+  );
 
   const completeTurnTransaction = db.transaction((input: CompleteTurnInput) => {
-    completeTurn(db, input);
+    completeTurn(db, lookups, input);
   });
 
   const recordGmResponseEventIdTransaction = db.transaction(
     (input: RecordGmResponseEventIdInput) => {
-      recordGmResponseEventId(db, input);
+      recordGmResponseEventId(db, lookups, input);
     }
   );
 
   const failTurnTransaction = db.transaction((input: FailTurnInput) => {
-    failTurn(db, input);
+    failTurn(db, lookups, input);
   });
 
   return {
@@ -45,10 +50,10 @@ export function createTurnRepository(db: GameDb) {
       failTurnTransaction(typeof input === 'string' ? { id: input } : input);
     },
     get(id: string): TurnRecord | null {
-      return getTurn(db, id);
+      return queries.getTurn(id);
     },
     getLatestForSession(sessionId: string): TurnRecord | null {
-      return getLatestTurnForSession(db, sessionId);
+      return queries.getLatestTurnForSession(sessionId);
     }
   };
 }
