@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { compendiumRecordSchema } from '../../rules/types.js';
+import type { authoredCompendiumRecordSchema } from '../../rules/types.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { CompendiumIndex } from './compendium-index.js';
 import { validateLinkedRules } from './linked-rule-checks.js';
@@ -9,7 +9,7 @@ import {
   type RelationshipScope
 } from './relationship-checks.js';
 
-type CompendiumRecord = z.infer<typeof compendiumRecordSchema>;
+type AuthoredCompendiumRecord = z.infer<typeof authoredCompendiumRecordSchema>;
 
 export type CompendiumIntegrityContext = {
   sink: ModuleDiagnosticsSink;
@@ -28,7 +28,7 @@ export type CompendiumRecordLocation = {
 
 type RecordScope = {
   context: CompendiumIntegrityContext;
-  record: CompendiumRecord;
+  record: AuthoredCompendiumRecord;
   location: CompendiumRecordLocation;
 };
 
@@ -245,7 +245,7 @@ function validateRecordRelationships(recordScope: RecordScope) {
 /** Checks one record's kind, facets, linked rules, sources and relationships, in that order. */
 export function validateCompendiumRecord(
   context: CompendiumIntegrityContext,
-  record: CompendiumRecord,
+  record: AuthoredCompendiumRecord,
   location: CompendiumRecordLocation
 ) {
   const recordScope: RecordScope = { context, record, location };

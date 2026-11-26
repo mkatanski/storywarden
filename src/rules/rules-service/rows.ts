@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { toErrorMessage } from '../../core/error-message.js';
-import { packScopedRefSchema } from '../../capabilities/types.js';
-import { facetValueSchema, relationshipEdgeSchema, sourceAttributionSchema } from '../types.js';
+import {
+  facetValueSchema,
+  linkedRuleRefSchema,
+  relationshipEdgeSchema,
+  sourceAttributionSchema
+} from '../types.js';
 import type {
   CompendiumRecord,
   CompendiumRelationship,
@@ -80,11 +84,12 @@ export const playBundleRecipeRowSchema = z.object({
 
 export type PlayBundleRecipeRow = z.infer<typeof playBundleRecipeRowSchema>;
 
-// The JSON columns hold what pack indexing wrote. Refs, relationship edges, sources and facets
-// are checked with the schemas the authoring data was parsed with. List lengths are not, because
-// a pack built in code rather than loaded from a module may index an entry without sources.
+// The JSON columns hold what pack indexing wrote. Linked rules, relationship edges, sources and
+// facets are checked with the runtime schemas, so linked rules must be rules_section refs. List
+// lengths are not, because a pack built in code rather than loaded from a module may index a
+// rules section without sources.
 const storedStringsSchema = z.array(z.string());
-const storedRefsSchema = z.array(packScopedRefSchema);
+const storedLinkedRulesSchema = z.array(linkedRuleRefSchema);
 const storedRelationshipsSchema = z.array(relationshipEdgeSchema);
 const storedSourceSchema = z.array(sourceAttributionSchema);
 const storedFacetsSchema = z.array(facetValueSchema);
@@ -122,7 +127,12 @@ export function materializeRulesSection(row: RulesSectionRow): RulesSectionRecor
     text: row.text,
     ...(row.sectionType ? { sectionType: row.sectionType } : {}),
     tags: parseStoredJson(storedStringsSchema, row.tagsJson, 'tags_json', owner),
-    linkedRules: parseStoredJson(storedRefsSchema, row.linkedRulesJson, 'linked_rules_json', owner),
+    linkedRules: parseStoredJson(
+      storedLinkedRulesSchema,
+      row.linkedRulesJson,
+      'linked_rules_json',
+      owner
+    ),
     relationships: parseStoredJson(
       storedRelationshipsSchema,
       row.relationshipsJson,
@@ -145,7 +155,12 @@ export function materializeRecord(row: CompendiumRecordRow): CompendiumRecord {
     ...(row.text ? { text: row.text } : {}),
     tags: parseStoredJson(storedStringsSchema, row.tagsJson, 'tags_json', owner),
     facets: parseStoredJson(storedFacetsSchema, row.facetsJson, 'facets_json', owner),
-    linkedRules: parseStoredJson(storedRefsSchema, row.linkedRulesJson, 'linked_rules_json', owner),
+    linkedRules: parseStoredJson(
+      storedLinkedRulesSchema,
+      row.linkedRulesJson,
+      'linked_rules_json',
+      owner
+    ),
     relationships: parseStoredJson(
       storedRelationshipsSchema,
       row.relationshipsJson,

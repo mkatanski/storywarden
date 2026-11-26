@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '../core/promise-try.js';
+import { LINKED_RULE_KIND } from '../rules/types.js';
 import { defineTool, type Tool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
@@ -50,6 +51,12 @@ const relationshipEdgeSchema = z.object({
   qualifiers: z.array(compendiumFacetSchema)
 });
 
+/** A `linkedRules` entry: always a rules section; links to other kinds are relationships. */
+const linkedRuleRefOutputSchema = z.object({
+  kind: z.literal(LINKED_RULE_KIND),
+  id: z.string().min(1)
+});
+
 const rulesSectionEnvelopeSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -57,7 +64,7 @@ const rulesSectionEnvelopeSchema = z.object({
   text: z.string().min(1),
   sectionType: z.string().min(1).optional(),
   tags: z.array(z.string().min(1)),
-  linkedRules: z.array(packScopedRefOutputSchema),
+  linkedRules: z.array(linkedRuleRefOutputSchema),
   relationships: z.array(relationshipEdgeSchema),
   source: z.array(sourceAttributionSchema)
 });
@@ -71,7 +78,7 @@ const compendiumRecordSchema = z.object({
   text: z.string().min(1).optional(),
   tags: z.array(z.string()),
   facets: z.array(compendiumFacetSchema),
-  linkedRules: z.array(packScopedRefOutputSchema),
+  linkedRules: z.array(linkedRuleRefOutputSchema),
   relationships: z.array(relationshipEdgeSchema),
   source: z.array(sourceAttributionSchema),
   data: z.unknown()

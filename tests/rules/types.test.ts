@@ -1,11 +1,52 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
+import type { z } from 'zod';
+import { expect } from '../support/expect.js';
 import {
+  authoredCompendiumRecordSchema,
+  authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
   compendiumRecordSchema,
   facetValueSchema,
   playBundleRecipeDocumentSchema,
-  rulesSectionSchema
+  rulesSectionSchema,
+  type LinkedRuleRef
 } from '../../src/rules/types.js';
+
+expectTypeOf<LinkedRuleRef>().toEqualTypeOf<{ kind: 'rules_section'; id: string }>();
+expectTypeOf<z.infer<typeof rulesSectionSchema>['linkedRules']>().toEqualTypeOf<LinkedRuleRef[]>();
+expectTypeOf<z.infer<typeof compendiumRecordSchema>['linkedRules']>().toEqualTypeOf<
+  LinkedRuleRef[]
+>();
+
+const linkedRulesWithFeature = [
+  { kind: 'rules_section', id: 'initiative' },
+  { kind: 'feature', id: 'power_strike' }
+];
+
+const sectionWithFeatureLink = {
+  id: 'combat',
+  title: 'Combat',
+  text: 'Strike true.',
+  linkedRules: linkedRulesWithFeature,
+  source: [{ sourceId: 'core', citation: 'Core Rules' }]
+};
+
+const recordWithFeatureLink = {
+  kind: 'feature',
+  id: 'second_wind',
+  name: 'Second Wind',
+  summary: 'Catch your breath.',
+  linkedRules: linkedRulesWithFeature,
+  source: [{ sourceId: 'core', citation: 'Core Rules' }],
+  data: {}
+};
+
+const featureInLinkedRulesIssue = {
+  code: 'invalid_value',
+  path: ['linkedRules', 1, 'kind'],
+  message:
+    'linkedRules may only hold rules_section refs, not "feature"; link other kinds through relationships'
+};
 
 describe('rules and compendium schemas', () => {
   it('accepts scalar facet values and rejects ref-valued facets', () => {
@@ -132,6 +173,24 @@ describe('rules and compendium schemas', () => {
       expect.objectContaining({
         recipes: [expect.objectContaining({ id: 'spell_use' })]
       })
+    );
+  });
+
+  it('rejects a linkedRules entry that is not a rules_section ref', () => {
+    expect(rulesSectionSchema.safeParse(sectionWithFeatureLink).error?.issues).toEqual([
+      expect.objectContaining(featureInLinkedRulesIssue)
+    ]);
+    expect(compendiumRecordSchema.safeParse(recordWithFeatureLink).error?.issues).toEqual([
+      expect.objectContaining(featureInLinkedRulesIssue)
+    ]);
+  });
+
+  it('accepts any pack-scoped ref in authored linkedRules, so module validation can report it', () => {
+    expect(authoredRulesSectionSchema.parse(sectionWithFeatureLink).linkedRules).toEqual(
+      linkedRulesWithFeature
+    );
+    expect(authoredCompendiumRecordSchema.parse(recordWithFeatureLink).linkedRules).toEqual(
+      linkedRulesWithFeature
     );
   });
 });

@@ -1,5 +1,5 @@
 import type { GameDb } from '../db/database.js';
-import type { RulesPack } from './rules-pack.js';
+import { parseRulesPack, type ParsedRulesPack, type RulesPack } from './rules-pack.js';
 import {
   getCompendiumEntry,
   prepareCompendiumLookupStatements
@@ -46,7 +46,7 @@ export function createRulesService(db: GameDb) {
   const searchStatements = prepareCompendiumSearchStatements(db);
   const relationshipStatements = prepareRelationshipStatements(db);
   const recipeStatements = preparePlayBundleRecipeStatements(db);
-  const indexPackTx = db.transaction((pack: RulesPack) => {
+  const indexPackTx = db.transaction((pack: ParsedRulesPack) => {
     indexRulesPack(indexingStatements, pack);
   });
   const relatedDeps: RelatedRecordsDeps = {
@@ -61,8 +61,9 @@ export function createRulesService(db: GameDb) {
   };
 
   return {
+    /** Checks `pack` against the pack schema, then replaces what is indexed for its id. */
     indexPack(pack: RulesPack) {
-      indexPackTx(pack);
+      indexPackTx(parseRulesPack(pack));
     },
     search(term: string, options: RulesSearchOptions = {}): RulesSectionResult[] {
       return searchRulesSections(sectionStatements, term, options);

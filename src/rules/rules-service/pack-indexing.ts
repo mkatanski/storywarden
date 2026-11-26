@@ -1,8 +1,7 @@
 import type { GameDb } from '../../db/database.js';
-import type { RulesPack } from '../rules-pack.js';
+import type { ParsedRulesPack } from '../rules-pack.js';
 
-type PackCompendium = NonNullable<RulesPack['compendium']>;
-type PackCompendiumRecord = NonNullable<PackCompendium['records']>[number];
+type PackCompendiumRecord = ParsedRulesPack['compendium']['records'][number];
 
 export type PackIndexingStatements = ReturnType<typeof preparePackIndexingStatements>;
 
@@ -69,9 +68,9 @@ export function preparePackIndexingStatements(db: GameDb) {
 
 /**
  * Replaces everything indexed for `pack.id` with the pack's sections, compendium records and
- * play bundle recipes. The caller runs it inside one transaction.
+ * play bundle recipes. The caller parses the pack first and runs this inside one transaction.
  */
-export function indexRulesPack(statements: PackIndexingStatements, pack: RulesPack): void {
+export function indexRulesPack(statements: PackIndexingStatements, pack: ParsedRulesPack): void {
   clearIndexedPack(statements, pack.id);
   indexRulesSections(statements, pack);
   indexCompendiumRecords(statements, pack);
@@ -88,7 +87,7 @@ function clearIndexedPack(statements: PackIndexingStatements, packId: string): v
   statements.clearPlayBundleRecipes.run(packId);
 }
 
-function indexRulesSections(statements: PackIndexingStatements, pack: RulesPack): void {
+function indexRulesSections(statements: PackIndexingStatements, pack: ParsedRulesPack): void {
   const seenSectionIds = new Set<string>();
 
   for (const section of pack.sections) {
@@ -105,7 +104,7 @@ function indexRulesSections(statements: PackIndexingStatements, pack: RulesPack)
       section.text,
       section.sectionType ?? null,
       JSON.stringify(section.tags ?? []),
-      JSON.stringify(section.linkedRules ?? []),
+      JSON.stringify(section.linkedRules),
       JSON.stringify(section.relationships ?? []),
       JSON.stringify(section.source)
     );
@@ -119,10 +118,10 @@ function indexRulesSections(statements: PackIndexingStatements, pack: RulesPack)
   }
 }
 
-function indexCompendiumRecords(statements: PackIndexingStatements, pack: RulesPack): void {
+function indexCompendiumRecords(statements: PackIndexingStatements, pack: ParsedRulesPack): void {
   const seenCompendiumRecordIds = new Set<string>();
 
-  for (const record of pack.compendium?.records ?? []) {
+  for (const record of pack.compendium.records) {
     const recordRef = `${record.kind}:${record.id}`;
 
     if (seenCompendiumRecordIds.has(recordRef)) {
@@ -135,13 +134,13 @@ function indexCompendiumRecords(statements: PackIndexingStatements, pack: RulesP
       record.kind,
       record.id,
       record.name,
-      JSON.stringify(record.aliases ?? []),
+      JSON.stringify(record.aliases),
       record.summary,
       record.text ?? null,
-      JSON.stringify(record.tags ?? []),
-      JSON.stringify(record.facets ?? []),
-      JSON.stringify(record.linkedRules ?? []),
-      JSON.stringify(record.relationships ?? []),
+      JSON.stringify(record.tags),
+      JSON.stringify(record.facets),
+      JSON.stringify(record.linkedRules),
+      JSON.stringify(record.relationships),
       JSON.stringify(record.source),
       JSON.stringify(record.data)
     );
@@ -150,14 +149,14 @@ function indexCompendiumRecords(statements: PackIndexingStatements, pack: RulesP
       record.kind,
       record.id,
       record.name,
-      (record.aliases ?? []).join(' '),
+      record.aliases.join(' '),
       record.summary,
       record.text ?? ''
     );
 
     indexRecordFacets(statements, pack.id, record);
 
-    for (const relationship of record.relationships ?? []) {
+    for (const relationship of record.relationships) {
       statements.insertCompendiumRelationship.run(
         pack.id,
         record.kind,
@@ -165,7 +164,7 @@ function indexCompendiumRecords(statements: PackIndexingStatements, pack: RulesP
         relationship.kind,
         relationship.target.kind,
         relationship.target.id,
-        JSON.stringify(relationship.qualifiers ?? [])
+        JSON.stringify(relationship.qualifiers)
       );
     }
   }
@@ -176,7 +175,7 @@ function indexRecordFacets(
   packId: string,
   record: PackCompendiumRecord
 ): void {
-  for (const facet of record.facets ?? []) {
+  for (const facet of record.facets) {
     switch (facet.type) {
       case 'string':
         statements.insertCompendiumFacet.run(
@@ -232,10 +231,10 @@ function indexRecordFacets(
   }
 }
 
-function indexPlayBundleRecipes(statements: PackIndexingStatements, pack: RulesPack): void {
+function indexPlayBundleRecipes(statements: PackIndexingStatements, pack: ParsedRulesPack): void {
   const seenRecipeIds = new Set<string>();
 
-  for (const recipe of pack.compendium?.recipes ?? []) {
+  for (const recipe of pack.compendium.recipes) {
     if (seenRecipeIds.has(recipe.id)) {
       throw new Error(`Duplicate play bundle recipe id: ${recipe.id}`);
     }
@@ -246,7 +245,7 @@ function indexPlayBundleRecipes(statements: PackIndexingStatements, pack: RulesP
       recipe.id,
       JSON.stringify(recipe.seedKinds),
       recipe.includeDirectLinkedRules ? 1 : 0,
-      JSON.stringify(recipe.relationshipKinds ?? []),
+      JSON.stringify(recipe.relationshipKinds),
       recipe.allowFollowupHop ? 1 : 0,
       recipe.maxRecords,
       recipe.maxRulesSections,

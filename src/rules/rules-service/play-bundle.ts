@@ -155,7 +155,7 @@ function includeLinkedRulesFromRecords(
         return;
       }
 
-      if (ref.kind !== 'rules_section' || state.seenRuleSectionIds.has(ref.id)) {
+      if (state.seenRuleSectionIds.has(ref.id)) {
         continue;
       }
 
