@@ -28,6 +28,12 @@ function listTables(db: ReturnType<typeof createDatabase>) {
   ).map((row) => row.name);
 }
 
+function listColumns(db: ReturnType<typeof createDatabase>, table: string) {
+  return (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map(
+    (column) => column.name
+  );
+}
+
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
@@ -94,6 +100,16 @@ describe('game database migrations', () => {
     }).toThrow(
       /^The in-memory database was created by an older development version and cannot be upgraded \(unknown migrations: 0020_cadence_combatant_subject_backfill\.sql\)\./
     );
+  });
+
+  it('identifies encounter combatants by subject only', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    expect(listColumns(db, 'encounter_combatant_states')).toEqual(
+      expect.arrayContaining(['subject_kind', 'subject_id'])
+    );
+    expect(listColumns(db, 'encounter_combatant_states')).not.toContain('character_id');
   });
 
   it('creates narrative-state tables with the approved enum constraints', () => {

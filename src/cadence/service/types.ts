@@ -34,7 +34,6 @@ export type CadenceStateRepository = {
   listEncounterCombatants(encounterId: string): Array<{
     combatantId: string;
     subject: RuntimeSubjectRef;
-    characterId: string | null;
     displayName: string;
     sideKey: string | null;
     participationStatus: 'active' | 'removed' | 'defeated';

@@ -389,10 +389,12 @@ describe('createCadenceProjector', () => {
         subject: {
           kind: 'encounter_entity',
           id: 'npc_1'
-        },
-        characterId: null
+        }
       })
     ]);
+    expect(cadenceState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty(
+      'characterId'
+    );
     expect(projector.buildSnapshot(sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_subject',
