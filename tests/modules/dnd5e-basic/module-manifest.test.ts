@@ -29,7 +29,7 @@ describe('dnd5e-basic module', () => {
     }
   });
 
-  it('declares all Phase 1 capability families and dnd5e provider config', () => {
+  it('declares all four capability families and the dnd5e_srd_v1 provider config', () => {
     const system = loadSystemModule(moduleUrl);
 
     expect(system.capabilities).toEqual({

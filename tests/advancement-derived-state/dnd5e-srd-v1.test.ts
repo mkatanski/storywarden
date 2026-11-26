@@ -97,7 +97,7 @@ describe('dnd5eSrdV1Provider', () => {
     });
   });
 
-  it('emits bounded Phase 1 combat and resource compatibility values for Fighter with neutral generic checks', () => {
+  it('derives Fighter defense, attack bonus and feature resources, with zero default check and save totals', () => {
     const compiled = dnd5eSrdV1Provider.compile({
       characterId: 'pc_fighter',
       sheetVersion: 1,
@@ -179,7 +179,7 @@ describe('dnd5eSrdV1Provider', () => {
     });
   });
 
-  it('emits bounded Phase 1 spellcasting and armor values for Cleric with neutral generic saves', () => {
+  it('derives Cleric spell slots, spellcasting modifiers and armor class, with zero default check and save totals', () => {
     const compiled = dnd5eSrdV1Provider.compile({
       characterId: 'pc_cleric',
       sheetVersion: 1,

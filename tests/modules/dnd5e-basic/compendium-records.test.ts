@@ -139,7 +139,7 @@ describe('dnd5e-basic module', () => {
     expect(leaked).toEqual([]);
   });
 
-  it('bounds Magic Initiate records to Phase 1 spell-selection scopes', () => {
+  it('gives Magic Initiate records a spell selection scope instead of a spell list', () => {
     const clericInitiate = recordData('feat', 'magic_initiate_cleric');
     const wizardInitiate = recordData('feat', 'magic_initiate_wizard');
 

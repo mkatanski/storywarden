@@ -7,7 +7,7 @@ import { loadSystemModule } from '../../src/modules/module-loader.js';
 import { createModuleRoot, writeCompendiumBundle } from './support/module-loader-fixtures.js';
 
 describe('loadSystemModule', () => {
-  it('loads explicit phase 1 capability family declarations from the module manifest', () => {
+  it('loads every capability family declared in the module manifest', () => {
     const moduleRoot = createModuleRoot({
       effectsDocumentLines: ['effects: []'],
       extraTopLevelLines: [
