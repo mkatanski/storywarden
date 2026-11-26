@@ -195,6 +195,57 @@ describe('createCadenceService', () => {
     ).rejects.toThrow(/Unknown rest kind: unknown/);
   });
 
+  it('rejects a progression payload that fails validation and commits nothing', async () => {
+    const { service, progression, effectService, cadenceState, sessionId } = seedCadenceService();
+
+    await expect(
+      service.execute({
+        kind: 'advance_time',
+        unit: 'minute',
+        amount: Number.NaN
+      })
+    ).rejects.toThrow(/Invalid progression record "time_advanced"[\s\S]*payload\.amount/);
+    expect(progression.listBySession(sessionId)).toEqual([]);
+    expect(cadenceState.getSession(sessionId)).toBeNull();
+    expect(effectService.evaluateEffectExpiry).not.toHaveBeenCalled();
+  });
+
+  it('rejects completing a rest whose stored metadata is not a rest_started payload', async () => {
+    const { service, cadenceState, recoveryService, sessionId } = seedCadenceService();
+
+    cadenceState.upsertSession({
+      sessionId,
+      activeEncounterId: null,
+      activeTravelStateId: null,
+      activeRestStateId: 'rest_1',
+      lastProgressionSequence: 0
+    });
+    cadenceState.upsertRestState({
+      restStateId: 'rest_1',
+      sessionId,
+      restKindId: 'breather',
+      status: 'in_progress',
+      metadataJson: JSON.stringify({
+        restStateId: 'rest_1',
+        restKindId: 'breather',
+        subjects: 'pc_1'
+      })
+    });
+
+    await expect(
+      service.execute({
+        kind: 'complete_rest',
+        restStateId: 'rest_1',
+        elapsed: {
+          unit: 'minute',
+          amount: 10
+        },
+        interrupted: false
+      })
+    ).rejects.toThrow(/Metadata of active rest rest_1 is invalid[\s\S]*subjects/);
+    expect(recoveryService.applyRecovery).not.toHaveBeenCalled();
+  });
+
   it('rejects combat turn mutations for combatants outside the encounter roster', async () => {
     const { service } = seedCadenceService();
 
