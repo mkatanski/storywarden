@@ -33,7 +33,7 @@ export function assertScopedCollectionOwner(
   owner: RuntimeSubjectRef
 ): RuntimeSubjectRef {
   if (owner.kind !== 'character') {
-    throw new Error(`Phase 1 owned runtime collections only support character owners`);
+    throw new Error('Owned runtime collections only support character owners');
   }
 
   assertScopedCharacter(ctx, owner.id);

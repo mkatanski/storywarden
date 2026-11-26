@@ -66,7 +66,7 @@ import {
 } from '../../src/mcp/server.js';
 
 describe('mcp server schemas', () => {
-  it('accepts Epic 3 roll envelopes with 2d20 notation and dropped rolls', () => {
+  it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {
     const parsed = resolutionResultSchema.parse({
       kind: 'check',
       profileId: 'stealth',

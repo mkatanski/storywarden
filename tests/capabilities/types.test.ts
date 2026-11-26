@@ -7,7 +7,7 @@ import {
 } from '../../src/capabilities/types.js';
 
 describe('capability foundation types', () => {
-  it('accepts each approved phase 1 capability family once', () => {
+  it('accepts each approved capability family once', () => {
     expect(
       capabilityDeclarationSchema.parse({
         families: [

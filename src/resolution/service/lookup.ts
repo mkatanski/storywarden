@@ -72,8 +72,8 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  // Requests can arrive without a valid subject at runtime (for example the legacy
-  // actorCharacterId shape), so the subject is checked as unknown input.
+  // A request built outside the typed tool path can lack a valid subject (for example one that
+  // names its actor by character id), so the subject is checked as unknown input.
   function getRuntimeSubject(subject: unknown) {
     if (!isSubjectReference(subject)) {
       throw new Error('Resolution subject not found: invalid subject reference');

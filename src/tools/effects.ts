@@ -108,7 +108,7 @@ const durationUpdatesInputSchema = z.array(
   })
 );
 
-/** A domain check, not a shape check: it runs in the handler, after the input parsed (spec). */
+/** A domain check, not a shape check: it runs in the handler, after the input parsed. */
 function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId: string }>) {
   const seen = new Set<string>();
 

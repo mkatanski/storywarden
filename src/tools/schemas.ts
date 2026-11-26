@@ -1,10 +1,10 @@
 import * as z from 'zod';
 import { runtimeSubjectKindSchema } from '../runtime-subjects/types.js';
 
-/** Every required non-empty input string is trimmed first (spec IBC 2). */
+/** Every required non-empty input string is trimmed first. */
 export const nonEmptyStringInputSchema = z.string().trim().min(1);
 
-/** Ids that accept numbers over MCP; every number, including `0`, becomes a string (IBC 4). */
+/** Ids that accept numbers over MCP; every number, including `0`, becomes a string. */
 export const stringOrNumberIdInputSchema = z
   .union([nonEmptyStringInputSchema, z.number()])
   .transform((value) => String(value));

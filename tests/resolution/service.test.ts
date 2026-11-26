@@ -21,9 +21,9 @@ expectTypeOf<AttackResolutionRequest>().not.toExtend<{ opponentCharacterId: stri
 expectTypeOf<ContestResolutionRequest>().not.toExtend<{ actorCharacterId: string }>();
 expectTypeOf<ContestResolutionRequest>().not.toExtend<{ opponentCharacterId: string }>();
 
-const legacyCheckRequest: CheckResolutionRequest = {
+const characterIdCheckRequest: CheckResolutionRequest = {
   profileId: 'stealth',
-  // @ts-expect-error legacy identity fields must not typecheck
+  // @ts-expect-error requests name the actor by subject, not by character id
   actorCharacterId: 'pc-1',
   actor: { source: 'rolled', seed: 7 },
   target: {
@@ -33,7 +33,7 @@ const legacyCheckRequest: CheckResolutionRequest = {
   }
 };
 
-expectTypeOf(legacyCheckRequest).toEqualTypeOf<CheckResolutionRequest>();
+expectTypeOf(characterIdCheckRequest).toEqualTypeOf<CheckResolutionRequest>();
 
 const actor = {
   id: 'pc-1',
@@ -252,13 +252,13 @@ describe('createResolutionService', () => {
     });
   });
 
-  it('rejects legacy characterId resolution identities', () => {
+  it('rejects requests that name the actor by character id', () => {
     const service = createService();
 
     expect(() =>
       service.resolveCheck({
         profileId: 'stealth',
-        // @ts-expect-error legacy identity fields must not typecheck
+        // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
         actor: { source: 'rolled', seed: 7 },
         target: {
@@ -272,7 +272,7 @@ describe('createResolutionService', () => {
     expect(() =>
       service.resolveAttack({
         profileId: 'longsword_attack',
-        // @ts-expect-error legacy identity fields must not typecheck
+        // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
         opponentCharacterId: 'npc-1',
         actor: { source: 'rolled', seed: 7 }

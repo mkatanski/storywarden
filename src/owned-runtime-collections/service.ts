@@ -62,9 +62,9 @@ export type OwnedRuntimeCollectionsServiceInput = {
   }) => void;
 };
 
-function assertPhase1Owner(owner: RuntimeSubjectRef): asserts owner is CharacterOwnerRef {
+function assertCharacterOwner(owner: RuntimeSubjectRef): asserts owner is CharacterOwnerRef {
   if (owner.kind !== 'character') {
-    throw new Error('Phase 1 owned runtime collections only support character owners');
+    throw new Error('Owned runtime collections only support character owners');
   }
 }
 
@@ -91,11 +91,11 @@ export function createOwnedRuntimeCollectionsService(
       return input.ownedItems.get(itemInstanceId);
     },
     listGrantedPowerRefs(owner) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       return input.listGrantedPowerRefs(owner);
     },
     grantItem({ owner, itemRef, quantity }) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
 
       if (!Number.isInteger(quantity) || quantity < 1) {
         throw new Error('Owned item quantity must be a positive integer');
@@ -116,7 +116,7 @@ export function createOwnedRuntimeCollectionsService(
         throw new Error(`Owned item not found: ${itemInstanceId}`);
       }
 
-      assertPhase1Owner(existing.owner);
+      assertCharacterOwner(existing.owner);
       input.validateItemLocation?.({
         owner: existing.owner,
         item: existing,
@@ -137,11 +137,11 @@ export function createOwnedRuntimeCollectionsService(
       return updated;
     },
     listOwnedItems(owner) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       return input.ownedItems.listByOwner(owner);
     },
     preparePower({ owner, powerRef }) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       const grantedPowerRefs = input.listGrantedPowerRefs(owner);
 
       if (!hasPowerRef(grantedPowerRefs, powerRef)) {
@@ -161,11 +161,11 @@ export function createOwnedRuntimeCollectionsService(
       });
     },
     unpreparePower({ owner, powerRef }) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       input.preparedPowers.delete(owner, powerRef);
     },
     listPowerState(owner) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       const grantedPowerRefs = input.listGrantedPowerRefs(owner);
 
       return {
@@ -179,7 +179,7 @@ export function createOwnedRuntimeCollectionsService(
       isItemAssignmentLegal,
       isPreparationLegal
     }) {
-      assertPhase1Owner(owner);
+      assertCharacterOwner(owner);
       const illegalAssignments: Array<{
         itemInstanceId: string;
         fromLocation: Exclude<OwnedItemLocation, 'carried'>;

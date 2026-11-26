@@ -66,8 +66,8 @@ function serializeTurnExplanationForSession(
 }
 
 /**
- * `/audit`: structured explanations of the session, plus legacy owner-audit events that have no
- * structured explanation.
+ * `/audit`: structured explanations of the session, plus the owner-audit events that have no
+ * structured explanation (policy changes, for example).
  */
 export function createAuditCommandHandler(deps: AuditCommandDeps): LiveCommandHandler {
   const { sessionId, explanations, eventLog } = deps;
@@ -75,12 +75,12 @@ export function createAuditCommandHandler(deps: AuditCommandDeps): LiveCommandHa
   return () => {
     const structuredEntries = explanations.listBySession(sessionId);
     const explainedEventIds = new Set(structuredEntries.map((entry) => entry.eventId));
-    const legacyEntries = eventLog
+    const unexplainedEntries = eventLog
       .listOwnerAudit(sessionId)
       .filter((entry) => !explainedEventIds.has(entry.eventId));
 
     return {
-      output: buildAuditOutput([...structuredEntries, ...legacyEntries])
+      output: buildAuditOutput([...structuredEntries, ...unexplainedEntries])
     };
   };
 }

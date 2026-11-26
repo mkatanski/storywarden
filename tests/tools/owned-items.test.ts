@@ -131,7 +131,7 @@ describe('owned item tools', () => {
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
-    ).rejects.toThrow('Phase 1 owned runtime collections only support character owners');
+    ).rejects.toThrow('Owned runtime collections only support character owners');
   });
 
   it('rejects characters outside the campaign scope', async () => {

@@ -120,7 +120,7 @@ describe('createOwnedRuntimeCollectionsService', () => {
     expect(powerState.prepared.map((entry) => entry.powerRef.id)).toEqual(['bless']);
   });
 
-  it('rejects non-character owners in Phase 1', () => {
+  it('rejects non-character owners', () => {
     const service = createService({
       listGrantedPowerRefs: () => [ref('spell', 'bless')]
     });
@@ -131,16 +131,16 @@ describe('createOwnedRuntimeCollectionsService', () => {
         itemRef: ref('item', 'claws'),
         quantity: 1
       })
-    ).toThrow('Phase 1 owned runtime collections only support character owners');
+    ).toThrow('Owned runtime collections only support character owners');
     expect(() => service.listOwnedItems(encounterOwner)).toThrow(
-      'Phase 1 owned runtime collections only support character owners'
+      'Owned runtime collections only support character owners'
     );
     expect(() =>
       service.preparePower({
         owner: encounterOwner,
         powerRef: ref('spell', 'bless')
       })
-    ).toThrow('Phase 1 owned runtime collections only support character owners');
+    ).toThrow('Owned runtime collections only support character owners');
   });
 
   it('rejects preparing powers that are not currently granted', () => {
