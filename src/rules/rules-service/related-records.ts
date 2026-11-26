@@ -1,41 +1,47 @@
 import type { GameDb } from '../../db/database.js';
+import { prepareRowQuery, type RowQuery } from '../../db/row-query.js';
 import {
+  compendiumRelationshipRowSchema,
   materializeRecord,
   materializeRelationship,
   type CompendiumRecordRow,
   type CompendiumRelationshipRow
 } from './rows.js';
-import type { GetRelatedInput, PreparedStatement, RelatedRecordResult } from './types.js';
+import type { GetRelatedInput, RelatedRecordResult } from './types.js';
 
 export type RelatedRecordsDeps = {
-  listOutboundRelationships: PreparedStatement;
-  listReverseRelationships: PreparedStatement;
-  getCompendiumById: PreparedStatement;
+  listOutboundRelationships: RowQuery<CompendiumRelationshipRow>;
+  listReverseRelationships: RowQuery<CompendiumRelationshipRow>;
+  getCompendiumById: RowQuery<CompendiumRecordRow>;
 };
 
 export function prepareRelationshipStatements(db: GameDb) {
-  const listOutboundRelationships = db.prepare(
-    `SELECT relationship_kind AS relationshipKind,
-            source_kind AS sourceKind,
-            source_id AS sourceId,
-            target_kind AS targetKind,
-            target_id AS targetId,
-            qualifiers_json AS qualifiersJson
-     FROM compendium_relationships
-     WHERE pack_id = ? AND source_kind = ? AND source_id = ?
-     ORDER BY relationship_kind, target_kind, target_id`
-  );
-  const listReverseRelationships = db.prepare(
-    `SELECT relationship_kind AS relationshipKind,
-            source_kind AS sourceKind,
-            source_id AS sourceId,
-            target_kind AS targetKind,
-            target_id AS targetId,
-            qualifiers_json AS qualifiersJson
-     FROM compendium_relationships
-     WHERE pack_id = ? AND target_kind = ? AND target_id = ?
-     ORDER BY relationship_kind, source_kind, source_id`
-  );
+  const listOutboundRelationships = prepareRowQuery(db, {
+    label: 'compendium relationship',
+    row: compendiumRelationshipRowSchema,
+    sql: `SELECT relationship_kind AS relationshipKind,
+                 source_kind AS sourceKind,
+                 source_id AS sourceId,
+                 target_kind AS targetKind,
+                 target_id AS targetId,
+                 qualifiers_json AS qualifiersJson
+          FROM compendium_relationships
+          WHERE pack_id = ? AND source_kind = ? AND source_id = ?
+          ORDER BY relationship_kind, target_kind, target_id`
+  });
+  const listReverseRelationships = prepareRowQuery(db, {
+    label: 'compendium relationship',
+    row: compendiumRelationshipRowSchema,
+    sql: `SELECT relationship_kind AS relationshipKind,
+                 source_kind AS sourceKind,
+                 source_id AS sourceId,
+                 target_kind AS targetKind,
+                 target_id AS targetId,
+                 qualifiers_json AS qualifiersJson
+          FROM compendium_relationships
+          WHERE pack_id = ? AND target_kind = ? AND target_id = ?
+          ORDER BY relationship_kind, source_kind, source_id`
+  });
 
   return { listOutboundRelationships, listReverseRelationships };
 }
@@ -49,11 +55,10 @@ export function getRelatedRecords(
   input: GetRelatedInput
 ): RelatedRecordResult[] {
   const limit = Math.max(0, input.limit ?? 20);
-  const rows = (
+  const rows =
     input.direction === 'reverse'
       ? deps.listReverseRelationships.all(input.packId, input.ref.kind, input.ref.id)
-      : deps.listOutboundRelationships.all(input.packId, input.ref.kind, input.ref.id)
-  ) as CompendiumRelationshipRow[];
+      : deps.listOutboundRelationships.all(input.packId, input.ref.kind, input.ref.id);
 
   const results: RelatedRecordResult[] = [];
 
@@ -73,8 +78,7 @@ export function getRelatedRecords(
       continue;
     }
 
-    const relatedRow = deps.getCompendiumById.get(input.packId, relatedKind, relatedId) as
-      CompendiumRecordRow | undefined;
+    const relatedRow = deps.getCompendiumById.get(input.packId, relatedKind, relatedId);
 
     if (!relatedRow) {
       continue;

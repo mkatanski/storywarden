@@ -100,7 +100,7 @@ export function buildCadenceSnapshot(
       : null,
     activeTravel: toSnapshotTravelState(input.state.getActiveTravelState(sessionId)),
     activeRest: toSnapshotRestState(input.state.getActiveRestState(sessionId)),
-    elapsed: input.state.listElapsedBySession(sessionId) as CadenceSnapshot['elapsed'],
-    counters: input.state.listCountersBySession(sessionId) as CadenceSnapshot['counters']
+    elapsed: input.state.listElapsedBySession(sessionId),
+    counters: input.state.listCountersBySession(sessionId)
   };
 }

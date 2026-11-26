@@ -1,41 +1,49 @@
 import type { GameDb } from '../../db/database.js';
+import { prepareRowQuery } from '../../db/row-query.js';
 import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query.js';
-import type { PreparedStatement, RulesSearchOptions, RulesSectionResult } from './types.js';
+import { rulesSectionHitRowSchema, rulesSectionRowSchema } from './rows.js';
+import type { RulesSearchOptions, RulesSectionResult } from './types.js';
 
 export type RulesSectionStatements = ReturnType<typeof prepareRulesSectionStatements>;
 
-type SectionSearchStatements = {
-  searchSections: PreparedStatement;
-  searchSectionsByPack: PreparedStatement;
-};
+type SectionSearchStatements = Pick<
+  RulesSectionStatements,
+  'searchSections' | 'searchSectionsByPack'
+>;
 
 export function prepareRulesSectionStatements(db: GameDb) {
-  const searchSections = db.prepare(
-    `SELECT pack_id AS packId, section_id AS sectionId, title, text
-     FROM rules_sections_fts
-     WHERE rules_sections_fts MATCH ?
-     ORDER BY rank`
-  );
-  const searchSectionsByPack = db.prepare(
-    `SELECT pack_id AS packId, section_id AS sectionId, title, text
-     FROM rules_sections_fts
-     WHERE pack_id = ?
-       AND rules_sections_fts MATCH ?
-     ORDER BY rank`
-  );
-  const getRuleSectionById = db.prepare(
-    `SELECT section_id AS id,
-            title,
-            summary,
-            text,
-            section_type AS sectionType,
-            tags_json AS tagsJson,
-            linked_rules_json AS linkedRulesJson,
-            relationships_json AS relationshipsJson,
-            source_json AS sourceJson
-     FROM rules_sections
-     WHERE pack_id = ? AND section_id = ?`
-  );
+  const searchSections = prepareRowQuery(db, {
+    label: 'rules section search hit',
+    row: rulesSectionHitRowSchema,
+    sql: `SELECT pack_id AS packId, section_id AS sectionId, title, text
+          FROM rules_sections_fts
+          WHERE rules_sections_fts MATCH ?
+          ORDER BY rank`
+  });
+  const searchSectionsByPack = prepareRowQuery(db, {
+    label: 'rules section search hit',
+    row: rulesSectionHitRowSchema,
+    sql: `SELECT pack_id AS packId, section_id AS sectionId, title, text
+          FROM rules_sections_fts
+          WHERE pack_id = ?
+            AND rules_sections_fts MATCH ?
+          ORDER BY rank`
+  });
+  const getRuleSectionById = prepareRowQuery(db, {
+    label: 'rules section',
+    row: rulesSectionRowSchema,
+    sql: `SELECT section_id AS id,
+                 title,
+                 summary,
+                 text,
+                 section_type AS sectionType,
+                 tags_json AS tagsJson,
+                 linked_rules_json AS linkedRulesJson,
+                 relationships_json AS relationshipsJson,
+                 source_json AS sourceJson
+          FROM rules_sections
+          WHERE pack_id = ? AND section_id = ?`
+  });
 
   return { searchSections, searchSectionsByPack, getRuleSectionById };
 }
@@ -56,11 +64,9 @@ export function searchRulesSections(
   const normalizedTerm = normalizeSearchTerm(term);
 
   try {
-    return (
-      options.packId
-        ? statements.searchSectionsByPack.all(options.packId, normalizedTerm)
-        : statements.searchSections.all(normalizedTerm)
-    ) as RulesSectionResult[];
+    return options.packId
+      ? statements.searchSectionsByPack.all(options.packId, normalizedTerm)
+      : statements.searchSections.all(normalizedTerm);
   } catch (error) {
     if (isInvalidSearchTermError(error)) {
       return [];

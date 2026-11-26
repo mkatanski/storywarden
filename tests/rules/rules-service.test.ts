@@ -908,6 +908,35 @@ describe('rules service', () => {
     ).toThrow(/Invalid tags_json stored for compendium record class:priest/);
   });
 
+  it('rejects rows whose columns do not have the types the queries expect', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+
+    service.indexPack(createCompendiumPack());
+    // A blob is not text, and text that is not a number keeps its type in an INTEGER column.
+    db.prepare(
+      `UPDATE compendium_records SET name = X'41' WHERE pack_id = ? AND record_id = ?`
+    ).run('demo@0.1.0', 'mage');
+    db.prepare(`UPDATE play_bundle_recipes SET max_records = 'many' WHERE pack_id = ?`).run(
+      'demo@0.1.0'
+    );
+
+    expect(() =>
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'class', idOrName: 'mage' })
+    ).toThrow(/Unexpected compendium record row read from the database[\s\S]*name/);
+    expect(() => service.searchCompendium({ packId: 'demo@0.1.0', kind: 'class' })).toThrow(
+      /Unexpected compendium record row read from the database/
+    );
+    expect(() =>
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toThrow(/Unexpected play bundle recipe row read from the database[\s\S]*maxRecords/);
+  });
+
   it('rejects malformed rules section and recipe JSON read back from the database', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
