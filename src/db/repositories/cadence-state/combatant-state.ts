@@ -1,22 +1,44 @@
-import type { RuntimeSubjectRef } from '../../../runtime-subjects/types.js';
+import { z } from 'zod';
+import {
+  runtimeSubjectKindSchema,
+  type RuntimeSubjectRef
+} from '../../../runtime-subjects/types.js';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+
+const participationStatusSchema = z.enum(['active', 'removed', 'defeated']);
+
+const combatantRowSchema = z.object({
+  combatantId: z.string(),
+  encounterId: z.string(),
+  subjectKind: runtimeSubjectKindSchema,
+  subjectId: z.string(),
+  displayName: z.string(),
+  sideKey: z.string().nullable(),
+  participationStatus: participationStatusSchema,
+  initiativeRank: z.number().int().nullable(),
+  initiativeScore: z.number().int().nullable(),
+  tieBreaker: z.number().int().nullable()
+});
+
+export type EncounterCombatantState = {
+  combatantId: string;
+  encounterId: string;
+  subject: RuntimeSubjectRef;
+  displayName: string;
+  sideKey: string | null;
+  participationStatus: z.infer<typeof participationStatusSchema>;
+  initiativeRank: number | null;
+  initiativeScore: number | null;
+  tieBreaker: number | null;
+};
 
 // Encounter combatant rosters, including initiative placement.
 export function createCombatantStateRepository(db: GameDb) {
   return {
     replaceCombatants(
       encounterId: string,
-      combatants: Array<{
-        combatantId: string;
-        subject: RuntimeSubjectRef;
-        characterId: string | null;
-        displayName: string;
-        sideKey: string | null;
-        participationStatus: 'active' | 'removed' | 'defeated';
-        initiativeRank: number | null;
-        initiativeScore: number | null;
-        tieBreaker: number | null;
-      }>
+      combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
     ) {
       db.prepare('DELETE FROM encounter_combatant_states WHERE encounter_id = ?').run(encounterId);
 
@@ -27,20 +49,18 @@ export function createCombatantStateRepository(db: GameDb) {
              combatant_id,
              subject_kind,
              subject_id,
-             character_id,
              display_name,
              side_key,
              participation_status,
              initiative_rank,
              initiative_score,
              tie_breaker
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           encounterId,
           combatant.combatantId,
           combatant.subject.kind,
           combatant.subject.id,
-          combatant.characterId,
           combatant.displayName,
           combatant.sideKey,
           combatant.participationStatus,
@@ -50,65 +70,29 @@ export function createCombatantStateRepository(db: GameDb) {
         );
       }
     },
-    listEncounterCombatants(encounterId: string): Array<{
-      combatantId: string;
-      encounterId: string;
-      subject: RuntimeSubjectRef;
-      characterId: string | null;
-      displayName: string;
-      sideKey: string | null;
-      participationStatus: 'active' | 'removed' | 'defeated';
-      initiativeRank: number | null;
-      initiativeScore: number | null;
-      tieBreaker: number | null;
-    }> {
-      const rows = db
-        .prepare(
-          `SELECT
-             combatant_id AS combatantId,
-             encounter_id AS encounterId,
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             character_id AS characterId,
-             display_name AS displayName,
-             side_key AS sideKey,
-             participation_status AS participationStatus,
-             initiative_rank AS initiativeRank,
-             initiative_score AS initiativeScore,
-             tie_breaker AS tieBreaker
-           FROM encounter_combatant_states
-           WHERE encounter_id = ?
-           ORDER BY initiative_rank, display_name, combatant_id`
-        )
-        .all(encounterId) as Array<{
-        combatantId: string;
-        encounterId: string;
-        subjectKind: RuntimeSubjectRef['kind'];
-        subjectId: string;
-        characterId: string | null;
-        displayName: string;
-        sideKey: string | null;
-        participationStatus: 'active' | 'removed' | 'defeated';
-        initiativeRank: number | null;
-        initiativeScore: number | null;
-        tieBreaker: number | null;
-      }>;
+    listEncounterCombatants(encounterId: string): EncounterCombatantState[] {
+      const rows = prepareRowQuery(db, {
+        label: 'encounter combatant',
+        row: combatantRowSchema,
+        sql: `SELECT
+                combatant_id AS combatantId,
+                encounter_id AS encounterId,
+                subject_kind AS subjectKind,
+                subject_id AS subjectId,
+                display_name AS displayName,
+                side_key AS sideKey,
+                participation_status AS participationStatus,
+                initiative_rank AS initiativeRank,
+                initiative_score AS initiativeScore,
+                tie_breaker AS tieBreaker
+              FROM encounter_combatant_states
+              WHERE encounter_id = ?
+              ORDER BY initiative_rank, display_name, combatant_id`
+      }).all(encounterId);
 
-      return rows.map((combatant) => ({
-        combatantId: combatant.combatantId,
-        encounterId: combatant.encounterId,
-        subject: {
-          kind: combatant.subjectKind,
-          id: combatant.subjectId
-        },
-        characterId:
-          combatant.subjectKind === 'character' ? combatant.subjectId : combatant.characterId,
-        displayName: combatant.displayName,
-        sideKey: combatant.sideKey,
-        participationStatus: combatant.participationStatus,
-        initiativeRank: combatant.initiativeRank,
-        initiativeScore: combatant.initiativeScore,
-        tieBreaker: combatant.tieBreaker
+      return rows.map(({ subjectKind, subjectId, ...combatant }) => ({
+        ...combatant,
+        subject: { kind: subjectKind, id: subjectId }
       }));
     }
   };

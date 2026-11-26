@@ -231,7 +231,9 @@ describe('createPersistentToolRegistry', () => {
     const sessions = createSessionRepository(db);
     const otherCampaignId = campaigns.create({
       name: 'Other Campaign',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const otherSessionId = sessions.create({
       campaignId: otherCampaignId,

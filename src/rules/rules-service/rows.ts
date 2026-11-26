@@ -9,52 +9,76 @@ import type {
   RulesSectionRecord
 } from './types.js';
 
-export type RulesSectionRow = {
-  id: string;
-  title: string;
-  summary: string | null;
-  text: string;
-  sectionType: string | null;
-  tagsJson: string;
-  linkedRulesJson: string;
-  relationshipsJson: string;
-  sourceJson: string;
-};
+// Row schemas for the rules service queries. Each one lists the columns its SELECT aliases, with
+// the types SQLite hands back: TEXT as string, INTEGER as number, NULL as null. JSON columns stay
+// strings here and are parsed by the materializers below.
+export const rulesSectionRowSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string().nullable(),
+  text: z.string(),
+  sectionType: z.string().nullable(),
+  tagsJson: z.string(),
+  linkedRulesJson: z.string(),
+  relationshipsJson: z.string(),
+  sourceJson: z.string()
+});
 
-export type CompendiumRecordRow = {
-  kind: string;
-  id: string;
-  name: string;
-  aliasesJson: string;
-  summary: string;
-  text: string | null;
-  tagsJson: string;
-  facetsJson: string;
-  linkedRulesJson: string;
-  relationshipsJson: string;
-  sourceJson: string;
-  dataJson: string;
-};
+export type RulesSectionRow = z.infer<typeof rulesSectionRowSchema>;
 
-export type CompendiumRelationshipRow = {
-  relationshipKind: string;
-  sourceKind: string;
-  sourceId: string;
-  targetKind: string;
-  targetId: string;
-  qualifiersJson: string;
-};
+/** One full-text hit from `rules_sections_fts`. */
+export const rulesSectionHitRowSchema = z.object({
+  packId: z.string(),
+  sectionId: z.string(),
+  title: z.string(),
+  text: z.string()
+});
 
-export type PlayBundleRecipeRow = {
-  id: string;
-  seedKindsJson: string;
-  includeDirectLinkedRules: number;
-  relationshipKindsJson: string;
-  allowFollowupHop: number;
-  maxRecords: number;
-  maxRulesSections: number;
-  maxRelationships: number;
-};
+export const compendiumRecordRowSchema = z.object({
+  kind: z.string(),
+  id: z.string(),
+  name: z.string(),
+  aliasesJson: z.string(),
+  summary: z.string(),
+  text: z.string().nullable(),
+  tagsJson: z.string(),
+  facetsJson: z.string(),
+  linkedRulesJson: z.string(),
+  relationshipsJson: z.string(),
+  sourceJson: z.string(),
+  dataJson: z.string()
+});
+
+export type CompendiumRecordRow = z.infer<typeof compendiumRecordRowSchema>;
+
+/** One record id matched by a facet filter. */
+export const facetMatchRowSchema = z.object({
+  recordId: z.string()
+});
+
+export const compendiumRelationshipRowSchema = z.object({
+  relationshipKind: z.string(),
+  sourceKind: z.string(),
+  sourceId: z.string(),
+  targetKind: z.string(),
+  targetId: z.string(),
+  qualifiersJson: z.string()
+});
+
+export type CompendiumRelationshipRow = z.infer<typeof compendiumRelationshipRowSchema>;
+
+export const playBundleRecipeRowSchema = z.object({
+  id: z.string(),
+  seedKindsJson: z.string(),
+  includeDirectLinkedRules: z.number().int(),
+  relationshipKindsJson: z.string(),
+  allowFollowupHop: z.number().int(),
+  maxRecords: z.number().int(),
+  maxRulesSections: z.number().int(),
+  maxRelationships: z.number().int()
+});
+
+export type PlayBundleRecipeRow = z.infer<typeof playBundleRecipeRowSchema>;
 
 // The JSON columns hold what pack indexing wrote. Refs, relationship edges, sources and facets
 // are checked with the schemas the authoring data was parsed with. List lengths are not, because

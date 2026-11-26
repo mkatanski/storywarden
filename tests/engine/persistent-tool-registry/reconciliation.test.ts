@@ -50,7 +50,7 @@ describe('createPersistentToolRegistry', () => {
         characterId
       })
     ).resolves.toMatchObject({
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resources: [
         {
           resourceId: 'stamina',

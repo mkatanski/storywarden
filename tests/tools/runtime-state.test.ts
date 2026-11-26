@@ -7,13 +7,17 @@ import { runtimeStateTools, spendSubjectResource } from '../../src/tools/runtime
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
+const subjectSchema = z.object({ kind: z.string(), id: z.string() });
+
 const runtimeStateSchema = z.object({
-  characterId: z.string(),
-  resources: z.array(z.object({ resourceId: z.string(), characterId: z.string() })),
+  subject: subjectSchema,
+  resources: z.array(z.object({ resourceId: z.string(), subject: subjectSchema })),
   effects: z.array(
-    z.object({ id: z.string(), characterId: z.string(), exclusiveSlotKey: z.string().optional() })
+    z.object({ id: z.string(), subject: subjectSchema, exclusiveSlotKey: z.string().optional() })
   )
 });
+
+const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
 describe('runtime state tools', () => {
   it('returns live resources and effects for one character', async () => {
@@ -24,10 +28,11 @@ describe('runtime state tools', () => {
       await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
     );
 
-    expect(state.characterId).toBe('pc_1');
+    expect(state.subject).toEqual(pcSubject);
     expect(state.resources).toEqual([
-      expect.objectContaining({ resourceId: 'stamina', characterId: 'pc_1' })
+      expect.objectContaining({ resourceId: 'stamina', subject: pcSubject })
     ]);
+    expect(state.effects.every((effect) => effect.subject.id === 'pc_1')).toBe(true);
     expect(state.effects.map((effect) => effect.id).sort()).toEqual([
       'fx_hidden',
       'fx_public',
@@ -59,7 +64,7 @@ describe('runtime state tools', () => {
         reasonCode: ' second_wind '
       })
     ).resolves.toMatchObject({
-      characterId: 'pc_1',
+      subject: pcSubject,
       changeKind: 'restored',
       before: { currentValue: 2, maxValue: 6 },
       after: { currentValue: 5, maxValue: 6 },
@@ -87,7 +92,7 @@ describe('runtime state tools', () => {
         kind: 'resource_state_changed',
         visibility: 'public',
         payload: {
-          characterId: 'pc_1',
+          subject: pcSubject,
           resourceId: 'stamina',
           changeKind: 'set',
           before: { currentValue: 4, maxValue: 6 },
@@ -143,7 +148,7 @@ describe('runtime state tools', () => {
     expect(spendResource).not.toHaveBeenCalled();
   });
 
-  it('supports subject-aware resource mutations for encounter entities without forcing character ids into audit payloads', () => {
+  it('supports subject-aware resource mutations for encounter entities with the same payload shape', () => {
     const { ctx, eventLog, resourceRepo, sessionId } = seedToolContext();
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 

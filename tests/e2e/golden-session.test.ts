@@ -128,7 +128,10 @@ describe('golden session', () => {
         expect.objectContaining({
           kind: 'resource_state_changed',
           visibility: 'public',
-          payload: expect.objectContaining({ characterId, changeKind: 'spent' })
+          payload: expect.objectContaining({
+            subject: { kind: 'character', id: characterId },
+            changeKind: 'spent'
+          })
         }),
         expect.objectContaining({ kind: 'gm_response', payload: { text: LISTEN_REPLY } })
       ])

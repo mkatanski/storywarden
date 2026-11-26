@@ -30,7 +30,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -252,7 +254,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -336,7 +340,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -389,10 +395,12 @@ describe('createCadenceProjector', () => {
         subject: {
           kind: 'encounter_entity',
           id: 'npc_1'
-        },
-        characterId: null
+        }
       })
     ]);
+    expect(cadenceState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty(
+      'characterId'
+    );
     expect(projector.buildSnapshot(sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_subject',
@@ -418,7 +426,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -492,7 +502,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -613,7 +625,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,

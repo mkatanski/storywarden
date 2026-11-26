@@ -34,6 +34,8 @@ describe('createPolicyService', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       locale: 'en',
       activePolicyVersion: 1
     });

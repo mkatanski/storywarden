@@ -36,13 +36,13 @@ describe('createLiveSession', () => {
           const runtimeState = (await helpers.registry.execute('get_character_runtime_state', {
             characterId
           })) as {
-            characterId: string;
+            subject: { kind: string; id: string };
             resources: Array<{ resourceId: string; currentValue: number; maxValue: number }>;
             effects: Array<{ id: string }>;
           };
 
           expect(runtimeState).toMatchObject({
-            characterId,
+            subject: { kind: 'character', id: characterId },
             resources: [
               {
                 resourceId: 'stamina',
@@ -193,7 +193,7 @@ describe('createLiveSession', () => {
         expect.objectContaining({
           visibility: 'gm_hidden',
           payload: expect.objectContaining({
-            characterId,
+            subject: { kind: 'character', id: characterId },
             resourceId: 'stamina'
           })
         })

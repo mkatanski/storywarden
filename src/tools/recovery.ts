@@ -9,8 +9,12 @@ import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import { removeEffectResultSchema } from './effects.js';
 import { resourceMutationSchema } from './runtime-state.js';
-import { nonEmptyStringInputSchema, stringOrIntIdInputSchema } from './schemas.js';
-import { characterSubject, withCharacterId } from './support/character-subject.js';
+import {
+  nonEmptyStringInputSchema,
+  runtimeSubjectRefOutputSchema,
+  stringOrIntIdInputSchema
+} from './schemas.js';
+import { characterSubject } from './support/character-subject.js';
 import {
   aggregateRuntimeEventVisibility,
   appendEffectStateChangedEvent,
@@ -97,30 +101,22 @@ export const recoveryTools: readonly Tool[] = [
       reasonCode: nonEmptyStringInputSchema
     }),
     output: z.object({
-      characterId: z.string().min(1),
+      subject: runtimeSubjectRefOutputSchema,
       recoveryId: z.string().min(1),
       reasonCode: z.string().min(1),
       resourceChanges: z.array(resourceMutationSchema),
       effectChanges: z.array(removeEffectResultSchema)
     }),
     handler: ({ characterId, recoveryId, context, reasonCode }, ctx) =>
-      promiseTry(() => {
-        const result = ctx.transaction(() =>
+      promiseTry(() =>
+        ctx.transaction(() =>
           applySubjectRecovery(ctx, {
             subject: characterSubject(characterId),
             recoveryId,
             context,
             reasonCode
           })
-        );
-
-        return {
-          ...withCharacterId(result, characterId),
-          resourceChanges: result.resourceChanges.map((change) =>
-            withCharacterId(change, characterId)
-          ),
-          effectChanges: result.effectChanges.map((change) => withCharacterId(change, characterId))
-        };
-      })
+        )
+      )
   })
 ];

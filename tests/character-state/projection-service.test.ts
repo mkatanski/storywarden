@@ -18,7 +18,9 @@ function createContext() {
   const effectRepo = createRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
-    playMode: 'solo'
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
   });
   const characterId = 'pc_1';
 

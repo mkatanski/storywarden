@@ -31,6 +31,6 @@ request:
       interrupted: false
     reasonCode: short_pause
 expect:
-  characterId: lookout_1
+  subject: { kind: character, id: lookout_1 }
   recoveryId: breather
   reasonCode: short_pause

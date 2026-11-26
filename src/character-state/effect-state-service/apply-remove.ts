@@ -52,7 +52,6 @@ export function applyEffect(
     effectStateId,
     effectId,
     subject,
-    ...(subject.kind === 'character' ? { characterId: subject.id } : {}),
     changeKind: 'applied' as const,
     status: 'active' as const,
     reasonCode: normalizedReasonCode,
@@ -82,9 +81,6 @@ export function removeEffect(
     effectStateId: existingEffect.id,
     effectId: existingEffect.effectId,
     subject: existingEffect.subject,
-    ...(existingEffect.subject.kind === 'character'
-      ? { characterId: existingEffect.subject.id }
-      : {}),
     changeKind: 'removed' as const,
     reasonCode: normalizedReasonCode,
     visibility: existingEffect.visibility

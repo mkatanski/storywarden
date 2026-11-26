@@ -19,8 +19,18 @@ async function createSeededStorage() {
   const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
-  const campaignId = storage.repos.campaigns.create({ name: 'Scoped', playMode: 'solo' });
-  const otherCampaignId = storage.repos.campaigns.create({ name: 'Other', playMode: 'solo' });
+  const campaignId = storage.repos.campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Scoped',
+    playMode: 'solo'
+  });
+  const otherCampaignId = storage.repos.campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Other',
+    playMode: 'solo'
+  });
   const seed = (input: {
     id: string;
     kind?: string;

@@ -127,7 +127,7 @@ describe('createPersistentToolRegistry', () => {
         reasonCode: 'ability_used'
       })
     ).resolves.toMatchObject({
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resourceId: 'stamina',
       after: {
         currentValue: 5,
@@ -169,6 +169,8 @@ describe('createPersistentToolRegistry', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
     const sessionId = sessions.create({

@@ -1,8 +1,10 @@
 import type { GameDb } from '../../db/database.js';
+import { prepareRowQuery, type RowQuery } from '../../db/row-query.js';
 import {
   materializeRecipe,
   materializeRecord,
   materializeRulesSection,
+  playBundleRecipeRowSchema,
   type CompendiumRecordRow,
   type PlayBundleRecipeRow,
   type RulesSectionRow
@@ -15,15 +17,14 @@ import type {
   PackScopedRef,
   PlayBundle,
   PlayBundleRecipe,
-  PreparedStatement,
   RelatedRecordResult,
   RulesSectionRecord
 } from './types.js';
 
 export type PlayBundleDeps = {
-  getPlayBundleRecipe: PreparedStatement;
-  getCompendiumById: PreparedStatement;
-  getRuleSectionById: PreparedStatement;
+  getPlayBundleRecipe: RowQuery<PlayBundleRecipeRow>;
+  getCompendiumById: RowQuery<CompendiumRecordRow>;
+  getRuleSectionById: RowQuery<RulesSectionRow>;
   getRelatedRecords: (input: GetRelatedInput) => RelatedRecordResult[];
 };
 
@@ -40,18 +41,20 @@ type PlayBundleState = {
 };
 
 export function preparePlayBundleRecipeStatements(db: GameDb) {
-  const getPlayBundleRecipe = db.prepare(
-    `SELECT recipe_id AS id,
-            seed_kinds_json AS seedKindsJson,
-            include_direct_linked_rules AS includeDirectLinkedRules,
-            relationship_kinds_json AS relationshipKindsJson,
-            allow_followup_hop AS allowFollowupHop,
-            max_records AS maxRecords,
-            max_rules_sections AS maxRulesSections,
-            max_relationships AS maxRelationships
-     FROM play_bundle_recipes
-     WHERE pack_id = ? AND recipe_id = ?`
-  );
+  const getPlayBundleRecipe = prepareRowQuery(db, {
+    label: 'play bundle recipe',
+    row: playBundleRecipeRowSchema,
+    sql: `SELECT recipe_id AS id,
+                 seed_kinds_json AS seedKindsJson,
+                 include_direct_linked_rules AS includeDirectLinkedRules,
+                 relationship_kinds_json AS relationshipKindsJson,
+                 allow_followup_hop AS allowFollowupHop,
+                 max_records AS maxRecords,
+                 max_rules_sections AS maxRulesSections,
+                 max_relationships AS maxRelationships
+          FROM play_bundle_recipes
+          WHERE pack_id = ? AND recipe_id = ?`
+  });
 
   return { getPlayBundleRecipe };
 }
@@ -65,8 +68,7 @@ export function buildPlayBundle(
   deps: PlayBundleDeps,
   input: BuildPlayBundleInput
 ): PlayBundle | null {
-  const recipeRow = deps.getPlayBundleRecipe.get(input.packId, input.recipeId) as
-    PlayBundleRecipeRow | undefined;
+  const recipeRow = deps.getPlayBundleRecipe.get(input.packId, input.recipeId);
 
   if (!recipeRow) {
     return null;
@@ -126,8 +128,7 @@ function collectSeedRecords(
       continue;
     }
 
-    const row = deps.getCompendiumById.get(state.packId, ref.kind, ref.id) as
-      CompendiumRecordRow | undefined;
+    const row = deps.getCompendiumById.get(state.packId, ref.kind, ref.id);
 
     if (!row) {
       continue;
@@ -158,7 +159,7 @@ function includeLinkedRulesFromRecords(
         continue;
       }
 
-      const row = deps.getRuleSectionById.get(state.packId, ref.id) as RulesSectionRow | undefined;
+      const row = deps.getRuleSectionById.get(state.packId, ref.id);
 
       if (!row) {
         continue;

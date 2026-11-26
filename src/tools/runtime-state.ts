@@ -5,13 +5,13 @@ import { promiseTry } from '../core/promise-try.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
-import { nonEmptyStringInputSchema } from './schemas.js';
-import { characterSubject, withCharacterId } from './support/character-subject.js';
+import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';
+import { characterSubject } from './support/character-subject.js';
 import { appendResourceStateChangedEvent } from './support/runtime-events.js';
 import { assertScopedSubject } from './support/scope.js';
 
 export const runtimeResourceStateSchema = z.object({
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   resourceId: z.string().min(1),
   currentValue: z.number().int(),
   maxValue: z.number().int(),
@@ -20,7 +20,7 @@ export const runtimeResourceStateSchema = z.object({
 
 export const runtimeEffectStateSchema = z.object({
   id: z.string().min(1),
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   effectId: z.string().min(1),
   status: z.enum(['active', 'expired', 'removed', 'superseded']),
   visibility: visibilitySchema,
@@ -30,13 +30,13 @@ export const runtimeEffectStateSchema = z.object({
 });
 
 export const runtimeStateEnvelopeSchema = z.object({
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   resources: z.array(runtimeResourceStateSchema),
   effects: z.array(runtimeEffectStateSchema)
 });
 
 export const resourceMutationSchema = z.object({
-  characterId: z.string().min(1),
+  subject: runtimeSubjectRefOutputSchema,
   resourceId: z.string().min(1),
   changeKind: z.enum(['spent', 'restored', 'set']),
   before: z.object({
@@ -60,10 +60,6 @@ function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null
   };
 }
 
-function maybeCharacterIdFromSubject(subject: RuntimeSubjectRef) {
-  return subject.kind === 'character' ? subject.id : undefined;
-}
-
 export function getSubjectRuntimeState(ctx: ToolContext, subject: RuntimeSubjectRef) {
   const scopedSubject = assertScopedSubject(ctx, subject);
 
@@ -71,9 +67,6 @@ export function getSubjectRuntimeState(ctx: ToolContext, subject: RuntimeSubject
     subject: scopedSubject,
     resources: ctx.resourceStateService.listResources(scopedSubject).map((resource) => ({
       subject: resource.subject,
-      ...(maybeCharacterIdFromSubject(resource.subject)
-        ? { characterId: resource.subject.id }
-        : {}),
       resourceId: resource.resourceId,
       currentValue: resource.currentValue,
       maxValue: resource.maxValue,
@@ -83,7 +76,6 @@ export function getSubjectRuntimeState(ctx: ToolContext, subject: RuntimeSubject
       normalizeRuntimeEffectState({
         id: effect.id,
         subject: effect.subject,
-        ...(maybeCharacterIdFromSubject(effect.subject) ? { characterId: effect.subject.id } : {}),
         effectId: effect.effectId,
         status: effect.status,
         visibility: effect.visibility,
@@ -169,15 +161,7 @@ export const runtimeStateTools: readonly Tool[] = [
     }),
     output: runtimeStateEnvelopeSchema,
     handler: ({ characterId }, ctx) =>
-      promiseTry(() => {
-        const runtimeState = getSubjectRuntimeState(ctx, characterSubject(characterId));
-
-        return {
-          characterId,
-          resources: runtimeState.resources.map((resource) => ({ ...resource, characterId })),
-          effects: runtimeState.effects.map((effect) => ({ ...effect, characterId }))
-        };
-      })
+      promiseTry(() => getSubjectRuntimeState(ctx, characterSubject(characterId)))
   }),
   defineTool({
     name: 'spend_resource',
@@ -186,16 +170,13 @@ export const runtimeStateTools: readonly Tool[] = [
     output: resourceMutationSchema,
     handler: ({ characterId, resourceId, amount, reasonCode }, ctx) =>
       promiseTry(() =>
-        withCharacterId(
-          ctx.transaction(() =>
-            spendSubjectResource(ctx, {
-              subject: characterSubject(characterId),
-              resourceId,
-              amount,
-              reasonCode
-            })
-          ),
-          characterId
+        ctx.transaction(() =>
+          spendSubjectResource(ctx, {
+            subject: characterSubject(characterId),
+            resourceId,
+            amount,
+            reasonCode
+          })
         )
       )
   }),
@@ -206,16 +187,13 @@ export const runtimeStateTools: readonly Tool[] = [
     output: resourceMutationSchema,
     handler: ({ characterId, resourceId, amount, reasonCode }, ctx) =>
       promiseTry(() =>
-        withCharacterId(
-          ctx.transaction(() =>
-            restoreSubjectResource(ctx, {
-              subject: characterSubject(characterId),
-              resourceId,
-              amount,
-              reasonCode
-            })
-          ),
-          characterId
+        ctx.transaction(() =>
+          restoreSubjectResource(ctx, {
+            subject: characterSubject(characterId),
+            resourceId,
+            amount,
+            reasonCode
+          })
         )
       )
   }),
@@ -231,16 +209,13 @@ export const runtimeStateTools: readonly Tool[] = [
     output: resourceMutationSchema,
     handler: ({ characterId, resourceId, value, reasonCode }, ctx) =>
       promiseTry(() =>
-        withCharacterId(
-          ctx.transaction(() =>
-            setSubjectResourceValue(ctx, {
-              subject: characterSubject(characterId),
-              resourceId,
-              value,
-              reasonCode
-            })
-          ),
-          characterId
+        ctx.transaction(() =>
+          setSubjectResourceValue(ctx, {
+            subject: characterSubject(characterId),
+            resourceId,
+            value,
+            reasonCode
+          })
         )
       )
   })

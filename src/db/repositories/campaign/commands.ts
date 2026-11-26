@@ -6,14 +6,12 @@ export type CampaignInput = {
   id?: string;
   name: string;
   playMode: PlayMode;
-  systemModuleId?: string;
-  systemModuleVersion?: string;
+  systemModuleId: string;
+  systemModuleVersion: string;
   locale?: string;
   activePolicyVersion?: number;
 };
 
-const DEFAULT_SYSTEM_MODULE_ID = 'example-fantasy';
-const DEFAULT_SYSTEM_MODULE_VERSION = '0.2.0';
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
 
@@ -44,8 +42,8 @@ export function ensureCampaign(
     id,
     name: input.name,
     playMode: input.playMode,
-    systemModuleId: input.systemModuleId ?? DEFAULT_SYSTEM_MODULE_ID,
-    systemModuleVersion: input.systemModuleVersion ?? DEFAULT_SYSTEM_MODULE_VERSION,
+    systemModuleId: input.systemModuleId,
+    systemModuleVersion: input.systemModuleVersion,
     locale: input.locale ?? DEFAULT_LOCALE,
     activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
   });
@@ -77,8 +75,8 @@ export function createCampaign(
     id,
     input.name,
     input.playMode,
-    input.systemModuleId ?? DEFAULT_SYSTEM_MODULE_ID,
-    input.systemModuleVersion ?? DEFAULT_SYSTEM_MODULE_VERSION,
+    input.systemModuleId,
+    input.systemModuleVersion,
     input.locale ?? DEFAULT_LOCALE,
     input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
   );

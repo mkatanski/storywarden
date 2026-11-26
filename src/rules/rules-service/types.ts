@@ -1,6 +1,5 @@
 import type { z } from 'zod';
 import type { PackScopedRef } from '../../capabilities/types.js';
-import type { GameDb } from '../../db/database.js';
 import type {
   compendiumRecordSchema,
   facetValueSchema,
@@ -9,8 +8,6 @@ import type {
   rulesSectionSchema,
   sourceAttributionSchema
 } from '../types.js';
-
-export type PreparedStatement = ReturnType<GameDb['prepare']>;
 
 export type { PackScopedRef };
 

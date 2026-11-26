@@ -8,8 +8,8 @@ CREATE TABLE campaigns (
   name TEXT NOT NULL,
   play_mode TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  system_module_id TEXT NOT NULL DEFAULT 'example-fantasy',
-  system_module_version TEXT NOT NULL DEFAULT '0.2.0',
+  system_module_id TEXT NOT NULL,
+  system_module_version TEXT NOT NULL,
   locale TEXT NOT NULL DEFAULT 'en',
   active_policy_version INTEGER NOT NULL DEFAULT 1
 );
@@ -313,7 +313,6 @@ CREATE TABLE encounter_combatant_states (
   combatant_id TEXT NOT NULL,
   subject_kind TEXT NOT NULL CHECK (subject_kind IN ('character', 'encounter_entity')),
   subject_id TEXT NOT NULL,
-  character_id TEXT,
   display_name TEXT NOT NULL,
   side_key TEXT,
   participation_status TEXT NOT NULL CHECK (participation_status IN ('active', 'removed', 'defeated')),
@@ -322,9 +321,6 @@ CREATE TABLE encounter_combatant_states (
   tie_breaker INTEGER,
   PRIMARY KEY (encounter_id, combatant_id)
 );
-
-CREATE INDEX idx_encounter_combatant_states_character
-ON encounter_combatant_states (character_id);
 
 CREATE INDEX idx_encounter_combatant_states_subject
 ON encounter_combatant_states (subject_kind, subject_id);

@@ -67,7 +67,7 @@ describe('effect tools', () => {
     ).resolves.toEqual(
       expect.objectContaining({
         effectStateId: 'fx_hidden',
-        characterId: 'pc_1',
+        subject: { kind: 'character', id: 'pc_1' },
         changeKind: 'removed',
         reasonCode: 'dispel'
       })
@@ -78,7 +78,7 @@ describe('effect tools', () => {
         visibility: 'gm_hidden',
         payload: {
           effectStateId: 'fx_hidden',
-          characterId: 'pc_1',
+          subject: { kind: 'character', id: 'pc_1' },
           effectId: 'shadow_clock',
           changeKind: 'removed',
           beforeStatus: 'active',
@@ -86,6 +86,34 @@ describe('effect tools', () => {
           reasonCode: 'dispel',
           source: 'runtime_tool'
         }
+      })
+    ]);
+  });
+
+  it('removes an encounter entity effect and reports its subject', async () => {
+    const { ctx, effectRepo, eventLog, sessionId } = seedToolContext();
+    const registry = createToolRegistry(ctx, effectTools);
+    const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+
+    effectRepo.create({
+      id: 'fx_wolf',
+      subject,
+      effectId: 'brief_haste',
+      status: 'active',
+      visibility: 'public',
+      durationJson: JSON.stringify({ kind: 'elapsed_time', unit: 'minute', remaining: 2 }),
+      stateJson: JSON.stringify({}),
+      appliedAt: '2026-04-19T10:05:00.000Z'
+    });
+
+    await expect(
+      registry.execute('remove_effect', { effectStateId: 'fx_wolf', reasonCode: 'dispel' })
+    ).resolves.toMatchObject({ effectStateId: 'fx_wolf', subject, changeKind: 'removed' });
+    expect(effectRepo.get('fx_wolf')).toMatchObject({ status: 'removed' });
+    expect(eventLog.listRecent(sessionId, 1)).toEqual([
+      expect.objectContaining({
+        kind: 'effect_state_changed',
+        payload: expect.objectContaining({ effectStateId: 'fx_wolf', subject })
       })
     ]);
   });
@@ -164,7 +192,7 @@ describe('effect tools', () => {
           effects: [
             {
               effectStateId: 'fx_public',
-              characterId: 'pc_1',
+              subject: { kind: 'character', id: 'pc_1' },
               effectId: 'brief_haste',
               beforeStatus: 'active',
               afterStatus: 'expired'

@@ -64,7 +64,7 @@ request:
       interrupted: false
     reasonCode: short_rest_after_shrine_threshold
 expect:
-  characterId: rowan_ironvale
+  subject: { kind: character, id: rowan_ironvale }
   recoveryId: short_rest
   reasonCode: short_rest_after_shrine_threshold
   resourceChanges:
@@ -80,7 +80,7 @@ expect:
       after: { currentValue: 1, maxValue: 1 }
       reasonCode: short_rest_after_shrine_threshold
       visibility: public
-    - characterId: rowan_ironvale
+    - subject: { kind: character, id: rowan_ironvale }
       resourceId: channel_divinity
       changeKind: restored
       before: { currentValue: 0, maxValue: 0 }

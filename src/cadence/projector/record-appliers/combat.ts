@@ -50,7 +50,6 @@ export function applyCombatantAdded(
     {
       combatantId: payload.combatantId,
       subject: payload.subject,
-      characterId: payload.subject.kind === 'character' ? payload.subject.id : null,
       displayName: payload.displayName,
       sideKey: payload.sideKey ?? null,
       participationStatus: 'active',

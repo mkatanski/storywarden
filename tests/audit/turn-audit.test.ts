@@ -128,7 +128,9 @@ describe('createExplanationRepository', () => {
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -222,7 +224,9 @@ describe('createExplanationRepository', () => {
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,

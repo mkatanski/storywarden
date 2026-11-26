@@ -23,7 +23,12 @@ describe('openStorage', () => {
     const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
 
     try {
-      const campaignId = storage.repos.campaigns.create({ name: 'Storage', playMode: 'solo' });
+      const campaignId = storage.repos.campaigns.create({
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0',
+        name: 'Storage',
+        playMode: 'solo'
+      });
 
       expect(storage.dataDir).toBe(dir);
       expect(storage.repos.campaigns.get(campaignId)?.name).toBe('Storage');
@@ -40,7 +45,12 @@ describe('openStorage', () => {
     try {
       expect(() =>
         storage.transaction(() => {
-          campaignId = storage.repos.campaigns.create({ name: 'Rolled back', playMode: 'solo' });
+          campaignId = storage.repos.campaigns.create({
+            systemModuleId: 'example-fantasy',
+            systemModuleVersion: '0.2.0',
+            name: 'Rolled back',
+            playMode: 'solo'
+          });
           throw new Error('abort');
         })
       ).toThrow('abort');

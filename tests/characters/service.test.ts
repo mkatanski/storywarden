@@ -98,7 +98,9 @@ describe('createCharacterService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -237,7 +239,9 @@ describe('createCharacterService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -392,7 +396,9 @@ describe('createCharacterService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -524,7 +530,9 @@ describe('createCharacterService', () => {
     const repo = createCharacterRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)
@@ -694,7 +702,9 @@ describe('createCharacterService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url));
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
@@ -788,7 +798,9 @@ describe('createCharacterService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(new URL('../../systems/dnd5e-basic/1.0.0/', import.meta.url));
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
@@ -870,7 +882,9 @@ describe('createCharacterService', () => {
     const resourceRepo = createRuntimeSubjectResourceRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
       new URL('../../systems/example-fantasy/0.2.0/', import.meta.url)

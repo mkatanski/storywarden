@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import {
   parseProgressionRecordDrafts,
   parseStoredProgressionRecord,
@@ -6,6 +7,7 @@ import {
   type ProgressionRecordDraft
 } from '../../cadence/progression-records.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 
 type AppendBatchInput = {
   sessionId: string;
@@ -20,34 +22,42 @@ export type ProgressionRepository = {
   listBySession(sessionId: string): ProgressionRecord[];
 };
 
+const currentSequenceRowSchema = z.object({ currentSequence: z.number().int() });
+const insertedRecordRowSchema = z.object({ createdAt: z.string() });
+
 export function createProgressionRepository(db: GameDb): ProgressionRepository {
   const appendBatchTx = db.transaction((input: AppendBatchInput): ProgressionRecord[] => {
     const records = parseProgressionRecordDrafts(input.records);
-    const next = db
-      .prepare(
-        `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
-         FROM progression_records
-         WHERE session_id = ?`
-      )
-      .get(input.sessionId) as { currentSequence: number };
+    const next = prepareRowQuery(db, {
+      label: 'progression sequence',
+      row: currentSequenceRowSchema,
+      sql: `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
+            FROM progression_records
+            WHERE session_id = ?`
+    }).get(input.sessionId);
+    const insertRecord = prepareRowQuery(db, {
+      label: 'inserted progression record',
+      row: insertedRecordRowSchema,
+      sql: `INSERT INTO progression_records (
+              id,
+              session_id,
+              sequence,
+              scope_type,
+              scope_id,
+              kind,
+              payload_json,
+              origin_turn_id,
+              origin_policy_version_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING created_at AS createdAt`
+    });
+    const currentSequence = next?.currentSequence ?? 0;
 
     return records.map((record, index) => {
       const id = randomUUID();
-      const sequence = next.currentSequence + index + 1;
-
-      db.prepare(
-        `INSERT INTO progression_records (
-           id,
-           session_id,
-           sequence,
-           scope_type,
-           scope_id,
-           kind,
-           payload_json,
-           origin_turn_id,
-           origin_policy_version_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      const sequence = currentSequence + index + 1;
+      // RETURNING hands back the row SQLite stored, so `createdAt` is its own timestamp.
+      const inserted = insertRecord.get(
         id,
         input.sessionId,
         sequence,
@@ -59,13 +69,17 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
         input.originPolicyVersionId
       );
 
+      if (!inserted) {
+        throw new Error(`Progression record ${id} was not stored`);
+      }
+
       return {
         id,
         sessionId: input.sessionId,
         sequence,
         originTurnId: input.originTurnId,
         originPolicyVersionId: input.originPolicyVersionId,
-        createdAt: '',
+        createdAt: inserted.createdAt,
         ...record
       };
     });

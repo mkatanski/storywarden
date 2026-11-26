@@ -20,6 +20,8 @@ describe('progression and cadence repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
     const sessionId = sessions.create({
@@ -75,6 +77,10 @@ describe('progression and cadence repositories', () => {
     });
 
     expect(records.map((record) => record.sequence)).toEqual([1, 2]);
+    expect(records.map((record) => record.createdAt)).toEqual(
+      progression.listBySession(sessionId).map((record) => record.createdAt)
+    );
+    expect(records[0]?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     expect(progression.listBySession(sessionId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -130,6 +136,8 @@ describe('progression and cadence repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
     const sessionId = sessions.create({

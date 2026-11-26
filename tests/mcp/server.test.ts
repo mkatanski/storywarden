@@ -112,14 +112,14 @@ describe('mcp server schemas', () => {
   it('accepts runtime resource and effect state envelopes', () => {
     expect(
       runtimeResourceStateSchema.parse({
-        characterId: 'pc-1',
+        subject: { kind: 'character', id: 'pc-1' },
         resourceId: 'stamina',
         currentValue: 4,
         maxValue: 6,
         visibility: 'gm_hidden'
       })
     ).toEqual({
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       currentValue: 4,
       maxValue: 6,
@@ -129,7 +129,7 @@ describe('mcp server schemas', () => {
     expect(
       runtimeEffectStateSchema.parse({
         id: 'fx-1',
-        characterId: 'pc-1',
+        subject: { kind: 'character', id: 'pc-1' },
         effectId: 'watchful_focus',
         status: 'active',
         visibility: 'public',
@@ -138,7 +138,7 @@ describe('mcp server schemas', () => {
       })
     ).toEqual({
       id: 'fx-1',
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       effectId: 'watchful_focus',
       status: 'active',
       visibility: 'public',
@@ -148,15 +148,19 @@ describe('mcp server schemas', () => {
 
     expect(
       runtimeStateEnvelopeSchema.parse({
-        characterId: 'pc-1',
+        subject: { kind: 'character', id: 'pc-1' },
         resources: [],
         effects: []
       })
     ).toEqual({
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resources: [],
       effects: []
     });
+    expect(
+      runtimeStateEnvelopeSchema.safeParse({ characterId: 'pc-1', resources: [], effects: [] })
+        .success
+    ).toBe(false);
   });
 });
 
