@@ -48,7 +48,8 @@ If you are running verification from repo root while extra git worktrees exist u
 ### MCP Tools / Codex SDK
 
 - `npm test -- tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
-- `tests/mcp/server-stdio.test.ts` is the only test that runs the MCP server through the real MCP SDK; see `docs/codex-runtime-notes.md`
+- `tests/mcp/server-stdio.test.ts` is the only test that runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
+- `tests/mcp/server.test.ts` mocks the MCP SDK and the registry; its canned tool inputs and outputs live in `tests/mcp/runtime-tool-fixtures.ts`
 
 ## When To Add Tests
 

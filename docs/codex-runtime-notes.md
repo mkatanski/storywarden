@@ -93,7 +93,7 @@ When updating the SDK again:
 
 The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`.
 
-`tests/mcp/server.test.ts` mocks the MCP SDK and cannot catch this. `tests/mcp/server-stdio.test.ts` starts the server with the exact command the GM runtime gives Codex and lists the tools through the real MCP SDK client. Keep it passing when adding or changing tools.
+`tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory builds its GM runtime, the test launches the MCP server with the exact command that runtime gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 
 ## Related Docs
 
