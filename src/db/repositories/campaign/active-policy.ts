@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareExistsQuery, prepareRowQuery } from '../../row-query.js';
 
 export type SyncActivePolicyVersionInput = {
   id: string;
@@ -8,33 +10,55 @@ export type SyncActivePolicyVersionInput = {
 
 export type SetActivePolicyInput = { id: string; activePolicyVersion: number; locale: string };
 
-// These keep `campaigns.active_policy_version` and the `campaign_policy_versions` lifecycle rows
-// in step. Each runs inside the transaction that `createCampaignRepository` wraps it in.
+const seedCampaignRowSchema = z.object({
+  id: z.string(),
+  activePolicyVersion: z.number().int()
+});
 
-/** Makes `activePolicyVersion` the only active lifecycle row and points the campaign at it. */
-export function syncActivePolicyVersion(db: GameDb, input: SyncActivePolicyVersionInput) {
-  const campaign = db
-    .prepare(
+/** The reads the active-policy commands make, prepared once when the repository is created. */
+export function prepareActivePolicyLookups(db: GameDb) {
+  return {
+    campaign: prepareExistsQuery(
+      db,
       `SELECT id
          FROM campaigns
          WHERE id = ?`
-    )
-    .get(input.id) as { id: string } | undefined;
-
-  if (!campaign) {
-    throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
-  }
-
-  const policyVersion = db
-    .prepare(
+    ),
+    policyVersion: prepareExistsQuery(
+      db,
       `SELECT 1
          FROM campaign_policy_versions
          WHERE campaign_id = ?
            AND version = ?`
-    )
-    .get(input.id, input.activePolicyVersion) as { 1: number } | undefined;
+    ),
+    seedCampaign: prepareRowQuery(db, {
+      label: 'campaign policy seed',
+      row: seedCampaignRowSchema,
+      sql: `SELECT
+           id,
+           active_policy_version AS activePolicyVersion
+         FROM campaigns
+         WHERE id = ?`
+    })
+  };
+}
 
-  if (!policyVersion) {
+export type ActivePolicyLookups = ReturnType<typeof prepareActivePolicyLookups>;
+
+// These keep `campaigns.active_policy_version` and the `campaign_policy_versions` lifecycle rows
+// in step. Each runs inside the transaction that `createCampaignRepository` wraps it in.
+
+/** Makes `activePolicyVersion` the only active lifecycle row and points the campaign at it. */
+export function syncActivePolicyVersion(
+  db: GameDb,
+  lookups: ActivePolicyLookups,
+  input: SyncActivePolicyVersionInput
+) {
+  if (!lookups.campaign.exists(input.id)) {
+    throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
+  }
+
+  if (!lookups.policyVersion.exists(input.id, input.activePolicyVersion)) {
     throw new Error(
       `Cannot set active policy version ${input.activePolicyVersion} for campaign ${input.id}`
     );
@@ -79,23 +103,11 @@ export function syncActivePolicyVersion(db: GameDb, input: SyncActivePolicyVersi
  */
 export function seedPolicyVersionForCampaign(
   db: GameDb,
+  lookups: ActivePolicyLookups,
   campaignId: string,
   syncInTransaction: (input: SyncActivePolicyVersionInput) => void
 ) {
-  const campaign = db
-    .prepare(
-      `SELECT
-           id,
-           active_policy_version AS activePolicyVersion
-         FROM campaigns
-         WHERE id = ?`
-    )
-    .get(campaignId) as
-    | {
-        id: string;
-        activePolicyVersion: number;
-      }
-    | undefined;
+  const campaign = lookups.seedCampaign.get(campaignId);
 
   if (!campaign) {
     throw new Error(`Cannot seed policy version for missing campaign ${campaignId}`);
