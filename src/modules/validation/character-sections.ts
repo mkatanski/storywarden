@@ -1,13 +1,11 @@
-import { Ajv, type AnySchema } from 'ajv';
 import { creationConfigSchema } from '../../characters/creation-service.js';
 import { loadCharacterStateDefinitions } from '../../character-state/definition-loader.js';
 import { toErrorMessage } from '../../core/error-message.js';
+import { compileJsonSchema } from '../../core/json-schema.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { RawModuleManifest } from './manifest.js';
 import { resolveReadableModulePath } from './module-paths.js';
 import { parseYamlDocument } from './yaml-documents.js';
-
-const ajv = new Ajv({ allErrors: true, strict: true });
 
 function validateCharacterSchemaDocument(
   sink: ModuleDiagnosticsSink,
@@ -15,8 +13,7 @@ function validateCharacterSchemaDocument(
   relativePath: string
 ) {
   try {
-    // Ajv rejects documents that are not a JSON Schema; the catch below reports that.
-    ajv.compile(parseYamlDocument(characterSchemaPath) as AnySchema);
+    compileJsonSchema(parseYamlDocument(characterSchemaPath));
   } catch (error) {
     sink.fileError(
       'module_character_schema_invalid',

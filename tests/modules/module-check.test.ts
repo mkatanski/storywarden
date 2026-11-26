@@ -130,6 +130,25 @@ describe('module diagnostics', () => {
     expect(formatModuleDiagnostics(result.diagnostics)).toContain('schema/missing-character.yaml');
   });
 
+  it('accepts a character schema with an $id every time the module is checked', () => {
+    const rootDir = createModuleRootWithExamples({});
+    const schemaPath = path.join(rootDir, 'schema', 'character.yaml');
+
+    writeFileSync(
+      schemaPath,
+      `$id: https://example.test/character.schema.json\n${readFileSync(schemaPath, 'utf8')}`,
+      'utf8'
+    );
+
+    const root = pathToFileURL(rootDir + path.sep);
+    const first = checkSystemModuleRoot(root);
+    const second = checkSystemModuleRoot(root);
+
+    expect(formatModuleDiagnostics(first.diagnostics)).toBe('');
+    expect(formatModuleDiagnostics(second.diagnostics)).toBe('');
+    expect(second.module?.id).toBe('example-fantasy');
+  });
+
   it('surfaces duplicate capability declarations as module manifest diagnostics', () => {
     const rootDir = createBrokenModuleRoot();
 

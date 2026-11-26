@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { Ajv, type ErrorObject } from 'ajv';
+import type { ErrorObject } from 'ajv';
 import YAML from 'yaml';
 import { z } from 'zod';
+import { compileJsonSchema, formatJsonSchemaErrors } from '../core/json-schema.js';
 import { safeJsonPointerPathSchema, setPointer } from './json-pointer.js';
 import type { CharacterCreationDraft } from './creation-types.js';
 
@@ -122,12 +123,6 @@ function buildPendingTargets(config: CreationConfig, currentStepId: string | nul
   return config.steps.slice(startIndex).flatMap((step) => (step.target ? [step.target] : []));
 }
 
-function formatValidationErrors(errors: ErrorObject[]) {
-  return errors
-    .map((error) => `${error.instancePath || '/'} ${error.message ?? 'invalid'}`)
-    .join('; ');
-}
-
 function isPendingError(error: ErrorObject, pendingTargets: string[]) {
   const errorPaths =
     error.keyword === 'required'
@@ -144,12 +139,7 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
 }
 
 function createDraftValidator(schemaPath: string) {
-  const ajv = new Ajv({
-    allErrors: true,
-    strict: true
-  });
-  const schema = YAML.parse(fs.readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
-  const validate = ajv.compile(schema);
+  const validate = compileJsonSchema(YAML.parse(fs.readFileSync(schemaPath, 'utf8')));
 
   return (sheet: unknown, pendingTargets: string[]) => {
     if (validate(sheet)) {
@@ -164,7 +154,7 @@ function createDraftValidator(schemaPath: string) {
       return sheet as Record<string, unknown>;
     }
 
-    throw new Error(`Character sheet validation failed: ${formatValidationErrors(errors)}`);
+    throw new Error(`Character sheet validation failed: ${formatJsonSchemaErrors(errors)}`);
   };
 }
 

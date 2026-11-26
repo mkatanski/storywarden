@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Visibility } from '../../audit/types.js';
+import { formatJsonSchemaErrors } from '../../core/json-schema.js';
 import type { NarrativePromotion } from '../../db/repositories/relationship-state-repository.js';
 import { assertRoleRefKind, resolveVisibility } from './kind-constraints.js';
 import type { ConsequenceKindDefinition, DetailSchemaValidator } from './kind-definitions.js';
@@ -25,12 +26,6 @@ export type NarrativeConsequenceInput = {
   promotion?: NarrativePromotion;
 };
 
-function formatAjvErrors(errors: Array<{ instancePath?: string; message?: string }>) {
-  return errors
-    .map((error) => `${error.instancePath || '/'} ${error.message ?? 'invalid'}`)
-    .join('; ');
-}
-
 function assertConsequenceDetailMatchesSchema(
   deps: ConsequenceDeps,
   kind: string,
@@ -54,8 +49,8 @@ function assertConsequenceDetailMatchesSchema(
   }
 
   throw new Error(
-    `Narrative consequence detail validation failed for kind "${kind}": ${formatAjvErrors(
-      validate.errors ?? []
+    `Narrative consequence detail validation failed for kind "${kind}": ${formatJsonSchemaErrors(
+      validate.errors
     )}`
   );
 }

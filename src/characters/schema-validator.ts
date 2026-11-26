@@ -1,26 +1,10 @@
 import fs from 'node:fs';
-import { Ajv } from 'ajv';
 import YAML from 'yaml';
+import { compileJsonSchema, formatJsonSchemaErrors } from '../core/json-schema.js';
 import type { RuntimeCharacter } from './types.js';
 
-function formatAjvErrors(errors: Array<{ instancePath?: string; message?: string }>) {
-  return errors
-    .map((error) => `${error.instancePath || '/'} ${error.message ?? 'invalid'}`)
-    .join('; ');
-}
-
-function createValidator(schema: Record<string, unknown> | boolean) {
-  const ajv = new Ajv({
-    allErrors: true,
-    strict: true
-  });
-
-  return ajv.compile(schema);
-}
-
 export function createCharacterSchemaValidator(schemaPath: string) {
-  const schema = YAML.parse(fs.readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
-  const validate = createValidator(schema);
+  const validate = compileJsonSchema(YAML.parse(fs.readFileSync(schemaPath, 'utf8')));
 
   return {
     validate(sheet: unknown): RuntimeCharacter['moduleSheet'] {
@@ -29,7 +13,7 @@ export function createCharacterSchemaValidator(schemaPath: string) {
       }
 
       throw new Error(
-        `Character sheet validation failed: ${formatAjvErrors(validate.errors ?? [])}`
+        `Character sheet validation failed: ${formatJsonSchemaErrors(validate.errors)}`
       );
     }
   };

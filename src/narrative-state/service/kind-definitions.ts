@@ -1,24 +1,19 @@
-import { Ajv } from 'ajv';
+import { compileJsonSchema, type JsonSchemaValidator } from '../../core/json-schema.js';
 import type { NarrativeDefinitionsDocument } from '../types.js';
 
 export type RelationshipKindDefinition = NarrativeDefinitionsDocument['relationshipKinds'][number];
 export type ConsequenceKindDefinition = NarrativeDefinitionsDocument['consequenceKinds'][number];
 export type ThreadKindDefinition = NarrativeDefinitionsDocument['threadKinds'][number];
-export type DetailSchemaValidator = ReturnType<Ajv['compile']>;
+export type DetailSchemaValidator = JsonSchemaValidator;
 
 function compileDetailSchemaValidators(definitions: NarrativeDefinitionsDocument | undefined) {
   if (!definitions) {
     return new Map<string, DetailSchemaValidator>();
   }
 
-  const ajv = new Ajv({
-    allErrors: true,
-    strict: true
-  });
-
   return new Map(
     Object.entries(definitions.detailSchemas).map(
-      ([schemaId, schema]) => [schemaId, ajv.compile(schema)] as const
+      ([schemaId, schema]) => [schemaId, compileJsonSchema(schema)] as const
     )
   );
 }
