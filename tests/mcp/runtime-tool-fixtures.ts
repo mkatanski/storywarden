@@ -948,8 +948,8 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
       combatants: [
         {
           combatantId: 'pc-1',
-          characterId: 'pc-1',
           displayName: 'Nim',
+          subject: { kind: 'character', id: 'pc-1' },
           sideKey: 'party'
         }
       ],
@@ -970,7 +970,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
       encounterId: 'enc_1',
       combatantId: 'pc-2',
       displayName: 'Mira',
-      characterId: 'pc-2',
+      subject: { kind: 'character', id: 'pc-2' },
       sideKey: 'party'
     }
   ],

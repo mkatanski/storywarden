@@ -1,0 +1,266 @@
+import { describe, it, vi } from 'vitest';
+import { defined } from '../support/defined.js';
+import { expect } from '../support/expect.js';
+import type {
+  CadenceCommand,
+  CadenceMutationResult,
+  CadenceSnapshot
+} from '../../src/cadence/types.js';
+import { cadenceTools } from '../../src/tools/cadence.js';
+import { createToolRegistry } from '../../src/tools/registry.js';
+import { createFakeToolContext } from './support/fake-tool-context.js';
+
+const emptySnapshot: CadenceSnapshot = {
+  activeEncounter: null,
+  activeTravel: null,
+  activeRest: null,
+  elapsed: [],
+  counters: []
+};
+
+function setup() {
+  const execute = vi.fn((command: CadenceCommand): Promise<CadenceMutationResult> =>
+    Promise.resolve({
+      ok: true,
+      cadence: emptySnapshot,
+      committedRecords: [
+        { id: 'rec_1', kind: 'time_advanced', scopeType: 'session', scopeId: command.kind }
+      ],
+      derivedContexts: []
+    })
+  );
+  const getCadenceState = vi.fn(() => emptySnapshot);
+  const registry = createToolRegistry(
+    createFakeToolContext({ cadenceService: { execute, getCadenceState } }),
+    cadenceTools
+  );
+
+  return { execute, getCadenceState, registry };
+}
+
+function lastCommand(execute: ReturnType<typeof setup>['execute']) {
+  return defined(execute.mock.calls.at(-1), 'cadence command')[0];
+}
+
+describe('cadence tools', () => {
+  it('returns the projected cadence state', async () => {
+    const { registry, getCadenceState } = setup();
+
+    await expect(registry.execute('get_cadence_state', {})).resolves.toEqual(emptySnapshot);
+    expect(getCadenceState).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes each cadence tool to one cadence command', async () => {
+    const { registry, execute } = setup();
+    const calls: Array<[string, Record<string, unknown>, CadenceCommand]> = [
+      [
+        'start_combat',
+        {
+          encounterId: 'enc_1',
+          counterKey: 'round',
+          combatants: [
+            {
+              combatantId: 'pc-1',
+              displayName: 'Nim',
+              subject: { kind: 'character', id: 'pc-1' },
+              sideKey: 'party'
+            }
+          ],
+          initiativeOrder: [{ combatantId: 'pc-1', rank: 1, score: 17, tieBreaker: 2 }],
+          activeCombatantId: 'pc-1'
+        },
+        {
+          kind: 'start_combat',
+          encounterId: 'enc_1',
+          counterKey: 'round',
+          combatants: [
+            {
+              combatantId: 'pc-1',
+              displayName: 'Nim',
+              subject: { kind: 'character', id: 'pc-1' },
+              sideKey: 'party'
+            }
+          ],
+          initiativeOrder: [{ combatantId: 'pc-1', rank: 1, score: 17, tieBreaker: 2 }],
+          activeCombatantId: 'pc-1'
+        }
+      ],
+      ['end_combat', { encounterId: 'enc_1' }, { kind: 'end_combat', encounterId: 'enc_1' }],
+      [
+        'add_combatant',
+        {
+          encounterId: 'enc_1',
+          combatantId: 'wolf_1',
+          displayName: 'Wolf',
+          subject: { kind: 'encounter_entity', id: 'wolf_1' }
+        },
+        {
+          kind: 'add_combatant',
+          encounterId: 'enc_1',
+          combatantId: 'wolf_1',
+          displayName: 'Wolf',
+          subject: { kind: 'encounter_entity', id: 'wolf_1' }
+        }
+      ],
+      [
+        'remove_combatant',
+        { encounterId: 'enc_1', combatantId: 'wolf_1' },
+        { kind: 'remove_combatant', encounterId: 'enc_1', combatantId: 'wolf_1' }
+      ],
+      [
+        'set_initiative_order',
+        { encounterId: 'enc_1', order: [{ combatantId: 'pc-1', rank: 1 }] },
+        {
+          kind: 'set_initiative_order',
+          encounterId: 'enc_1',
+          order: [{ combatantId: 'pc-1', rank: 1 }]
+        }
+      ],
+      [
+        'advance_round',
+        { encounterId: 'enc_1', counterKey: 'round', amount: 1 },
+        { kind: 'advance_round', encounterId: 'enc_1', counterKey: 'round', amount: 1 }
+      ],
+      [
+        'start_combat_turn',
+        { encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 },
+        { kind: 'start_combat_turn', encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 }
+      ],
+      [
+        'end_combat_turn',
+        { encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 },
+        { kind: 'end_combat_turn', encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 1 }
+      ],
+      [
+        'consume_action_slot',
+        { encounterId: 'enc_1', combatantId: 'pc-1', slotKey: 'main' },
+        { kind: 'consume_action_slot', encounterId: 'enc_1', combatantId: 'pc-1', slotKey: 'main' }
+      ],
+      [
+        'advance_time',
+        { unit: 'minute', amount: 10 },
+        { kind: 'advance_time', unit: 'minute', amount: 10 }
+      ],
+      [
+        'set_travel_pace',
+        { travelStateId: 'travel_1', paceId: 'steady' },
+        { kind: 'set_travel_pace', travelStateId: 'travel_1', paceId: 'steady' }
+      ],
+      [
+        'start_rest',
+        {
+          restStateId: 'rest_1',
+          restKindId: 'breather',
+          subjects: [{ kind: 'character', id: 'pc-1' }]
+        },
+        {
+          kind: 'start_rest',
+          restStateId: 'rest_1',
+          restKindId: 'breather',
+          subjects: [{ kind: 'character', id: 'pc-1' }]
+        }
+      ],
+      [
+        'complete_rest',
+        { restStateId: 'rest_1', elapsed: { unit: 'minute', amount: 10 }, interrupted: false },
+        {
+          kind: 'complete_rest',
+          restStateId: 'rest_1',
+          elapsed: { unit: 'minute', amount: 10 },
+          interrupted: false
+        }
+      ],
+      [
+        'interrupt_rest',
+        { restStateId: 'rest_1' },
+        { kind: 'interrupt_rest', restStateId: 'rest_1' }
+      ]
+    ];
+
+    for (const [name, input, command] of calls) {
+      await expect(registry.execute(name, input)).resolves.toMatchObject({ ok: true });
+      expect(lastCommand(execute)).toStrictEqual(command);
+    }
+  });
+
+  it('trims combatant ids before building the cadence command', async () => {
+    const { registry, execute } = setup();
+
+    await registry.execute('remove_combatant', { encounterId: ' enc_1 ', combatantId: ' pc-1 ' });
+
+    expect(lastCommand(execute)).toStrictEqual({
+      kind: 'remove_combatant',
+      encounterId: 'enc_1',
+      combatantId: 'pc-1'
+    });
+  });
+
+  it('omits absent optional ids from the cadence command', async () => {
+    const { registry, execute } = setup();
+
+    await registry.execute('set_travel_pace', { paceId: 'steady' });
+    expect(lastCommand(execute)).toStrictEqual({ kind: 'set_travel_pace', paceId: 'steady' });
+
+    await registry.execute('start_rest', {
+      restKindId: 'breather',
+      subjects: [{ kind: 'character', id: 'pc-1' }]
+    });
+    expect(lastCommand(execute)).toStrictEqual({
+      kind: 'start_rest',
+      restKindId: 'breather',
+      subjects: [{ kind: 'character', id: 'pc-1' }]
+    });
+
+    await registry.execute('start_combat', {
+      counterKey: 'round',
+      combatants: [
+        { combatantId: 'pc-1', displayName: 'Nim', subject: { kind: 'character', id: 'pc-1' } }
+      ],
+      initiativeOrder: [{ combatantId: 'pc-1', rank: 1 }],
+      activeCombatantId: 'pc-1'
+    });
+    expect(lastCommand(execute)).toStrictEqual({
+      kind: 'start_combat',
+      counterKey: 'round',
+      combatants: [
+        { combatantId: 'pc-1', displayName: 'Nim', subject: { kind: 'character', id: 'pc-1' } }
+      ],
+      initiativeOrder: [{ combatantId: 'pc-1', rank: 1 }],
+      activeCombatantId: 'pc-1'
+    });
+  });
+
+  it('start_rest accepts character subjects only', async () => {
+    const { registry, execute } = setup();
+
+    await expect(
+      registry.execute('start_rest', {
+        restKindId: 'breather',
+        subjects: [{ kind: 'encounter_entity', id: 'npc-1' }]
+      })
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool start_rest: /);
+    await expect(
+      registry.execute('start_rest', { restKindId: 'breather', subjects: [] })
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool start_rest: /);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed cadence input before calling the cadence service', async () => {
+    const { registry, execute } = setup();
+    const invalidCalls: Array<[string, Record<string, unknown>]> = [
+      ['end_combat', { encounterId: '   ' }],
+      ['advance_round', { encounterId: 'enc_1', counterKey: 'round', amount: 0 }],
+      ['start_combat_turn', { encounterId: 'enc_1', combatantId: 'pc-1', turnNumber: 0 }],
+      ['set_initiative_order', { encounterId: 'enc_1', order: [{ combatantId: 'pc-1', rank: 0 }] }],
+      ['complete_rest', { restStateId: 'rest_1', elapsed: { unit: 'minute', amount: 10 } }]
+    ];
+
+    for (const [name, input] of invalidCalls) {
+      await expect(registry.execute(name, input)).rejects.toThrow(
+        new RegExp(`^Input validation error: Invalid arguments for tool ${name}: `)
+      );
+    }
+
+    expect(execute).not.toHaveBeenCalled();
+  });
+});

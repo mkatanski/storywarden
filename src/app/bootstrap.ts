@@ -964,8 +964,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   }
 
   const legacyRegistry = createLegacyToolRegistry({
-    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
-    executeCadence: async (command) => cadenceService.execute(command),
     resolveCheck: (input) =>
       promiseTry(() => {
         const result = resolutionService.resolveCheck(input);

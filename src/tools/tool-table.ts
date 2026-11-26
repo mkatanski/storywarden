@@ -1,3 +1,4 @@
+import { cadenceTools } from './cadence.js';
 import type { Tool } from './define-tool.js';
 import { characterTools } from './characters.js';
 import { diceTools } from './dice.js';
@@ -23,5 +24,6 @@ export const toolTable: readonly Tool[] = [
   ...runtimeStateTools,
   ...effectTools,
   ...recoveryTools,
-  ...narrativeTools
+  ...narrativeTools,
+  ...cadenceTools
 ];

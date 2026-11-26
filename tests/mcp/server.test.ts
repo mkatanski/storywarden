@@ -167,10 +167,6 @@ describe('mcp server schemas', () => {
   });
 });
 
-type SafeParseSchema = {
-  safeParse: (input: unknown) => { success: boolean };
-};
-
 type RuntimeToolName = (typeof runtimeToolNames)[number];
 
 const serverOptionsWithoutTurnContext = {
@@ -318,17 +314,4 @@ describe('startMcpServer runtime tools', () => {
       });
     }
   );
-
-  it('start_rest accepts character subjects only', () => {
-    const startRestInputSchema = getRegisteredTool('start_rest').config.inputSchema as {
-      subjects: SafeParseSchema;
-    };
-
-    expect(
-      startRestInputSchema.subjects.safeParse([{ kind: 'character', id: 'pc-1' }]).success
-    ).toBe(true);
-    expect(
-      startRestInputSchema.subjects.safeParse([{ kind: 'encounter_entity', id: 'npc-1' }]).success
-    ).toBe(false);
-  });
 });
