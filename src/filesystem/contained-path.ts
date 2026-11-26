@@ -14,6 +14,21 @@ export function isPathInside(rootPath: string, candidatePath: string): boolean {
   return !relativePath.startsWith('..') && !path.isAbsolute(relativePath);
 }
 
+/** A path leaves the directory it must stay inside. */
+export class PathEscapeError extends Error {
+  override name = 'PathEscapeError';
+}
+
+/** A path resolves to a file where a directory is required, or the other way round. */
+export class PathKindError extends Error {
+  override name = 'PathKindError';
+}
+
+/** A path does not resolve to anything. `cause` holds the filesystem error. */
+export class PathMissingError extends Error {
+  override name = 'PathMissingError';
+}
+
 export type ContainedPathInput = {
   /** The directory the path must stay inside. It must exist: its real path is the boundary. */
   rootDir: string;
@@ -21,8 +36,8 @@ export type ContainedPathInput = {
   segments: readonly string[];
   /** Where relative segments start. Defaults to the real path of `rootDir`. */
   baseDir?: string;
-  /** Builds the error thrown when the path leaves `rootDir`. */
-  escapeError: () => Error;
+  /** Message of the `PathEscapeError` thrown when the path leaves `rootDir`. */
+  escapeMessage: string;
 };
 
 /**
@@ -35,7 +50,7 @@ export function assertLexicallyContained(input: ContainedPathInput) {
   const absolutePath = path.resolve(input.baseDir ?? rootRealPath, ...input.segments);
 
   if (!isPathInside(rootRealPath, absolutePath)) {
-    throw input.escapeError();
+    throw new PathEscapeError(input.escapeMessage);
   }
 
   return { rootRealPath, absolutePath };
@@ -44,11 +59,11 @@ export function assertLexicallyContained(input: ContainedPathInput) {
 /**
  * Resolves `segments` inside `rootDir` and returns the real path of the target. Rejects a path
  * that climbs out of the root lexically, and one whose real path leaves the root through a
- * symlink. When the target does not exist it throws the `fs.realpathSync` error, or
- * `missingError(error)` when given.
+ * symlink. When the target does not resolve it throws the `fs.realpathSync` error (with its
+ * Node `code`), or a `PathMissingError` with `missingMessage` when one is given.
  */
 export function resolveContainedRealPath(
-  input: ContainedPathInput & { missingError?: (cause: unknown) => Error }
+  input: ContainedPathInput & { missingMessage?: string }
 ): string {
   const { rootRealPath, absolutePath } = assertLexicallyContained(input);
   let realPath: string;
@@ -56,33 +71,37 @@ export function resolveContainedRealPath(
   try {
     realPath = fs.realpathSync(absolutePath);
   } catch (error) {
-    throw input.missingError ? input.missingError(error) : error;
+    if (input.missingMessage === undefined) {
+      throw error;
+    }
+
+    throw new PathMissingError(input.missingMessage, { cause: error });
   }
 
   if (!isPathInside(rootRealPath, realPath)) {
-    throw input.escapeError();
+    throw new PathEscapeError(input.escapeMessage);
   }
 
   return realPath;
 }
 
 /**
- * `resolveContainedRealPath` for a path that must be a readable file or directory. Throws
- * `kindError()` when the target is the other kind, and the `fs.accessSync` error when it is not
- * readable.
+ * `resolveContainedRealPath` for a path that must be a readable file or directory. Throws a
+ * `PathKindError` with `kindMessage` when the target is the other kind, and the `fs.accessSync`
+ * error (`EACCES`) when it is not readable.
  */
 export function resolveContainedReadablePath(
   input: ContainedPathInput & {
     kind: 'file' | 'directory';
-    kindError: () => Error;
-    missingError?: (cause: unknown) => Error;
+    kindMessage: string;
+    missingMessage?: string;
   }
 ): string {
   const realPath = resolveContainedRealPath(input);
   const stats = fs.statSync(realPath);
 
   if (input.kind === 'file' ? !stats.isFile() : !stats.isDirectory()) {
-    throw input.kindError();
+    throw new PathKindError(input.kindMessage);
   }
 
   fs.accessSync(realPath, fs.constants.R_OK);

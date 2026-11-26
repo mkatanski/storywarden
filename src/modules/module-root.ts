@@ -8,10 +8,8 @@ import {
 /** The bundled `systems/` directory, with a trailing separator. */
 export const DEFAULT_SYSTEMS_ROOT = fileURLToPath(new URL('../../systems/', import.meta.url));
 
-function escapesSystemsRootError(rootDir: string, segments: string[]) {
-  return new Error(
-    `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`
-  );
+function escapesSystemsRootMessage(rootDir: string, segments: string[]) {
+  return `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`;
 }
 
 /**
@@ -22,7 +20,7 @@ export function assertContainedSegments(rootDir: string, ...segments: string[]):
   assertLexicallyContained({
     rootDir,
     segments,
-    escapeError: () => escapesSystemsRootError(rootDir, segments)
+    escapeMessage: escapesSystemsRootMessage(rootDir, segments)
   });
 }
 
@@ -30,6 +28,6 @@ export function resolveContainedPath(rootDir: string, ...segments: string[]) {
   return resolveContainedRealPath({
     rootDir,
     segments,
-    escapeError: () => escapesSystemsRootError(rootDir, segments)
+    escapeMessage: escapesSystemsRootMessage(rootDir, segments)
   });
 }

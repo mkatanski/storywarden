@@ -28,20 +28,16 @@ function resolveKindDataSchemaPath(input: {
   relativeOrAbsolutePath: string;
   description: string;
 }) {
-  const unreadable = () =>
-    new Error(
-      `Expected ${input.description} to resolve to a readable file: ${input.relativeOrAbsolutePath}`
-    );
+  const unreadableMessage = `Expected ${input.description} to resolve to a readable file: ${input.relativeOrAbsolutePath}`;
 
   return resolveContainedReadablePath({
     rootDir: input.rootDir,
     baseDir: input.baseDir,
     segments: [input.relativeOrAbsolutePath],
     kind: 'file',
-    escapeError: () =>
-      new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`),
-    missingError: unreadable,
-    kindError: unreadable
+    escapeMessage: `${input.description} escapes module root: ${input.relativeOrAbsolutePath}`,
+    missingMessage: unreadableMessage,
+    kindMessage: unreadableMessage
   });
 }
 

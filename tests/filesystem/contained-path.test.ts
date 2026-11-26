@@ -5,11 +5,24 @@ import { describe, expect, it } from 'vitest';
 import {
   assertLexicallyContained,
   isPathInside,
+  PathEscapeError,
+  PathKindError,
+  PathMissingError,
   resolveContainedReadablePath,
   resolveContainedRealPath
 } from '../../src/filesystem/contained-path.js';
 
-const escapeError = () => new Error('escapes root');
+const escapeMessage = 'escapes root';
+
+function thrownBy(operation: () => unknown): unknown {
+  try {
+    operation();
+  } catch (error) {
+    return error;
+  }
+
+  throw new Error('Expected the operation to throw');
+}
 
 function createTree() {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'contained-path-')));
@@ -42,8 +55,8 @@ describe('assertLexicallyContained', () => {
     const { root, outside } = createTree();
 
     for (const segments of [['..', 'outside'], ['rules/../../outside'], [outside], ['a', '/etc']]) {
-      expect(() => assertLexicallyContained({ rootDir: root, segments, escapeError })).toThrow(
-        'escapes root'
+      expect(() => assertLexicallyContained({ rootDir: root, segments, escapeMessage })).toThrow(
+        PathEscapeError
       );
     }
   });
@@ -52,7 +65,7 @@ describe('assertLexicallyContained', () => {
     const { root } = createTree();
 
     expect(
-      assertLexicallyContained({ rootDir: root, segments: ['missing', '1.0.0'], escapeError })
+      assertLexicallyContained({ rootDir: root, segments: ['missing', '1.0.0'], escapeMessage })
     ).toEqual({ rootRealPath: root, absolutePath: path.join(root, 'missing', '1.0.0') });
   });
 });
@@ -62,7 +75,7 @@ describe('resolveContainedRealPath', () => {
     const { root } = createTree();
 
     expect(
-      resolveContainedRealPath({ rootDir: root, segments: ['rules', 'core.yaml'], escapeError })
+      resolveContainedRealPath({ rootDir: root, segments: ['rules', 'core.yaml'], escapeMessage })
     ).toBe(path.join(root, 'rules', 'core.yaml'));
   });
 
@@ -74,7 +87,7 @@ describe('resolveContainedRealPath', () => {
         rootDir: root,
         baseDir: path.join(root, 'rules'),
         segments: ['core.yaml'],
-        escapeError
+        escapeMessage
       })
     ).toBe(path.join(root, 'rules', 'core.yaml'));
     expect(() =>
@@ -82,9 +95,9 @@ describe('resolveContainedRealPath', () => {
         rootDir: root,
         baseDir: path.join(root, 'rules'),
         segments: ['../../outside/secret.yaml'],
-        escapeError
+        escapeMessage
       })
-    ).toThrow('escapes root');
+    ).toThrow(PathEscapeError);
   });
 
   it('rejects a symlink inside the root that leads outside it', () => {
@@ -92,9 +105,15 @@ describe('resolveContainedRealPath', () => {
 
     symlinkSync(outside, path.join(root, 'linked'), 'dir');
 
-    expect(() =>
-      resolveContainedRealPath({ rootDir: root, segments: ['linked', 'secret.yaml'], escapeError })
-    ).toThrow('escapes root');
+    const resolveLinked = () =>
+      resolveContainedRealPath({
+        rootDir: root,
+        segments: ['linked', 'secret.yaml'],
+        escapeMessage
+      });
+
+    expect(resolveLinked).toThrow(PathEscapeError);
+    expect(resolveLinked).toThrow('escapes root');
   });
 
   it('follows a symlinked root to its real path', () => {
@@ -104,49 +123,56 @@ describe('resolveContainedRealPath', () => {
     symlinkSync(root, linkedRoot, 'dir');
 
     expect(
-      resolveContainedRealPath({ rootDir: linkedRoot, segments: ['rules'], escapeError })
+      resolveContainedRealPath({ rootDir: linkedRoot, segments: ['rules'], escapeMessage })
     ).toBe(path.join(root, 'rules'));
   });
 
-  it('throws the realpath error, or missingError when given, for a missing target', () => {
+  it('throws the realpath error, or a PathMissingError when given a message, for a missing target', () => {
     const { root } = createTree();
 
-    expect(() =>
-      resolveContainedRealPath({ rootDir: root, segments: ['missing.yaml'], escapeError })
-    ).toThrow(/ENOENT/);
-    expect(() =>
+    expect(
+      thrownBy(() =>
+        resolveContainedRealPath({ rootDir: root, segments: ['missing.yaml'], escapeMessage })
+      )
+    ).toHaveProperty('code', 'ENOENT');
+
+    const resolveMissing = () =>
       resolveContainedRealPath({
         rootDir: root,
         segments: ['missing.yaml'],
-        escapeError,
-        missingError: () => new Error('missing')
-      })
-    ).toThrow('missing');
+        escapeMessage,
+        missingMessage: 'missing'
+      });
+
+    expect(resolveMissing).toThrow(PathMissingError);
+    expect(resolveMissing).toThrow('missing');
   });
 });
 
 describe('resolveContainedReadablePath', () => {
   it('checks the target kind', () => {
     const { root } = createTree();
-    const kindError = () => new Error('wrong kind');
+    const kindMessage = 'wrong kind';
 
     expect(
       resolveContainedReadablePath({
         rootDir: root,
         segments: ['rules'],
         kind: 'directory',
-        escapeError,
-        kindError
+        escapeMessage,
+        kindMessage
       })
     ).toBe(path.join(root, 'rules'));
-    expect(() =>
+    const resolveDirectoryAsFile = () =>
       resolveContainedReadablePath({
         rootDir: root,
         segments: ['rules'],
         kind: 'file',
-        escapeError,
-        kindError
-      })
-    ).toThrow('wrong kind');
+        escapeMessage,
+        kindMessage
+      });
+
+    expect(resolveDirectoryAsFile).toThrow(PathKindError);
+    expect(resolveDirectoryAsFile).toThrow('wrong kind');
   });
 });
