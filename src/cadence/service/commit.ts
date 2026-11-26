@@ -1,5 +1,5 @@
 import type { CadenceDerivedContext, CadenceMutationResult } from '../types.js';
-import { applyEpic4SideEffects, type CadenceSideEffectDeps } from './side-effects.js';
+import { expireEffectsAndApplyRecoveries, type CadenceSideEffectDeps } from './side-effects.js';
 import type { CadenceServiceInput, ProgressionRecordDraft } from './types.js';
 
 export type CadenceCommitDeps = Pick<
@@ -70,7 +70,7 @@ export function commitProgressionRecords(
     });
 
     deps.projector.applyRecords(deps.sessionId, committed);
-    applyEpic4SideEffects(deps, records);
+    expireEffectsAndApplyRecoveries(deps, records);
     deps.eventLog.append(
       deps.sessionId,
       'progression_committed',

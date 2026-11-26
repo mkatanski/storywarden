@@ -33,7 +33,9 @@ function applyEffectExpiry(
   }
 }
 
-export function applyEpic4SideEffects(
+// Time and rounds passing expire effects; a completed rest applies its kind's recoveries to each
+// resting character.
+export function expireEffectsAndApplyRecoveries(
   deps: CadenceSideEffectDeps,
   records: Array<ProgressionRecordDraft>
 ) {
