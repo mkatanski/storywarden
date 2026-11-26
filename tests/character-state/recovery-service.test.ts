@@ -24,7 +24,9 @@ function seedService() {
   const effectRepo = createRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
-    playMode: 'solo'
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
   });
 
   characters.upsert({
@@ -571,7 +573,9 @@ describe('createRecoveryService', () => {
     const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
 
     characters.upsert({

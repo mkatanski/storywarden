@@ -102,6 +102,24 @@ describe('game database migrations', () => {
     );
   });
 
+  it('requires every campaign to name its system module and version', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    expect(() =>
+      db
+        .prepare(`INSERT INTO campaigns (id, name, play_mode) VALUES (?, ?, ?)`)
+        .run('camp-1', 'Ashfall', 'solo')
+    ).toThrow(/NOT NULL constraint failed: campaigns\.system_module_id/);
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO campaigns (id, name, play_mode, system_module_id) VALUES (?, ?, ?, ?)`
+        )
+        .run('camp-1', 'Ashfall', 'solo', 'example-fantasy')
+    ).toThrow(/NOT NULL constraint failed: campaigns\.system_module_version/);
+  });
+
   it('identifies encounter combatants by subject only', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
@@ -201,7 +219,9 @@ describe('game database migrations', () => {
     const campaigns = createCampaignRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
 
     expect(() =>

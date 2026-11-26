@@ -74,11 +74,15 @@ function createServiceHarness(
 
   const campaignId = campaigns.create({
     name: 'Ashfall',
-    playMode: 'solo'
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
   });
   const otherCampaignId = campaigns.create({
     name: 'Duskhollow',
-    playMode: 'solo'
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
   });
 
   characters.upsert({

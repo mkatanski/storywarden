@@ -30,7 +30,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -252,7 +254,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -336,7 +340,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -420,7 +426,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -494,7 +502,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,
@@ -615,7 +625,9 @@ describe('createCadenceProjector', () => {
     const cadenceState = createCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
-      playMode: 'solo'
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
     });
     const sessionId = sessions.create({
       campaignId,

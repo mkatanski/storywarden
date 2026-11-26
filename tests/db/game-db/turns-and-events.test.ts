@@ -21,6 +21,8 @@ describe('game repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
 
@@ -142,6 +144,8 @@ describe('game repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
     const sessionId = sessions.create({
@@ -230,6 +234,8 @@ describe('game repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
 
@@ -292,6 +298,8 @@ describe('game repositories', () => {
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
 

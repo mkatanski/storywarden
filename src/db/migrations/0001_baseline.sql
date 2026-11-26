@@ -8,8 +8,8 @@ CREATE TABLE campaigns (
   name TEXT NOT NULL,
   play_mode TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  system_module_id TEXT NOT NULL DEFAULT 'example-fantasy',
-  system_module_version TEXT NOT NULL DEFAULT '0.2.0',
+  system_module_id TEXT NOT NULL,
+  system_module_version TEXT NOT NULL,
   locale TEXT NOT NULL DEFAULT 'en',
   active_policy_version INTEGER NOT NULL DEFAULT 1
 );

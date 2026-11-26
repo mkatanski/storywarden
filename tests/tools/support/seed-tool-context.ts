@@ -34,8 +34,18 @@ export function seedToolContext(
   const resourceRepo = createRuntimeSubjectResourceRepository(db);
   const effectRepo = createRuntimeSubjectEffectRepository(db);
   const sessions = createSessionRepository(db);
-  const campaignId = campaigns.create({ name: 'Ashfall', playMode: 'solo' });
-  const otherCampaignId = campaigns.create({ name: 'Blackglass', playMode: 'solo' });
+  const campaignId = campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Ashfall',
+    playMode: 'solo'
+  });
+  const otherCampaignId = campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Blackglass',
+    playMode: 'solo'
+  });
   const sessionId = sessions.ensure({ id: 'session_1', campaignId, title: 'Runtime Session' });
 
   characters.upsert({

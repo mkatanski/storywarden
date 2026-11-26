@@ -7,6 +7,12 @@ import { createCanonRepository } from '../db/repositories/canon-repository.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCodexClient } from '../providers/codex-sdk.js';
 import { promiseTry } from '../core/promise-try.js';
+import {
+  DEFAULT_CAMPAIGN_ID,
+  DEFAULT_CAMPAIGN_NAME,
+  DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+  DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
+} from './live-session/defaults.js';
 
 type Draft = {
   slug: string;
@@ -23,8 +29,6 @@ type LocalStudioOptions = {
   playMode?: PlayMode;
 };
 
-const DEFAULT_CAMPAIGN_ID = 'default-campaign';
-const DEFAULT_CAMPAIGN_NAME = 'Local Campaign';
 const studioDraftSchema = {
   type: 'object',
   properties: {
@@ -99,10 +103,13 @@ export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
   const canon = createCanonRepository(db);
   const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
 
+  // An existing campaign keeps its pinned module; a new one gets the live session's default.
   campaigns.ensure({
     id: campaignId,
     name: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-    playMode: options.playMode ?? 'solo'
+    playMode: options.playMode ?? 'solo',
+    systemModuleId: DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+    systemModuleVersion: DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
   });
 
   return createStudioService({

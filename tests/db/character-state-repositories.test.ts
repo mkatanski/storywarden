@@ -15,7 +15,9 @@ function seedRuntimeCharacter() {
   const characters = createCharacterRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
-    playMode: 'solo'
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
   });
 
   characters.upsert({
