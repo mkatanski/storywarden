@@ -172,7 +172,7 @@ export const narrativeToolOutputs = {
   }
 } as const;
 
-/** Narrative outputs are full rows; `promote_narrative_state` wraps its row (spec IBC 1). */
+/** Narrative outputs are full rows; `promote_narrative_state` wraps its row. */
 export const narrativeFixtureOutputs: ReadonlyMap<string, Record<string, unknown>> = new Map<
   string,
   Record<string, unknown>

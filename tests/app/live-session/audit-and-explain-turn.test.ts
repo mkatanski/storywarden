@@ -78,7 +78,7 @@ describe('createLiveSession', () => {
     expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
   });
 
-  it('keeps legacy owner-audit events visible alongside structured explanations in /audit', async () => {
+  it('shows owner-audit events without an explanation alongside structured explanations in /audit', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {

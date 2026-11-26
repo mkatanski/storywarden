@@ -113,20 +113,11 @@ export type ToolContext = {
   effectRepo: EffectRepoLike;
   resourceStateService: Pick<
     ResourceStateService,
-    | 'listResources'
-    | 'listCharacterResources'
-    | 'restoreResource'
-    | 'setResourceValue'
-    | 'spendResource'
+    'listResources' | 'restoreResource' | 'setResourceValue' | 'spendResource'
   >;
   effectStateService: Pick<
     EffectStateService,
-    | 'applyEffect'
-    | 'evaluateEffectExpiry'
-    | 'expireEffects'
-    | 'listEffects'
-    | 'listCharacterEffects'
-    | 'removeEffect'
+    'applyEffect' | 'evaluateEffectExpiry' | 'expireEffects' | 'listEffects' | 'removeEffect'
   >;
   recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
   ownedRuntimeCollections: Pick<

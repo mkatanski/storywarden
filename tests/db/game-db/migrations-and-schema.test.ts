@@ -1,339 +1,99 @@
-import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { realpathSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '../../../src/db/database.js';
 import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
-import { createPolicyVersionRepository } from '../../../src/db/repositories/policy-version-repository.js';
 
-describe('game repositories', () => {
-  it('backfills active policy versions when migrating an existing database', () => {
+const tempDirs: string[] = [];
+
+async function createTempDatabasePath() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-migrations-'));
+  tempDirs.push(dir);
+  return path.join(dir, 'codex-dm.sqlite');
+}
+
+function listAppliedMigrations(db: ReturnType<typeof createDatabase>) {
+  return (
+    db.prepare('SELECT name FROM schema_migrations ORDER BY name').all() as Array<{ name: string }>
+  ).map((row) => row.name);
+}
+
+function listTables(db: ReturnType<typeof createDatabase>) {
+  return (
+    db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`).all() as Array<{
+      name: string;
+    }>
+  ).map((row) => row.name);
+}
+
+afterEach(async () => {
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+});
+
+describe('game database migrations', () => {
+  it('creates a new database from the single baseline migration', () => {
     const db = createDatabase(':memory:');
-    const migrationsDir = new URL('../../../src/db/migrations/', import.meta.url);
-
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        name TEXT PRIMARY KEY
-      )
-    `);
-
-    for (const file of [
-      '0001_init.sql',
-      '0002_session_scene_state.sql',
-      '0003_campaign_modules_and_policy.sql',
-      '0004_event_log_visibility.sql',
-      '0005_character_runtime.sql'
-    ]) {
-      db.exec(fs.readFileSync(new URL(file, migrationsDir), 'utf8'));
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
-    }
-
-    db.prepare(
-      `INSERT INTO campaigns (
-         id,
-         name,
-         play_mode,
-         system_module_id,
-         system_module_version,
-         locale,
-         active_policy_version
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run('camp-1', 'Ashfall', 'solo', 'example-fantasy', '0.2.0', 'en', 4);
 
     runMigrations(db);
 
-    const policyVersions = createPolicyVersionRepository(db);
-    const appliedMigrations = db
-      .prepare('SELECT name FROM schema_migrations ORDER BY name')
-      .all() as Array<{ name: string }>;
-
-    expect(policyVersions.listByCampaign('camp-1')).toEqual([
-      expect.objectContaining({
-        campaignId: 'camp-1',
-        version: 4,
-        status: 'active'
-      })
-    ]);
-
-    expect(appliedMigrations.map((row) => row.name)).toEqual([
-      '0001_init.sql',
-      '0002_session_scene_state.sql',
-      '0003_campaign_modules_and_policy.sql',
-      '0004_event_log_visibility.sql',
-      '0005_character_runtime.sql',
-      '0006_policy_lifecycle_and_turns.sql',
-      '0007_turn_explanations.sql',
-      '0008_resource_effect_runtime.sql',
-      '0009_progression_and_cadence.sql',
-      '0010_cadence_integrity_guards.sql',
-      '0011_narrative_state.sql',
-      '0012_turn_explanation_state_ids.sql',
-      '0013_pending_narrative_influences.sql',
-      '0014_session_lifecycle.sql',
-      '0015_rules_compendium_foundation.sql',
-      '0016_character_derived_state.sql',
-      '0017_runtime_subjects_owned_collections_and_entities.sql',
-      '0018_owned_runtime_collections.sql',
-      '0019_instantiated_encounter_entities.sql',
-      '0020_cadence_combatant_subject_backfill.sql'
-    ]);
-  });
-
-  it('migrates legacy character runtime state into subject-scoped tables', () => {
-    const db = createDatabase(':memory:');
-    const migrationsDir = new URL('../../../src/db/migrations/', import.meta.url);
-
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        name TEXT PRIMARY KEY
-      )
-    `);
-
-    for (const file of fs
-      .readdirSync(migrationsDir)
-      .filter(
-        (entry) =>
-          entry.endsWith('.sql') &&
-          entry < '0017_runtime_subjects_owned_collections_and_entities.sql'
-      )
-      .sort()) {
-      db.exec(fs.readFileSync(new URL(file, migrationsDir), 'utf8'));
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
-    }
-
-    db.prepare(
-      `INSERT INTO campaigns (
-         id,
-         name,
-         play_mode,
-         system_module_id,
-         system_module_version,
-         locale,
-         active_policy_version
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run('camp-1', 'Ashfall', 'solo', 'example-fantasy', '0.2.0', 'en', 1);
-    db.prepare(
-      `INSERT INTO runtime_characters (
-         id,
-         campaign_id,
-         system_module_id,
-         system_module_version,
-         kind,
-         sheet_version,
-         module_sheet_json,
-         derived_cache_json
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run('pc_1', 'camp-1', 'example-fantasy', '0.2.0', 'player', 1, '{}', '{}');
-    db.prepare(
-      `INSERT INTO character_resource_states (
-         character_id,
-         resource_id,
-         current_value,
-         max_value,
-         visibility
-       ) VALUES (?, ?, ?, ?, ?)`
-    ).run('pc_1', 'stamina', 4, 6, 'public');
-    db.prepare(
-      `INSERT INTO character_effect_states (
-         id,
-         character_id,
-         effect_id,
-         status,
-         visibility,
-         exclusive_slot_key,
-         duration_json,
-         state_json,
-         applied_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      'fx_1',
-      'pc_1',
-      'watchful_focus',
-      'active',
-      'owner_audit',
-      'focus',
-      JSON.stringify({ kind: 'step_count', counter: 'round', remaining: 3 }),
-      JSON.stringify({ stacks: 2 }),
-      '2026-04-22T10:00:00.000Z'
+    expect(listAppliedMigrations(db)).toEqual(['0001_baseline.sql']);
+    expect(listTables(db)).toEqual(
+      expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'runtime_characters'])
     );
-
-    runMigrations(db);
-
-    expect(
-      db
-        .prepare(
-          `SELECT
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             resource_id AS resourceId,
-             current_value AS currentValue,
-             max_value AS maxValue,
-             visibility
-           FROM runtime_subject_resource_states`
-        )
-        .all()
-    ).toEqual([
-      {
-        subjectKind: 'character',
-        subjectId: 'pc_1',
-        resourceId: 'stamina',
-        currentValue: 4,
-        maxValue: 6,
-        visibility: 'public'
-      }
-    ]);
-
-    expect(
-      db
-        .prepare(
-          `SELECT
-             id,
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             effect_id AS effectId,
-             status,
-             visibility,
-             exclusive_slot_key AS exclusiveSlotKey
-           FROM runtime_subject_effect_states`
-        )
-        .all()
-    ).toEqual([
-      {
-        id: 'fx_1',
-        subjectKind: 'character',
-        subjectId: 'pc_1',
-        effectId: 'watchful_focus',
-        status: 'active',
-        visibility: 'owner_audit',
-        exclusiveSlotKey: 'focus'
-      }
-    ]);
   });
 
-  it('backfills encounter combatant subjects for already-migrated cadence tables', () => {
+  it('does nothing when the baseline is already applied', () => {
     const db = createDatabase(':memory:');
-    const migrationsDir = new URL('../../../src/db/migrations/', import.meta.url);
 
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        name TEXT PRIMARY KEY
-      )
-    `);
-
-    for (const file of [
-      '0001_init.sql',
-      '0002_session_scene_state.sql',
-      '0003_campaign_modules_and_policy.sql',
-      '0004_event_log_visibility.sql',
-      '0005_character_runtime.sql',
-      '0006_policy_lifecycle_and_turns.sql',
-      '0007_turn_explanations.sql',
-      '0008_resource_effect_runtime.sql',
-      '0009_progression_and_cadence.sql',
-      '0010_cadence_integrity_guards.sql',
-      '0011_narrative_state.sql',
-      '0012_turn_explanation_state_ids.sql',
-      '0013_pending_narrative_influences.sql',
-      '0014_session_lifecycle.sql',
-      '0015_rules_compendium_foundation.sql',
-      '0016_character_derived_state.sql',
-      '0017_runtime_subjects_owned_collections_and_entities.sql',
-      '0018_owned_runtime_collections.sql',
-      '0019_instantiated_encounter_entities.sql'
-    ]) {
-      db.exec(fs.readFileSync(new URL(file, migrationsDir), 'utf8'));
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
-    }
-
-    db.prepare(
-      `INSERT INTO campaigns (
-         id,
-         name,
-         play_mode,
-         system_module_id,
-         system_module_version,
-         locale,
-         active_policy_version
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run('camp-1', 'Ashfall', 'solo', 'example-fantasy', '0.2.0', 'en', 1);
-
-    db.prepare(
-      `INSERT INTO sessions (
-         id,
-         campaign_id,
-         title,
-         recap
-       ) VALUES (?, ?, ?, ?)`
-    ).run('session-1', 'camp-1', 'Session 1', '');
-
-    db.prepare(
-      `INSERT INTO encounter_states (
-         encounter_id,
-         session_id,
-         status,
-         active_combatant_id,
-         active_turn_number,
-         initiative_order_version
-       ) VALUES (?, ?, ?, ?, ?, ?)`
-    ).run('enc_1', 'session-1', 'active', null, 1, 1);
-
-    db.prepare(
-      `INSERT INTO encounter_combatant_states (
-         encounter_id,
-         combatant_id,
-         character_id,
-         display_name,
-         side_key,
-       participation_status,
-       initiative_rank,
-       initiative_score,
-       tie_breaker
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run('enc_1', 'npc_1', null, 'Bandit', 'foes', 'active', 1, 12, 0);
-
-    db.prepare(
-      `UPDATE encounter_states
-       SET active_combatant_id = ?
-       WHERE encounter_id = ?`
-    ).run('npc_1', 'enc_1');
+    runMigrations(db);
+    const tablesAfterFirstRun = listTables(db);
 
     expect(() => {
       runMigrations(db);
     }).not.toThrow();
+    expect(listAppliedMigrations(db)).toEqual(['0001_baseline.sql']);
+    expect(listTables(db)).toEqual(tablesAfterFirstRun);
+  });
 
-    expect(
-      db
-        .prepare('SELECT name FROM schema_migrations WHERE name = ?')
-        .get('0020_cadence_combatant_subject_backfill.sql')
-    ).toBeTruthy();
+  it('refuses a database created before the baseline and names its path', async () => {
+    const dataFile = await createTempDatabasePath();
+    const oldDb = createDatabase(dataFile);
 
-    expect(
-      db
-        .prepare(
-          `SELECT
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             character_id AS characterId
-           FROM encounter_combatant_states
-           WHERE encounter_id = ? AND combatant_id = ?`
-        )
-        .get('enc_1', 'npc_1')
-    ).toEqual({
-      subjectKind: 'encounter_entity',
-      subjectId: 'npc_1',
-      characterId: null
-    });
+    oldDb.exec(`
+      CREATE TABLE schema_migrations (name TEXT PRIMARY KEY);
+      INSERT INTO schema_migrations (name) VALUES ('0001_init.sql'), ('0002_session_scene_state.sql');
+      CREATE TABLE campaigns (id TEXT PRIMARY KEY, name TEXT NOT NULL, play_mode TEXT NOT NULL);
+    `);
+    oldDb.close();
 
-    expect(
-      db
-        .prepare(
-          `SELECT
-             active_combatant_id AS activeCombatantId
-           FROM encounter_states
-           WHERE encounter_id = ?`
-        )
-        .get('enc_1')
-    ).toEqual({
-      activeCombatantId: 'npc_1'
-    });
+    const db = createDatabase(dataFile);
+
+    expect(() => {
+      runMigrations(db);
+    }).toThrow(
+      `The database at ${realpathSync(dataFile)} was created by an older development version and cannot be ` +
+        'upgraded (unknown migrations: 0001_init.sql and 1 more). Delete it ' +
+        'and start again; a new database is created on the next run.'
+    );
+    expect(listAppliedMigrations(db)).toEqual(['0001_init.sql', '0002_session_scene_state.sql']);
+    expect(listTables(db)).toEqual(['campaigns', 'schema_migrations']);
+  });
+
+  it('refuses an in-memory database with an unknown migration history', () => {
+    const db = createDatabase(':memory:');
+
+    db.exec(`
+      CREATE TABLE schema_migrations (name TEXT PRIMARY KEY);
+      INSERT INTO schema_migrations (name) VALUES ('0020_cadence_combatant_subject_backfill.sql');
+    `);
+
+    expect(() => {
+      runMigrations(db);
+    }).toThrow(
+      /^The in-memory database was created by an older development version and cannot be upgraded \(unknown migrations: 0020_cadence_combatant_subject_backfill\.sql\)\./
+    );
   });
 
   it('creates narrative-state tables with the approved enum constraints', () => {

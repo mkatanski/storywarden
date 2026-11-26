@@ -58,6 +58,10 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
+### Local database
+
+Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`src/db/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+
 ### Default model
 
 The default is `gpt-6.2-sol` with `medium` reasoning effort, chosen on 2026-11-25 from the model catalog of the Codex CLI bundled with `@openai/codex-sdk` 0.172. Game mechanics run in deterministic MCP tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. `gpt-6.2-sol` is the catalog's fast default model, and `medium` keeps turns responsive and cheaper than the previous `gpt-5.4` + `xhigh` default (`gpt-5.4` is no longer in the catalog).
@@ -67,10 +71,8 @@ For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capabl
 See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.
 
-## V1 Features
+## Features
 
-- platform-readiness epics are complete on `main`
-- current next major milestone is the first real D&D system module
 - Codex SDK live GM runtime with local subscription or API-backed auth
 - deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, cadence, and narrative state
 - SQLite source of truth
@@ -86,7 +88,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
 - pack-scoped rules and compendium indexing with exact lookup, FTS search, structured filtering, relationship traversal, and play-bundle assembly
-- bounded Phase 1 capability families with shipped foundations for `rules_compendium_access`, `advancement_derived_actor_state`, `owned_runtime_collections`, and `entity_instantiation`
+- bounded capability families with shipped foundations for `rules_compendium_access`, `advancement_derived_actor_state`, `owned_runtime_collections`, and `entity_instantiation`
 - runtime-owned item/prepared-power state and light encounter-entity instantiation wired through explicit runtime subjects
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives

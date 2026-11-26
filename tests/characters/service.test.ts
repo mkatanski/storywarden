@@ -8,10 +8,10 @@ import { expect } from '../support/expect.js';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
-import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
 import { createCharacterDerivedStateRepository } from '../../src/db/repositories/character-derived-state-repository.js';
-import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createOwnedItemRepository } from '../../src/db/repositories/owned-item-repository.js';
 import { createPreparedPowerRepository } from '../../src/db/repositories/prepared-power-repository.js';
 import { createCharacterService } from '../../src/characters/service.js';
@@ -94,8 +94,8 @@ describe('createCharacterService', () => {
 
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -110,13 +110,6 @@ describe('createCharacterService', () => {
 
     const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
-
-    db.prepare(
-      `
-        INSERT INTO characters (id, campaign_id, name, level, hp_current, hp_max)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `
-    ).run('legacy_pc', campaignId, 'Rook', 2, 8, 8);
 
     const service = createCharacterService({
       dataDir,
@@ -153,9 +146,9 @@ describe('createCharacterService', () => {
     expect(defined(importedCharacter, 'imported character').moduleSheet).not.toHaveProperty(
       'resources'
     );
-    expect(resourceRepo.listByCharacter(imported.characterId)).toEqual([
+    expect(resourceRepo.listBySubject({ kind: 'character', id: imported.characterId })).toEqual([
       expect.objectContaining({
-        characterId: imported.characterId,
+        subject: { kind: 'character', id: imported.characterId },
         resourceId: 'stamina',
         currentValue: 6,
         maxValue: 6,
@@ -170,12 +163,6 @@ describe('createCharacterService', () => {
         displayName: 'Tamsin Vale',
         summary: ['Scout', 'Border watch apprentice'],
         sourceLibraryId: 'apprentice-scout'
-      },
-      {
-        id: 'legacy_pc',
-        kind: 'legacy',
-        displayName: 'Rook',
-        summary: ['Level 2', 'HP 8/8']
       }
     ]);
 
@@ -201,7 +188,7 @@ describe('createCharacterService', () => {
     );
 
     resourceRepo.upsert({
-      characterId: imported.characterId,
+      subject: { kind: 'character', id: imported.characterId },
       resourceId: 'stamina',
       currentValue: 4,
       maxValue: 6,
@@ -228,7 +215,7 @@ describe('createCharacterService', () => {
     expect(defined(reloadedCharacter, 'reloaded character').moduleSheet).not.toHaveProperty(
       'resources'
     );
-    expect(resourceRepo.get(imported.characterId, 'stamina')).toEqual(
+    expect(resourceRepo.get({ kind: 'character', id: imported.characterId }, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 4,
         maxValue: 6,
@@ -246,8 +233,8 @@ describe('createCharacterService', () => {
 
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -337,7 +324,7 @@ describe('createCharacterService', () => {
     });
 
     resourceRepo.upsert({
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resourceId: 'focus',
       currentValue: 5,
       maxValue: 8,
@@ -385,7 +372,7 @@ describe('createCharacterService', () => {
     );
     expect(repo.get(characterId)?.derivedCache).not.toHaveProperty('retainedFlag');
 
-    expect(resourceRepo.get(characterId, 'focus')).toEqual(
+    expect(resourceRepo.get({ kind: 'character', id: characterId }, 'focus')).toEqual(
       expect.objectContaining({
         currentValue: 5,
         maxValue: 8,
@@ -401,8 +388,8 @@ describe('createCharacterService', () => {
 
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -703,8 +690,8 @@ describe('createCharacterService', () => {
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
     const derivedRepo = createCharacterDerivedStateRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
       playMode: 'solo'
@@ -797,8 +784,8 @@ describe('createCharacterService', () => {
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
     const derivedRepo = createCharacterDerivedStateRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
       playMode: 'solo'
@@ -880,7 +867,7 @@ describe('createCharacterService', () => {
 
     const campaigns = createCampaignRepository(db);
     const repo = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -895,7 +882,7 @@ describe('createCharacterService', () => {
       projectionService: {
         reconcileCharacterState(input: { character: { id: string } }) {
           resourceRepo.upsert({
-            characterId: input.character.id,
+            subject: { kind: 'character', id: input.character.id },
             resourceId: 'focus',
             currentValue: 1,
             maxValue: 1,

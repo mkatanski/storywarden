@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createCharacterStateProjectionService } from '../../src/character-state/projection-service.js';
 import type { EffectsDocument, ResourcesDocument } from '../../src/character-state/types.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
-import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { defined } from '../support/defined.js';
 
@@ -14,8 +14,8 @@ function createContext() {
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
-  const resourceRepo = createCharacterResourceRepository(db);
-  const effectRepo = createCharacterEffectRepository(db);
+  const resourceRepo = createRuntimeSubjectResourceRepository(db);
+  const effectRepo = createRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo'
@@ -122,16 +122,16 @@ describe('createCharacterStateProjectionService', () => {
       visibilityChangedResources: []
     });
 
-    expect(resourceRepo.listByCharacter(character.id)).toEqual([
+    expect(resourceRepo.listBySubject({ kind: 'character', id: character.id })).toEqual([
       expect.objectContaining({
-        characterId: character.id,
+        subject: { kind: 'character', id: character.id },
         resourceId: 'focus',
         currentValue: 1,
         maxValue: 2,
         visibility: 'owner_audit'
       }),
       expect.objectContaining({
-        characterId: character.id,
+        subject: { kind: 'character', id: character.id },
         resourceId: 'stamina',
         currentValue: 3,
         maxValue: 6,
@@ -139,7 +139,7 @@ describe('createCharacterStateProjectionService', () => {
       })
     ]);
 
-    expect(effectRepo.listActiveByCharacter(character.id)).toEqual([]);
+    expect(effectRepo.listActiveBySubject({ kind: 'character', id: character.id })).toEqual([]);
   });
 
   it('preserves current values on reload and clamps only when maxValue drops', () => {
@@ -151,7 +151,7 @@ describe('createCharacterStateProjectionService', () => {
     });
 
     resourceRepo.upsert({
-      characterId: character.id,
+      subject: { kind: 'character', id: character.id },
       resourceId: 'stamina',
       currentValue: 5,
       maxValue: 6,
@@ -170,7 +170,7 @@ describe('createCharacterStateProjectionService', () => {
       maxValueChangedResources: [],
       visibilityChangedResources: []
     });
-    expect(resourceRepo.get(character.id, 'stamina')).toEqual(
+    expect(resourceRepo.get({ kind: 'character', id: character.id }, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 5,
         maxValue: 6
@@ -212,7 +212,7 @@ describe('createCharacterStateProjectionService', () => {
       ],
       visibilityChangedResources: []
     });
-    expect(resourceRepo.get(character.id, 'stamina')).toEqual(
+    expect(resourceRepo.get({ kind: 'character', id: character.id }, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 4,
         maxValue: 4
@@ -229,7 +229,7 @@ describe('createCharacterStateProjectionService', () => {
     });
 
     resourceRepo.upsert({
-      characterId: character.id,
+      subject: { kind: 'character', id: character.id },
       resourceId: 'stamina',
       currentValue: 5,
       maxValue: 5,
@@ -260,7 +260,7 @@ describe('createCharacterStateProjectionService', () => {
         }
       ]
     });
-    expect(resourceRepo.get(character.id, 'stamina')).toEqual(
+    expect(resourceRepo.get({ kind: 'character', id: character.id }, 'stamina')).toEqual(
       expect.objectContaining({
         currentValue: 5,
         maxValue: 6,
@@ -273,7 +273,7 @@ describe('createCharacterStateProjectionService', () => {
     const { character, projectionService, resourceRepo } = createContext();
 
     resourceRepo.upsert({
-      characterId: character.id,
+      subject: { kind: 'character', id: character.id },
       resourceId: 'orphaned',
       currentValue: 1,
       maxValue: 1,
@@ -293,7 +293,7 @@ describe('createCharacterStateProjectionService', () => {
 
     effectRepo.create({
       id: 'fx_1',
-      characterId: character.id,
+      subject: { kind: 'character', id: character.id },
       effectId: 'orphaned_effect',
       status: 'active',
       visibility: 'public',

@@ -272,7 +272,7 @@ describe('createExplanationRepository', () => {
 });
 
 describe('serializeOwnerAudit', () => {
-  it('preserves the legacy audit payload shape', () => {
+  it('reduces event-log entries to kind, payload, and visibility', () => {
     expect(
       serializeOwnerAudit([
         {

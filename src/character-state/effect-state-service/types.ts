@@ -77,34 +77,17 @@ export type ExpireEffectsResult = {
 
 export type EffectStateService = {
   listEffects(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-  listCharacterEffects(characterId: string): RuntimeSubjectEffectStateRow[];
-  applyEffect(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          effectId: string;
-          reasonCode: string;
-          state?: Record<string, unknown>;
-        }
-      | {
-          characterId: string;
-          effectId: string;
-          reasonCode: string;
-          state?: Record<string, unknown>;
-        }
-  ): ApplyEffectResult;
+  applyEffect(input: {
+    subject: RuntimeSubjectRef;
+    effectId: string;
+    reasonCode: string;
+    state?: Record<string, unknown>;
+  }): ApplyEffectResult;
   removeEffect(input: { effectStateId: string; reasonCode: string }): RemoveEffectResult;
-  evaluateEffectExpiry(
-    input:
-      | {
-          subject: RuntimeSubjectRef;
-          context: EffectExpiryContext;
-        }
-      | {
-          characterId: string;
-          context: EffectExpiryContext;
-        }
-  ): EffectExpiryEvaluation;
+  evaluateEffectExpiry(input: {
+    subject: RuntimeSubjectRef;
+    context: EffectExpiryContext;
+  }): EffectExpiryEvaluation;
   expireEffects(input: {
     effectStateIds: string[];
     durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;

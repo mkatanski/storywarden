@@ -93,7 +93,7 @@ const narrativeStateRowSchema = z.union([
   narrativeThreadRowSchema
 ]);
 
-/** `{ row }`, the same shape `resolve_narrative_state` uses for its row (spec IBC 1). */
+/** `{ row }`, the same shape `resolve_narrative_state` uses for its row. */
 export const promoteNarrativeStateOutputSchema = z
   .object({ row: narrativeStateRowSchema })
   .strict();

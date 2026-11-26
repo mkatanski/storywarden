@@ -37,12 +37,6 @@ export function createEffectStateService(input: {
     listEffects(subject: RuntimeSubjectRef) {
       return input.effectRepo.listActiveBySubject(subject);
     },
-    listCharacterEffects(characterId: string) {
-      return input.effectRepo.listActiveBySubject({
-        kind: 'character',
-        id: characterId
-      });
-    },
     applyEffect: (inputValue) => applyEffect(deps, inputValue),
     removeEffect: (inputValue) => removeEffect(deps, inputValue),
     evaluateEffectExpiry: (inputValue) => evaluateEffectExpiry(deps, inputValue),

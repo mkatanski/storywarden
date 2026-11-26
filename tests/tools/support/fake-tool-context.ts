@@ -43,7 +43,6 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
     effectRepo: { get: notStubbed('effectRepo.get') },
     resourceStateService: {
       listResources: notStubbed('resourceStateService.listResources'),
-      listCharacterResources: notStubbed('resourceStateService.listCharacterResources'),
       restoreResource: notStubbed('resourceStateService.restoreResource'),
       setResourceValue: notStubbed('resourceStateService.setResourceValue'),
       spendResource: notStubbed('resourceStateService.spendResource')
@@ -53,7 +52,6 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
       evaluateEffectExpiry: notStubbed('effectStateService.evaluateEffectExpiry'),
       expireEffects: notStubbed('effectStateService.expireEffects'),
       listEffects: notStubbed('effectStateService.listEffects'),
-      listCharacterEffects: notStubbed('effectStateService.listCharacterEffects'),
       removeEffect: notStubbed('effectStateService.removeEffect')
     },
     recoveryService: { applyRecovery: notStubbed('recoveryService.applyRecovery') },

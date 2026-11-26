@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createCharacterEffectRepository } from '../../src/db/repositories/character-effect-repository.js';
-import { createCharacterResourceRepository } from '../../src/db/repositories/character-resource-repository.js';
+import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createEffectStateService } from '../../src/character-state/effect-state-service.js';
 import { createRecoveryService } from '../../src/character-state/recovery-service.js';
 import { createResourceStateService } from '../../src/character-state/resource-state-service.js';
+
+const pc1 = { kind: 'character' as const, id: 'pc_1' };
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -18,8 +20,8 @@ function seedService() {
 
   const campaigns = createCampaignRepository(db);
   const characters = createCharacterRepository(db);
-  const resourceRepo = createCharacterResourceRepository(db);
-  const effectRepo = createCharacterEffectRepository(db);
+  const resourceRepo = createRuntimeSubjectResourceRepository(db);
+  const effectRepo = createRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo'
@@ -41,7 +43,7 @@ function seedService() {
   });
 
   resourceRepo.upsert({
-    characterId: 'pc_1',
+    subject: pc1,
     resourceId: 'stamina',
     currentValue: 2,
     maxValue: 6,
@@ -49,7 +51,7 @@ function seedService() {
   });
 
   resourceRepo.upsert({
-    characterId: 'pc_1',
+    subject: pc1,
     resourceId: 'focus',
     currentValue: 1,
     maxValue: 3,
@@ -57,7 +59,7 @@ function seedService() {
   });
 
   resourceRepo.upsert({
-    characterId: 'pc_1',
+    subject: pc1,
     resourceId: 'resolve',
     currentValue: 4,
     maxValue: 5,
@@ -66,7 +68,7 @@ function seedService() {
 
   effectRepo.create({
     id: 'fx_1',
-    characterId: 'pc_1',
+    subject: pc1,
     effectId: 'lingering_silence',
     status: 'active',
     visibility: 'gm_hidden',
@@ -77,7 +79,7 @@ function seedService() {
 
   effectRepo.create({
     id: 'fx_2',
-    characterId: 'pc_1',
+    subject: pc1,
     effectId: 'lingering_silence',
     status: 'active',
     visibility: 'gm_hidden',
@@ -88,7 +90,7 @@ function seedService() {
 
   effectRepo.create({
     id: 'fx_3',
-    characterId: 'pc_1',
+    subject: pc1,
     effectId: 'watchful_focus',
     status: 'active',
     visibility: 'public',
@@ -241,7 +243,7 @@ describe('createRecoveryService', () => {
     const { service, resourceRepo, effectRepo } = seedService();
 
     const result = service.applyRecovery({
-      characterId: 'pc_1',
+      subject: pc1,
       recoveryId: 'breather',
       context: {
         elapsed: {
@@ -315,15 +317,15 @@ describe('createRecoveryService', () => {
       ]
     });
 
-    expect(resourceRepo.get('pc_1', 'stamina')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'stamina')).toMatchObject({
       currentValue: 6,
       maxValue: 6
     });
-    expect(resourceRepo.get('pc_1', 'focus')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'focus')).toMatchObject({
       currentValue: 3,
       maxValue: 3
     });
-    expect(resourceRepo.get('pc_1', 'resolve')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'resolve')).toMatchObject({
       currentValue: 2,
       maxValue: 5
     });
@@ -374,9 +376,6 @@ describe('createRecoveryService', () => {
           listResources() {
             return [];
           },
-          listCharacterResources() {
-            return [];
-          },
           restoreResource() {
             throw new Error('not used');
           },
@@ -386,9 +385,6 @@ describe('createRecoveryService', () => {
         },
         effectService: {
           listEffects() {
-            return [];
-          },
-          listCharacterEffects() {
             return [];
           },
           removeEffect() {
@@ -436,9 +432,6 @@ describe('createRecoveryService', () => {
           listResources() {
             return [];
           },
-          listCharacterResources() {
-            return [];
-          },
           restoreResource() {
             throw new Error('not used');
           },
@@ -448,9 +441,6 @@ describe('createRecoveryService', () => {
         },
         effectService: {
           listEffects() {
-            return [];
-          },
-          listCharacterEffects() {
             return [];
           },
           removeEffect() {
@@ -467,7 +457,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'missing_recovery',
         context: {
           elapsed: {
@@ -486,7 +476,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'breather',
         context: {
           elapsed: {
@@ -505,7 +495,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'breather',
         context: {
           elapsed: {
@@ -524,7 +514,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'breather',
         context: {
           elapsed: {
@@ -543,7 +533,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'unstable_breather',
         context: {
           elapsed: {
@@ -556,11 +546,11 @@ describe('createRecoveryService', () => {
       })
     ).toThrow(/value must be between 0 and 3/);
 
-    expect(resourceRepo.get('pc_1', 'stamina')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'stamina')).toMatchObject({
       currentValue: 2,
       maxValue: 6
     });
-    expect(resourceRepo.get('pc_1', 'focus')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'focus')).toMatchObject({
       currentValue: 1,
       maxValue: 3
     });
@@ -578,8 +568,8 @@ describe('createRecoveryService', () => {
 
     const campaigns = createCampaignRepository(db);
     const characters = createCharacterRepository(db);
-    const resourceRepo = createCharacterResourceRepository(db);
-    const effectRepo = createCharacterEffectRepository(db);
+    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const effectRepo = createRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo'
@@ -601,7 +591,7 @@ describe('createRecoveryService', () => {
     });
 
     resourceRepo.upsert({
-      characterId: 'pc_1',
+      subject: pc1,
       resourceId: 'stamina',
       currentValue: 2,
       maxValue: 6,
@@ -610,7 +600,7 @@ describe('createRecoveryService', () => {
 
     effectRepo.create({
       id: 'fx_1',
-      characterId: 'pc_1',
+      subject: pc1,
       effectId: 'lingering_silence',
       status: 'active',
       visibility: 'gm_hidden',
@@ -667,14 +657,7 @@ describe('createRecoveryService', () => {
       }),
       effectService: {
         listEffects(subject) {
-          if (subject.kind !== 'character') {
-            return [];
-          }
-
-          return effectRepo.listActiveByCharacter(subject.id);
-        },
-        listCharacterEffects(characterId: string) {
-          return effectRepo.listActiveByCharacter(characterId);
+          return effectRepo.listActiveBySubject(subject);
         },
         removeEffect() {
           throw new Error('remove effect failed');
@@ -685,7 +668,7 @@ describe('createRecoveryService', () => {
 
     expect(() =>
       service.applyRecovery({
-        characterId: 'pc_1',
+        subject: pc1,
         recoveryId: 'breather',
         context: {
           elapsed: {
@@ -698,7 +681,7 @@ describe('createRecoveryService', () => {
       })
     ).toThrow(/remove effect failed/);
 
-    expect(resourceRepo.get('pc_1', 'stamina')).toMatchObject({
+    expect(resourceRepo.get(pc1, 'stamina')).toMatchObject({
       currentValue: 2,
       maxValue: 6
     });

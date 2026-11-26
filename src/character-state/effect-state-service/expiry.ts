@@ -2,7 +2,7 @@ import type { RuntimeSubjectEffectStateRow } from '../../db/repositories/runtime
 import type { EffectDefinition } from '../types.js';
 import { normalizeReasonCode } from '../resource-state-service.js';
 import { getEffectDefinition } from './definitions.js';
-import { assertActiveEffect, normalizeSubject, nowIso } from './effect-rows.js';
+import { assertActiveEffect, nowIso } from './effect-rows.js';
 import {
   parseEffectExpiryContext,
   parseEffectStateId,
@@ -115,10 +115,8 @@ function assertValidDurationUpdate(input: {
 /** Works out which active effects expire and which only count down; writes nothing. */
 export function evaluateEffectExpiry(
   deps: Pick<EffectStateDeps, 'effectRepo'>,
-  inputValue: Parameters<EffectStateService['evaluateEffectExpiry']>[0]
+  { subject, context }: Parameters<EffectStateService['evaluateEffectExpiry']>[0]
 ): EffectExpiryEvaluation {
-  const subject = normalizeSubject(inputValue);
-  const { context } = inputValue;
   const normalizedContext = parseEffectExpiryContext(context);
   const expiringEffectIds: string[] = [];
   const durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }> = [];

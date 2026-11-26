@@ -66,6 +66,6 @@ describe('scope checks', () => {
     ).toThrow('Character not found: pc-other-module');
     expect(() =>
       assertScopedCollectionOwner(ctx, { kind: 'encounter_entity', id: 'goblin-1' })
-    ).toThrow('Phase 1 owned runtime collections only support character owners');
+    ).toThrow('Owned runtime collections only support character owners');
   });
 });
