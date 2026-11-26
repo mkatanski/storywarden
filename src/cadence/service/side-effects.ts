@@ -1,7 +1,7 @@
+import type { ProgressionRecordDraft } from '../progression-records.js';
 import type { CadenceDerivedContext } from '../types.js';
 import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
-import { parseCharacterSubjects } from './rest-subjects.js';
-import type { CadenceServiceInput, ProgressionRecordDraft } from './types.js';
+import type { CadenceServiceInput } from './types.js';
 
 export type CadenceSideEffectDeps = Pick<
   CadenceServiceInput,
@@ -49,8 +49,8 @@ export function expireEffectsAndApplyRecoveries(
         })),
         {
           kind: 'elapsed_time',
-          unit: String(record.payload.unit),
-          amount: Number(record.payload.amount)
+          unit: record.payload.unit,
+          amount: record.payload.amount
         }
       );
       continue;
@@ -63,8 +63,8 @@ export function expireEffectsAndApplyRecoveries(
 
       applyEffectExpiry(deps, subjects, {
         kind: 'step_advanced',
-        counter: String(record.payload.counterKey),
-        amount: Number(record.payload.amount)
+        counter: record.payload.counterKey,
+        amount: record.payload.amount
       });
       continue;
     }
@@ -73,10 +73,8 @@ export function expireEffectsAndApplyRecoveries(
       continue;
     }
 
-    const completionRecoveries = Array.isArray(record.payload.completionRecoveries)
-      ? record.payload.completionRecoveries.map((value) => String(value))
-      : [];
-    const subjects = parseCharacterSubjects(record.payload.subjects);
+    const { subjects, completionRecoveries, elapsedUnit, elapsedAmount, interrupted } =
+      record.payload;
 
     for (const subject of subjects) {
       for (const recoveryId of completionRecoveries) {
@@ -85,10 +83,10 @@ export function expireEffectsAndApplyRecoveries(
           recoveryId,
           context: {
             elapsed: {
-              unit: String(record.payload.elapsedUnit),
-              amount: Number(record.payload.elapsedAmount)
+              unit: elapsedUnit,
+              amount: elapsedAmount
             },
-            interrupted: Boolean(record.payload.interrupted)
+            interrupted
           },
           reasonCode: 'rest_completed'
         });

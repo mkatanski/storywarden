@@ -2,6 +2,13 @@ import { z } from 'zod';
 import type { EffectExpiryContext } from '../character-state/effect-state-service.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { runtimeSubjectRefSchema } from '../runtime-subjects/types.js';
+import type { ProgressionRecordKind, ProgressionScopeType } from './progression-records.js';
+
+export type {
+  ProgressionRecord,
+  ProgressionRecordKind,
+  ProgressionScopeType
+} from './progression-records.js';
 
 const definitionIdSchema = z.string().trim().min(1);
 
@@ -94,37 +101,6 @@ export const cadenceDefinitionsDocumentSchema = z
   });
 
 export type CadenceDefinitionsDocument = z.infer<typeof cadenceDefinitionsDocumentSchema>;
-export type ProgressionScopeType = 'session' | 'encounter' | 'combatant' | 'character';
-export type ProgressionRecordKind =
-  | 'combat_started'
-  | 'combat_ended'
-  | 'combatant_added'
-  | 'combatant_removed'
-  | 'initiative_order_set'
-  | 'round_advanced'
-  | 'turn_started'
-  | 'turn_ended'
-  | 'action_slot_opened'
-  | 'action_slot_consumed'
-  | 'time_advanced'
-  | 'travel_pace_set'
-  | 'rest_started'
-  | 'rest_completed'
-  | 'rest_interrupted';
-
-export type ProgressionRecord = {
-  id: string;
-  sessionId: string;
-  sequence: number;
-  scopeType: ProgressionScopeType;
-  scopeId: string;
-  kind: ProgressionRecordKind;
-  payload: Record<string, unknown>;
-  originTurnId: string;
-  originPolicyVersionId: number;
-  createdAt: string;
-};
-
 export type CadenceSnapshot = {
   activeEncounter: null | {
     encounterId: string;

@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import type {
+  ProgressionPayloadByKind,
+  ProgressionRecordDraftByKind
+} from '../../progression-records.js';
 import type { CadenceDefinitionsDocument } from '../../types.js';
 import type {
   CadenceCommandByKind,
@@ -32,19 +36,38 @@ function getActionSlotOpenRecords(
   encounterId: string,
   combatantId: string,
   trigger: 'combat_started' | 'turn_started' | 'round_advanced'
-) {
+): Array<ProgressionRecordDraftByKind['action_slot_opened']> {
   return cadenceDefinitions.actionSlots
     .filter((slot) => slot.refreshOn.includes(trigger))
     .map((slot) => ({
-      scopeType: 'combatant' as const,
+      scopeType: 'combatant',
       scopeId: combatantId,
-      kind: 'action_slot_opened' as const,
+      kind: 'action_slot_opened',
       payload: {
         encounterId,
         combatantId,
         slotKey: slot.id
       }
     }));
+}
+
+// Copies only the roster fields, so the payload matches its schema whatever else the command
+// carries.
+function getCombatantAddedRecord(
+  encounterId: string,
+  combatant: ProgressionPayloadByKind['combatant_added']
+): ProgressionRecordDraftByKind['combatant_added'] {
+  return {
+    scopeType: 'encounter',
+    scopeId: encounterId,
+    kind: 'combatant_added',
+    payload: {
+      combatantId: combatant.combatantId,
+      displayName: combatant.displayName,
+      subject: combatant.subject,
+      ...(combatant.sideKey === undefined ? {} : { sideKey: combatant.sideKey })
+    }
+  };
 }
 
 function startCombat(deps: CombatCommandDeps, command: CadenceCommandByKind['start_combat']) {
@@ -60,12 +83,7 @@ function startCombat(deps: CombatCommandDeps, command: CadenceCommandByKind['sta
       kind: 'combat_started',
       payload: { encounterId }
     },
-    ...command.combatants.map((combatant) => ({
-      scopeType: 'encounter' as const,
-      scopeId: encounterId,
-      kind: 'combatant_added' as const,
-      payload: combatant
-    })),
+    ...command.combatants.map((combatant) => getCombatantAddedRecord(encounterId, combatant)),
     {
       scopeType: 'encounter',
       scopeId: encounterId,
@@ -123,14 +141,7 @@ function endCombat(deps: CombatCommandDeps, command: CadenceCommandByKind['end_c
 
 function addCombatant(deps: CombatCommandDeps, command: CadenceCommandByKind['add_combatant']) {
   assertEncounter(deps.cadenceState, command.encounterId);
-  return deps.commit([
-    {
-      scopeType: 'encounter',
-      scopeId: command.encounterId,
-      kind: 'combatant_added',
-      payload: command
-    }
-  ]);
+  return deps.commit([getCombatantAddedRecord(command.encounterId, command)]);
 }
 
 function removeCombatant(

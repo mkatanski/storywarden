@@ -1,53 +1,42 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  ProgressionRecord,
-  ProgressionRecordKind,
-  ProgressionScopeType
-} from '../../cadence/types.js';
+import {
+  parseProgressionRecordDrafts,
+  parseStoredProgressionRecord,
+  type ProgressionRecord,
+  type ProgressionRecordDraft
+} from '../../cadence/progression-records.js';
 import type { GameDb } from '../database.js';
 
+type AppendBatchInput = {
+  sessionId: string;
+  originTurnId: string;
+  originPolicyVersionId: number;
+  records: Array<ProgressionRecordDraft>;
+};
+
+// Payloads are checked against their record kind on append and again on read.
 export type ProgressionRepository = {
-  appendBatch(input: {
-    sessionId: string;
-    originTurnId: string;
-    originPolicyVersionId: number;
-    records: Array<{
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      kind: ProgressionRecordKind;
-      payload: Record<string, unknown>;
-    }>;
-  }): ProgressionRecord[];
+  appendBatch(input: AppendBatchInput): ProgressionRecord[];
   listBySession(sessionId: string): ProgressionRecord[];
 };
 
 export function createProgressionRepository(db: GameDb): ProgressionRepository {
-  const appendBatchTx = db.transaction(
-    (input: {
-      sessionId: string;
-      originTurnId: string;
-      originPolicyVersionId: number;
-      records: Array<{
-        scopeType: ProgressionScopeType;
-        scopeId: string;
-        kind: ProgressionRecordKind;
-        payload: Record<string, unknown>;
-      }>;
-    }) => {
-      const next = db
-        .prepare(
-          `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
+  const appendBatchTx = db.transaction((input: AppendBatchInput): ProgressionRecord[] => {
+    const records = parseProgressionRecordDrafts(input.records);
+    const next = db
+      .prepare(
+        `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
          FROM progression_records
          WHERE session_id = ?`
-        )
-        .get(input.sessionId) as { currentSequence: number };
+      )
+      .get(input.sessionId) as { currentSequence: number };
 
-      return input.records.map((record, index) => {
-        const id = randomUUID();
-        const sequence = next.currentSequence + index + 1;
+    return records.map((record, index) => {
+      const id = randomUUID();
+      const sequence = next.currentSequence + index + 1;
 
-        db.prepare(
-          `INSERT INTO progression_records (
+      db.prepare(
+        `INSERT INTO progression_records (
            id,
            session_id,
            sequence,
@@ -58,33 +47,29 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
            origin_turn_id,
            origin_policy_version_id
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          id,
-          input.sessionId,
-          sequence,
-          record.scopeType,
-          record.scopeId,
-          record.kind,
-          JSON.stringify(record.payload),
-          input.originTurnId,
-          input.originPolicyVersionId
-        );
+      ).run(
+        id,
+        input.sessionId,
+        sequence,
+        record.scopeType,
+        record.scopeId,
+        record.kind,
+        JSON.stringify(record.payload),
+        input.originTurnId,
+        input.originPolicyVersionId
+      );
 
-        return {
-          id,
-          sessionId: input.sessionId,
-          sequence,
-          scopeType: record.scopeType,
-          scopeId: record.scopeId,
-          kind: record.kind,
-          payload: record.payload,
-          originTurnId: input.originTurnId,
-          originPolicyVersionId: input.originPolicyVersionId,
-          createdAt: ''
-        } satisfies ProgressionRecord;
-      });
-    }
-  );
+      return {
+        id,
+        sessionId: input.sessionId,
+        sequence,
+        originTurnId: input.originTurnId,
+        originPolicyVersionId: input.originPolicyVersionId,
+        createdAt: '',
+        ...record
+      };
+    });
+  });
 
   return {
     appendBatch(input) {
@@ -108,23 +93,9 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
            WHERE session_id = ?
            ORDER BY sequence ASC`
         )
-        .all(sessionId) as Array<{
-        id: string;
-        sessionId: string;
-        sequence: number;
-        scopeType: ProgressionScopeType;
-        scopeId: string;
-        kind: ProgressionRecordKind;
-        payloadJson: string;
-        originTurnId: string;
-        originPolicyVersionId: number;
-        createdAt: string;
-      }>;
+        .all(sessionId) as unknown[];
 
-      return rows.map((row) => ({
-        ...row,
-        payload: JSON.parse(row.payloadJson) as Record<string, unknown>
-      }));
+      return rows.map((row) => parseStoredProgressionRecord(row));
     }
   };
 }
