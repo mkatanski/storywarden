@@ -1,25 +1,23 @@
 import type { GameDb } from '../database.js';
 import type { CharacterSummary } from '../../core/types.js';
 import { upsertRuntimeCharacter, type UpsertRuntimeCharacterInput } from './character/commands.js';
-import {
-  getRuntimeCharacter,
-  listCharacterIdsByCampaign,
-  listCharacterSummaries
-} from './character/queries.js';
+import { prepareCharacterQueries } from './character/queries.js';
 
 export function createCharacterRepository(db: GameDb) {
+  const queries = prepareCharacterQueries(db);
+
   return {
     upsert(input: UpsertRuntimeCharacterInput) {
       upsertRuntimeCharacter(db, input);
     },
     get(id: string) {
-      return getRuntimeCharacter(db, id);
+      return queries.getRuntimeCharacter(id);
     },
     listByCampaign(campaignId: string) {
-      return listCharacterIdsByCampaign(db, campaignId);
+      return queries.listCharacterIdsByCampaign(campaignId);
     },
     listSummaries(campaignId: string): CharacterSummary[] {
-      return listCharacterSummaries(db, campaignId);
+      return queries.listCharacterSummaries(campaignId);
     }
   };
 }

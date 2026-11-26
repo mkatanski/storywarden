@@ -105,4 +105,31 @@ describe('createEventLog', () => {
       })
     ]);
   });
+
+  it('names the event log rows when a stored event does not match its schema', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = createEventLog(db);
+
+    events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
+    db.prepare(`UPDATE event_log SET visibility = 'secret' WHERE id = 1`).run();
+
+    expect(() => events.listRecent('session_1')).toThrow(
+      /Unexpected event log row read from the database[\s\S]*visibility/
+    );
+    expect(() => events.listOwnerAudit('session_1')).toThrow(
+      /Unexpected event log row read from the database[\s\S]*visibility/
+    );
+  });
+
+  it('names the event when its stored payload is not valid JSON', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = createEventLog(db);
+
+    events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
+    db.prepare(`UPDATE event_log SET payload_json = '{not json' WHERE id = 1`).run();
+
+    expect(() => events.listRecent('session_1')).toThrow(/Invalid payload_json stored for event 1/);
+  });
 });

@@ -13,6 +13,63 @@ const elapsedRowSchema = z.object({
 
 // Elapsed-time totals per scope and unit.
 export function createElapsedStateRepository(db: GameDb) {
+  const selectElapsed = prepareRowQuery(db, {
+    label: 'elapsed time',
+    row: elapsedRowSchema,
+    sql: `SELECT
+            scope_type AS scopeType,
+            scope_id AS scopeId,
+            unit,
+            total_amount AS totalAmount
+          FROM progression_elapsed_state
+          WHERE scope_type = ? AND scope_id = ? AND unit = ?`
+  });
+  const selectElapsedBySession = prepareRowQuery(db, {
+    label: 'elapsed time',
+    row: elapsedRowSchema,
+    sql: `SELECT
+            scope_type AS scopeType,
+            scope_id AS scopeId,
+            unit,
+            total_amount AS totalAmount
+          FROM progression_elapsed_state
+          WHERE
+            (scope_type = 'session' AND scope_id = ?)
+            OR (
+              scope_type = 'encounter'
+              AND scope_id IN (
+                SELECT encounter_id
+                FROM encounter_states
+                WHERE session_id = ?
+              )
+            )
+            OR (
+              scope_type = 'combatant'
+              AND scope_id IN (
+                SELECT combatant_id
+                FROM encounter_combatant_states
+                WHERE encounter_id IN (
+                  SELECT encounter_id
+                  FROM encounter_states
+                  WHERE session_id = ?
+                )
+              )
+            )
+            OR (
+              scope_type = 'character'
+              AND scope_id IN (
+                SELECT id
+                FROM runtime_characters
+                WHERE campaign_id = (
+                  SELECT campaign_id
+                  FROM sessions
+                  WHERE id = ?
+                )
+              )
+            )
+          ORDER BY scope_type, scope_id, unit`
+  });
+
   return {
     addElapsed(input: {
       scopeType: ProgressionScopeType;
@@ -32,66 +89,10 @@ export function createElapsedStateRepository(db: GameDb) {
       ).run(input.scopeType, input.scopeId, input.unit, input.amount);
     },
     getElapsed(input: { scopeType: ProgressionScopeType; scopeId: string; unit: string }) {
-      return (
-        prepareRowQuery(db, {
-          label: 'elapsed time',
-          row: elapsedRowSchema,
-          sql: `SELECT
-                  scope_type AS scopeType,
-                  scope_id AS scopeId,
-                  unit,
-                  total_amount AS totalAmount
-                FROM progression_elapsed_state
-                WHERE scope_type = ? AND scope_id = ? AND unit = ?`
-        }).get(input.scopeType, input.scopeId, input.unit) ?? null
-      );
+      return selectElapsed.get(input.scopeType, input.scopeId, input.unit) ?? null;
     },
     listElapsedBySession(sessionId: string) {
-      return prepareRowQuery(db, {
-        label: 'elapsed time',
-        row: elapsedRowSchema,
-        sql: `SELECT
-                scope_type AS scopeType,
-                scope_id AS scopeId,
-                unit,
-                total_amount AS totalAmount
-              FROM progression_elapsed_state
-              WHERE
-                (scope_type = 'session' AND scope_id = ?)
-                OR (
-                  scope_type = 'encounter'
-                  AND scope_id IN (
-                    SELECT encounter_id
-                    FROM encounter_states
-                    WHERE session_id = ?
-                  )
-                )
-                OR (
-                  scope_type = 'combatant'
-                  AND scope_id IN (
-                    SELECT combatant_id
-                    FROM encounter_combatant_states
-                    WHERE encounter_id IN (
-                      SELECT encounter_id
-                      FROM encounter_states
-                      WHERE session_id = ?
-                    )
-                  )
-                )
-                OR (
-                  scope_type = 'character'
-                  AND scope_id IN (
-                    SELECT id
-                    FROM runtime_characters
-                    WHERE campaign_id = (
-                      SELECT campaign_id
-                      FROM sessions
-                      WHERE id = ?
-                    )
-                  )
-                )
-              ORDER BY scope_type, scope_id, unit`
-      }).all(sessionId, sessionId, sessionId, sessionId);
+      return selectElapsedBySession.all(sessionId, sessionId, sessionId, sessionId);
     }
   };
 }

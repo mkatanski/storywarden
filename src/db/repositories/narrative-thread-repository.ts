@@ -1,25 +1,74 @@
-import type { Visibility } from '../../audit/types.js';
+import { z } from 'zod';
+import { visibilitySchema, type Visibility } from '../../audit/types.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 import type { NarrativePromotion } from './relationship-state-repository.js';
+import { narrativePromotionSchema } from './relationship-state/rows.js';
 
-export type NarrativeThreadRow = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  title: string;
-  subjectRefKind: string | null;
-  subjectRefId: string | null;
-  targetRefKind: string | null;
-  targetRefId: string | null;
-  summary: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-  createdAt: string;
-  updatedAt: string;
-};
+const narrativeThreadRowSchema = z.object({
+  id: z.string(),
+  campaignId: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  subjectRefKind: z.string().nullable(),
+  subjectRefId: z.string().nullable(),
+  targetRefKind: z.string().nullable(),
+  targetRefId: z.string().nullable(),
+  summary: z.string(),
+  visibility: visibilitySchema,
+  promotion: narrativePromotionSchema,
+  status: z.enum(['open', 'advanced', 'resolved', 'closed', 'superseded']),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type NarrativeThreadRow = z.infer<typeof narrativeThreadRowSchema>;
 
 export function createNarrativeThreadRepository(db: GameDb) {
+  const selectById = prepareRowQuery(db, {
+    label: 'narrative thread',
+    row: narrativeThreadRowSchema,
+    sql: `SELECT
+             id,
+             campaign_id AS campaignId,
+             kind,
+             title,
+             subject_ref_kind AS subjectRefKind,
+             subject_ref_id AS subjectRefId,
+             target_ref_kind AS targetRefKind,
+             target_ref_id AS targetRefId,
+             summary,
+             visibility,
+             promotion,
+             status,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM narrative_threads
+           WHERE id = ?`
+  });
+  const selectByCampaign = prepareRowQuery(db, {
+    label: 'narrative thread',
+    row: narrativeThreadRowSchema,
+    sql: `SELECT
+             id,
+             campaign_id AS campaignId,
+             kind,
+             title,
+             subject_ref_kind AS subjectRefKind,
+             subject_ref_id AS subjectRefId,
+             target_ref_kind AS targetRefKind,
+             target_ref_id AS targetRefId,
+             summary,
+             visibility,
+             promotion,
+             status,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM narrative_threads
+           WHERE campaign_id = ?
+           ORDER BY updated_at DESC, id DESC`
+  });
+
   return {
     create(input: {
       id: string;
@@ -66,53 +115,10 @@ export function createNarrativeThreadRepository(db: GameDb) {
       );
     },
     get(id: string) {
-      const row = db
-        .prepare(
-          `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             title,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             summary,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_threads
-           WHERE id = ?`
-        )
-        .get(id) as NarrativeThreadRow | undefined;
-
-      return row ?? null;
+      return selectById.get(id) ?? null;
     },
     listByCampaign(campaignId: string) {
-      return db
-        .prepare(
-          `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             title,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             summary,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_threads
-           WHERE campaign_id = ?
-           ORDER BY updated_at DESC, id DESC`
-        )
-        .all(campaignId) as NarrativeThreadRow[];
+      return selectByCampaign.all(campaignId);
     },
     update(input: {
       id: string;

@@ -1,9 +1,13 @@
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+import { policyVersionRowSchema, type PolicyVersionRow } from './rows.js';
 
-export function listPolicyVersionsByCampaign(db: GameDb, campaignId: string) {
-  return db
-    .prepare(
-      `SELECT
+/** Policy version reads, prepared once when the repository is created. */
+export function preparePolicyVersionQueries(db: GameDb) {
+  const selectByCampaign = prepareRowQuery(db, {
+    label: 'campaign policy version',
+    row: policyVersionRowSchema,
+    sql: `SELECT
              campaign_id AS campaignId,
              version,
              status,
@@ -12,6 +16,11 @@ export function listPolicyVersionsByCampaign(db: GameDb, campaignId: string) {
            FROM campaign_policy_versions
            WHERE campaign_id = ?
            ORDER BY version ASC`
-    )
-    .all(campaignId);
+  });
+
+  return {
+    listPolicyVersionsByCampaign(campaignId: string): PolicyVersionRow[] {
+      return selectByCampaign.all(campaignId);
+    }
+  };
 }

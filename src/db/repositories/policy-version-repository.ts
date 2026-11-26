@@ -1,27 +1,30 @@
 import type { GameDb } from '../database.js';
 import {
   activatePolicyVersion,
+  preparePolicyVersionLookups,
   upsertActivePolicyVersion,
   upsertInactivePolicyVersion,
   type ActivatePolicyVersionInput,
   type UpsertInactivePolicyVersionInput,
   type UpsertPolicyVersionInput
 } from './policy-version/commands.js';
-import { listPolicyVersionsByCampaign } from './policy-version/queries.js';
+import { preparePolicyVersionQueries } from './policy-version/queries.js';
 
 export type { PolicyVersionStatus } from './policy-version/rows.js';
 
 export function createPolicyVersionRepository(db: GameDb) {
+  const queries = preparePolicyVersionQueries(db);
+  const lookups = preparePolicyVersionLookups(db);
   const upsertActiveTransaction = db.transaction((input: UpsertPolicyVersionInput) => {
     upsertActivePolicyVersion(db, input);
   });
 
   const activateVersionTransaction = db.transaction((input: ActivatePolicyVersionInput) => {
-    activatePolicyVersion(db, input);
+    activatePolicyVersion(db, lookups, input);
   });
 
   const upsertInactiveTransaction = db.transaction((input: UpsertInactivePolicyVersionInput) => {
-    upsertInactivePolicyVersion(db, input);
+    upsertInactivePolicyVersion(db, lookups, input);
   });
 
   return {
@@ -41,7 +44,7 @@ export function createPolicyVersionRepository(db: GameDb) {
       activateVersionTransaction(input);
     },
     listByCampaign(campaignId: string) {
-      return listPolicyVersionsByCampaign(db, campaignId);
+      return queries.listPolicyVersionsByCampaign(campaignId);
     }
   };
 }

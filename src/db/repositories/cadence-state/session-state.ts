@@ -1,7 +1,30 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+
+const sessionCadenceRowSchema = z.object({
+  sessionId: z.string(),
+  activeEncounterId: z.string().nullable(),
+  activeTravelStateId: z.string().nullable(),
+  activeRestStateId: z.string().nullable(),
+  lastProgressionSequence: z.number().int()
+});
 
 // Per-session cadence pointers: the active encounter, travel and rest, and the last applied sequence.
 export function createSessionCadenceStateRepository(db: GameDb) {
+  const selectSession = prepareRowQuery(db, {
+    label: 'session cadence state',
+    row: sessionCadenceRowSchema,
+    sql: `SELECT
+               session_id AS sessionId,
+               active_encounter_id AS activeEncounterId,
+               active_travel_state_id AS activeTravelStateId,
+               active_rest_state_id AS activeRestStateId,
+               last_progression_sequence AS lastProgressionSequence
+             FROM session_cadence_state
+             WHERE session_id = ?`
+  });
+
   return {
     upsertSession(input: {
       sessionId: string;
@@ -32,28 +55,7 @@ export function createSessionCadenceStateRepository(db: GameDb) {
       );
     },
     getSession(sessionId: string) {
-      return (
-        (db
-          .prepare(
-            `SELECT
-               session_id AS sessionId,
-               active_encounter_id AS activeEncounterId,
-               active_travel_state_id AS activeTravelStateId,
-               active_rest_state_id AS activeRestStateId,
-               last_progression_sequence AS lastProgressionSequence
-             FROM session_cadence_state
-             WHERE session_id = ?`
-          )
-          .get(sessionId) as
-          | {
-              sessionId: string;
-              activeEncounterId: string | null;
-              activeTravelStateId: string | null;
-              activeRestStateId: string | null;
-              lastProgressionSequence: number;
-            }
-          | undefined) ?? null
-      );
+      return selectSession.get(sessionId) ?? null;
     }
   };
 }

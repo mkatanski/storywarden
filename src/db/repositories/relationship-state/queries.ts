@@ -1,17 +1,19 @@
 import type { GameDb } from '../../database.js';
-import type { RelationshipStateRow } from './rows.js';
+import { prepareRowQuery, type RowQuery } from '../../row-query.js';
+import { relationshipStateRowSchema, type RelationshipStateRow } from './rows.js';
 
-type PreparedStatement = ReturnType<GameDb['prepare']>;
-
-/** Single-row lookups the repository prepares once, when it is created. */
+/** Relationship reads the repository prepares once, when it is created. */
 export type RelationshipStateLookups = {
-  selectById: PreparedStatement;
-  selectByNaturalKey: PreparedStatement;
+  selectById: RowQuery<RelationshipStateRow>;
+  selectByNaturalKey: RowQuery<RelationshipStateRow>;
+  selectByCampaign: RowQuery<RelationshipStateRow>;
 };
 
 export function prepareRelationshipStateLookups(db: GameDb): RelationshipStateLookups {
-  const selectById = db.prepare(
-    `SELECT
+  const selectById = prepareRowQuery(db, {
+    label: 'relationship state',
+    row: relationshipStateRowSchema,
+    sql: `SELECT
        id,
        campaign_id AS campaignId,
        kind,
@@ -29,10 +31,12 @@ export function prepareRelationshipStateLookups(db: GameDb): RelationshipStateLo
        updated_at AS updatedAt
      FROM relationship_states
      WHERE id = ?`
-  );
+  });
 
-  const selectByNaturalKey = db.prepare(
-    `SELECT
+  const selectByNaturalKey = prepareRowQuery(db, {
+    label: 'relationship state',
+    row: relationshipStateRowSchema,
+    sql: `SELECT
        id,
        campaign_id AS campaignId,
        kind,
@@ -55,21 +59,12 @@ export function prepareRelationshipStateLookups(db: GameDb): RelationshipStateLo
        AND source_ref_id = ?
        AND target_ref_kind = ?
        AND target_ref_id = ?`
-  );
+  });
 
-  return { selectById, selectByNaturalKey };
-}
-
-export function getRelationshipState(lookups: RelationshipStateLookups, id: string) {
-  const row = lookups.selectById.get(id) as RelationshipStateRow | undefined;
-
-  return row ?? null;
-}
-
-export function listRelationshipStatesByCampaign(db: GameDb, campaignId: string) {
-  return db
-    .prepare(
-      `SELECT
+  const selectByCampaign = prepareRowQuery(db, {
+    label: 'relationship state',
+    row: relationshipStateRowSchema,
+    sql: `SELECT
              id,
              campaign_id AS campaignId,
              kind,
@@ -88,6 +83,18 @@ export function listRelationshipStatesByCampaign(db: GameDb, campaignId: string)
            FROM relationship_states
            WHERE campaign_id = ?
            ORDER BY updated_at DESC, id DESC`
-    )
-    .all(campaignId) as RelationshipStateRow[];
+  });
+
+  return { selectById, selectByNaturalKey, selectByCampaign };
+}
+
+export function getRelationshipState(lookups: RelationshipStateLookups, id: string) {
+  return lookups.selectById.get(id) ?? null;
+}
+
+export function listRelationshipStatesByCampaign(
+  lookups: RelationshipStateLookups,
+  campaignId: string
+) {
+  return lookups.selectByCampaign.all(campaignId);
 }

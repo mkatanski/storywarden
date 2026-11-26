@@ -1,11 +1,13 @@
 import type { GameDb } from '../../database.js';
-import type { TurnRecord } from './rows.js';
+import { prepareRowQuery } from '../../row-query.js';
+import { turnRecordSchema, type TurnRecord } from './rows.js';
 
-export function getTurn(db: GameDb, id: string): TurnRecord | null {
-  return (
-    (db
-      .prepare(
-        `SELECT
+/** Turn reads, prepared once when the repository is created. */
+export function prepareTurnQueries(db: GameDb) {
+  const selectById = prepareRowQuery(db, {
+    label: 'turn',
+    row: turnRecordSchema,
+    sql: `SELECT
                id,
                session_id AS sessionId,
                sequence,
@@ -17,16 +19,11 @@ export function getTurn(db: GameDb, id: string): TurnRecord | null {
                completed_at AS completedAt
              FROM turns
              WHERE id = ?`
-      )
-      .get(id) as TurnRecord | undefined) ?? null
-  );
-}
-
-export function getLatestTurnForSession(db: GameDb, sessionId: string): TurnRecord | null {
-  return (
-    (db
-      .prepare(
-        `SELECT
+  });
+  const selectLatestForSession = prepareRowQuery(db, {
+    label: 'turn',
+    row: turnRecordSchema,
+    sql: `SELECT
                id,
                session_id AS sessionId,
                sequence,
@@ -40,7 +37,14 @@ export function getLatestTurnForSession(db: GameDb, sessionId: string): TurnReco
              WHERE session_id = ?
              ORDER BY sequence DESC
              LIMIT 1`
-      )
-      .get(sessionId) as TurnRecord | undefined) ?? null
-  );
+  });
+
+  return {
+    getTurn(id: string): TurnRecord | null {
+      return selectById.get(id) ?? null;
+    },
+    getLatestTurnForSession(sessionId: string): TurnRecord | null {
+      return selectLatestForSession.get(sessionId) ?? null;
+    }
+  };
 }

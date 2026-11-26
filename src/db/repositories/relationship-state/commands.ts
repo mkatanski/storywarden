@@ -24,7 +24,7 @@ export function upsertRelationshipState(
   db: GameDb,
   lookups: RelationshipStateLookups,
   input: UpsertRelationshipStateInput
-) {
+): RelationshipStateRow {
   db.prepare(
     `INSERT INTO relationship_states (
            id,
@@ -66,14 +66,20 @@ export function upsertRelationshipState(
     input.rankKey ?? null
   );
 
-  return lookups.selectByNaturalKey.get(
+  const stored = lookups.selectByNaturalKey.get(
     input.campaignId,
     input.kind,
     input.sourceRefKind,
     input.sourceRefId,
     input.targetRefKind,
     input.targetRefId
-  ) as RelationshipStateRow;
+  );
+
+  if (!stored) {
+    throw new Error(`Relationship state ${input.id} was not stored`);
+  }
+
+  return stored;
 }
 
 export function updateRelationshipStatePromotion(

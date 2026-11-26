@@ -1,43 +1,56 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
 
-type TurnRecord = {
-  id: string;
-  sessionId: string;
-  policyVersionId: number;
-};
+const turnRowSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  policyVersionId: z.number().int()
+});
 
-type EventRecord = {
-  id: number;
-  sessionId: string;
-  turnId: string | null;
-  policyVersionId: number | null;
-};
+type TurnRecord = z.infer<typeof turnRowSchema>;
 
-export function getTurn(db: GameDb, turnId: string): TurnRecord | undefined {
-  return db
-    .prepare(
-      `SELECT
+const eventRowSchema = z.object({
+  id: z.number().int(),
+  sessionId: z.string(),
+  turnId: z.string().nullable(),
+  policyVersionId: z.number().int().nullable()
+});
+
+type EventRecord = z.infer<typeof eventRowSchema>;
+
+/** The turn and event reads an explanation is checked against, prepared once. */
+export function prepareExplanationEventLinks(db: GameDb) {
+  const selectTurn = prepareRowQuery(db, {
+    label: 'explanation turn',
+    row: turnRowSchema,
+    sql: `SELECT
            id,
            session_id AS sessionId,
            policy_version_id AS policyVersionId
          FROM turns
          WHERE id = ?`
-    )
-    .get(turnId) as TurnRecord | undefined;
-}
-
-export function getEvent(db: GameDb, eventId: number): EventRecord | undefined {
-  return db
-    .prepare(
-      `SELECT
+  });
+  const selectEvent = prepareRowQuery(db, {
+    label: 'explanation event',
+    row: eventRowSchema,
+    sql: `SELECT
            id,
            session_id AS sessionId,
            turn_id AS turnId,
            policy_version_id AS policyVersionId
          FROM event_log
          WHERE id = ?`
-    )
-    .get(eventId) as EventRecord | undefined;
+  });
+
+  return {
+    getTurn(turnId: string): TurnRecord | undefined {
+      return selectTurn.get(turnId);
+    },
+    getEvent(eventId: number): EventRecord | undefined {
+      return selectEvent.get(eventId);
+    }
+  };
 }
 
 /** Throws unless the event belongs to the turn's session, the turn itself and its policy version. */

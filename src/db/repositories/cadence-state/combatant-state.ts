@@ -35,6 +35,25 @@ export type EncounterCombatantState = {
 
 // Encounter combatant rosters, including initiative placement.
 export function createCombatantStateRepository(db: GameDb) {
+  const selectCombatants = prepareRowQuery(db, {
+    label: 'encounter combatant',
+    row: combatantRowSchema,
+    sql: `SELECT
+            combatant_id AS combatantId,
+            encounter_id AS encounterId,
+            subject_kind AS subjectKind,
+            subject_id AS subjectId,
+            display_name AS displayName,
+            side_key AS sideKey,
+            participation_status AS participationStatus,
+            initiative_rank AS initiativeRank,
+            initiative_score AS initiativeScore,
+            tie_breaker AS tieBreaker
+          FROM encounter_combatant_states
+          WHERE encounter_id = ?
+          ORDER BY initiative_rank, display_name, combatant_id`
+  });
+
   return {
     replaceCombatants(
       encounterId: string,
@@ -71,24 +90,7 @@ export function createCombatantStateRepository(db: GameDb) {
       }
     },
     listEncounterCombatants(encounterId: string): EncounterCombatantState[] {
-      const rows = prepareRowQuery(db, {
-        label: 'encounter combatant',
-        row: combatantRowSchema,
-        sql: `SELECT
-                combatant_id AS combatantId,
-                encounter_id AS encounterId,
-                subject_kind AS subjectKind,
-                subject_id AS subjectId,
-                display_name AS displayName,
-                side_key AS sideKey,
-                participation_status AS participationStatus,
-                initiative_rank AS initiativeRank,
-                initiative_score AS initiativeScore,
-                tie_breaker AS tieBreaker
-              FROM encounter_combatant_states
-              WHERE encounter_id = ?
-              ORDER BY initiative_rank, display_name, combatant_id`
-      }).all(encounterId);
+      const rows = selectCombatants.all(encounterId);
 
       return rows.map(({ subjectKind, subjectId, ...combatant }) => ({
         ...combatant,

@@ -1,24 +1,33 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+import { turnStatusSchema } from './rows.js';
 
-type TurnStateRecord = {
-  id: string;
-  sessionId: string;
-  policyVersionId: number;
-  status: 'in_progress' | 'completed' | 'failed';
-  gmResponseEventId: number | null;
-};
+const turnStateRowSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  policyVersionId: z.number().int(),
+  status: turnStatusSchema,
+  gmResponseEventId: z.number().int().nullable()
+});
 
-type TurnEventRecord = {
-  id: number;
-  sessionId: string;
-  turnId: string | null;
-  policyVersionId: number | null;
-};
+type TurnStateRecord = z.infer<typeof turnStateRowSchema>;
 
-export function getTurnState(db: GameDb, id: string) {
-  return db
-    .prepare(
-      `SELECT
+const turnEventRowSchema = z.object({
+  id: z.number().int(),
+  sessionId: z.string(),
+  turnId: z.string().nullable(),
+  policyVersionId: z.number().int().nullable()
+});
+
+type TurnEventRecord = z.infer<typeof turnEventRowSchema>;
+
+/** The turn and event reads the turn commands check links with, prepared once. */
+export function prepareTurnEventLinks(db: GameDb) {
+  const selectTurnState = prepareRowQuery(db, {
+    label: 'turn state',
+    row: turnStateRowSchema,
+    sql: `SELECT
            id,
            session_id AS sessionId,
            policy_version_id AS policyVersionId,
@@ -26,22 +35,27 @@ export function getTurnState(db: GameDb, id: string) {
            gm_response_event_id AS gmResponseEventId
          FROM turns
          WHERE id = ?`
-    )
-    .get(id) as TurnStateRecord | undefined;
-}
-
-export function getTurnEvent(db: GameDb, eventId: number) {
-  return db
-    .prepare(
-      `SELECT
+  });
+  const selectTurnEvent = prepareRowQuery(db, {
+    label: 'turn event',
+    row: turnEventRowSchema,
+    sql: `SELECT
            id,
            session_id AS sessionId,
            turn_id AS turnId,
            policy_version_id AS policyVersionId
          FROM event_log
          WHERE id = ?`
-    )
-    .get(eventId) as TurnEventRecord | undefined;
+  });
+
+  return {
+    getTurnState(id: string): TurnStateRecord | undefined {
+      return selectTurnState.get(id);
+    },
+    getTurnEvent(eventId: number): TurnEventRecord | undefined {
+      return selectTurnEvent.get(eventId);
+    }
+  };
 }
 
 /** Throws unless the event belongs to the turn's session, the turn itself and its policy version. */

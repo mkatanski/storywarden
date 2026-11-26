@@ -1,12 +1,18 @@
+import { z } from 'zod';
+
+export const turnStatusSchema = z.enum(['in_progress', 'completed', 'failed']);
+
 /** A full `turns` row, as `get` and `getLatestForSession` return it. */
-export type TurnRecord = {
-  id: string;
-  sessionId: string;
-  sequence: number;
-  policyVersionId: number;
-  status: 'in_progress' | 'completed' | 'failed';
-  playerInputEventId: number | null;
-  gmResponseEventId: number | null;
-  startedAt: string;
-  completedAt: string | null;
-};
+export const turnRecordSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  sequence: z.number().int(),
+  policyVersionId: z.number().int(),
+  status: turnStatusSchema,
+  playerInputEventId: z.number().int().nullable(),
+  gmResponseEventId: z.number().int().nullable(),
+  startedAt: z.string(),
+  completedAt: z.string().nullable()
+});
+
+export type TurnRecord = z.infer<typeof turnRecordSchema>;

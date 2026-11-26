@@ -1,11 +1,17 @@
 import type { GameDb } from '../database.js';
 import type { OwnerAuditEntry } from '../../audit/types.js';
-import { createExplanation, type CreateExplanationInput } from './explanation/commands.js';
-import { listExplanationsBySession, listExplanationsByTurn } from './explanation/queries.js';
+import {
+  createExplanation,
+  prepareCreateExplanationLookups,
+  type CreateExplanationInput
+} from './explanation/commands.js';
+import { prepareExplanationQueries } from './explanation/queries.js';
 
 export function createExplanationRepository(db: GameDb) {
+  const queries = prepareExplanationQueries(db);
+  const lookups = prepareCreateExplanationLookups(db);
   const createExplanationTransaction = db.transaction((input: CreateExplanationInput) =>
-    createExplanation(db, input)
+    createExplanation(db, lookups, input)
   );
 
   return {
@@ -13,10 +19,10 @@ export function createExplanationRepository(db: GameDb) {
       return createExplanationTransaction(input);
     },
     listBySession(sessionId: string): OwnerAuditEntry[] {
-      return listExplanationsBySession(db, sessionId);
+      return queries.listExplanationsBySession(sessionId);
     },
     listByTurn(turnId: string): OwnerAuditEntry[] {
-      return listExplanationsByTurn(db, turnId);
+      return queries.listExplanationsByTurn(turnId);
     }
   };
 }

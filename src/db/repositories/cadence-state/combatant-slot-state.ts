@@ -1,14 +1,34 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareRowQuery } from '../../row-query.js';
+
+const slotStateSchema = z.enum(['open', 'consumed', 'unavailable']);
+
+const combatantSlotRowSchema = z.object({
+  slotKey: z.string(),
+  state: slotStateSchema
+});
 
 // Action slot states per encounter combatant.
 export function createCombatantSlotStateRepository(db: GameDb) {
+  const selectSlots = prepareRowQuery(db, {
+    label: 'combatant slot',
+    row: combatantSlotRowSchema,
+    sql: `SELECT
+             slot_key AS slotKey,
+             state
+           FROM combatant_slot_states
+           WHERE encounter_id = ? AND combatant_id = ?
+           ORDER BY slot_key`
+  });
+
   return {
     replaceCombatantSlots(
       encounterId: string,
       combatantId: string,
       slots: Array<{
         slotKey: string;
-        state: 'open' | 'consumed' | 'unavailable';
+        state: z.infer<typeof slotStateSchema>;
       }>
     ) {
       db.prepare(
@@ -27,19 +47,7 @@ export function createCombatantSlotStateRepository(db: GameDb) {
       }
     },
     listCombatantSlots(encounterId: string, combatantId: string) {
-      return db
-        .prepare(
-          `SELECT
-             slot_key AS slotKey,
-             state
-           FROM combatant_slot_states
-           WHERE encounter_id = ? AND combatant_id = ?
-           ORDER BY slot_key`
-        )
-        .all(encounterId, combatantId) as Array<{
-        slotKey: string;
-        state: 'open' | 'consumed' | 'unavailable';
-      }>;
+      return selectSlots.all(encounterId, combatantId);
     }
   };
 }

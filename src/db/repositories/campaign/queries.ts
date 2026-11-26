@@ -1,11 +1,13 @@
 import type { GameDb } from '../../database.js';
-import type { CampaignRecord } from './rows.js';
+import { prepareRowQuery } from '../../row-query.js';
+import { campaignRecordSchema, type CampaignRecord } from './rows.js';
 
-export function getCampaign(db: GameDb, id: string): CampaignRecord | null {
-  return (
-    (db
-      .prepare(
-        `SELECT
+/** Campaign reads, prepared once when the repository is created. */
+export function prepareCampaignQueries(db: GameDb) {
+  const selectById = prepareRowQuery(db, {
+    label: 'campaign',
+    row: campaignRecordSchema,
+    sql: `SELECT
              id,
              name,
              play_mode AS playMode,
@@ -14,15 +16,11 @@ export function getCampaign(db: GameDb, id: string): CampaignRecord | null {
              locale,
              active_policy_version AS activePolicyVersion
            FROM campaigns WHERE id = ?`
-      )
-      .get(id) as CampaignRecord | null) ?? null
-  );
-}
-
-export function listCampaigns(db: GameDb): CampaignRecord[] {
-  return db
-    .prepare(
-      `SELECT
+  });
+  const selectAll = prepareRowQuery(db, {
+    label: 'campaign',
+    row: campaignRecordSchema,
+    sql: `SELECT
              id,
              name,
              play_mode AS playMode,
@@ -32,6 +30,14 @@ export function listCampaigns(db: GameDb): CampaignRecord[] {
              active_policy_version AS activePolicyVersion
            FROM campaigns
            ORDER BY created_at DESC, id DESC`
-    )
-    .all() as CampaignRecord[];
+  });
+
+  return {
+    getCampaign(id: string): CampaignRecord | null {
+      return selectById.get(id) ?? null;
+    },
+    listCampaigns(): CampaignRecord[] {
+      return selectAll.all();
+    }
+  };
 }
