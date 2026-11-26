@@ -1,0 +1,59 @@
+import type { GameDb } from '../../database.js';
+
+// Per-session cadence pointers: the active encounter, travel and rest, and the last applied sequence.
+export function createSessionCadenceStateRepository(db: GameDb) {
+  return {
+    upsertSession(input: {
+      sessionId: string;
+      activeEncounterId: string | null;
+      activeTravelStateId: string | null;
+      activeRestStateId: string | null;
+      lastProgressionSequence: number;
+    }) {
+      db.prepare(
+        `INSERT INTO session_cadence_state (
+           session_id,
+           active_encounter_id,
+           active_travel_state_id,
+           active_rest_state_id,
+           last_progression_sequence
+         ) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(session_id) DO UPDATE SET
+           active_encounter_id = excluded.active_encounter_id,
+           active_travel_state_id = excluded.active_travel_state_id,
+           active_rest_state_id = excluded.active_rest_state_id,
+           last_progression_sequence = excluded.last_progression_sequence`
+      ).run(
+        input.sessionId,
+        input.activeEncounterId,
+        input.activeTravelStateId,
+        input.activeRestStateId,
+        input.lastProgressionSequence
+      );
+    },
+    getSession(sessionId: string) {
+      return (
+        (db
+          .prepare(
+            `SELECT
+               session_id AS sessionId,
+               active_encounter_id AS activeEncounterId,
+               active_travel_state_id AS activeTravelStateId,
+               active_rest_state_id AS activeRestStateId,
+               last_progression_sequence AS lastProgressionSequence
+             FROM session_cadence_state
+             WHERE session_id = ?`
+          )
+          .get(sessionId) as
+          | {
+              sessionId: string;
+              activeEncounterId: string | null;
+              activeTravelStateId: string | null;
+              activeRestStateId: string | null;
+              lastProgressionSequence: number;
+            }
+          | undefined) ?? null
+      );
+    }
+  };
+}
