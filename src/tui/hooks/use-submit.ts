@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { Message } from './use-messages.js';
+import { toErrorMessage } from '../../core/error-message.js';
 
 type ShellLike = {
   handleInput(line: string): Promise<{ output: string }>;
@@ -27,7 +28,7 @@ export function useSubmit(shell: ShellLike, dispatch: Dispatch) {
           message: { id: crypto.randomUUID(), role, text: output }
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = toErrorMessage(error);
         dispatch({
           type: 'append',
           message: {

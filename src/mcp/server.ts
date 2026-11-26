@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createSystemRuntimeSupport } from '../app/system-runtime-support.js';
 import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
 import { loadPinnedSystemModule } from '../modules/module-loader.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 export { resolutionResultSchema } from '../tools/resolution.js';
 export {
@@ -131,7 +132,7 @@ export async function startMcpServer(options: CliOptions) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startMcpServer(parseArgs(process.argv.slice(2))).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = toErrorMessage(error);
 
     console.error(message);
     process.exitCode = 1;

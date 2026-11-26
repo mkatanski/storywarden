@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { checkInstalledModules, parseModuleTarget } from './modules/checker.js';
 import { createModuleDiagnostic, formatModuleDiagnostics } from './modules/diagnostics.js';
 import { promiseTry } from './core/promise-try.js';
+import { toErrorMessage } from './core/error-message.js';
 
 const SYSTEMS_ROOT = new URL('../systems/', import.meta.url);
 
@@ -15,7 +16,7 @@ export function main(argv = process.argv.slice(2)) {
       try {
         target = parseModuleTarget(targetArg);
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = toErrorMessage(error);
         console.error(
           formatModuleDiagnostics([
             createModuleDiagnostic({
@@ -56,7 +57,7 @@ const entrypoint = process.argv[1];
 
 if (entrypoint && import.meta.url === pathToFileURL(path.resolve(entrypoint)).href) {
   void main().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = toErrorMessage(error);
 
     console.error(message);
     process.exitCode = 1;

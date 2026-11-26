@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, type EnvInput } from '../config/env.js';
 import type { PlayMode } from '../core/types.js';
 import { createStudioService } from '../content/studio-service.js';
 import { createDatabase, runMigrations } from '../db/database.js';
@@ -7,8 +7,6 @@ import { createCanonRepository } from '../db/repositories/canon-repository.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createCodexClient } from '../providers/codex-sdk.js';
 import { promiseTry } from '../core/promise-try.js';
-
-type EnvInput = Record<string, string | undefined>;
 
 type Draft = {
   slug: string;

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import { narrativeDefinitionsDocumentSchema, type NarrativeDefinitionsDocument } from './types.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
   const ajv = new Ajv({
@@ -13,7 +14,7 @@ function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
     try {
       ajv.compile(schema);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = toErrorMessage(error);
       throw new Error(`Invalid detail schema "${schemaId}": ${message}`, { cause: error });
     }
   }
