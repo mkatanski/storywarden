@@ -1,21 +1,26 @@
-import type { Visibility } from '../../../audit/types.js';
+import { z } from 'zod';
+import { visibilitySchema } from '../../../audit/types.js';
 
-export type NarrativePromotion = 'none' | 'gm_context' | 'mechanical_candidate';
+export const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
 
-export type RelationshipStateRow = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  sourceRefKind: string;
-  sourceRefId: string;
-  targetRefKind: string;
-  targetRefId: string;
-  summary: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'active' | 'retired' | 'superseded';
-  strengthValue: number | null;
-  rankKey: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+export type NarrativePromotion = z.infer<typeof narrativePromotionSchema>;
+
+export const relationshipStateRowSchema = z.object({
+  id: z.string(),
+  campaignId: z.string(),
+  kind: z.string(),
+  sourceRefKind: z.string(),
+  sourceRefId: z.string(),
+  targetRefKind: z.string(),
+  targetRefId: z.string(),
+  summary: z.string(),
+  visibility: visibilitySchema,
+  promotion: narrativePromotionSchema,
+  status: z.enum(['active', 'retired', 'superseded']),
+  strengthValue: z.number().int().nullable(),
+  rankKey: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type RelationshipStateRow = z.infer<typeof relationshipStateRowSchema>;

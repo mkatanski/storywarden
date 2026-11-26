@@ -25,7 +25,7 @@ export function createRelationshipStateRepository(db: GameDb) {
       return getRelationshipState(lookups, id);
     },
     listByCampaign(campaignId: string) {
-      return listRelationshipStatesByCampaign(db, campaignId);
+      return listRelationshipStatesByCampaign(lookups, campaignId);
     },
     updatePromotion(id: string, promotion: NarrativePromotion) {
       updateRelationshipStatePromotion(db, id, promotion);
