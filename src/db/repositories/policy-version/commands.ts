@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import type { GameDb } from '../../database.js';
+import { prepareExistsQuery, prepareRowQuery } from '../../row-query.js';
 import type { PolicyVersionStatus } from './rows.js';
 
 export type UpsertPolicyVersionInput = {
@@ -20,6 +22,30 @@ export type ActivatePolicyVersionInput = {
   version: number;
   activatedAt: string;
 };
+
+const activePolicyVersionRowSchema = z.object({ activePolicyVersion: z.number().int() });
+
+/** The reads the policy version commands make, prepared once when the repository is created. */
+export function preparePolicyVersionLookups(db: GameDb) {
+  return {
+    policyVersion: prepareExistsQuery(
+      db,
+      `SELECT 1
+         FROM campaign_policy_versions
+         WHERE campaign_id = ?
+           AND version = ?`
+    ),
+    campaignActiveVersion: prepareRowQuery(db, {
+      label: 'campaign active policy version',
+      row: activePolicyVersionRowSchema,
+      sql: `SELECT active_policy_version AS activePolicyVersion
+         FROM campaigns
+         WHERE id = ?`
+    })
+  };
+}
+
+export type PolicyVersionLookups = ReturnType<typeof preparePolicyVersionLookups>;
 
 // Each command runs inside the transaction that `createPolicyVersionRepository` wraps it in.
 
@@ -51,7 +77,7 @@ export function upsertActivePolicyVersion(db: GameDb, input: UpsertPolicyVersion
        SET active_policy_version = ?
        WHERE id = ?`
     )
-    .run(input.version, input.campaignId) as { changes: number };
+    .run(input.version, input.campaignId);
 
   if (campaignResult.changes !== 1) {
     throw new Error(
@@ -61,17 +87,12 @@ export function upsertActivePolicyVersion(db: GameDb, input: UpsertPolicyVersion
 }
 
 /** Activates an existing row, supersedes the other active rows and points the campaign at it. */
-export function activatePolicyVersion(db: GameDb, input: ActivatePolicyVersionInput) {
-  const existing = db
-    .prepare(
-      `SELECT 1
-         FROM campaign_policy_versions
-         WHERE campaign_id = ?
-           AND version = ?`
-    )
-    .get(input.campaignId, input.version) as { 1: number } | undefined;
-
-  if (!existing) {
+export function activatePolicyVersion(
+  db: GameDb,
+  lookups: PolicyVersionLookups,
+  input: ActivatePolicyVersionInput
+) {
+  if (!lookups.policyVersion.exists(input.campaignId, input.version)) {
     throw new Error(
       `Cannot activate missing policy version ${input.version} for campaign ${input.campaignId}`
     );
@@ -93,7 +114,7 @@ export function activatePolicyVersion(db: GameDb, input: ActivatePolicyVersionIn
        WHERE campaign_id = ?
          AND version = ?`
     )
-    .run(input.activatedAt, input.campaignId, input.version) as { changes: number };
+    .run(input.activatedAt, input.campaignId, input.version);
 
   if (result.changes !== 1) {
     throw new Error(
@@ -107,7 +128,7 @@ export function activatePolicyVersion(db: GameDb, input: ActivatePolicyVersionIn
        SET active_policy_version = ?
        WHERE id = ?`
     )
-    .run(input.version, input.campaignId) as { changes: number };
+    .run(input.version, input.campaignId);
 
   if (campaignResult.changes !== 1) {
     throw new Error(
@@ -117,14 +138,12 @@ export function activatePolicyVersion(db: GameDb, input: ActivatePolicyVersionIn
 }
 
 /** Upserts a draft or superseded row; refuses to demote the campaign's active version. */
-export function upsertInactivePolicyVersion(db: GameDb, input: UpsertInactivePolicyVersionInput) {
-  const campaign = db
-    .prepare(
-      `SELECT active_policy_version AS activePolicyVersion
-         FROM campaigns
-         WHERE id = ?`
-    )
-    .get(input.campaignId) as { activePolicyVersion: number } | undefined;
+export function upsertInactivePolicyVersion(
+  db: GameDb,
+  lookups: PolicyVersionLookups,
+  input: UpsertInactivePolicyVersionInput
+) {
+  const campaign = lookups.campaignActiveVersion.get(input.campaignId);
 
   if (!campaign) {
     throw new Error(`Cannot upsert policy version for missing campaign ${input.campaignId}`);
