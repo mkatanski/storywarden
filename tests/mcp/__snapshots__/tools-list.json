@@ -5280,6 +5280,7 @@
           ]
         },
         "direction": {
+          "default": "outbound",
           "type": "string",
           "enum": [
             "outbound",
@@ -5287,6 +5288,7 @@
           ]
         },
         "relationshipKinds": {
+          "minItems": 1,
           "type": "array",
           "items": {
             "type": "string",
@@ -5294,6 +5296,7 @@
           }
         },
         "targetKinds": {
+          "minItems": 1,
           "type": "array",
           "items": {
             "type": "string",

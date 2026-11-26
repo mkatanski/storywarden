@@ -232,7 +232,6 @@ describe('tool registry', () => {
   it('normalizes start_rest subjects without legacy characterIds', async () => {
     let cadenceInput: CadenceCommand | null = null;
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -300,7 +299,6 @@ describe('tool registry', () => {
 
   it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -369,7 +367,6 @@ describe('tool registry', () => {
   it('rejects non-character start_rest subjects instead of dropping them', async () => {
     let executed = false;
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -423,47 +420,11 @@ describe('tool registry', () => {
     expect(executed).toBe(false);
   });
 
-  it('rolls dice deterministically when given a seed', async () => {
-    const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
-      ...createResourceStubs(),
-      ...createResolutionStubs()
-    });
-
-    const result = await registry.execute('roll_dice', {
-      notation: '2d6+1',
-      seed: 7
-    });
-
-    expect(result).toEqual({
-      notation: '2d6+1',
-      rolls: [4, 4],
-      modifier: 1,
-      total: 9
-    });
-  });
-
   it('round-trips checkpoints through the database', async () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const checkpoints = createCheckpointService(db);
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -502,7 +463,6 @@ describe('tool registry', () => {
 
   it('routes character tools to provided handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -548,7 +508,6 @@ describe('tool registry', () => {
 
   it('routes cadence tools to the provided cadence service', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -595,7 +554,6 @@ describe('tool registry', () => {
 
   it('routes resolution tools to provided handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -749,7 +707,6 @@ describe('tool registry', () => {
       set: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -879,7 +836,6 @@ describe('tool registry', () => {
 
   it('rejects malformed resource reason codes before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -931,7 +887,6 @@ describe('tool registry', () => {
       unpreparePower: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1097,7 +1052,6 @@ describe('tool registry', () => {
 
   it('rejects malformed collection owners before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1138,7 +1092,6 @@ describe('tool registry', () => {
       remove: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1220,7 +1173,6 @@ describe('tool registry', () => {
       expire: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1391,7 +1343,6 @@ describe('tool registry', () => {
       recover: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1472,7 +1423,6 @@ describe('tool registry', () => {
       recordNarrativeInfluence: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1717,7 +1667,6 @@ describe('tool registry', () => {
 
   it('rejects invalid narrative enum values before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1841,7 +1790,6 @@ describe('tool registry', () => {
 
   it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1875,7 +1823,6 @@ describe('tool registry', () => {
   it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
     const recordedInputs: Array<Record<string, unknown>> = [];
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1918,7 +1865,6 @@ describe('tool registry', () => {
 
   it('rejects omitted recovery ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -1970,7 +1916,6 @@ describe('tool registry', () => {
 
   it('rejects malformed effect reason codes before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -2017,7 +1962,6 @@ describe('tool registry', () => {
 
   it('rejects missing effect-state ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -2069,7 +2013,6 @@ describe('tool registry', () => {
 
   it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -2121,7 +2064,6 @@ describe('tool registry', () => {
 
   it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
     const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
           title: 'Ruins',
@@ -2166,89 +2108,6 @@ describe('tool registry', () => {
         reasonCode: 'expire'
       })
     ).rejects.toThrow(/Duplicate duration update/);
-  });
-
-  it('routes compendium entry lookup, search, related traversal, and play bundles', async () => {
-    const registry = createLegacyToolRegistry({
-      lookupRule: () => Promise.resolve(null),
-      getCompendiumEntry: (input) => Promise.resolve({ tool: 'getCompendiumEntry', input }),
-      searchCompendium: (input) => Promise.resolve({ tool: 'searchCompendium', input }),
-      getRelatedCompendium: (input) => Promise.resolve({ tool: 'getRelatedCompendium', input }),
-      buildPlayRulesBundle: (input) => Promise.resolve({ tool: 'buildPlayRulesBundle', input }),
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
-      ...createResolutionStubs()
-    });
-
-    await expect(
-      registry.execute('get_compendium_entry', {
-        kind: 'spell',
-        idOrName: 'Ember Dart'
-      })
-    ).resolves.toEqual({
-      tool: 'getCompendiumEntry',
-      input: { kind: 'spell', idOrName: 'Ember Dart' }
-    });
-
-    await expect(
-      registry.execute('search_compendium', {
-        kind: 'spell',
-        query: 'fire',
-        filters: [{ key: 'level', equals: 1 }]
-      })
-    ).resolves.toEqual({
-      tool: 'searchCompendium',
-      input: {
-        kind: 'spell',
-        query: 'fire',
-        filters: [{ key: 'level', equals: 1 }]
-      }
-    });
-
-    await expect(
-      registry.execute('get_related_compendium', {
-        ref: { kind: 'class', id: 'mage' },
-        direction: 'reverse',
-        relationshipKinds: ['available_to'],
-        targetKinds: ['spell'],
-        limit: 3
-      })
-    ).resolves.toEqual({
-      tool: 'getRelatedCompendium',
-      input: {
-        ref: { kind: 'class', id: 'mage' },
-        direction: 'reverse',
-        relationshipKinds: ['available_to'],
-        targetKinds: ['spell'],
-        limit: 3
-      }
-    });
-
-    await expect(
-      registry.execute('build_play_rules_bundle', {
-        recipeId: 'spell_use',
-        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
-      })
-    ).resolves.toEqual({
-      tool: 'buildPlayRulesBundle',
-      input: {
-        recipeId: 'spell_use',
-        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
-      }
-    });
   });
 });
 

@@ -699,50 +699,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   };
 
   const legacyRegistry = createLegacyToolRegistry({
-    lookupRule: (query) =>
-      promiseTry(() => {
-        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
-
-        eventLog.append(options.sessionId, 'rules_lookup', { query });
-
-        return hits;
-      }),
-    getCompendiumEntry: (input) =>
-      promiseTry(() =>
-        rules.getCompendiumEntry({
-          packId: rulesPackId,
-          kind: input.kind,
-          idOrName: input.idOrName
-        })
-      ),
-    searchCompendium: (input) =>
-      promiseTry(() =>
-        rules.searchCompendium({
-          packId: rulesPackId,
-          kind: input.kind,
-          query: input.query,
-          filters: input.filters
-        })
-      ),
-    getRelatedCompendium: (input) =>
-      promiseTry(() =>
-        rules.getRelated({
-          packId: rulesPackId,
-          ref: input.ref,
-          direction: input.direction,
-          relationshipKinds: input.relationshipKinds,
-          targetKinds: input.targetKinds,
-          limit: input.limit
-        })
-      ),
-    buildPlayRulesBundle: (input) =>
-      promiseTry(() =>
-        rules.buildPlayBundle({
-          packId: rulesPackId,
-          recipeId: input.recipeId,
-          focusRefs: input.focusRefs
-        })
-      ),
     loadScene: () =>
       promiseTry(() => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE),
     saveScene: (input) =>

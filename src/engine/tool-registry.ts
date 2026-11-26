@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '../audit/types.js';
 import type { PackScopedRef } from '../capabilities/types.js';
-import { rollDice } from './dice.js';
 import type { CharacterSummary } from '../core/types.js';
 import {
   parseEffectExpiryContext,
@@ -30,30 +29,6 @@ export type GetCharacterRuntimeStateToolInput = {
 
 export type GetRuntimeStateToolInput = {
   subject: RuntimeSubjectRef;
-};
-
-export type GetCompendiumEntryToolInput = {
-  kind: string;
-  idOrName: string;
-};
-
-export type SearchCompendiumToolInput = {
-  kind: string;
-  query?: string;
-  filters?: Array<{ key: string; equals: string | number | boolean }>;
-};
-
-export type GetRelatedCompendiumToolInput = {
-  ref: { kind: string; id: string };
-  direction?: 'outbound' | 'reverse';
-  relationshipKinds?: string[];
-  targetKinds?: string[];
-  limit?: number;
-};
-
-export type BuildPlayRulesBundleToolInput = {
-  recipeId: string;
-  focusRefs: Array<{ kind: string; id: string }>;
 };
 
 export type ListOwnedItemsToolInput = {
@@ -285,11 +260,6 @@ const narrativeTerminalStatusSchema = z.enum(['retired', 'superseded', 'resolved
 type NarrativePromotion = z.infer<typeof narrativePromotionSchema>;
 
 type ToolDeps = {
-  lookupRule: (query: string) => Promise<unknown>;
-  getCompendiumEntry?: (input: GetCompendiumEntryToolInput) => Promise<unknown>;
-  searchCompendium?: (input: SearchCompendiumToolInput) => Promise<unknown>;
-  getRelatedCompendium?: (input: GetRelatedCompendiumToolInput) => Promise<unknown>;
-  buildPlayRulesBundle?: (input: BuildPlayRulesBundleToolInput) => Promise<unknown>;
   loadScene: () => Promise<unknown>;
   saveScene: (input: unknown) => Promise<unknown>;
   saveCheckpoint: (label: string) => Promise<string>;
@@ -699,10 +669,7 @@ function toolValueToString(value: unknown, label: string) {
   throw new Error(`${label} must be a string`);
 }
 
-function normalizePackScopedRef(
-  value: unknown,
-  label: string
-): GetRelatedCompendiumToolInput['ref'] {
+function normalizePackScopedRef(value: unknown, label: string): PackScopedRef {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${label} must be an object`);
   }
@@ -713,53 +680,6 @@ function normalizePackScopedRef(
     kind: normalizeRequiredStringValue(typedValue.kind, `${label}.kind`),
     id: normalizeRequiredStringValue(typedValue.id, `${label}.id`)
   };
-}
-
-function normalizePackScopedRefArray(
-  value: unknown,
-  label: string
-): BuildPlayRulesBundleToolInput['focusRefs'] {
-  if (!Array.isArray(value)) {
-    throw new Error(`${label} must be an array`);
-  }
-
-  return value.map((entry, index) => normalizePackScopedRef(entry, `${label}[${index}]`));
-}
-
-function normalizeCompendiumFilters(value: unknown): SearchCompendiumToolInput['filters'] {
-  if (!Array.isArray(value)) {
-    throw new Error('filters must be an array');
-  }
-
-  return value.map((entry, index) => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-      throw new Error(`filters[${index}] must be an object`);
-    }
-
-    const typedEntry = entry as Record<string, unknown>;
-    const equals = typedEntry.equals;
-
-    if (typeof equals !== 'string' && typeof equals !== 'number' && typeof equals !== 'boolean') {
-      throw new Error(`filters[${index}].equals must be a string, number, or boolean`);
-    }
-
-    return {
-      key: normalizeRequiredStringValue(typedEntry.key, `filters[${index}].key`),
-      equals
-    };
-  });
-}
-
-function normalizeRelatedDirection(value: unknown): GetRelatedCompendiumToolInput['direction'] {
-  if (value === undefined) {
-    return 'outbound';
-  }
-
-  if (value === 'outbound' || value === 'reverse') {
-    return value;
-  }
-
-  throw new Error('direction must be outbound or reverse');
 }
 
 function normalizeVisibilityValue(value: unknown, label: string): Visibility {
@@ -1066,63 +986,6 @@ export function createLegacyToolRegistry(deps: ToolDeps) {
   return {
     async execute(name: string, input: Record<string, unknown>) {
       switch (name) {
-        case 'roll_dice':
-          return rollDice(String(input.notation), Number(input.seed));
-        case 'lookup_rules':
-          return deps.lookupRule(String(input.query));
-        case 'get_compendium_entry':
-          if (!deps.getCompendiumEntry) {
-            throw new Error('Compendium tool not configured: get_compendium_entry');
-          }
-
-          return deps.getCompendiumEntry({
-            kind: normalizeRequiredStringValue(input.kind, 'kind'),
-            idOrName: normalizeRequiredStringValue(input.idOrName, 'idOrName')
-          });
-        case 'search_compendium':
-          if (!deps.searchCompendium) {
-            throw new Error('Compendium tool not configured: search_compendium');
-          }
-
-          return deps.searchCompendium({
-            kind: normalizeRequiredStringValue(input.kind, 'kind'),
-            ...(input.query !== undefined
-              ? { query: normalizeRequiredStringValue(input.query, 'query') }
-              : {}),
-            ...(input.filters !== undefined
-              ? { filters: normalizeCompendiumFilters(input.filters) }
-              : {})
-          });
-        case 'get_related_compendium':
-          if (!deps.getRelatedCompendium) {
-            throw new Error('Compendium tool not configured: get_related_compendium');
-          }
-
-          return deps.getRelatedCompendium({
-            ref: normalizePackScopedRef(input.ref, 'ref'),
-            direction: normalizeRelatedDirection(input.direction),
-            ...(input.relationshipKinds !== undefined
-              ? {
-                  relationshipKinds: normalizeRequiredStringArray(
-                    input.relationshipKinds,
-                    'relationshipKinds'
-                  )
-                }
-              : {}),
-            ...(input.targetKinds !== undefined
-              ? { targetKinds: normalizeRequiredStringArray(input.targetKinds, 'targetKinds') }
-              : {}),
-            ...(input.limit !== undefined ? { limit: Number(input.limit) } : {})
-          });
-        case 'build_play_rules_bundle':
-          if (!deps.buildPlayRulesBundle) {
-            throw new Error('Compendium tool not configured: build_play_rules_bundle');
-          }
-
-          return deps.buildPlayRulesBundle({
-            recipeId: normalizeRequiredStringValue(input.recipeId, 'recipeId'),
-            focusRefs: normalizePackScopedRefArray(input.focusRefs, 'focusRefs')
-          });
         case 'get_scene_state':
           return deps.loadScene();
         case 'update_scene_state':

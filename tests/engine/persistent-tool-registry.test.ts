@@ -1365,23 +1365,23 @@ resources:
         kind: 'spell',
         idOrName: 'Ember Dart'
       })
-    ).resolves.toEqual(
-      expect.objectContaining({
+    ).resolves.toEqual({
+      entry: expect.objectContaining({
         kind: 'spell',
         id: 'ember_dart'
       })
-    );
+    });
 
     await expect(
       registry.execute('build_play_rules_bundle', {
         recipeId: 'starter_class_reference',
         focusRefs: [{ kind: 'class', id: 'fighter' }]
       })
-    ).resolves.toEqual(
-      expect.objectContaining({
+    ).resolves.toEqual({
+      bundle: expect.objectContaining({
         recipeId: 'starter_class_reference',
         focusRefs: [{ kind: 'class', id: 'fighter' }]
       })
-    );
+    });
   }, 10000);
 });

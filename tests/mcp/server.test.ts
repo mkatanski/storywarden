@@ -230,27 +230,9 @@ const manuallyRegisteredRuntimeToolNames = runtimeToolNames.filter(
   (name) => !toolTable.some((tool) => tool.name === name)
 );
 
-/**
- * Stands in for the persistent registry: returns the canned output for a tool, unwrapped the way
- * the real registry returns compendium lookups.
- */
+/** Stands in for the persistent registry: returns the canned output for a tool. */
 function executeFromFixtures(name: string) {
-  return promiseTry(() => {
-    const output = runtimeToolOutputs.get(name);
-
-    switch (name) {
-      case 'get_compendium_entry':
-        return (output as { entry: unknown }).entry;
-      case 'search_compendium':
-        return (output as { records: unknown }).records;
-      case 'get_related_compendium':
-        return (output as { related: unknown }).related;
-      case 'build_play_rules_bundle':
-        return (output as { bundle: unknown }).bundle;
-      default:
-        return output;
-    }
-  });
+  return promiseTry(() => runtimeToolOutputs.get(name));
 }
 
 describe('startMcpServer', () => {
