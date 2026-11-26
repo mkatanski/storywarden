@@ -1,17 +1,36 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { SceneState } from '../../core/types.js';
 import type { GameDb } from '../database.js';
+import { parseJsonColumn, prepareExistsQuery, prepareRowQuery } from '../row-query.js';
 
-type SessionStatus = 'open' | 'closed';
+const sessionStatusSchema = z.enum(['open', 'closed']);
 
-type SessionRecord = {
-  id: string;
-  campaignId: string;
-  title: string;
-  recap: string;
-  status: SessionStatus;
-  closedAt: string | null;
-};
+type SessionStatus = z.infer<typeof sessionStatusSchema>;
+
+const sessionRecordSchema = z.object({
+  id: z.string(),
+  campaignId: z.string(),
+  title: z.string(),
+  recap: z.string(),
+  status: sessionStatusSchema,
+  closedAt: z.string().nullable()
+});
+
+type SessionRecord = z.infer<typeof sessionRecordSchema>;
+
+const sceneStateRowSchema = z.object({ sceneStateJson: z.string() });
+
+// The scene state as `setSceneState` writes it. The scene tools check the stricter input rules
+// (non-empty location and title, a round of at least zero) before they save one.
+const storedSceneStateSchema = z.object({
+  locationId: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  activeNpcIds: z.array(z.string()),
+  openThreads: z.array(z.string()),
+  round: z.number().int()
+}) satisfies z.ZodType<SceneState>;
 
 export type SessionRepository = {
   ensure(input: {
@@ -31,7 +50,69 @@ export type SessionRepository = {
   setSceneState(id: string, sceneState: SceneState): void;
 };
 
+function prepareSessionQueries(db: GameDb) {
+  return {
+    openSession: prepareExistsQuery(
+      db,
+      `SELECT 1
+           FROM sessions
+           WHERE campaign_id = ?
+             AND status = 'open'
+           LIMIT 1`
+    ),
+    selectById: prepareRowQuery(db, {
+      label: 'session',
+      row: sessionRecordSchema,
+      sql: `SELECT
+               id,
+               campaign_id AS campaignId,
+               title,
+               recap,
+               status,
+               closed_at AS closedAt
+             FROM sessions
+             WHERE id = ?`
+    }),
+    selectByCampaign: prepareRowQuery(db, {
+      label: 'session',
+      row: sessionRecordSchema,
+      sql: `SELECT
+             id,
+             campaign_id AS campaignId,
+             title,
+             recap,
+             status,
+             closed_at AS closedAt
+           FROM sessions
+           WHERE campaign_id = ?
+           ORDER BY (status = 'open') DESC, created_at DESC, id DESC`
+    }),
+    selectLatestOpenByCampaign: prepareRowQuery(db, {
+      label: 'session',
+      row: sessionRecordSchema,
+      sql: `SELECT
+               id,
+               campaign_id AS campaignId,
+               title,
+               recap,
+               status,
+               closed_at AS closedAt
+             FROM sessions
+             WHERE campaign_id = ?
+               AND status = 'open'
+             ORDER BY created_at DESC, id DESC
+             LIMIT 1`
+    }),
+    selectSceneState: prepareRowQuery(db, {
+      label: 'session scene state',
+      row: sceneStateRowSchema,
+      sql: 'SELECT scene_state_json AS sceneStateJson FROM session_scene_state WHERE session_id = ?'
+    })
+  };
+}
+
 export function createSessionRepository(db: GameDb) {
+  const queries = prepareSessionQueries(db);
   const repository: SessionRepository = {
     ensure(input: {
       id: string;
@@ -55,17 +136,7 @@ export function createSessionRepository(db: GameDb) {
     create(input: { campaignId: string; title: string }) {
       const id = randomUUID();
 
-      const openSession = db
-        .prepare(
-          `SELECT 1
-           FROM sessions
-           WHERE campaign_id = ?
-             AND status = 'open'
-           LIMIT 1`
-        )
-        .get(input.campaignId) as { 1: number } | undefined;
-
-      if (openSession) {
+      if (queries.openSession.exists(input.campaignId)) {
         throw new Error(`Cannot create an open session for campaign ${input.campaignId}`);
       }
 
@@ -77,57 +148,13 @@ export function createSessionRepository(db: GameDb) {
       return id;
     },
     get(id: string): SessionRecord | null {
-      return (
-        (db
-          .prepare(
-            `SELECT
-               id,
-               campaign_id AS campaignId,
-               title,
-               recap,
-               status,
-               closed_at AS closedAt
-             FROM sessions
-             WHERE id = ?`
-          )
-          .get(id) as SessionRecord | null) ?? null
-      );
+      return queries.selectById.get(id) ?? null;
     },
     listByCampaign(campaignId: string): SessionRecord[] {
-      return db
-        .prepare(
-          `SELECT
-             id,
-             campaign_id AS campaignId,
-             title,
-             recap,
-             status,
-             closed_at AS closedAt
-           FROM sessions
-           WHERE campaign_id = ?
-           ORDER BY (status = 'open') DESC, created_at DESC, id DESC`
-        )
-        .all(campaignId) as SessionRecord[];
+      return queries.selectByCampaign.all(campaignId);
     },
     getLatestOpenByCampaign(campaignId: string): SessionRecord | null {
-      return (
-        (db
-          .prepare(
-            `SELECT
-               id,
-               campaign_id AS campaignId,
-               title,
-               recap,
-               status,
-               closed_at AS closedAt
-             FROM sessions
-             WHERE campaign_id = ?
-               AND status = 'open'
-             ORDER BY created_at DESC, id DESC
-             LIMIT 1`
-          )
-          .get(campaignId) as SessionRecord | null) ?? null
-      );
+      return queries.selectLatestOpenByCampaign.get(campaignId) ?? null;
     },
     close(id: string) {
       db.prepare(
@@ -142,13 +169,14 @@ export function createSessionRepository(db: GameDb) {
       db.prepare('UPDATE sessions SET recap = ? WHERE id = ?').run(recap, id);
     },
     getSceneState(id: string): SceneState | null {
-      const row = db
-        .prepare(
-          'SELECT scene_state_json AS sceneStateJson FROM session_scene_state WHERE session_id = ?'
-        )
-        .get(id) as { sceneStateJson: string } | undefined;
+      const row = queries.selectSceneState.get(id);
 
-      return row ? (JSON.parse(row.sceneStateJson) as SceneState) : null;
+      return row
+        ? parseJsonColumn(storedSceneStateSchema, row.sceneStateJson, {
+            column: 'scene_state_json',
+            owner: `session ${id}`
+          })
+        : null;
     },
     setSceneState(id: string, sceneState: SceneState) {
       db.prepare(

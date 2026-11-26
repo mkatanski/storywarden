@@ -1,25 +1,33 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { PackScopedRef } from '../../capabilities/types.js';
-import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
-import type {
-  OwnedItemInstance,
-  OwnedItemLocation
+import {
+  ownedItemLocationValues,
+  type OwnedItemInstance,
+  type OwnedItemLocation
 } from '../../owned-runtime-collections/types.js';
+import { parseJsonColumn, prepareRowQuery } from '../row-query.js';
 
-type OwnedItemSqlRow = {
-  id: string;
-  ownerKind: RuntimeSubjectRef['kind'];
-  ownerId: string;
-  itemRefKind: string;
-  itemRefId: string;
-  quantity: number;
-  location: OwnedItemLocation;
-  assignmentKey: string | null;
-  moduleStateJson: string;
-  createdAt: string;
-  updatedAt: string;
-};
+const ownedItemRowSchema = z.object({
+  id: z.string(),
+  ownerKind: runtimeSubjectKindSchema,
+  ownerId: z.string(),
+  itemRefKind: z.string(),
+  itemRefId: z.string(),
+  quantity: z.number().int(),
+  location: z.enum(ownedItemLocationValues),
+  assignmentKey: z.string().nullable(),
+  moduleStateJson: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+type OwnedItemSqlRow = z.infer<typeof ownedItemRowSchema>;
+
+// Module state belongs to the system module, so only "a JSON object" is checked here.
+const storedModuleStateSchema = z.record(z.string(), z.unknown());
 
 export type OwnedItemRepository = {
   create(input: {
@@ -54,13 +62,54 @@ function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
     quantity: row.quantity,
     location: row.location,
     ...(row.assignmentKey ? { assignmentKey: row.assignmentKey } : {}),
-    moduleState: JSON.parse(row.moduleStateJson) as Record<string, unknown>,
+    moduleState: parseJsonColumn(storedModuleStateSchema, row.moduleStateJson, {
+      column: 'module_state_json',
+      owner: `owned item ${row.id}`
+    }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   };
 }
 
 export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
+  const selectById = prepareRowQuery(db, {
+    label: 'owned item',
+    row: ownedItemRowSchema,
+    sql: `SELECT
+             id,
+             owner_kind AS ownerKind,
+             owner_id AS ownerId,
+             item_ref_kind AS itemRefKind,
+             item_ref_id AS itemRefId,
+             quantity,
+             location,
+             assignment_key AS assignmentKey,
+             module_state_json AS moduleStateJson,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM owned_item_instances
+           WHERE id = ?`
+  });
+  const selectByOwner = prepareRowQuery(db, {
+    label: 'owned item',
+    row: ownedItemRowSchema,
+    sql: `SELECT
+             id,
+             owner_kind AS ownerKind,
+             owner_id AS ownerId,
+             item_ref_kind AS itemRefKind,
+             item_ref_id AS itemRefId,
+             quantity,
+             location,
+             assignment_key AS assignmentKey,
+             module_state_json AS moduleStateJson,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM owned_item_instances
+           WHERE owner_kind = ? AND owner_id = ?
+           ORDER BY created_at, id`
+  });
+
   return {
     create(input) {
       const id = input.id ?? randomUUID();
@@ -97,49 +146,12 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
       return row;
     },
     get(id) {
-      const row = db
-        .prepare(
-          `SELECT
-             id,
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             item_ref_kind AS itemRefKind,
-             item_ref_id AS itemRefId,
-             quantity,
-             location,
-             assignment_key AS assignmentKey,
-             module_state_json AS moduleStateJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM owned_item_instances
-           WHERE id = ?`
-        )
-        .get(id) as OwnedItemSqlRow | undefined;
+      const row = selectById.get(id);
 
       return row ? hydrateOwnedItem(row) : null;
     },
     listByOwner(owner) {
-      const rows = db
-        .prepare(
-          `SELECT
-             id,
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             item_ref_kind AS itemRefKind,
-             item_ref_id AS itemRefId,
-             quantity,
-             location,
-             assignment_key AS assignmentKey,
-             module_state_json AS moduleStateJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM owned_item_instances
-           WHERE owner_kind = ? AND owner_id = ?
-           ORDER BY created_at, id`
-        )
-        .all(owner.kind, owner.id) as OwnedItemSqlRow[];
-
-      return rows.map(hydrateOwnedItem);
+      return selectByOwner.all(owner.kind, owner.id).map(hydrateOwnedItem);
     },
     updateLocation(input) {
       db.prepare(

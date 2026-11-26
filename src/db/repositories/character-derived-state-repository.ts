@@ -1,13 +1,33 @@
-import type { AdvancementState, DerivedOutputDocument } from '../../capabilities/types.js';
+import { z } from 'zod';
+import {
+  advancementStateSchema,
+  derivedOutputDocumentSchema,
+  type AdvancementState,
+  type DerivedOutputDocument
+} from '../../capabilities/types.js';
 import type { GameDb } from '../database.js';
+import { parseJsonColumn, prepareRowQuery } from '../row-query.js';
 
-type CharacterDerivedStateRow = {
-  characterId: string;
-  advancementStateJson: string;
-  derivedOutputDocumentJson: string;
-};
+const characterDerivedStateRowSchema = z.object({
+  characterId: z.string(),
+  advancementStateJson: z.string(),
+  derivedOutputDocumentJson: z.string()
+});
 
 export function createCharacterDerivedStateRepository(db: GameDb) {
+  const selectByCharacter = prepareRowQuery(db, {
+    label: 'character derived state',
+    row: characterDerivedStateRowSchema,
+    sql: `
+            SELECT
+              character_id AS characterId,
+              advancement_state_json AS advancementStateJson,
+              derived_output_document_json AS derivedOutputDocumentJson
+            FROM character_derived_state_documents
+            WHERE character_id = ?
+          `
+  });
+
   return {
     upsert(input: {
       characterId: string;
@@ -37,27 +57,24 @@ export function createCharacterDerivedStateRepository(db: GameDb) {
       });
     },
     get(characterId: string) {
-      const row = db
-        .prepare(
-          `
-            SELECT
-              character_id AS characterId,
-              advancement_state_json AS advancementStateJson,
-              derived_output_document_json AS derivedOutputDocumentJson
-            FROM character_derived_state_documents
-            WHERE character_id = ?
-          `
-        )
-        .get(characterId) as CharacterDerivedStateRow | undefined;
+      const row = selectByCharacter.get(characterId);
 
       if (!row) {
         return null;
       }
 
+      const owner = `character ${row.characterId}`;
+
       return {
         characterId: row.characterId,
-        advancementState: JSON.parse(row.advancementStateJson) as AdvancementState,
-        document: JSON.parse(row.derivedOutputDocumentJson) as DerivedOutputDocument
+        advancementState: parseJsonColumn(advancementStateSchema, row.advancementStateJson, {
+          column: 'advancement_state_json',
+          owner
+        }),
+        document: parseJsonColumn(derivedOutputDocumentSchema, row.derivedOutputDocumentJson, {
+          column: 'derived_output_document_json',
+          owner
+        })
       };
     }
   };
