@@ -1,12 +1,16 @@
-import type { Visibility } from '../../audit/types.js';
-import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
+import { z } from 'zod';
+import { visibilitySchema, type Visibility } from '../../audit/types.js';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
+
+const effectStatusSchema = z.enum(['active', 'expired', 'removed', 'superseded']);
 
 export type RuntimeSubjectEffectStateRow = {
   id: string;
   subject: RuntimeSubjectRef;
   effectId: string;
-  status: 'active' | 'expired' | 'removed' | 'superseded';
+  status: z.infer<typeof effectStatusSchema>;
   visibility: Visibility;
   exclusiveSlotKey: string | null;
   durationJson: string;
@@ -17,21 +21,23 @@ export type RuntimeSubjectEffectStateRow = {
   updatedAt: string;
 };
 
-type RuntimeSubjectEffectStateSqlRow = {
-  id: string;
-  subjectKind: RuntimeSubjectRef['kind'];
-  subjectId: string;
-  effectId: string;
-  status: RuntimeSubjectEffectStateRow['status'];
-  visibility: Visibility;
-  exclusiveSlotKey: string | null;
-  durationJson: string;
-  stateJson: string;
-  appliedAt: string;
-  endedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+const effectStateSqlRowSchema = z.object({
+  id: z.string(),
+  subjectKind: runtimeSubjectKindSchema,
+  subjectId: z.string(),
+  effectId: z.string(),
+  status: effectStatusSchema,
+  visibility: visibilitySchema,
+  exclusiveSlotKey: z.string().nullable(),
+  durationJson: z.string(),
+  stateJson: z.string(),
+  appliedAt: z.string(),
+  endedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+type RuntimeSubjectEffectStateSqlRow = z.infer<typeof effectStateSqlRowSchema>;
 
 function hydrateRow(row: RuntimeSubjectEffectStateSqlRow): RuntimeSubjectEffectStateRow {
   return {
@@ -53,7 +59,76 @@ function hydrateRow(row: RuntimeSubjectEffectStateSqlRow): RuntimeSubjectEffectS
   };
 }
 
+function prepareEffectQueries(db: GameDb) {
+  return {
+    selectById: prepareRowQuery(db, {
+      label: 'runtime subject effect',
+      row: effectStateSqlRowSchema,
+      sql: `SELECT
+             id,
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
+             effect_id AS effectId,
+             status,
+             visibility,
+             exclusive_slot_key AS exclusiveSlotKey,
+             duration_json AS durationJson,
+             state_json AS stateJson,
+             applied_at AS appliedAt,
+             ended_at AS endedAt,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM runtime_subject_effect_states
+           WHERE id = ?`
+    }),
+    selectBySubject: prepareRowQuery(db, {
+      label: 'runtime subject effect',
+      row: effectStateSqlRowSchema,
+      sql: `SELECT
+             id,
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
+             effect_id AS effectId,
+             status,
+             visibility,
+             exclusive_slot_key AS exclusiveSlotKey,
+             duration_json AS durationJson,
+             state_json AS stateJson,
+             applied_at AS appliedAt,
+             ended_at AS endedAt,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM runtime_subject_effect_states
+           WHERE subject_kind = ? AND subject_id = ?
+           ORDER BY applied_at, id`
+    }),
+    selectActiveBySubject: prepareRowQuery(db, {
+      label: 'runtime subject effect',
+      row: effectStateSqlRowSchema,
+      sql: `SELECT
+             id,
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
+             effect_id AS effectId,
+             status,
+             visibility,
+             exclusive_slot_key AS exclusiveSlotKey,
+             duration_json AS durationJson,
+             state_json AS stateJson,
+             applied_at AS appliedAt,
+             ended_at AS endedAt,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM runtime_subject_effect_states
+           WHERE subject_kind = ? AND subject_id = ? AND status = 'active'
+           ORDER BY applied_at, id`
+    })
+  };
+}
+
 export function createRuntimeSubjectEffectRepository(db: GameDb) {
+  const queries = prepareEffectQueries(db);
+
   return {
     create(input: {
       id: string;
@@ -117,78 +192,15 @@ export function createRuntimeSubjectEffectRepository(db: GameDb) {
       ).run(input.durationJson, input.id);
     },
     get(id: string) {
-      const row = db
-        .prepare(
-          `SELECT
-             id,
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             effect_id AS effectId,
-             status,
-             visibility,
-             exclusive_slot_key AS exclusiveSlotKey,
-             duration_json AS durationJson,
-             state_json AS stateJson,
-             applied_at AS appliedAt,
-             ended_at AS endedAt,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM runtime_subject_effect_states
-           WHERE id = ?`
-        )
-        .get(id) as RuntimeSubjectEffectStateSqlRow | undefined;
+      const row = queries.selectById.get(id);
 
       return row ? hydrateRow(row) : null;
     },
     listBySubject(subject: RuntimeSubjectRef) {
-      const rows = db
-        .prepare(
-          `SELECT
-             id,
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             effect_id AS effectId,
-             status,
-             visibility,
-             exclusive_slot_key AS exclusiveSlotKey,
-             duration_json AS durationJson,
-             state_json AS stateJson,
-             applied_at AS appliedAt,
-             ended_at AS endedAt,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM runtime_subject_effect_states
-           WHERE subject_kind = ? AND subject_id = ?
-           ORDER BY applied_at, id`
-        )
-        .all(subject.kind, subject.id) as RuntimeSubjectEffectStateSqlRow[];
-
-      return rows.map(hydrateRow);
+      return queries.selectBySubject.all(subject.kind, subject.id).map(hydrateRow);
     },
     listActiveBySubject(subject: RuntimeSubjectRef) {
-      const rows = db
-        .prepare(
-          `SELECT
-             id,
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             effect_id AS effectId,
-             status,
-             visibility,
-             exclusive_slot_key AS exclusiveSlotKey,
-             duration_json AS durationJson,
-             state_json AS stateJson,
-             applied_at AS appliedAt,
-             ended_at AS endedAt,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM runtime_subject_effect_states
-           WHERE subject_kind = ? AND subject_id = ? AND status = 'active'
-           ORDER BY applied_at, id`
-        )
-        .all(subject.kind, subject.id) as RuntimeSubjectEffectStateSqlRow[];
-
-      return rows.map(hydrateRow);
+      return queries.selectActiveBySubject.all(subject.kind, subject.id).map(hydrateRow);
     },
     deleteBySubject(subject: RuntimeSubjectRef) {
       db.prepare(

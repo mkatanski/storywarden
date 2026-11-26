@@ -1,6 +1,8 @@
-import type { Visibility } from '../../audit/types.js';
-import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
+import { z } from 'zod';
+import { visibilitySchema, type Visibility } from '../../audit/types.js';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 
 export type RuntimeSubjectResourceStateRow = {
   subject: RuntimeSubjectRef;
@@ -12,16 +14,18 @@ export type RuntimeSubjectResourceStateRow = {
   updatedAt: string;
 };
 
-type RuntimeSubjectResourceStateSqlRow = {
-  subjectKind: RuntimeSubjectRef['kind'];
-  subjectId: string;
-  resourceId: string;
-  currentValue: number;
-  maxValue: number;
-  visibility: Visibility;
-  createdAt: string;
-  updatedAt: string;
-};
+const resourceStateSqlRowSchema = z.object({
+  subjectKind: runtimeSubjectKindSchema,
+  subjectId: z.string(),
+  resourceId: z.string(),
+  currentValue: z.number().int(),
+  maxValue: z.number().int(),
+  visibility: visibilitySchema,
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+type RuntimeSubjectResourceStateSqlRow = z.infer<typeof resourceStateSqlRowSchema>;
 
 function hydrateRow(row: RuntimeSubjectResourceStateSqlRow): RuntimeSubjectResourceStateRow {
   return {
@@ -39,6 +43,38 @@ function hydrateRow(row: RuntimeSubjectResourceStateSqlRow): RuntimeSubjectResou
 }
 
 export function createRuntimeSubjectResourceRepository(db: GameDb) {
+  const selectOne = prepareRowQuery(db, {
+    label: 'runtime subject resource',
+    row: resourceStateSqlRowSchema,
+    sql: `SELECT
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
+             resource_id AS resourceId,
+             current_value AS currentValue,
+             max_value AS maxValue,
+             visibility,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM runtime_subject_resource_states
+           WHERE subject_kind = ? AND subject_id = ? AND resource_id = ?`
+  });
+  const selectBySubject = prepareRowQuery(db, {
+    label: 'runtime subject resource',
+    row: resourceStateSqlRowSchema,
+    sql: `SELECT
+             subject_kind AS subjectKind,
+             subject_id AS subjectId,
+             resource_id AS resourceId,
+             current_value AS currentValue,
+             max_value AS maxValue,
+             visibility,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM runtime_subject_resource_states
+           WHERE subject_kind = ? AND subject_id = ?
+           ORDER BY resource_id`
+  });
+
   return {
     upsert(input: {
       subject: RuntimeSubjectRef;
@@ -71,43 +107,12 @@ export function createRuntimeSubjectResourceRepository(db: GameDb) {
       );
     },
     get(subject: RuntimeSubjectRef, resourceId: string) {
-      const row = db
-        .prepare(
-          `SELECT
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             resource_id AS resourceId,
-             current_value AS currentValue,
-             max_value AS maxValue,
-             visibility,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM runtime_subject_resource_states
-           WHERE subject_kind = ? AND subject_id = ? AND resource_id = ?`
-        )
-        .get(subject.kind, subject.id, resourceId) as RuntimeSubjectResourceStateSqlRow | undefined;
+      const row = selectOne.get(subject.kind, subject.id, resourceId);
 
       return row ? hydrateRow(row) : null;
     },
     listBySubject(subject: RuntimeSubjectRef) {
-      const rows = db
-        .prepare(
-          `SELECT
-             subject_kind AS subjectKind,
-             subject_id AS subjectId,
-             resource_id AS resourceId,
-             current_value AS currentValue,
-             max_value AS maxValue,
-             visibility,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM runtime_subject_resource_states
-           WHERE subject_kind = ? AND subject_id = ?
-           ORDER BY resource_id`
-        )
-        .all(subject.kind, subject.id) as RuntimeSubjectResourceStateSqlRow[];
-
-      return rows.map(hydrateRow);
+      return selectBySubject.all(subject.kind, subject.id).map(hydrateRow);
     },
     deleteBySubject(subject: RuntimeSubjectRef) {
       db.prepare(
