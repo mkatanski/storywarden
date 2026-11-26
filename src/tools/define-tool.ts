@@ -22,6 +22,29 @@ export type Tool = {
   invoke(rawInput: unknown, ctx: ToolContext): Promise<Record<string, unknown>>;
 };
 
+function outputValidationError(toolName: string, detail: string) {
+  return new Error(
+    `Output validation error: Invalid structured content for tool ${toolName}: ${detail}`
+  );
+}
+
+/**
+ * Narrows a value read from loosely typed storage (for example a repository row whose enum
+ * columns are typed `string`) to a tool's output type. It fails with the same message as the
+ * output validation in `invoke`.
+ */
+export function assertToolOutput<S extends z.ZodType>(
+  toolName: string,
+  schema: S,
+  value: unknown
+): asserts value is z.output<S> {
+  const parsed = schema.safeParse(value);
+
+  if (!parsed.success) {
+    throw outputValidationError(toolName, getParseErrorMessage(parsed.error));
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -52,15 +75,11 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
       const parsedOutput = spec.output.safeParse(result);
 
       if (!parsedOutput.success) {
-        throw new Error(
-          `Output validation error: Invalid structured content for tool ${spec.name}: ${getParseErrorMessage(parsedOutput.error)}`
-        );
+        throw outputValidationError(spec.name, getParseErrorMessage(parsedOutput.error));
       }
 
       if (!isRecord(result)) {
-        throw new Error(
-          `Output validation error: Invalid structured content for tool ${spec.name}: expected an object`
-        );
+        throw outputValidationError(spec.name, 'expected an object');
       }
 
       return result;

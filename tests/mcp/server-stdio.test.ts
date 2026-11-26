@@ -302,4 +302,36 @@ describe('MCP server over stdio', () => {
       './__snapshots__/tools-list.json'
     );
   });
+
+  it('promotes a narrative state over MCP', async () => {
+    const { client } = await startLiveSessionWithMcpClient();
+    await callTool(client, 'register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'seer',
+      displayName: 'The Seer'
+    });
+    await callTool(client, 'register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'oracle',
+      displayName: 'The Oracle'
+    });
+    const relationship = z.object({ id: z.string() }).parse(
+      await callTool(client, 'upsert_relationship_state', {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'seer' },
+        target: { kind: 'npc', id: 'oracle' },
+        summary: 'The seer trusts the oracle.'
+      })
+    );
+
+    await expect(
+      callTool(client, 'promote_narrative_state', {
+        stateType: 'relationship',
+        stateId: relationship.id,
+        promotion: 'gm_context'
+      })
+    ).resolves.toEqual({
+      row: expect.objectContaining({ id: relationship.id, promotion: 'gm_context' })
+    });
+  });
 });

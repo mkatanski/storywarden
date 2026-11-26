@@ -1,4 +1,5 @@
 import {
+  narrativeToolOutputs,
   runtimeToolInputs,
   runtimeToolNames,
   runtimeToolOutputs
@@ -17,6 +18,18 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
 
   return Object.fromEntries(Object.entries(value));
 }
+
+/**
+ * `runtimeToolOutputs` holds canned forwarding outputs for the narrative tools, not rows their
+ * strict output schemas accept, so their fixtures come from `narrativeToolOutputs`.
+ */
+const narrativeFixtureOutputs: ReadonlyMap<string, Record<string, unknown>> = new Map<
+  string,
+  Record<string, unknown>
+>([
+  ...Object.entries(narrativeToolOutputs),
+  ['promote_narrative_state', { row: narrativeToolOutputs.upsert_relationship_state }]
+]);
 
 const characterSubject = { kind: 'character', id: 'pc-1' };
 const goblinSubject = { kind: 'encounter_entity', id: 'goblin-1' };
@@ -181,7 +194,9 @@ export const toolFixtures: ReadonlyMap<string, ToolFixture> = new Map<string, To
     name,
     {
       input: runtimeToolInputs.get(name) ?? {},
-      output: requireRecord(runtimeToolOutputs.get(name), `${name} output`)
+      output:
+        narrativeFixtureOutputs.get(name) ??
+        requireRecord(runtimeToolOutputs.get(name), `${name} output`)
     }
   ]),
   ...coreToolFixtures

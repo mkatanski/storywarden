@@ -67,7 +67,6 @@ import {
 import { promiseTry } from '../../src/core/promise-try.js';
 import { toolTable } from '../../src/tools/tool-table.js';
 import {
-  narrativeToolOutputs,
   runtimeToolInputs,
   runtimeToolNames,
   runtimeToolOutputs
@@ -213,14 +212,6 @@ function getRegisteredTool(toolName: string) {
   return defined(mcpHarness.tools.get(toolName), `${toolName} tool`);
 }
 
-function getInputSchema(toolName: string) {
-  return getRegisteredTool(toolName).config.inputSchema as SafeParseSchema;
-}
-
-function getOutputSchema(toolName: string) {
-  return getRegisteredTool(toolName).config.outputSchema as SafeParseSchema;
-}
-
 function isRuntimeToolName(toolName: string): toolName is RuntimeToolName {
   return runtimeToolNames.includes(toolName as RuntimeToolName);
 }
@@ -246,12 +237,6 @@ describe('startMcpServer', () => {
     expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith(serverOptions);
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits narrative influence registration when no turn context is available', async () => {
-    await startMcpServerQuietly(serverOptionsWithoutTurnContext);
-
-    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
   });
 
   it('registers every registry tool through the loop and wraps its result', async () => {
@@ -345,115 +330,5 @@ describe('startMcpServer runtime tools', () => {
     expect(
       startRestInputSchema.subjects.safeParse([{ kind: 'encounter_entity', id: 'npc-1' }]).success
     ).toBe(false);
-  });
-
-  describe('narrative tool schemas', () => {
-    it.each(Object.entries(narrativeToolOutputs))(
-      '%s output schema accepts a row',
-      (toolName, row) => {
-        expect(getOutputSchema(toolName).safeParse(row).success).toBe(true);
-      }
-    );
-
-    it('rejects unknown keys in narrative outputs', () => {
-      expect(
-        getOutputSchema('register_narrative_ref').safeParse({
-          ...narrativeToolOutputs.register_narrative_ref,
-          extra: true
-        }).success
-      ).toBe(false);
-      expect(
-        getOutputSchema('list_narrative_state').safeParse({
-          ...narrativeToolOutputs.list_narrative_state,
-          extra: true
-        }).success
-      ).toBe(false);
-    });
-
-    it('record_narrative_influence output accepts a null event id', () => {
-      expect(
-        getOutputSchema('record_narrative_influence').safeParse({
-          ...narrativeToolOutputs.record_narrative_influence,
-          eventId: null
-        }).success
-      ).toBe(true);
-    });
-
-    it('register_narrative_ref accepts npc refs but not campaign refs', () => {
-      const schema = getInputSchema('register_narrative_ref');
-
-      expect(
-        schema.safeParse({ refKind: 'npc', refId: 'seer', displayName: 'The Seer' }).success
-      ).toBe(true);
-      expect(
-        schema.safeParse({ refKind: 'campaign', refId: 'seer', displayName: 'The Seer' }).success
-      ).toBe(false);
-    });
-
-    it('advance_narrative_thread accepts advanced but not resolved as the next status', () => {
-      const schema = getInputSchema('advance_narrative_thread');
-      const threadInput = {
-        threadId: 'thr-1',
-        kind: 'search_party',
-        title: 'Search the sanctum',
-        subject: { kind: 'npc', id: 'seer' },
-        target: { kind: 'location', id: 'sanctum' },
-        summary: 'The party prepares to search the sanctum.'
-      };
-
-      expect(schema.safeParse({ ...threadInput, nextStatus: 'advanced' }).success).toBe(true);
-      expect(schema.safeParse({ ...threadInput, nextStatus: 'resolved' }).success).toBe(false);
-    });
-
-    it('promote_narrative_state rejects unknown state types and promotion levels', () => {
-      const schema = getInputSchema('promote_narrative_state');
-
-      expect(
-        schema.safeParse({
-          stateType: 'thread',
-          stateId: 'thr-1',
-          promotion: 'mechanical_candidate'
-        }).success
-      ).toBe(true);
-      expect(
-        schema.safeParse({
-          stateType: 'unknown',
-          stateId: 'thr-1',
-          promotion: 'mechanical_candidate'
-        }).success
-      ).toBe(false);
-      expect(
-        schema.safeParse({
-          stateType: 'thread',
-          stateId: 'thr-1',
-          promotion: 'legendary'
-        }).success
-      ).toBe(false);
-    });
-
-    it('record_narrative_influence requires a state id but not an outcome event', () => {
-      const schema = getInputSchema('record_narrative_influence');
-
-      expect(
-        schema.safeParse({
-          stateIds: [],
-          outcomeEventId: 9001,
-          summary: 'The omen redirects the party.'
-        }).success
-      ).toBe(false);
-      expect(
-        schema.safeParse({
-          stateIds: ['rel-1'],
-          summary: 'The omen redirects the party.'
-        }).success
-      ).toBe(true);
-    });
-
-    it('list_narrative_state accepts no arguments', () => {
-      const schema = getInputSchema('list_narrative_state');
-
-      expect(schema.safeParse({}).success).toBe(true);
-      expect(schema.safeParse({ extra: true }).success).toBe(false);
-    });
   });
 });

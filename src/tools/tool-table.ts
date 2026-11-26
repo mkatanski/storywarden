@@ -3,6 +3,7 @@ import { characterTools } from './characters.js';
 import { diceTools } from './dice.js';
 import { effectTools } from './effects.js';
 import { encounterEntityTools } from './encounter-entities.js';
+import { narrativeTools } from './narrative.js';
 import { ownedItemTools } from './owned-items.js';
 import { powerTools } from './powers.js';
 import { recoveryTools } from './recovery.js';
@@ -21,5 +22,6 @@ export const toolTable: readonly Tool[] = [
   ...encounterEntityTools,
   ...runtimeStateTools,
   ...effectTools,
-  ...recoveryTools
+  ...recoveryTools,
+  ...narrativeTools
 ];

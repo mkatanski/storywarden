@@ -42,10 +42,14 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
-import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
 import { bridgeToolRegistries, createLegacyToolRegistry } from '../engine/tool-registry.js';
 import type { ToolContext } from '../tools/context.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
+import {
+  discardPendingNarrativeInfluences,
+  drainPendingNarrativeInfluencesForSession,
+  finalizePendingNarrativeInfluences
+} from '../tools/support/narrative-influence.js';
 import { appendCharacterStateReconciledEvent } from '../tools/support/runtime-events.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
@@ -752,17 +756,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     consequences: narrativeConsequences,
     threads: narrativeThreads
   });
-  const narrativeToolAdapter = createNarrativeToolAdapter({
-    campaignId,
-    eventLog,
-    explanations,
-    pendingNarrativeInfluences,
-    narrativeStateService,
-    sessionId,
-    transaction,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined
-  });
-
   const saveCheckpoint = (label: string) =>
     promiseTry(() => {
       const session = sessions.get(sessionId);
@@ -912,7 +905,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
   }
 
-  narrativeToolAdapter.drainPendingNarrativeInfluencesForSession(sessionId);
+  drainPendingNarrativeInfluencesForSession(toolContext, sessionId);
 
   transaction(() => {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -973,7 +966,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   const legacyRegistry = createLegacyToolRegistry({
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
-    ...narrativeToolAdapter.handlers,
     resolveCheck: (input) =>
       promiseTry(() => {
         const result = resolutionService.resolveCheck(input);
@@ -1611,7 +1603,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         id: turn.id,
         gmResponseEventId
       });
-      narrativeToolAdapter.finalizePendingNarrativeInfluences({
+      finalizePendingNarrativeInfluences(toolContext, {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId,
         outcomeEventId: gmResponseEventId
@@ -1638,7 +1630,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       );
     } finally {
       if (gmResponseEventId === null) {
-        narrativeToolAdapter.discardPendingNarrativeInfluences(turn.id);
+        discardPendingNarrativeInfluences(toolContext, turn.id);
       }
       activeRuntimeTurnMetadata = null;
     }

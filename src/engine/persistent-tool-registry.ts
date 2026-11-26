@@ -33,7 +33,6 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from './checkpoints.js';
-import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
 import { bridgeToolRegistries, createLegacyToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
@@ -432,16 +431,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     consequences: narrativeConsequences,
     threads: narrativeThreads
   });
-  const narrativeToolAdapter = createNarrativeToolAdapter({
-    campaignId: options.campaignId,
-    eventLog,
-    explanations,
-    pendingNarrativeInfluences,
-    narrativeStateService,
-    sessionId: options.sessionId,
-    transaction,
-    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile)
-  });
   const isScopedCharacter = (
     character: ReturnType<typeof characters.get>
   ): character is NonNullable<ReturnType<typeof characters.get>> =>
@@ -653,7 +642,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const legacyRegistry = createLegacyToolRegistry({
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
-    ...narrativeToolAdapter.handlers,
     resolveCheck: (input) =>
       promiseTry(() => {
         const result = resolutionService.resolveCheck(input);
