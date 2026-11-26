@@ -89,9 +89,19 @@ When updating the SDK again:
 - run `npx codex debug models` to confirm the default model in `src/config/env.ts` is still in the catalog
 - `tests/providers/codex-sdk.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
 
+## MCP Tool Registration
+
+Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`) that `src/engine/persistent-tool-registry.ts` builds for the MCP server process and `src/app/bootstrap.ts` builds for the live session.
+
+`createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/mcp/server.ts` registers every tool of that registry in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
+
+The SDK parses the arguments with the input schema before calling the tool, and `Tool.invoke` parses them again, so input transforms must be idempotent: trimming, and turning numeric ids into strings. `invoke` also validates the handler's result against the output schema, so in-process callers get the same value and the same errors as MCP callers.
+
+`tests/mcp/server-stdio.test.ts` compares the full `tools/list` reply (name, description, input and output JSON Schema of every tool) with `tests/mcp/__snapshots__/tools-list.json`. That snapshot is the guard for what Codex sees: a change to it must be intended, and the diff shows exactly what changed. Update it with `npx vitest run tests/mcp/server-stdio.test.ts -u` and review the diff.
+
 ## MCP Tool Schemas
 
-The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`.
+The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`. `tests/tools/tool-table.test.ts` converts every tool's schemas with `z.toJSONSchema` to catch this early.
 
 `tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory builds its GM runtime, the test launches the MCP server with the exact command that runtime gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 

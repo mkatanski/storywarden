@@ -5,3 +5,6 @@ docs/superpowers/
 
 # Compendium records keep one SRD entry per line on purpose.
 systems/*/*/compendium/
+
+# Generated MCP tools/list snapshot; byte-for-byte output of JSON.stringify.
+tests/mcp/__snapshots__/

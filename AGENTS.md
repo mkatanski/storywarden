@@ -62,8 +62,9 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 - `src/app/bootstrap.ts`: live session bootstrapping and command loop
 - `src/gm/`: Codex GM runtime and instruction assembly
-- `src/mcp/server.ts`: local MCP stdio server
-- `src/engine/persistent-tool-registry.ts`: persistent deterministic tool wiring
+- `src/mcp/server.ts`: local MCP stdio server; registers every tool from the registry in a loop
+- `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
+- `src/engine/persistent-tool-registry.ts`: builds the `ToolContext` and tool registry for the MCP server process
 - `src/modules/`: system module discovery, loading, containment, and authoring validation
 - `src/policy/`: campaign policy schema and loader
 - `src/prompts/`: prompt fragment resolution
@@ -98,11 +99,12 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/app/live-session.test.ts`
 - If you change narrative-state behavior, inspect:
   - `tests/narrative-state/*.test.ts`
-  - `tests/engine/narrative-tool-adapter.test.ts`
+  - `tests/tools/narrative.test.ts`
   - `tests/app/live-session.test.ts`
 - If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
   - `tests/mcp/server.test.ts`
-  - `tests/mcp/server-stdio.test.ts`
+  - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
+  - `tests/tools/tool-table.test.ts`
   - `tests/providers/codex-sdk.test.ts`
   - `docs/codex-runtime-notes.md`
 - If you change module authoring contracts, inspect:

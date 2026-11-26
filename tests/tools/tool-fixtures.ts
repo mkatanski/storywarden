@@ -1,12 +1,12 @@
 import type { CadenceSnapshot } from '../../src/cadence/types.js';
 
 /**
- * Canned registry outputs and tool inputs for `server.test.ts`. The MCP server is started there
- * with a mocked persistent registry, so these values only check that each tool forwards its input
- * to the registry and wraps the output in a reply envelope.
+ * One input and one output fixture per MCP tool. `tool-table.test.ts` checks every tool in the
+ * table against its fixture. Outputs are the MCP reply shape, i.e. what `structuredContent`
+ * carries.
  */
 
-export const runtimeToolNames = [
+const runtimeToolNames = [
   'list_owned_items',
   'grant_owned_item',
   'set_owned_item_location',
@@ -86,7 +86,7 @@ function createCadenceMutationResult(input: {
   };
 }
 
-export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, unknown>([
+const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   [
     'list_owned_items',
     {
@@ -294,134 +294,6 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
         }
       ],
       effectChanges: []
-    }
-  ],
-  [
-    'register_narrative_ref',
-    {
-      refKind: 'npc',
-      refId: 'seer',
-      displayName: 'The Seer',
-      status: 'active',
-      metadata: { title: 'oracle' }
-    }
-  ],
-  [
-    'upsert_relationship_state',
-    {
-      id: 'rel-1',
-      kind: 'fated_bond',
-      sourceRefKind: 'npc',
-      sourceRefId: 'seer',
-      targetRefKind: 'location',
-      targetRefId: 'sanctum',
-      summary: 'The seer is tied to the sanctum.',
-      visibility: 'gm_hidden',
-      promotion: 'none',
-      status: 'active',
-      strengthValue: null,
-      rankKey: null
-    }
-  ],
-  [
-    'record_narrative_consequence',
-    {
-      id: 'con-1',
-      kind: 'omens',
-      subjectRefKind: 'npc',
-      subjectRefId: 'seer',
-      targetRefKind: 'location',
-      targetRefId: 'sanctum',
-      scope: 'scene',
-      summary: 'Ash drifts across the threshold.',
-      detail: { clue: 'smoke in the water' },
-      visibility: 'owner_audit',
-      promotion: 'none',
-      status: 'active'
-    }
-  ],
-  [
-    'advance_narrative_thread',
-    {
-      id: 'thr-1',
-      kind: 'search_party',
-      title: 'Search the sanctum',
-      subjectRefKind: 'npc',
-      subjectRefId: 'seer',
-      targetRefKind: 'location',
-      targetRefId: 'sanctum',
-      summary: 'The party prepares to search the sanctum.',
-      visibility: 'reveal_later',
-      promotion: 'none',
-      status: 'open'
-    }
-  ],
-  [
-    'promote_narrative_state',
-    {
-      id: 'rel-1',
-      stateType: 'relationship',
-      stateId: 'rel-1',
-      promotion: 'mechanical_candidate',
-      visibility: 'gm_hidden'
-    }
-  ],
-  [
-    'resolve_narrative_state',
-    {
-      stateType: 'consequence',
-      stateId: 'con-1',
-      fromStatus: 'active',
-      toStatus: 'resolved',
-      reasonCode: 'investigated',
-      row: {
-        id: 'con-1',
-        campaignId: 'campaign-1',
-        kind: 'omens',
-        subjectRefKind: 'npc',
-        subjectRefId: 'seer',
-        targetRefKind: 'location',
-        targetRefId: 'sanctum',
-        scope: 'scene',
-        summary: 'Ash drifts across the threshold.',
-        detailJson: '{"clue":"smoke in the water"}',
-        visibility: 'owner_audit',
-        promotion: 'none',
-        status: 'resolved',
-        createdAt: '2026-04-19T10:00:00.000Z',
-        updatedAt: '2026-04-19T10:00:00.000Z'
-      }
-    }
-  ],
-  [
-    'list_narrative_state',
-    {
-      relationships: [
-        {
-          id: 'rel-1'
-        }
-      ],
-      consequences: [
-        {
-          id: 'con-1'
-        }
-      ],
-      threads: [
-        {
-          id: 'thr-1'
-        }
-      ]
-    }
-  ],
-  [
-    'record_narrative_influence',
-    {
-      decisionKind: 'narrative_influence',
-      explanationRef: 'exp-1',
-      eventId: 9001,
-      outcomeEventId: 9001,
-      stateIds: ['rel-1', 'con-1', 'thr-1'],
-      summary: 'The omen redirects the party.'
     }
   ],
   ['get_cadence_state', createCadenceSnapshot()],
@@ -731,7 +603,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ]
 ]);
 
-export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = new Map<
+const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = new Map<
   string,
   Record<string, unknown>
 >([
@@ -948,8 +820,8 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
       combatants: [
         {
           combatantId: 'pc-1',
-          characterId: 'pc-1',
           displayName: 'Nim',
+          subject: { kind: 'character', id: 'pc-1' },
           sideKey: 'party'
         }
       ],
@@ -970,7 +842,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
       encounterId: 'enc_1',
       combatantId: 'pc-2',
       displayName: 'Mira',
-      characterId: 'pc-2',
+      subject: { kind: 'character', id: 'pc-2' },
       sideKey: 'party'
     }
   ],
@@ -1224,3 +1096,197 @@ export const narrativeToolOutputs = {
     createdAt: '2026-04-19T10:00:00.000Z'
   }
 } as const;
+
+export type ToolFixture = {
+  input: Record<string, unknown>;
+  /** The MCP reply shape, i.e. what `structuredContent` carries. */
+  output: Record<string, unknown>;
+};
+
+function requireRecord(value: unknown, label: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(`Expected ${label} to be an object fixture`);
+  }
+
+  return Object.fromEntries(Object.entries(value));
+}
+
+/** Narrative outputs are full rows; `promote_narrative_state` wraps its row (spec IBC 1). */
+const narrativeFixtureOutputs: ReadonlyMap<string, Record<string, unknown>> = new Map<
+  string,
+  Record<string, unknown>
+>([
+  ...Object.entries(narrativeToolOutputs),
+  ['promote_narrative_state', { row: narrativeToolOutputs.upsert_relationship_state }]
+]);
+
+const characterSubject = { kind: 'character', id: 'pc-1' };
+const goblinSubject = { kind: 'encounter_entity', id: 'goblin-1' };
+
+const scene = {
+  locationId: 'loc_gate',
+  title: 'The Iron Gate',
+  summary: 'Rain hammers the portcullis.',
+  activeNpcIds: ['npc_warden'],
+  openThreads: ['Who opened the gate?'],
+  round: 0
+};
+
+const characterSummary = {
+  id: 'pc-1',
+  kind: 'pc',
+  displayName: 'Aria',
+  summary: ['Fighter 1']
+};
+
+function resolutionResult(
+  kind: 'check' | 'save' | 'attack' | 'contest',
+  profileId: string,
+  target: Record<string, unknown>
+) {
+  return {
+    kind,
+    profileId,
+    sourceOfResolution: 'rolled',
+    rollVisibility: 'public',
+    classification: 'success',
+    appliedRollMode: 'normal',
+    actorSubject: characterSubject,
+    ...(kind === 'attack' || kind === 'contest' ? { opponentSubject: goblinSubject } : {}),
+    rolls: [
+      {
+        notation: '1d20',
+        seed: 7,
+        rolls: [14],
+        kept: [14],
+        modifier: 3,
+        total: 17,
+        naturalD20: 14
+      }
+    ],
+    modifiers: [{ label: 'Strength', value: 3, source: 'module_sheet' }],
+    total: 17,
+    target,
+    specialFlags: []
+  };
+}
+
+const coreToolFixtures: Array<[string, ToolFixture]> = [
+  [
+    'roll_dice',
+    {
+      input: { notation: '2d6+1', seed: 42 },
+      output: { notation: '2d6+1', rolls: [3, 5], modifier: 1, total: 9 }
+    }
+  ],
+  [
+    'lookup_rules',
+    {
+      input: { query: 'grapple' },
+      output: {
+        hits: [{ packId: 'pack-1', sectionId: 'grapple', title: 'Grapple', text: 'Grab a foe.' }]
+      }
+    }
+  ],
+  ['list_characters', { input: {}, output: { characters: [characterSummary] } }],
+  [
+    'export_character_yaml',
+    { input: { characterId: 'pc-1' }, output: { filePath: '/tmp/campaign/pc-1.yaml' } }
+  ],
+  ['reload_character_yaml', { input: { characterId: 'pc-1' }, output: { ok: true } }],
+  ['get_scene_state', { input: {}, output: scene }],
+  [
+    'update_scene_state',
+    { input: { title: 'The Iron Gate', round: 0 }, output: { ok: true, scene } }
+  ],
+  ['save_checkpoint', { input: { label: 'before the gate' }, output: { checkpointId: 'cp_1' } }],
+  [
+    'load_checkpoint',
+    {
+      input: { checkpointId: 'cp_1' },
+      output: {
+        checkpoint: { party: [characterSummary], recap: 'Arrived.', recentDialogue: [], scene }
+      }
+    }
+  ],
+  [
+    'resolve_check',
+    {
+      input: {
+        profileId: 'ability_check',
+        actorSubject: characterSubject,
+        actor: { source: 'rolled', seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'public' }
+      },
+      output: resolutionResult('check', 'ability_check', {
+        kind: 'dc',
+        value: 12,
+        visibility: 'public'
+      })
+    }
+  ],
+  [
+    'resolve_save',
+    {
+      input: {
+        profileId: 'saving_throw',
+        actorSubject: characterSubject,
+        actor: { source: 'rolled', seed: 7 },
+        target: { kind: 'dc', value: 13, visibility: 'public' }
+      },
+      output: resolutionResult('save', 'saving_throw', {
+        kind: 'dc',
+        value: 13,
+        visibility: 'public'
+      })
+    }
+  ],
+  [
+    'resolve_attack',
+    {
+      input: {
+        profileId: 'melee_attack',
+        actorSubject: characterSubject,
+        opponentSubject: goblinSubject,
+        actor: { source: 'rolled', seed: 7 }
+      },
+      output: resolutionResult('attack', 'melee_attack', {
+        kind: 'armor_class',
+        value: 13,
+        visibility: 'public'
+      })
+    }
+  ],
+  [
+    'resolve_contest',
+    {
+      input: {
+        profileId: 'grapple_contest',
+        actorSubject: characterSubject,
+        opponentSubject: goblinSubject,
+        actor: { source: 'rolled', seed: 7 },
+        opponent: { source: 'rolled', seed: 8 }
+      },
+      output: resolutionResult('contest', 'grapple_contest', {
+        kind: 'opposed_total',
+        participant: 'opponent',
+        value: 11,
+        visibility: 'public'
+      })
+    }
+  ]
+];
+
+/** One input and one output fixture for every MCP tool. */
+export const toolFixtures: ReadonlyMap<string, ToolFixture> = new Map<string, ToolFixture>([
+  ...runtimeToolNames.map((name): [string, ToolFixture] => [
+    name,
+    {
+      input: runtimeToolInputs.get(name) ?? {},
+      output:
+        narrativeFixtureOutputs.get(name) ??
+        requireRecord(runtimeToolOutputs.get(name), `${name} output`)
+    }
+  ]),
+  ...coreToolFixtures
+]);

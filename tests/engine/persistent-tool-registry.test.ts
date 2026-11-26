@@ -537,12 +537,14 @@ describe('createPersistentToolRegistry', () => {
       sessionId: session.sessionId
     });
 
-    await expect(registry.execute('list_characters', {})).resolves.toEqual([
-      expect.objectContaining({
-        id: matchingCharacterId,
-        displayName: 'Tamsin Vale'
-      })
-    ]);
+    await expect(registry.execute('list_characters', {})).resolves.toEqual({
+      characters: [
+        expect.objectContaining({
+          id: matchingCharacterId,
+          displayName: 'Tamsin Vale'
+        })
+      ]
+    });
 
     await expect(
       registry.execute('export_character_yaml', {
@@ -1161,7 +1163,8 @@ resources:
         actorSubject: { kind: 'character', id: characterId },
         opponentSubject: { kind: 'encounter_entity', id: entity.id },
         actor: {
-          source: 'auto'
+          source: 'auto',
+          reasonCode: 'automatic_hit'
         }
       })
     ).resolves.toMatchObject({
@@ -1365,23 +1368,53 @@ resources:
         kind: 'spell',
         idOrName: 'Ember Dart'
       })
-    ).resolves.toEqual(
-      expect.objectContaining({
+    ).resolves.toEqual({
+      entry: expect.objectContaining({
         kind: 'spell',
         id: 'ember_dart'
       })
-    );
+    });
 
     await expect(
       registry.execute('build_play_rules_bundle', {
         recipeId: 'starter_class_reference',
         focusRefs: [{ kind: 'class', id: 'fighter' }]
       })
-    ).resolves.toEqual(
-      expect.objectContaining({
+    ).resolves.toEqual({
+      bundle: expect.objectContaining({
         recipeId: 'starter_class_reference',
         focusRefs: [{ kind: 'class', id: 'fighter' }]
       })
+    });
+  }, 10000);
+
+  it('omits record_narrative_influence without a turn-context file', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: () => Promise.resolve('unused')
+      }
     );
+
+    const registry = createPersistentToolRegistry({
+      campaignId: 'default-campaign',
+      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId: session.sessionId
+    });
+
+    expect(registry.tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
+    await expect(
+      registry.execute('record_narrative_influence', {
+        stateIds: ['rel-1'],
+        summary: 'The omen redirects the party.'
+      })
+    ).rejects.toThrow('Unknown tool: record_narrative_influence');
   }, 10000);
 });

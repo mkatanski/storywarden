@@ -42,9 +42,14 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from '../engine/checkpoints.js';
-import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
-import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
-import { createToolRegistry } from '../engine/tool-registry.js';
+import type { ToolContext } from '../tools/context.js';
+import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
+import {
+  discardPendingNarrativeInfluences,
+  drainPendingNarrativeInfluencesForSession,
+  finalizePendingNarrativeInfluences
+} from '../tools/support/narrative-influence.js';
+import { appendCharacterStateReconciledEvent } from '../tools/support/runtime-events.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
@@ -64,13 +69,11 @@ import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summ
 import { createPolicyService } from '../policy/policy-service.js';
 import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
 import { createResolutionService } from '../resolution/service.js';
-import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import {
   appendRecap,
   buildCheckpointSnapshot,
-  coerceSceneState,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
   listRecentDialogue
@@ -86,7 +89,7 @@ type SessionInputResult = {
 type EnvInput = Record<string, string | undefined>;
 
 type TurnHelpers = {
-  registry: ReturnType<typeof createToolRegistry>;
+  registry: ToolRegistry;
 };
 
 type LiveSessionOptions = {
@@ -252,12 +255,6 @@ function serializeTurnExplanationForSession(
   });
 
   return serializeTurnExplanation(dossier);
-}
-
-function resolutionEventVisibility(result: ResolutionResult) {
-  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
-    ? 'gm_hidden'
-    : 'public';
 }
 
 function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
@@ -632,29 +629,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     system: initialResources.system
   });
   let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
-  const runtimeToolAdapter = createRuntimeToolAdapter({
-    campaignId,
-    entityInstantiation,
-    effectRepo: runtimeSubjectEffects,
-    effectStateService,
-    eventLog,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    resourceRepo: runtimeSubjectResources,
-    resourceStateService,
-    recoveryService,
-    sessionId,
-    systemModuleId: activeCampaign.systemModuleId,
-    systemModuleVersion: activeCampaign.systemModuleVersion,
-    characters,
-    ownedRuntimeCollections,
-    transaction
-  });
   const getScopedResolutionCharacter = (id: string) => {
     const character = characters.get(id);
 
@@ -700,15 +674,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     character.campaignId === campaignId &&
     character.systemModuleId === activeCampaign.systemModuleId &&
     character.systemModuleVersion === activeCampaign.systemModuleVersion;
-  const assertScopedCharacter = (characterId: string) => {
-    const character = characters.get(characterId);
-
-    if (!isScopedCharacter(character)) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
-  };
   const listScopedCharacterSummaries = () =>
     characters
       .listSummaries(campaignId)
@@ -783,16 +748,67 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     consequences: narrativeConsequences,
     threads: narrativeThreads
   });
-  const narrativeToolAdapter = createNarrativeToolAdapter({
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(sessionId);
+      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId,
+        recap: session?.recap ?? '',
+        scene,
+        sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
+
+      eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+
+      return checkpointId;
+    });
+
+  const toolContext: ToolContext = {
     campaignId,
+    sessionId,
+    systemModuleId: activeCampaign.systemModuleId,
+    systemModuleVersion: activeCampaign.systemModuleVersion,
+    rulesPackId,
+    turnContextAvailable: true,
+    transaction,
     eventLog,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
+    characters,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
     explanations,
     pendingNarrativeInfluences,
     narrativeStateService,
-    sessionId,
-    transaction,
-    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined
-  });
+    rules,
+    sessions,
+    checkpoints: checkpointService,
+    saveCheckpoint,
+    listScopedCharacterSummaries,
+    characterService,
+    cadenceService,
+    resolutionService
+  };
 
   function getFirstRuntimeCharacterId() {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -849,7 +865,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
           characterId,
           draftId: draft.draftId
         });
-        runtimeToolAdapter.appendCharacterStateReconciledEvent({
+        appendCharacterStateReconciledEvent(toolContext, {
           characterId,
           reconciliation
         });
@@ -881,7 +897,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
   }
 
-  narrativeToolAdapter.drainPendingNarrativeInfluencesForSession(sessionId);
+  drainPendingNarrativeInfluencesForSession(toolContext, sessionId);
 
   transaction(() => {
     for (const { id } of characters.listByCampaign(campaignId)) {
@@ -916,7 +932,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         continue;
       }
 
-      runtimeToolAdapter.appendCharacterStateReconciledEvent({
+      appendCharacterStateReconciledEvent(toolContext, {
         characterId: character.id,
         reconciliation
       });
@@ -939,165 +955,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const saveCheckpoint = (label: string) =>
-    promiseTry(() => {
-      const session = sessions.get(sessionId);
-      const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-      const snapshot = buildCheckpointSnapshot({
-        campaignId,
-        recap: session?.recap ?? '',
-        scene,
-        sessionId,
-        sessions: {
-          ...sessions,
-          listCharacterSummaries: () => listScopedCharacterSummaries()
-        },
-        events: eventLog
-      });
-      const checkpointId = checkpointService.save(label, snapshot);
-
-      eventLog.append(sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
-
-      return checkpointId;
-    });
-
-  const registry = createToolRegistry({
-    lookupRule: (query) =>
-      promiseTry(() => {
-        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
-
-        eventLog.append(sessionId, 'rules_lookup', { query });
-
-        return hits;
-      }),
-    getCompendiumEntry: (input) =>
-      promiseTry(() =>
-        rules.getCompendiumEntry({
-          packId: rulesPackId,
-          kind: input.kind,
-          idOrName: input.idOrName
-        })
-      ),
-    searchCompendium: (input) =>
-      promiseTry(() =>
-        rules.searchCompendium({
-          packId: rulesPackId,
-          kind: input.kind,
-          query: input.query,
-          filters: input.filters
-        })
-      ),
-    getRelatedCompendium: (input) =>
-      promiseTry(() =>
-        rules.getRelated({
-          packId: rulesPackId,
-          ref: input.ref,
-          direction: input.direction,
-          relationshipKinds: input.relationshipKinds,
-          targetKinds: input.targetKinds,
-          limit: input.limit
-        })
-      ),
-    buildPlayRulesBundle: (input) =>
-      promiseTry(() =>
-        rules.buildPlayBundle({
-          packId: rulesPackId,
-          recipeId: input.recipeId,
-          focusRefs: input.focusRefs
-        })
-      ),
-    loadScene: () => promiseTry(() => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE),
-    saveScene: (input) =>
-      promiseTry(() => {
-        const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-        const next = coerceSceneState(input as Record<string, unknown>, current);
-
-        sessions.setSceneState(sessionId, next);
-        eventLog.append(sessionId, 'scene_updated', next);
-      }),
-    saveCheckpoint,
-    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
-    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
-    exportCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        return characterService.exportCharacter({
-          campaignId,
-          characterId
-        });
-      }),
-    reloadCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        commitCharacterReconciliation(
-          () => ({
-            characterId,
-            ...characterService.reloadCharacter({
-              campaignId,
-              characterId
-            })
-          }),
-          ({ characterId, reconciliation }) => {
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
-              characterId,
-              reconciliation
-            });
-          }
-        );
-        return { ok: true as const };
-      }),
-    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
-    executeCadence: async (command) => cadenceService.execute(command),
-    ...runtimeToolAdapter.handlers,
-    ...narrativeToolAdapter.handlers,
-    resolveCheck: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveCheck(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveSave: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveSave(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveAttack: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveAttack(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveContest: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveContest(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      })
-  });
+  const registry = createToolRegistry(toolContext);
 
   const gmRuntime =
     options.runNarration && options.runLifecycleNarration
@@ -1348,7 +1206,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             }),
           ({ characterId, reconciliation }) => {
             eventLog.append(sessionId, 'character_imported', { characterId, templateId });
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            appendCharacterStateReconciledEvent(toolContext, {
               characterId,
               reconciliation
             });
@@ -1466,7 +1324,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             eventLog.append(sessionId, 'character_reloaded', {
               characterId
             });
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
+            appendCharacterStateReconciledEvent(toolContext, {
               characterId,
               reconciliation
             });
@@ -1689,7 +1547,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         id: turn.id,
         gmResponseEventId
       });
-      narrativeToolAdapter.finalizePendingNarrativeInfluences({
+      finalizePendingNarrativeInfluences(toolContext, {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId,
         outcomeEventId: gmResponseEventId
@@ -1716,7 +1574,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       );
     } finally {
       if (gmResponseEventId === null) {
-        narrativeToolAdapter.discardPendingNarrativeInfluences(turn.id);
+        discardPendingNarrativeInfluences(toolContext, turn.id);
       }
       activeRuntimeTurnMetadata = null;
     }

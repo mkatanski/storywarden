@@ -51,7 +51,7 @@ Responsibilities:
 - `src/resolution/`
 - `src/character-state/`
 - `src/cadence/`
-- `src/engine/tool-registry.ts`
+- `src/tools/`
 - `src/engine/persistent-tool-registry.ts`
 - `src/engine/checkpoints.ts`
 - `src/engine/dice.ts`

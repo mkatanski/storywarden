@@ -33,14 +33,10 @@ import {
 } from '../advancement-derived-state/service.js';
 import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-state/runtime-repair.js';
 import { createCheckpointService } from './checkpoints.js';
-import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
-import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
-import { createToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
 import { createResolutionService } from '../resolution/service.js';
-import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import { createNarrativeRefResolver } from '../narrative-state/ref-resolver.js';
@@ -48,12 +44,11 @@ import { createNarrativeStateService } from '../narrative-state/service.js';
 import { createEntityInstantiationService } from '../entity-instantiation/service.js';
 import { createOwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
 import type { OwnedItemInstance } from '../owned-runtime-collections/types.js';
-import {
-  buildCheckpointSnapshot,
-  coerceSceneState,
-  DEFAULT_SCENE_STATE
-} from '../session/support.js';
+import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '../session/support.js';
 import { promiseTry } from '../core/promise-try.js';
+import type { ToolContext } from '../tools/context.js';
+import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
+import { appendCharacterStateReconciledEvent } from '../tools/support/runtime-events.js';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -95,12 +90,6 @@ function assertContainedSystemPath(rootDir: string, ...segments: string[]) {
   }
 }
 
-function resolutionEventVisibility(result: ResolutionResult) {
-  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
-    ? 'gm_hidden'
-    : 'public';
-}
-
 function readTurnContextMetadata(turnContextFile?: string) {
   if (!turnContextFile) {
     return undefined;
@@ -139,7 +128,7 @@ function readTurnContextMetadata(turnContextFile?: string) {
   }
 }
 
-export function createPersistentToolRegistry(options: PersistentToolRegistryOptions) {
+export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
   const db = createDatabase(options.dataFile);
   assertContainedSystemPath(options.systemsRoot, options.systemId, options.systemVersion);
 
@@ -419,29 +408,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
       : undefined,
     system
   });
-  const runtimeToolAdapter = createRuntimeToolAdapter({
-    campaignId: options.campaignId,
-    entityInstantiation,
-    effectRepo: runtimeSubjectEffects,
-    effectStateService,
-    eventLog,
-    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId: options.campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    resourceRepo: runtimeSubjectResources,
-    resourceStateService,
-    recoveryService,
-    sessionId: options.sessionId,
-    systemModuleId: options.systemId,
-    systemModuleVersion: options.systemVersion,
-    characters,
-    ownedRuntimeCollections,
-    transaction
-  });
   const narrativeRefResolver = createNarrativeRefResolver({
     campaignId: options.campaignId,
     campaigns,
@@ -457,16 +423,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     consequences: narrativeConsequences,
     threads: narrativeThreads
   });
-  const narrativeToolAdapter = createNarrativeToolAdapter({
-    campaignId: options.campaignId,
-    eventLog,
-    explanations,
-    pendingNarrativeInfluences,
-    narrativeStateService,
-    sessionId: options.sessionId,
-    transaction,
-    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile)
-  });
   const isScopedCharacter = (
     character: ReturnType<typeof characters.get>
   ): character is NonNullable<ReturnType<typeof characters.get>> =>
@@ -474,15 +430,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     character.campaignId === options.campaignId &&
     character.systemModuleId === options.systemId &&
     character.systemModuleVersion === options.systemVersion;
-  const assertScopedCharacter = (characterId: string) => {
-    const character = characters.get(characterId);
-
-    if (!isScopedCharacter(character)) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
-  };
   const listScopedCharacterSummaries = () =>
     characters
       .listSummaries(options.campaignId)
@@ -564,19 +511,74 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     }
   });
 
-  rules.indexPack(rulesPack);
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(options.sessionId);
 
-  const commitCharacterReconciliation = <
-    T extends { characterId: string; reconciliation: unknown }
-  >(
-    work: () => T,
-    appendEvents: (result: T) => void
-  ) =>
-    transaction(() => {
-      const result = work();
-      appendEvents(result);
-      return result;
+      if (!session) {
+        throw new Error(`Missing session: ${options.sessionId}`);
+      }
+
+      const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId: session.campaignId,
+        recap: session.recap,
+        scene,
+        sessionId: options.sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
+
+      eventLog.append(options.sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+
+      return checkpointId;
     });
+
+  const toolContext: ToolContext = {
+    campaignId: options.campaignId,
+    sessionId: options.sessionId,
+    systemModuleId: options.systemId,
+    systemModuleVersion: options.systemVersion,
+    rulesPackId,
+    turnContextAvailable: options.turnContextFile !== undefined,
+    transaction,
+    eventLog,
+    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
+    characters,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId: options.campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    rules,
+    sessions,
+    checkpoints: checkpointService,
+    saveCheckpoint,
+    listScopedCharacterSummaries,
+    characterService,
+    cadenceService,
+    resolutionService
+  };
+
+  rules.indexPack(rulesPack);
 
   const reconciliationChanged = (reconciliation: {
     initializedResources: string[];
@@ -622,176 +624,12 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         continue;
       }
 
-      runtimeToolAdapter.appendCharacterStateReconciledEvent({
+      appendCharacterStateReconciledEvent(toolContext, {
         characterId: character.id,
         reconciliation
       });
     }
   });
 
-  return createToolRegistry({
-    lookupRule: (query) =>
-      promiseTry(() => {
-        const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
-
-        eventLog.append(options.sessionId, 'rules_lookup', { query });
-
-        return hits;
-      }),
-    getCompendiumEntry: (input) =>
-      promiseTry(() =>
-        rules.getCompendiumEntry({
-          packId: rulesPackId,
-          kind: input.kind,
-          idOrName: input.idOrName
-        })
-      ),
-    searchCompendium: (input) =>
-      promiseTry(() =>
-        rules.searchCompendium({
-          packId: rulesPackId,
-          kind: input.kind,
-          query: input.query,
-          filters: input.filters
-        })
-      ),
-    getRelatedCompendium: (input) =>
-      promiseTry(() =>
-        rules.getRelated({
-          packId: rulesPackId,
-          ref: input.ref,
-          direction: input.direction,
-          relationshipKinds: input.relationshipKinds,
-          targetKinds: input.targetKinds,
-          limit: input.limit
-        })
-      ),
-    buildPlayRulesBundle: (input) =>
-      promiseTry(() =>
-        rules.buildPlayBundle({
-          packId: rulesPackId,
-          recipeId: input.recipeId,
-          focusRefs: input.focusRefs
-        })
-      ),
-    loadScene: () =>
-      promiseTry(() => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE),
-    saveScene: (input) =>
-      promiseTry(() => {
-        const current = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-        const next = coerceSceneState(input as Record<string, unknown>, current);
-
-        sessions.setSceneState(options.sessionId, next);
-        eventLog.append(options.sessionId, 'scene_updated', next);
-
-        return { ok: true, scene: next };
-      }),
-    saveCheckpoint: (label) =>
-      promiseTry(() => {
-        const session = sessions.get(options.sessionId);
-
-        if (!session) {
-          throw new Error(`Missing session: ${options.sessionId}`);
-        }
-
-        const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-        const snapshot = buildCheckpointSnapshot({
-          campaignId: session.campaignId,
-          recap: session.recap,
-          scene,
-          sessionId: options.sessionId,
-          sessions: {
-            ...sessions,
-            listCharacterSummaries: () => listScopedCharacterSummaries()
-          },
-          events: eventLog
-        });
-        const checkpointId = checkpointService.save(label, snapshot);
-
-        eventLog.append(options.sessionId, 'checkpoint_saved', {
-          checkpointId,
-          label
-        });
-
-        return checkpointId;
-      }),
-    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
-    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
-    exportCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        return characterService.exportCharacter({
-          campaignId: options.campaignId,
-          characterId
-        });
-      }),
-    reloadCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        commitCharacterReconciliation(
-          () => ({
-            characterId,
-            ...characterService.reloadCharacter({
-              campaignId: options.campaignId,
-              characterId
-            })
-          }),
-          ({ characterId, reconciliation }) => {
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
-              characterId,
-              reconciliation
-            });
-          }
-        );
-        return { ok: true as const };
-      }),
-    getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
-    executeCadence: async (command) => cadenceService.execute(command),
-    ...runtimeToolAdapter.handlers,
-    ...narrativeToolAdapter.handlers,
-    resolveCheck: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveCheck(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveSave: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveSave(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveAttack: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveAttack(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveContest: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveContest(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      })
-  });
+  return createToolRegistry(toolContext);
 }

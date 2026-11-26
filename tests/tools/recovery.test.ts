@@ -1,0 +1,143 @@
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
+import { recoveryTools } from '../../src/tools/recovery.js';
+import { createToolRegistry } from '../../src/tools/registry.js';
+import { createFakeToolContext } from './support/fake-tool-context.js';
+import { seedToolContext } from './support/seed-tool-context.js';
+
+const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
+
+describe('recovery tools', () => {
+  it('applies a recovery with resource, effect, and recovery_applied events', async () => {
+    const { ctx, eventLog, sessionId, resourceRepo, effectRepo } = seedToolContext();
+    const registry = createToolRegistry(ctx, recoveryTools);
+
+    await expect(
+      registry.execute('apply_recovery', {
+        characterId: 'pc_1',
+        recoveryId: ' breather ',
+        context: breatherContext,
+        reasonCode: 'recover'
+      })
+    ).resolves.toMatchObject({
+      characterId: 'pc_1',
+      recoveryId: 'breather',
+      reasonCode: 'recover',
+      resourceChanges: [
+        expect.objectContaining({ characterId: 'pc_1', after: { currentValue: 4, maxValue: 6 } })
+      ],
+      effectChanges: [
+        expect.objectContaining({ characterId: 'pc_1', effectStateId: 'fx_recovery' })
+      ]
+    });
+
+    expect(resourceRepo.get({ kind: 'character', id: 'pc_1' }, 'stamina')).toMatchObject({
+      currentValue: 4
+    });
+    expect(effectRepo.get('fx_recovery')).toMatchObject({ status: 'removed' });
+    expect(
+      eventLog.listRecent(sessionId, 3).map((event) => [event.kind, event.visibility])
+    ).toEqual([
+      ['recovery_applied', 'gm_hidden'],
+      ['effect_state_changed', 'gm_hidden'],
+      ['resource_state_changed', 'public']
+    ]);
+    expect(eventLog.listRecent(sessionId, 1)).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ recoveryId: 'breather', context: breatherContext })
+      })
+    ]);
+  });
+
+  it('rolls back recovery mutations when a later event-log append fails', async () => {
+    let appendCount = 0;
+    const eventLog = {
+      append() {
+        appendCount += 1;
+
+        if (appendCount === 2) {
+          throw new Error('event log unavailable');
+        }
+
+        return appendCount;
+      }
+    };
+    const { ctx, effectRepo, resourceRepo } = seedToolContext({ eventLog });
+    const registry = createToolRegistry(ctx, recoveryTools);
+
+    await expect(
+      registry.execute('apply_recovery', {
+        characterId: 'pc_1',
+        recoveryId: 'breather',
+        context: breatherContext,
+        reasonCode: 'recover'
+      })
+    ).rejects.toThrow(/event log unavailable/);
+
+    expect(resourceRepo.get({ kind: 'character', id: 'pc_1' }, 'stamina')).toMatchObject({
+      currentValue: 2,
+      maxValue: 6
+    });
+    expect(effectRepo.get('fx_recovery')).toMatchObject({ status: 'active', endedAt: null });
+  });
+
+  it('passes a numeric recovery id as a string', async () => {
+    const applyRecovery = vi.fn(() => ({
+      subject: { kind: 'character' as const, id: 'pc_1' },
+      characterId: 'pc_1',
+      recoveryId: '0',
+      reasonCode: 'recover',
+      resourceChanges: [],
+      effectChanges: []
+    }));
+    const registry = createToolRegistry(
+      createFakeToolContext({
+        characters: {
+          get: (id) => ({
+            id,
+            campaignId: 'campaign-1',
+            systemModuleId: 'example-fantasy',
+            systemModuleVersion: '0.2.0'
+          })
+        },
+        recoveryService: { applyRecovery }
+      }),
+      recoveryTools
+    );
+
+    await registry.execute('apply_recovery', {
+      characterId: 'pc_1',
+      recoveryId: 0,
+      context: breatherContext,
+      reasonCode: 'recover'
+    });
+
+    expect(applyRecovery).toHaveBeenCalledWith({
+      subject: { kind: 'character', id: 'pc_1' },
+      recoveryId: '0',
+      context: breatherContext,
+      reasonCode: 'recover'
+    });
+  });
+
+  it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
+    const applyRecovery = vi.fn();
+    const registry = createToolRegistry(
+      createFakeToolContext({ recoveryService: { applyRecovery } }),
+      recoveryTools
+    );
+
+    for (const input of [
+      { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },
+      { characterId: 'pc_1', context: breatherContext, reasonCode: 'recover' },
+      { characterId: 'pc_1', recoveryId: 'breather', context: {}, reasonCode: 'recover' },
+      { characterId: 'pc_1', recoveryId: 'breather', context: breatherContext, reasonCode: ' ' }
+    ]) {
+      await expect(registry.execute('apply_recovery', input)).rejects.toThrow(
+        /^Input validation error: Invalid arguments for tool apply_recovery: /
+      );
+    }
+
+    expect(applyRecovery).not.toHaveBeenCalled();
+  });
+});

@@ -285,4 +285,53 @@ describe('MCP server over stdio', () => {
       { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' }
     ]);
   });
+
+  it('lists the same tool contracts as the committed snapshot', async () => {
+    const { client } = await startLiveSessionWithMcpClient();
+    const { tools } = await client.listTools();
+    const contracts = [...tools]
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map(({ name, description, inputSchema, outputSchema }) => ({
+        name,
+        description,
+        inputSchema,
+        outputSchema
+      }));
+
+    await expect(`${JSON.stringify(contracts, null, 2)}\n`).toMatchFileSnapshot(
+      './__snapshots__/tools-list.json'
+    );
+  });
+
+  it('promotes a narrative state over MCP', async () => {
+    const { client } = await startLiveSessionWithMcpClient();
+    await callTool(client, 'register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'seer',
+      displayName: 'The Seer'
+    });
+    await callTool(client, 'register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'oracle',
+      displayName: 'The Oracle'
+    });
+    const relationship = z.object({ id: z.string() }).parse(
+      await callTool(client, 'upsert_relationship_state', {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'seer' },
+        target: { kind: 'npc', id: 'oracle' },
+        summary: 'The seer trusts the oracle.'
+      })
+    );
+
+    await expect(
+      callTool(client, 'promote_narrative_state', {
+        stateType: 'relationship',
+        stateId: relationship.id,
+        promotion: 'gm_context'
+      })
+    ).resolves.toEqual({
+      row: expect.objectContaining({ id: relationship.id, promotion: 'gm_context' })
+    });
+  });
 });

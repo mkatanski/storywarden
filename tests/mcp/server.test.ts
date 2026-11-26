@@ -1,4 +1,6 @@
-import { beforeAll, beforeEach, describe, it, vi } from 'vitest';
+import { beforeEach, describe, it, vi } from 'vitest';
+import * as z from 'zod';
+import type { RegisteredTool } from '../../src/tools/registry.js';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 
@@ -10,7 +12,8 @@ const mcpHarness = vi.hoisted(() => {
       handler: (input: Record<string, unknown>) => Promise<unknown>;
     }
   >();
-  const execute = vi.fn();
+  const execute = () => Promise.reject(new Error('startMcpServer must not call registry.execute'));
+  const tableTools: RegisteredTool[] = [];
   const registerTool = vi.fn(
     (
       name: string,
@@ -33,6 +36,7 @@ const mcpHarness = vi.hoisted(() => {
     McpServer,
     registerTool,
     StdioServerTransport,
+    tableTools,
     tools
   };
 });
@@ -47,6 +51,7 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
 
 vi.mock('../../src/engine/persistent-tool-registry.js', () => ({
   createPersistentToolRegistry: vi.fn(() => ({
+    tools: mcpHarness.tableTools,
     execute: mcpHarness.execute
   }))
 }));
@@ -59,13 +64,6 @@ import {
   runtimeStateEnvelopeSchema,
   startMcpServer
 } from '../../src/mcp/server.js';
-import { promiseTry } from '../../src/core/promise-try.js';
-import {
-  narrativeToolOutputs,
-  runtimeToolInputs,
-  runtimeToolNames,
-  runtimeToolOutputs
-} from './runtime-tool-fixtures.js';
 
 describe('mcp server schemas', () => {
   it('accepts Epic 3 roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -162,12 +160,6 @@ describe('mcp server schemas', () => {
   });
 });
 
-type SafeParseSchema = {
-  safeParse: (input: unknown) => { success: boolean };
-};
-
-type RuntimeToolName = (typeof runtimeToolNames)[number];
-
 const serverOptionsWithoutTurnContext = {
   campaignId: 'campaign-1',
   dataFile: '/tmp/codex-dm.sqlite',
@@ -184,7 +176,7 @@ const serverOptions = {
 
 function resetMcpHarness() {
   mcpHarness.tools.clear();
-  mcpHarness.execute.mockReset();
+  mcpHarness.tableTools.splice(0);
   mcpHarness.registerTool.mockClear();
   mcpHarness.connect.mockClear();
   mcpHarness.McpServer.mockClear();
@@ -206,41 +198,6 @@ function getRegisteredTool(toolName: string) {
   return defined(mcpHarness.tools.get(toolName), `${toolName} tool`);
 }
 
-function getInputSchema(toolName: string) {
-  return getRegisteredTool(toolName).config.inputSchema as SafeParseSchema;
-}
-
-function getOutputSchema(toolName: string) {
-  return getRegisteredTool(toolName).config.outputSchema as SafeParseSchema;
-}
-
-function isRuntimeToolName(toolName: string): toolName is RuntimeToolName {
-  return runtimeToolNames.includes(toolName as RuntimeToolName);
-}
-
-/**
- * Stands in for the persistent registry: returns the canned output for a tool, unwrapped the way
- * the real registry returns compendium lookups.
- */
-function executeFromFixtures(name: string) {
-  return promiseTry(() => {
-    const output = runtimeToolOutputs.get(name);
-
-    switch (name) {
-      case 'get_compendium_entry':
-        return (output as { entry: unknown }).entry;
-      case 'search_compendium':
-        return (output as { records: unknown }).records;
-      case 'get_related_compendium':
-        return (output as { related: unknown }).related;
-      case 'build_play_rules_bundle':
-        return (output as { bundle: unknown }).bundle;
-      default:
-        return output;
-    }
-  });
-}
-
 describe('startMcpServer', () => {
   beforeEach(() => {
     resetMcpHarness();
@@ -254,10 +211,51 @@ describe('startMcpServer', () => {
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
   });
 
-  it('omits narrative influence registration when no turn context is available', async () => {
-    await startMcpServerQuietly(serverOptionsWithoutTurnContext);
+  it('registers every registry tool through the loop and wraps its result', async () => {
+    const input = z.object({ a: z.number() });
+    const output = z.object({ doubled: z.number() });
+    const out = { doubled: 2 };
+    const invoke = vi.fn(() => Promise.resolve(out));
 
-    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
+    mcpHarness.tableTools.push({
+      name: 'fake_tool',
+      description: 'A fake tool.',
+      input,
+      output,
+      invoke
+    });
+
+    await startMcpServerQuietly(serverOptions);
+
+    expect(mcpHarness.registerTool).toHaveBeenCalledWith(
+      'fake_tool',
+      { description: 'A fake tool.', inputSchema: input, outputSchema: output },
+      expect.any(Function)
+    );
+    await expect(getRegisteredTool('fake_tool').handler({ a: 1 })).resolves.toEqual({
+      content: [{ type: 'text', text: JSON.stringify(out) }],
+      structuredContent: out
+    });
+    expect(invoke).toHaveBeenCalledWith({ a: 1 });
+  });
+
+  it('registers exactly the tools the registry lists', async () => {
+    const schema = z.object({});
+
+    for (const name of ['first_tool', 'second_tool']) {
+      mcpHarness.tableTools.push({
+        name,
+        description: `The ${name}.`,
+        input: schema,
+        output: schema,
+        invoke: () => Promise.resolve({})
+      });
+    }
+
+    await startMcpServerQuietly(serverOptions);
+
+    expect([...mcpHarness.tools.keys()]).toEqual(['first_tool', 'second_tool']);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(2);
   });
 
   it('passes provider-derived runtime support into the persistent registry', async () => {
@@ -276,160 +274,5 @@ describe('startMcpServer', () => {
         })
       })
     );
-  });
-});
-
-describe('startMcpServer runtime tools', () => {
-  beforeAll(async () => {
-    resetMcpHarness();
-    mcpHarness.execute.mockImplementation(executeFromFixtures);
-    await startMcpServerQuietly(serverOptions);
-  });
-
-  beforeEach(() => {
-    mcpHarness.execute.mockClear();
-  });
-
-  it('registers the runtime tools in order', () => {
-    expect([...mcpHarness.tools.keys()].filter(isRuntimeToolName)).toEqual(runtimeToolNames);
-  });
-
-  it.each(runtimeToolNames)(
-    '%s forwards its input to the registry and wraps the output in a reply envelope',
-    async (toolName) => {
-      const input = runtimeToolInputs.get(toolName) ?? {};
-      const output = runtimeToolOutputs.get(toolName);
-
-      const reply = await getRegisteredTool(toolName).handler(input);
-
-      expect(mcpHarness.execute).toHaveBeenCalledWith(toolName, input);
-      expect(reply).toEqual({
-        content: [{ type: 'text', text: JSON.stringify(output) }],
-        structuredContent: output
-      });
-    }
-  );
-
-  it('start_rest accepts character subjects only', () => {
-    const startRestInputSchema = getRegisteredTool('start_rest').config.inputSchema as {
-      subjects: SafeParseSchema;
-    };
-
-    expect(
-      startRestInputSchema.subjects.safeParse([{ kind: 'character', id: 'pc-1' }]).success
-    ).toBe(true);
-    expect(
-      startRestInputSchema.subjects.safeParse([{ kind: 'encounter_entity', id: 'npc-1' }]).success
-    ).toBe(false);
-  });
-
-  describe('narrative tool schemas', () => {
-    it.each(Object.entries(narrativeToolOutputs))(
-      '%s output schema accepts a row',
-      (toolName, row) => {
-        expect(getOutputSchema(toolName).safeParse(row).success).toBe(true);
-      }
-    );
-
-    it('rejects unknown keys in narrative outputs', () => {
-      expect(
-        getOutputSchema('register_narrative_ref').safeParse({
-          ...narrativeToolOutputs.register_narrative_ref,
-          extra: true
-        }).success
-      ).toBe(false);
-      expect(
-        getOutputSchema('list_narrative_state').safeParse({
-          ...narrativeToolOutputs.list_narrative_state,
-          extra: true
-        }).success
-      ).toBe(false);
-    });
-
-    it('record_narrative_influence output accepts a null event id', () => {
-      expect(
-        getOutputSchema('record_narrative_influence').safeParse({
-          ...narrativeToolOutputs.record_narrative_influence,
-          eventId: null
-        }).success
-      ).toBe(true);
-    });
-
-    it('register_narrative_ref accepts npc refs but not campaign refs', () => {
-      const schema = getInputSchema('register_narrative_ref');
-
-      expect(
-        schema.safeParse({ refKind: 'npc', refId: 'seer', displayName: 'The Seer' }).success
-      ).toBe(true);
-      expect(
-        schema.safeParse({ refKind: 'campaign', refId: 'seer', displayName: 'The Seer' }).success
-      ).toBe(false);
-    });
-
-    it('advance_narrative_thread accepts advanced but not resolved as the next status', () => {
-      const schema = getInputSchema('advance_narrative_thread');
-      const threadInput = {
-        threadId: 'thr-1',
-        kind: 'search_party',
-        title: 'Search the sanctum',
-        subject: { kind: 'npc', id: 'seer' },
-        target: { kind: 'location', id: 'sanctum' },
-        summary: 'The party prepares to search the sanctum.'
-      };
-
-      expect(schema.safeParse({ ...threadInput, nextStatus: 'advanced' }).success).toBe(true);
-      expect(schema.safeParse({ ...threadInput, nextStatus: 'resolved' }).success).toBe(false);
-    });
-
-    it('promote_narrative_state rejects unknown state types and promotion levels', () => {
-      const schema = getInputSchema('promote_narrative_state');
-
-      expect(
-        schema.safeParse({
-          stateType: 'thread',
-          stateId: 'thr-1',
-          promotion: 'mechanical_candidate'
-        }).success
-      ).toBe(true);
-      expect(
-        schema.safeParse({
-          stateType: 'unknown',
-          stateId: 'thr-1',
-          promotion: 'mechanical_candidate'
-        }).success
-      ).toBe(false);
-      expect(
-        schema.safeParse({
-          stateType: 'thread',
-          stateId: 'thr-1',
-          promotion: 'legendary'
-        }).success
-      ).toBe(false);
-    });
-
-    it('record_narrative_influence requires a state id but not an outcome event', () => {
-      const schema = getInputSchema('record_narrative_influence');
-
-      expect(
-        schema.safeParse({
-          stateIds: [],
-          outcomeEventId: 9001,
-          summary: 'The omen redirects the party.'
-        }).success
-      ).toBe(false);
-      expect(
-        schema.safeParse({
-          stateIds: ['rel-1'],
-          summary: 'The omen redirects the party.'
-        }).success
-      ).toBe(true);
-    });
-
-    it('list_narrative_state accepts no arguments', () => {
-      const schema = getInputSchema('list_narrative_state');
-
-      expect(schema.safeParse({}).success).toBe(true);
-      expect(schema.safeParse({ extra: true }).success).toBe(false);
-    });
   });
 });
