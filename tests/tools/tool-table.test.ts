@@ -39,6 +39,20 @@ describe('tool table contract', () => {
       expect(tool.output.safeParse(fixtureFor(name).output).success).toBe(true);
     });
 
+    it('reports malformed input as validation issues instead of throwing', () => {
+      const wrongValues: unknown[] = [undefined, null, 0, '', 'x', [], {}];
+      const malformedInputs: unknown[] = [
+        ...wrongValues,
+        ...Object.keys(fixtureFor(name).input).flatMap((key) =>
+          wrongValues.map((value) => ({ ...fixtureFor(name).input, [key]: value }))
+        )
+      ];
+
+      for (const input of malformedInputs) {
+        expect(() => tool.input.safeParse(input), JSON.stringify(input)).not.toThrow();
+      }
+    });
+
     it('converts to JSON Schema', () => {
       expect(() => z.toJSONSchema(tool.input, { io: 'input' })).not.toThrow();
       expect(() => z.toJSONSchema(tool.output, { io: 'output' })).not.toThrow();

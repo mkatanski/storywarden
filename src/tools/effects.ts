@@ -101,51 +101,25 @@ const durationUpdateOutputSchema = z.object({
   duration: runtimeDurationOutputSchema
 });
 
-/** Reads only what it needs from values that may have failed other checks. */
-function findDuplicateEffectStateId(durationUpdates: readonly unknown[]): string | undefined {
+const durationUpdatesInputSchema = z.array(
+  z.object({
+    effectStateId: nonEmptyStringInputSchema,
+    duration: runtimeDurationInputSchema
+  })
+);
+
+/** A domain check, not a shape check: it runs in the handler, after the input parsed (spec). */
+function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId: string }>) {
   const seen = new Set<string>();
 
-  for (const update of durationUpdates) {
-    if (typeof update !== 'object' || update === null || !('effectStateId' in update)) {
-      continue;
-    }
-
-    const { effectStateId } = update;
-
-    if (typeof effectStateId !== 'string') {
-      continue;
-    }
-
+  for (const { effectStateId } of durationUpdates) {
     if (seen.has(effectStateId)) {
-      return effectStateId;
+      throw new Error(`Duplicate duration update for effect state ${effectStateId}`);
     }
 
     seen.add(effectStateId);
   }
-
-  return undefined;
 }
-
-function describeDuplicateEffectStateId(durationUpdates: unknown): string {
-  return Array.isArray(durationUpdates) ? (findDuplicateEffectStateId(durationUpdates) ?? '') : '';
-}
-
-/**
- * The duplicate check runs even when a later duration payload is invalid (`when`), so a duplicate
- * update is reported instead of being hidden behind a payload error.
- */
-const durationUpdatesInputSchema = z
-  .array(
-    z.object({
-      effectStateId: nonEmptyStringInputSchema,
-      duration: runtimeDurationInputSchema
-    })
-  )
-  .refine((durationUpdates) => findDuplicateEffectStateId(durationUpdates) === undefined, {
-    when: () => true,
-    error: (issue) =>
-      `Duplicate duration update for effect state ${describeDuplicateEffectStateId(issue.input)}`
-  });
 
 function getScopedEffectState(ctx: ToolContext, effectStateId: string) {
   const effect = ctx.effectRepo.get(effectStateId);
@@ -334,8 +308,10 @@ export const effectTools: readonly Tool[] = [
       reasonCode: z.string().min(1)
     }),
     handler: ({ effectStateIds, durationUpdates, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
+      promiseTry(() => {
+        assertNoDuplicateDurationUpdates(durationUpdates);
+
+        return ctx.transaction(() => {
           const metadata = ctx.getEventMetadata();
           const existingEffects = effectStateIds.map((effectStateId) =>
             getScopedEffectState(ctx, effectStateId)
@@ -393,7 +369,7 @@ export const effectTools: readonly Tool[] = [
           );
 
           return result;
-        })
-      )
+        });
+      })
   })
 ];

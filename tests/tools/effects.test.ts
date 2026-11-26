@@ -199,7 +199,34 @@ describe('effect tools', () => {
     expect(eventLog.listRecent(sessionId)).toEqual([]);
   });
 
-  it('rejects a duplicate duration update before validating a later duration payload', async () => {
+  it('rejects a duplicate duration update as a domain error before calling the effect service', async () => {
+    const expireEffects = vi.fn();
+    const ctx = createFakeToolContext();
+    const registry = createToolRegistry(
+      { ...ctx, effectStateService: { ...ctx.effectStateService, expireEffects } },
+      effectTools
+    );
+
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx-1'],
+        durationUpdates: [
+          {
+            effectStateId: 'fx-1',
+            duration: { kind: 'elapsed_time', unit: 'minute', remaining: 1 }
+          },
+          {
+            effectStateId: '  fx-1  ',
+            duration: { kind: 'elapsed_time', unit: 'minute', remaining: 2 }
+          }
+        ],
+        reasonCode: 'expire'
+      })
+    ).rejects.toThrow(/^Duplicate duration update for effect state fx-1$/);
+    expect(expireEffects).not.toHaveBeenCalled();
+  });
+
+  it('reports an invalid duration payload as a validation error, as over MCP', async () => {
     const expireEffects = vi.fn();
     const ctx = createFakeToolContext();
     const registry = createToolRegistry(
@@ -222,7 +249,7 @@ describe('effect tools', () => {
         ],
         reasonCode: 'expire'
       })
-    ).rejects.toThrow(/Duplicate duration update for effect state fx-1/);
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool expire_effects: /);
     expect(expireEffects).not.toHaveBeenCalled();
   });
 
@@ -260,6 +287,8 @@ describe('effect tools', () => {
           reasonCode: 'expire'
         }
       ],
+      ['expire_effects', { effectStateIds: ['fx-1'], reasonCode: 'expire' }],
+      ['expire_effects', { effectStateIds: ['fx-1'], durationUpdates: null, reasonCode: 'expire' }],
       [
         'evaluate_effect_expiry',
         { characterId: 'pc-1', context: { kind: 'elapsed_time', unit: 'minute', amount: 0 } }
