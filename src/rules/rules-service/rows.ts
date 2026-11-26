@@ -1,12 +1,12 @@
+import { z } from 'zod';
+import { toErrorMessage } from '../../core/error-message.js';
+import { packScopedRefSchema } from '../../capabilities/types.js';
+import { facetValueSchema, relationshipEdgeSchema, sourceAttributionSchema } from '../types.js';
 import type {
   CompendiumRecord,
   CompendiumRelationship,
-  FacetValue,
-  PackScopedRef,
   PlayBundleRecipe,
-  RelationshipEdge,
-  RulesSectionRecord,
-  SourceAttribution
+  RulesSectionRecord
 } from './types.js';
 
 export type RulesSectionRow = {
@@ -56,52 +56,108 @@ export type PlayBundleRecipeRow = {
   maxRelationships: number;
 };
 
+// The JSON columns hold what pack indexing wrote. Refs, relationship edges, sources and facets
+// are checked with the schemas the authoring data was parsed with. List lengths are not, because
+// a pack built in code rather than loaded from a module may index an entry without sources.
+const storedStringsSchema = z.array(z.string());
+const storedRefsSchema = z.array(packScopedRefSchema);
+const storedRelationshipsSchema = z.array(relationshipEdgeSchema);
+const storedSourceSchema = z.array(sourceAttributionSchema);
+const storedFacetsSchema = z.array(facetValueSchema);
+
+/** Parses one JSON column read from the database and validates it against `schema`. */
+function parseStoredJson<T>(schema: z.ZodType<T>, json: string, column: string, owner: string): T {
+  let value: unknown;
+
+  try {
+    value = JSON.parse(json);
+  } catch (error) {
+    throw new Error(`Invalid ${column} stored for ${owner}: ${toErrorMessage(error)}`, {
+      cause: error
+    });
+  }
+
+  const result = schema.safeParse(value);
+
+  if (!result.success) {
+    throw new Error(`Invalid ${column} stored for ${owner}: ${z.prettifyError(result.error)}`, {
+      cause: result.error
+    });
+  }
+
+  return result.data;
+}
+
 export function materializeRulesSection(row: RulesSectionRow): RulesSectionRecord {
+  const owner = `rules section "${row.id}"`;
+
   return {
     id: row.id,
     title: row.title,
     ...(row.summary ? { summary: row.summary } : {}),
     text: row.text,
     ...(row.sectionType ? { sectionType: row.sectionType } : {}),
-    tags: JSON.parse(row.tagsJson) as string[],
-    linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
-    relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
-    source: JSON.parse(row.sourceJson) as SourceAttribution[]
+    tags: parseStoredJson(storedStringsSchema, row.tagsJson, 'tags_json', owner),
+    linkedRules: parseStoredJson(storedRefsSchema, row.linkedRulesJson, 'linked_rules_json', owner),
+    relationships: parseStoredJson(
+      storedRelationshipsSchema,
+      row.relationshipsJson,
+      'relationships_json',
+      owner
+    ),
+    source: parseStoredJson(storedSourceSchema, row.sourceJson, 'source_json', owner)
   };
 }
 
 export function materializeRecord(row: CompendiumRecordRow): CompendiumRecord {
+  const owner = `compendium record ${row.kind}:${row.id}`;
+
   return {
     kind: row.kind,
     id: row.id,
     name: row.name,
-    aliases: JSON.parse(row.aliasesJson) as string[],
+    aliases: parseStoredJson(storedStringsSchema, row.aliasesJson, 'aliases_json', owner),
     summary: row.summary,
     ...(row.text ? { text: row.text } : {}),
-    tags: JSON.parse(row.tagsJson) as string[],
-    facets: JSON.parse(row.facetsJson) as FacetValue[],
-    linkedRules: JSON.parse(row.linkedRulesJson) as PackScopedRef[],
-    relationships: JSON.parse(row.relationshipsJson) as RelationshipEdge[],
-    source: JSON.parse(row.sourceJson) as SourceAttribution[],
-    data: JSON.parse(row.dataJson) as unknown
+    tags: parseStoredJson(storedStringsSchema, row.tagsJson, 'tags_json', owner),
+    facets: parseStoredJson(storedFacetsSchema, row.facetsJson, 'facets_json', owner),
+    linkedRules: parseStoredJson(storedRefsSchema, row.linkedRulesJson, 'linked_rules_json', owner),
+    relationships: parseStoredJson(
+      storedRelationshipsSchema,
+      row.relationshipsJson,
+      'relationships_json',
+      owner
+    ),
+    source: parseStoredJson(storedSourceSchema, row.sourceJson, 'source_json', owner),
+    // Record data was checked against its kind's JSON Schema when the module loaded.
+    data: parseStoredJson(z.unknown(), row.dataJson, 'data_json', owner)
   };
 }
 
 export function materializeRelationship(row: CompendiumRelationshipRow): CompendiumRelationship {
+  const owner = `relationship ${row.relationshipKind} from ${row.sourceKind}:${row.sourceId} to ${row.targetKind}:${row.targetId}`;
+
   return {
     kind: row.relationshipKind,
     source: { kind: row.sourceKind, id: row.sourceId },
     target: { kind: row.targetKind, id: row.targetId },
-    qualifiers: JSON.parse(row.qualifiersJson) as FacetValue[]
+    qualifiers: parseStoredJson(storedFacetsSchema, row.qualifiersJson, 'qualifiers_json', owner)
   };
 }
 
 export function materializeRecipe(row: PlayBundleRecipeRow): PlayBundleRecipe {
+  const owner = `play bundle recipe "${row.id}"`;
+
   return {
     id: row.id,
-    seedKinds: JSON.parse(row.seedKindsJson) as string[],
+    seedKinds: parseStoredJson(storedStringsSchema, row.seedKindsJson, 'seed_kinds_json', owner),
     includeDirectLinkedRules: Boolean(row.includeDirectLinkedRules),
-    relationshipKinds: JSON.parse(row.relationshipKindsJson) as string[],
+    relationshipKinds: parseStoredJson(
+      storedStringsSchema,
+      row.relationshipKindsJson,
+      'relationship_kinds_json',
+      owner
+    ),
     allowFollowupHop: Boolean(row.allowFollowupHop),
     maxRecords: row.maxRecords,
     maxRulesSections: row.maxRulesSections,
