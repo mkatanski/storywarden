@@ -3,7 +3,7 @@ import { toErrorMessage } from '../../core/error-message.js';
 import { loadNarrativeDefinitions } from '../../narrative-state/definition-loader.js';
 import { loadResolutionProfiles } from '../../resolution/profile-loader.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { RawModuleManifest } from './manifest.js';
+import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';
 
 // Each optional definitions section resolves its file first and loads it in a separate step,
@@ -12,7 +12,7 @@ import { resolveReadableModulePath } from './module-paths.js';
 // and `null` when the file fails to load.
 
 /** Resolves and loads `resolution.profiles`. */
-export function loadResolutionSection(manifest: RawModuleManifest, sink: ModuleDiagnosticsSink) {
+export function loadResolutionSection(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
   const contract = manifest.resolution;
   const resolutionProfiles = contract
     ? resolveReadableModulePath(sink, contract.profiles, 'file', 'resolution.profiles')
@@ -38,7 +38,7 @@ export function loadResolutionSection(manifest: RawModuleManifest, sink: ModuleD
 }
 
 export function resolveCadenceDefinitionsPath(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sink: ModuleDiagnosticsSink
 ) {
   return manifest.cadence
@@ -47,7 +47,7 @@ export function resolveCadenceDefinitionsPath(
 }
 
 export function loadCadenceSection(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   cadenceDefinitions: string | null,
   sink: ModuleDiagnosticsSink
 ) {
@@ -73,7 +73,7 @@ export function loadCadenceSection(
 }
 
 export function resolveNarrativeDefinitionsPath(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sink: ModuleDiagnosticsSink
 ) {
   return manifest.narrative
@@ -87,7 +87,7 @@ export function resolveNarrativeDefinitionsPath(
 }
 
 export function loadNarrativeSection(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   narrativeDefinitions: string | null,
   sink: ModuleDiagnosticsSink
 ) {

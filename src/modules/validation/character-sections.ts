@@ -3,7 +3,7 @@ import { loadCharacterStateDefinitions } from '../../character-state/definition-
 import { toErrorMessage } from '../../core/error-message.js';
 import { compileJsonSchema } from '../../core/json-schema.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { RawModuleManifest } from './manifest.js';
+import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';
 import { parseYamlDocument } from './yaml-documents.js';
 
@@ -54,7 +54,7 @@ function validateCharacterCreationDocument(
 
 /** Resolves and validates `schema.character`, then `character.creation`. */
 export function loadCharacterDocumentSections(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sink: ModuleDiagnosticsSink
 ) {
   const characterSchemaPath = resolveReadableModulePath(
@@ -83,10 +83,7 @@ export function loadCharacterDocumentSections(
 }
 
 /** Resolves `schema.resources` and `schema.effects` and loads them as one character state bundle. */
-export function loadCharacterStateSection(
-  manifest: RawModuleManifest,
-  sink: ModuleDiagnosticsSink
-) {
+export function loadCharacterStateSection(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
   const resourcesPath = resolveReadableModulePath(
     sink,
     manifest.schema.resources,

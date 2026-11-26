@@ -1,6 +1,5 @@
 import type { CadenceDefinitionsDocument } from '../../cadence/types.js';
 import type { EffectsDocument, ResourcesDocument } from '../../character-state/types.js';
-import type { NarrativeDefinitionsDocument } from '../../narrative-state/types.js';
 import type { ResolutionProfile } from '../../resolution/types.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import { validateLoadedCompendiumIntegrity } from './compendium-integrity.js';
@@ -155,10 +154,6 @@ export function validateLoadedModuleIntegrity(input: {
   effects: EffectsDocument | null;
   resolution?: ResolutionIntegrityInput | null;
   cadence?: CadenceIntegrityInput | null;
-  narrative?: {
-    definitions: NarrativeDefinitionsDocument;
-    definitionsFile: string;
-  } | null;
   compendium?: CompendiumValidationInput | null;
   rules: LoadedRuleDocument[];
 }) {

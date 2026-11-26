@@ -23,7 +23,7 @@ import {
 } from './validation/definition-sections.js';
 import { loadTemplatesSection, resolvePromptsRoot } from './validation/directory-sections.js';
 import { validateExamplesSection } from './validation/examples-section.js';
-import { validateRawManifest, type RawModuleManifest } from './validation/manifest.js';
+import { validateModuleManifest } from './validation/manifest.js';
 import { validateLoadedModuleIntegrity } from './validation/module-integrity.js';
 import { loadRuleDocuments } from './validation/rule-documents.js';
 
@@ -36,7 +36,7 @@ export type SystemModuleInspection = {
 type ModuleSections = ReturnType<typeof loadModuleSections>;
 
 /** Resolves and loads every manifest section. The call order fixes the diagnostics order. */
-function loadModuleSections(manifest: RawModuleManifest, sink: ModuleDiagnosticsSink) {
+function loadModuleSections(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
   const { characterSchemaPath, characterCreationPath } = loadCharacterDocumentSections(
     manifest,
     sink
@@ -69,11 +69,11 @@ function loadModuleSections(manifest: RawModuleManifest, sink: ModuleDiagnostics
 }
 
 function validateSectionIntegrity(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   sections: ModuleSections,
   sink: ModuleDiagnosticsSink
 ) {
-  const { stateDefinitions, resolution, cadence, narrative, compendium, rules } = sections;
+  const { stateDefinitions, resolution, cadence, compendium, rules } = sections;
 
   validateLoadedModuleIntegrity({
     sink,
@@ -93,12 +93,6 @@ function validateSectionIntegrity(
           definitionsFile: manifest.cadence?.definitions ?? 'cadence/definitions.yaml'
         }
       : undefined,
-    narrative: narrative
-      ? {
-          definitions: narrative.definitions,
-          definitionsFile: manifest.narrative?.definitions ?? 'narrative/definitions.yaml'
-        }
-      : undefined,
     compendium: compendium
       ? {
           bundle: compendium,
@@ -112,17 +106,17 @@ function validateSectionIntegrity(
 }
 
 function buildLoadedModule(
-  manifest: RawModuleManifest,
+  manifest: ModuleManifest,
   rootDir: string,
   sections: ModuleSections,
   required: {
+    characterSchemaPath: string;
+    characterCreationPath: string;
     promptsRoot: string;
     stateDefinitions: NonNullable<ModuleSections['stateDefinitions']>;
   }
 ): LoadedSystemModule {
   const {
-    characterSchemaPath,
-    characterCreationPath,
     templates,
     advancementDerivedActorState,
     resolution,
@@ -133,12 +127,12 @@ function buildLoadedModule(
   } = sections;
 
   return {
-    ...(manifest as ModuleManifest),
+    ...manifest,
     rootDir,
     promptsRoot: required.promptsRoot,
     character: {
-      schemaPath: characterSchemaPath as string,
-      creationPath: characterCreationPath as string,
+      schemaPath: required.characterSchemaPath,
+      creationPath: required.characterCreationPath,
       mappings: manifest.character.mappings,
       runtimeCollections: manifest.character.runtimeCollections
     },
@@ -171,7 +165,7 @@ export function inspectSystemModule(
 ): SystemModuleInspection {
   const rootDir = fileURLToPath(root);
   const diagnostics: ModuleDiagnostic[] = [];
-  const manifest = validateRawManifest(rootDir, diagnostics);
+  const manifest = validateModuleManifest(rootDir, diagnostics);
 
   if (!manifest) {
     return { rootDir, diagnostics };
@@ -185,12 +179,7 @@ export function inspectSystemModule(
 
   validateSectionIntegrity(manifest, sections, sink);
 
-  const { characterSchemaPath, stateDefinitions, promptsRoot } = sections;
-  const exampleCharacterSchemaValidator =
-    characterSchemaPath &&
-    !diagnostics.some((diagnostic) => diagnostic.code === 'module_character_schema_invalid')
-      ? createCharacterSchemaValidator(characterSchemaPath)
-      : undefined;
+  const { characterSchemaPath, characterCreationPath, stateDefinitions, promptsRoot } = sections;
 
   if (options.includeExamples) {
     validateExamplesSection(sink, {
@@ -198,7 +187,11 @@ export function inspectSystemModule(
       stateDefinitions,
       resolution: sections.resolution,
       cadence: sections.cadence,
-      characterSchemaValidator: exampleCharacterSchemaValidator
+      characterSchemaValidator:
+        characterSchemaPath &&
+        !diagnostics.some((diagnostic) => diagnostic.code === 'module_character_schema_invalid')
+          ? createCharacterSchemaValidator(characterSchemaPath)
+          : undefined
     });
   }
 
@@ -209,7 +202,7 @@ export function inspectSystemModule(
     };
   }
 
-  if (!stateDefinitions || !promptsRoot) {
+  if (!characterSchemaPath || !characterCreationPath || !stateDefinitions || !promptsRoot) {
     return {
       rootDir,
       diagnostics: [
@@ -228,6 +221,11 @@ export function inspectSystemModule(
   return {
     rootDir,
     diagnostics,
-    module: buildLoadedModule(manifest, rootDir, sections, { promptsRoot, stateDefinitions })
+    module: buildLoadedModule(manifest, rootDir, sections, {
+      characterSchemaPath,
+      characterCreationPath,
+      promptsRoot,
+      stateDefinitions
+    })
   };
 }

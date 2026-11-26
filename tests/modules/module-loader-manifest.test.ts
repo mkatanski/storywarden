@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
 import { loadSystemModule } from '../../src/modules/module-loader.js';
+import { inspectSystemModule } from '../../src/modules/validation.js';
 import { createModuleRoot, createRuleFileLines } from './support/module-loader-fixtures.js';
 
 describe('loadSystemModule', () => {
@@ -23,6 +24,26 @@ describe('loadSystemModule', () => {
 
     expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
       'Unsupported module extension mode: plugin'
+    );
+  });
+
+  it('reports an unsupported extension mode and a bad defaultLocale and keeps checking', () => {
+    const moduleRoot = createModuleRoot({
+      extensionsMode: 'plugin',
+      defaultLocale: 'fr',
+      supportedLocales: ['en'],
+      omitPromptsRoot: true
+    });
+
+    const inspection = inspectSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(inspection.module).toBeUndefined();
+    expect(inspection.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
+      expect.arrayContaining([
+        'module_extension_mode_unsupported',
+        'module_default_locale_invalid',
+        'module_directory_invalid'
+      ])
     );
   });
 

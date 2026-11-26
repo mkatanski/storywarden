@@ -2,10 +2,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import { toErrorMessage } from '../../core/error-message.js';
 import { createModuleDiagnosticsSink, type ModuleDiagnostic } from '../diagnostics.js';
-import { rawModuleManifestSchema } from '../types.js';
+import { moduleManifestSchema, type ModuleManifest } from '../types.js';
 import { parseYamlDocument } from './yaml-documents.js';
-
-export type RawModuleManifest = z.infer<typeof rawModuleManifestSchema>;
 
 function formatZodIssues(error: z.ZodError) {
   return error.issues
@@ -16,14 +14,18 @@ function formatZodIssues(error: z.ZodError) {
     .join('; ');
 }
 
-export function validateRawManifest(
+/**
+ * Parses `module.yaml`. Returns `null` with a `module_manifest_invalid` diagnostic when it does
+ * not match the schema, and reports the rules the schema leaves out as their own diagnostics.
+ */
+export function validateModuleManifest(
   rootDir: string,
   diagnostics: ModuleDiagnostic[]
-): RawModuleManifest | null {
+): ModuleManifest | null {
   const manifestPath = path.join(rootDir, 'module.yaml');
 
   try {
-    const manifest = rawModuleManifestSchema.parse(parseYamlDocument(manifestPath));
+    const manifest = moduleManifestSchema.parse(parseYamlDocument(manifestPath));
     const sink = createModuleDiagnosticsSink(
       { rootDir, moduleId: manifest.id, moduleVersion: manifest.version },
       diagnostics
