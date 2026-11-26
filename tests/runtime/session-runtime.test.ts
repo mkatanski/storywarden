@@ -18,7 +18,10 @@ const SESSION_ID = 'session-1';
 const tempDirs: string[] = [];
 const openStorages: Storage[] = [];
 
-async function createSessionFixture() {
+async function createSessionFixture(
+  systemModuleId = SYSTEM_MODULE_ID,
+  systemModuleVersion = SYSTEM_MODULE_VERSION
+) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-session-runtime-'));
   tempDirs.push(dir);
 
@@ -28,18 +31,14 @@ async function createSessionFixture() {
   const campaignId = storage.repos.campaigns.create({
     name: 'Session runtime',
     playMode: 'solo',
-    systemModuleId: SYSTEM_MODULE_ID,
-    systemModuleVersion: SYSTEM_MODULE_VERSION
+    systemModuleId,
+    systemModuleVersion
   });
   storage.repos.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const turn = storage.repos.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
   const campaignRuntime = createCampaignRuntime(storage, {
-    campaign: {
-      id: campaignId,
-      systemModuleId: SYSTEM_MODULE_ID,
-      systemModuleVersion: SYSTEM_MODULE_VERSION
-    },
-    system: loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, SYSTEM_MODULE_ID, SYSTEM_MODULE_VERSION)
+    campaign: { id: campaignId, systemModuleId, systemModuleVersion },
+    system: loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, systemModuleId, systemModuleVersion)
   });
 
   return { storage, campaignId, turn, campaignRuntime };
@@ -107,6 +106,46 @@ describe('createSessionRuntime', () => {
     });
 
     await expect(saveCheckpoint('camp')).rejects.toThrow('Missing session: missing-session');
+  });
+
+  it('expires elapsed-time effects only on scoped characters when time advances', async () => {
+    // reference-adventure@0.1.0 defines signal_mark, an effect that lasts 30 elapsed minutes.
+    const { storage, campaignId, turn, campaignRuntime } = await createSessionFixture(
+      'reference-adventure',
+      '0.1.0'
+    );
+    const seedMarkedCharacter = (id: string, systemModuleVersion: string) => {
+      storage.repos.characters.upsert({
+        id,
+        campaignId,
+        systemModuleId: 'reference-adventure',
+        systemModuleVersion,
+        kind: 'player',
+        sheetVersion: 1,
+        moduleSheet: {}
+      });
+      campaignRuntime.effectStateService.applyEffect({
+        characterId: id,
+        effectId: 'signal_mark',
+        reasonCode: 'test_setup'
+      });
+    };
+    const activeEffectCount = (id: string) =>
+      storage.repos.runtimeSubjectEffects.listActiveBySubject({ kind: 'character', id }).length;
+
+    seedMarkedCharacter('pc-current', '0.1.0');
+    seedMarkedCharacter('pc-old', '0.0.9');
+
+    const { cadenceService } = createSessionRuntime(campaignRuntime, {
+      sessionId: SESSION_ID,
+      getEventMetadata: () => ({ turnId: turn.id, policyVersionId: 1 }),
+      turnContextAvailable: true
+    });
+
+    await cadenceService.execute({ kind: 'advance_time', unit: 'minute', amount: 30 });
+
+    expect(activeEffectCount('pc-current')).toBe(0);
+    expect(activeEffectCount('pc-old')).toBe(1);
   });
 });
 
