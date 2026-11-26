@@ -1,12 +1,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { PlayMode } from '../core/types.js';
+import { isPathInside, resolveContainedRealPath } from '../filesystem/contained-path.js';
 
 type Draft = {
   slug: string;
   title: string;
   synopsis: string;
 };
+
+function campaignPathEscapeError() {
+  return new Error('Generated campaign path must stay under rootDir');
+}
 
 function assertValidSlug(slug: string): string {
   if (!/^[a-zA-Z0-9-]+$/.test(slug)) {
@@ -27,13 +32,14 @@ export function createStudioService(deps: {
       const slug = assertValidSlug(draft.slug);
       const dir = path.resolve(rootDir, slug);
       const file = path.join(dir, 'campaign.md');
-      const relativeDir = path.relative(rootDir, dir);
 
-      if (relativeDir === '' || relativeDir.startsWith('..') || path.isAbsolute(relativeDir)) {
-        throw new Error('Generated campaign path must stay under rootDir');
+      if (dir === rootDir || !isPathInside(rootDir, dir)) {
+        throw campaignPathEscapeError();
       }
 
       await fs.mkdir(dir, { recursive: true });
+      // The draft directory may already exist as a symlink; refuse one that leads outside rootDir.
+      resolveContainedRealPath({ rootDir, segments: [slug], escapeError: campaignPathEscapeError });
       const markdown = `# ${draft.title}\n\n${draft.synopsis}\n`;
 
       try {

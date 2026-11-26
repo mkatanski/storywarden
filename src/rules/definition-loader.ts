@@ -14,6 +14,7 @@ import {
   formatJsonSchemaErrors,
   type JsonSchemaValidator
 } from '../core/json-schema.js';
+import { resolveContainedReadablePath } from '../filesystem/contained-path.js';
 
 export type LoadedCompendiumRecordEntry = {
   record: z.infer<typeof compendiumRecordsDocumentSchema>['records'][number];
@@ -21,49 +22,27 @@ export type LoadedCompendiumRecordEntry = {
   recordIndex: number;
 };
 
-function resolveContainedReadablePath(input: {
+function resolveKindDataSchemaPath(input: {
   rootDir: string;
   baseDir: string;
   relativeOrAbsolutePath: string;
   description: string;
 }) {
-  const rootRealPath = fs.realpathSync(input.rootDir);
-  const absolutePath = path.isAbsolute(input.relativeOrAbsolutePath)
-    ? input.relativeOrAbsolutePath
-    : path.resolve(input.baseDir, input.relativeOrAbsolutePath);
-  const relativeToRoot = path.relative(rootRealPath, absolutePath);
-
-  if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
-  }
-
-  let resolvedPath: string;
-
-  try {
-    resolvedPath = fs.realpathSync(absolutePath);
-  } catch {
-    throw new Error(
+  const unreadable = () =>
+    new Error(
       `Expected ${input.description} to resolve to a readable file: ${input.relativeOrAbsolutePath}`
     );
-  }
 
-  const resolvedRelativeToRoot = path.relative(rootRealPath, resolvedPath);
-
-  if (resolvedRelativeToRoot.startsWith('..') || path.isAbsolute(resolvedRelativeToRoot)) {
-    throw new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`);
-  }
-
-  const stats = fs.statSync(resolvedPath);
-
-  if (!stats.isFile()) {
-    throw new Error(
-      `Expected ${input.description} to resolve to a readable file: ${input.relativeOrAbsolutePath}`
-    );
-  }
-
-  fs.accessSync(resolvedPath, fs.constants.R_OK);
-
-  return resolvedPath;
+  return resolveContainedReadablePath({
+    rootDir: input.rootDir,
+    baseDir: input.baseDir,
+    segments: [input.relativeOrAbsolutePath],
+    kind: 'file',
+    escapeError: () =>
+      new Error(`${input.description} escapes module root: ${input.relativeOrAbsolutePath}`),
+    missingError: unreadable,
+    kindError: unreadable
+  });
 }
 
 export function parseYamlFile(pathname: string): unknown {
@@ -108,7 +87,7 @@ export function loadCompendiumBundle(input: {
   const recipes = playBundleRecipeDocumentSchema.parse(parseYamlFile(input.recipesPath)).recipes;
 
   for (const kind of definitions.kinds) {
-    const schemaPath = resolveContainedReadablePath({
+    const schemaPath = resolveKindDataSchemaPath({
       rootDir: input.rootDir,
       baseDir: path.dirname(input.definitionsPath),
       relativeOrAbsolutePath: kind.dataSchema,

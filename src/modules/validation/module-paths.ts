@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { toErrorMessage } from '../../core/error-message.js';
+import { resolveContainedReadablePath } from '../../filesystem/contained-path.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 
 type PathKind = 'file' | 'directory';
@@ -34,38 +35,16 @@ export function resolveReadableModulePath(
   const { identity } = sink;
 
   try {
-    const rootRealPath = fs.realpathSync(identity.rootDir);
-    const absolutePath = path.resolve(rootRealPath, relativePath);
-    const relativeToLexicalRoot = path.relative(rootRealPath, absolutePath);
-
-    if (relativeToLexicalRoot.startsWith('..') || path.isAbsolute(relativeToLexicalRoot)) {
-      throw new Error(
-        `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
-      );
-    }
-
-    const resolvedPath = fs.realpathSync(absolutePath);
-    const relativeToRoot = path.relative(rootRealPath, resolvedPath);
-
-    if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-      throw new Error(
-        `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
-      );
-    }
-
-    const stats = fs.statSync(resolvedPath);
-
-    if (kind === 'file' && !stats.isFile()) {
-      throw new Error(`Expected ${description} to resolve to a file: ${relativePath}`);
-    }
-
-    if (kind === 'directory' && !stats.isDirectory()) {
-      throw new Error(`Expected ${description} to resolve to a directory: ${relativePath}`);
-    }
-
-    fs.accessSync(resolvedPath, fs.constants.R_OK);
-
-    return resolvedPath;
+    return resolveContainedReadablePath({
+      rootDir: identity.rootDir,
+      segments: [relativePath],
+      kind,
+      escapeError: () =>
+        new Error(
+          `Resolved module path "${relativePath}" escapes module root "${identity.rootDir}"`
+        ),
+      kindError: () => new Error(`Expected ${description} to resolve to a ${kind}: ${relativePath}`)
+    });
   } catch (error) {
     const message = normalizePathError(error, relativePath, description, kind);
     sink.fileError(
