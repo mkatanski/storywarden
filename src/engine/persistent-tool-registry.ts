@@ -38,7 +38,6 @@ import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
 import { createResolutionService } from '../resolution/service.js';
-import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import { createNarrativeRefResolver } from '../narrative-state/ref-resolver.js';
@@ -90,12 +89,6 @@ function assertContainedSystemPath(rootDir: string, ...segments: string[]) {
       `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`
     );
   }
-}
-
-function resolutionEventVisibility(result: ResolutionResult) {
-  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
-    ? 'gm_hidden'
-    : 'public';
 }
 
 function readTurnContextMetadata(turnContextFile?: string) {
@@ -639,52 +632,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     }
   });
 
-  const legacyRegistry = createLegacyToolRegistry({
-    resolveCheck: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveCheck(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveSave: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveSave(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveAttack: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveAttack(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveContest: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveContest(input);
-        eventLog.append(
-          options.sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      })
-  });
+  const legacyRegistry = createLegacyToolRegistry();
 
   return bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
 }

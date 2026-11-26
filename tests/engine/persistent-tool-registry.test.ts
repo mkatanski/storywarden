@@ -1163,7 +1163,8 @@ resources:
         actorSubject: { kind: 'character', id: characterId },
         opponentSubject: { kind: 'encounter_entity', id: entity.id },
         actor: {
-          source: 'auto'
+          source: 'auto',
+          reasonCode: 'automatic_hit'
         }
       })
     ).resolves.toMatchObject({

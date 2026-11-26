@@ -70,7 +70,6 @@ import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summ
 import { createPolicyService } from '../policy/policy-service.js';
 import { resolvePromptBundle } from '../prompts/prompt-resolver.js';
 import { createResolutionService } from '../resolution/service.js';
-import type { ResolutionResult } from '../resolution/types.js';
 import { createRulesPackFromModule } from '../rules/rules-pack.js';
 import { createRulesService } from '../rules/rules-service.js';
 import {
@@ -257,12 +256,6 @@ function serializeTurnExplanationForSession(
   });
 
   return serializeTurnExplanation(dossier);
-}
-
-function resolutionEventVisibility(result: ResolutionResult) {
-  return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
-    ? 'gm_hidden'
-    : 'public';
 }
 
 function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
@@ -963,52 +956,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     });
   }
 
-  const legacyRegistry = createLegacyToolRegistry({
-    resolveCheck: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveCheck(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveSave: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveSave(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveAttack: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveAttack(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      }),
-    resolveContest: (input) =>
-      promiseTry(() => {
-        const result = resolutionService.resolveContest(input);
-        eventLog.append(
-          sessionId,
-          'resolution_resolved',
-          result,
-          resolutionEventVisibility(result)
-        );
-        return result;
-      })
-  });
+  const legacyRegistry = createLegacyToolRegistry();
   const registry = bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
 
   const gmRuntime =

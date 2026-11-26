@@ -8,6 +8,7 @@ import { narrativeTools } from './narrative.js';
 import { ownedItemTools } from './owned-items.js';
 import { powerTools } from './powers.js';
 import { recoveryTools } from './recovery.js';
+import { resolutionTools } from './resolution.js';
 import { rulesTools } from './rules.js';
 import { runtimeStateTools } from './runtime-state.js';
 import { sceneTools } from './scene.js';
@@ -25,5 +26,6 @@ export const toolTable: readonly Tool[] = [
   ...effectTools,
   ...recoveryTools,
   ...narrativeTools,
-  ...cadenceTools
+  ...cadenceTools,
+  ...resolutionTools
 ];

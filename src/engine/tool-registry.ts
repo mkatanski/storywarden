@@ -1,34 +1,10 @@
-import type {
-  AttackResolutionRequest,
-  CheckResolutionRequest,
-  ContestResolutionRequest,
-  ResolutionResult,
-  SaveResolutionRequest
-} from '../resolution/types.js';
 import type { ToolRegistry } from '../tools/registry.js';
 
-type ToolDeps = {
-  resolveCheck: (input: CheckResolutionRequest) => Promise<ResolutionResult>;
-  resolveSave: (input: SaveResolutionRequest) => Promise<ResolutionResult>;
-  resolveAttack: (input: AttackResolutionRequest) => Promise<ResolutionResult>;
-  resolveContest: (input: ContestResolutionRequest) => Promise<ResolutionResult>;
-};
-
-export function createLegacyToolRegistry(deps: ToolDeps) {
+/** Every tool now lives in `src/tools/`; the legacy registry only answers unknown names. */
+export function createLegacyToolRegistry() {
   return {
-    async execute(name: string, input: Record<string, unknown>) {
-      switch (name) {
-        case 'resolve_check':
-          return deps.resolveCheck(input as CheckResolutionRequest);
-        case 'resolve_save':
-          return deps.resolveSave(input as SaveResolutionRequest);
-        case 'resolve_attack':
-          return deps.resolveAttack(input as AttackResolutionRequest);
-        case 'resolve_contest':
-          return deps.resolveContest(input as ContestResolutionRequest);
-        default:
-          throw new Error(`Unknown tool: ${name}`);
-      }
+    execute(name: string): Promise<unknown> {
+      return Promise.reject(new Error(`Unknown tool: ${name}`));
     }
   };
 }
