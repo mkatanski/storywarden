@@ -1,24 +1,20 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createCampaignServices, type CampaignServices } from './campaign-services.js';
 import { createLiveSession } from './bootstrap.js';
 import { COMMAND_CATALOG, type CommandSuggestion } from './command-catalog.js';
+import { buildCampaignDir, ensureCampaignPolicyFile, toDirectoryUrl } from './campaign-files.js';
 import { createLocalStudio } from './studio.js';
 import { createSystemRuntimeSupport } from './system-runtime-support.js';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, type EnvInput } from '../config/env.js';
 import { playModeSchema, type PlayMode } from '../core/types.js';
 import { createDatabase, runMigrations } from '../db/database.js';
 import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
 import { createSessionRepository } from '../db/repositories/session-repository.js';
-import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { discoverInstalledModules } from '../modules/discovery.js';
 import { loadSystemModule } from '../modules/module-loader.js';
-import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { parseCommand, type ParsedCommand } from '../terminal/commands.js';
 import { promiseTry } from '../core/promise-try.js';
-
-type EnvInput = Record<string, string | undefined>;
+import { toErrorMessage } from '../core/error-message.js';
 
 type LiveSessionOptions = NonNullable<Parameters<typeof createLiveSession>[1]>;
 type ShellOptions = {
@@ -91,42 +87,6 @@ const NO_ACTIVE_CAMPAIGN_MESSAGE =
   'No active campaign. Use /campaign create or /campaign resume <campaign-id>.';
 const NO_ACTIVE_SESSION_MESSAGE =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';
-
-function toDirectoryUrl(dir: string) {
-  const url = pathToFileURL(dir);
-  return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
-}
-
-function buildCampaignDir(dataDir: string, campaignId: string) {
-  return path.join(dataDir, 'campaigns', assertSafePathSegment(campaignId, 'campaignId'));
-}
-
-function ensureCampaignPolicyFile(input: {
-  dataDir: string;
-  campaignId: string;
-  locale: string;
-  version: number;
-}) {
-  const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
-  const policyDir = path.join(campaignDir, 'policy');
-  const policyFile = path.join(policyDir, `policy.v${input.version}.yaml`);
-
-  if (fs.existsSync(policyFile)) {
-    return policyFile;
-  }
-
-  fs.mkdirSync(policyDir, { recursive: true });
-  fs.writeFileSync(
-    policyFile,
-    buildDefaultCampaignPolicyFileContents({
-      locale: input.locale,
-      version: input.version
-    }),
-    'utf8'
-  );
-
-  return policyFile;
-}
 
 function renderCampaignHelp() {
   return [
@@ -401,7 +361,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
           })
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = toErrorMessage(error);
 
         if (!message.includes('does not support options')) {
           throw error;
@@ -527,8 +487,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       }
 
       ensureCampaignPolicyFile({
-        dataDir,
-        campaignId,
+        campaignDir: buildCampaignDir(dataDir, campaignId),
         locale: campaign.locale,
         version: campaign.activePolicyVersion
       });
@@ -648,7 +607,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
           generateCharacterSuggestion: options.generateCharacterSuggestion
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = toErrorMessage(error);
 
         if (message.startsWith('Missing campaign:')) {
           return { output: `Campaign not found: ${campaignId}` };
@@ -697,7 +656,7 @@ export function createCliShell(env: EnvInput, options: ShellOptions = {}) {
       try {
         wrapUpOutput = (await state.attachedSession.runSessionWrapUp()).output;
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = toErrorMessage(error);
         wrapUpOutput = `GM wrap-up failed: ${message}`;
       }
 

@@ -9,6 +9,7 @@ import {
   playBundleRecipeDocumentSchema,
   sourceCatalogDocumentSchema
 } from './types.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 const ajv = new Ajv({
   allErrors: true,
@@ -21,10 +22,6 @@ export type LoadedCompendiumRecordEntry = {
   sourceFile: string;
   recordIndex: number;
 };
-
-function toMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function formatAjvErrors(errors: ReturnType<typeof ajv.compile>['errors']) {
   if (!errors || errors.length === 0) {
@@ -127,7 +124,7 @@ export function loadCompendiumBundle(input: {
         compiledSchemaCache.set(schemaPath, validate);
       } catch (error) {
         throw new Error(
-          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toMessage(error)}`,
+          `Invalid compendium data schema for kind "${kind.id}" at ${schemaPath}: ${toErrorMessage(error)}`,
           { cause: error }
         );
       }

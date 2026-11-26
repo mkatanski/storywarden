@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { buildTurnExplanationDossier, serializeTurnExplanation } from '../audit/explain-turn.js';
 import { collectOwnerAuditEntries, serializeOwnerAudit } from '../audit/turn-audit.js';
 import type { AuditEventEntry, OwnerAuditEntry } from '../audit/types.js';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, type EnvInput } from '../config/env.js';
 import { createLocalStudio } from './studio.js';
+import { buildCampaignDir, ensureCampaignPolicyFile, toDirectoryUrl } from './campaign-files.js';
 import type { AppConfig, PlayMode } from '../core/types.js';
 import { assertAdvancementDerivedStateLookupConfigured } from '../advancement-derived-state/service.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
@@ -19,7 +18,6 @@ import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
 import { buildContextPacket } from '../memory/context-packet.js';
-import { buildDefaultCampaignPolicyFileContents } from '../policy/default-policy.js';
 import { loadCampaignPolicy } from '../policy/policy-loader.js';
 import { buildGmEnginePolicy, buildGmPolicySummary } from '../policy/policy-summary.js';
 import { createPolicyService } from '../policy/policy-service.js';
@@ -43,13 +41,12 @@ import {
 } from '../session/support.js';
 import { parseCommand } from '../terminal/commands.js';
 import { promiseTry } from '../core/promise-try.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 type SessionInputResult = {
   output: string;
   checkpoint?: { id: string; label: string };
 };
-
-type EnvInput = Record<string, string | undefined>;
 
 type TurnHelpers = {
   registry: ToolRegistry;
@@ -210,36 +207,6 @@ function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
     dataDir,
     dataFile: path.join(dataDir, 'codex-dm.sqlite')
   };
-}
-
-function toDirectoryUrl(dir: string) {
-  const url = pathToFileURL(dir);
-  return url.href.endsWith('/') ? url : new URL(`${url.href}/`);
-}
-
-function buildCampaignDir(dataDir: string, campaignId: string) {
-  return path.join(dataDir, 'campaigns', assertSafePathSegment(campaignId, 'campaignId'));
-}
-
-function ensureCampaignPolicyFile(input: { campaignDir: string; locale: string; version: number }) {
-  const policyDir = path.join(input.campaignDir, 'policy');
-  const policyFile = path.join(policyDir, `policy.v${input.version}.yaml`);
-
-  if (fs.existsSync(policyFile)) {
-    return policyFile;
-  }
-
-  fs.mkdirSync(policyDir, { recursive: true });
-  fs.writeFileSync(
-    policyFile,
-    buildDefaultCampaignPolicyFileContents({
-      locale: input.locale,
-      version: input.version
-    }),
-    'utf8'
-  );
-
-  return policyFile;
 }
 
 function loadCampaignRuntimeResources(input: {
@@ -609,7 +576,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
       return { output };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = toErrorMessage(error);
 
       eventLog.append(sessionId, 'session_opening_failed', {
         openingKind,
@@ -645,7 +612,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
 
       return { output };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = toErrorMessage(error);
 
       eventLog.append(sessionId, 'session_wrap_up_failed', {
         message
@@ -739,7 +706,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
             })
           );
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = toErrorMessage(error);
 
           if (!message.includes('does not support options')) {
             throw error;

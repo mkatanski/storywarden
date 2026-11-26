@@ -1,6 +1,6 @@
 import { appConfigSchema, appProviderSchema, type AppConfig } from '../core/types.js';
 
-type EnvInput = Record<string, string | undefined>;
+export type EnvInput = Record<string, string | undefined>;
 
 export function loadConfig(env: EnvInput): AppConfig {
   const provider = appProviderSchema.parse(env.CODEX_DM_PROVIDER?.trim() || 'codex_subscription');

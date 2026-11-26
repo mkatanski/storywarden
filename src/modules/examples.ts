@@ -16,6 +16,7 @@ import { cadenceCommandSchema } from '../cadence/types.js';
 import type { ModuleDiagnostic } from './diagnostics.js';
 import { createModuleDiagnostic } from './diagnostics.js';
 import type { LoadedSystemModule } from './types.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 const exampleStringSchema = z.string().min(1);
 const exampleObjectSchema = z.record(z.string(), z.unknown());
@@ -297,10 +298,6 @@ type ExampleRuntime = {
   recoveryService: CampaignRuntime['recoveryService'];
   cadenceService: SessionRuntime['cadenceService'];
 };
-
-function toMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function formatZodIssues(issues: z.core.$ZodIssue[]) {
   return issues
@@ -655,7 +652,7 @@ export function loadModuleExampleEntries(examplesDir: string): ModuleExampleEntr
         errorMessage:
           parsed.kind === 'schema'
             ? `Invalid example document at ${filePath}: ${formatZodIssues(parsed.issues)}`
-            : `Invalid example YAML at ${filePath}: ${toMessage(parsed.error)}`
+            : `Invalid example YAML at ${filePath}: ${toErrorMessage(parsed.error)}`
       } as const;
     });
 }
@@ -685,7 +682,13 @@ export function validateModuleExamples(input: {
       try {
         input.characterSchemaValidator?.validate(sheet);
       } catch (error) {
-        addExampleDiagnostic(diagnostics, input.identity, fileName, toMessage(error), sheetPath);
+        addExampleDiagnostic(
+          diagnostics,
+          input.identity,
+          fileName,
+          toErrorMessage(error),
+          sheetPath
+        );
       }
     };
 
@@ -1000,7 +1003,7 @@ export async function runModuleExamples(
         expected: example.expect,
         actual: {
           error: {
-            message: toMessage(error)
+            message: toErrorMessage(error)
           }
         }
       });

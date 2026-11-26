@@ -24,6 +24,7 @@ import type { LoadedSystemModule, ModuleManifest, ModuleRule } from './types.js'
 import { createModuleDiagnostic, hasModuleErrors, type ModuleDiagnostic } from './diagnostics.js';
 import { z } from 'zod';
 import { moduleRuleSchema, rawModuleManifestSchema } from './types.js';
+import { toErrorMessage } from '../core/error-message.js';
 
 const ajv = new Ajv({ allErrors: true, strict: true });
 
@@ -34,10 +35,6 @@ type ModuleIdentity = {
 };
 
 type PathKind = 'file' | 'directory';
-
-function toMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function formatZodIssues(error: z.ZodError) {
   return error.issues
@@ -90,7 +87,7 @@ function normalizePathError(
   description: string,
   kind: PathKind
 ) {
-  const message = toMessage(error);
+  const message = toErrorMessage(error);
 
   if (
     message.includes('escapes module root') ||
@@ -203,7 +200,7 @@ function validateCharacterSchemaDocument(
       diagnostics,
       identity,
       'module_character_schema_invalid',
-      `Invalid schema.character JSON Schema at ${characterSchemaPath}: ${toMessage(error)}`,
+      `Invalid schema.character JSON Schema at ${characterSchemaPath}: ${toErrorMessage(error)}`,
       relativePath
     );
   }
@@ -224,7 +221,7 @@ function validateCharacterCreationDocument(
       diagnostics,
       identity,
       'module_character_creation_invalid',
-      `Invalid character.creation YAML at ${characterCreationPath}: ${toMessage(error)}`,
+      `Invalid character.creation YAML at ${characterCreationPath}: ${toErrorMessage(error)}`,
       relativePath
     );
     return;
@@ -237,7 +234,7 @@ function validateCharacterCreationDocument(
       diagnostics,
       identity,
       'module_character_creation_invalid',
-      `Invalid character.creation document at ${characterCreationPath}: ${toMessage(error)}`,
+      `Invalid character.creation document at ${characterCreationPath}: ${toErrorMessage(error)}`,
       relativePath
     );
   }
@@ -280,7 +277,7 @@ function validateRawManifest(
   } catch (error) {
     addDiagnostic(diagnostics, {
       code: 'module_manifest_invalid',
-      message: `Invalid module manifest at ${manifestPath}: ${error instanceof z.ZodError ? formatZodIssues(error) : toMessage(error)}`,
+      message: `Invalid module manifest at ${manifestPath}: ${error instanceof z.ZodError ? formatZodIssues(error) : toErrorMessage(error)}`,
       rootDir,
       file: 'module.yaml'
     });
@@ -330,7 +327,7 @@ function loadRuleDocuments(
         diagnostics,
         identity,
         'module_rule_invalid',
-        `Invalid rule document at ${resolvedPath}: ${toMessage(error)}`,
+        `Invalid rule document at ${resolvedPath}: ${toErrorMessage(error)}`,
         relativePath
       );
     }
@@ -1396,7 +1393,7 @@ export function inspectSystemModule(
           } catch (error) {
             addDiagnostic(diagnostics, {
               code: 'module_character_state_invalid',
-              message: `Invalid character state definitions at ${resourcesPath} and ${effectsPath}: ${toMessage(error)}`,
+              message: `Invalid character state definitions at ${resourcesPath} and ${effectsPath}: ${toErrorMessage(error)}`,
               rootDir,
               moduleId: manifest.id,
               moduleVersion: manifest.version,
@@ -1469,7 +1466,7 @@ export function inspectSystemModule(
           } catch (error) {
             addDiagnostic(diagnostics, {
               code: 'module_advancement_derived_actor_state_invalid',
-              message: `Invalid advancement-derived-state config at ${advancementDerivedActorStateConfigPath}: ${toMessage(error)}`,
+              message: `Invalid advancement-derived-state config at ${advancementDerivedActorStateConfigPath}: ${toErrorMessage(error)}`,
               rootDir,
               moduleId: manifest.id,
               moduleVersion: manifest.version,
@@ -1501,7 +1498,7 @@ export function inspectSystemModule(
           } catch (error) {
             addDiagnostic(diagnostics, {
               code: 'module_resolution_invalid',
-              message: `Invalid resolution profiles at ${resolutionProfiles}: ${toMessage(error)}`,
+              message: `Invalid resolution profiles at ${resolutionProfiles}: ${toErrorMessage(error)}`,
               rootDir,
               moduleId: manifest.id,
               moduleVersion: manifest.version,
@@ -1543,7 +1540,7 @@ export function inspectSystemModule(
           } catch (error) {
             addDiagnostic(diagnostics, {
               code: 'module_cadence_invalid',
-              message: `Invalid cadence definitions at ${cadenceDefinitions}: ${toMessage(error)}`,
+              message: `Invalid cadence definitions at ${cadenceDefinitions}: ${toErrorMessage(error)}`,
               rootDir,
               moduleId: manifest.id,
               moduleVersion: manifest.version,
@@ -1583,7 +1580,7 @@ export function inspectSystemModule(
           } catch (error) {
             addDiagnostic(diagnostics, {
               code: 'module_narrative_invalid',
-              message: `Invalid narrative definitions at ${narrativeDefinitions}: ${toMessage(error)}`,
+              message: `Invalid narrative definitions at ${narrativeDefinitions}: ${toErrorMessage(error)}`,
               rootDir,
               moduleId: manifest.id,
               moduleVersion: manifest.version,
@@ -1667,7 +1664,7 @@ export function inspectSystemModule(
         } catch (error) {
           addDiagnostic(diagnostics, {
             code: 'module_compendium_invalid',
-            message: `Invalid compendium bundle: ${toMessage(error)}`,
+            message: `Invalid compendium bundle: ${toErrorMessage(error)}`,
             rootDir,
             moduleId: manifest.id,
             moduleVersion: manifest.version,

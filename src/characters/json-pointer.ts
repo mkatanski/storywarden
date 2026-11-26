@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toErrorMessage } from '../core/error-message.js';
 
 function decodeSegment(segment: string) {
   return segment.replace(/~1/g, '/').replace(/~0/g, '~');
@@ -43,7 +44,7 @@ export const safeJsonPointerPathSchema = z
     } catch (error) {
       ctx.addIssue({
         code: 'custom',
-        message: error instanceof Error ? error.message : String(error)
+        message: toErrorMessage(error)
       });
     }
   });
