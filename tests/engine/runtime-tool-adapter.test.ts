@@ -11,10 +11,8 @@ import { createPreparedPowerRepository } from '../../src/db/repositories/prepare
 import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
-import {
-  createRuntimeToolAdapter,
-  aggregateRuntimeEventVisibility
-} from '../../src/engine/runtime-tool-adapter.js';
+import { createRuntimeToolAdapter } from '../../src/engine/runtime-tool-adapter.js';
+import { aggregateRuntimeEventVisibility } from '../../src/tools/support/runtime-events.js';
 import { createEventLog } from '../../src/memory/event-log.js';
 import { createOwnedRuntimeCollectionsService } from '../../src/owned-runtime-collections/service.js';
 

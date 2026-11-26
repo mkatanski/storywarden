@@ -1,7 +1,5 @@
 import type { Visibility } from '../audit/types.js';
 import type { CharacterStateReconciliation } from '../character-state/projection-service.js';
-import type { RuntimeSubjectEffectStateRow } from '../db/repositories/runtime-subject-effect-repository.js';
-import type { RuntimeSubjectResourceStateRow } from '../db/repositories/runtime-subject-resource-repository.js';
 import type { EntityInstantiationService } from '../entity-instantiation/service.js';
 import type { InstantiatedEncounterEntity } from '../entity-instantiation/types.js';
 import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
@@ -51,40 +49,26 @@ import type {
   UnpreparePowerToolInput
 } from './tool-registry.js';
 import { promiseTry } from '../core/promise-try.js';
-
-type EventLogLike = {
-  append(
-    sessionId: string,
-    kind: string,
-    payload: unknown,
-    visibility?: Visibility,
-    metadata?: { turnId?: string; policyVersionId?: number }
-  ): number;
-};
-
-type CharacterRecord = {
-  id: string;
-  campaignId: string;
-  systemModuleId: string;
-  systemModuleVersion: string;
-};
-
-type CharacterRepoLike = {
-  get(id: string): CharacterRecord | null;
-};
-
-type ResourceRepoLike = {
-  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
-};
-
-type EffectRepoLike = {
-  get(id: string): RuntimeSubjectEffectStateRow | null;
-};
-
-type RuntimeToolAdapterTransactionRunner = <T>(work: () => T) => T;
-
-type CharacterProjectionRefreshReason =
-  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
+import type {
+  CharacterProjectionRefreshReason,
+  CharacterRepoLike,
+  EffectRepoLike,
+  EventLogLike,
+  ResourceRepoLike,
+  ToolTransactionRunner
+} from '../tools/context.js';
+import {
+  aggregateRuntimeEventVisibility,
+  appendCharacterStateReconciledEvent,
+  appendEffectStateChangedEvent,
+  appendResourceStateChangedEvent,
+  refreshCharacterProjection as refreshProjectionAndAppendEvent,
+  runtimeSubjectAuditFields
+} from '../tools/support/runtime-events.js';
+import {
+  assertScopedCollectionOwner as assertScopedCollectionOwnerIn,
+  assertScopedSubject as assertScopedSubjectIn
+} from '../tools/support/scope.js';
 
 type RuntimeToolAdapterInput = {
   campaignId: string;
@@ -129,7 +113,7 @@ type RuntimeToolAdapterInput = {
     reason: CharacterProjectionRefreshReason;
   }) => CharacterStateReconciliation | null;
   getEventMetadata?: () => { turnId: string; policyVersionId: number } | undefined;
-  transaction: RuntimeToolAdapterTransactionRunner;
+  transaction: ToolTransactionRunner;
 };
 
 export type RuntimeToolAdapter = {
@@ -219,50 +203,6 @@ export type RuntimeToolAdapter = {
   };
 };
 
-const visibilityPrecedence: Record<Visibility, number> = {
-  public: 0,
-  reveal_later: 1,
-  owner_audit: 2,
-  gm_hidden: 3
-};
-
-export function aggregateRuntimeEventVisibility(visibilities: Visibility[]) {
-  let mostRestrictive: Visibility = 'public';
-
-  for (const visibility of visibilities) {
-    if (visibilityPrecedence[visibility] > visibilityPrecedence[mostRestrictive]) {
-      mostRestrictive = visibility;
-    }
-  }
-
-  return mostRestrictive;
-}
-
-function reconciliationResourceIds(reconciliation: CharacterStateReconciliation) {
-  return [
-    ...reconciliation.initializedResources,
-    ...reconciliation.clampedResources.map((resource) => resource.resourceId),
-    ...reconciliation.maxValueChangedResources.map((resource) => resource.resourceId),
-    ...reconciliation.visibilityChangedResources.map((resource) => resource.resourceId)
-  ];
-}
-
-function reconciliationVisibilities(
-  reconciliation: CharacterStateReconciliation,
-  lookupResourceVisibility: (resourceId: string) => Visibility | null
-) {
-  return [
-    ...reconciliationResourceIds(reconciliation).flatMap((resourceId) => {
-      const visibility = lookupResourceVisibility(resourceId);
-      return visibility ? [visibility] : [];
-    }),
-    ...reconciliation.visibilityChangedResources.flatMap((resource) => [
-      resource.fromVisibility,
-      resource.toVisibility
-    ])
-  ];
-}
-
 function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null }>(effect: T) {
   const { exclusiveSlotKey, ...rest } = effect;
 
@@ -276,99 +216,19 @@ function maybeCharacterIdFromSubject(subject: RuntimeSubjectRef) {
   return subject.kind === 'character' ? subject.id : undefined;
 }
 
-function runtimeSubjectAuditFields(subject: RuntimeSubjectRef) {
-  return subject.kind === 'character' ? { characterId: subject.id } : { subject };
-}
-
-function appendResourceStateChangedEvent(input: {
-  eventLog: EventLogLike;
-  metadata?: { turnId?: string; policyVersionId?: number };
-  result: ResourceMutationResult;
-  sessionId: string;
-  source: 'runtime_tool' | 'recovery';
-}) {
-  input.eventLog.append(
-    input.sessionId,
-    'resource_state_changed',
-    {
-      ...runtimeSubjectAuditFields(input.result.subject),
-      resourceId: input.result.resourceId,
-      changeKind: input.result.changeKind,
-      before: input.result.before,
-      after: input.result.after,
-      reasonCode: input.result.reasonCode,
-      source: input.source
-    },
-    input.result.visibility,
-    input.metadata
-  );
-}
-
-function appendEffectStateChangedEvent(input: {
-  eventLog: EventLogLike;
-  metadata?: { turnId?: string; policyVersionId?: number };
-  sessionId: string;
-  effectStateId: string;
-  subject: RuntimeSubjectRef;
-  effectId: string;
-  changeKind: 'applied' | 'removed' | 'superseded';
-  beforeStatus: 'active' | 'expired' | 'removed' | 'superseded' | null;
-  afterStatus: 'active' | 'expired' | 'removed' | 'superseded';
-  exclusiveSlotKey?: string | null;
-  reasonCode: string;
-  visibility: Visibility;
-  source: 'runtime_tool' | 'recovery';
-  supersededEffectStateId?: string;
-  replacedByEffectStateId?: string;
-}) {
-  input.eventLog.append(
-    input.sessionId,
-    'effect_state_changed',
-    {
-      effectStateId: input.effectStateId,
-      ...runtimeSubjectAuditFields(input.subject),
-      effectId: input.effectId,
-      changeKind: input.changeKind,
-      beforeStatus: input.beforeStatus,
-      afterStatus: input.afterStatus,
-      reasonCode: input.reasonCode,
-      source: input.source,
-      ...(input.exclusiveSlotKey ? { exclusiveSlotKey: input.exclusiveSlotKey } : {}),
-      ...(input.supersededEffectStateId
-        ? { supersededEffectStateId: input.supersededEffectStateId }
-        : {}),
-      ...(input.replacedByEffectStateId
-        ? { replacedByEffectStateId: input.replacedByEffectStateId }
-        : {})
-    },
-    input.visibility,
-    input.metadata
-  );
-}
-
 export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): RuntimeToolAdapter {
-  const assertScopedCharacter = (characterId: string) => {
-    const character = input.characters.get(characterId);
-
-    if (
-      !character ||
-      character.campaignId !== input.campaignId ||
-      character.systemModuleId !== input.systemModuleId ||
-      character.systemModuleVersion !== input.systemModuleVersion
-    ) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
+  const eventContext = {
+    eventLog: input.eventLog,
+    sessionId: input.sessionId,
+    resourceRepo: input.resourceRepo,
+    getEventMetadata: () => input.getEventMetadata?.(),
+    refreshCharacterProjection: (refresh: {
+      characterId: string;
+      reason: CharacterProjectionRefreshReason;
+    }) => input.refreshCharacterProjection?.(refresh) ?? null
   };
 
-  const assertScopedSubject = (subject: RuntimeSubjectRef) => {
-    if (subject.kind === 'character') {
-      assertScopedCharacter(subject.id);
-    }
-
-    return subject;
-  };
+  const assertScopedSubject = (subject: RuntimeSubjectRef) => assertScopedSubjectIn(input, subject);
 
   const getScopedEffectState = (effectStateId: string) => {
     const effect = input.effectRepo.get(effectStateId);
@@ -381,60 +241,21 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
     return effect;
   };
 
-  const assertScopedCollectionOwner = (owner: RuntimeSubjectRef) => {
-    if (owner.kind !== 'character') {
-      throw new Error(`Phase 1 owned runtime collections only support character owners`);
-    }
-
-    assertScopedCharacter(owner.id);
-
-    return owner;
-  };
+  const assertScopedCollectionOwner = (owner: RuntimeSubjectRef) =>
+    assertScopedCollectionOwnerIn(input, owner);
 
   const appendCharacterStateReconciled = (inputValue: {
     characterId: string;
     reconciliation: CharacterStateReconciliation;
   }) => {
-    const visibility = aggregateRuntimeEventVisibility(
-      reconciliationVisibilities(inputValue.reconciliation, (resourceId) => {
-        const row = input.resourceRepo.get(
-          {
-            kind: 'character',
-            id: inputValue.characterId
-          },
-          resourceId
-        );
-        return row?.visibility ?? null;
-      })
-    );
-
-    input.eventLog.append(
-      input.sessionId,
-      'character_state_reconciled',
-      {
-        characterId: inputValue.characterId,
-        ...inputValue.reconciliation
-      },
-      visibility,
-      input.getEventMetadata?.()
-    );
+    appendCharacterStateReconciledEvent(eventContext, inputValue);
   };
 
   const refreshCharacterProjection = (
     characterId: string,
     reason: CharacterProjectionRefreshReason
   ) => {
-    const reconciliation = input.refreshCharacterProjection?.({
-      characterId,
-      reason
-    });
-
-    if (reconciliation) {
-      appendCharacterStateReconciled({
-        characterId,
-        reconciliation
-      });
-    }
+    refreshProjectionAndAppendEvent(eventContext, characterId, reason);
   };
 
   const ownedRuntimeCollections = input.ownedRuntimeCollections;

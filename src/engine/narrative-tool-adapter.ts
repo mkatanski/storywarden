@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { OwnerAuditEntry, Visibility } from '../audit/types.js';
-import { aggregateRuntimeEventVisibility } from './runtime-tool-adapter.js';
+import { aggregateRuntimeEventVisibility } from '../tools/support/runtime-events.js';
 import type { NarrativeConsequenceRow } from '../db/repositories/narrative-consequence-repository.js';
-import type {
-  FinalizablePendingNarrativeInfluenceRow,
-  PendingNarrativeInfluenceRow
-} from '../db/repositories/pending-narrative-influence-repository.js';
+import type { PendingNarrativeInfluenceRow } from '../db/repositories/pending-narrative-influence-repository.js';
 import type { NarrativeThreadRow } from '../db/repositories/narrative-thread-repository.js';
 import type { RelationshipStateRow } from '../db/repositories/relationship-state-repository.js';
 import type {
@@ -18,44 +15,12 @@ import type {
   UpsertRelationshipStateToolInput
 } from './tool-registry.js';
 import { promiseTry } from '../core/promise-try.js';
-
-type EventLogLike = {
-  append(
-    sessionId: string,
-    kind: string,
-    payload: unknown,
-    visibility?: Visibility,
-    metadata?: { turnId?: string; policyVersionId?: number }
-  ): number;
-};
-
-type ExplanationRepositoryLike = {
-  create(input: {
-    explanationRef: string;
-    eventId: number;
-    turnId: string;
-    policyVersionId: number;
-    stateIds: string[];
-    visibility: Visibility;
-    decisionKind: string;
-    summary: string;
-    outcomeEventId?: number | null;
-  }): OwnerAuditEntry;
-};
-
-type PendingNarrativeInfluenceRepositoryLike = {
-  enqueue(input: {
-    explanationRef: string;
-    turnId: string;
-    policyVersionId: number;
-    stateIds: string[];
-    visibility: Visibility;
-    summary: string;
-  }): PendingNarrativeInfluenceRow;
-  listByTurn(turnId: string): PendingNarrativeInfluenceRow[];
-  listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[];
-  deleteByTurn(turnId: string): unknown;
-};
+import type {
+  EventLogLike,
+  ExplanationRepositoryLike,
+  PendingNarrativeInfluenceRepositoryLike,
+  ToolTransactionRunner
+} from '../tools/context.js';
 
 type NarrativeStateSnapshot = {
   relationships: RelationshipStateRow[];
@@ -94,8 +59,6 @@ type NarrativeStateServiceLike = {
   listNarrativeState(): NarrativeStateSnapshot;
 };
 
-type RuntimeToolAdapterTransactionRunner = <T>(work: () => T) => T;
-
 type NarrativeToolAdapterInput = {
   campaignId: string;
   eventLog: EventLogLike;
@@ -103,7 +66,7 @@ type NarrativeToolAdapterInput = {
   pendingNarrativeInfluences: PendingNarrativeInfluenceRepositoryLike;
   narrativeStateService: NarrativeStateServiceLike;
   sessionId: string;
-  transaction: RuntimeToolAdapterTransactionRunner;
+  transaction: ToolTransactionRunner;
   getEventMetadata?: () => { turnId: string; policyVersionId: number } | undefined;
 };
 
