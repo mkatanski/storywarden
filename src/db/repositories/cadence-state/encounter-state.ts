@@ -1,0 +1,64 @@
+import type { GameDb } from '../../database.js';
+
+// Encounter rows: status, the active combatant and turn, and the initiative order version.
+export function createEncounterStateRepository(db: GameDb) {
+  return {
+    upsertEncounter(input: {
+      encounterId: string;
+      sessionId: string;
+      status: 'active' | 'ended';
+      activeCombatantId: string | null;
+      activeTurnNumber: number;
+      initiativeOrderVersion: number | null;
+    }) {
+      db.prepare(
+        `INSERT INTO encounter_states (
+           encounter_id,
+           session_id,
+           status,
+           active_combatant_id,
+           active_turn_number,
+           initiative_order_version
+         ) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(encounter_id) DO UPDATE SET
+           status = excluded.status,
+           active_combatant_id = excluded.active_combatant_id,
+           active_turn_number = excluded.active_turn_number,
+           initiative_order_version = excluded.initiative_order_version`
+      ).run(
+        input.encounterId,
+        input.sessionId,
+        input.status,
+        input.activeCombatantId,
+        input.activeTurnNumber,
+        input.initiativeOrderVersion
+      );
+    },
+    getEncounter(encounterId: string) {
+      return (
+        (db
+          .prepare(
+            `SELECT
+               encounter_id AS encounterId,
+               session_id AS sessionId,
+               status,
+               active_combatant_id AS activeCombatantId,
+               active_turn_number AS activeTurnNumber,
+               initiative_order_version AS initiativeOrderVersion
+             FROM encounter_states
+             WHERE encounter_id = ?`
+          )
+          .get(encounterId) as
+          | {
+              encounterId: string;
+              sessionId: string;
+              status: 'active' | 'ended';
+              activeCombatantId: string | null;
+              activeTurnNumber: number;
+              initiativeOrderVersion: number | null;
+            }
+          | undefined) ?? null
+      );
+    }
+  };
+}
