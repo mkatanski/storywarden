@@ -1,17 +1,53 @@
+import { z } from 'zod';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 
-export type NarrativeRefRow = {
-  campaignId: string;
-  refKind: 'npc' | 'location';
-  refId: string;
-  displayName: string;
-  status: 'active' | 'retired';
-  metadataJson: string;
-  createdAt: string;
-  updatedAt: string;
-};
+const narrativeRefRowSchema = z.object({
+  campaignId: z.string(),
+  refKind: z.enum(['npc', 'location']),
+  refId: z.string(),
+  displayName: z.string(),
+  status: z.enum(['active', 'retired']),
+  metadataJson: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type NarrativeRefRow = z.infer<typeof narrativeRefRowSchema>;
 
 export function createNarrativeRefRepository(db: GameDb) {
+  const selectOne = prepareRowQuery(db, {
+    label: 'narrative ref',
+    row: narrativeRefRowSchema,
+    sql: `SELECT
+             campaign_id AS campaignId,
+             ref_kind AS refKind,
+             ref_id AS refId,
+             display_name AS displayName,
+             status,
+             metadata_json AS metadataJson,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM campaign_narrative_refs
+           WHERE campaign_id = ? AND ref_kind = ? AND ref_id = ?`
+  });
+  const selectByCampaign = prepareRowQuery(db, {
+    label: 'narrative ref',
+    row: narrativeRefRowSchema,
+    sql: `SELECT
+             campaign_id AS campaignId,
+             ref_kind AS refKind,
+             ref_id AS refId,
+             display_name AS displayName,
+             status,
+             metadata_json AS metadataJson,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM campaign_narrative_refs
+           WHERE campaign_id = ?
+           ORDER BY ref_kind, ref_id`
+  });
+
   return {
     upsert(input: {
       campaignId: string;
@@ -45,41 +81,10 @@ export function createNarrativeRefRepository(db: GameDb) {
       );
     },
     get(campaignId: string, refKind: 'npc' | 'location', refId: string) {
-      const row = db
-        .prepare(
-          `SELECT
-             campaign_id AS campaignId,
-             ref_kind AS refKind,
-             ref_id AS refId,
-             display_name AS displayName,
-             status,
-             metadata_json AS metadataJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM campaign_narrative_refs
-           WHERE campaign_id = ? AND ref_kind = ? AND ref_id = ?`
-        )
-        .get(campaignId, refKind, refId) as NarrativeRefRow | undefined;
-
-      return row ?? null;
+      return selectOne.get(campaignId, refKind, refId) ?? null;
     },
     listByCampaign(campaignId: string) {
-      return db
-        .prepare(
-          `SELECT
-             campaign_id AS campaignId,
-             ref_kind AS refKind,
-             ref_id AS refId,
-             display_name AS displayName,
-             status,
-             metadata_json AS metadataJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM campaign_narrative_refs
-           WHERE campaign_id = ?
-           ORDER BY ref_kind, ref_id`
-        )
-        .all(campaignId) as NarrativeRefRow[];
+      return selectByCampaign.all(campaignId);
     },
     updateStatus(input: {
       campaignId: string;

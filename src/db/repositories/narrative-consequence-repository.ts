@@ -1,26 +1,77 @@
-import type { Visibility } from '../../audit/types.js';
+import { z } from 'zod';
+import { visibilitySchema, type Visibility } from '../../audit/types.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 import type { NarrativePromotion } from './relationship-state-repository.js';
+import { narrativePromotionSchema } from './relationship-state/rows.js';
 
-export type NarrativeConsequenceRow = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  subjectRefKind: string | null;
-  subjectRefId: string | null;
-  targetRefKind: string | null;
-  targetRefId: string | null;
-  scope: 'scene' | 'session' | 'campaign';
-  summary: string;
-  detailJson: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'active' | 'resolved' | 'superseded' | 'retired';
-  createdAt: string;
-  updatedAt: string;
-};
+const narrativeConsequenceRowSchema = z.object({
+  id: z.string(),
+  campaignId: z.string(),
+  kind: z.string(),
+  subjectRefKind: z.string().nullable(),
+  subjectRefId: z.string().nullable(),
+  targetRefKind: z.string().nullable(),
+  targetRefId: z.string().nullable(),
+  scope: z.enum(['scene', 'session', 'campaign']),
+  summary: z.string(),
+  detailJson: z.string(),
+  visibility: visibilitySchema,
+  promotion: narrativePromotionSchema,
+  status: z.enum(['active', 'resolved', 'superseded', 'retired']),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type NarrativeConsequenceRow = z.infer<typeof narrativeConsequenceRowSchema>;
 
 export function createNarrativeConsequenceRepository(db: GameDb) {
+  const selectById = prepareRowQuery(db, {
+    label: 'narrative consequence',
+    row: narrativeConsequenceRowSchema,
+    sql: `SELECT
+             id,
+             campaign_id AS campaignId,
+             kind,
+             subject_ref_kind AS subjectRefKind,
+             subject_ref_id AS subjectRefId,
+             target_ref_kind AS targetRefKind,
+             target_ref_id AS targetRefId,
+             scope,
+             summary,
+             detail_json AS detailJson,
+             visibility,
+             promotion,
+             status,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM narrative_consequences
+           WHERE id = ?`
+  });
+  const selectByCampaign = prepareRowQuery(db, {
+    label: 'narrative consequence',
+    row: narrativeConsequenceRowSchema,
+    sql: `SELECT
+             id,
+             campaign_id AS campaignId,
+             kind,
+             subject_ref_kind AS subjectRefKind,
+             subject_ref_id AS subjectRefId,
+             target_ref_kind AS targetRefKind,
+             target_ref_id AS targetRefId,
+             scope,
+             summary,
+             detail_json AS detailJson,
+             visibility,
+             promotion,
+             status,
+             created_at AS createdAt,
+             updated_at AS updatedAt
+           FROM narrative_consequences
+           WHERE campaign_id = ?
+           ORDER BY updated_at DESC, id DESC`
+  });
+
   return {
     create(input: {
       id: string;
@@ -70,55 +121,10 @@ export function createNarrativeConsequenceRepository(db: GameDb) {
       );
     },
     get(id: string) {
-      const row = db
-        .prepare(
-          `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             scope,
-             summary,
-             detail_json AS detailJson,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_consequences
-           WHERE id = ?`
-        )
-        .get(id) as NarrativeConsequenceRow | undefined;
-
-      return row ?? null;
+      return selectById.get(id) ?? null;
     },
     listByCampaign(campaignId: string) {
-      return db
-        .prepare(
-          `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             scope,
-             summary,
-             detail_json AS detailJson,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_consequences
-           WHERE campaign_id = ?
-           ORDER BY updated_at DESC, id DESC`
-        )
-        .all(campaignId) as NarrativeConsequenceRow[];
+      return selectByCampaign.all(campaignId);
     },
     updatePromotion(id: string, promotion: NarrativePromotion) {
       db.prepare(

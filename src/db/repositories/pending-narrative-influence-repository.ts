@@ -1,5 +1,7 @@
-import type { Visibility } from '../../audit/types.js';
+import { z } from 'zod';
+import { visibilitySchema, type Visibility } from '../../audit/types.js';
 import type { GameDb } from '../database.js';
+import { prepareRowQuery } from '../row-query.js';
 
 export type PendingNarrativeInfluenceRow = {
   explanationRef: string;
@@ -20,7 +22,7 @@ function parseStateIdsJson(stateIdsJson: string): string[] {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(stateIdsJson) as unknown;
+    parsed = JSON.parse(stateIdsJson);
   } catch {
     throw new Error(
       'Malformed pending_narrative_influences.state_ids_json: expected JSON array of strings'
@@ -55,16 +57,22 @@ const PENDING_COLUMNS = `
   created_at AS createdAt
 `;
 
-function hydratePendingRow(row: {
-  explanationRef: string;
-  turnId: string;
-  policyVersionId: number;
-  stateIdsJson: string;
-  visibility: Visibility;
-  decisionKind: 'narrative_influence';
-  summary: string;
-  createdAt: string;
-}): PendingNarrativeInfluenceRow {
+const pendingRowSchema = z.object({
+  explanationRef: z.string(),
+  turnId: z.string(),
+  policyVersionId: z.number().int(),
+  stateIdsJson: z.string(),
+  visibility: visibilitySchema,
+  decisionKind: z.literal('narrative_influence'),
+  summary: z.string(),
+  createdAt: z.string()
+});
+
+const finalizablePendingRowSchema = pendingRowSchema.extend({
+  outcomeEventId: z.number().int()
+});
+
+function hydratePendingRow(row: z.infer<typeof pendingRowSchema>): PendingNarrativeInfluenceRow {
   return {
     explanationRef: row.explanationRef,
     turnId: row.turnId,
@@ -77,7 +85,53 @@ function hydratePendingRow(row: {
   };
 }
 
+function preparePendingQueries(db: GameDb) {
+  return {
+    selectByRef: prepareRowQuery(db, {
+      label: 'pending narrative influence',
+      row: pendingRowSchema,
+      sql: `SELECT
+             ${PENDING_COLUMNS}
+           FROM pending_narrative_influences
+           WHERE explanation_ref = ?`
+    }),
+    selectByTurn: prepareRowQuery(db, {
+      label: 'pending narrative influence',
+      row: pendingRowSchema,
+      sql: `SELECT
+             ${PENDING_COLUMNS}
+           FROM pending_narrative_influences
+           WHERE turn_id = ?
+           ORDER BY created_at ASC,
+             explanation_ref ASC`
+    }),
+    selectFinalizableBySession: prepareRowQuery(db, {
+      label: 'finalizable pending narrative influence',
+      row: finalizablePendingRowSchema,
+      sql: `SELECT
+             pending_narrative_influences.explanation_ref AS explanationRef,
+             pending_narrative_influences.turn_id AS turnId,
+             pending_narrative_influences.policy_version_id AS policyVersionId,
+             pending_narrative_influences.state_ids_json AS stateIdsJson,
+             pending_narrative_influences.visibility AS visibility,
+             pending_narrative_influences.decision_kind AS decisionKind,
+             pending_narrative_influences.summary AS summary,
+             pending_narrative_influences.created_at AS createdAt,
+             turns.gm_response_event_id AS outcomeEventId
+           FROM pending_narrative_influences
+           JOIN turns ON turns.id = pending_narrative_influences.turn_id
+           WHERE turns.session_id = ?
+             AND turns.gm_response_event_id IS NOT NULL
+           ORDER BY turns.sequence ASC,
+             pending_narrative_influences.created_at ASC,
+             pending_narrative_influences.explanation_ref ASC`
+    })
+  };
+}
+
 export function createPendingNarrativeInfluenceRepository(db: GameDb) {
+  const queries = preparePendingQueries(db);
+
   return {
     enqueue(input: {
       explanationRef: string;
@@ -107,25 +161,7 @@ export function createPendingNarrativeInfluenceRepository(db: GameDb) {
         input.summary
       );
 
-      const row = db
-        .prepare(
-          `SELECT
-             ${PENDING_COLUMNS}
-           FROM pending_narrative_influences
-           WHERE explanation_ref = ?`
-        )
-        .get(input.explanationRef) as
-        | {
-            explanationRef: string;
-            turnId: string;
-            policyVersionId: number;
-            stateIdsJson: string;
-            visibility: Visibility;
-            decisionKind: 'narrative_influence';
-            summary: string;
-            createdAt: string;
-          }
-        | undefined;
+      const row = queries.selectByRef.get(input.explanationRef);
 
       if (!row) {
         throw new Error(
@@ -136,60 +172,10 @@ export function createPendingNarrativeInfluenceRepository(db: GameDb) {
       return hydratePendingRow(row);
     },
     listByTurn(turnId: string): PendingNarrativeInfluenceRow[] {
-      const rows = db
-        .prepare(
-          `SELECT
-             ${PENDING_COLUMNS}
-           FROM pending_narrative_influences
-           WHERE turn_id = ?
-           ORDER BY created_at ASC,
-             explanation_ref ASC`
-        )
-        .all(turnId) as Array<{
-        explanationRef: string;
-        turnId: string;
-        policyVersionId: number;
-        stateIdsJson: string;
-        visibility: Visibility;
-        decisionKind: 'narrative_influence';
-        summary: string;
-        createdAt: string;
-      }>;
-
-      return rows.map(hydratePendingRow);
+      return queries.selectByTurn.all(turnId).map(hydratePendingRow);
     },
     listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[] {
-      const rows = db
-        .prepare(
-          `SELECT
-             pending_narrative_influences.explanation_ref AS explanationRef,
-             pending_narrative_influences.turn_id AS turnId,
-             pending_narrative_influences.policy_version_id AS policyVersionId,
-             pending_narrative_influences.state_ids_json AS stateIdsJson,
-             pending_narrative_influences.visibility AS visibility,
-             pending_narrative_influences.decision_kind AS decisionKind,
-             pending_narrative_influences.summary AS summary,
-             pending_narrative_influences.created_at AS createdAt,
-             turns.gm_response_event_id AS outcomeEventId
-           FROM pending_narrative_influences
-           JOIN turns ON turns.id = pending_narrative_influences.turn_id
-           WHERE turns.session_id = ?
-             AND turns.gm_response_event_id IS NOT NULL
-           ORDER BY turns.sequence ASC,
-             pending_narrative_influences.created_at ASC,
-             pending_narrative_influences.explanation_ref ASC`
-        )
-        .all(sessionId) as Array<{
-        explanationRef: string;
-        turnId: string;
-        policyVersionId: number;
-        stateIdsJson: string;
-        visibility: Visibility;
-        decisionKind: 'narrative_influence';
-        summary: string;
-        createdAt: string;
-        outcomeEventId: number;
-      }>;
+      const rows = queries.selectFinalizableBySession.all(sessionId);
 
       return rows.map((row) => ({
         ...hydratePendingRow(row),
