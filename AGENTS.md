@@ -60,7 +60,9 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## Key Paths
 
-- `src/app/bootstrap.ts`: live session bootstrapping and command loop
+- `src/app/bootstrap.ts`: public entry for the live session (`createLiveSession`, `createTranscriptSession`)
+- `src/app/live-session/`: session setup, GM narration and lifecycle, and the slash-command handler map (`command-maps.ts`, one handler per command in `command-handlers/`)
+- `src/app/shell.ts`: the campaign shell used before a session is attached; `src/app/cli-shell/` holds its campaign wizard, campaign commands, and character onboarding
 - `src/gm/`: Codex GM runtime and instruction assembly
 - `src/mcp/server.ts`: local MCP stdio server; registers every tool from the registry in a loop
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
@@ -85,11 +87,11 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Preserve the separation between storytelling and mechanics.
 - Keep system-specific behavior in system modules, not in core runtime code.
 - If you change bootstrap, also inspect:
-  - `tests/app/live-session.test.ts`
+  - `tests/app/live-session/*.test.ts`
   - `tests/gm/codex-gm.test.ts`
 - If you change rules lookup behavior, inspect:
   - `tests/rules/rules-service.test.ts`
-  - `tests/app/live-session.test.ts`
+  - `tests/app/live-session/*.test.ts`
 - If you change prompt or policy loading, inspect:
   - `tests/policy/policy-loader.test.ts`
   - `tests/prompts/prompt-resolver.test.ts`
@@ -97,11 +99,11 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - If you change event-log or audit behavior, inspect:
   - `tests/memory/event-log.test.ts`
   - `tests/audit/turn-audit.test.ts`
-  - `tests/app/live-session.test.ts`
+  - `tests/app/live-session/*.test.ts`
 - If you change narrative-state behavior, inspect:
   - `tests/narrative-state/*.test.ts`
   - `tests/tools/narrative.test.ts`
-  - `tests/app/live-session.test.ts`
+  - `tests/app/live-session/*.test.ts`
 - If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
   - `tests/mcp/server.test.ts`
   - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
@@ -109,8 +111,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/providers/codex-sdk.test.ts`
   - `docs/codex-runtime-notes.md`
 - If you change module authoring contracts, inspect:
-  - `tests/modules/module-check.test.ts`
-  - `tests/modules/module-loader.test.ts`
+  - `tests/modules/module-check*.test.ts`
+  - `tests/modules/module-loader*.test.ts`
   - `tests/modules/examples.test.ts`
 
 ## Verification
@@ -123,6 +125,8 @@ Run these before claiming completion (CI runs the same checks plus `npm run modu
 - `npm test`
 
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or per-file config; fix the type or the code instead.
+
+ESLint also caps code in `src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `src/rules/rules-service.ts` does with `src/rules/rules-service/`.
 
 If you are verifying `main` while extra git worktrees exist under `.worktrees/`, prefer:
 

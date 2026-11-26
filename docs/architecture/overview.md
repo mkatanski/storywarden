@@ -6,9 +6,9 @@ The product uses one authoritative GM runtime for narration and pacing, with det
 
 High-level loop:
 
-1. terminal input arrives in `src/app/bootstrap.ts`
-2. bootstrap loads campaign, pinned system module, policy, and prompt bundle
-3. bootstrap assembles a context packet
+1. terminal input arrives at the live session (`src/app/bootstrap.ts`); slash commands go through the handler map in `src/app/live-session/command-maps.ts`, free text becomes a GM turn
+2. session setup (`src/app/live-session/session-setup.ts`) loads campaign, pinned system module, policy, and prompt bundle
+3. `src/app/live-session/narration-context.ts` assembles a context packet
 4. Codex GM runs with prompt fragments plus live context
 5. Codex calls deterministic MCP tools when mechanics or durable state are involved
 6. tool results persist to SQLite
@@ -18,9 +18,10 @@ High-level loop:
 
 ### Live App
 
-- `src/app/bootstrap.ts`
+- `src/app/bootstrap.ts` and `src/app/live-session/`
+- `src/app/shell.ts` and `src/app/cli-shell/`
 - `src/app/studio.ts`
-- `src/terminal/repl.ts`
+- `src/tui/` (the ink terminal UI)
 - `src/terminal/commands.ts`
 
 Responsibilities:

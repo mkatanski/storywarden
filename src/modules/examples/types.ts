@@ -1,4 +1,5 @@
 import type { ModuleExample } from './schemas.js';
+import type { ModuleDiagnosticIdentity } from '../diagnostics.js';
 
 export type ModuleExampleRunResult = {
   id: string;
@@ -21,11 +22,7 @@ export type ModuleExampleEntry =
       errorMessage: string;
     };
 
-export type ExampleIdentity = {
-  rootDir: string;
-  moduleId?: string;
-  moduleVersion?: string;
-};
+export type ExampleIdentity = ModuleDiagnosticIdentity;
 
 export type ExampleKnownIds = {
   ruleIds?: Set<string>;
