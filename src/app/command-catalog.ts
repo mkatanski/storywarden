@@ -16,7 +16,6 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
       summary: 'reconnect to the latest open session or start a new one',
       argsHint: '<campaign-id>'
     },
-    { name: 'debug-chat', summary: 'seed the scrollback with sample messages of every role' },
     { name: 'quit', summary: 'exit the session' }
   ],
   'campaign_create:system': [
@@ -110,7 +109,6 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
       summary: 'explain one recorded turn with its captured policy version',
       argsHint: '<turn-id|latest>'
     },
-    { name: 'debug-chat', summary: 'seed the scrollback with sample messages of every role' },
     { name: 'quit', summary: 'exit the session' }
   ]
 };

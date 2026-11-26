@@ -50,8 +50,18 @@ function makeSessionShell(overrides: Partial<StubShell> = {}): StubShell {
   };
 }
 
-async function seedDebugChat(stdin: { write(input: string): void }): Promise<void> {
-  stdin.write('/debug-chat');
+const LONG_REPLY = Array.from(
+  { length: 40 },
+  (_, index) => `Line ${index + 1}: cold water laps at the broken pillars of the undercroft.`
+).join('\n');
+
+/** A shell whose every reply is long enough to overflow the scrollback viewport. */
+function makeLongReplyShell(): StubShell {
+  return makeIdleShell({ handleInput: vi.fn(() => Promise.resolve({ output: LONG_REPLY })) });
+}
+
+async function seedScrollback(stdin: { write(input: string): void }): Promise<void> {
+  stdin.write('look around');
   await tick();
   stdin.write('\r');
   await tick();
@@ -207,10 +217,10 @@ describe('App', () => {
   });
 
   it('moves the scrollback viewport when scrolling up from the sticky bottom', async () => {
-    const shell = makeIdleShell();
+    const shell = makeLongReplyShell();
     const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     const bottomFrame = lastFrame() ?? '';
     stdin.write('\u001b[<64;5;5M');
     await tick();
@@ -219,10 +229,10 @@ describe('App', () => {
   });
 
   it('moves the scrollback viewport when paging up from the sticky bottom', async () => {
-    const shell = makeIdleShell();
+    const shell = makeLongReplyShell();
     const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     const bottomFrame = lastFrame() ?? '';
     stdin.write('\u001b[5~');
     await tick();
@@ -231,10 +241,10 @@ describe('App', () => {
   });
 
   it('copies a dragged selection and flashes the footer status', async () => {
-    const shell = makeIdleShell();
+    const shell = makeLongReplyShell();
     const { stdin, lastFrame } = render(<App shell={shell} />);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     stdin.write('\u001b[<0;6;3M');
     await tick();
     stdin.write('\u001b[<32;20;3M');

@@ -46,7 +46,6 @@ In the live REPL:
 - `/policy activate <version>` activates a policy version for the next turn
 - `/audit` shows structured hidden-mechanics explanations for the current session
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version
-- `/debug-chat` seeds the scrollback with sample messages of every role (useful for previewing styling)
 - `/quit` exits the session
 
 The TUI takes over the terminal with an alternate screen buffer and handles the mouse itself: the wheel scrolls the chat, click-drag highlights text across messages, and on release the selection is copied to your clipboard via OSC 52. While the TUI is running your terminal's native click-drag selection and `Cmd+f` search are suspended — `Ctrl+End` jumps to the latest message, `Ctrl+Home` scrolls to the oldest, `PgUp`/`PgDn` move by half a screen. Inside tmux set `set -g mouse on` for wheel events to reach the TUI. Input submits on Enter, Shift/Alt+Enter inserts a newline, `Ctrl+C` exits (press twice while the GM is thinking to force-exit).

@@ -57,7 +57,6 @@ export function App({ shell }: Props) {
 
   const handleSubmit = useLineSubmit({
     submit,
-    dispatch,
     selection,
     setInput,
     setPopupDismissed: popup.setPopupDismissed,
