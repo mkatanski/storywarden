@@ -1,4 +1,6 @@
 import { beforeAll, beforeEach, describe, it, vi } from 'vitest';
+import * as z from 'zod';
+import type { RegisteredTool } from '../../src/tools/registry.js';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 
@@ -11,6 +13,7 @@ const mcpHarness = vi.hoisted(() => {
     }
   >();
   const execute = vi.fn();
+  const tableTools: RegisteredTool[] = [];
   const registerTool = vi.fn(
     (
       name: string,
@@ -33,6 +36,7 @@ const mcpHarness = vi.hoisted(() => {
     McpServer,
     registerTool,
     StdioServerTransport,
+    tableTools,
     tools
   };
 });
@@ -47,6 +51,7 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
 
 vi.mock('../../src/engine/persistent-tool-registry.js', () => ({
   createPersistentToolRegistry: vi.fn(() => ({
+    tools: mcpHarness.tableTools,
     execute: mcpHarness.execute
   }))
 }));
@@ -60,6 +65,7 @@ import {
   startMcpServer
 } from '../../src/mcp/server.js';
 import { promiseTry } from '../../src/core/promise-try.js';
+import { toolTable } from '../../src/tools/tool-table.js';
 import {
   narrativeToolOutputs,
   runtimeToolInputs,
@@ -185,6 +191,7 @@ const serverOptions = {
 function resetMcpHarness() {
   mcpHarness.tools.clear();
   mcpHarness.execute.mockReset();
+  mcpHarness.tableTools.splice(0);
   mcpHarness.registerTool.mockClear();
   mcpHarness.connect.mockClear();
   mcpHarness.McpServer.mockClear();
@@ -217,6 +224,11 @@ function getOutputSchema(toolName: string) {
 function isRuntimeToolName(toolName: string): toolName is RuntimeToolName {
   return runtimeToolNames.includes(toolName as RuntimeToolName);
 }
+
+/** Runtime tools not yet in the tool table, so still registered one by one in `server.ts`. */
+const manuallyRegisteredRuntimeToolNames = runtimeToolNames.filter(
+  (name) => !toolTable.some((tool) => tool.name === name)
+);
 
 /**
  * Stands in for the persistent registry: returns the canned output for a tool, unwrapped the way
@@ -260,6 +272,34 @@ describe('startMcpServer', () => {
     expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
   });
 
+  it('registers every registry tool through the loop and wraps its result', async () => {
+    const input = z.object({ a: z.number() });
+    const output = z.object({ doubled: z.number() });
+    const out = { doubled: 2 };
+    const invoke = vi.fn(() => Promise.resolve(out));
+
+    mcpHarness.tableTools.push({
+      name: 'fake_tool',
+      description: 'A fake tool.',
+      input,
+      output,
+      invoke
+    });
+
+    await startMcpServerQuietly(serverOptions);
+
+    expect(mcpHarness.registerTool).toHaveBeenCalledWith(
+      'fake_tool',
+      { description: 'A fake tool.', inputSchema: input, outputSchema: output },
+      expect.any(Function)
+    );
+    await expect(getRegisteredTool('fake_tool').handler({ a: 1 })).resolves.toEqual({
+      content: [{ type: 'text', text: JSON.stringify(out) }],
+      structuredContent: out
+    });
+    expect(invoke).toHaveBeenCalledWith({ a: 1 });
+  });
+
   it('passes provider-derived runtime support into the persistent registry', async () => {
     await startMcpServerQuietly({
       ...serverOptions,
@@ -290,11 +330,13 @@ describe('startMcpServer runtime tools', () => {
     mcpHarness.execute.mockClear();
   });
 
-  it('registers the runtime tools in order', () => {
-    expect([...mcpHarness.tools.keys()].filter(isRuntimeToolName)).toEqual(runtimeToolNames);
+  it('registers the runtime tools that are not in the tool table yet', () => {
+    expect(new Set([...mcpHarness.tools.keys()].filter(isRuntimeToolName))).toEqual(
+      new Set(manuallyRegisteredRuntimeToolNames)
+    );
   });
 
-  it.each(runtimeToolNames)(
+  it.each(manuallyRegisteredRuntimeToolNames)(
     '%s forwards its input to the registry and wraps the output in a reply envelope',
     async (toolName) => {
       const input = runtimeToolInputs.get(toolName) ?? {};

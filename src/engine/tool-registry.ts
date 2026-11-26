@@ -22,6 +22,7 @@ import type {
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { narrativeRefKindSchema } from '../narrative-state/types.js';
 import type { OwnedItemLocation } from '../owned-runtime-collections/types.js';
+import type { ToolRegistry } from '../tools/registry.js';
 
 export type GetCharacterRuntimeStateToolInput = {
   characterId: string;
@@ -1061,7 +1062,7 @@ function normalizeRecordNarrativeInfluenceInput(
   };
 }
 
-export function createToolRegistry(deps: ToolDeps) {
+export function createLegacyToolRegistry(deps: ToolDeps) {
   return {
     async execute(name: string, input: Record<string, unknown>) {
       switch (name) {
@@ -1551,6 +1552,36 @@ export function createToolRegistry(deps: ToolDeps) {
         default:
           throw new Error(`Unknown tool: ${name}`);
       }
+    }
+  };
+}
+
+function isToolInputObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Temporary bridge while tools migrate into `src/tools/`: tools in the new registry run there,
+ * every other name falls through to the legacy `switch`.
+ */
+export function bridgeToolRegistries(
+  next: ToolRegistry,
+  legacy: { execute(name: string, input: Record<string, unknown>): Promise<unknown> }
+): ToolRegistry {
+  const migratedNames = new Set(next.tools.map((tool) => tool.name));
+
+  return {
+    tools: next.tools,
+    async execute(name, input) {
+      if (migratedNames.has(name)) {
+        return next.execute(name, input);
+      }
+
+      if (!isToolInputObject(input)) {
+        throw new Error(`Invalid arguments for tool ${name}: expected an object`);
+      }
+
+      return legacy.execute(name, input);
     }
   };
 }

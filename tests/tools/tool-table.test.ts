@@ -1,0 +1,47 @@
+import { describe, it } from 'vitest';
+import * as z from 'zod';
+import { defined } from '../support/defined.js';
+import { expect } from '../support/expect.js';
+import { toolTable } from '../../src/tools/tool-table.js';
+import { toolFixtures } from './tool-fixtures.js';
+
+function fixtureFor(name: string) {
+  return defined(toolFixtures.get(name), `${name} fixture`);
+}
+
+describe('tool table contract', () => {
+  it('has unique tool names', () => {
+    expect(new Set(toolTable.map((tool) => tool.name)).size).toBe(toolTable.length);
+  });
+
+  it('has a fixture for every tool', () => {
+    expect(toolTable.map((tool) => tool.name).filter((name) => !toolFixtures.has(name))).toEqual(
+      []
+    );
+  });
+
+  it('has a fixture for each of the 57 MCP tools', () => {
+    expect(toolFixtures.size).toBe(57);
+  });
+
+  describe.each(toolTable.map((tool) => [tool.name, tool] as const))('%s', (name, tool) => {
+    it('accepts its fixture input', () => {
+      expect(tool.input.safeParse(fixtureFor(name).input).success).toBe(true);
+    });
+
+    it('parses its input idempotently', () => {
+      const once = tool.input.parse(fixtureFor(name).input);
+
+      expect(tool.input.parse(once)).toEqual(once);
+    });
+
+    it('accepts its fixture output', () => {
+      expect(tool.output.safeParse(fixtureFor(name).output).success).toBe(true);
+    });
+
+    it('converts to JSON Schema', () => {
+      expect(() => z.toJSONSchema(tool.input, { io: 'input' })).not.toThrow();
+      expect(() => z.toJSONSchema(tool.output, { io: 'output' })).not.toThrow();
+    });
+  });
+});

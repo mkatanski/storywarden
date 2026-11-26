@@ -44,7 +44,9 @@ import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-stat
 import { createCheckpointService } from '../engine/checkpoints.js';
 import { createNarrativeToolAdapter } from '../engine/narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from '../engine/runtime-tool-adapter.js';
-import { createToolRegistry } from '../engine/tool-registry.js';
+import { bridgeToolRegistries, createLegacyToolRegistry } from '../engine/tool-registry.js';
+import type { ToolContext } from '../tools/context.js';
+import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
 import { assertSafePathSegment } from '../filesystem/path-segment.js';
 import { createCodexGmRuntime } from '../gm/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../gm/types.js';
@@ -86,7 +88,7 @@ type SessionInputResult = {
 type EnvInput = Record<string, string | undefined>;
 
 type TurnHelpers = {
-  registry: ReturnType<typeof createToolRegistry>;
+  registry: ToolRegistry;
 };
 
 type LiveSessionOptions = {
@@ -964,7 +966,44 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
       return checkpointId;
     });
 
-  const registry = createToolRegistry({
+  const toolContext: ToolContext = {
+    campaignId,
+    sessionId,
+    systemModuleId: activeCampaign.systemModuleId,
+    systemModuleVersion: activeCampaign.systemModuleVersion,
+    rulesPackId,
+    turnContextAvailable: true,
+    transaction,
+    eventLog,
+    getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
+    characters,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    rules,
+    sessions,
+    checkpoints: checkpointService,
+    saveCheckpoint,
+    listScopedCharacterSummaries,
+    characterService,
+    cadenceService,
+    resolutionService
+  };
+
+  const legacyRegistry = createLegacyToolRegistry({
     lookupRule: (query) =>
       promiseTry(() => {
         const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
@@ -1098,6 +1137,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
         return result;
       })
   });
+  const registry = bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
 
   const gmRuntime =
     options.runNarration && options.runLifecycleNarration

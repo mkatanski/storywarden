@@ -776,6 +776,14 @@ export async function startMcpServer(options: CliOptions) {
     version: '0.1.0'
   });
 
+  for (const tool of registry.tools) {
+    server.registerTool(
+      tool.name,
+      { description: tool.description, inputSchema: tool.input, outputSchema: tool.output },
+      async (args) => buildReply(await tool.invoke(args))
+    );
+  }
+
   server.registerTool(
     'roll_dice',
     {

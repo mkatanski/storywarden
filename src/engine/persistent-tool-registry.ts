@@ -35,7 +35,7 @@ import { rebuildCharacterDerivedStateIfStale } from '../advancement-derived-stat
 import { createCheckpointService } from './checkpoints.js';
 import { createNarrativeToolAdapter } from './narrative-tool-adapter.js';
 import { createRuntimeToolAdapter } from './runtime-tool-adapter.js';
-import { createToolRegistry } from './tool-registry.js';
+import { bridgeToolRegistries, createLegacyToolRegistry } from './tool-registry.js';
 import { createEventLog } from '../memory/event-log.js';
 import { loadSystemModule } from '../modules/module-loader.js';
 import { resolveContainedPath } from '../modules/module-root.js';
@@ -54,6 +54,8 @@ import {
   DEFAULT_SCENE_STATE
 } from '../session/support.js';
 import { promiseTry } from '../core/promise-try.js';
+import type { ToolContext } from '../tools/context.js';
+import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -139,7 +141,7 @@ function readTurnContextMetadata(turnContextFile?: string) {
   }
 }
 
-export function createPersistentToolRegistry(options: PersistentToolRegistryOptions) {
+export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
   const db = createDatabase(options.dataFile);
   assertContainedSystemPath(options.systemsRoot, options.systemId, options.systemVersion);
 
@@ -629,7 +631,74 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     }
   });
 
-  return createToolRegistry({
+  const saveCheckpoint = (label: string) =>
+    promiseTry(() => {
+      const session = sessions.get(options.sessionId);
+
+      if (!session) {
+        throw new Error(`Missing session: ${options.sessionId}`);
+      }
+
+      const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
+      const snapshot = buildCheckpointSnapshot({
+        campaignId: session.campaignId,
+        recap: session.recap,
+        scene,
+        sessionId: options.sessionId,
+        sessions: {
+          ...sessions,
+          listCharacterSummaries: () => listScopedCharacterSummaries()
+        },
+        events: eventLog
+      });
+      const checkpointId = checkpointService.save(label, snapshot);
+
+      eventLog.append(options.sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+
+      return checkpointId;
+    });
+
+  const toolContext: ToolContext = {
+    campaignId: options.campaignId,
+    sessionId: options.sessionId,
+    systemModuleId: options.systemId,
+    systemModuleVersion: options.systemVersion,
+    rulesPackId,
+    turnContextAvailable: options.turnContextFile !== undefined,
+    transaction,
+    eventLog,
+    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
+    characters,
+    resourceRepo: runtimeSubjectResources,
+    effectRepo: runtimeSubjectEffects,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId: options.campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeStateService,
+    rules,
+    sessions,
+    checkpoints: checkpointService,
+    saveCheckpoint,
+    listScopedCharacterSummaries,
+    characterService,
+    cadenceService,
+    resolutionService
+  };
+
+  const legacyRegistry = createLegacyToolRegistry({
     lookupRule: (query) =>
       promiseTry(() => {
         const hits = rules.search(query, { packId: rulesPackId }).slice(0, 5);
@@ -686,35 +755,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
         return { ok: true, scene: next };
       }),
-    saveCheckpoint: (label) =>
-      promiseTry(() => {
-        const session = sessions.get(options.sessionId);
-
-        if (!session) {
-          throw new Error(`Missing session: ${options.sessionId}`);
-        }
-
-        const scene = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-        const snapshot = buildCheckpointSnapshot({
-          campaignId: session.campaignId,
-          recap: session.recap,
-          scene,
-          sessionId: options.sessionId,
-          sessions: {
-            ...sessions,
-            listCharacterSummaries: () => listScopedCharacterSummaries()
-          },
-          events: eventLog
-        });
-        const checkpointId = checkpointService.save(label, snapshot);
-
-        eventLog.append(options.sessionId, 'checkpoint_saved', {
-          checkpointId,
-          label
-        });
-
-        return checkpointId;
-      }),
+    saveCheckpoint,
     loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
     listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
     exportCharacter: ({ characterId }) =>
@@ -794,4 +835,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
         return result;
       })
   });
+
+  return bridgeToolRegistries(createToolRegistry(toolContext), legacyRegistry);
 }

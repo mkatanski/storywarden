@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as z from 'zod';
 import type {
   CadenceCommand,
   CadenceMutationResult,
@@ -7,8 +8,9 @@ import type {
 } from '../../src/cadence/types.js';
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCheckpointService } from '../../src/engine/checkpoints.js';
-import { createToolRegistry } from '../../src/engine/tool-registry.js';
+import { bridgeToolRegistries, createLegacyToolRegistry } from '../../src/engine/tool-registry.js';
 import { promiseTry } from '../../src/core/promise-try.js';
+import type { ToolRegistry } from '../../src/tools/registry.js';
 
 function createResolutionStubs() {
   return {
@@ -229,7 +231,7 @@ function createCadenceStubs() {
 describe('tool registry', () => {
   it('normalizes start_rest subjects without legacy characterIds', async () => {
     let cadenceInput: CadenceCommand | null = null;
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -297,7 +299,7 @@ describe('tool registry', () => {
   });
 
   it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -366,7 +368,7 @@ describe('tool registry', () => {
 
   it('rejects non-character start_rest subjects instead of dropping them', async () => {
     let executed = false;
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -422,7 +424,7 @@ describe('tool registry', () => {
   });
 
   it('rolls dice deterministically when given a seed', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -460,7 +462,7 @@ describe('tool registry', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const checkpoints = createCheckpointService(db);
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -499,7 +501,7 @@ describe('tool registry', () => {
   });
 
   it('routes character tools to provided handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -545,7 +547,7 @@ describe('tool registry', () => {
   });
 
   it('routes cadence tools to the provided cadence service', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -592,7 +594,7 @@ describe('tool registry', () => {
   });
 
   it('routes resolution tools to provided handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -746,7 +748,7 @@ describe('tool registry', () => {
       restore: [] as Array<Record<string, unknown>>,
       set: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -876,7 +878,7 @@ describe('tool registry', () => {
   });
 
   it('rejects malformed resource reason codes before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -928,7 +930,7 @@ describe('tool registry', () => {
       preparePower: [] as Array<Record<string, unknown>>,
       unpreparePower: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1094,7 +1096,7 @@ describe('tool registry', () => {
   });
 
   it('rejects malformed collection owners before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1135,7 +1137,7 @@ describe('tool registry', () => {
       instantiate: [] as Array<Record<string, unknown>>,
       remove: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1217,7 +1219,7 @@ describe('tool registry', () => {
       evaluate: [] as Array<Record<string, unknown>>,
       expire: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1388,7 +1390,7 @@ describe('tool registry', () => {
     const calls = {
       recover: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1469,7 +1471,7 @@ describe('tool registry', () => {
       resolveNarrativeState: [] as Array<Record<string, unknown>>,
       recordNarrativeInfluence: [] as Array<Record<string, unknown>>
     };
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1714,7 +1716,7 @@ describe('tool registry', () => {
   });
 
   it('rejects invalid narrative enum values before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1838,7 +1840,7 @@ describe('tool registry', () => {
   });
 
   it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1872,7 +1874,7 @@ describe('tool registry', () => {
 
   it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
     const recordedInputs: Array<Record<string, unknown>> = [];
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1915,7 +1917,7 @@ describe('tool registry', () => {
   });
 
   it('rejects omitted recovery ids before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -1967,7 +1969,7 @@ describe('tool registry', () => {
   });
 
   it('rejects malformed effect reason codes before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -2014,7 +2016,7 @@ describe('tool registry', () => {
   });
 
   it('rejects missing effect-state ids before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -2066,7 +2068,7 @@ describe('tool registry', () => {
   });
 
   it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -2118,7 +2120,7 @@ describe('tool registry', () => {
   });
 
   it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       loadScene: () =>
         Promise.resolve({
@@ -2167,7 +2169,7 @@ describe('tool registry', () => {
   });
 
   it('routes compendium entry lookup, search, related traversal, and play bundles', async () => {
-    const registry = createToolRegistry({
+    const registry = createLegacyToolRegistry({
       lookupRule: () => Promise.resolve(null),
       getCompendiumEntry: (input) => Promise.resolve({ tool: 'getCompendiumEntry', input }),
       searchCompendium: (input) => Promise.resolve({ tool: 'searchCompendium', input }),
@@ -2247,5 +2249,54 @@ describe('tool registry', () => {
         focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
       }
     });
+  });
+});
+
+describe('bridgeToolRegistries', () => {
+  const next: ToolRegistry = {
+    tools: [
+      {
+        name: 'migrated_tool',
+        description: 'Already in the tool table.',
+        input: z.object({}),
+        output: z.object({}),
+        invoke: () => Promise.resolve({ from: 'next' })
+      }
+    ],
+    execute: (name, input) => Promise.resolve({ from: 'next', name, input })
+  };
+  const legacy = {
+    execute: (name: string, input: Record<string, unknown>) =>
+      Promise.resolve({ from: 'legacy', name, input })
+  };
+
+  it('lists only the tools of the new registry', () => {
+    expect(bridgeToolRegistries(next, legacy).tools).toBe(next.tools);
+  });
+
+  it('routes migrated tools to the new registry and the rest to the legacy one', async () => {
+    const bridge = bridgeToolRegistries(next, legacy);
+
+    await expect(bridge.execute('migrated_tool', { a: 1 })).resolves.toEqual({
+      from: 'next',
+      name: 'migrated_tool',
+      input: { a: 1 }
+    });
+    await expect(bridge.execute('roll_dice', { notation: 'd6' })).resolves.toEqual({
+      from: 'legacy',
+      name: 'roll_dice',
+      input: { notation: 'd6' }
+    });
+  });
+
+  it('rejects non-object input for legacy tools', async () => {
+    const bridge = bridgeToolRegistries(next, legacy);
+
+    await expect(bridge.execute('roll_dice', 'd6')).rejects.toThrow(
+      'Invalid arguments for tool roll_dice: expected an object'
+    );
+    await expect(bridge.execute('roll_dice', ['d6'])).rejects.toThrow(
+      'Invalid arguments for tool roll_dice: expected an object'
+    );
   });
 });
