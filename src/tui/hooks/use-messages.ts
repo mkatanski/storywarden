@@ -1,4 +1,4 @@
-import { useReducer } from 'react';
+import { useEffect, useReducer, type Dispatch } from 'react';
 
 export type MessageRole = 'user' | 'gm' | 'system';
 
@@ -29,4 +29,21 @@ export function messagesReducer(state: Message[], action: MessagesAction): Messa
 
 export function useMessages() {
   return useReducer(messagesReducer, [] as Message[]);
+}
+
+/** Appends the shell's welcome message as a system message when mounted. */
+export function useWelcomeMessage(
+  shell: { getWelcomeMessage(): string },
+  dispatch: Dispatch<MessagesAction>
+): void {
+  useEffect(() => {
+    dispatch({
+      type: 'append',
+      message: {
+        id: crypto.randomUUID(),
+        role: 'system',
+        text: shell.getWelcomeMessage()
+      }
+    });
+  }, [dispatch, shell]);
 }
