@@ -1,7 +1,9 @@
+import { z } from 'zod';
 import type { OwnerAuditEntry, Visibility } from '../../../audit/types.js';
 import type { GameDb } from '../../database.js';
-import { getEvent, getTurn, validateEventLink } from './event-links.js';
-import { EXPLANATION_COLUMNS, hydrateOwnerAuditEntry, type ExplanationRow } from './rows.js';
+import { prepareRowQuery } from '../../row-query.js';
+import { prepareExplanationEventLinks, validateEventLink } from './event-links.js';
+import { EXPLANATION_COLUMNS, explanationRowSchema, hydrateOwnerAuditEntry } from './rows.js';
 
 export type CreateExplanationInput = {
   explanationRef: string;
@@ -15,12 +17,42 @@ export type CreateExplanationInput = {
   outcomeEventId?: number | null;
 };
 
+const explanationRefRowSchema = z.object({ explanationRef: z.string() });
+
+/** The reads `createExplanation` makes, prepared once when the repository is created. */
+export function prepareCreateExplanationLookups(db: GameDb) {
+  return {
+    ...prepareExplanationEventLinks(db),
+    existingRef: prepareRowQuery(db, {
+      label: 'existing explanation',
+      row: explanationRefRowSchema,
+      sql: `SELECT explanation_ref AS explanationRef
+         FROM turn_explanations
+         WHERE event_log_id = ?`
+    }),
+    storedExplanation: prepareRowQuery(db, {
+      label: 'turn explanation',
+      row: explanationRowSchema,
+      sql: `SELECT
+           ${EXPLANATION_COLUMNS}
+         FROM turn_explanations
+         WHERE event_log_id = ?`
+    })
+  };
+}
+
+export type CreateExplanationLookups = ReturnType<typeof prepareCreateExplanationLookups>;
+
 /**
  * Validates the turn and event links, inserts the explanation and reads it back. Runs inside the
  * transaction that `createExplanationRepository` wraps it in.
  */
-export function createExplanation(db: GameDb, input: CreateExplanationInput): OwnerAuditEntry {
-  const turn = getTurn(db, input.turnId);
+export function createExplanation(
+  db: GameDb,
+  lookups: CreateExplanationLookups,
+  input: CreateExplanationInput
+): OwnerAuditEntry {
+  const turn = lookups.getTurn(input.turnId);
 
   if (!turn) {
     throw new Error(`Cannot create explanation for missing turn ${input.turnId}`);
@@ -32,7 +64,7 @@ export function createExplanation(db: GameDb, input: CreateExplanationInput): Ow
     );
   }
 
-  const event = getEvent(db, input.eventId);
+  const event = lookups.getEvent(input.eventId);
 
   if (!event) {
     throw new Error(`Cannot create explanation for missing event ${input.eventId}`);
@@ -40,13 +72,7 @@ export function createExplanation(db: GameDb, input: CreateExplanationInput): Ow
 
   validateEventLink('event', event, turn);
 
-  const existing = db
-    .prepare(
-      `SELECT explanation_ref AS explanationRef
-         FROM turn_explanations
-         WHERE event_log_id = ?`
-    )
-    .get(input.eventId) as { explanationRef: string } | undefined;
+  const existing = lookups.existingRef.get(input.eventId);
 
   if (existing) {
     throw new Error(
@@ -55,7 +81,7 @@ export function createExplanation(db: GameDb, input: CreateExplanationInput): Ow
   }
 
   if (input.outcomeEventId !== undefined && input.outcomeEventId !== null) {
-    const outcomeEvent = getEvent(db, input.outcomeEventId);
+    const outcomeEvent = lookups.getEvent(input.outcomeEventId);
 
     if (!outcomeEvent) {
       throw new Error(
@@ -90,14 +116,7 @@ export function createExplanation(db: GameDb, input: CreateExplanationInput): Ow
     input.outcomeEventId ?? null
   );
 
-  const row = db
-    .prepare(
-      `SELECT
-           ${EXPLANATION_COLUMNS}
-         FROM turn_explanations
-         WHERE event_log_id = ?`
-    )
-    .get(input.eventId) as ExplanationRow | undefined;
+  const row = lookups.storedExplanation.get(input.eventId);
 
   if (!row) {
     throw new Error(`Failed to load explanation for event ${input.eventId}`);
