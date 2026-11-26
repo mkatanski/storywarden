@@ -74,7 +74,7 @@ describe('game database migrations', () => {
       runMigrations(db);
     }).toThrow(
       `The database at ${realpathSync(dataFile)} was created by an older development version and cannot be ` +
-        'upgraded (unknown migrations: 0001_init.sql, 0002_session_scene_state.sql). Delete it ' +
+        'upgraded (unknown migrations: 0001_init.sql and 1 more). Delete it ' +
         'and start again; a new database is created on the next run.'
     );
     expect(listAppliedMigrations(db)).toEqual(['0001_init.sql', '0002_session_scene_state.sql']);
@@ -91,7 +91,9 @@ describe('game database migrations', () => {
 
     expect(() => {
       runMigrations(db);
-    }).toThrow(/^The in-memory database was created by an older development version/);
+    }).toThrow(
+      /^The in-memory database was created by an older development version and cannot be upgraded \(unknown migrations: 0020_cadence_combatant_subject_backfill\.sql\)\./
+    );
   });
 
   it('creates narrative-state tables with the approved enum constraints', () => {

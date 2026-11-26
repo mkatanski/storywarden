@@ -61,9 +61,11 @@ function assertKnownMigrationHistory(db: GameDb, migrationFiles: string[]) {
   const unknown = applied.map((row) => row.name).filter((name) => !known.has(name));
 
   if (unknown.length > 0) {
+    const others = unknown.length > 1 ? ` and ${String(unknown.length - 1)} more` : '';
+
     throw new Error(
       `${describeLocation(db)} was created by an older development version and cannot be ` +
-        `upgraded (unknown migrations: ${unknown.join(', ')}). Delete it and start again; ` +
+        `upgraded (unknown migrations: ${unknown[0]}${others}). Delete it and start again; ` +
         'a new database is created on the next run.'
     );
   }
