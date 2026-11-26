@@ -1,11 +1,6 @@
 import type { PackScopedRef } from '../../capabilities/types.js';
+import { LINKED_RULE_KIND } from '../../rules/types.js';
 import type { ModuleDiagnosticsSink, ModuleScopedRelatedLocation } from '../diagnostics.js';
-
-/**
- * The only ref kind a `linkedRules` list may hold. Links to any other kind go through
- * `relationships`.
- */
-const LINKED_RULE_KIND = 'rules_section';
 
 /** Where a `linkedRules` list is declared, so its diagnostics point at the right document. */
 export type LinkedRulesScope = {
@@ -23,8 +18,9 @@ export type LinkedRulesScope = {
 };
 
 /**
- * Checks every `linkedRules` entry: its kind must be `rules_section`, and its id must name a
- * rule declared in this module.
+ * Checks every authored `linkedRules` entry: its kind must be `rules_section`, and its id must
+ * name a rule declared in this module. The runtime schemas reject any other kind too; this check
+ * runs first so the author gets a diagnostic that names the rule or record and the entry's path.
  */
 export function validateLinkedRules(scope: LinkedRulesScope, linkedRules: PackScopedRef[]) {
   const { sink, code, file, owner, ruleIds } = scope;

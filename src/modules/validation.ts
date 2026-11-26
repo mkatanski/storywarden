@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createCharacterSchemaValidator } from '../characters/schema-validator.js';
+import { compendiumRecordSchema, rulesSectionSchema } from '../rules/types.js';
 import {
   createModuleDiagnostic,
   createModuleDiagnosticsSink,
@@ -105,6 +106,12 @@ function validateSectionIntegrity(
   });
 }
 
+/**
+ * Builds the runtime module once validation has found no errors. Rules and records were parsed
+ * with the authored schemas, whose `linkedRules` accept any pack-scoped ref; they are parsed
+ * again here with the runtime schemas, which accept only rules_section refs. Validation has
+ * already reported every other kind, so that parse narrows the types and does not fail.
+ */
 function buildLoadedModule(
   manifest: ModuleManifest,
   rootDir: string,
@@ -151,11 +158,11 @@ function buildLoadedModule(
           recordPaths: compendium.recordPaths,
           definitions: compendium.definitions,
           sources: compendium.sources,
-          records: compendium.records,
+          records: compendium.records.map((record) => compendiumRecordSchema.parse(record)),
           recipes: compendium.recipes
         }
       : undefined,
-    rules: rules.map((entry) => entry.rule)
+    rules: rules.map((entry) => rulesSectionSchema.parse(entry.rule))
   };
 }
 

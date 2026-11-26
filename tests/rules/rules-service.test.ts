@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '../support/expect.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,10 +7,18 @@ import { createDatabase, runMigrations } from '../../src/db/database.js';
 import type { RulesPack } from '../../src/rules/rules-pack.js';
 import { loadRulesPack } from '../../src/rules/rules-pack.js';
 import { createRulesService } from '../../src/rules/rules-service.js';
+import type { LinkedRuleRef } from '../../src/rules/types.js';
 
 type CompendiumRulesPack = RulesPack & {
   compendium: NonNullable<RulesPack['compendium']>;
 };
+
+type PackRecord = NonNullable<NonNullable<RulesPack['compendium']>['records']>[number];
+
+expectTypeOf<RulesPack['sections'][number]['linkedRules']>().toEqualTypeOf<
+  LinkedRuleRef[] | undefined
+>();
+expectTypeOf<PackRecord['linkedRules']>().toEqualTypeOf<LinkedRuleRef[] | undefined>();
 
 function createCompendiumPack(): CompendiumRulesPack {
   return {
@@ -686,6 +694,35 @@ describe('rules service', () => {
     expect(() => loadRulesPack(file)).toThrow(/Duplicate rules section id: duplicate/);
   });
 
+  it('rejects a linkedRules entry that is not a rules_section ref while loading a pack', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
+    const file = path.join(dir, 'rules.json');
+
+    writeFileSync(
+      file,
+      JSON.stringify({
+        id: 'demo',
+        system: 'demo20',
+        version: '0.1.0',
+        sections: [
+          {
+            id: 'combat',
+            title: 'Combat',
+            text: 'Strike true.',
+            linkedRules: [{ kind: 'feature', id: 'power_strike' }]
+          }
+        ]
+      })
+    );
+
+    expect(() => loadRulesPack(file)).toThrow(
+      [
+        'Invalid rules pack: ✖ linkedRules may only hold rules_section refs, not "feature"; link other kinds through relationships',
+        '  → at sections[0].linkedRules[0].kind'
+      ].join('\n')
+    );
+  });
+
   it('treats search terms as literal phrases', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
@@ -874,6 +911,36 @@ describe('rules service', () => {
     }).toThrow(/Duplicate play bundle recipe id: spell_use/);
   });
 
+  it('rejects a pack built in code whose linkedRules hold another kind, before indexing it', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const sectionPack = structuredClone(createCompendiumPack());
+    const recordPack = structuredClone(createCompendiumPack());
+    const featureRef = { kind: 'feature', id: 'power_strike' };
+
+    service.indexPack(createCompendiumPack());
+    // The pack type allows only rules_section refs here, but a pack built from untyped data can
+    // still carry another kind, and only the schema check in indexPack stops it.
+    Object.assign(sectionPack.sections[0], { linkedRules: [featureRef] });
+    Object.assign(requireCompendium(recordPack).records[0], { linkedRules: [featureRef] });
+
+    expect(() => {
+      service.indexPack(sectionPack);
+    }).toThrow(
+      /^Invalid rules pack: ✖ linkedRules may only hold rules_section refs, not "feature"; link other kinds through relationships\n {2}→ at sections\[0\]\.linkedRules\[0\]\.kind$/
+    );
+    expect(() => {
+      service.indexPack(recordPack);
+    }).toThrow(
+      /^Invalid rules pack: ✖ linkedRules may only hold rules_section refs, not "feature"; link other kinds through relationships\n {2}→ at compendium\.records\[0\]\.linkedRules\[0\]\.kind$/
+    );
+    // The rejected packs never reached the index, so the pack indexed first is still there.
+    expect(
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'class', idOrName: 'mage' })
+    ).toEqual(requireCompendium(createCompendiumPack()).records[0]);
+  });
+
   it('returns every JSON column of a stored record exactly as it was indexed', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
@@ -968,5 +1035,38 @@ describe('rules service', () => {
         focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
       })
     ).toThrow(/Invalid seed_kinds_json stored for play bundle recipe "spell_use"/);
+  });
+
+  it('rejects a stored linkedRules entry that is not a rules_section ref', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = createRulesService(db);
+    const featureRefs = JSON.stringify([{ kind: 'feature', id: 'power_strike' }]);
+
+    service.indexPack(createCompendiumPack());
+    db.prepare(
+      `UPDATE compendium_records SET linked_rules_json = ? WHERE pack_id = ? AND record_id = ?`
+    ).run(featureRefs, 'demo@0.1.0', 'mage');
+
+    expect(() =>
+      service.getCompendiumEntry({ packId: 'demo@0.1.0', kind: 'class', idOrName: 'mage' })
+    ).toThrow(
+      /Invalid linked_rules_json stored for compendium record class:mage: ✖ linkedRules may only hold rules_section refs, not "feature"/
+    );
+
+    db.prepare(`UPDATE rules_sections SET linked_rules_json = ? WHERE pack_id = ?`).run(
+      featureRefs,
+      'demo@0.1.0'
+    );
+
+    expect(() =>
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })
+    ).toThrow(
+      /Invalid linked_rules_json stored for rules section "spellcasting_basics": ✖ linkedRules may only hold rules_section refs, not "feature"/
+    );
   });
 });

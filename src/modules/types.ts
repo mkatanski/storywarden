@@ -7,6 +7,7 @@ import type { EffectsDocument, ResourcesDocument } from '../character-state/type
 import type { NarrativeDefinitionsDocument } from '../narrative-state/types.js';
 import type { ResolutionProfile } from '../resolution/types.js';
 import {
+  authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
   compendiumRecordSchema,
   playBundleRecipeSchema,
@@ -159,7 +160,12 @@ export const moduleManifestSchema = z
 
 export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
 
-export const moduleRuleSchema = rulesSectionSchema;
+/**
+ * A rule document as the module's rule file declares it. Its `linkedRules` accept any pack-scoped
+ * ref so module validation can report a wrong kind; `LoadedSystemModule.rules` holds the rules
+ * parsed with `rulesSectionSchema` once validation passes.
+ */
+export const moduleRuleSchema = authoredRulesSectionSchema;
 
 export type ModuleRule = z.infer<typeof moduleRuleSchema>;
 

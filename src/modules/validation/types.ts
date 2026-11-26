@@ -8,7 +8,12 @@ export type LoadedRuleDocument = {
 
 type LoadedCompendiumBundle = NonNullable<LoadedSystemModule['compendium']>;
 
-export type LoadedCompendiumValidationBundle = LoadedCompendiumBundle & {
+/**
+ * A compendium as module validation sees it: the records are still the authored ones, whose
+ * `linkedRules` may hold any pack-scoped ref until validation has checked them.
+ */
+export type LoadedCompendiumValidationBundle = Omit<LoadedCompendiumBundle, 'records'> & {
+  records: LoadedCompendiumRecordEntry['record'][];
   recordEntries: LoadedCompendiumRecordEntry[];
 };
 

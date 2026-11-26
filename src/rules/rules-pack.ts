@@ -3,6 +3,7 @@ import type { LoadedSystemModule } from '../modules/types.js';
 import {
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
+  linkedRuleRefSchema,
   playBundleRecipeSchema,
   relationshipKindDefinitionSchema
 } from './types.js';
@@ -17,7 +18,8 @@ const rulesPackSchema = z.object({
       .object({
         id: z.string(),
         title: z.string(),
-        text: z.string()
+        text: z.string(),
+        linkedRules: z.array(linkedRuleRefSchema).default([])
       })
       .loose()
   ),
@@ -46,7 +48,28 @@ const rulesPackSchema = z.object({
     })
 });
 
+/** A rules pack as a caller builds it: from a loaded module, a JSON file, or code. */
 export type RulesPack = z.input<typeof rulesPackSchema>;
+
+/** A rules pack checked by `parseRulesPack`, with every default filled in. */
+export type ParsedRulesPack = z.output<typeof rulesPackSchema>;
+
+/**
+ * Checks a rules pack against the pack schema. The rules service runs this before it indexes a
+ * pack, so a pack built in code, which never went through module validation, still cannot store
+ * a `linkedRules` entry that is not a rules_section ref.
+ */
+export function parseRulesPack(input: unknown): ParsedRulesPack {
+  const result = rulesPackSchema.safeParse(input);
+
+  if (!result.success) {
+    throw new Error(`Invalid rules pack: ${z.prettifyError(result.error)}`, {
+      cause: result.error
+    });
+  }
+
+  return result.data;
+}
 
 export function createRulesPackFromModule(input: LoadedSystemModule): RulesPack {
   return {
@@ -62,8 +85,8 @@ export function createRulesPackFromModule(input: LoadedSystemModule): RulesPack 
   };
 }
 
-export function loadRulesPack(filePath: string): RulesPack {
-  const pack = rulesPackSchema.parse(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+export function loadRulesPack(filePath: string): ParsedRulesPack {
+  const pack = parseRulesPack(JSON.parse(fs.readFileSync(filePath, 'utf8')));
   const seenSectionIds = new Set<string>();
 
   for (const section of pack.sections) {
