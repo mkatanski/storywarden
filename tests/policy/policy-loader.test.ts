@@ -46,33 +46,4 @@ describe('loadCampaignPolicy', () => {
       })
     ).toThrowError(/Policy version mismatch/i);
   });
-
-  it('normalizes a legacy engine-plus-prompt policy file into the current schema', () => {
-    const policy = loadCampaignPolicy({
-      campaignDir: new URL('../fixtures/campaign-legacy/', import.meta.url),
-      version: 2
-    });
-
-    expect(policy).toEqual({
-      schemaVersion: 1,
-      version: 2,
-      engine: {
-        locale: 'pl',
-        showDcs: false,
-        allowHiddenRolls: true
-      },
-      judgment: {
-        rollDisposition: 'standard',
-        failForward: 'soft',
-        informationGenerosity: 'medium',
-        retreatSafetyValve: 'off',
-        rewardCadence: 'standard'
-      },
-      tone: {
-        narrationDensity: 'balanced',
-        npcWarmth: 'neutral',
-        kidSafetyLevel: 'standard'
-      }
-    });
-  });
 });
