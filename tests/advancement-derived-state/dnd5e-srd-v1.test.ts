@@ -1,8 +1,26 @@
-import { describe, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '../support/expect.js';
-import { dnd5eSrdV1Provider } from '../../src/advancement-derived-state/providers/dnd5e-srd-v1.js';
+import { resolveAdvancementDerivedStateProvider } from '../../src/advancement-derived-state/provider-registry.js';
+import {
+  dnd5eSrdV1Provider,
+  type Dnd5eSrdLookup
+} from '../../src/advancement-derived-state/providers/dnd5e-srd-v1.js';
+import type {
+  AdvancementDerivedStateLookup,
+  AdvancementDerivedStateProvider
+} from '../../src/advancement-derived-state/types.js';
+import { defined } from '../support/defined.js';
 
 describe('dnd5eSrdV1Provider', () => {
+  it('is typed by its own lookup, which cannot be widened to an untyped one', () => {
+    expectTypeOf(dnd5eSrdV1Provider).toEqualTypeOf<
+      AdvancementDerivedStateProvider<Dnd5eSrdLookup>
+    >();
+    expectTypeOf<AdvancementDerivedStateProvider<Dnd5eSrdLookup>>().not.toExtend<
+      AdvancementDerivedStateProvider<AdvancementDerivedStateLookup>
+    >();
+  });
+
   it('compiles canonical advancement into typed outputs and a compatibility cache', () => {
     const compiled = dnd5eSrdV1Provider.compile({
       characterId: 'pc_1',
@@ -22,16 +40,7 @@ describe('dnd5eSrdV1Provider', () => {
         }
       },
       config: {
-        canonicalAdvancementPath: '/mechanics/advancement',
-        lookupRoles: {
-          classTrackSource: 'required',
-          breakpointResolution: 'required',
-          progressionScaling: 'required',
-          grantedFeatureResolution: 'required'
-        },
-        compatibility: {
-          derivedCacheLayout: 'dnd5e_srd_v1'
-        }
+        canonicalAdvancementPath: '/mechanics/advancement'
       },
       lookup: {
         resolveTrackRef: () => ({ kind: 'class', id: 'fighter' }),
@@ -124,11 +133,7 @@ describe('dnd5eSrdV1Provider', () => {
         }
       },
       config: {
-        canonicalAdvancementPath: '/mechanics/advancement',
-        lookupRoles: {},
-        compatibility: {
-          derivedCacheLayout: 'dnd5e_srd_v1'
-        }
+        canonicalAdvancementPath: '/mechanics/advancement'
       },
       lookup: {
         resolveTrackRef: () => ({ kind: 'class', id: 'fighter' }),
@@ -210,11 +215,7 @@ describe('dnd5eSrdV1Provider', () => {
         }
       },
       config: {
-        canonicalAdvancementPath: '/mechanics/advancement',
-        lookupRoles: {},
-        compatibility: {
-          derivedCacheLayout: 'dnd5e_srd_v1'
-        }
+        canonicalAdvancementPath: '/mechanics/advancement'
       },
       lookup: {
         resolveTrackRef: () => ({ kind: 'class', id: 'cleric' }),
@@ -298,11 +299,7 @@ describe('dnd5eSrdV1Provider', () => {
         }
       },
       config: {
-        canonicalAdvancementPath: '/mechanics/advancement',
-        lookupRoles: {},
-        compatibility: {
-          derivedCacheLayout: 'dnd5e_srd_v1'
-        }
+        canonicalAdvancementPath: '/mechanics/advancement'
       },
       lookup: {
         resolveTrackRef: () => ({ kind: 'class', id: 'cleric' }),
@@ -341,6 +338,46 @@ describe('dnd5eSrdV1Provider', () => {
           { kind: 'feat', id: 'magic_initiate_cleric' }
         ])
       }
+    });
+  });
+
+  it('checks a lookup passed through the provider registry before compiling', () => {
+    const provider = resolveAdvancementDerivedStateProvider('dnd5e_srd_v1');
+    const input = {
+      characterId: 'pc_1',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: { className: 'Cleric' },
+        mechanics: {
+          advancement: {
+            tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
+          }
+        }
+      },
+      config: { canonicalAdvancementPath: '/mechanics/advancement' }
+    };
+
+    expect(() =>
+      provider.compile({
+        ...input,
+        lookup: {
+          resolveTrackRef: () => ({ kind: 'class', id: 'cleric' }),
+          resolveNumericScale: () => 2
+        }
+      })
+    ).toThrow(
+      /Invalid lookup for advancement-derived-state provider dnd5e_srd_v1:[\s\S]*resolveGrantedAccess must be a function/
+    );
+
+    const compiled = provider.compile({
+      ...input,
+      lookup: defined(provider.createDefaultLookup?.(), 'default lookup')
+    });
+
+    expect(compiled.document.outputs).toContainEqual({
+      kind: 'numeric_value',
+      id: 'proficiency_bonus',
+      value: 2
     });
   });
 });

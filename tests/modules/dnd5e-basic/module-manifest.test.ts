@@ -45,17 +45,7 @@ describe('dnd5e-basic module', () => {
       }
     });
     expect(system.advancementDerivedActorState?.config).toEqual({
-      canonicalAdvancementPath: '/mechanics/advancement',
-      lookupRoles: {
-        classTrackSource: 'required',
-        subclassOptionSource: 'optional',
-        breakpointResolution: 'required',
-        progressionScaling: 'required',
-        grantedFeatureResolution: 'required'
-      },
-      compatibility: {
-        derivedCacheLayout: 'dnd5e_srd_v1'
-      }
+      canonicalAdvancementPath: '/mechanics/advancement'
     });
   });
 

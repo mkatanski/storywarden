@@ -52,12 +52,7 @@ function createModuleRootWithAdvancementDerivedStateProvider(provider: string) {
   mkdirSync(path.join(rootDir, 'capabilities'), { recursive: true });
   writeFileSync(
     path.join(rootDir, 'capabilities', 'advancement-derived-state.yaml'),
-    [
-      'canonicalAdvancementPath: /mechanics/advancement',
-      'lookupRoles: {}',
-      'compatibility:',
-      '  derivedCacheLayout: dnd5e_srd_v1'
-    ].join('\n'),
+    'canonicalAdvancementPath: /mechanics/advancement',
     'utf8'
   );
   writeFileSync(modulePath, manifest, 'utf8');

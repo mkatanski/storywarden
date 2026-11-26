@@ -71,16 +71,7 @@ describe('loadSystemModule', () => {
     mkdirSync(capabilitiesRoot, { recursive: true });
     writeFileSync(
       path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
-      [
-        'canonicalAdvancementPath: /mechanics/advancement',
-        'lookupRoles:',
-        '  classTrackSource: required',
-        '  breakpointResolution: required',
-        '  progressionScaling: required',
-        '  grantedFeatureResolution: required',
-        'compatibility:',
-        '  derivedCacheLayout: dnd5e_srd_v1'
-      ].join('\n'),
+      'canonicalAdvancementPath: /mechanics/advancement',
       'utf8'
     );
 
@@ -117,16 +108,7 @@ describe('loadSystemModule', () => {
     mkdirSync(capabilitiesRoot, { recursive: true });
     writeFileSync(
       path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
-      [
-        'canonicalAdvancementPath: /mechanics/advancement',
-        'lookupRoles:',
-        '  classTrackSource: required',
-        '  breakpointResolution: required',
-        '  progressionScaling: required',
-        '  grantedFeatureResolution: required',
-        'compatibility:',
-        '  derivedCacheLayout: dnd5e_srd_v1'
-      ].join('\n'),
+      'canonicalAdvancementPath: /mechanics/advancement',
       'utf8'
     );
 
@@ -136,16 +118,7 @@ describe('loadSystemModule', () => {
       provider: 'dnd5e_srd_v1',
       configPath: expect.stringContaining('capabilities/advancement-derived-state.yaml'),
       config: {
-        canonicalAdvancementPath: '/mechanics/advancement',
-        lookupRoles: {
-          classTrackSource: 'required',
-          breakpointResolution: 'required',
-          progressionScaling: 'required',
-          grantedFeatureResolution: 'required'
-        },
-        compatibility: {
-          derivedCacheLayout: 'dnd5e_srd_v1'
-        }
+        canonicalAdvancementPath: '/mechanics/advancement'
       }
     });
   });
@@ -167,12 +140,7 @@ describe('loadSystemModule', () => {
     mkdirSync(capabilitiesRoot, { recursive: true });
     writeFileSync(
       path.join(capabilitiesRoot, 'advancement-derived-state.yaml'),
-      [
-        'canonicalAdvancementPath: /mechanics/advancement',
-        'lookupRoles: {}',
-        'compatibility:',
-        '  derivedCacheLayout: dnd5e_srd_v1'
-      ].join('\n'),
+      'canonicalAdvancementPath: /mechanics/advancement',
       'utf8'
     );
 

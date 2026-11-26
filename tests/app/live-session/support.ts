@@ -49,12 +49,7 @@ export async function createCapabilityEnabledRepoSystem() {
   await fs.writeFile(modulePath, YAML.stringify(moduleDocument), 'utf8');
   await fs.writeFile(
     path.join(targetRoot, 'capabilities', 'advancement-derived-state.yaml'),
-    [
-      'canonicalAdvancementPath: /mechanics/advancement',
-      'lookupRoles: {}',
-      'compatibility:',
-      '  derivedCacheLayout: dnd5e_srd_v1'
-    ].join('\n'),
+    'canonicalAdvancementPath: /mechanics/advancement',
     'utf8'
   );
 

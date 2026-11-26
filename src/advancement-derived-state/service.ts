@@ -1,9 +1,10 @@
 import type { RuntimeCharacter } from '../characters/types.js';
 import type {
   AdvancementDerivedActorStateConfig,
-  AdvancementDerivedStateProvider,
+  AdvancementDerivedStateLookup,
   CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView
+  DerivedRuntimeCollectionsView,
+  RegisteredAdvancementDerivedStateProvider
 } from './types.js';
 import { resolveAdvancementDerivedStateProvider } from './provider-registry.js';
 
@@ -34,7 +35,7 @@ type AdvancementDerivedStateSystemLike = {
 
 export function assertAdvancementDerivedStateLookupConfigured(input: {
   system: AdvancementDerivedStateSystemLike;
-  advancementDerivedStateLookup?: Record<string, unknown>;
+  advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   consumer: string;
 }) {
   if (!input.system.advancementDerivedActorState || input.advancementDerivedStateLookup) {
@@ -54,7 +55,7 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
 export function createAdvancementDerivedStateService(input: {
   system: AdvancementDerivedStateSystemLike;
   repo: AdvancementDerivedStateRepository;
-  providers?: Record<string, AdvancementDerivedStateProvider>;
+  providers?: Record<string, RegisteredAdvancementDerivedStateProvider>;
   now?: () => string;
 }) {
   const contract = input.system.advancementDerivedActorState;
@@ -91,7 +92,7 @@ export function createAdvancementDerivedStateService(input: {
       sheetVersion: number;
       moduleSheet: Record<string, unknown>;
       runtimeCollections?: DerivedRuntimeCollectionsView;
-      lookup: Record<string, unknown>;
+      lookup: AdvancementDerivedStateLookup;
     }) {
       if (!contract || !provider) {
         return null;

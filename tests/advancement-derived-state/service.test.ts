@@ -46,16 +46,7 @@ describe('createAdvancementDerivedStateService', () => {
           provider: 'dnd5e_srd_v1',
           configPath: '/tmp/advancement-derived-state.yaml',
           config: {
-            canonicalAdvancementPath: '/mechanics/advancement',
-            lookupRoles: {
-              classTrackSource: 'required',
-              breakpointResolution: 'required',
-              progressionScaling: 'required',
-              grantedFeatureResolution: 'required'
-            },
-            compatibility: {
-              derivedCacheLayout: 'dnd5e_srd_v1'
-            }
+            canonicalAdvancementPath: '/mechanics/advancement'
           }
         }
       },

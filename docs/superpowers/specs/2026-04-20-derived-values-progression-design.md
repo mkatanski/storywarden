@@ -400,18 +400,10 @@ capabilities:
     config: capabilities/advancement-derived-state.yaml
 ```
 
-Recommended minimum config file shape:
+Config file shape:
 
 ```yaml
 canonicalAdvancementPath: /mechanics/advancement
-lookupRoles:
-  classTrackSource: required
-  subclassOptionSource: optional
-  breakpointResolution: required
-  progressionScaling: required
-  grantedFeatureResolution: required
-compatibility:
-  derivedCacheLayout: dnd5e_srd_v1
 ```
 
 This config intentionally stays small.
@@ -420,10 +412,14 @@ The core platform needs to know only:
 
 - which provider to invoke
 - where the canonical advancement payload lives in `moduleSheet`
-- which stable lookup roles the provider will rely on
-- which compatibility cache layout it should emit
 
-Those lookup roles are intentionally not literal authored `kind` ids.
+> Update (SW-26): the first version of this config also declared `lookupRoles` and
+> `compatibility.derivedCacheLayout`. Nothing read them, so they were removed. What a provider
+> reads is now fixed by its typed lookup: `AdvancementDerivedStateProvider<TLookup>` carries a
+> `lookupSchema`, and the registry checks every caller-supplied lookup against it before
+> `compile` runs.
+
+The lookup surfaces a provider relies on are intentionally not literal authored `kind` ids.
 
 Agent1's rules and compendium work may satisfy them through whatever normalized
 record kinds, relationships, or retrieval joins that epic approves.
