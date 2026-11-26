@@ -1,25 +1,85 @@
+import { z } from 'zod';
 import type { GameDb } from '../db/database.js';
-import type { AuditEventEntry, Visibility } from '../audit/types.js';
+import { parseJsonColumn, prepareRowQuery } from '../db/row-query.js';
+import { visibilitySchema, type AuditEventEntry, type Visibility } from '../audit/types.js';
+
+const turnMetadataRowSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  policyVersionId: z.number().int()
+});
+
+const eventRowSchema = z.object({
+  eventId: z.number().int(),
+  kind: z.string(),
+  payloadJson: z.string(),
+  visibility: visibilitySchema.nullable(),
+  turnId: z.string().nullable(),
+  policyVersionId: z.number().int().nullable(),
+  createdAt: z.string()
+});
+
+// Event payloads are whatever the caller appended; their shape is checked where they are used.
+const payloadSchema = z.unknown();
+
+function toAuditEventEntry(row: z.infer<typeof eventRowSchema>): AuditEventEntry {
+  return {
+    eventId: row.eventId,
+    kind: row.kind,
+    payload: parseJsonColumn(payloadSchema, row.payloadJson, {
+      column: 'payload_json',
+      owner: `event ${row.eventId}`
+    }),
+    visibility: row.visibility ?? 'public',
+    turnId: row.turnId,
+    policyVersionId: row.policyVersionId,
+    createdAt: row.createdAt
+  };
+}
 
 export function createEventLog(db: GameDb) {
-  function getTurnMetadata(turnId: string) {
-    return db
-      .prepare(
-        `SELECT
+  const selectTurnMetadata = prepareRowQuery(db, {
+    label: 'event turn',
+    row: turnMetadataRowSchema,
+    sql: `SELECT
              id,
              session_id AS sessionId,
              policy_version_id AS policyVersionId
            FROM turns
            WHERE id = ?`
-      )
-      .get(turnId) as
-      | {
-          id: string;
-          sessionId: string;
-          policyVersionId: number;
-        }
-      | undefined;
-  }
+  });
+  const selectRecent = prepareRowQuery(db, {
+    label: 'event log',
+    row: eventRowSchema,
+    sql: `SELECT
+             id AS eventId,
+             kind,
+             payload_json AS payloadJson,
+             visibility,
+             turn_id AS turnId,
+             policy_version_id AS policyVersionId,
+             created_at AS createdAt
+           FROM event_log
+           WHERE session_id = ?
+           ORDER BY id DESC
+           LIMIT ?`
+  });
+  const selectOwnerAudit = prepareRowQuery(db, {
+    label: 'event log',
+    row: eventRowSchema,
+    sql: `SELECT
+             id AS eventId,
+             kind,
+             payload_json AS payloadJson,
+             visibility,
+             turn_id AS turnId,
+             policy_version_id AS policyVersionId,
+             created_at AS createdAt
+           FROM event_log
+           WHERE session_id = ?
+             AND visibility != 'public'
+           ORDER BY id ASC`
+  });
 
   return {
     append(
@@ -34,7 +94,7 @@ export function createEventLog(db: GameDb) {
       }
 
       if (metadata.turnId) {
-        const turn = getTurnMetadata(metadata.turnId);
+        const turn = selectTurnMetadata.get(metadata.turnId);
 
         if (!turn) {
           throw new Error(`Cannot append event for missing turn ${metadata.turnId}`);
@@ -77,81 +137,15 @@ export function createEventLog(db: GameDb) {
           visibility,
           metadata.turnId ?? null,
           metadata.policyVersionId ?? null
-        ) as { lastInsertRowid: number | bigint };
+        );
 
       return Number(result.lastInsertRowid);
     },
     listRecent(sessionId: string, limit = 20) {
-      const rows = db
-        .prepare(
-          `SELECT
-             id AS eventId,
-             kind,
-             payload_json AS payloadJson,
-             visibility,
-             turn_id AS turnId,
-             policy_version_id AS policyVersionId,
-             created_at AS createdAt
-           FROM event_log
-           WHERE session_id = ?
-           ORDER BY id DESC
-           LIMIT ?`
-        )
-        .all(sessionId, limit) as Array<{
-        eventId: number;
-        kind: string;
-        payloadJson: string;
-        visibility: Visibility | null;
-        turnId: string | null;
-        policyVersionId: number | null;
-        createdAt: string;
-      }>;
-
-      return rows.map((row): AuditEventEntry => ({
-        eventId: row.eventId,
-        kind: row.kind,
-        payload: JSON.parse(row.payloadJson) as unknown,
-        visibility: row.visibility ?? 'public',
-        turnId: row.turnId,
-        policyVersionId: row.policyVersionId,
-        createdAt: row.createdAt
-      }));
+      return selectRecent.all(sessionId, limit).map(toAuditEventEntry);
     },
     listOwnerAudit(sessionId: string) {
-      const rows = db
-        .prepare(
-          `SELECT
-             id AS eventId,
-             kind,
-             payload_json AS payloadJson,
-             visibility,
-             turn_id AS turnId,
-             policy_version_id AS policyVersionId,
-             created_at AS createdAt
-           FROM event_log
-           WHERE session_id = ?
-             AND visibility != 'public'
-           ORDER BY id ASC`
-        )
-        .all(sessionId) as Array<{
-        eventId: number;
-        kind: string;
-        payloadJson: string;
-        visibility: Visibility | null;
-        turnId: string | null;
-        policyVersionId: number | null;
-        createdAt: string;
-      }>;
-
-      return rows.map((row): AuditEventEntry => ({
-        eventId: row.eventId,
-        kind: row.kind,
-        payload: JSON.parse(row.payloadJson) as unknown,
-        visibility: row.visibility ?? 'public',
-        turnId: row.turnId,
-        policyVersionId: row.policyVersionId,
-        createdAt: row.createdAt
-      }));
+      return selectOwnerAudit.all(sessionId).map(toAuditEventEntry);
     }
   };
 }
