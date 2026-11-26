@@ -1,42 +1,31 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '../support/expect.js';
+import {
+  callTool,
+  connectMcpClient,
+  createCampaignDataDir,
+  FIGHTER_TEMPLATE_ID,
+  importCharacter,
+  parseMcpLaunchConfig,
+  readOwnerAudit,
+  releaseStdioResources,
+  STDIO_CAMPAIGN_ID,
+  stdioAdvancementDerivedStateLookup
+} from '../support/mcp-stdio.js';
 import { createLiveSession } from '../../src/app/bootstrap.js';
-import { createSystemRuntimeSupport } from '../../src/app/system-runtime-support.js';
-import { visibilitySchema } from '../../src/audit/types.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCodexGmRuntime } from '../../src/gm/codex-gm.js';
 import { runtimeStateEnvelopeSchema } from '../../src/mcp/server.js';
-import { loadSystemModule } from '../../src/modules/module-loader.js';
-import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
 
 /**
  * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data
  * directory hands its MCP launch config to a stub Codex client; the test launches the MCP server
  * with exactly that command and talks to it through the real MCP SDK client over stdio, the way
  * Codex does in production. Mechanics that the server writes are then read back through the live
- * session, for example with `/audit`.
+ * session, for example with `/audit`. `tests/e2e/golden-session.test.ts` plays a whole session
+ * over the same harness.
  */
-
-const CAMPAIGN_ID = 'campaign-stdio';
-const SYSTEM_MODULE_ID = 'dnd5e-basic';
-const SYSTEM_MODULE_VERSION = '1.0.0';
-const FIGHTER_TEMPLATE_ID = 'ironvale-fighter';
-
-const mcpLaunchConfigSchema = z.object({
-  mcp_servers: z.object({
-    codex_dm: z.object({
-      command: z.string(),
-      args: z.array(z.string())
-    })
-  })
-});
 
 const characterListSchema = z.object({
   characters: z.array(
@@ -53,61 +42,14 @@ const resourceMutationSchema = z.object({
   after: z.object({ currentValue: z.number(), maxValue: z.number() })
 });
 
-const ownerAuditSchema = z.array(
-  z.object({
-    kind: z.string(),
-    payload: z.unknown(),
-    visibility: visibilitySchema
-  })
-);
-
-const system = loadSystemModule(
-  new URL(`../../systems/${SYSTEM_MODULE_ID}/${SYSTEM_MODULE_VERSION}/`, import.meta.url)
-);
-
-const tempDirs: string[] = [];
-const clients: Client[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
-});
-
-async function createCampaignDataDir() {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-mcp-stdio-'));
-  tempDirs.push(dataDir);
-
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
-  runMigrations(db);
-  createCampaignRepository(db).ensure({
-    id: CAMPAIGN_ID,
-    name: 'MCP stdio integration',
-    playMode: 'solo',
-    systemModuleId: SYSTEM_MODULE_ID,
-    systemModuleVersion: SYSTEM_MODULE_VERSION,
-    locale: 'en',
-    activePolicyVersion: 1
-  });
-  db.close();
-
-  const policyDir = path.join(dataDir, 'campaigns', CAMPAIGN_ID, 'policy');
-
-  await fs.mkdir(policyDir, { recursive: true });
-  await fs.writeFile(
-    path.join(policyDir, 'policy.v1.yaml'),
-    buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 }),
-    'utf8'
-  );
-
-  return dataDir;
-}
+afterEach(releaseStdioResources);
 
 /**
  * Starts a live session for a dnd5e campaign and connects an MCP client to the server that the
  * session's GM runtime would hand to Codex.
  */
 async function startLiveSessionWithMcpClient() {
-  const dataDir = await createCampaignDataDir();
+  const dataDir = await createCampaignDataDir('MCP stdio integration');
   let launchConfig: unknown;
 
   const session = createLiveSession(
@@ -116,10 +58,9 @@ async function startLiveSessionWithMcpClient() {
       CODEX_DM_DATA_DIR: dataDir
     },
     {
-      campaignId: CAMPAIGN_ID,
+      campaignId: STDIO_CAMPAIGN_ID,
       dataDir,
-      advancementDerivedStateLookup:
-        createSystemRuntimeSupport(system).advancementDerivedStateLookup,
+      advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
       createGmRuntime: (config, options) =>
         createCodexGmRuntime(config, options, (_config, overrides) => {
           launchConfig = overrides?.config;
@@ -132,23 +73,9 @@ async function startLiveSessionWithMcpClient() {
         })
     }
   );
-  const { command, args } = mcpLaunchConfigSchema.parse(launchConfig).mcp_servers.codex_dm;
-  const transport = new StdioClientTransport({ command, args, stderr: 'pipe' });
-  const client = new Client({ name: 'codex-dm-stdio-test', version: '0.0.0' });
-
-  // Registered before connecting, so afterEach also stops a server whose handshake failed.
-  clients.push(client);
-  await client.connect(transport);
+  const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig));
 
   return { session, client };
-}
-
-async function callTool(client: Client, name: string, args: Record<string, unknown>) {
-  const result = await client.callTool({ name, arguments: args });
-
-  expect(result.isError ?? false, `${name} failed: ${JSON.stringify(result.content)}`).toBe(false);
-
-  return result.structuredContent;
 }
 
 async function readHitPoints(client: Client, characterId: string) {
@@ -159,27 +86,8 @@ async function readHitPoints(client: Client, characterId: string) {
   return state.resources.find((resource) => resource.resourceId === 'hit_points');
 }
 
-async function importFighter(session: ReturnType<typeof createLiveSession>) {
-  const { output } = await session.handleInput(`/character import ${FIGHTER_TEMPLATE_ID}`);
-  const characterId = /^Character imported: (\S+)$/.exec(output)?.[1];
-
-  if (!characterId) {
-    throw new Error(`Unexpected /character import output: ${output}`);
-  }
-
-  return characterId;
-}
-
-async function readOwnerAudit(session: ReturnType<typeof createLiveSession>) {
-  const { output } = await session.handleInput('/audit');
-  const prefix = 'Audit: ';
-
-  if (!output.startsWith(prefix)) {
-    throw new Error(`Unexpected /audit output: ${output}`);
-  }
-
-  return ownerAuditSchema.parse(JSON.parse(output.slice(prefix.length)));
-}
+const importFighter = (session: ReturnType<typeof createLiveSession>) =>
+  importCharacter(session, FIGHTER_TEMPLATE_ID);
 
 describe('MCP server over stdio', () => {
   it('lists every tool with an object input schema', async () => {
