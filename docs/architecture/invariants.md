@@ -39,6 +39,7 @@ These are the constraints that should not be broken casually.
 - Event-log visibility must be durable.
 - `/audit` must not depend on a short recent-event window.
 - Turn explanations must remain linked to the recorded turn and policy version.
+- Each progression record kind has one zod payload schema (`src/cadence/progression-records.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
 
 ## Filesystem Safety
 

@@ -4,8 +4,9 @@ import type {
   CadenceCommandDeps,
   CadenceCommandHandlers
 } from '../command-dispatch.js';
+import { parseActiveRestMetadata } from '../../progression-records.js';
 import { getActiveRestState, getKnownRestKind } from '../guards.js';
-import { parseCharacterSubjects } from '../rest-subjects.js';
+import { uniqueCharacterSubjects } from '../rest-subjects.js';
 
 type RestCommandDeps = Pick<
   CadenceCommandDeps,
@@ -31,9 +32,10 @@ function startRest(deps: RestCommandDeps, command: CadenceCommandByKind['start_r
 function completeRest(deps: RestCommandDeps, command: CadenceCommandByKind['complete_rest']) {
   const activeRest = getActiveRestState(deps.cadenceState, deps.sessionId, command.restStateId);
   const restKind = getKnownRestKind(deps.cadenceDefinitions, activeRest.restKindId);
-  const activeRestMetadata = JSON.parse(activeRest.metadataJson) as {
-    subjects?: unknown;
-  };
+  const activeRestMetadata = parseActiveRestMetadata(
+    activeRest.restStateId,
+    activeRest.metadataJson
+  );
 
   return deps.commit([
     {
@@ -46,7 +48,7 @@ function completeRest(deps: RestCommandDeps, command: CadenceCommandByKind['comp
         elapsedUnit: command.elapsed.unit,
         elapsedAmount: command.elapsed.amount,
         interrupted: command.interrupted,
-        subjects: parseCharacterSubjects(activeRestMetadata.subjects),
+        subjects: uniqueCharacterSubjects(activeRestMetadata.subjects),
         completionRecoveries: restKind.completionRecoveries
       }
     }

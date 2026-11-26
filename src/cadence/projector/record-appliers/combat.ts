@@ -1,9 +1,11 @@
 import type { CadenceStateRepository } from '../../../db/repositories/cadence-state-repository.js';
-import type { RuntimeSubjectRef } from '../../../runtime-subjects/types.js';
-import type { ProgressionRecord } from '../../types.js';
+import type { ProgressionRecordByKind } from '../../progression-records.js';
 import { upsertSession } from '../session-state.js';
 
-export function applyCombatStarted(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyCombatStarted(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['combat_started']
+) {
   state.upsertEncounter({
     encounterId: record.scopeId,
     sessionId: record.sessionId,
@@ -17,7 +19,10 @@ export function applyCombatStarted(state: CadenceStateRepository, record: Progre
   });
 }
 
-export function applyCombatEnded(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyCombatEnded(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['combat_ended']
+) {
   const encounter = state.getEncounter(record.scopeId);
   if (!encounter) {
     throw new Error(`Encounter not found: ${record.scopeId}`);
@@ -33,14 +38,12 @@ export function applyCombatEnded(state: CadenceStateRepository, record: Progress
   });
 }
 
-export function applyCombatantAdded(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyCombatantAdded(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['combatant_added']
+) {
   const encounter = state.getEncounter(record.scopeId);
-  const payload = record.payload as {
-    combatantId: string;
-    displayName: string;
-    subject: RuntimeSubjectRef;
-    sideKey?: string;
-  };
+  const { payload } = record;
 
   state.replaceCombatants(record.scopeId, [
     ...state.listEncounterCombatants(record.scopeId),
@@ -62,8 +65,11 @@ export function applyCombatantAdded(state: CadenceStateRepository, record: Progr
   }
 }
 
-export function applyCombatantRemoved(state: CadenceStateRepository, record: ProgressionRecord) {
-  const removedCombatantId = String(record.payload.combatantId);
+export function applyCombatantRemoved(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['combatant_removed']
+) {
+  const removedCombatantId = record.payload.combatantId;
   const encounter = state.getEncounter(record.scopeId);
 
   if (encounter?.activeCombatantId === removedCombatantId) {
@@ -87,18 +93,16 @@ export function applyCombatantRemoved(state: CadenceStateRepository, record: Pro
   state.replaceCombatantSlots(record.scopeId, removedCombatantId, []);
 }
 
-export function applyInitiativeOrderSet(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyInitiativeOrderSet(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['initiative_order_set']
+) {
   state.replaceCombatants(
     record.scopeId,
     state.listEncounterCombatants(record.scopeId).map((combatant) => {
-      const orderEntry = (
-        record.payload.order as Array<{
-          combatantId: string;
-          rank: number;
-          score?: number;
-          tieBreaker?: number;
-        }>
-      ).find((entry) => entry.combatantId === combatant.combatantId);
+      const orderEntry = record.payload.order.find(
+        (entry) => entry.combatantId === combatant.combatantId
+      );
 
       return {
         ...combatant,
@@ -121,9 +125,11 @@ export function applyInitiativeOrderSet(state: CadenceStateRepository, record: P
   });
 }
 
-export function applyRoundAdvanced(state: CadenceStateRepository, record: ProgressionRecord) {
-  const counterKey = String(record.payload.counterKey);
-  const amount = Number(record.payload.amount);
+export function applyRoundAdvanced(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['round_advanced']
+) {
+  const { counterKey, amount } = record.payload;
   const current = state.getCounter({
     scopeType: 'encounter',
     scopeId: record.scopeId,
@@ -138,7 +144,10 @@ export function applyRoundAdvanced(state: CadenceStateRepository, record: Progre
   });
 }
 
-export function applyTurnStarted(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyTurnStarted(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['turn_started']
+) {
   const encounter = state.getEncounter(record.scopeId);
   if (!encounter) {
     throw new Error(`Encounter not found: ${record.scopeId}`);
@@ -146,8 +155,8 @@ export function applyTurnStarted(state: CadenceStateRepository, record: Progress
 
   state.upsertEncounter({
     ...encounter,
-    activeCombatantId: String(record.payload.combatantId),
-    activeTurnNumber: Number(record.payload.turnNumber)
+    activeCombatantId: record.payload.combatantId,
+    activeTurnNumber: record.payload.turnNumber
   });
 }
 
@@ -156,10 +165,11 @@ export function applyTurnEnded() {
 }
 
 // Handles both `action_slot_opened` and `action_slot_consumed`.
-export function applyActionSlotChanged(state: CadenceStateRepository, record: ProgressionRecord) {
-  const encounterId = String(record.payload.encounterId);
-  const combatantId = String(record.payload.combatantId);
-  const slotKey = String(record.payload.slotKey);
+export function applyActionSlotChanged(
+  state: CadenceStateRepository,
+  record: ProgressionRecordByKind['action_slot_opened' | 'action_slot_consumed']
+) {
+  const { encounterId, combatantId, slotKey } = record.payload;
   const existing = state.listCombatantSlots(encounterId, combatantId);
   const nextState = record.kind === 'action_slot_opened' ? 'open' : 'consumed';
 

@@ -1,6 +1,6 @@
 import type { CadenceDefinitionsDocument } from './types.js';
 
-// Epic 5 contract: the first declared encounter counter is the primary encounter counter.
+// The first declared encounter counter is the primary encounter counter.
 export function getPrimaryEncounterCounterKey(
   definitions: CadenceDefinitionsDocument
 ): string | null {

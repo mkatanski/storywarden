@@ -152,4 +152,50 @@ describe('createCadenceService', () => {
       ])
     );
   });
+
+  it('records an added combatant with its roster fields only', async () => {
+    const { service, progression, sessionId } = seedCadenceService();
+
+    await service.execute({
+      kind: 'start_combat',
+      encounterId: 'enc_1',
+      counterKey: 'round',
+      combatants: [
+        {
+          combatantId: 'pc_1',
+          displayName: 'Nim',
+          subject: { kind: 'character', id: 'pc_1' }
+        }
+      ],
+      initiativeOrder: [{ combatantId: 'pc_1', rank: 1, score: 15 }],
+      activeCombatantId: 'pc_1'
+    });
+    await service.execute({
+      kind: 'add_combatant',
+      encounterId: 'enc_1',
+      combatantId: 'npc_1',
+      displayName: 'Bandit',
+      subject: { kind: 'encounter_entity', id: 'npc_1' },
+      sideKey: 'foes'
+    });
+
+    expect(
+      progression
+        .listBySession(sessionId)
+        .filter((record) => record.kind === 'combatant_added')
+        .map((record) => record.payload)
+    ).toEqual([
+      {
+        combatantId: 'pc_1',
+        displayName: 'Nim',
+        subject: { kind: 'character', id: 'pc_1' }
+      },
+      {
+        combatantId: 'npc_1',
+        displayName: 'Bandit',
+        subject: { kind: 'encounter_entity', id: 'npc_1' },
+        sideKey: 'foes'
+      }
+    ]);
+  });
 });

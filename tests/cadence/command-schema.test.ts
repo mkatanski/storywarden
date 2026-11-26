@@ -135,7 +135,7 @@ describe('cadenceCommandSchema', () => {
     expect(typedCommand).toEqual(command);
   });
 
-  it('rejects legacy characterId combatant identity', () => {
+  it('rejects a combatant identified by characterId instead of subject', () => {
     const startCombatResult = getCadenceCommandSchema().safeParse({
       kind: 'start_combat',
       counterKey: 'round',
@@ -157,7 +157,7 @@ describe('cadenceCommandSchema', () => {
 
     expect(startCombatResult.success).toBe(false);
     if (startCombatResult.success) {
-      throw new Error('Expected legacy start_combat command to fail');
+      throw new Error('Expected start_combat with a characterId combatant to fail');
     }
     expect(startCombatResult.error.issues).toEqual(
       expect.arrayContaining([
@@ -183,7 +183,7 @@ describe('cadenceCommandSchema', () => {
 
     expect(addCombatantResult.success).toBe(false);
     if (addCombatantResult.success) {
-      throw new Error('Expected legacy add_combatant command to fail');
+      throw new Error('Expected add_combatant with a characterId to fail');
     }
     expect(addCombatantResult.error.issues).toEqual(
       expect.arrayContaining([
@@ -200,7 +200,7 @@ describe('cadenceCommandSchema', () => {
     );
   });
 
-  it('rejects legacy start_rest characterIds and non-character rest subjects', () => {
+  it('rejects start_rest with characterIds instead of subjects, or with non-character subjects', () => {
     expect(
       getCadenceCommandSchema().safeParse({
         kind: 'start_rest',

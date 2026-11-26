@@ -1,5 +1,9 @@
 import type { CadenceStateRepository } from '../../db/repositories/cadence-state-repository.js';
-import type { ProgressionRecord, ProgressionRecordKind } from '../types.js';
+import type {
+  ProgressionRecord,
+  ProgressionRecordByKind,
+  ProgressionRecordKind
+} from '../progression-records.js';
 import {
   applyActionSlotChanged,
   applyCombatantAdded,
@@ -19,9 +23,14 @@ import {
 import { applyTimeAdvanced, applyTravelPaceSet } from './record-appliers/time-and-travel.js';
 import { upsertSession } from './session-state.js';
 
-type ProgressionRecordApplier = (state: CadenceStateRepository, record: ProgressionRecord) => void;
+type ProgressionRecordAppliers = {
+  [Kind in ProgressionRecordKind]: (
+    state: CadenceStateRepository,
+    record: ProgressionRecordByKind[Kind]
+  ) => void;
+};
 
-const recordAppliers: Record<ProgressionRecordKind, ProgressionRecordApplier> = {
+const recordAppliers: ProgressionRecordAppliers = {
   combat_started: applyCombatStarted,
   combat_ended: applyCombatEnded,
   combatant_added: applyCombatantAdded,
@@ -39,14 +48,21 @@ const recordAppliers: Record<ProgressionRecordKind, ProgressionRecordApplier> = 
   rest_interrupted: applyRestInterrupted
 };
 
+function applyRecordOfKind<Kind extends ProgressionRecordKind>(
+  state: CadenceStateRepository,
+  kind: Kind,
+  record: ProgressionRecordByKind[Kind]
+) {
+  if (!Object.hasOwn(recordAppliers, kind)) {
+    throw new Error(`Unsupported progression record kind: ${kind}`);
+  }
+
+  recordAppliers[kind](state, record);
+}
+
 export function applyProgressionRecord(state: CadenceStateRepository, record: ProgressionRecord) {
   upsertSession(state, record.sessionId, {
     lastProgressionSequence: record.sequence
   });
-
-  if (!Object.hasOwn(recordAppliers, record.kind)) {
-    throw new Error(`Unsupported progression record kind: ${record.kind}`);
-  }
-
-  recordAppliers[record.kind](state, record);
+  applyRecordOfKind(state, record.kind, record);
 }

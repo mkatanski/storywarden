@@ -1,25 +1,12 @@
 import type { Visibility } from '../../audit/types.js';
-import type {
-  CadenceDefinitionsDocument,
-  CadenceSnapshot,
-  ProgressionRecord,
-  ProgressionRecordKind,
-  ProgressionScopeType
-} from '../types.js';
+import type { ProgressionRecord, ProgressionRecordDraft } from '../progression-records.js';
+import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../types.js';
 import type {
   EffectExpiryContext,
   RuntimeDuration
 } from '../../character-state/effect-state-service.js';
 import type { RecoveryContext } from '../../character-state/recovery-service.js';
 import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
-
-// A progression record before it is committed: no id, sequence or origin metadata yet.
-export type ProgressionRecordDraft = {
-  scopeType: ProgressionScopeType;
-  scopeId: string;
-  kind: ProgressionRecordKind;
-  payload: Record<string, unknown>;
-};
 
 export type ProgressionRepository = {
   appendBatch(input: {
