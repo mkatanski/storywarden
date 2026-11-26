@@ -48,6 +48,15 @@ They may not contain:
 `examples/` are not part of the runtime manifest contract and are ignored by normal runtime boot.
 `templates/characters/` remain starter character imports, separate from any future runtime entity instantiation or entity blueprint system.
 
+## Links From Rules And Compendium Records
+
+Rule files and compendium records link to other content in two lists:
+
+- `linkedRules` holds only `rules_section` refs (`kind: rules_section`), and each `id` must name a rule declared in the same module.
+- Links to any other kind, for example a class that grants a feature, go in `relationships`. Each edge uses a relationship kind declared in the compendium definitions.
+
+`npm run module:check` reports an error for a `linkedRules` entry of any other kind, and for one that names a rule the module does not declare. The same check applies to rules and to compendium records.
+
 ## Prompt Locales
 
 Prompt resolution uses:
