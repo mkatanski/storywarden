@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createCampaignServices, type CampaignServices } from '../campaign-services.js';
+import { createCampaignServices } from '../campaign-services.js';
 import { createLocalStudio } from '../studio.js';
 import { beginCharacterOnboarding } from './character-onboarding.js';
 import { NO_ACTIVE_CAMPAIGN_MESSAGE, renderCampaignHelp } from './messages.js';
@@ -76,26 +76,19 @@ async function resumeCampaign(context: ShellContext, rest: string[]): Promise<Sh
     return { output: 'Usage: /campaign resume <campaign-id>' };
   }
 
-  let services: CampaignServices;
-
-  try {
-    services = createCampaignServices({
-      dataDir,
-      campaignId,
-      advancementDerivedStateLookup:
-        options.advancementDerivedStateLookup ??
-        servicesForCampaign(campaigns, campaignId).runtimeSupport.advancementDerivedStateLookup,
-      generateCharacterSuggestion: options.generateCharacterSuggestion
-    });
-  } catch (error) {
-    const message = toErrorMessage(error);
-
-    if (message.startsWith('Missing campaign:')) {
-      return { output: `Campaign not found: ${campaignId}` };
-    }
-
-    throw error;
+  // A wrong id is ordinary user input, so answer it here instead of catching the services' error.
+  if (!campaigns.get(campaignId)) {
+    return { output: `Campaign not found: ${campaignId}` };
   }
+
+  const services = createCampaignServices({
+    dataDir,
+    campaignId,
+    advancementDerivedStateLookup:
+      options.advancementDerivedStateLookup ??
+      servicesForCampaign(campaigns, campaignId).runtimeSupport.advancementDerivedStateLookup,
+    generateCharacterSuggestion: options.generateCharacterSuggestion
+  });
 
   if (services.listPlayableCharacters().length === 0) {
     return beginCharacterOnboarding(state, {

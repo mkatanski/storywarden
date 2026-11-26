@@ -5,16 +5,11 @@ import {
 import { collectOwnerAuditEntries, serializeOwnerAudit } from '../../../audit/turn-audit.js';
 import type { AuditEventEntry, OwnerAuditEntry } from '../../../audit/types.js';
 import type { Storage } from '../../../runtime/index.js';
-import type { LiveCommandHandler, SessionInputResult } from '../types.js';
+import type { LiveCommandHandler } from '../types.js';
 
 export type AuditCommandDeps = {
   sessionId: string;
   explanations: Storage['repos']['explanations'];
-  eventLog: Storage['eventLog'];
-};
-
-export type TranscriptAuditCommandDeps = {
-  sessionId: string;
   eventLog: Storage['eventLog'];
 };
 
@@ -81,17 +76,6 @@ export function createAuditCommandHandler(deps: AuditCommandDeps): LiveCommandHa
 
     return {
       output: buildAuditOutput([...structuredEntries, ...legacyEntries])
-    };
-  };
-}
-
-/** `/audit` in a transcript: the owner-audit events of the transcript session. */
-export function createTranscriptAuditCommandHandler(deps: TranscriptAuditCommandDeps) {
-  const { sessionId, eventLog } = deps;
-
-  return (): SessionInputResult => {
-    return {
-      output: buildAuditOutput(eventLog.listOwnerAudit(sessionId))
     };
   };
 }

@@ -4,6 +4,7 @@ import { App } from '../../src/tui/app.js';
 import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
 import type { CliShell } from '../../src/app/shell.js';
 import { promiseTry } from '../../src/core/promise-try.js';
+import { FORCE_EXIT_HINT, THINKING_LABEL } from '../../src/tui/text.js';
 
 type StubShell = Pick<
   CliShell,
@@ -13,6 +14,9 @@ type StubShell = Pick<
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 const flushEscape = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
+
+/** Lets React flush the effects that re-enable the input box after a reply. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
 
 function makeIdleShell(overrides: Partial<StubShell> = {}): StubShell {
   return {
@@ -50,8 +54,53 @@ function makeSessionShell(overrides: Partial<StubShell> = {}): StubShell {
   };
 }
 
-async function seedDebugChat(stdin: { write(input: string): void }): Promise<void> {
-  stdin.write('/debug-chat');
+function renderApp(shell: StubShell, onForceExit: () => void = vi.fn()) {
+  return render(<App shell={shell} onForceExit={onForceExit} />);
+}
+
+const LONG_REPLY = Array.from(
+  { length: 40 },
+  (_, index) => `Line ${index + 1}: cold water laps at the broken pillars of the undercroft.`
+).join('\n');
+
+/** A shell whose every reply is long enough to overflow the scrollback viewport. */
+function makeLongReplyShell(): StubShell {
+  return makeIdleShell({ handleInput: vi.fn(() => Promise.resolve({ output: LONG_REPLY })) });
+}
+
+const CTRL_C = '\u0003';
+
+/** A session shell whose GM keeps thinking until the test calls `answer`. */
+function makeThinkingShell(): { shell: StubShell; answer: (output: string) => void } {
+  const pendingReplies: Array<(reply: { output: string }) => void> = [];
+  const shell = makeSessionShell({
+    handleInput: vi.fn(
+      () =>
+        new Promise<{ output: string }>((resolve) => {
+          pendingReplies.push(resolve);
+        })
+    )
+  });
+
+  return {
+    shell,
+    answer: (output) => {
+      for (const resolve of pendingReplies.splice(0)) {
+        resolve({ output });
+      }
+    }
+  };
+}
+
+async function submitLine(stdin: { write(input: string): void }, line: string): Promise<void> {
+  stdin.write(line);
+  await tick();
+  stdin.write('\r');
+  await tick();
+}
+
+async function seedScrollback(stdin: { write(input: string): void }): Promise<void> {
+  stdin.write('look around');
   await tick();
   stdin.write('\r');
   await tick();
@@ -61,14 +110,14 @@ async function seedDebugChat(stdin: { write(input: string): void }): Promise<voi
 describe('App', () => {
   it('renders the welcome message on mount', async () => {
     const shell = makeIdleShell();
-    const { lastFrame } = render(<App shell={shell} />);
+    const { lastFrame } = renderApp(shell);
     await tick();
     expect(lastFrame() ?? '').toContain('Welcome to codex-dm test shell.');
   });
 
   it('shows the slash popup filtered by prefix when input starts with /ca', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -80,7 +129,7 @@ describe('App', () => {
 
   it('completes the first match on Tab keeping the popup visible for the selected command', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -94,7 +143,7 @@ describe('App', () => {
 
   it('dismisses the popup on Esc but preserves the input text', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -110,7 +159,7 @@ describe('App', () => {
 
   it('keeps the popup hidden after Esc while additional letters are typed under the slash prefix', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -127,7 +176,7 @@ describe('App', () => {
 
   it('re-enables the popup after the slash prefix is removed and typed again', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('/ca');
     await tick();
@@ -152,7 +201,7 @@ describe('App', () => {
   it('submits plain text and appends a gm reply in session phase', async () => {
     const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
     const shell = makeSessionShell({ handleInput });
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('hi');
     await tick();
@@ -168,7 +217,7 @@ describe('App', () => {
   it('exits on /quit without calling handleInput', async () => {
     const handleInput = vi.fn(() => Promise.resolve({ output: 'ok' }));
     const shell = makeIdleShell({ handleInput });
-    const { stdin } = render(<App shell={shell} />);
+    const { stdin } = renderApp(shell);
     await tick();
     stdin.write('/quit');
     await tick();
@@ -185,7 +234,7 @@ describe('App', () => {
       })
     );
     const shell = makeSessionShell({ handleInput });
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('hi');
     await tick();
@@ -197,7 +246,7 @@ describe('App', () => {
 
   it('handles a synthetic mouse wheel-down via stdin', async () => {
     const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
     stdin.write('\u001b[<65;5;5M');
     await tick();
@@ -207,10 +256,10 @@ describe('App', () => {
   });
 
   it('moves the scrollback viewport when scrolling up from the sticky bottom', async () => {
-    const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const shell = makeLongReplyShell();
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     const bottomFrame = lastFrame() ?? '';
     stdin.write('\u001b[<64;5;5M');
     await tick();
@@ -219,10 +268,10 @@ describe('App', () => {
   });
 
   it('moves the scrollback viewport when paging up from the sticky bottom', async () => {
-    const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const shell = makeLongReplyShell();
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     const bottomFrame = lastFrame() ?? '';
     stdin.write('\u001b[5~');
     await tick();
@@ -231,10 +280,10 @@ describe('App', () => {
   });
 
   it('copies a dragged selection and flashes the footer status', async () => {
-    const shell = makeIdleShell();
-    const { stdin, lastFrame } = render(<App shell={shell} />);
+    const shell = makeLongReplyShell();
+    const { stdin, lastFrame } = renderApp(shell);
     await tick();
-    await seedDebugChat(stdin);
+    await seedScrollback(stdin);
     stdin.write('\u001b[<0;6;3M');
     await tick();
     stdin.write('\u001b[<32;20;3M');
@@ -243,5 +292,74 @@ describe('App', () => {
     await tick();
     const frame = lastFrame() ?? '';
     expect(frame).toMatch(/Copied \d+ chars?/);
+  });
+
+  describe('Ctrl+C', () => {
+    it('exits right away when the GM is not thinking', async () => {
+      const onForceExit = vi.fn();
+      const { stdin, lastFrame } = renderApp(makeIdleShell(), onForceExit);
+      await tick();
+      stdin.write(CTRL_C);
+      await tick();
+      // The app has unmounted, so typed text no longer reaches the input box.
+      stdin.write('abc');
+      await tick();
+      expect(lastFrame() ?? '').not.toContain('abc');
+      expect(onForceExit).not.toHaveBeenCalled();
+    });
+
+    it('asks for a second press while the GM is thinking and force-exits on it', async () => {
+      const onForceExit = vi.fn();
+      const { shell } = makeThinkingShell();
+      const { stdin, lastFrame } = renderApp(shell, onForceExit);
+      await tick();
+      await submitLine(stdin, 'I listen at the door');
+      expect(lastFrame() ?? '').toContain(THINKING_LABEL);
+      expect(lastFrame() ?? '').not.toContain(FORCE_EXIT_HINT);
+
+      stdin.write(CTRL_C);
+      await tick();
+      expect(lastFrame() ?? '').toContain(FORCE_EXIT_HINT);
+      expect(onForceExit).not.toHaveBeenCalled();
+
+      stdin.write(CTRL_C);
+      await tick();
+      expect(onForceExit).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts two presses that arrive before a re-render', async () => {
+      const onForceExit = vi.fn();
+      const { shell } = makeThinkingShell();
+      const { stdin } = renderApp(shell, onForceExit);
+      await tick();
+      await submitLine(stdin, 'I listen at the door');
+      stdin.write(CTRL_C);
+      stdin.write(CTRL_C);
+      await tick();
+      expect(onForceExit).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the first press once the GM answers', async () => {
+      const onForceExit = vi.fn();
+      const { shell, answer } = makeThinkingShell();
+      const { stdin, lastFrame } = renderApp(shell, onForceExit);
+      await tick();
+      await submitLine(stdin, 'I listen at the door');
+      stdin.write(CTRL_C);
+      await tick();
+      expect(lastFrame() ?? '').toContain(FORCE_EXIT_HINT);
+
+      answer('Water drips somewhere beyond the door.');
+      await settle();
+      const frame = lastFrame() ?? '';
+      expect(frame).toContain('Water drips somewhere beyond the door.');
+      expect(frame).not.toContain(FORCE_EXIT_HINT);
+
+      await submitLine(stdin, 'I push the door open');
+      stdin.write(CTRL_C);
+      await tick();
+      expect(lastFrame() ?? '').toContain(FORCE_EXIT_HINT);
+      expect(onForceExit).not.toHaveBeenCalled();
+    });
   });
 });

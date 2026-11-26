@@ -5,6 +5,7 @@ import { ScrollbackPane } from './components/scrollback-pane.js';
 import { SuggestionPopup } from './components/suggestion-popup.js';
 import { InputBox } from './components/input-box.js';
 import { Footer } from './components/footer.js';
+import { useCtrlCExit } from './hooks/use-ctrl-c-exit.js';
 import { useLineSubmit } from './hooks/use-line-submit.js';
 import { useMessages, useWelcomeMessage } from './hooks/use-messages.js';
 import { useMouseReporting } from './hooks/use-mouse.js';
@@ -20,6 +21,8 @@ type Props = {
     CliShell,
     'getWelcomeMessage' | 'getState' | 'getAvailableCommands' | 'handleInput' | 'dispose'
   >;
+  /** Called on the second Ctrl+C while the GM is thinking; must end the process. */
+  onForceExit: () => void;
 };
 
 function formatCopiedStatus(copiedCharCount: number | null): string | null {
@@ -28,9 +31,10 @@ function formatCopiedStatus(copiedCharCount: number | null): string | null {
     : null;
 }
 
-export function App({ shell }: Props) {
+export function App({ shell, onForceExit }: Props) {
   const [messages, dispatch] = useMessages();
   const { submit, pending } = useSubmit(shell, dispatch);
+  const { forceExitArmed } = useCtrlCExit({ pending, onForceExit });
   const [input, setInput] = useState('');
   const selection = useSelectionTracking();
   useMouseReporting();
@@ -57,7 +61,6 @@ export function App({ shell }: Props) {
 
   const handleSubmit = useLineSubmit({
     submit,
-    dispatch,
     selection,
     setInput,
     setPopupDismissed: popup.setPopupDismissed,
@@ -92,6 +95,7 @@ export function App({ shell }: Props) {
       />
       <Footer
         pending={pending}
+        forceExitArmed={forceExitArmed}
         status={formatCopiedStatus(selection.selectionState.copiedCharCount)}
       />
     </Box>

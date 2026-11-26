@@ -10,7 +10,6 @@ const IDLE_COMMANDS = [
   'campaign list',
   'campaign create',
   'campaign resume',
-  'debug-chat',
   'quit'
 ].sort();
 const CREATE_SYSTEM_COMMANDS = ['systems', 'quit'].sort();
@@ -41,7 +40,6 @@ const SESSION_COMMANDS = [
   'policy activate',
   'audit',
   'explain-turn',
-  'debug-chat',
   'quit'
 ].sort();
 

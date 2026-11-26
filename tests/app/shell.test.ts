@@ -65,6 +65,22 @@ describe('createCliShell', () => {
     });
   });
 
+  it('reports an unknown campaign on resume and stays unattached', async () => {
+    const dataDir = await createTempDir();
+    const shell = createCliShell({
+      OPENAI_API_KEY: 'test-key',
+      CODEX_DM_DATA_DIR: dataDir
+    });
+
+    await expect(shell.handleInput('/campaign resume missing-campaign')).resolves.toEqual({
+      output: 'Campaign not found: missing-campaign'
+    });
+    await expect(shell.handleInput('/campaign status')).resolves.toEqual({
+      output: 'No active campaign. Use /campaign create or /campaign resume <campaign-id>.'
+    });
+    expect(shell.getState().phase).toBe('idle');
+  });
+
   it('lists saved campaigns with their latest session summary when present', async () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));

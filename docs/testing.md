@@ -13,6 +13,8 @@ Run these before claiming a change is complete. CI runs them on pull requests to
 
 - `tests/support/expect.ts`: the Vitest `expect` with asymmetric matchers (`expect.any`, `expect.objectContaining`, ...) typed as `unknown` instead of `any`. Import `expect` from here when a matcher sits inside an expected object, otherwise typed linting reports an unsafe `any` assignment.
 - `tests/support/defined.ts`: `defined(value, description)` narrows away `null` and `undefined` or throws. Use it instead of non-null assertions (`value!`).
+- `tests/support/mcp-stdio.ts`: seeds a temporary dnd5e campaign, launches the real MCP server from a GM runtime's launch config and connects the real MCP SDK client over stdio. Call `releaseStdioResources` in `afterEach`.
+- `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model.
 
 If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
 
@@ -48,7 +50,8 @@ If you are running verification from repo root while extra git worktrees exist u
 ### MCP Tools / Codex SDK
 
 - `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
-- `tests/mcp/server-stdio.test.ts` is the only test that runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
+- `tests/mcp/server-stdio.test.ts` runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
+- `tests/e2e/golden-session.test.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
 - `tests/mcp/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies
 - `tests/tools/tool-table.test.ts` checks every tool in `src/tools/tool-table.ts` against its fixture in `tests/tools/fixtures/` (re-exported from `tests/tools/tool-fixtures.ts`): input and output parse, input parsing is idempotent, and both schemas convert to JSON Schema
 - `tests/tools/<domain>.test.ts` drive each domain's tools through `createToolRegistry` with `createFakeToolContext` or a real-database context

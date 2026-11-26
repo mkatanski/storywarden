@@ -105,6 +105,8 @@ The MCP SDK converts every tool's zod input and output schema to JSON Schema whe
 
 `tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory builds its GM runtime, the test launches the MCP server with the exact command that runtime gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 
+`tests/e2e/golden-session.test.ts` plays a short session through the same path. Only the model is scripted: `tests/support/scripted-codex.ts` replaces the Codex SDK client that `createCodexGmRuntime` takes as its third argument. Each scripted run launches the MCP server from the launch config the runtime passed to the client, calls the scripted tools over stdio and returns a fixed reply, so the live session, the turn context file, the MCP server process and SQLite all run as in production.
+
 ## Related Docs
 
 - `docs/billing-and-auth.md`

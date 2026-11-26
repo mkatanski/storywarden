@@ -8,7 +8,7 @@ import type {
   ShellResponse,
   ShellState
 } from './types.js';
-import { toErrorMessage } from '../../core/error-message.js';
+import { CreationStepHasNoOptionsError } from '../../characters/creation-errors.js';
 import type { PlayMode } from '../../core/types.js';
 import type { ParsedCommand } from '../../terminal/commands.js';
 
@@ -141,9 +141,7 @@ async function chooseCharacterOption(
       })
     );
   } catch (error) {
-    const message = toErrorMessage(error);
-
-    if (!message.includes('does not support options')) {
+    if (!(error instanceof CreationStepHasNoOptionsError)) {
       throw error;
     }
 

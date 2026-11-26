@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { compileJsonSchema, formatJsonSchemaErrors } from '../core/json-schema.js';
 import { safeJsonPointerPathSchema, setPointer } from './json-pointer.js';
 import type { CharacterCreationDraft } from './creation-types.js';
+import { CreationStepHasNoOptionsError } from './creation-errors.js';
 
 export const creationOperationSchema = z
   .object({
@@ -199,7 +200,7 @@ export function createCharacterCreationService(input: CharacterCreationServiceIn
       }
 
       if (step.options.length === 0) {
-        throw new Error(`Creation step does not support options: ${inputValue.stepId}`);
+        throw new CreationStepHasNoOptionsError(inputValue.stepId);
       }
 
       const option = step.options.find((entry) => entry.id === inputValue.optionId);
