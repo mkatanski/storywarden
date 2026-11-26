@@ -64,7 +64,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/gm/`: Codex GM runtime and instruction assembly
 - `src/mcp/server.ts`: local MCP stdio server; registers every tool from the registry in a loop
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
-- `src/engine/persistent-tool-registry.ts`: builds the `ToolContext` and tool registry for the MCP server process
+- `src/runtime/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples
+- `src/engine/persistent-tool-registry.ts`: opens the runtime container for the MCP server process and builds its tool registry
 - `src/modules/`: system module discovery, loading, containment, and authoring validation
 - `src/policy/`: campaign policy schema and loader
 - `src/prompts/`: prompt fragment resolution
