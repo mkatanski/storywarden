@@ -233,3 +233,69 @@ export function createModuleDiagnostic(
     }))
   };
 }
+
+export type ModuleDiagnosticIdentity = {
+  rootDir: string;
+  moduleId?: string;
+  moduleVersion?: string;
+};
+
+export type ModuleScopedRelatedLocation = Pick<
+  ModuleDiagnosticRelatedLocation,
+  'file' | 'path' | 'message'
+>;
+
+export type ModuleScopedDiagnostic = {
+  code: string;
+  message: string;
+  file?: string;
+  path?: string;
+  related?: ModuleScopedRelatedLocation[];
+};
+
+/**
+ * Collects error diagnostics for one module. Every diagnostic and related location it records
+ * carries the bound identity, so call sites pass only what differs.
+ */
+export type ModuleDiagnosticsSink = {
+  readonly identity: ModuleDiagnosticIdentity;
+  readonly diagnostics: ModuleDiagnostic[];
+  error: (diagnostic: ModuleScopedDiagnostic) => void;
+  fileError: (code: string, message: string, file: string) => void;
+};
+
+export function createModuleDiagnosticsSink(
+  identity: ModuleDiagnosticIdentity,
+  diagnostics: ModuleDiagnostic[] = []
+): ModuleDiagnosticsSink {
+  const error = (diagnostic: ModuleScopedDiagnostic) => {
+    diagnostics.push(
+      createModuleDiagnostic({
+        code: diagnostic.code,
+        message: diagnostic.message,
+        rootDir: identity.rootDir,
+        moduleId: identity.moduleId,
+        moduleVersion: identity.moduleVersion,
+        file: diagnostic.file,
+        path: diagnostic.path,
+        related: diagnostic.related?.map((relatedLocation) => ({
+          rootDir: identity.rootDir,
+          moduleId: identity.moduleId,
+          moduleVersion: identity.moduleVersion,
+          file: relatedLocation.file,
+          path: relatedLocation.path,
+          message: relatedLocation.message
+        }))
+      })
+    );
+  };
+
+  return {
+    identity,
+    diagnostics,
+    error,
+    fileError: (code, message, file) => {
+      error({ code, message, file });
+    }
+  };
+}
