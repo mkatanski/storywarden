@@ -419,17 +419,10 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   });
   const runtimeToolAdapter = createRuntimeToolAdapter({
     campaignId: options.campaignId,
-    entityInstantiation,
     effectRepo: runtimeSubjectEffects,
     effectStateService,
     eventLog,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId: options.campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
     resourceRepo: runtimeSubjectResources,
     resourceStateService,
     recoveryService,
@@ -437,7 +430,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     systemModuleId: options.systemId,
     systemModuleVersion: options.systemVersion,
     characters,
-    ownedRuntimeCollections,
     transaction
   });
   const narrativeRefResolver = createNarrativeRefResolver({

@@ -1,6 +1,9 @@
 import type { Tool } from './define-tool.js';
 import { characterTools } from './characters.js';
 import { diceTools } from './dice.js';
+import { encounterEntityTools } from './encounter-entities.js';
+import { ownedItemTools } from './owned-items.js';
+import { powerTools } from './powers.js';
 import { rulesTools } from './rules.js';
 import { sceneTools } from './scene.js';
 
@@ -9,5 +12,8 @@ export const toolTable: readonly Tool[] = [
   ...diceTools,
   ...rulesTools,
   ...characterTools,
-  ...sceneTools
+  ...sceneTools,
+  ...ownedItemTools,
+  ...powerTools,
+  ...encounterEntityTools
 ];

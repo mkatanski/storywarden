@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '../audit/types.js';
-import type { PackScopedRef } from '../capabilities/types.js';
 import {
   parseEffectExpiryContext,
   parseRuntimeDuration,
@@ -19,7 +18,6 @@ import type {
 } from '../resolution/types.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import { narrativeRefKindSchema } from '../narrative-state/types.js';
-import type { OwnedItemLocation } from '../owned-runtime-collections/types.js';
 import type { ToolRegistry } from '../tools/registry.js';
 
 export type GetCharacterRuntimeStateToolInput = {
@@ -28,48 +26,6 @@ export type GetCharacterRuntimeStateToolInput = {
 
 export type GetRuntimeStateToolInput = {
   subject: RuntimeSubjectRef;
-};
-
-export type ListOwnedItemsToolInput = {
-  owner: RuntimeSubjectRef;
-};
-
-export type GrantOwnedItemToolInput = {
-  owner: RuntimeSubjectRef;
-  itemRef: PackScopedRef;
-  quantity: number;
-};
-
-export type SetOwnedItemLocationToolInput = {
-  itemInstanceId: string;
-  location: OwnedItemLocation;
-  assignmentKey?: string;
-};
-
-export type ListPowerStateToolInput = {
-  owner: RuntimeSubjectRef;
-};
-
-export type PreparePowerToolInput = {
-  owner: RuntimeSubjectRef;
-  powerRef: PackScopedRef;
-};
-
-export type UnpreparePowerToolInput = {
-  owner: RuntimeSubjectRef;
-  powerRef: PackScopedRef;
-};
-
-export type InstantiateEncounterEntityToolInput = {
-  encounterId: string;
-  blueprintRef: PackScopedRef;
-  displayNameOverride?: string;
-  sideKey?: string;
-};
-
-export type RemoveEncounterEntityToolInput = {
-  entityId: string;
-  reasonCode: string;
 };
 
 export type SpendResourceToolInput = {
@@ -259,14 +215,6 @@ const narrativeTerminalStatusSchema = z.enum(['retired', 'superseded', 'resolved
 type NarrativePromotion = z.infer<typeof narrativePromotionSchema>;
 
 type ToolDeps = {
-  listOwnedItems?: (input: ListOwnedItemsToolInput) => Promise<unknown>;
-  grantOwnedItem?: (input: GrantOwnedItemToolInput) => Promise<unknown>;
-  setOwnedItemLocation?: (input: SetOwnedItemLocationToolInput) => Promise<unknown>;
-  listPowerState?: (input: ListPowerStateToolInput) => Promise<unknown>;
-  preparePower?: (input: PreparePowerToolInput) => Promise<unknown>;
-  unpreparePower?: (input: UnpreparePowerToolInput) => Promise<unknown>;
-  instantiateEncounterEntity?: (input: InstantiateEncounterEntityToolInput) => Promise<unknown>;
-  removeEncounterEntity?: (input: RemoveEncounterEntityToolInput) => Promise<unknown>;
   getRuntimeState?: (input: GetRuntimeStateToolInput) => Promise<unknown>;
   getCharacterRuntimeState?: (input: GetCharacterRuntimeStateToolInput) => Promise<unknown>;
   spendSubjectResource?: (input: SpendSubjectResourceToolInput) => Promise<unknown>;
@@ -328,97 +276,6 @@ function normalizeRuntimeSubjectRef(value: unknown, label: string): RuntimeSubje
   return {
     kind,
     id: normalizeRequiredIdValue(record.id, `${label}.id`)
-  };
-}
-
-function normalizeOwnedItemLocation(value: unknown, label: string): OwnedItemLocation {
-  const location = String(value);
-
-  if (location !== 'carried' && location !== 'equipped' && location !== 'assigned') {
-    throw new Error(`${label} must be one of carried, equipped, assigned`);
-  }
-
-  return location;
-}
-
-function normalizeListOwnedItemsInput(input: Record<string, unknown>): ListOwnedItemsToolInput {
-  return {
-    owner: normalizeRuntimeSubjectRef(input.owner, 'owner')
-  };
-}
-
-function normalizeGrantOwnedItemInput(input: Record<string, unknown>): GrantOwnedItemToolInput {
-  const quantity = Number(input.quantity);
-
-  if (!Number.isInteger(quantity) || quantity < 1) {
-    throw new Error('quantity must be a positive integer');
-  }
-
-  return {
-    owner: normalizeRuntimeSubjectRef(input.owner, 'owner'),
-    itemRef: normalizePackScopedRef(input.itemRef, 'itemRef'),
-    quantity
-  };
-}
-
-function normalizeSetOwnedItemLocationInput(
-  input: Record<string, unknown>
-): SetOwnedItemLocationToolInput {
-  return {
-    itemInstanceId: normalizeRequiredIdValue(input.itemInstanceId, 'itemInstanceId'),
-    location: normalizeOwnedItemLocation(input.location, 'location'),
-    ...(input.assignmentKey !== undefined
-      ? { assignmentKey: normalizeRequiredStringValue(input.assignmentKey, 'assignmentKey') }
-      : {})
-  };
-}
-
-function normalizeListPowerStateInput(input: Record<string, unknown>): ListPowerStateToolInput {
-  return {
-    owner: normalizeRuntimeSubjectRef(input.owner, 'owner')
-  };
-}
-
-function normalizePreparePowerInput(input: Record<string, unknown>): PreparePowerToolInput {
-  return {
-    owner: normalizeRuntimeSubjectRef(input.owner, 'owner'),
-    powerRef: normalizePackScopedRef(input.powerRef, 'powerRef')
-  };
-}
-
-function normalizeUnpreparePowerInput(input: Record<string, unknown>): UnpreparePowerToolInput {
-  return {
-    owner: normalizeRuntimeSubjectRef(input.owner, 'owner'),
-    powerRef: normalizePackScopedRef(input.powerRef, 'powerRef')
-  };
-}
-
-function normalizeInstantiateEncounterEntityInput(
-  input: Record<string, unknown>
-): InstantiateEncounterEntityToolInput {
-  return {
-    encounterId: normalizeRequiredIdValue(input.encounterId, 'encounterId'),
-    blueprintRef: normalizePackScopedRef(input.blueprintRef, 'blueprintRef'),
-    ...(input.displayNameOverride !== undefined
-      ? {
-          displayNameOverride: normalizeRequiredStringValue(
-            input.displayNameOverride,
-            'displayNameOverride'
-          )
-        }
-      : {}),
-    ...(input.sideKey !== undefined
-      ? { sideKey: normalizeRequiredStringValue(input.sideKey, 'sideKey') }
-      : {})
-  };
-}
-
-function normalizeRemoveEncounterEntityInput(
-  input: Record<string, unknown>
-): RemoveEncounterEntityToolInput {
-  return {
-    entityId: normalizeRequiredIdValue(input.entityId, 'entityId'),
-    reasonCode: normalizeReasonCode(input.reasonCode)
   };
 }
 
@@ -659,19 +516,6 @@ function toolValueToString(value: unknown, label: string) {
   }
 
   throw new Error(`${label} must be a string`);
-}
-
-function normalizePackScopedRef(value: unknown, label: string): PackScopedRef {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${label} must be an object`);
-  }
-
-  const typedValue = value as Record<string, unknown>;
-
-  return {
-    kind: normalizeRequiredStringValue(typedValue.kind, `${label}.kind`),
-    id: normalizeRequiredStringValue(typedValue.id, `${label}.id`)
-  };
 }
 
 function normalizeVisibilityValue(value: unknown, label: string): Visibility {
@@ -978,42 +822,6 @@ export function createLegacyToolRegistry(deps: ToolDeps) {
   return {
     async execute(name: string, input: Record<string, unknown>) {
       switch (name) {
-        case 'list_owned_items':
-          if (!deps.listOwnedItems) {
-            throw new Error('Collection tool not configured: list_owned_items');
-          }
-
-          return deps.listOwnedItems(normalizeListOwnedItemsInput(input));
-        case 'grant_owned_item':
-          if (!deps.grantOwnedItem) {
-            throw new Error('Collection tool not configured: grant_owned_item');
-          }
-
-          return deps.grantOwnedItem(normalizeGrantOwnedItemInput(input));
-        case 'set_owned_item_location':
-          if (!deps.setOwnedItemLocation) {
-            throw new Error('Collection tool not configured: set_owned_item_location');
-          }
-
-          return deps.setOwnedItemLocation(normalizeSetOwnedItemLocationInput(input));
-        case 'list_power_state':
-          if (!deps.listPowerState) {
-            throw new Error('Collection tool not configured: list_power_state');
-          }
-
-          return deps.listPowerState(normalizeListPowerStateInput(input));
-        case 'prepare_power':
-          if (!deps.preparePower) {
-            throw new Error('Collection tool not configured: prepare_power');
-          }
-
-          return deps.preparePower(normalizePreparePowerInput(input));
-        case 'unprepare_power':
-          if (!deps.unpreparePower) {
-            throw new Error('Collection tool not configured: unprepare_power');
-          }
-
-          return deps.unpreparePower(normalizeUnpreparePowerInput(input));
         case 'get_runtime_state':
           if (!deps.getRuntimeState) {
             throw new Error('Resource tool not configured: get_runtime_state');
@@ -1243,18 +1051,6 @@ export function createLegacyToolRegistry(deps: ToolDeps) {
             encounterId: String(input.encounterId),
             combatantId: String(input.combatantId)
           });
-        case 'instantiate_encounter_entity':
-          if (!deps.instantiateEncounterEntity) {
-            throw new Error('Encounter entity tool not configured: instantiate_encounter_entity');
-          }
-
-          return deps.instantiateEncounterEntity(normalizeInstantiateEncounterEntityInput(input));
-        case 'remove_encounter_entity':
-          if (!deps.removeEncounterEntity) {
-            throw new Error('Encounter entity tool not configured: remove_encounter_entity');
-          }
-
-          return deps.removeEncounterEntity(normalizeRemoveEncounterEntityInput(input));
         case 'set_initiative_order':
           if (!deps.executeCadence) {
             throw new Error('Cadence tool not configured: set_initiative_order');

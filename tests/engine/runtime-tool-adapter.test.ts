@@ -1,4 +1,4 @@
-import { describe, it, vi } from 'vitest';
+import { describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
 import { createEffectStateService } from '../../src/character-state/effect-state-service.js';
 import { createRecoveryService } from '../../src/character-state/recovery-service.js';
@@ -6,15 +6,12 @@ import { createResourceStateService } from '../../src/character-state/resource-s
 import { createDatabase, runMigrations } from '../../src/db/database.js';
 import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
 import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createOwnedItemRepository } from '../../src/db/repositories/owned-item-repository.js';
-import { createPreparedPowerRepository } from '../../src/db/repositories/prepared-power-repository.js';
 import { createRuntimeSubjectEffectRepository } from '../../src/db/repositories/runtime-subject-effect-repository.js';
 import { createRuntimeSubjectResourceRepository } from '../../src/db/repositories/runtime-subject-resource-repository.js';
 import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
 import { createRuntimeToolAdapter } from '../../src/engine/runtime-tool-adapter.js';
 import { aggregateRuntimeEventVisibility } from '../../src/tools/support/runtime-events.js';
 import { createEventLog } from '../../src/memory/event-log.js';
-import { createOwnedRuntimeCollectionsService } from '../../src/owned-runtime-collections/service.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -22,37 +19,6 @@ function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'tr
 
 function seedRuntimeAdapter(options?: {
   eventLog?: Pick<ReturnType<typeof createEventLog>, 'append'>;
-  entityInstantiation?: {
-    instantiate: (input: {
-      encounterId: string;
-      blueprintRef: { kind: string; id: string };
-      displayNameOverride?: string;
-      sideKey?: string;
-    }) => {
-      entity: {
-        id: string;
-        encounterId: string;
-        blueprintRef: { kind: string; id: string };
-        displayName: string;
-        summary: string[];
-        sideKey?: string;
-        moduleState: Record<string, unknown>;
-        status: 'active' | 'removed';
-        createdAt: string;
-        updatedAt: string;
-      };
-    };
-    remove: (input: { entityId: string; reasonCode: string }) => {
-      entityId: string;
-      removedCombatantIds: string[];
-    };
-  };
-  ownedRuntimeCollections?: Parameters<
-    typeof createRuntimeToolAdapter
-  >[0]['ownedRuntimeCollections'];
-  refreshCharacterProjection?: Parameters<
-    typeof createRuntimeToolAdapter
-  >[0]['refreshCharacterProjection'];
 }) {
   const db = createDatabase(':memory:');
   runMigrations(db);
@@ -280,20 +246,11 @@ function seedRuntimeAdapter(options?: {
   });
   const persistedEventLog = createEventLog(db);
   const eventLog = options?.eventLog ?? persistedEventLog;
-  const ownedRuntimeCollections =
-    options?.ownedRuntimeCollections ??
-    createOwnedRuntimeCollectionsService({
-      ownedItems: createOwnedItemRepository(db),
-      preparedPowers: createPreparedPowerRepository(db),
-      listGrantedPowerRefs: () => []
-    });
   const adapter = createRuntimeToolAdapter({
     campaignId,
     effectRepo,
     effectStateService,
-    entityInstantiation: options?.entityInstantiation,
     eventLog,
-    refreshCharacterProjection: options?.refreshCharacterProjection,
     resourceRepo,
     resourceStateService,
     recoveryService,
@@ -301,7 +258,6 @@ function seedRuntimeAdapter(options?: {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     characters,
-    ownedRuntimeCollections,
     transaction
   });
 
@@ -559,151 +515,6 @@ describe('createRuntimeToolAdapter', () => {
       })
     );
     expect((event.payload as { characterId?: string }).characterId).toBeUndefined();
-  });
-
-  it('refreshes mechanics-facing character projections after owned collection mutations', async () => {
-    const refreshCharacterProjection = vi.fn(() => ({
-      trigger: 'runtime_collection_mutated' as const,
-      initializedResources: ['stamina'],
-      clampedResources: [],
-      maxValueChangedResources: [],
-      visibilityChangedResources: []
-    }));
-    const { adapter, eventLog, sessionId } = seedRuntimeAdapter({
-      refreshCharacterProjection
-    });
-    if (!adapter.handlers.grantOwnedItem || !adapter.handlers.setOwnedItemLocation) {
-      throw new Error('Expected owned item handlers to be defined');
-    }
-
-    const item = await adapter.handlers.grantOwnedItem({
-      owner: { kind: 'character', id: 'pc_1' },
-      itemRef: { kind: 'item', id: 'chain_mail' },
-      quantity: 1
-    });
-
-    await adapter.handlers.setOwnedItemLocation({
-      itemInstanceId: item.id,
-      location: 'equipped',
-      assignmentKey: 'armor'
-    });
-
-    expect(refreshCharacterProjection).toHaveBeenCalledWith({
-      characterId: 'pc_1',
-      reason: 'owned_item_location_changed'
-    });
-    expect(eventLog.listRecent(sessionId, 3)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'character_state_reconciled',
-          payload: expect.objectContaining({
-            characterId: 'pc_1',
-            trigger: 'runtime_collection_mutated',
-            initializedResources: ['stamina']
-          })
-        })
-      ])
-    );
-  });
-
-  it('records encounter entity instantiation and removal through the runtime event log', async () => {
-    const instantiate = vi.fn(
-      (input: {
-        encounterId: string;
-        blueprintRef: { kind: string; id: string };
-        displayNameOverride?: string;
-        sideKey?: string;
-      }) => ({
-        entity: {
-          id: 'wolf_1',
-          encounterId: input.encounterId,
-          blueprintRef: input.blueprintRef,
-          displayName: input.displayNameOverride ?? 'Wolf',
-          summary: ['Beast', 'Fast hunter'],
-          ...(input.sideKey ? { sideKey: input.sideKey } : {}),
-          moduleState: {},
-          status: 'active' as const,
-          createdAt: '2026-04-22T10:00:00.000Z',
-          updatedAt: '2026-04-22T10:00:00.000Z'
-        }
-      })
-    );
-    const remove = vi.fn(() => ({
-      entityId: 'wolf_1',
-      removedCombatantIds: ['wolf_1']
-    }));
-    const { adapter, eventLog, sessionId } = seedRuntimeAdapter({
-      entityInstantiation: {
-        instantiate,
-        remove
-      }
-    });
-    expect(typeof adapter.handlers.instantiateEncounterEntity).toBe('function');
-    expect(typeof adapter.handlers.removeEncounterEntity).toBe('function');
-    if (!adapter.handlers.instantiateEncounterEntity || !adapter.handlers.removeEncounterEntity) {
-      throw new Error('Expected encounter entity handlers to be defined');
-    }
-
-    await expect(
-      adapter.handlers.instantiateEncounterEntity({
-        encounterId: 'enc_1',
-        blueprintRef: { kind: 'creature', id: 'wolf' },
-        displayNameOverride: 'Hungry Wolf',
-        sideKey: 'foes'
-      })
-    ).resolves.toEqual({
-      id: 'wolf_1',
-      encounterId: 'enc_1',
-      blueprintRef: { kind: 'creature', id: 'wolf' },
-      displayName: 'Hungry Wolf',
-      summary: ['Beast', 'Fast hunter'],
-      sideKey: 'foes',
-      moduleState: {},
-      status: 'active',
-      createdAt: '2026-04-22T10:00:00.000Z',
-      updatedAt: '2026-04-22T10:00:00.000Z'
-    });
-
-    await expect(
-      adapter.handlers.removeEncounterEntity({
-        entityId: 'wolf_1',
-        reasonCode: 'fled'
-      })
-    ).resolves.toEqual({
-      entityId: 'wolf_1',
-      removedCombatantIds: ['wolf_1']
-    });
-
-    expect(instantiate).toHaveBeenCalledWith({
-      encounterId: 'enc_1',
-      blueprintRef: { kind: 'creature', id: 'wolf' },
-      displayNameOverride: 'Hungry Wolf',
-      sideKey: 'foes'
-    });
-    expect(remove).toHaveBeenCalledWith({
-      entityId: 'wolf_1',
-      reasonCode: 'fled'
-    });
-    expect(eventLog.listRecent(sessionId, 2)).toEqual([
-      expect.objectContaining({
-        kind: 'encounter_entity_removed',
-        payload: expect.objectContaining({
-          entityId: 'wolf_1',
-          removedCombatantIds: ['wolf_1'],
-          reasonCode: 'fled'
-        })
-      }),
-      expect.objectContaining({
-        kind: 'encounter_entity_instantiated',
-        payload: expect.objectContaining({
-          entityId: 'wolf_1',
-          encounterId: 'enc_1',
-          blueprintRef: { kind: 'creature', id: 'wolf' },
-          displayName: 'Hungry Wolf',
-          sideKey: 'foes'
-        })
-      })
-    ]);
   });
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {

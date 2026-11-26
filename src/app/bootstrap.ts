@@ -635,17 +635,10 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   let activeRuntimeTurnMetadata: { turnId: string; policyVersionId: number } | null = null;
   const runtimeToolAdapter = createRuntimeToolAdapter({
     campaignId,
-    entityInstantiation,
     effectRepo: runtimeSubjectEffects,
     effectStateService,
     eventLog,
     getEventMetadata: () => activeRuntimeTurnMetadata ?? undefined,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
     resourceRepo: runtimeSubjectResources,
     resourceStateService,
     recoveryService,
@@ -653,7 +646,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     systemModuleId: activeCampaign.systemModuleId,
     systemModuleVersion: activeCampaign.systemModuleVersion,
     characters,
-    ownedRuntimeCollections,
     transaction
   });
   const getScopedResolutionCharacter = (id: string) => {

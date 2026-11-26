@@ -1,13 +1,5 @@
 import type { Visibility } from '../audit/types.js';
 import type { CharacterStateReconciliation } from '../character-state/projection-service.js';
-import type { EntityInstantiationService } from '../entity-instantiation/service.js';
-import type { InstantiatedEncounterEntity } from '../entity-instantiation/types.js';
-import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
-import type {
-  OwnedItemInstance,
-  PowerStateView,
-  PreparedPowerState
-} from '../owned-runtime-collections/types.js';
 import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
 import type {
   ApplyEffectResult,
@@ -30,27 +22,18 @@ import type {
   EvaluateEffectExpiryToolInput,
   EvaluateSubjectEffectExpiryToolInput,
   ExpireEffectsToolInput,
-  GrantOwnedItemToolInput,
   GetRuntimeStateToolInput,
   GetCharacterRuntimeStateToolInput,
-  InstantiateEncounterEntityToolInput,
-  ListOwnedItemsToolInput,
-  ListPowerStateToolInput,
-  PreparePowerToolInput,
-  RemoveEncounterEntityToolInput,
   RemoveEffectToolInput,
   RestoreResourceToolInput,
   RestoreSubjectResourceToolInput,
-  SetOwnedItemLocationToolInput,
   SetResourceValueToolInput,
   SetSubjectResourceValueToolInput,
   SpendResourceToolInput,
-  SpendSubjectResourceToolInput,
-  UnpreparePowerToolInput
+  SpendSubjectResourceToolInput
 } from './tool-registry.js';
 import { promiseTry } from '../core/promise-try.js';
 import type {
-  CharacterProjectionRefreshReason,
   CharacterRepoLike,
   EffectRepoLike,
   EventLogLike,
@@ -62,13 +45,9 @@ import {
   appendCharacterStateReconciledEvent,
   appendEffectStateChangedEvent,
   appendResourceStateChangedEvent,
-  refreshCharacterProjection as refreshProjectionAndAppendEvent,
   runtimeSubjectAuditFields
 } from '../tools/support/runtime-events.js';
-import {
-  assertScopedCollectionOwner as assertScopedCollectionOwnerIn,
-  assertScopedSubject as assertScopedSubjectIn
-} from '../tools/support/scope.js';
+import { assertScopedSubject as assertScopedSubjectIn } from '../tools/support/scope.js';
 
 type RuntimeToolAdapterInput = {
   campaignId: string;
@@ -92,26 +71,11 @@ type RuntimeToolAdapterInput = {
     | 'setResourceValue'
     | 'spendResource'
   >;
-  ownedRuntimeCollections?: Pick<
-    OwnedRuntimeCollectionsService,
-    | 'getOwnedItem'
-    | 'grantItem'
-    | 'setItemLocation'
-    | 'listOwnedItems'
-    | 'preparePower'
-    | 'unpreparePower'
-    | 'listPowerState'
-  >;
-  entityInstantiation?: Pick<EntityInstantiationService, 'instantiate' | 'remove'>;
   recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
   sessionId: string;
   systemModuleId: string;
   systemModuleVersion: string;
   characters: CharacterRepoLike;
-  refreshCharacterProjection?: (input: {
-    characterId: string;
-    reason: CharacterProjectionRefreshReason;
-  }) => CharacterStateReconciliation | null;
   getEventMetadata?: () => { turnId: string; policyVersionId: number } | undefined;
   transaction: ToolTransactionRunner;
 };
@@ -188,18 +152,6 @@ export type RuntimeToolAdapter = {
     ): Promise<ReturnType<EffectStateService['expireEffects']>>;
     applySubjectRecovery(input: ApplySubjectRecoveryToolInput): Promise<RecoveryApplicationResult>;
     applyRecovery(input: ApplyRecoveryToolInput): Promise<RecoveryApplicationResult>;
-    listOwnedItems?(input: ListOwnedItemsToolInput): Promise<{ items: OwnedItemInstance[] }>;
-    grantOwnedItem?(input: GrantOwnedItemToolInput): Promise<OwnedItemInstance>;
-    setOwnedItemLocation?(input: SetOwnedItemLocationToolInput): Promise<OwnedItemInstance>;
-    listPowerState?(input: ListPowerStateToolInput): Promise<PowerStateView>;
-    preparePower?(input: PreparePowerToolInput): Promise<PreparedPowerState>;
-    unpreparePower?(input: UnpreparePowerToolInput): Promise<{ ok: true }>;
-    instantiateEncounterEntity?(
-      input: InstantiateEncounterEntityToolInput
-    ): Promise<InstantiatedEncounterEntity>;
-    removeEncounterEntity?(
-      input: RemoveEncounterEntityToolInput
-    ): Promise<{ entityId: string; removedCombatantIds: string[] }>;
   };
 };
 
@@ -221,11 +173,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
     eventLog: input.eventLog,
     sessionId: input.sessionId,
     resourceRepo: input.resourceRepo,
-    getEventMetadata: () => input.getEventMetadata?.(),
-    refreshCharacterProjection: (refresh: {
-      characterId: string;
-      reason: CharacterProjectionRefreshReason;
-    }) => input.refreshCharacterProjection?.(refresh) ?? null
+    getEventMetadata: () => input.getEventMetadata?.()
   };
 
   const assertScopedSubject = (subject: RuntimeSubjectRef) => assertScopedSubjectIn(input, subject);
@@ -241,227 +189,12 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
     return effect;
   };
 
-  const assertScopedCollectionOwner = (owner: RuntimeSubjectRef) =>
-    assertScopedCollectionOwnerIn(input, owner);
-
   const appendCharacterStateReconciled = (inputValue: {
     characterId: string;
     reconciliation: CharacterStateReconciliation;
   }) => {
     appendCharacterStateReconciledEvent(eventContext, inputValue);
   };
-
-  const refreshCharacterProjection = (
-    characterId: string,
-    reason: CharacterProjectionRefreshReason
-  ) => {
-    refreshProjectionAndAppendEvent(eventContext, characterId, reason);
-  };
-
-  const ownedRuntimeCollections = input.ownedRuntimeCollections;
-  const collectionHandlers = ownedRuntimeCollections
-    ? {
-        listOwnedItems({ owner }: ListOwnedItemsToolInput) {
-          return promiseTry(() => {
-            return {
-              items: ownedRuntimeCollections.listOwnedItems(assertScopedCollectionOwner(owner))
-            };
-          });
-        },
-        grantOwnedItem({ owner, itemRef, quantity }: GrantOwnedItemToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const item = ownedRuntimeCollections.grantItem({
-                owner: assertScopedCollectionOwner(owner),
-                itemRef,
-                quantity
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'owned_item_granted',
-                {
-                  itemInstanceId: item.id,
-                  owner: item.owner,
-                  itemRef: item.itemRef,
-                  quantity: item.quantity
-                },
-                'public',
-                metadata
-              );
-              refreshCharacterProjection(item.owner.id, 'owned_item_granted');
-
-              return item;
-            });
-          });
-        },
-        setOwnedItemLocation({
-          itemInstanceId,
-          location,
-          assignmentKey
-        }: SetOwnedItemLocationToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const existing = ownedRuntimeCollections.getOwnedItem(itemInstanceId);
-
-              if (!existing) {
-                throw new Error(`Owned item not found: ${itemInstanceId}`);
-              }
-
-              assertScopedCollectionOwner(existing.owner);
-
-              const updated = ownedRuntimeCollections.setItemLocation({
-                itemInstanceId,
-                location,
-                ...(assignmentKey !== undefined ? { assignmentKey } : {})
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'owned_item_location_changed',
-                {
-                  itemInstanceId: updated.id,
-                  owner: updated.owner,
-                  itemRef: updated.itemRef,
-                  fromLocation: existing.location,
-                  toLocation: updated.location,
-                  ...(existing.assignmentKey ? { fromAssignmentKey: existing.assignmentKey } : {}),
-                  ...(updated.assignmentKey ? { toAssignmentKey: updated.assignmentKey } : {})
-                },
-                'public',
-                metadata
-              );
-              refreshCharacterProjection(updated.owner.id, 'owned_item_location_changed');
-
-              return updated;
-            });
-          });
-        },
-        listPowerState({ owner }: ListPowerStateToolInput) {
-          return promiseTry(() => {
-            return ownedRuntimeCollections.listPowerState(assertScopedCollectionOwner(owner));
-          });
-        },
-        preparePower({ owner, powerRef }: PreparePowerToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const prepared = ownedRuntimeCollections.preparePower({
-                owner: assertScopedCollectionOwner(owner),
-                powerRef
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'power_prepared',
-                {
-                  owner: prepared.owner,
-                  powerRef: prepared.powerRef
-                },
-                'public',
-                metadata
-              );
-              refreshCharacterProjection(prepared.owner.id, 'power_prepared');
-
-              return prepared;
-            });
-          });
-        },
-        unpreparePower({ owner, powerRef }: UnpreparePowerToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const scopedOwner = assertScopedCollectionOwner(owner);
-
-              ownedRuntimeCollections.unpreparePower({
-                owner: scopedOwner,
-                powerRef
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'power_unprepared',
-                {
-                  owner: scopedOwner,
-                  powerRef
-                },
-                'public',
-                metadata
-              );
-              refreshCharacterProjection(scopedOwner.id, 'power_unprepared');
-
-              return { ok: true as const };
-            });
-          });
-        }
-      }
-    : {};
-  const entityInstantiation = input.entityInstantiation;
-  const encounterEntityHandlers = entityInstantiation
-    ? {
-        instantiateEncounterEntity({
-          encounterId,
-          blueprintRef,
-          displayNameOverride,
-          sideKey
-        }: InstantiateEncounterEntityToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const result = entityInstantiation.instantiate({
-                encounterId,
-                blueprintRef,
-                ...(displayNameOverride ? { displayNameOverride } : {}),
-                ...(sideKey ? { sideKey } : {})
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'encounter_entity_instantiated',
-                {
-                  entityId: result.entity.id,
-                  encounterId: result.entity.encounterId,
-                  blueprintRef: result.entity.blueprintRef,
-                  displayName: result.entity.displayName,
-                  summary: result.entity.summary,
-                  ...(result.entity.sideKey ? { sideKey: result.entity.sideKey } : {})
-                },
-                'public',
-                metadata
-              );
-
-              return result.entity;
-            });
-          });
-        },
-        removeEncounterEntity({ entityId, reasonCode }: RemoveEncounterEntityToolInput) {
-          return promiseTry(() => {
-            return input.transaction(() => {
-              const metadata = input.getEventMetadata?.();
-              const result = entityInstantiation.remove({
-                entityId,
-                reasonCode
-              });
-
-              input.eventLog.append(
-                input.sessionId,
-                'encounter_entity_removed',
-                {
-                  ...result,
-                  reasonCode
-                },
-                'public',
-                metadata
-              );
-
-              return result;
-            });
-          });
-        }
-      }
-    : {};
 
   return {
     appendCharacterStateReconciledEvent({ characterId, reconciliation }) {
@@ -877,9 +610,7 @@ export function createRuntimeToolAdapter(input: RuntimeToolAdapterInput): Runtim
           context,
           reasonCode
         });
-      },
-      ...collectionHandlers,
-      ...encounterEntityHandlers
+      }
     }
   };
 }

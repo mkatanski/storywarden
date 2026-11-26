@@ -17,11 +17,6 @@ type CliOptions = {
   turnContextFile?: string;
 };
 
-const packScopedRefSchema = z.object({
-  kind: z.string().min(1),
-  id: z.string().min(1)
-});
-
 const runtimeVisibilitySchema = z.enum(['public', 'gm_hidden', 'owner_audit', 'reveal_later']);
 
 const characterRuntimeSubjectRefSchema = z.object({
@@ -59,59 +54,6 @@ export const runtimeStateEnvelopeSchema = z.object({
   characterId: z.string().min(1),
   resources: z.array(runtimeResourceStateSchema),
   effects: z.array(runtimeEffectStateSchema)
-});
-
-const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
-
-const ownedItemInstanceSchema = z.object({
-  id: z.string().min(1),
-  owner: runtimeSubjectRefSchema,
-  itemRef: packScopedRefSchema,
-  quantity: z.number().int().min(1),
-  location: ownedItemLocationSchema,
-  assignmentKey: z.string().min(1).optional(),
-  moduleState: z.record(z.string(), z.unknown()),
-  createdAt: z.string().min(1),
-  updatedAt: z.string().min(1)
-});
-
-const listOwnedItemsEnvelopeSchema = z.object({
-  items: z.array(ownedItemInstanceSchema)
-});
-
-const grantedPowerStateSchema = z.object({
-  owner: runtimeSubjectRefSchema,
-  powerRef: packScopedRefSchema,
-  source: z.string().min(1)
-});
-
-const preparedPowerStateSchema = z.object({
-  owner: runtimeSubjectRefSchema,
-  powerRef: packScopedRefSchema,
-  preparedAt: z.string().min(1)
-});
-
-const powerStateSchema = z.object({
-  granted: z.array(grantedPowerStateSchema),
-  prepared: z.array(preparedPowerStateSchema)
-});
-
-const instantiatedEncounterEntitySchema = z.object({
-  id: z.string().min(1),
-  encounterId: z.string().min(1),
-  blueprintRef: packScopedRefSchema,
-  displayName: z.string().min(1),
-  summary: z.array(z.string()),
-  sideKey: z.string().min(1).optional(),
-  moduleState: z.record(z.string(), z.unknown()),
-  status: z.enum(['active', 'removed']),
-  createdAt: z.string().min(1),
-  updatedAt: z.string().min(1)
-});
-
-const encounterEntityRemovalSchema = z.object({
-  entityId: z.string().min(1),
-  removedCombatantIds: z.array(z.string().min(1))
 });
 
 const rollEdgeSchema = z.object({
@@ -669,122 +611,6 @@ export async function startMcpServer(options: CliOptions) {
   }
 
   server.registerTool(
-    'list_owned_items',
-    {
-      description: 'List canonical owned item instances for one runtime subject.',
-      inputSchema: {
-        owner: runtimeSubjectRefSchema
-      },
-      outputSchema: listOwnedItemsEnvelopeSchema.shape
-    },
-    async ({ owner }) =>
-      buildReply(
-        (await registry.execute('list_owned_items', {
-          owner
-        })) as z.infer<typeof listOwnedItemsEnvelopeSchema>
-      )
-  );
-
-  server.registerTool(
-    'grant_owned_item',
-    {
-      description: 'Grant a canonical owned item instance to one runtime subject.',
-      inputSchema: {
-        owner: runtimeSubjectRefSchema,
-        itemRef: packScopedRefSchema,
-        quantity: z.number().int().min(1)
-      },
-      outputSchema: ownedItemInstanceSchema.shape
-    },
-    async ({ owner, itemRef, quantity }) =>
-      buildReply(
-        (await registry.execute('grant_owned_item', {
-          owner,
-          itemRef,
-          quantity
-        })) as z.infer<typeof ownedItemInstanceSchema>
-      )
-  );
-
-  server.registerTool(
-    'set_owned_item_location',
-    {
-      description: 'Update the canonical location and assignment for one owned item instance.',
-      inputSchema: {
-        itemInstanceId: z.string().min(1),
-        location: ownedItemLocationSchema,
-        assignmentKey: z.string().min(1).optional()
-      },
-      outputSchema: ownedItemInstanceSchema.shape
-    },
-    async ({ itemInstanceId, location, assignmentKey }) =>
-      buildReply(
-        (await registry.execute('set_owned_item_location', {
-          itemInstanceId,
-          location,
-          ...(assignmentKey ? { assignmentKey } : {})
-        })) as z.infer<typeof ownedItemInstanceSchema>
-      )
-  );
-
-  server.registerTool(
-    'list_power_state',
-    {
-      description: 'List granted and prepared power state for one runtime subject.',
-      inputSchema: {
-        owner: runtimeSubjectRefSchema
-      },
-      outputSchema: powerStateSchema.shape
-    },
-    async ({ owner }) =>
-      buildReply(
-        (await registry.execute('list_power_state', {
-          owner
-        })) as z.infer<typeof powerStateSchema>
-      )
-  );
-
-  server.registerTool(
-    'prepare_power',
-    {
-      description: 'Persist prepared runtime power state for one runtime subject.',
-      inputSchema: {
-        owner: runtimeSubjectRefSchema,
-        powerRef: packScopedRefSchema
-      },
-      outputSchema: preparedPowerStateSchema.shape
-    },
-    async ({ owner, powerRef }) =>
-      buildReply(
-        (await registry.execute('prepare_power', {
-          owner,
-          powerRef
-        })) as z.infer<typeof preparedPowerStateSchema>
-      )
-  );
-
-  server.registerTool(
-    'unprepare_power',
-    {
-      description: 'Remove prepared runtime power state for one runtime subject.',
-      inputSchema: {
-        owner: runtimeSubjectRefSchema,
-        powerRef: packScopedRefSchema
-      },
-      outputSchema: {
-        ok: z.literal(true)
-      }
-    },
-    async ({ owner, powerRef }) =>
-      buildReply(
-        (await registry.execute('unprepare_power', {
-          owner,
-          powerRef
-        })) as { ok: true }
-      )
-  );
-
-  server.registerTool(
     'get_character_runtime_state',
     {
       description: 'Return live runtime resources and active effects for one character.',
@@ -1206,49 +1032,6 @@ export async function startMcpServer(options: CliOptions) {
           encounterId,
           combatantId
         })) as z.infer<typeof cadenceMutationResultSchema>
-      )
-  );
-
-  server.registerTool(
-    'instantiate_encounter_entity',
-    {
-      description: 'Instantiate a creature blueprint into a light encounter entity.',
-      inputSchema: {
-        encounterId: z.string().min(1),
-        blueprintRef: packScopedRefSchema,
-        displayNameOverride: z.string().min(1).optional(),
-        sideKey: z.string().min(1).optional()
-      },
-      outputSchema: instantiatedEncounterEntitySchema.shape
-    },
-    async ({ encounterId, blueprintRef, displayNameOverride, sideKey }) =>
-      buildReply(
-        (await registry.execute('instantiate_encounter_entity', {
-          encounterId,
-          blueprintRef,
-          ...(displayNameOverride ? { displayNameOverride } : {}),
-          ...(sideKey ? { sideKey } : {})
-        })) as z.infer<typeof instantiatedEncounterEntitySchema>
-      )
-  );
-
-  server.registerTool(
-    'remove_encounter_entity',
-    {
-      description:
-        'Remove an encounter entity and clean up combatant membership and live subject state.',
-      inputSchema: {
-        entityId: z.string().min(1),
-        reasonCode: z.string().min(1)
-      },
-      outputSchema: encounterEntityRemovalSchema.shape
-    },
-    async ({ entityId, reasonCode }) =>
-      buildReply(
-        (await registry.execute('remove_encounter_entity', {
-          entityId,
-          reasonCode
-        })) as z.infer<typeof encounterEntityRemovalSchema>
       )
   );
 

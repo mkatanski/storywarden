@@ -1,0 +1,77 @@
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
+import { powerTools } from '../../src/tools/powers.js';
+import { createToolRegistry } from '../../src/tools/registry.js';
+import { seedToolContext } from './support/seed-tool-context.js';
+
+describe('power tools', () => {
+  it('prepares, lists, and unprepares powers with audit events and projection refreshes', async () => {
+    const refreshCharacterProjection = vi.fn(() => null);
+    const owner = { kind: 'character', id: 'pc_1' };
+    const powerRef = { kind: 'spell', id: 'bless' };
+    const { ctx, eventLog, sessionId } = seedToolContext(
+      { refreshCharacterProjection },
+      { grantedPowerRefs: [powerRef] }
+    );
+    const registry = createToolRegistry(ctx, powerTools);
+
+    await expect(registry.execute('prepare_power', { owner, powerRef })).resolves.toMatchObject({
+      owner,
+      powerRef
+    });
+    await expect(registry.execute('list_power_state', { owner })).resolves.toEqual({
+      granted: [expect.objectContaining({ owner, powerRef })],
+      prepared: [expect.objectContaining({ owner, powerRef })]
+    });
+    await expect(
+      registry.execute('unprepare_power', { owner, powerRef: { kind: ' spell ', id: ' bless ' } })
+    ).resolves.toEqual({ ok: true });
+    await expect(registry.execute('list_power_state', { owner })).resolves.toEqual({
+      granted: [expect.objectContaining({ owner, powerRef })],
+      prepared: []
+    });
+
+    expect(refreshCharacterProjection.mock.calls).toEqual([
+      [{ characterId: 'pc_1', reason: 'power_prepared' }],
+      [{ characterId: 'pc_1', reason: 'power_unprepared' }]
+    ]);
+    expect(eventLog.listRecent(sessionId, 2)).toEqual([
+      expect.objectContaining({
+        kind: 'power_unprepared',
+        payload: { owner, powerRef },
+        visibility: 'public'
+      }),
+      expect.objectContaining({
+        kind: 'power_prepared',
+        payload: { owner, powerRef },
+        visibility: 'public'
+      })
+    ]);
+  });
+
+  it('rejects encounter-entity owners', async () => {
+    const { ctx } = seedToolContext();
+    const registry = createToolRegistry(ctx, powerTools);
+
+    await expect(
+      registry.execute('list_power_state', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
+    ).rejects.toThrow('Phase 1 owned runtime collections only support character owners');
+  });
+
+  it('rejects a whitespace-only power ref id before calling the collection service', async () => {
+    const preparePower = vi.fn();
+    const { ctx } = seedToolContext();
+    const registry = createToolRegistry(
+      { ...ctx, ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower } },
+      powerTools
+    );
+
+    await expect(
+      registry.execute('prepare_power', {
+        owner: { kind: 'character', id: 'pc_1' },
+        powerRef: { kind: 'spell', id: '  ' }
+      })
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool prepare_power: /);
+    expect(preparePower).not.toHaveBeenCalled();
+  });
+});
