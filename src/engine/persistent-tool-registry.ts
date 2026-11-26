@@ -48,11 +48,7 @@ import { createNarrativeStateService } from '../narrative-state/service.js';
 import { createEntityInstantiationService } from '../entity-instantiation/service.js';
 import { createOwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
 import type { OwnedItemInstance } from '../owned-runtime-collections/types.js';
-import {
-  buildCheckpointSnapshot,
-  coerceSceneState,
-  DEFAULT_SCENE_STATE
-} from '../session/support.js';
+import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '../session/support.js';
 import { promiseTry } from '../core/promise-try.js';
 import type { ToolContext } from '../tools/context.js';
 import { createToolRegistry, type ToolRegistry } from '../tools/registry.js';
@@ -476,15 +472,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     character.campaignId === options.campaignId &&
     character.systemModuleId === options.systemId &&
     character.systemModuleVersion === options.systemVersion;
-  const assertScopedCharacter = (characterId: string) => {
-    const character = characters.get(characterId);
-
-    if (!isScopedCharacter(character)) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
-  };
   const listScopedCharacterSummaries = () =>
     characters
       .listSummaries(options.campaignId)
@@ -567,18 +554,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   });
 
   rules.indexPack(rulesPack);
-
-  const commitCharacterReconciliation = <
-    T extends { characterId: string; reconciliation: unknown }
-  >(
-    work: () => T,
-    appendEvents: (result: T) => void
-  ) =>
-    transaction(() => {
-      const result = work();
-      appendEvents(result);
-      return result;
-    });
 
   const reconciliationChanged = (reconciliation: {
     initializedResources: string[];
@@ -699,49 +674,6 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   };
 
   const legacyRegistry = createLegacyToolRegistry({
-    loadScene: () =>
-      promiseTry(() => sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE),
-    saveScene: (input) =>
-      promiseTry(() => {
-        const current = sessions.getSceneState(options.sessionId) ?? DEFAULT_SCENE_STATE;
-        const next = coerceSceneState(input as Record<string, unknown>, current);
-
-        sessions.setSceneState(options.sessionId, next);
-        eventLog.append(options.sessionId, 'scene_updated', next);
-
-        return { ok: true, scene: next };
-      }),
-    saveCheckpoint,
-    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
-    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
-    exportCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        return characterService.exportCharacter({
-          campaignId: options.campaignId,
-          characterId
-        });
-      }),
-    reloadCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        commitCharacterReconciliation(
-          () => ({
-            characterId,
-            ...characterService.reloadCharacter({
-              campaignId: options.campaignId,
-              characterId
-            })
-          }),
-          ({ characterId, reconciliation }) => {
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
-              characterId,
-              reconciliation
-            });
-          }
-        );
-        return { ok: true as const };
-      }),
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,

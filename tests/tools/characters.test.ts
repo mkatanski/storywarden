@@ -1,0 +1,122 @@
+import { describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
+import { characterTools } from '../../src/tools/characters.js';
+import type { ToolContext, ToolTransactionRunner } from '../../src/tools/context.js';
+import { createToolRegistry } from '../../src/tools/registry.js';
+import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
+
+const scopedCharacter = {
+  id: 'pc-1',
+  campaignId: 'campaign-1',
+  systemModuleId: 'example-fantasy',
+  systemModuleVersion: '0.2.0'
+};
+
+const characterRecords = new Map([
+  [scopedCharacter.id, scopedCharacter],
+  ['pc-x', { ...scopedCharacter, id: 'pc-x', campaignId: 'campaign-2' }]
+]);
+
+const reconciliation = {
+  trigger: 'reloaded' as const,
+  initializedResources: ['stamina'],
+  clampedResources: [],
+  maxValueChangedResources: [],
+  visibilityChangedResources: []
+};
+
+function setup(overrides: Partial<ToolContext> = {}) {
+  const exportCharacter = vi.fn(({ characterId }: { characterId: string }) => ({
+    filePath: `/tmp/campaign-1/${characterId}.yaml`
+  }));
+  const reloadCharacter = vi.fn(() => ({ reconciliation }));
+  const ctx = createFakeToolContext({
+    characters: { get: (id) => characterRecords.get(id) ?? null },
+    characterService: { exportCharacter, reloadCharacter },
+    resourceRepo: {
+      get: (subject, resourceId) => ({
+        subject,
+        resourceId,
+        currentValue: 3,
+        maxValue: 3,
+        visibility: 'gm_hidden',
+        createdAt: '2026-11-26T00:00:00.000Z',
+        updatedAt: '2026-11-26T00:00:00.000Z'
+      })
+    },
+    ...overrides
+  });
+
+  return {
+    ctx,
+    exportCharacter,
+    reloadCharacter,
+    registry: createToolRegistry(ctx, characterTools)
+  };
+}
+
+describe('character tools', () => {
+  it('lists scoped character summaries wrapped in characters', async () => {
+    const summaries = [{ id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }];
+    const { registry } = setup({ listScopedCharacterSummaries: () => summaries });
+
+    await expect(registry.execute('list_characters', {})).resolves.toEqual({
+      characters: summaries
+    });
+  });
+
+  it('exports a scoped character for the active campaign', async () => {
+    const { registry, exportCharacter } = setup();
+
+    await expect(
+      registry.execute('export_character_yaml', { characterId: ' pc-1 ' })
+    ).resolves.toEqual({ filePath: '/tmp/campaign-1/pc-1.yaml' });
+    expect(exportCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
+  });
+
+  it('rejects out-of-scope characters for export and reload', async () => {
+    const { registry, exportCharacter, reloadCharacter } = setup();
+
+    await expect(
+      registry.execute('export_character_yaml', { characterId: 'pc-x' })
+    ).rejects.toThrow('Character not found: pc-x');
+    await expect(
+      registry.execute('reload_character_yaml', { characterId: 'pc-x' })
+    ).rejects.toThrow('Character not found: pc-x');
+    expect(exportCharacter).not.toHaveBeenCalled();
+    expect(reloadCharacter).not.toHaveBeenCalled();
+  });
+
+  it('appends character_state_reconciled when reload changes runtime state', async () => {
+    let transactions = 0;
+    const transaction: ToolTransactionRunner = (work) => {
+      transactions += 1;
+      return work();
+    };
+    const { ctx, registry, reloadCharacter } = setup({ transaction });
+
+    await expect(
+      registry.execute('reload_character_yaml', { characterId: 'pc-1' })
+    ).resolves.toEqual({ ok: true });
+    expect(transactions).toBe(1);
+    expect(reloadCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
+    expect(fakeEvents(ctx)).toEqual([
+      {
+        sessionId: 'session-1',
+        kind: 'character_state_reconciled',
+        payload: { characterId: 'pc-1', ...reconciliation },
+        visibility: 'gm_hidden',
+        metadata: undefined
+      }
+    ]);
+  });
+
+  it('rejects a whitespace-only character id before calling the character service', async () => {
+    const { registry, exportCharacter } = setup();
+
+    await expect(registry.execute('export_character_yaml', { characterId: '  ' })).rejects.toThrow(
+      /^Input validation error: Invalid arguments for tool export_character_yaml: /
+    );
+    expect(exportCharacter).not.toHaveBeenCalled();
+  });
+});

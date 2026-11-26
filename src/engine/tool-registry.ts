@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '../audit/types.js';
 import type { PackScopedRef } from '../capabilities/types.js';
-import type { CharacterSummary } from '../core/types.js';
 import {
   parseEffectExpiryContext,
   parseRuntimeDuration,
@@ -260,13 +259,6 @@ const narrativeTerminalStatusSchema = z.enum(['retired', 'superseded', 'resolved
 type NarrativePromotion = z.infer<typeof narrativePromotionSchema>;
 
 type ToolDeps = {
-  loadScene: () => Promise<unknown>;
-  saveScene: (input: unknown) => Promise<unknown>;
-  saveCheckpoint: (label: string) => Promise<string>;
-  loadCheckpoint: (checkpointId: string) => Promise<unknown>;
-  listCharacters: () => Promise<CharacterSummary[]>;
-  exportCharacter: (input: { characterId: string }) => Promise<{ filePath: string }>;
-  reloadCharacter: (input: { characterId: string }) => Promise<{ ok: true }>;
   listOwnedItems?: (input: ListOwnedItemsToolInput) => Promise<unknown>;
   grantOwnedItem?: (input: GrantOwnedItemToolInput) => Promise<unknown>;
   setOwnedItemLocation?: (input: SetOwnedItemLocationToolInput) => Promise<unknown>;
@@ -986,24 +978,6 @@ export function createLegacyToolRegistry(deps: ToolDeps) {
   return {
     async execute(name: string, input: Record<string, unknown>) {
       switch (name) {
-        case 'get_scene_state':
-          return deps.loadScene();
-        case 'update_scene_state':
-          return deps.saveScene(input);
-        case 'save_checkpoint':
-          return {
-            checkpointId: await deps.saveCheckpoint(
-              toolValueToString(input.label ?? 'manual', 'label')
-            )
-          };
-        case 'load_checkpoint':
-          return deps.loadCheckpoint(String(input.checkpointId ?? input.id));
-        case 'list_characters':
-          return deps.listCharacters();
-        case 'export_character_yaml':
-          return deps.exportCharacter({ characterId: String(input.characterId) });
-        case 'reload_character_yaml':
-          return deps.reloadCharacter({ characterId: String(input.characterId) });
         case 'list_owned_items':
           if (!deps.listOwnedItems) {
             throw new Error('Collection tool not configured: list_owned_items');

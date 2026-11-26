@@ -6,8 +6,6 @@ import type {
   CadenceSnapshot,
   ProgressionRecordKind
 } from '../../src/cadence/types.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCheckpointService } from '../../src/engine/checkpoints.js';
 import { bridgeToolRegistries, createLegacyToolRegistry } from '../../src/engine/tool-registry.js';
 import { promiseTry } from '../../src/core/promise-try.js';
 import type { ToolRegistry } from '../../src/tools/registry.js';
@@ -232,21 +230,6 @@ describe('tool registry', () => {
   it('normalizes start_rest subjects without legacy characterIds', async () => {
     let cadenceInput: CadenceCommand | null = null;
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createEffectStubs(),
@@ -299,21 +282,6 @@ describe('tool registry', () => {
 
   it('routes subject-aware runtime state and mutation tools without overloading characterId semantics', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       applyRecovery: () => Promise.resolve({ ok: true }),
       ...createResourceStubs(),
       ...createEffectStubs(),
@@ -367,21 +335,6 @@ describe('tool registry', () => {
   it('rejects non-character start_rest subjects instead of dropping them', async () => {
     let executed = false;
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createEffectStubs(),
@@ -420,109 +373,8 @@ describe('tool registry', () => {
     expect(executed).toBe(false);
   });
 
-  it('round-trips checkpoints through the database', async () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-    const checkpoints = createCheckpointService(db);
-    const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: (label) => promiseTry(() => checkpoints.save(label, { label })),
-      loadCheckpoint: (checkpointId) => promiseTry(() => checkpoints.load(checkpointId)),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
-      ...createResourceStubs(),
-      ...createResolutionStubs()
-    });
-
-    const snapshot = {
-      title: 'Ruins',
-      round: 2,
-      activeNpcIds: ['npc_1']
-    };
-
-    const id = checkpoints.save('before-battle', snapshot);
-
-    expect(checkpoints.load(id)).toEqual(snapshot);
-    expect(checkpoints.load('missing')).toBeNull();
-    expect(
-      await registry.execute('load_checkpoint', {
-        checkpointId: id
-      })
-    ).toEqual(snapshot);
-  });
-
-  it('routes character tools to provided handlers', async () => {
-    const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () =>
-        Promise.resolve([
-          {
-            id: 'pc-1',
-            kind: 'player',
-            displayName: 'Nim',
-            summary: ['Scout']
-          }
-        ]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
-      ...createResourceStubs(),
-      ...createResolutionStubs()
-    });
-
-    await expect(registry.execute('list_characters', {})).resolves.toEqual([
-      {
-        id: 'pc-1',
-        kind: 'player',
-        displayName: 'Nim',
-        summary: ['Scout']
-      }
-    ]);
-    await expect(
-      registry.execute('export_character_yaml', { characterId: 'pc-1' })
-    ).resolves.toEqual({ filePath: '/tmp/pc-1.yaml' });
-    await expect(
-      registry.execute('reload_character_yaml', { characterId: 'pc-1' })
-    ).resolves.toEqual({ ok: true });
-  });
-
   it('routes cadence tools to the provided cadence service', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createResolutionStubs(),
       ...createCadenceStubs()
@@ -554,21 +406,6 @@ describe('tool registry', () => {
 
   it('routes resolution tools to provided handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       resolveSave: () =>
         Promise.resolve({
@@ -707,21 +544,6 @@ describe('tool registry', () => {
       set: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       getCharacterRuntimeState: (input: Record<string, unknown>) =>
         promiseTry(() => {
           calls.state.push(input);
@@ -836,21 +658,6 @@ describe('tool registry', () => {
 
   it('rejects malformed resource reason codes before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       getCharacterRuntimeState: () => Promise.resolve({ ok: true }),
       spendResource: () => Promise.resolve({ ok: true }),
       restoreResource: () => Promise.resolve({ ok: true }),
@@ -887,21 +694,6 @@ describe('tool registry', () => {
       unpreparePower: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       listOwnedItems: (input: Record<string, unknown>) =>
         promiseTry(() => {
           calls.listItems.push(input);
@@ -1052,21 +844,6 @@ describe('tool registry', () => {
 
   it('rejects malformed collection owners before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createCollectionStubs(),
       ...createResolutionStubs()
     });
@@ -1092,21 +869,6 @@ describe('tool registry', () => {
       remove: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       instantiateEncounterEntity: (input: Record<string, unknown>) =>
         promiseTry(() => {
           calls.instantiate.push(input);
@@ -1173,21 +935,6 @@ describe('tool registry', () => {
       expire: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       applyEffect: (input: Record<string, unknown>) =>
         promiseTry(() => {
@@ -1343,21 +1090,6 @@ describe('tool registry', () => {
       recover: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       applyRecovery: (input: Record<string, unknown>) =>
@@ -1423,21 +1155,6 @@ describe('tool registry', () => {
       recordNarrativeInfluence: [] as Array<Record<string, unknown>>
     };
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       registerNarrativeRef: (input: Record<string, unknown>) =>
@@ -1667,21 +1384,6 @@ describe('tool registry', () => {
 
   it('rejects invalid narrative enum values before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       registerNarrativeRef: () => Promise.resolve({ ok: true }),
@@ -1790,21 +1492,6 @@ describe('tool registry', () => {
 
   it('rejects malformed narrative influence state ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       recordNarrativeInfluence: () => Promise.resolve({ ok: true }),
@@ -1823,21 +1510,6 @@ describe('tool registry', () => {
   it('accepts deferred narrative influence records without a guessed outcome event id', async () => {
     const recordedInputs: Array<Record<string, unknown>> = [];
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       recordNarrativeInfluence: (input: Record<string, unknown>) =>
@@ -1865,21 +1537,6 @@ describe('tool registry', () => {
 
   it('rejects omitted recovery ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       applyRecovery: () => Promise.resolve({ ok: true }),
@@ -1916,21 +1573,6 @@ describe('tool registry', () => {
 
   it('rejects malformed effect reason codes before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -1962,21 +1604,6 @@ describe('tool registry', () => {
 
   it('rejects missing effect-state ids before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -2013,21 +1640,6 @@ describe('tool registry', () => {
 
   it('rejects malformed effect expiry payloads before dispatching handlers', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()
@@ -2064,21 +1676,6 @@ describe('tool registry', () => {
 
   it('rejects duplicate normalized duration updates before validating a later duplicate duration payload', async () => {
     const registry = createLegacyToolRegistry({
-      loadScene: () =>
-        Promise.resolve({
-          title: 'Ruins',
-          round: 0,
-          locationId: 'ruins',
-          summary: '',
-          activeNpcIds: [],
-          openThreads: []
-        }),
-      saveScene: () => Promise.resolve(undefined),
-      saveCheckpoint: () => Promise.resolve('cp_1'),
-      loadCheckpoint: () => Promise.resolve(null),
-      listCharacters: () => Promise.resolve([]),
-      exportCharacter: () => Promise.resolve({ filePath: '/tmp/pc-1.yaml' }),
-      reloadCharacter: () => Promise.resolve({ ok: true as const }),
       ...createResourceStubs(),
       ...createEffectStubs(),
       ...createResolutionStubs()

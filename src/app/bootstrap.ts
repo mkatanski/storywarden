@@ -72,7 +72,6 @@ import { createRulesService } from '../rules/rules-service.js';
 import {
   appendRecap,
   buildCheckpointSnapshot,
-  coerceSceneState,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
   listRecentDialogue
@@ -702,15 +701,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     character.campaignId === campaignId &&
     character.systemModuleId === activeCampaign.systemModuleId &&
     character.systemModuleVersion === activeCampaign.systemModuleVersion;
-  const assertScopedCharacter = (characterId: string) => {
-    const character = characters.get(characterId);
-
-    if (!isScopedCharacter(character)) {
-      throw new Error(`Character not found: ${characterId}`);
-    }
-
-    return character;
-  };
   const listScopedCharacterSummaries = () =>
     characters
       .listSummaries(campaignId)
@@ -1004,46 +994,6 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   };
 
   const legacyRegistry = createLegacyToolRegistry({
-    loadScene: () => promiseTry(() => sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE),
-    saveScene: (input) =>
-      promiseTry(() => {
-        const current = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-        const next = coerceSceneState(input as Record<string, unknown>, current);
-
-        sessions.setSceneState(sessionId, next);
-        eventLog.append(sessionId, 'scene_updated', next);
-      }),
-    saveCheckpoint,
-    loadCheckpoint: (checkpointId) => promiseTry(() => checkpointService.load(checkpointId)),
-    listCharacters: () => promiseTry(() => listScopedCharacterSummaries()),
-    exportCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        return characterService.exportCharacter({
-          campaignId,
-          characterId
-        });
-      }),
-    reloadCharacter: ({ characterId }) =>
-      promiseTry(() => {
-        assertScopedCharacter(characterId);
-        commitCharacterReconciliation(
-          () => ({
-            characterId,
-            ...characterService.reloadCharacter({
-              campaignId,
-              characterId
-            })
-          }),
-          ({ characterId, reconciliation }) => {
-            runtimeToolAdapter.appendCharacterStateReconciledEvent({
-              characterId,
-              reconciliation
-            });
-          }
-        );
-        return { ok: true as const };
-      }),
     getCadenceState: () => promiseTry(() => cadenceService.getCadenceState()),
     executeCadence: async (command) => cadenceService.execute(command),
     ...runtimeToolAdapter.handlers,

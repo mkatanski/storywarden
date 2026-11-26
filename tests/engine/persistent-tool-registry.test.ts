@@ -537,12 +537,14 @@ describe('createPersistentToolRegistry', () => {
       sessionId: session.sessionId
     });
 
-    await expect(registry.execute('list_characters', {})).resolves.toEqual([
-      expect.objectContaining({
-        id: matchingCharacterId,
-        displayName: 'Tamsin Vale'
-      })
-    ]);
+    await expect(registry.execute('list_characters', {})).resolves.toEqual({
+      characters: [
+        expect.objectContaining({
+          id: matchingCharacterId,
+          displayName: 'Tamsin Vale'
+        })
+      ]
+    });
 
     await expect(
       registry.execute('export_character_yaml', {

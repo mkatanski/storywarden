@@ -22,15 +22,6 @@ const packScopedRefSchema = z.object({
   id: z.string().min(1)
 });
 
-const sceneStateSchema = z.object({
-  locationId: z.string().min(1),
-  title: z.string().min(1),
-  summary: z.string(),
-  activeNpcIds: z.array(z.string()),
-  openThreads: z.array(z.string()),
-  round: z.number().int().min(0)
-});
-
 const runtimeVisibilitySchema = z.enum(['public', 'gm_hidden', 'owner_audit', 'reveal_later']);
 
 const characterRuntimeSubjectRefSchema = z.object({
@@ -121,23 +112,6 @@ const instantiatedEncounterEntitySchema = z.object({
 const encounterEntityRemovalSchema = z.object({
   entityId: z.string().min(1),
   removedCombatantIds: z.array(z.string().min(1))
-});
-
-const scenePatchSchema = {
-  locationId: z.string().min(1).optional(),
-  title: z.string().min(1).optional(),
-  summary: z.string().optional(),
-  activeNpcIds: z.array(z.string()).optional(),
-  openThreads: z.array(z.string()).optional(),
-  round: z.number().int().min(0).optional()
-} as const;
-
-const characterSummarySchema = z.object({
-  id: z.string().min(1),
-  kind: z.string().min(1),
-  displayName: z.string().min(1),
-  summary: z.array(z.string()),
-  sourceLibraryId: z.string().min(1).optional()
 });
 
 const rollEdgeSchema = z.object({
@@ -693,61 +667,6 @@ export async function startMcpServer(options: CliOptions) {
       async (args) => buildReply(await tool.invoke(args))
     );
   }
-
-  server.registerTool(
-    'list_characters',
-    {
-      description: 'List character summaries for the active campaign.',
-      inputSchema: {},
-      outputSchema: {
-        characters: z.array(characterSummarySchema)
-      }
-    },
-    async () =>
-      buildReply({
-        characters: (await registry.execute('list_characters', {})) as z.infer<
-          typeof characterSummarySchema
-        >[]
-      })
-  );
-
-  server.registerTool(
-    'export_character_yaml',
-    {
-      description: 'Write the current character sheet to a campaign YAML file.',
-      inputSchema: {
-        characterId: z.string().min(1)
-      },
-      outputSchema: {
-        filePath: z.string().min(1)
-      }
-    },
-    async ({ characterId }) =>
-      buildReply(
-        (await registry.execute('export_character_yaml', { characterId })) as {
-          filePath: string;
-        }
-      )
-  );
-
-  server.registerTool(
-    'reload_character_yaml',
-    {
-      description: 'Reload a character sheet from its exported YAML file.',
-      inputSchema: {
-        characterId: z.string().min(1)
-      },
-      outputSchema: {
-        ok: z.literal(true)
-      }
-    },
-    async ({ characterId }) =>
-      buildReply(
-        (await registry.execute('reload_character_yaml', { characterId })) as {
-          ok: true;
-        }
-      )
-  );
 
   server.registerTool(
     'list_owned_items',
@@ -1541,97 +1460,6 @@ export async function startMcpServer(options: CliOptions) {
           restStateId
         })) as z.infer<typeof cadenceMutationResultSchema>
       )
-  );
-
-  server.registerTool(
-    'get_scene_state',
-    {
-      description: 'Load the current persisted scene state.',
-      inputSchema: {},
-      outputSchema: sceneStateSchema.shape
-    },
-    async () =>
-      buildReply(
-        (await registry.execute('get_scene_state', {})) as {
-          locationId: string;
-          title: string;
-          summary: string;
-          activeNpcIds: string[];
-          openThreads: string[];
-          round: number;
-        }
-      )
-  );
-
-  server.registerTool(
-    'update_scene_state',
-    {
-      description: 'Persist updates to the current scene state.',
-      inputSchema: scenePatchSchema,
-      outputSchema: {
-        ok: z.literal(true),
-        scene: sceneStateSchema
-      }
-    },
-    async (patch) =>
-      buildReply(
-        (await registry.execute('update_scene_state', patch as Record<string, unknown>)) as {
-          ok: true;
-          scene: {
-            locationId: string;
-            title: string;
-            summary: string;
-            activeNpcIds: string[];
-            openThreads: string[];
-            round: number;
-          };
-        }
-      )
-  );
-
-  server.registerTool(
-    'save_checkpoint',
-    {
-      description: 'Persist a recoverable checkpoint before major changes.',
-      inputSchema: {
-        label: z.string().min(1)
-      },
-      outputSchema: {
-        checkpointId: z.string()
-      }
-    },
-    async ({ label }) =>
-      buildReply(
-        (await registry.execute('save_checkpoint', {
-          label
-        })) as {
-          checkpointId: string;
-        }
-      )
-  );
-
-  server.registerTool(
-    'load_checkpoint',
-    {
-      description: 'Load a previously saved checkpoint by identifier.',
-      inputSchema: {
-        checkpointId: z.string().min(1)
-      },
-      outputSchema: {
-        checkpoint: z
-          .object({
-            party: z.array(characterSummarySchema),
-            recap: z.string(),
-            recentDialogue: z.array(z.string()),
-            scene: sceneStateSchema
-          })
-          .nullable()
-      }
-    },
-    async ({ checkpointId }) =>
-      buildReply({
-        checkpoint: await registry.execute('load_checkpoint', { checkpointId })
-      })
   );
 
   server.registerTool(

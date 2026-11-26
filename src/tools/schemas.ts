@@ -42,3 +42,22 @@ export const packScopedRefOutputSchema = z.object({
   kind: z.string().min(1),
   id: z.string().min(1)
 });
+
+export const characterSummaryOutputSchema = z.object({
+  id: z.string().min(1),
+  kind: z.string().min(1),
+  displayName: z.string().min(1),
+  summary: z.array(z.string()),
+  sourceLibraryId: z.string().min(1).optional()
+});
+
+/**
+ * Type guard over `schema.safeParse`: narrows `value` without replacing it with the parsed copy,
+ * so keys the schema does not list survive, the way MCP passes `structuredContent` through.
+ */
+export function matchesSchema<S extends z.ZodType>(
+  schema: S,
+  value: unknown
+): value is z.output<S> {
+  return schema.safeParse(value).success;
+}
