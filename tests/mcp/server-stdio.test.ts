@@ -285,4 +285,21 @@ describe('MCP server over stdio', () => {
       { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' }
     ]);
   });
+
+  it('lists the same tool contracts as the committed snapshot', async () => {
+    const { client } = await startLiveSessionWithMcpClient();
+    const { tools } = await client.listTools();
+    const contracts = [...tools]
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map(({ name, description, inputSchema, outputSchema }) => ({
+        name,
+        description,
+        inputSchema,
+        outputSchema
+      }));
+
+    await expect(`${JSON.stringify(contracts, null, 2)}\n`).toMatchFileSnapshot(
+      './__snapshots__/tools-list.json'
+    );
+  });
 });
