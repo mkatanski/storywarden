@@ -1,3 +1,4 @@
+import { isCharacterInScope } from '../../characters/scope.js';
 import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
 import type { CharacterRecord, ToolContext } from '../context.js';
 
@@ -9,12 +10,7 @@ type ScopeContext = Pick<
 export function assertScopedCharacter(ctx: ScopeContext, characterId: string): CharacterRecord {
   const character = ctx.characters.get(characterId);
 
-  if (
-    !character ||
-    character.campaignId !== ctx.campaignId ||
-    character.systemModuleId !== ctx.systemModuleId ||
-    character.systemModuleVersion !== ctx.systemModuleVersion
-  ) {
+  if (!isCharacterInScope(character, ctx)) {
     throw new Error(`Character not found: ${characterId}`);
   }
 
