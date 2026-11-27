@@ -31,7 +31,17 @@ export type RuntimeCharacterSummaryRow = z.infer<typeof runtimeCharacterSummaryR
 // module, so only "a JSON object" is checked here.
 const storedObjectSchema = z.record(z.string(), z.unknown());
 
-export function hydrateRuntimeCharacter(row: RuntimeCharacterRow) {
+/**
+ * A runtime character as `CharacterRepository.get` returns it: the row with its JSON columns
+ * parsed into `moduleSheet` and `derivedCache`. The serialized columns stay on the object too.
+ */
+export type StoredRuntimeCharacter = Omit<RuntimeCharacterRow, 'sourceLibraryId'> & {
+  sourceLibraryId: string | undefined;
+  moduleSheet: Record<string, unknown>;
+  derivedCache: Record<string, unknown>;
+};
+
+export function hydrateRuntimeCharacter(row: RuntimeCharacterRow): StoredRuntimeCharacter {
   const owner = `runtime character ${row.id}`;
 
   return {
