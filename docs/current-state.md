@@ -266,7 +266,7 @@ Once the first playable D&D slice exists, the next likely work is:
 
 Read in this order:
 
-1. `AGENTS.md`
+1. `CLAUDE.md` (`AGENTS.md` is a symlink to it)
 2. `README.md`
 3. `docs/architecture/overview.md`
 4. `docs/architecture/invariants.md`
