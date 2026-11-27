@@ -39,6 +39,33 @@ describe('game repositories', () => {
     ]);
   });
 
+  it.each(['ensure', 'create'] as const)(
+    'leaves no campaign row when %s fails to seed the policy version',
+    (method) => {
+      const db = createDatabase(':memory:');
+      runMigrations(db);
+      const campaigns = new SqliteCampaignRepository(db);
+
+      db.exec(
+        `CREATE TRIGGER fail_policy_seed BEFORE INSERT ON campaign_policy_versions
+         BEGIN
+           SELECT RAISE(ABORT, 'policy seed failed');
+         END`
+      );
+
+      expect(() =>
+        campaigns[method]({
+          id: 'camp-1',
+          name: 'Local Campaign',
+          playMode: 'solo',
+          systemModuleId: 'example-fantasy',
+          systemModuleVersion: '0.2.0'
+        })
+      ).toThrow('policy seed failed');
+      expect(campaigns.list()).toEqual([]);
+    }
+  );
+
   it('keeps campaign and lifecycle activation in sync across activation paths', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

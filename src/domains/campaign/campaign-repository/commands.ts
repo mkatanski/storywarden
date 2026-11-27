@@ -16,8 +16,8 @@ const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
 
 /**
- * The campaign inserts. Each runs outside any transaction; `SqliteCampaignRepository` seeds the
- * campaign's active policy version in its own transaction afterwards.
+ * The campaign inserts. `SqliteCampaignRepository` runs each in one transaction with the seed of
+ * the campaign's active policy version.
  */
 export class CampaignCommands {
   constructor(private readonly db: GameDb) {}

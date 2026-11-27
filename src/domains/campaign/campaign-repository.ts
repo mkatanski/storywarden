@@ -13,7 +13,8 @@ export type { CampaignRecord } from './campaign-repository/rows.js';
 
 /**
  * The campaigns, each pinned to one system module version, with the policy version that is
- * active for it. Adding a campaign also seeds the lifecycle row of its active policy version.
+ * active for it. Adding a campaign also seeds the lifecycle row of its active policy version, in
+ * the same transaction.
  */
 export interface CampaignRepository {
   /** Adds the campaign unless its id already exists, and returns the id. */
@@ -39,19 +40,11 @@ export class SqliteCampaignRepository implements CampaignRepository {
   }
 
   ensure(input: CampaignInput): string {
-    const id = this.commands.ensureCampaign(input);
-
-    this.seedPolicyVersion(id);
-
-    return id;
+    return this.insertWithPolicySeed(() => this.commands.ensureCampaign(input));
   }
 
   create(input: CampaignInput): string {
-    const id = this.commands.createCampaign(input);
-
-    this.seedPolicyVersion(id);
-
-    return id;
+    return this.insertWithPolicySeed(() => this.commands.createCampaign(input));
   }
 
   get(id: string): CampaignRecord | null {
@@ -69,12 +62,17 @@ export class SqliteCampaignRepository implements CampaignRepository {
   }
 
   /**
-   * The insert runs outside this transaction. The seed's sync opens its own transaction, which
-   * nests as a savepoint.
+   * Runs the campaign insert and the seed of its active policy version in one transaction, so a
+   * failed seed leaves no campaign without an active policy version. The seed's sync opens its own
+   * transaction, which nests as a savepoint.
    */
-  private seedPolicyVersion(campaignId: string): void {
-    runInTransaction(this.db, () => {
-      this.activePolicy.seedPolicyVersion(campaignId);
+  private insertWithPolicySeed(insert: () => string): string {
+    return runInTransaction(this.db, () => {
+      const id = insert();
+
+      this.activePolicy.seedPolicyVersion(id);
+
+      return id;
     });
   }
 }
