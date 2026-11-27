@@ -1,102 +1,42 @@
-import type { Visibility } from '#shared/visibility.js';
-import type { ProgressionRecord, ProgressionRecordDraft } from '../progression-records.js';
-import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../types.js';
 import type {
-  EffectExpiryContext,
-  RuntimeDuration,
-  RecoveryContext,
-  RuntimeSubjectRef
+  EffectStateService,
+  RecoveryApplicationResult,
+  RecoveryStateService
 } from '#domains/actors/index.js';
+import type { EventLog } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
+import type { CadenceStateRepository } from '../cadence-state-repository.js';
+import type { ProgressionRepository } from '../progression-repository.js';
+import type { CadenceProjector } from '../projector.js';
+import type { CadenceDefinitionsDocument } from '../types.js';
 
-export type ProgressionRepository = {
-  appendBatch(input: {
-    sessionId: string;
-    originTurnId: string;
-    originPolicyVersionId: number;
-    records: Array<ProgressionRecordDraft>;
-  }): ProgressionRecord[];
-};
+/** The cadence state the commands and the side effects read. */
+export type CadenceStateReader = Pick<
+  CadenceStateRepository,
+  'getEncounter' | 'listEncounterCombatants' | 'listCombatantSlots' | 'getActiveRestState'
+>;
 
-export type CadenceProjector = {
-  applyRecords(sessionId: string, records: ProgressionRecord[]): void;
-  buildSnapshot(sessionId: string): CadenceSnapshot;
-};
+/**
+ * Applies a completed rest's recoveries to one resting subject. It takes the input of
+ * `RecoveryStateService.applyRecovery`, but may return `undefined`: composition skips subjects
+ * that are not characters. Cadence ignores the result.
+ */
+export interface RecoveryApplier {
+  applyRecovery(
+    input: Parameters<RecoveryStateService['applyRecovery']>[0]
+  ): RecoveryApplicationResult | undefined;
+}
 
-export type CadenceStateRepository = {
-  getEncounter(encounterId: string): {
-    encounterId: string;
-    sessionId: string;
-    status: 'active' | 'ended';
-    activeCombatantId: string | null;
-    activeTurnNumber: number;
-    initiativeOrderVersion: number | null;
-  } | null;
-  listEncounterCombatants(encounterId: string): Array<{
-    combatantId: string;
-    subject: RuntimeSubjectRef;
-    displayName: string;
-    sideKey: string | null;
-    participationStatus: 'active' | 'removed' | 'defeated';
-    initiativeRank: number | null;
-    initiativeScore: number | null;
-    tieBreaker: number | null;
-  }>;
-  listCombatantSlots(
-    encounterId: string,
-    combatantId: string
-  ): Array<{
-    slotKey: string;
-    state: 'open' | 'consumed' | 'unavailable';
-  }>;
-  getActiveRestState(sessionId: string): {
-    restStateId: string;
-    restKindId: string;
-    status: 'in_progress' | 'completed' | 'interrupted';
-    metadataJson: string;
-  } | null;
-};
-
-export type EventLogLike = {
-  append(
-    sessionId: string,
-    kind: string,
-    payload: unknown,
-    visibility?: Visibility,
-    metadata?: { turnId?: string; policyVersionId?: number }
-  ): number;
-};
-
-export type EffectServiceLike = {
-  evaluateEffectExpiry(input: { subject: RuntimeSubjectRef; context: EffectExpiryContext }): {
-    expiringEffectIds: string[];
-    durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
-  };
-  expireEffects(input: {
-    effectStateIds: string[];
-    durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
-    reasonCode: string;
-  }): unknown;
-};
-
-export type RecoveryServiceLike = {
-  applyRecovery(input: {
-    subject: RuntimeSubjectRef;
-    recoveryId: string;
-    context: RecoveryContext;
-    reasonCode: string;
-  }): unknown;
-};
-
-export type CadenceServiceInput = {
+export type CadenceServiceDeps = {
   sessionId: string;
-  progression: ProgressionRepository;
-  cadenceState: CadenceStateRepository;
-  projector: CadenceProjector;
+  progression: Pick<ProgressionRepository, 'appendBatch'>;
+  cadenceState: CadenceStateReader;
+  projector: Pick<CadenceProjector, 'applyRecords' | 'buildSnapshot'>;
   cadenceDefinitions: CadenceDefinitionsDocument;
-  eventLog: EventLogLike;
+  eventLog: Pick<EventLog, 'append'>;
   listCharacterIds: () => string[];
-  effectService: EffectServiceLike;
-  recoveryService: RecoveryServiceLike;
+  effectService: Pick<EffectStateService, 'evaluateEffectExpiry' | 'expireEffects'>;
+  recoveryService: RecoveryApplier;
   getEventMetadata: () => { turnId: string; policyVersionId: number } | undefined;
-  transaction: <T>(work: () => T) => T;
+  transaction: TransactionRunner;
 };

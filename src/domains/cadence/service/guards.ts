@@ -1,8 +1,8 @@
 import { getRestKindDefinition, hasCadenceCounter, hasTravelPace } from '../definitions.js';
 import type { CadenceDefinitionsDocument } from '../types.js';
-import type { CadenceStateRepository } from './types.js';
+import type { CadenceStateReader } from './types.js';
 
-export function assertEncounter(cadenceState: CadenceStateRepository, encounterId: string) {
+export function assertEncounter(cadenceState: CadenceStateReader, encounterId: string) {
   const encounter = cadenceState.getEncounter(encounterId);
 
   if (!encounter || encounter.status !== 'active') {
@@ -13,7 +13,7 @@ export function assertEncounter(cadenceState: CadenceStateRepository, encounterI
 }
 
 export function assertEncounterCombatant(
-  cadenceState: CadenceStateRepository,
+  cadenceState: CadenceStateReader,
   encounterId: string,
   combatantId: string
 ) {
@@ -78,7 +78,7 @@ export function getKnownRestKind(
 }
 
 export function assertOpenSlot(
-  cadenceState: CadenceStateRepository,
+  cadenceState: CadenceStateReader,
   encounterId: string,
   combatantId: string,
   slotKey: string
@@ -93,7 +93,7 @@ export function assertOpenSlot(
 }
 
 export function getActiveRestState(
-  cadenceState: CadenceStateRepository,
+  cadenceState: CadenceStateReader,
   sessionId: string,
   restStateId: string
 ) {

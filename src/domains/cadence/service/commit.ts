@@ -1,25 +1,14 @@
 import type { ProgressionRecordDraft } from '../progression-records.js';
 import type { CadenceDerivedContext, CadenceMutationResult } from '../types.js';
-import { expireEffectsAndApplyRecoveries, type CadenceSideEffectDeps } from './side-effects.js';
-import type { CadenceServiceInput } from './types.js';
+import type { ProgressionSideEffects } from './side-effects.js';
+import type { CadenceServiceDeps } from './types.js';
 
-export type CadenceCommitDeps = Pick<
-  CadenceServiceInput,
+export type ProgressionCommitterDeps = Pick<
+  CadenceServiceDeps,
   'sessionId' | 'progression' | 'projector' | 'eventLog' | 'getEventMetadata' | 'transaction'
-> &
-  CadenceSideEffectDeps;
-
-export type CadenceCommit = (records: Array<ProgressionRecordDraft>) => CadenceMutationResult;
-
-function getMetadata(deps: Pick<CadenceServiceInput, 'getEventMetadata'>) {
-  const metadata = deps.getEventMetadata();
-
-  if (!metadata) {
-    throw new Error('Cadence mutations require active turn metadata');
-  }
-
-  return metadata;
-}
+> & {
+  sideEffects: ProgressionSideEffects;
+};
 
 function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedContext[] {
   const contexts: CadenceDerivedContext[] = [];
@@ -54,29 +43,46 @@ function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedC
   return contexts;
 }
 
-// Appends the records (the repository validates each payload against its kind), projects them,
-// applies effect expiry and recovery, and mirrors the commit to the event log, all in one
-// transaction.
-export function commitProgressionRecords(
-  deps: CadenceCommitDeps,
-  records: Array<ProgressionRecordDraft>
-): CadenceMutationResult {
-  return deps.transaction(() => {
-    const metadata = getMetadata(deps);
-    const committed = deps.progression.appendBatch({
-      sessionId: deps.sessionId,
-      originTurnId: metadata.turnId,
-      originPolicyVersionId: metadata.policyVersionId,
-      records
-    });
-    const derivedContexts = deriveContexts(committed);
+/**
+ * Commits the records a cadence command produced: appends them (the repository validates each
+ * payload against its kind), projects them, applies effect expiry and recovery, and mirrors the
+ * commit to the event log, all in one transaction.
+ */
+export class ProgressionCommitter {
+  constructor(private readonly deps: ProgressionCommitterDeps) {}
 
-    deps.projector.applyRecords(deps.sessionId, committed);
-    expireEffectsAndApplyRecoveries(deps, committed);
-    deps.eventLog.append(
-      deps.sessionId,
-      'progression_committed',
-      {
+  commit(records: Array<ProgressionRecordDraft>): CadenceMutationResult {
+    return this.deps.transaction(() => {
+      const metadata = this.getMetadata();
+      const committed = this.deps.progression.appendBatch({
+        sessionId: this.deps.sessionId,
+        originTurnId: metadata.turnId,
+        originPolicyVersionId: metadata.policyVersionId,
+        records
+      });
+      const derivedContexts = deriveContexts(committed);
+
+      this.deps.projector.applyRecords(this.deps.sessionId, committed);
+      this.deps.sideEffects.expireEffectsAndApplyRecoveries(committed);
+      this.deps.eventLog.append(
+        this.deps.sessionId,
+        'progression_committed',
+        {
+          committedRecords: committed.map((record) => ({
+            id: record.id,
+            kind: record.kind,
+            scopeType: record.scopeType,
+            scopeId: record.scopeId
+          })),
+          derivedContexts
+        },
+        'public',
+        metadata
+      );
+
+      return {
+        ok: true,
+        cadence: this.deps.projector.buildSnapshot(this.deps.sessionId),
         committedRecords: committed.map((record) => ({
           id: record.id,
           kind: record.kind,
@@ -84,21 +90,17 @@ export function commitProgressionRecords(
           scopeId: record.scopeId
         })),
         derivedContexts
-      },
-      'public',
-      metadata
-    );
+      };
+    });
+  }
 
-    return {
-      ok: true,
-      cadence: deps.projector.buildSnapshot(deps.sessionId),
-      committedRecords: committed.map((record) => ({
-        id: record.id,
-        kind: record.kind,
-        scopeType: record.scopeType,
-        scopeId: record.scopeId
-      })),
-      derivedContexts
-    };
-  });
+  private getMetadata() {
+    const metadata = this.deps.getEventMetadata();
+
+    if (!metadata) {
+      throw new Error('Cadence mutations require active turn metadata');
+    }
+
+    return metadata;
+  }
 }
