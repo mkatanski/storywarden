@@ -22,7 +22,7 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 describe('runtime state tools', () => {
   it('returns live resources and effects for one character', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ctx, runtimeStateTools);
+    const registry = createToolRegistry(runtimeStateTools, ctx);
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
@@ -42,7 +42,7 @@ describe('runtime state tools', () => {
 
   it('omits exclusiveSlotKey for effects without an exclusive slot', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ctx, runtimeStateTools);
+    const registry = createToolRegistry(runtimeStateTools, ctx);
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: 'pc_1' })
@@ -54,7 +54,7 @@ describe('runtime state tools', () => {
 
   it('spends, restores, and sets a resource with resource_state_changed events', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(ctx, runtimeStateTools);
+    const registry = createToolRegistry(runtimeStateTools, ctx);
 
     await expect(
       registry.execute('restore_resource', {
@@ -108,7 +108,7 @@ describe('runtime state tools', () => {
 
   it('rejects characters outside the campaign scope', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(ctx, runtimeStateTools);
+    const registry = createToolRegistry(runtimeStateTools, ctx);
 
     await expect(
       registry.execute('spend_resource', {
@@ -124,10 +124,10 @@ describe('runtime state tools', () => {
   it('rejects a whitespace-only reasonCode before calling the resource service', async () => {
     const spendResource = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(
-      { ...ctx, resourceStateService: { ...ctx.resourceStateService, spendResource } },
-      runtimeStateTools
-    );
+    const registry = createToolRegistry(runtimeStateTools, {
+      ...ctx,
+      resourceStateService: { ...ctx.resourceStateService, spendResource }
+    });
 
     await expect(
       registry.execute('spend_resource', {

@@ -31,8 +31,8 @@ function setup() {
   );
   const getCadenceState = vi.fn(() => emptySnapshot);
   const registry = createToolRegistry(
-    createFakeToolContext({ cadenceService: { execute, getCadenceState } }),
-    cadenceTools
+    cadenceTools,
+    createFakeToolContext({ cadenceService: { execute, getCadenceState } })
   );
 
   return { execute, getCadenceState, registry };

@@ -1,4 +1,4 @@
-import type { Tool } from './define-tool.js';
+import type { DefinedTool } from './define-tool.js';
 import { recordNarrativeInfluenceTool } from './narrative/influence.js';
 import { registerNarrativeRefTool } from './narrative/refs.js';
 import {
@@ -11,7 +11,7 @@ import {
 } from './narrative/state.js';
 
 /** The narrative tools, in registration order. Each group lives in `./narrative/`. */
-export const narrativeTools: readonly Tool[] = [
+export const narrativeTools: readonly DefinedTool[] = [
   registerNarrativeRefTool,
   upsertRelationshipStateTool,
   recordNarrativeConsequenceTool,

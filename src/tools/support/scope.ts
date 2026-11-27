@@ -1,14 +1,15 @@
 import {
   isCharacterInScope,
+  type CharacterRepository,
   type RuntimeSubjectRef,
+  type ScopeCoordinates,
   type StoredRuntimeCharacter
 } from '#domains/actors/index.js';
-import type { ToolContext } from '../context.js';
 
-type ScopeContext = Pick<
-  ToolContext,
-  'characters' | 'campaignId' | 'systemModuleId' | 'systemModuleVersion'
->;
+/** The campaign and pinned module a tool works in, and where it reads characters. */
+export type ScopeContext = ScopeCoordinates & {
+  characters: Pick<CharacterRepository, 'get'>;
+};
 
 export function assertScopedCharacter(
   ctx: ScopeContext,

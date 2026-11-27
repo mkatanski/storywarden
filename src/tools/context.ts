@@ -1,37 +1,34 @@
-import type { EventLog, ExplanationRepository } from '#domains/audit/index.js';
+import type { EventLog } from '#domains/audit/index.js';
 import type { CadenceService } from '#domains/cadence/index.js';
 import type {
+  CharacterReconciliationRecorder,
   CharacterRepository,
   CharacterService,
-  CharacterStateReconciliation,
   CharacterSummary,
   EffectStateService,
   EntityInstantiationService,
   OwnedRuntimeCollectionsService,
   RecoveryStateService,
   ResourceStateService,
-  RuntimeSubjectEffectRepository,
-  RuntimeSubjectResourceRepository
+  RuntimeSubjectEffectRepository
 } from '#domains/actors/index.js';
 import type {
+  NarrativeInfluenceService,
   NarrativeStateService,
   PendingNarrativeInfluenceRepository
 } from '#domains/narrative/index.js';
-import type { CheckpointService, SessionRepository } from '#domains/campaign/index.js';
 import type { ResolutionService } from '#domains/resolution/index.js';
 import type { RulesService } from '#domains/rules/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
+import type { CharacterProjectionRefresh } from './support/runtime-events.js';
 
 export type ToolEventMetadata = { turnId: string; policyVersionId: number };
 
-export type CharacterProjectionRefreshReason =
-  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
-
 /**
- * Everything a tool handler may use. `createSessionRuntime` in
- * `src/composition/session-runtime.ts` builds the one context that every caller of the registry
- * uses, in the live session and in the MCP server process alike. Services are narrow `Pick`s so
- * tests can pass fakes.
+ * Everything a `defineTool` handler may use. `ToolsModule` (`src/tools/tools-module.ts`) builds the
+ * one context of a session for the areas that are not tool classes yet; a tool class receives only
+ * its own services through its constructor instead. Services are narrow `Pick`s so tests can pass
+ * fakes. SW-67 removes this type once every area is a tool class.
  */
 export type ToolContext = {
   campaignId: string;
@@ -45,7 +42,6 @@ export type ToolContext = {
   eventLog: Pick<EventLog, 'append'>;
   getEventMetadata: () => ToolEventMetadata | undefined;
   characters: Pick<CharacterRepository, 'get'>;
-  resourceRepo: Pick<RuntimeSubjectResourceRepository, 'get'>;
   effectRepo: Pick<RuntimeSubjectEffectRepository, 'get'>;
   resourceStateService: Pick<
     ResourceStateService,
@@ -67,15 +63,10 @@ export type ToolContext = {
     | 'listPowerState'
   >;
   entityInstantiation: Pick<EntityInstantiationService, 'instantiate' | 'remove'>;
-  refreshCharacterProjection: (input: {
-    characterId: string;
-    reason: CharacterProjectionRefreshReason;
-  }) => CharacterStateReconciliation | null;
-  explanations: Pick<ExplanationRepository, 'create'>;
-  pendingNarrativeInfluences: Pick<
-    PendingNarrativeInfluenceRepository,
-    'enqueue' | 'listByTurn' | 'listFinalizableBySession' | 'deleteByTurn'
-  >;
+  refreshCharacterProjection: CharacterProjectionRefresh['refreshCharacterProjection'];
+  reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
+  pendingNarrativeInfluences: Pick<PendingNarrativeInfluenceRepository, 'enqueue'>;
+  narrativeInfluenceService: Pick<NarrativeInfluenceService, 'persist'>;
   narrativeStateService: Pick<
     NarrativeStateService,
     | 'registerNarrativeRef'
@@ -90,9 +81,6 @@ export type ToolContext = {
     RulesService,
     'search' | 'getCompendiumEntry' | 'searchCompendium' | 'getRelated' | 'buildPlayBundle'
   >;
-  sessions: Pick<SessionRepository, 'getSceneState' | 'setSceneState'>;
-  checkpoints: Pick<CheckpointService, 'load'>;
-  saveCheckpoint: (label: string) => Promise<string>;
   listScopedCharacterSummaries: () => CharacterSummary[];
   characterService: Pick<CharacterService, 'exportCharacter' | 'reloadCharacter'>;
   cadenceService: Pick<CadenceService, 'getCadenceState' | 'execute'>;

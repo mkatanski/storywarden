@@ -4,7 +4,6 @@ import {
   type OwnedRuntimeCollectionsService
 } from '#domains/actors/index.js';
 import type { SessionRuntime } from '#composition/index.js';
-import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
   return (
@@ -43,8 +42,9 @@ function buildRuntimeCollectionsView(
  * session runtime.
  */
 export function runSessionStartup(runtime: SessionRuntime): void {
-  const { campaignRuntime, toolContext } = runtime;
+  const { campaignRuntime } = runtime;
   const { storage, system, actors } = campaignRuntime;
+  const { reconciliationRecorder } = runtime.actors;
 
   storage.rules.rules.indexPack(campaignRuntime.rulesPack);
 
@@ -67,7 +67,7 @@ export function runSessionStartup(runtime: SessionRuntime): void {
       });
 
       if (reconciliationChanged(reconciliation)) {
-        appendCharacterStateReconciledEvent(toolContext, {
+        reconciliationRecorder.record({
           characterId: character.id,
           reconciliation
         });

@@ -52,7 +52,7 @@ function setup(overrides: Partial<RulesStubs> = {}) {
   const rules = createRulesStubs(overrides);
   const ctx = createFakeToolContext({ rules });
 
-  return { ctx, rules, registry: createToolRegistry(ctx, rulesTools) };
+  return { ctx, rules, registry: createToolRegistry(rulesTools, ctx) };
 }
 
 describe('rules tools', () => {

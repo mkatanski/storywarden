@@ -12,7 +12,7 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 describe('recovery tools', () => {
   it('applies a recovery with resource, effect, and recovery_applied events', async () => {
     const { ctx, eventLog, sessionId, resourceRepo, effectRepo } = seedToolContext();
-    const registry = createToolRegistry(ctx, recoveryTools);
+    const registry = createToolRegistry(recoveryTools, ctx);
 
     await expect(
       registry.execute('apply_recovery', {
@@ -68,7 +68,7 @@ describe('recovery tools', () => {
       }
     };
     const { ctx, effectRepo, resourceRepo } = seedToolContext({ eventLog });
-    const registry = createToolRegistry(ctx, recoveryTools);
+    const registry = createToolRegistry(recoveryTools, ctx);
 
     await expect(
       registry.execute('apply_recovery', {
@@ -95,6 +95,7 @@ describe('recovery tools', () => {
       effectChanges: []
     }));
     const registry = createToolRegistry(
+      recoveryTools,
       createFakeToolContext({
         characters: {
           get: (id) =>
@@ -106,8 +107,7 @@ describe('recovery tools', () => {
             })
         },
         recoveryService: { applyRecovery }
-      }),
-      recoveryTools
+      })
     );
 
     await registry.execute('apply_recovery', {
@@ -128,8 +128,8 @@ describe('recovery tools', () => {
   it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
     const applyRecovery = vi.fn();
     const registry = createToolRegistry(
-      createFakeToolContext({ recoveryService: { applyRecovery } }),
-      recoveryTools
+      recoveryTools,
+      createFakeToolContext({ recoveryService: { applyRecovery } })
     );
 
     for (const input of [

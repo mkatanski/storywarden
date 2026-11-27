@@ -64,7 +64,7 @@ async function createFixture(options: { withSession: boolean }) {
     session = {
       sessionId: SESSION_ID,
       eventLog: storage.audit.eventLog,
-      toolContext: sessionRuntime.toolContext
+      reconciliationRecorder: sessionRuntime.actors.reconciliationRecorder
     };
   }
 

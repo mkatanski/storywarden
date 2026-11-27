@@ -42,7 +42,7 @@ async function seedTrustRelationship(registry: ReturnType<typeof createToolRegis
 describe('narrative tools', () => {
   it('mirrors narrative mutations into visibility-aware event-log entries', async () => {
     const { ctx, campaignId, eventLog, sessionId } = seedNarrativeToolContext();
-    const registry = createToolRegistry(ctx, narrativeTools);
+    const registry = createToolRegistry(narrativeTools, ctx);
 
     await registry.execute('register_narrative_ref', {
       refKind: 'npc',
@@ -167,7 +167,7 @@ describe('narrative tools', () => {
 
   it('records narrative influence explanations with state ids and outcome links', async () => {
     const { ctx, eventLog, explanations, sessionId, turn } = seedNarrativeToolContext();
-    const registry = createToolRegistry(ctx, narrativeTools);
+    const registry = createToolRegistry(narrativeTools, ctx);
     const relationship = await seedTrustRelationship(registry);
     const outcomeEventId = eventLog.append(
       sessionId,
@@ -207,7 +207,7 @@ describe('narrative tools', () => {
 
   it('defers an influence without a guessed outcome event id', async () => {
     const { ctx, eventLog, sessionId } = seedNarrativeToolContext();
-    const registry = createToolRegistry(ctx, narrativeTools);
+    const registry = createToolRegistry(narrativeTools, ctx);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -230,7 +230,7 @@ describe('narrative tools', () => {
 
   it('requires turn metadata for record_narrative_influence', async () => {
     const { ctx } = seedNarrativeToolContext({ getEventMetadata: () => undefined });
-    const registry = createToolRegistry(ctx, narrativeTools);
+    const registry = createToolRegistry(narrativeTools, ctx);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -243,8 +243,8 @@ describe('narrative tools', () => {
 
   it('is unavailable without a turn context', async () => {
     const registry = createToolRegistry(
-      createFakeToolContext({ turnContextAvailable: false }),
-      narrativeTools
+      narrativeTools,
+      createFakeToolContext({ turnContextAvailable: false })
     );
 
     expect(registry.tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
@@ -266,17 +266,14 @@ describe('narrative tools', () => {
       replacementStateId: '0'
     }));
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(
-      {
-        ...ctx,
-        narrativeStateService: {
-          ...ctx.narrativeStateService,
-          promoteNarrativeState,
-          resolveNarrativeState
-        }
-      },
-      narrativeTools
-    );
+    const registry = createToolRegistry(narrativeTools, {
+      ...ctx,
+      narrativeStateService: {
+        ...ctx.narrativeStateService,
+        promoteNarrativeState,
+        resolveNarrativeState
+      }
+    });
 
     await registry.execute('promote_narrative_state', {
       stateType: 'relationship',
@@ -308,10 +305,10 @@ describe('narrative tools', () => {
   it('rejects a whitespace-only summary before calling the narrative service', async () => {
     const upsertRelationshipState = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(
-      { ...ctx, narrativeStateService: { ...ctx.narrativeStateService, upsertRelationshipState } },
-      narrativeTools
-    );
+    const registry = createToolRegistry(narrativeTools, {
+      ...ctx,
+      narrativeStateService: { ...ctx.narrativeStateService, upsertRelationshipState }
+    });
 
     await expect(
       registry.execute('upsert_relationship_state', {
@@ -337,8 +334,8 @@ describe('narrative tools', () => {
       listNarrativeState: vi.fn()
     };
     const registry = createToolRegistry(
-      createFakeToolContext({ narrativeStateService }),
-      narrativeTools
+      narrativeTools,
+      createFakeToolContext({ narrativeStateService })
     );
     const npc = { kind: 'npc', id: 'seer' };
     const invalidCalls: Array<[string, Record<string, unknown>]> = [

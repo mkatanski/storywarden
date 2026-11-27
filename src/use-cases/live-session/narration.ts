@@ -64,7 +64,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     sessions,
     turns,
     eventLog,
-    toolContext: sessionRuntime.toolContext,
+    narrativeInfluenceService: sessionRuntime.narrative.narrativeInfluenceService,
     state: setup.state,
     gm,
     loadRuntimeResources,

@@ -1,18 +1,23 @@
+import { ActorsSessionModule } from '#domains/actors/index.js';
 import { CadenceSessionModule } from '#domains/cadence/index.js';
 import { CampaignSessionModule } from '#domains/campaign/index.js';
-import type { ToolContext, ToolEventMetadata } from '#tools/context.js';
+import { NarrativeSessionModule } from '#domains/narrative/index.js';
+import type { ToolEventMetadata } from '#tools/context.js';
+import { ToolsModule } from '#tools/tools-module.js';
 import type { CampaignRuntime } from './campaign-runtime.js';
 
 /**
  * The session scope: the campaign scope it was built on, the session-scope module of each domain,
- * and the session's tool context.
+ * and the session's tools.
  */
 export type SessionRuntime = {
   campaignRuntime: CampaignRuntime;
   sessionId: string;
+  actors: ActorsSessionModule;
+  narrative: NarrativeSessionModule;
   cadence: CadenceSessionModule;
   campaign: CampaignSessionModule;
-  toolContext: ToolContext;
+  tools: ToolsModule;
 };
 
 export type SessionRuntimeInput = {
@@ -24,86 +29,70 @@ export type SessionRuntimeInput = {
   saveCheckpoint: (label: string) => Promise<string>;
 };
 
-/** The one `ToolContext` of the session, over the modules of the app, campaign and session scopes. */
-function buildToolContext(
-  campaignRuntime: CampaignRuntime,
-  cadence: CadenceSessionModule,
-  input: SessionRuntimeInput
-): ToolContext {
-  const { storage, campaign, actors } = campaignRuntime;
-  const { characterService } = actors;
-
-  return {
-    campaignId: campaign.id,
-    sessionId: input.sessionId,
-    systemModuleId: campaign.systemModuleId,
-    systemModuleVersion: campaign.systemModuleVersion,
-    rulesPackId: campaignRuntime.rulesPack.id,
-    turnContextAvailable: input.turnContextAvailable,
-    transaction: storage.transaction,
-    eventLog: storage.audit.eventLog,
-    getEventMetadata: input.getEventMetadata,
-    characters: storage.actors.characters,
-    resourceRepo: storage.actors.runtimeSubjectResources,
-    effectRepo: storage.actors.runtimeSubjectEffects,
-    resourceStateService: actors.resourceStateService,
-    effectStateService: actors.effectStateService,
-    recoveryService: actors.recoveryService,
-    ownedRuntimeCollections: actors.ownedRuntimeCollections,
-    entityInstantiation: actors.entityInstantiation,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId: campaign.id,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    explanations: storage.audit.explanations,
-    pendingNarrativeInfluences: storage.narrative.pendingNarrativeInfluences,
-    narrativeStateService: campaignRuntime.narrative.narrativeStateService,
-    rules: storage.rules.rules,
-    sessions: storage.campaign.sessions,
-    checkpoints: storage.campaign.checkpoints,
-    saveCheckpoint: input.saveCheckpoint,
-    listScopedCharacterSummaries: () => actors.characterScope.listSummaries(),
-    characterService,
-    cadenceService: cadence.cadenceService,
-    resolutionService: campaignRuntime.resolution.resolutionService
-  };
-}
-
 /**
- * Builds the session-scope modules on a campaign runtime, plus the one `ToolContext` for the tool
- * registry, the same for every caller of the registry, in the live session and in the MCP server
- * process alike.
+ * Builds the session-scope modules on a campaign runtime, each after the modules it receives, and
+ * last the tools module over all three scopes. Its registry is the same for every caller, in the
+ * live session and in the MCP server process alike.
  */
 export function createSessionRuntime(
   campaignRuntime: CampaignRuntime,
   input: SessionRuntimeInput
 ): SessionRuntime {
-  const { storage, campaign, system, actors } = campaignRuntime;
-  const { sessionId } = input;
+  const { storage, campaign, system } = campaignRuntime;
+  const { sessionId, getEventMetadata } = input;
+  const actors = new ActorsSessionModule(
+    { sessionId, getEventMetadata },
+    storage.actors,
+    storage.audit
+  );
+  const narrative = new NarrativeSessionModule(
+    { sessionId, transaction: storage.transaction },
+    storage.narrative,
+    storage.audit
+  );
   const cadence = new CadenceSessionModule({
-    scope: {
-      sessionId,
-      getEventMetadata: input.getEventMetadata,
-      transaction: storage.transaction,
-      system
-    },
+    scope: { sessionId, getEventMetadata, transaction: storage.transaction, system },
     cadence: storage.cadence,
     audit: storage.audit,
-    actors
+    actors: campaignRuntime.actors
   });
   const campaignSession = new CampaignSessionModule(
     { sessionId, campaignId: campaign.id, dataDir: storage.dataDir },
     storage.campaign,
     storage.audit
   );
+  const tools = new ToolsModule({
+    scope: {
+      campaignId: campaign.id,
+      sessionId,
+      systemModuleId: campaign.systemModuleId,
+      systemModuleVersion: campaign.systemModuleVersion,
+      rulesPackId: campaignRuntime.rulesPack.id,
+      turnContextAvailable: input.turnContextAvailable,
+      transaction: storage.transaction,
+      getEventMetadata,
+      saveCheckpoint: input.saveCheckpoint
+    },
+    audit: storage.audit,
+    rules: storage.rules,
+    actors: storage.actors,
+    campaign: storage.campaign,
+    narrative: storage.narrative,
+    actorsCampaign: campaignRuntime.actors,
+    narrativeCampaign: campaignRuntime.narrative,
+    resolutionCampaign: campaignRuntime.resolution,
+    actorsSession: actors,
+    narrativeSession: narrative,
+    cadenceSession: cadence
+  });
 
   return {
     campaignRuntime,
     sessionId,
+    actors,
+    narrative,
     cadence,
     campaign: campaignSession,
-    toolContext: buildToolContext(campaignRuntime, cadence, input)
+    tools
   };
 }

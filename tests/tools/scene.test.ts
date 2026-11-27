@@ -3,11 +3,10 @@ import { expect } from '../support/expect.js';
 import type { SceneState } from '#domains/campaign/sessions/types.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { SqliteCheckpointService } from '#domains/campaign/checkpoints.js';
-import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { sceneTools } from '#tools/scene.js';
+import { SceneTools, type SceneToolsDeps } from '#tools/scene.js';
 import { DEFAULT_SCENE_STATE } from '#domains/campaign/sessions/support.js';
-import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
+import { createFakeEventLog } from './support/fake-tool-context.js';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -29,13 +28,39 @@ function createSceneStore(initial: SceneState | null) {
   };
 }
 
-function setup(overrides: Partial<ToolContext> = {}) {
-  const ctx = createFakeToolContext(overrides);
+function notStubbed(path: string): () => never {
+  return () => {
+    throw new Error(`fake SceneToolsDeps: ${path} not stubbed`);
+  };
+}
 
-  return { ctx, registry: createToolRegistry(ctx, sceneTools) };
+function setup(overrides: Partial<SceneToolsDeps> = {}) {
+  const eventLog = createFakeEventLog();
+  const tools = new SceneTools({
+    sessionId: 'session-1',
+    sessions: {
+      getSceneState: notStubbed('sessions.getSceneState'),
+      setSceneState: notStubbed('sessions.setSceneState')
+    },
+    eventLog,
+    checkpoints: { load: notStubbed('checkpoints.load') },
+    saveCheckpoint: notStubbed('saveCheckpoint'),
+    ...overrides
+  });
+
+  return { eventLog, registry: createToolRegistry([tools]) };
 }
 
 describe('scene tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+      'get_scene_state',
+      'update_scene_state',
+      'save_checkpoint',
+      'load_checkpoint'
+    ]);
+  });
+
   it('loads the persisted scene or the default one', async () => {
     await expect(
       setup({ sessions: createSceneStore(ruins) }).registry.execute('get_scene_state', {})
@@ -47,14 +72,14 @@ describe('scene tools', () => {
 
   it('returns the saved scene from update_scene_state', async () => {
     const sessions = createSceneStore(ruins);
-    const { ctx, registry } = setup({ sessions });
+    const { eventLog, registry } = setup({ sessions });
     const expected = { ...ruins, title: 'Flooded Ruins', round: 1 };
 
     await expect(
       registry.execute('update_scene_state', { title: ' Flooded Ruins ', round: 1 })
     ).resolves.toEqual({ ok: true, scene: expected });
     expect(sessions.setSceneState).toHaveBeenCalledWith('session-1', expected);
-    expect(fakeEvents(ctx)).toEqual([
+    expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
         kind: 'scene_updated',
@@ -65,7 +90,7 @@ describe('scene tools', () => {
     ]);
   });
 
-  it('saves a checkpoint through the context', async () => {
+  it('saves a checkpoint through the session', async () => {
     const saveCheckpoint = vi.fn(() => Promise.resolve('cp_1'));
     const { registry } = setup({ saveCheckpoint });
 
@@ -103,6 +128,15 @@ describe('scene tools', () => {
     });
     await expect(registry.execute('load_checkpoint', { checkpointId: 'missing' })).resolves.toEqual(
       { checkpoint: null }
+    );
+  });
+
+  it('rejects a stored checkpoint that does not match the snapshot schema', async () => {
+    const load = vi.fn(() => ({ recap: 'Only a recap.' }));
+    const { registry } = setup({ checkpoints: { load } });
+
+    await expect(registry.execute('load_checkpoint', { checkpointId: 'cp_1' })).rejects.toThrow(
+      'Invalid checkpoint snapshot: cp_1'
     );
   });
 

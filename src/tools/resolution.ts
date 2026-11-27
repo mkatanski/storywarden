@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
 import type { ResolutionResult } from '#domains/resolution/index.js';
 import type { ToolContext } from './context.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
@@ -113,7 +113,7 @@ function logResolution<T extends ResolutionResult>(ctx: ToolContext, result: T):
   return result;
 }
 
-export const resolutionTools: readonly Tool[] = [
+export const resolutionTools: readonly DefinedTool[] = [
   defineTool({
     name: 'resolve_check',
     description: 'Resolve a module-defined check deterministically.',

@@ -5,8 +5,9 @@ import type {
   RuntimeSubjectRef
 } from '#domains/actors/index.js';
 import { promiseTry } from '#shared/promise-try.js';
+import { mostRestrictiveVisibility } from '#shared/visibility.js';
 import type { ToolContext } from './context.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import { removeEffectResultSchema } from './effects.js';
 import { resourceMutationSchema } from './runtime-state.js';
 import {
@@ -16,7 +17,6 @@ import {
 } from './schemas.js';
 import { characterSubject } from './support/character-subject.js';
 import {
-  aggregateRuntimeEventVisibility,
   appendEffectStateChangedEvent,
   appendResourceStateChangedEvent
 } from './support/runtime-events.js';
@@ -80,7 +80,7 @@ export function applySubjectRecovery(
     ctx.sessionId,
     'recovery_applied',
     { ...result, context },
-    aggregateRuntimeEventVisibility([
+    mostRestrictiveVisibility([
       ...result.resourceChanges.map((change) => change.visibility),
       ...result.effectChanges.map((change) => change.visibility)
     ]),
@@ -90,7 +90,7 @@ export function applySubjectRecovery(
   return result;
 }
 
-export const recoveryTools: readonly Tool[] = [
+export const recoveryTools: readonly DefinedTool[] = [
   defineTool({
     name: 'apply_recovery',
     description: 'Apply a module-defined recovery to runtime resources and effects.',

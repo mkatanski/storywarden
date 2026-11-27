@@ -1,11 +1,10 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import { characterSummaryOutputSchema, nonEmptyStringInputSchema } from './schemas.js';
-import { appendCharacterStateReconciledEvent } from './support/runtime-events.js';
 import { assertScopedCharacter } from './support/scope.js';
 
-export const characterTools: readonly Tool[] = [
+export const characterTools: readonly DefinedTool[] = [
   defineTool({
     name: 'list_characters',
     description: 'List character summaries for the active campaign.',
@@ -49,7 +48,7 @@ export const characterTools: readonly Tool[] = [
             characterId
           });
 
-          appendCharacterStateReconciledEvent(ctx, { characterId, reconciliation });
+          ctx.reconciliationRecorder.record({ characterId, reconciliation });
         });
 
         return { ok: true as const };

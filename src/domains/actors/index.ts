@@ -4,6 +4,8 @@
 export { ActorsCampaignModule } from './actors-campaign-module.js';
 export type { ActorsCampaignModuleDeps, ActorsCampaignScope } from './actors-campaign-module.js';
 export { ActorsModule } from './actors-module.js';
+export { ActorsSessionModule } from './actors-session-module.js';
+export type { ActorsSessionScope } from './actors-session-module.js';
 export type {
   CharacterDerivedStateRecord,
   CharacterDerivedStateRepository
@@ -103,6 +105,11 @@ export { runtimeSubjectKindSchema, runtimeSubjectRefSchema } from './runtime-sub
 export type { RuntimeSubjectRef } from './runtime-subject.js';
 export type { RuntimeSubjectSheet, RuntimeSubjectSheets } from './runtime-subject-sheets.js';
 export type { CharacterEffectExpiry } from './state/character-effect-expiry.js';
+export type {
+  CharacterReconciliationRecorder,
+  CharacterReconciliationRecorderDeps,
+  RecordCharacterReconciliationInput
+} from './state/character-reconciliation-recorder.js';
 export { loadCharacterStateDefinitions } from './state/definition-loader.js';
 export type {
   ApplyEffectInput,

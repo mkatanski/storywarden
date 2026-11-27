@@ -15,12 +15,12 @@ export const LAYER_RULES = {
 
 /** Domains under src/domains/ and the other domains each one may import, through its index.ts. */
 export const DOMAIN_ALLOWLIST = {
-  actors: ['rules'],
+  actors: ['audit', 'rules'],
   audit: [],
   cadence: ['actors', 'audit'],
   campaign: ['actors', 'audit'],
   'game-system': ['actors', 'cadence', 'narrative', 'resolution', 'rules'],
-  narrative: ['actors', 'campaign'],
+  narrative: ['actors', 'audit', 'campaign'],
   resolution: ['actors'],
   rules: []
 };

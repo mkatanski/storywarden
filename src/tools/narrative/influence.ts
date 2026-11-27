@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
+import { mostRestrictiveVisibility } from '#shared/visibility.js';
 import type {
   NarrativeConsequenceRow,
   NarrativeThreadRow,
@@ -9,8 +10,6 @@ import type {
 import type { ToolContext } from '../context.js';
 import { defineTool } from '../define-tool.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
-import { persistNarrativeInfluence } from '../support/narrative-influence.js';
-import { aggregateRuntimeEventVisibility } from '../support/runtime-events.js';
 import { narrativeInfluenceExplanationSchema } from './schemas.js';
 
 type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
@@ -56,7 +55,7 @@ export const recordNarrativeInfluenceTool = defineTool({
 
           return row;
         });
-        const visibility = aggregateRuntimeEventVisibility(states.map((state) => state.visibility));
+        const visibility = mostRestrictiveVisibility(states.map((state) => state.visibility));
         const explanationRef = randomUUID();
 
         if (outcomeEventId === undefined) {
@@ -72,8 +71,7 @@ export const recordNarrativeInfluenceTool = defineTool({
           return { ...pendingRecord, eventId: null, outcomeEventId: null };
         }
 
-        const explanation = persistNarrativeInfluence(
-          ctx,
+        const explanation = ctx.narrativeInfluenceService.persist(
           {
             explanationRef,
             turnId: metadata.turnId,

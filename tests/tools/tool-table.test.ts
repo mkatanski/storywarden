@@ -1,9 +1,21 @@
-import { describe, it } from 'vitest';
+import { afterAll, describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { toolTable } from '#tools/tool-table.js';
+import {
+  closeSessionFixtures,
+  createSessionFixture,
+  sessionInput
+} from '../support/session-runtime-fixture.js';
+import { createSessionRuntime } from '#composition/session-runtime.js';
 import { toolFixtures } from './tool-fixtures.js';
+
+// Every tool of a session with a turn context, in registration order, as the tools module lists
+// them. The table holds tool-class instances, so it needs a session to be built.
+const { campaignRuntime } = await createSessionFixture();
+const toolTable = createSessionRuntime(campaignRuntime, sessionInput()).tools.registry.tools;
+
+afterAll(closeSessionFixtures);
 
 function fixtureFor(name: string) {
   return defined(toolFixtures.get(name), `${name} fixture`);

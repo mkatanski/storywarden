@@ -17,7 +17,7 @@ import {
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving.js';
 import { runSessionStartup } from '../live-session/session-startup.js';
 import { readTurnContextMetadata } from './turn-context-file.js';
-import { createToolRegistry, type ToolRegistry } from '#tools/registry.js';
+import type { ToolRegistry } from '#tools/registry.js';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -114,5 +114,5 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
 
   runSessionStartup(sessionRuntime);
 
-  return createToolRegistry(sessionRuntime.toolContext);
+  return sessionRuntime.tools.registry;
 }

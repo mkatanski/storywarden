@@ -2,7 +2,8 @@ import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
 import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from '../context.js';
-import { assertToolOutput, defineTool } from '../define-tool.js';
+import { defineTool } from '../define-tool.js';
+import { assertToolOutput } from '../tool-contract.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
 import {
   listNarrativeStateOutputSchema,

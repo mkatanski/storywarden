@@ -3,7 +3,7 @@ import { visibilitySchema } from '#shared/visibility.js';
 import type { ResourceMutationResult, RuntimeSubjectRef } from '#domains/actors/index.js';
 import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from './context.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';
 import { characterSubject } from './support/character-subject.js';
 import { appendResourceStateChangedEvent } from './support/runtime-events.js';
@@ -151,7 +151,7 @@ const resourceAmountInputSchema = z.object({
   reasonCode: nonEmptyStringInputSchema
 });
 
-export const runtimeStateTools: readonly Tool[] = [
+export const runtimeStateTools: readonly DefinedTool[] = [
   defineTool({
     name: 'get_character_runtime_state',
     description: 'Return live runtime resources and active effects for one character.',

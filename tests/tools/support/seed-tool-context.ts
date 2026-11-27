@@ -1,4 +1,5 @@
 import type { PackScopedRef } from '#domains/rules/types.js';
+import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
 import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
 import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
 import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
@@ -19,8 +20,9 @@ import { createFakeToolContext } from './fake-tool-context.js';
  * A `ToolContext` over a real in-memory database: one campaign with character `pc_1`, a second
  * campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
  * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Owned collections grant
- * `options.grantedPowerRefs` to every owner. Services that a test does
- * not override come from `createFakeToolContext` and throw when called.
+ * `options.grantedPowerRefs` to every owner. Reconciliations are recorded in the real event log,
+ * without turn metadata. Services that a test does not override come from `createFakeToolContext`
+ * and throw when called.
  */
 export function seedToolContext(
   overrides: Partial<ToolContext> = {},
@@ -194,13 +196,18 @@ export function seedToolContext(
     transaction,
     eventLog,
     characters,
-    resourceRepo,
     effectRepo,
     resourceStateService,
     effectStateService,
     recoveryService,
     ownedRuntimeCollections,
     refreshCharacterProjection: () => null,
+    reconciliationRecorder: new CharacterReconciliationRecorder({
+      sessionId,
+      getEventMetadata: () => undefined,
+      eventLog,
+      resources: resourceRepo
+    }),
     ...overrides
   });
 

@@ -10,6 +10,7 @@ import { SqliteRelationshipStateRepository } from '#domains/narrative/relationsh
 import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { NarrativeInfluenceService } from '#domains/narrative/narrative-influence-service.js';
 import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
 import { NarrativeStateService } from '#domains/narrative/service.js';
 import type { ToolContext } from '#tools/context.js';
@@ -90,17 +91,36 @@ export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
     consequences: new SqliteNarrativeConsequenceRepository(db),
     threads: new SqliteNarrativeThreadRepository(db)
   });
+  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const narrativeInfluenceService = new NarrativeInfluenceService({
+    sessionId,
+    transaction,
+    eventLog,
+    explanations,
+    pending: pendingNarrativeInfluences
+  });
   const ctx = createFakeToolContext({
     campaignId,
     sessionId,
-    transaction: (work) => db.transaction(work)(),
+    transaction,
     eventLog,
-    explanations,
     pendingNarrativeInfluences,
+    narrativeInfluenceService,
     narrativeStateService,
     getEventMetadata: () => ({ turnId: turn.id, policyVersionId: turn.policyVersionId }),
     ...overrides
   });
 
-  return { ctx, db, campaignId, eventLog, explanations, sessionId, turn, turns };
+  return {
+    ctx,
+    db,
+    campaignId,
+    eventLog,
+    explanations,
+    pendingNarrativeInfluences,
+    narrativeInfluenceService,
+    sessionId,
+    turn,
+    turns
+  };
 }

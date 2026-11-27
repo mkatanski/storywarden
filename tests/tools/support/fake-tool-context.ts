@@ -1,4 +1,5 @@
 import type { ScopeCoordinates, StoredRuntimeCharacter } from '#domains/actors/index.js';
+import type { EventLog } from '#domains/audit/index.js';
 import type { Visibility } from '#shared/visibility.js';
 import type { ToolContext } from '#tools/context.js';
 
@@ -10,7 +11,26 @@ export type FakeEvent = {
   metadata: { turnId?: string; policyVersionId?: number } | undefined;
 };
 
-const recordedEvents = new WeakMap<ToolContext, FakeEvent[]>();
+/** An event log that keeps its appends in `events`, so tests can read them back. */
+export type FakeEventLog = Pick<EventLog, 'append'> & { readonly events: FakeEvent[] };
+
+const recordedEvents = new WeakMap<object, FakeEvent[]>();
+
+/** A fake event log; `fakeEvents` reads it back from any context that uses it. */
+export function createFakeEventLog(): FakeEventLog {
+  const events: FakeEvent[] = [];
+  const eventLog: FakeEventLog = {
+    events,
+    append(sessionId, kind, payload, visibility, metadata) {
+      events.push({ sessionId, kind, payload, visibility, metadata });
+      return events.length;
+    }
+  };
+
+  recordedEvents.set(eventLog, events);
+
+  return eventLog;
+}
 
 function notStubbed(path: string): () => never {
   return () => {
@@ -19,12 +39,11 @@ function notStubbed(path: string): () => never {
 }
 
 /**
- * A `ToolContext` whose every service method throws until a test overrides it. The event log
- * records appends so tests can read them back with `fakeEvents(ctx)`.
+ * A `ToolContext` whose every service method throws until a test overrides it. The default event
+ * log is a fake one, so tests can read appends back with `fakeEvents(ctx)`.
  */
 export function createFakeToolContext(overrides: Partial<ToolContext> = {}): ToolContext {
-  const events: FakeEvent[] = [];
-  const ctx: ToolContext = {
+  return {
     campaignId: 'campaign-1',
     sessionId: 'session-1',
     systemModuleId: 'example-fantasy',
@@ -32,15 +51,9 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
     rulesPackId: 'pack-1',
     turnContextAvailable: true,
     transaction: (work) => work(),
-    eventLog: {
-      append(sessionId, kind, payload, visibility, metadata) {
-        events.push({ sessionId, kind, payload, visibility, metadata });
-        return events.length;
-      }
-    },
+    eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     characters: { get: notStubbed('characters.get') },
-    resourceRepo: { get: notStubbed('resourceRepo.get') },
     effectRepo: { get: notStubbed('effectRepo.get') },
     resourceStateService: {
       listResources: notStubbed('resourceStateService.listResources'),
@@ -70,13 +83,9 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
       remove: notStubbed('entityInstantiation.remove')
     },
     refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
-    explanations: { create: notStubbed('explanations.create') },
-    pendingNarrativeInfluences: {
-      enqueue: notStubbed('pendingNarrativeInfluences.enqueue'),
-      listByTurn: notStubbed('pendingNarrativeInfluences.listByTurn'),
-      listFinalizableBySession: notStubbed('pendingNarrativeInfluences.listFinalizableBySession'),
-      deleteByTurn: notStubbed('pendingNarrativeInfluences.deleteByTurn')
-    },
+    reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
+    pendingNarrativeInfluences: { enqueue: notStubbed('pendingNarrativeInfluences.enqueue') },
+    narrativeInfluenceService: { persist: notStubbed('narrativeInfluenceService.persist') },
     narrativeStateService: {
       registerNarrativeRef: notStubbed('narrativeStateService.registerNarrativeRef'),
       upsertRelationshipState: notStubbed('narrativeStateService.upsertRelationshipState'),
@@ -93,12 +102,6 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
       getRelated: notStubbed('rules.getRelated'),
       buildPlayBundle: notStubbed('rules.buildPlayBundle')
     },
-    sessions: {
-      getSceneState: notStubbed('sessions.getSceneState'),
-      setSceneState: notStubbed('sessions.setSceneState')
-    },
-    checkpoints: { load: notStubbed('checkpoints.load') },
-    saveCheckpoint: notStubbed('saveCheckpoint'),
     listScopedCharacterSummaries: notStubbed('listScopedCharacterSummaries'),
     characterService: {
       exportCharacter: notStubbed('characterService.exportCharacter'),
@@ -116,10 +119,6 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
     },
     ...overrides
   };
-
-  recordedEvents.set(ctx, events);
-
-  return ctx;
 }
 
 /**
@@ -141,12 +140,12 @@ export function fakeStoredCharacter(
   };
 }
 
-/** The events appended through the default fake event log of `ctx`. */
-export function fakeEvents(ctx: ToolContext): FakeEvent[] {
-  const events = recordedEvents.get(ctx);
+/** The events appended to `ctx`'s event log, which must be a `createFakeEventLog` one. */
+export function fakeEvents(ctx: Pick<ToolContext, 'eventLog'>): FakeEvent[] {
+  const events = recordedEvents.get(ctx.eventLog);
 
   if (!events) {
-    throw new Error('fakeEvents: context was not created by createFakeToolContext');
+    throw new Error('fakeEvents: the event log was not created by createFakeEventLog');
   }
 
   return events;

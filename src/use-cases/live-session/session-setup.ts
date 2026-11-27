@@ -20,8 +20,6 @@ import {
 import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { AgentToolAccess } from '#infra/ai/runtime.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { drainPendingNarrativeInfluencesForSession } from '#tools/support/narrative-influence.js';
 import { createLocalStudio } from '../studio.js';
 import {
   DEFAULT_CAMPAIGN_ID,
@@ -205,10 +203,10 @@ export function setUpLiveSession(
     saveCheckpoint
   });
 
-  drainPendingNarrativeInfluencesForSession(sessionRuntime.toolContext, sessionId);
+  sessionRuntime.narrative.narrativeInfluenceService.drainPending();
   runSessionStartup(sessionRuntime);
 
-  const registry = createToolRegistry(sessionRuntime.toolContext);
+  const { registry } = sessionRuntime.tools;
   // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
   // supports.
   const gmToolAccess: AgentToolAccess = {
