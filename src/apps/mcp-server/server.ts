@@ -1,9 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import type { McpServerProcessOptions } from '#use-cases/tool-server/launch.js';
-import { loadPinnedSystemModule } from '#domains/game-system/index.js';
+import { openSessionToolRegistry, type McpServerProcessOptions } from '#use-cases/index.js';
 
 export type McpServerOptions = McpServerProcessOptions;
 
@@ -15,15 +12,7 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
 }
 
 export async function startMcpServer(options: McpServerOptions) {
-  const system = loadPinnedSystemModule(
-    options.systemsRoot,
-    options.systemId,
-    options.systemVersion
-  );
-  const registry = createPersistentToolRegistry({
-    ...options,
-    ...createSystemRuntimeSupport(system)
-  });
+  const registry = openSessionToolRegistry(options);
   const server = new McpServer({
     name: 'codex-dm',
     version: '0.1.0'

@@ -1,11 +1,16 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkInstalledModules, parseModuleTarget } from '#use-cases/authoring/checker.js';
-import { createModuleDiagnostic, formatModuleDiagnostics } from '#domains/game-system/index.js';
+import {
+  checkInstalledModules,
+  createModuleDiagnostic,
+  DEFAULT_SYSTEMS_ROOT,
+  formatModuleDiagnostics,
+  parseModuleTarget
+} from '#use-cases/index.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
-const SYSTEMS_ROOT = new URL('../../../systems/', import.meta.url);
+const SYSTEMS_ROOT = pathToFileURL(DEFAULT_SYSTEMS_ROOT);
 
 export function main(argv = process.argv.slice(2)) {
   return promiseTry(() => {

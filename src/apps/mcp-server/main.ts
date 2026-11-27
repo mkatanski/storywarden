@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
+import { parseMcpServerArgs } from '#use-cases/index.js';
 import { startMcpServer } from './server.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
