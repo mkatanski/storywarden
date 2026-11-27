@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import type { AdvancementState } from '#domains/actors/advancement/types.js';
-import type { PackScopedRef } from '#domains/rules/types.js';
-import type { ProviderAdvancementView } from '#domains/actors/advancement/types.js';
+import type { AdvancementState, ProviderAdvancementView } from '#domains/actors/index.js';
+import type { PackScopedRef } from '#domains/rules/index.js';
 import { classNameFromSheet } from './sheet-readers.js';
 
 type TrackLookupInput = {

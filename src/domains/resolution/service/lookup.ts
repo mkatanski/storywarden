@@ -1,4 +1,4 @@
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
+import type { RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { ResolutionProfile } from '../types.js';
 
 export type ResolutionSubject = {

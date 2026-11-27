@@ -1,12 +1,10 @@
-import { rebuildCharacterDerivedStateIfStale } from '#domains/actors/advancement/runtime-repair.js';
-import { createCadenceProjector } from '#domains/cadence/projector.js';
-import { createCadenceService } from '#domains/cadence/service.js';
-import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
-import { promiseTry } from '#shared/promise-try.js';
 import {
-  buildCheckpointSnapshot,
-  DEFAULT_SCENE_STATE
-} from '#domains/campaign/sessions/support.js';
+  rebuildCharacterDerivedStateIfStale,
+  type CharacterStateReconciliation
+} from '#domains/actors/index.js';
+import { createCadenceProjector, createCadenceService } from '#domains/cadence/index.js';
+import { promiseTry } from '#shared/promise-try.js';
+import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '#domains/campaign/index.js';
 import type { ToolContext, ToolEventMetadata } from '#tools/context.js';
 import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 import type { CampaignRuntime } from './campaign-runtime.js';

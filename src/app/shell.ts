@@ -13,8 +13,7 @@ import { buildShellViewState, listAvailableCommands } from './shell/view-state.j
 import type { CommandSuggestion } from './command-catalog.js';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { createCampaignRepository, createSessionRepository } from '#domains/campaign/index.js';
 import { parseCommand } from './parse-command.js';
 
 export type { Phase, ShellViewState } from './shell/types.js';

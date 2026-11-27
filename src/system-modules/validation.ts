@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/types.js';
+import { createCharacterSchemaValidator } from '#domains/actors/index.js';
+import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/index.js';
 import {
   createModuleDiagnostic,
   createModuleDiagnosticsSink,

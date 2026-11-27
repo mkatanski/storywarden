@@ -1,6 +1,5 @@
 import type { ContextPacket } from './context/context-packet.js';
-import type { PlayMode } from '#domains/campaign/types.js';
-import type { GmEnginePolicy, GmPolicySummary } from '#domains/campaign/policy/types.js';
+import type { PlayMode, GmEnginePolicy, GmPolicySummary } from '#domains/campaign/index.js';
 
 type BaseGmContext = {
   sessionId: string;

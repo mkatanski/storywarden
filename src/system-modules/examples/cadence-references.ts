@@ -1,4 +1,4 @@
-import type { CadenceCommand } from '#domains/cadence/types.js';
+import type { CadenceCommand } from '#domains/cadence/index.js';
 import { assertKnownSubjectRef, type ExampleReferenceContext } from './reference-context.js';
 import type { ExampleOfKind } from './types.js';
 

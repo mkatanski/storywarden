@@ -3,7 +3,7 @@ import YAML from 'yaml';
 import {
   advancementDerivedActorStateConfigSchema,
   type AdvancementDerivedActorStateConfig
-} from '#domains/actors/advancement/types.js';
+} from '#domains/actors/index.js';
 
 export function loadAdvancementDerivedActorStateConfig(
   filePath: string

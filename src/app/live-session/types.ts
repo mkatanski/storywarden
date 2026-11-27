@@ -1,6 +1,6 @@
-import type { CharacterCreationDraft } from '#domains/actors/characters/creation-types.js';
+import type { CharacterCreationDraft } from '#domains/actors/index.js';
 import type { AppConfig } from '#infra/config/types.js';
-import type { PlayMode } from '#domains/campaign/types.js';
+import type { PlayMode } from '#domains/campaign/index.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
 import type { OwnedRuntimeCollectionsLookup } from '#composition/index.js';
 import type { ToolRegistry } from '#tools/registry.js';

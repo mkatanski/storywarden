@@ -1,4 +1,4 @@
-import type { CharacterCreationDraft } from '#domains/actors/characters/creation-types.js';
+import type { CharacterCreationDraft } from '#domains/actors/index.js';
 import type { CampaignRuntime, Storage } from '#composition/index.js';
 import type { ToolContext } from '#tools/context.js';
 import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';

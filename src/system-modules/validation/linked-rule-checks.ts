@@ -1,5 +1,4 @@
-import type { PackScopedRef } from '#domains/rules/types.js';
-import { LINKED_RULE_KIND } from '#domains/rules/types.js';
+import { type PackScopedRef, LINKED_RULE_KIND } from '#domains/rules/index.js';
 import type { ModuleDiagnosticsSink, ModuleScopedRelatedLocation } from '../diagnostics.js';
 
 /** Where a `linkedRules` list is declared, so its diagnostics point at the right document. */

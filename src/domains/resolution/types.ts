@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '#shared/json-pointer.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
+import type { RuntimeSubjectRef } from '#domains/actors/index.js';
 
 const numericPointerTermSchema = z
   .object({

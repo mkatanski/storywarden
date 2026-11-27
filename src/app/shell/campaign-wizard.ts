@@ -1,4 +1,9 @@
-import { buildCampaignDir, ensureCampaignPolicyFile } from '#domains/campaign/campaign-files.js';
+import {
+  buildCampaignDir,
+  ensureCampaignPolicyFile,
+  playModeSchema,
+  type PlayMode
+} from '#domains/campaign/index.js';
 import { createCampaignServices } from '../campaign-services.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { beginCharacterOnboarding } from './character-onboarding.js';
@@ -10,7 +15,6 @@ import type {
   ShellContext,
   ShellResponse
 } from './types.js';
-import { playModeSchema, type PlayMode } from '#domains/campaign/types.js';
 import type { ParsedCommand } from '../parse-command.js';
 
 export type CampaignWizardDeps = Pick<

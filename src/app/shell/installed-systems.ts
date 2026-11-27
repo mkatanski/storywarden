@@ -1,4 +1,4 @@
-import { toDirectoryUrl } from '#domains/campaign/campaign-files.js';
+import { toDirectoryUrl } from '#domains/campaign/index.js';
 import type { ShellResponse } from './types.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { discoverInstalledModules } from '#system-modules/discovery.js';

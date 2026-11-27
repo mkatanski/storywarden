@@ -1,7 +1,7 @@
-import { loadCadenceDefinitions } from '#domains/cadence/definition-loader.js';
+import { loadCadenceDefinitions } from '#domains/cadence/index.js';
 import { toErrorMessage } from '#shared/error-message.js';
-import { loadNarrativeDefinitions } from '#domains/narrative/definition-loader.js';
-import { loadResolutionProfiles } from '#domains/resolution/profile-loader.js';
+import { loadNarrativeDefinitions } from '#domains/narrative/index.js';
+import { loadResolutionProfiles } from '#domains/resolution/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
+import type { createCharacterSchemaValidator } from '#domains/actors/index.js';
 import { toErrorMessage } from '#shared/error-message.js';
 import type { ModuleDiagnostic } from '../diagnostics.js';
 import { addExampleDiagnostic } from './example-diagnostics.js';

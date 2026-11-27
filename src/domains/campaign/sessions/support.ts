@@ -1,4 +1,4 @@
-import type { CharacterSummary } from '#domains/actors/characters/types.js';
+import type { CharacterSummary } from '#domains/actors/index.js';
 import type { SceneState } from './types.js';
 
 type EventLogLike = {

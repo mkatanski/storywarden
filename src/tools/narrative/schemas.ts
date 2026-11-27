@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
-import { narrativeRefKindSchema } from '#domains/narrative/types.js';
+import { narrativeRefKindSchema } from '#domains/narrative/index.js';
 import { stringOrNumberIdInputSchema } from '../schemas.js';
 
 export const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);

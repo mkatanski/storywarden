@@ -1,6 +1,6 @@
 import type { ProgressionRecordDraft } from '../progression-records.js';
 import type { CadenceDerivedContext } from '../types.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
+import type { RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { CadenceServiceInput } from './types.js';
 
 export type CadenceSideEffectDeps = Pick<

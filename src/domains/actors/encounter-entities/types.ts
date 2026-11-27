@@ -1,4 +1,4 @@
-import { packScopedRefSchema, type PackScopedRef } from '#domains/rules/types.js';
+import { packScopedRefSchema, type PackScopedRef } from '#domains/rules/index.js';
 
 export const entityBlueprintRefSchema = packScopedRefSchema;
 export type EntityBlueprintRef = PackScopedRef;

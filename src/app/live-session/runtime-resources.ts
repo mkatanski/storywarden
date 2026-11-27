@@ -1,13 +1,14 @@
 import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
-import { loadCampaignPolicy } from '#domains/campaign/policy/policy-loader.js';
 import {
+  loadCampaignPolicy,
   buildGmEnginePolicy,
-  buildGmPolicySummary
-} from '#domains/campaign/policy/policy-summary.js';
+  buildGmPolicySummary,
+  buildCampaignDir,
+  toDirectoryUrl
+} from '#domains/campaign/index.js';
 import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';
 import type { Storage } from '#composition/index.js';
-import { buildCampaignDir, toDirectoryUrl } from '#domains/campaign/campaign-files.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
 
 type PersistedCampaignConfig = {

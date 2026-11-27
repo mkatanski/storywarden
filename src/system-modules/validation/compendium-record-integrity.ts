@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { authoredCompendiumRecordSchema } from '#domains/rules/types.js';
+import type { authoredCompendiumRecordSchema } from '#domains/rules/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { CompendiumIndex } from './compendium-index.js';
 import { validateLinkedRules } from './linked-rule-checks.js';

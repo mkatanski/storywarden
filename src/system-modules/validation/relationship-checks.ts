@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import type {
   relationshipEdgeSchema,
   relationshipKindDefinitionSchema
-} from '#domains/rules/types.js';
+} from '#domains/rules/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 
 export type RelationshipEdge = z.infer<typeof relationshipEdgeSchema>;

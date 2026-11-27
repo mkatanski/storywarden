@@ -1,6 +1,6 @@
-import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
-import type { EffectsDocument, ResourcesDocument } from '#domains/actors/state/types.js';
-import type { ResolutionProfile } from '#domains/resolution/types.js';
+import type { CadenceDefinitionsDocument } from '#domains/cadence/index.js';
+import type { EffectsDocument, ResourcesDocument } from '#domains/actors/index.js';
+import type { ResolutionProfile } from '#domains/resolution/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import { validateLoadedCompendiumIntegrity } from './compendium-integrity.js';
 import { validateLoadedRuleIntegrity } from './rule-integrity.js';

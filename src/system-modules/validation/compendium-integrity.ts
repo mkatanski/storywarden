@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { playBundleRecipeSchema } from '#domains/rules/types.js';
+import type { playBundleRecipeSchema } from '#domains/rules/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import { indexCompendiumBundle } from './compendium-index.js';
 import {

@@ -41,7 +41,7 @@ export default defineConfig(
     }
   },
   // Import boundaries between top-level folders of src/ and between domains.
-  ...buildBoundaryConfigs({ severity: 'warn', requireDomainIndex: false }),
+  ...buildBoundaryConfigs({ severity: 'error', requireDomainIndex: true }),
   {
     files: ['**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended]

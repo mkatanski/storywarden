@@ -7,7 +7,7 @@ import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView
 } from '../../advancement/types.js';
-import type { PackScopedRef } from '#domains/rules/types.js';
+import type { PackScopedRef } from '#domains/rules/index.js';
 import type { OwnedItemInstance, OwnedItemLocation } from '../../owned-collections/types.js';
 import type { OwnedRuntimeCollectionsService } from '../../owned-collections/service.js';
 import type { createCharacterSchemaValidator } from '../schema-validator.js';

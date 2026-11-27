@@ -1,5 +1,4 @@
-import { creationConfigSchema } from '#domains/actors/characters/creation-service.js';
-import { loadCharacterStateDefinitions } from '#domains/actors/state/definition-loader.js';
+import { creationConfigSchema, loadCharacterStateDefinitions } from '#domains/actors/index.js';
 import { toErrorMessage } from '#shared/error-message.js';
 import { compileJsonSchema } from '#shared/json-schema.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';

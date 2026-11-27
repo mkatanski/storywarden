@@ -1,21 +1,24 @@
-import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import type { PackScopedRef } from '#domains/rules/types.js';
-import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
-import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
-import { createRecoveryService } from '#domains/actors/state/recovery-service.js';
-import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';
-import { createCharacterCreationService } from '#domains/actors/characters/creation-service.js';
-import { createCharacterService } from '#domains/actors/characters/service.js';
-import { createEntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
+import {
+  createAdvancementDerivedStateService,
+  createEffectStateService,
+  createCharacterStateProjectionService,
+  createRecoveryService,
+  createResourceStateService,
+  createCharacterCreationService,
+  createCharacterService,
+  createEntityInstantiationService,
+  createOwnedRuntimeCollectionsService,
+  type OwnedItemInstance
+} from '#domains/actors/index.js';
+import { type PackScopedRef, createRulesPackFromModule } from '#domains/rules/index.js';
 import type { LoadedSystemModule } from '#system-modules/types.js';
 import { builtInAdvancementDerivedStateProviders } from '#system-modules/advancement-providers/provider-registry.js';
-import { createNarrativeContextService } from '#domains/narrative/context-service.js';
-import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
-import { createNarrativeStateService } from '#domains/narrative/service.js';
-import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
-import type { OwnedItemInstance } from '#domains/actors/owned-collections/types.js';
-import { createResolutionService } from '#domains/resolution/service.js';
-import { createRulesPackFromModule } from '#domains/rules/rules-pack.js';
+import {
+  createNarrativeContextService,
+  createNarrativeRefResolver,
+  createNarrativeStateService
+} from '#domains/narrative/index.js';
+import { createResolutionService } from '#domains/resolution/index.js';
 import { createCharacterScope, type CharacterScope } from './character-scope.js';
 import type { Storage } from './storage.js';
 

@@ -1,4 +1,4 @@
-import { isCharacterInScope, type ScopeCoordinates } from '#domains/actors/characters/scope.js';
+import { isCharacterInScope, type ScopeCoordinates } from '#domains/actors/index.js';
 import type { Storage } from './storage.js';
 
 type CharacterRepository = Storage['repos']['characters'];

@@ -4,10 +4,10 @@ import type {
   ApplyEffectResult,
   EffectExpiryContext,
   EffectExpiryEvaluation,
-  RuntimeDuration
-} from '#domains/actors/state/effect-state-service.js';
+  RuntimeDuration,
+  RuntimeSubjectRef
+} from '#domains/actors/index.js';
 import { promiseTry } from '#shared/promise-try.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import {

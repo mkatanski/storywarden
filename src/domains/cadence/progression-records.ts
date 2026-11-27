@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { runtimeSubjectRefSchema } from '#domains/actors/runtime-subject.js';
+import { runtimeSubjectRefSchema } from '#domains/actors/index.js';
 
 // Progression records are the append-only log behind cadence state. Each record kind has one
 // payload schema, and the zod schemas below are the only source of the record types. Records are

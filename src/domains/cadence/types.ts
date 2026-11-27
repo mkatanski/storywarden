@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import type { EffectExpiryContext } from '#domains/actors/state/effect-state-service.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
-import { runtimeSubjectRefSchema } from '#domains/actors/runtime-subject.js';
+import {
+  type EffectExpiryContext,
+  type RuntimeSubjectRef,
+  runtimeSubjectRefSchema
+} from '#domains/actors/index.js';
 import type { ProgressionRecordKind, ProgressionScopeType } from './progression-records.js';
 
 export type {

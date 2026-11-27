@@ -1,5 +1,5 @@
 import { toErrorMessage } from '#shared/error-message.js';
-import { loadCompendiumBundle } from '#domains/rules/definition-loader.js';
+import { loadCompendiumBundle } from '#domains/rules/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import type { ModuleManifest } from '../types.js';
 import { resolveReadableModulePath } from './module-paths.js';

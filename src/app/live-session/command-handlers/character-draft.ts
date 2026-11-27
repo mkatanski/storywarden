@@ -1,4 +1,4 @@
-import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
+import { CreationStepHasNoOptionsError } from '#domains/actors/index.js';
 import type { CampaignRuntime } from '#composition/index.js';
 import type { LiveSessionState, SessionInputResult } from '../types.js';
 import {

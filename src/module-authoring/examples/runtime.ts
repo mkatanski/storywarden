@@ -1,5 +1,5 @@
 import type { GameDb } from '#infra/db/database.js';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
+import { createCharacterSchemaValidator } from '#domains/actors/index.js';
 import {
   createCampaignRuntime,
   createSessionRuntime,

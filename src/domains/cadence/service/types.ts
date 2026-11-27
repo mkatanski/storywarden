@@ -3,10 +3,10 @@ import type { ProgressionRecord, ProgressionRecordDraft } from '../progression-r
 import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../types.js';
 import type {
   EffectExpiryContext,
-  RuntimeDuration
-} from '#domains/actors/state/effect-state-service.js';
-import type { RecoveryContext } from '#domains/actors/state/recovery-service.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
+  RuntimeDuration,
+  RecoveryContext,
+  RuntimeSubjectRef
+} from '#domains/actors/index.js';
 
 export type ProgressionRepository = {
   appendBatch(input: {

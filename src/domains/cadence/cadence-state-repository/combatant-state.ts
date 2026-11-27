@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  runtimeSubjectKindSchema,
-  type RuntimeSubjectRef
-} from '#domains/actors/runtime-subject.js';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { GameDb } from '#infra/db/database.js';
 import { prepareRowQuery } from '#infra/db/row-query.js';
 

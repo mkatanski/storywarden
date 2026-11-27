@@ -1,7 +1,9 @@
-import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
-import type { loadCharacterStateDefinitions } from '#domains/actors/state/definition-loader.js';
-import type { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import type { ResolutionProfile } from '#domains/resolution/types.js';
+import type { CadenceDefinitionsDocument } from '#domains/cadence/index.js';
+import type {
+  loadCharacterStateDefinitions,
+  createCharacterSchemaValidator
+} from '#domains/actors/index.js';
+import type { ResolutionProfile } from '#domains/resolution/index.js';
 import type { ModuleDiagnosticsSink } from '../diagnostics.js';
 import { validateModuleExamples } from '../examples.js';
 import { resolveOptionalReadableModulePath } from './module-paths.js';

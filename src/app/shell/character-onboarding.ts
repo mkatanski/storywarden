@@ -8,8 +8,8 @@ import type {
   ShellResponse,
   ShellState
 } from './types.js';
-import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
-import type { PlayMode } from '#domains/campaign/types.js';
+import { CreationStepHasNoOptionsError } from '#domains/actors/index.js';
+import type { PlayMode } from '#domains/campaign/index.js';
 import type { ParsedCommand } from '../parse-command.js';
 
 export type CharacterCommandDeps = {

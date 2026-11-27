@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/advancement/service.js';
+import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/index.js';
 import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 import { assertContainedSegments } from '#system-modules/module-root.js';
 import {

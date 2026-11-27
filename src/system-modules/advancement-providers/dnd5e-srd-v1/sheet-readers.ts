@@ -1,4 +1,4 @@
-import type { DerivedRuntimeCollectionsView } from '#domains/actors/advancement/types.js';
+import type { DerivedRuntimeCollectionsView } from '#domains/actors/index.js';
 
 function readRecord(input: unknown): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input)

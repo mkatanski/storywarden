@@ -1,4 +1,4 @@
-import type { LoadedCompendiumRecordEntry } from '#domains/rules/definition-loader.js';
+import type { LoadedCompendiumRecordEntry } from '#domains/rules/index.js';
 import type { LoadedSystemModule, ModuleRule } from '../types.js';
 
 export type LoadedRuleDocument = {

@@ -1,11 +1,14 @@
 import { z } from 'zod';
-import type { AdvancementDerivedActorStateConfig } from '#domains/actors/advancement/types.js';
+import type {
+  AdvancementDerivedActorStateConfig,
+  EffectsDocument,
+  ResourcesDocument
+} from '#domains/actors/index.js';
 import { safeJsonPointerPathSchema } from '#shared/json-pointer.js';
 import { capabilityDeclarationSchema } from './capabilities.js';
-import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
-import type { EffectsDocument, ResourcesDocument } from '#domains/actors/state/types.js';
-import type { NarrativeDefinitionsDocument } from '#domains/narrative/types.js';
-import type { ResolutionProfile } from '#domains/resolution/types.js';
+import type { CadenceDefinitionsDocument } from '#domains/cadence/index.js';
+import type { NarrativeDefinitionsDocument } from '#domains/narrative/index.js';
+import type { ResolutionProfile } from '#domains/resolution/index.js';
 import {
   authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
@@ -13,7 +16,7 @@ import {
   playBundleRecipeSchema,
   rulesSectionSchema,
   sourceCatalogDocumentSchema
-} from '#domains/rules/types.js';
+} from '#domains/rules/index.js';
 
 export const characterMappingsSchema = z
   .object({

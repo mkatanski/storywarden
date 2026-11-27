@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import YAML from 'yaml';
 import type { createCampaignRepository } from '../campaign-repository.js';
-import type { createEventLog } from '#domains/audit/event-log.js';
+import type { createEventLog } from '#domains/audit/index.js';
 import type { createPolicyVersionRepository } from './policy-version-repository.js';
 import { diffPolicies } from './policy-diff.js';
 import { loadCampaignPolicy } from './policy-loader.js';

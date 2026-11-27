@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { dnd5eSrdV1Provider } from './dnd5e-srd-v1.js';
-import type {
-  AdvancementDerivedStateLookup,
-  AdvancementDerivedStateProvider,
-  RegisteredAdvancementDerivedStateProvider
-} from '#domains/actors/advancement/types.js';
-import { resolveAdvancementDerivedStateProviderFrom } from '#domains/actors/advancement/resolve-provider.js';
+import {
+  type AdvancementDerivedStateLookup,
+  type AdvancementDerivedStateProvider,
+  type RegisteredAdvancementDerivedStateProvider,
+  resolveAdvancementDerivedStateProviderFrom
+} from '#domains/actors/index.js';
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The

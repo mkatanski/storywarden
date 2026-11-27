@@ -1,9 +1,9 @@
 import { getPointer } from '#shared/json-pointer.js';
-import { advancementStateSchema } from '#domains/actors/advancement/types.js';
-import type {
-  AdvancementDerivedStateProvider,
-  ProviderAdvancementView
-} from '#domains/actors/advancement/types.js';
+import {
+  advancementStateSchema,
+  type AdvancementDerivedStateProvider,
+  type ProviderAdvancementView
+} from '#domains/actors/index.js';
 import {
   abilityModifier,
   armorClass,

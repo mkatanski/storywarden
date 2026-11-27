@@ -1,8 +1,8 @@
-import type { createPolicyService } from '#domains/campaign/policy/policy-service.js';
 import {
+  type createPolicyService,
   buildGmEnginePolicy,
   buildGmPolicySummary
-} from '#domains/campaign/policy/policy-summary.js';
+} from '#domains/campaign/index.js';
 import type { LiveCommandHandler, SessionInputResult } from '../types.js';
 
 type PolicyService = ReturnType<typeof createPolicyService>;

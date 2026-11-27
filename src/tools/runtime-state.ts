@@ -1,8 +1,7 @@
 import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
-import type { ResourceMutationResult } from '#domains/actors/state/resource-state-service.js';
+import type { ResourceMutationResult, RuntimeSubjectRef } from '#domains/actors/index.js';
 import { promiseTry } from '#shared/promise-try.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';

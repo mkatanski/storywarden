@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '#domains/rules/types.js';
+import type { PackScopedRef } from '#domains/rules/index.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 
 export const ownedItemLocationValues = ['carried', 'equipped', 'assigned'] as const;

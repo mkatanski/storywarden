@@ -1,6 +1,6 @@
 import type { GmRunContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
-import { appendRecap } from '#domains/campaign/sessions/support.js';
+import { appendRecap } from '#domains/campaign/index.js';
 import type { ToolContext } from '#tools/context.js';
 import type { ToolRegistry } from '#tools/registry.js';
 import {

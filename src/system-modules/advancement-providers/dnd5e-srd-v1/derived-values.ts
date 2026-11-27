@@ -1,4 +1,4 @@
-import type { DerivedRuntimeCollectionsView } from '#domains/actors/advancement/types.js';
+import type { DerivedRuntimeCollectionsView } from '#domains/actors/index.js';
 import { abilitiesFromSheet, equippedState, readString } from './sheet-readers.js';
 
 export function sumTrackRanks(tracks: Array<{ rank?: number }>) {

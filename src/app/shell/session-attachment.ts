@@ -2,8 +2,7 @@ import { createLiveSession } from '../bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { getInstalledSystem } from './installed-systems.js';
 import type { CampaignRepository, ShellContext } from './types.js';
-import type { PlayMode } from '#domains/campaign/types.js';
-import type { SessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import type { PlayMode, SessionRepository } from '#domains/campaign/index.js';
 
 export type AttachSessionInput = {
   campaignId: string;
