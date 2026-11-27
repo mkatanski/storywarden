@@ -23,9 +23,9 @@ Tags are free-form strings on a project: `project.json` `"tags": [...]` or `pack
 dimensions so constraints stay short:
 
 - `scope:<context>`: which bounded context owns the project (`scope:combat`, `scope:shared`).
-- `type:<kind>`: what kind of project it is. The target architecture spec (SW-72) uses
-  `type:app`, `type:feature`, `type:core`, `type:shared` and `type:plugin`; the examples here
-  follow it, and the spec fixes the real tags and constraints.
+- `type:<kind>`: what kind of project it is. This repo uses `type:app`, `type:e2e`,
+  `type:feature`, `type:core`, `type:shared`, `type:plugin` and `type:tooling`; the examples here
+  follow it. The real tags and constraints are in `docs/architecture/nest-nx-target.md`, 1.4.
 
 A project whose tags match no constraint cannot depend on any library ("A project without tags
 matching at least one constraint cannot depend on any libraries"). A constraint with
@@ -52,7 +52,7 @@ export default [
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
           depConstraints: [
-            // An illustration, not the repo's rules: the spec fixes those.
+            // An illustration, not the repo's rules: the target spec (1.4) has those.
             {
               sourceTag: 'type:app',
               onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared', 'type:plugin']
@@ -156,7 +156,8 @@ In `sourceTag`, `onlyDependOnLibsWithTags` and the others a tag can be:
   approach adapted to the new paths);
 - review only.
 
-The target architecture spec decides.
+This repo uses one library per context with a generated `no-restricted-imports` layer rule,
+`eslint/layers.mjs` (target spec, 1.3 and 1.6).
 
 ## `@nx/dependency-checks`
 
@@ -189,9 +190,9 @@ Not needed while every library is non-buildable and nothing is published.
 
 Today `eslint/boundaries.mjs` (`LAYER_RULES`, `DOMAIN_ALLOWLIST`, `APPS`, `PLUGINS`) and
 `tests/architecture/` enforce the import rules, documented in `docs/architecture/invariants.md`.
-With one library per context (the proposed layout; the spec decides), each allowlist entry
+With one library per context (target spec, 1.3), each allowlist entry
 maps to a `depConstraints` entry on `scope:` tags (a domain-to-domain dependency is one tag in
 `onlyDependOnLibsWithTags`), apps get `type:app`, and the plugin library gets `type:plugin`,
-which only the wiring library may depend on. The rule's built-in cycle check covers cycles
+which only `game-systems` may depend on (target spec, 2.4). The rule's built-in cycle check covers cycles
 between projects; rules inside one library (layers) still need their own rule. Change the
 constraints and `docs/architecture/invariants.md` together.

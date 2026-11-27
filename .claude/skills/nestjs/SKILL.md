@@ -35,16 +35,19 @@ Decided by the owner:
 - **Tests colocated** as `*.spec.ts`; no top-level `tests/` folder at the end; e2e tests in Nx
   e2e projects.
 
-Proposed target layout (the target architecture spec, SW-72, confirms or changes it): apps
-`tui`, `mcp-server` (the MCP stdio server for one session) and `module-check`; one library per
-context, each one Nest module with `application/`, `domain/`, `infrastructure/` and
-`presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`, `shared` and
-`plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
+The target layout, the suffix list, the module wiring, how the campaign and session scopes map
+onto Nest, the MCP tool order and the CQRS conventions are decided in
+`docs/architecture/nest-nx-target.md`; where this skill and that document differ, the document
+wins. In short: apps `tui`, `mcp-server` (the MCP stdio server for one session) and
+`module-check`; one library per context, each one Nest module with `application/`, `domain/`,
+`infrastructure/` and `presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`,
+`shared` and `plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
 
-Not decided yet: the spec also fixes the full suffix list and how the campaign and session
-scopes map onto Nest; the toolchain spike (SW-73) picks the bundler, ESM or CommonJS, and SWC
-or `tsc`. Where a choice depends on them, present the options and do not pick one. Until
-those land, `CLAUDE.md` and `docs/architecture/` describe the code as it is today.
+The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`) and is
+recorded in the target document's section 14: ESM, rolldown with Oxc per app, legacy decorators,
+Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`, and `parseArgs` instead of
+`nest-commander`. Where a reference file here still lists options, the document wins. Until the
+move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as it is.
 
 Traps in today's code that the move must handle:
 
