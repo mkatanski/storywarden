@@ -9,11 +9,13 @@ import { expect } from '../../support/expect.js';
 import { loadPinnedSystemModule, loadSystemModule } from '#domains/game-system/module-loader.js';
 import { assertContainedSegments, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { createModuleRoot, writeCadenceDefinitions } from './support/module-loader-fixtures.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('loadSystemModule', () => {
   it('loads a declarative module with prompt roots and rules text', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.id).toBe('example-fantasy');
@@ -37,7 +39,8 @@ describe('loadSystemModule', () => {
 
   it('loads character schema mappings and creation metadata', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.character).toEqual({
@@ -54,7 +57,8 @@ describe('loadSystemModule', () => {
 
   it('loads resource, effect, and recovery definitions from the module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.resources.resources).toEqual([
@@ -107,7 +111,8 @@ describe('loadSystemModule', () => {
 
   it('loads optional cadence definitions from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.cadence).toEqual({
@@ -135,7 +140,8 @@ describe('loadSystemModule', () => {
 
   it('loads optional narrative kind definitions from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.narrative).toEqual({
@@ -180,9 +186,9 @@ describe('loadSystemModule', () => {
       ]
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Only one visibility override mechanism may be declared/
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Only one visibility override mechanism may be declared/);
   });
 
   it('loads modules with empty runtime resource and effect definition collections', () => {
@@ -191,7 +197,10 @@ describe('loadSystemModule', () => {
       effectsDocumentLines: ['effects: []']
     });
 
-    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+    const system = loadSystemModule(
+      pathToFileURL(moduleRoot + path.sep),
+      builtInAdvancementProviders
+    );
 
     expect(system.resources).toEqual({
       resources: [],
@@ -204,7 +213,8 @@ describe('loadSystemModule', () => {
 
   it('loads optional resolution profiles from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system.resolution).toEqual({
@@ -229,7 +239,8 @@ describe('loadSystemModule', () => {
 
   it('validates the example library character against the example schema', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const ajv = new Ajv({ allErrors: true, strict: true });
     const schema: unknown = YAML.parse(readFileSync(system.character.schemaPath, 'utf8'));
@@ -270,7 +281,10 @@ describe('loadSystemModule', () => {
       'restKinds: []'
     ]);
 
-    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+    const system = loadSystemModule(
+      pathToFileURL(moduleRoot + path.sep),
+      builtInAdvancementProviders
+    );
 
     expect(system.templates).toEqual({
       charactersRoot: realpathSync(path.join(moduleRoot, 'templates', 'characters'))
@@ -292,15 +306,20 @@ describe('pinned system module helpers', () => {
   });
 
   it('loads a pinned module by id and version', () => {
-    const system = loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, 'example-fantasy', '0.2.0');
+    const system = loadPinnedSystemModule(
+      DEFAULT_SYSTEMS_ROOT,
+      'example-fantasy',
+      '0.2.0',
+      builtInAdvancementProviders
+    );
 
     expect(system.id).toBe('example-fantasy');
     expect(system.version).toBe('0.2.0');
   });
 
   it('refuses a pinned module outside the systems root', () => {
-    expect(() => loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, '..', 'src')).toThrowError(
-      /escapes systems root/
-    );
+    expect(() =>
+      loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, '..', 'src', builtInAdvancementProviders)
+    ).toThrowError(/escapes systems root/);
   });
 });

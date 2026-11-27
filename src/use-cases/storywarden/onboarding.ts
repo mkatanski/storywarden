@@ -1,36 +1,29 @@
-import { loadPinnedSystemModule, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
-import { createCampaignRuntime, type Storage } from '#composition/index.js';
+import { createCampaignRuntime } from '#composition/index.js';
 import type { CampaignOnboarding, SessionOpened } from '../api/handles.js';
 import { createCampaignCharacters } from '../characters/campaign-characters.js';
 import { toCampaignInfo } from '../campaign-info.js';
 import { openCampaignSession } from './session-opening.js';
-import { resolveAdvancementLookup } from './systems.js';
-import type { CampaignRecord, StorywardenContext, StorywardenOptions } from './types.js';
+import { loadInstalledSystem, resolveAdvancementLookup } from './systems.js';
+import type { CampaignRecord, StorywardenContext } from './types.js';
 
 /**
  * The campaign level of the shared runtime, for character work before the campaign has a session.
- * The advancement lookup defaults to the one of the campaign's pinned system.
+ * The pinned module loads once, and the advancement lookup defaults to the one of its provider.
  */
-function createOnboardingRuntime(
-  storage: Storage,
-  campaign: CampaignRecord,
-  options: Pick<StorywardenOptions, 'advancementDerivedStateLookup' | 'generateCharacterSuggestion'>
-) {
-  // Resolved before the module loads, so a campaign pinned to a missing system fails with
-  // `Installed system not found: <id>@<version>`.
-  const advancementDerivedStateLookup = resolveAdvancementLookup(
-    options.advancementDerivedStateLookup,
-    campaign
-  );
+function createOnboardingRuntime(context: StorywardenContext, campaign: CampaignRecord) {
+  const { storage, options, advancementProviders } = context;
+  // A campaign pinned to a missing system fails with `Installed system not found: <id>@<version>`.
+  const system = loadInstalledSystem(campaign, advancementProviders);
 
   return createCampaignRuntime(storage, {
     campaign,
-    system: loadPinnedSystemModule(
-      DEFAULT_SYSTEMS_ROOT,
-      campaign.systemModuleId,
-      campaign.systemModuleVersion
+    system,
+    advancementProviders,
+    advancementDerivedStateLookup: resolveAdvancementLookup(
+      options.advancementDerivedStateLookup,
+      () => system,
+      advancementProviders
     ),
-    advancementDerivedStateLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
 }
@@ -40,9 +33,12 @@ export function openSessionForCampaign(
   context: StorywardenContext,
   campaign: CampaignRecord
 ): Promise<SessionOpened> {
-  const { env, options, dataDir, storage } = context;
+  const { env, options, dataDir, storage, advancementProviders } = context;
 
-  return openCampaignSession({ env, options, dataDir, sessions: storage.repos.sessions }, campaign);
+  return openCampaignSession(
+    { env, options, dataDir, sessions: storage.repos.sessions, advancementProviders },
+    campaign
+  );
 }
 
 /**
@@ -53,11 +49,11 @@ export function createCampaignOnboarding(
   context: StorywardenContext,
   campaign: CampaignRecord
 ): CampaignOnboarding {
-  const { storage, options } = context;
+  const { storage } = context;
   const characters = createCampaignCharacters({
     campaignId: campaign.id,
     transaction: storage.transaction,
-    runtime: createOnboardingRuntime(storage, campaign, options),
+    runtime: createOnboardingRuntime(context, campaign),
     session: null
   });
 

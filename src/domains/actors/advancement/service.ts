@@ -2,11 +2,11 @@ import type { RuntimeCharacter } from '../characters/types.js';
 import type {
   AdvancementDerivedActorStateConfig,
   AdvancementDerivedStateLookup,
+  AdvancementDerivedStateProviderRegistry,
   CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView,
-  RegisteredAdvancementDerivedStateProvider
+  DerivedRuntimeCollectionsView
 } from './types.js';
-import { resolveAdvancementDerivedStateProviderFrom } from './resolve-provider.js';
+import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry.js';
 
 type AdvancementDerivedStateRepository = {
   get(characterId: string): {
@@ -55,7 +55,7 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
 export function createAdvancementDerivedStateService(input: {
   system: AdvancementDerivedStateSystemLike;
   repo: AdvancementDerivedStateRepository;
-  providers: Partial<Record<string, RegisteredAdvancementDerivedStateProvider>>;
+  providers: AdvancementDerivedStateProviderRegistry;
   now?: () => string;
 }) {
   const contract = input.system.advancementDerivedActorState;

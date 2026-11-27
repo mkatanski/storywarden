@@ -1,6 +1,14 @@
-import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/index.js';
-import { loadPinnedSystemModule, assertContainedSegments } from '#domains/game-system/index.js';
 import {
+  type AdvancementDerivedStateProviderRegistry,
+  assertAdvancementDerivedStateLookupConfigured
+} from '#domains/actors/index.js';
+import {
+  loadPinnedSystemModule,
+  assertContainedSegments,
+  type LoadedSystemModule
+} from '#domains/game-system/index.js';
+import {
+  builtInAdvancementProviders,
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
@@ -18,6 +26,13 @@ type PersistentToolRegistryOptions = {
   systemVersion: string;
   sessionId: string;
   turnContextFile?: string;
+  /** The registry the pinned module is validated against; defaults to the built-in providers. */
+  advancementProviders?: AdvancementDerivedStateProviderRegistry;
+  /**
+   * The module `systemId@systemVersion` under `systemsRoot`, when the caller has loaded it with
+   * the same registry already. Otherwise it is loaded here, after the campaign and session checks.
+   */
+  system?: LoadedSystemModule;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
 };
@@ -53,11 +68,15 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     );
   }
 
-  const system = loadPinnedSystemModule(
-    options.systemsRoot,
-    options.systemId,
-    options.systemVersion
-  );
+  const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
+  const system =
+    options.system ??
+    loadPinnedSystemModule(
+      options.systemsRoot,
+      options.systemId,
+      options.systemVersion,
+      advancementProviders
+    );
   assertAdvancementDerivedStateLookupConfigured({
     system,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
@@ -67,6 +86,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const campaignRuntime = createCampaignRuntime(storage, {
     campaign,
     system,
+    advancementProviders,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
   });

@@ -18,7 +18,7 @@ import { createCharacterService } from '#domains/actors/characters/service.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { builtInAdvancementDerivedStateProviders } from '#domains/game-system/advancement-providers/provider-registry.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -104,7 +104,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const stagedLibraryPath = path.join(
       defined(system.templates, 'example-fantasy templates').charactersRoot,
@@ -245,7 +246,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const advancementDerivedState = createAdvancementDerivedStateServiceStub({
       caps: {
@@ -402,7 +404,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const advancementDerivedState = createAdvancementDerivedStateServiceStub({
       caps: {
@@ -536,7 +539,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     let grantedPowerRefs = [{ kind: 'spell' as const, id: 'bless' }];
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
@@ -708,7 +712,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url)
+      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
       ownedItems: createOwnedItemRepository(db),
@@ -733,7 +738,7 @@ describe('createCharacterService', () => {
       advancementDerivedStateService: createAdvancementDerivedStateService({
         system,
         repo: derivedRepo,
-        providers: builtInAdvancementDerivedStateProviders,
+        providers: builtInAdvancementProviders,
         now: () => '2026-04-24T00:00:00.000Z'
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),
@@ -807,7 +812,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url)
+      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
       ownedItems: createOwnedItemRepository(db),
@@ -832,7 +838,7 @@ describe('createCharacterService', () => {
       advancementDerivedStateService: createAdvancementDerivedStateService({
         system,
         repo: derivedRepo,
-        providers: builtInAdvancementDerivedStateProviders,
+        providers: builtInAdvancementProviders,
         now: () => '2026-04-24T00:00:00.000Z'
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),
@@ -894,7 +900,8 @@ describe('createCharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const service = createCharacterService({
       dataDir,

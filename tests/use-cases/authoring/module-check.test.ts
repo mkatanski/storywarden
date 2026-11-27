@@ -256,6 +256,23 @@ describe('module diagnostics', () => {
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
   });
 
+  it('checks installed modules against the provider registry it is given', () => {
+    const result = checkInstalledModules({
+      target: parseModuleTarget('dnd5e-basic@1.0.0'),
+      advancementProviders: {}
+    });
+
+    expect(result.hasErrors).toBe(true);
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'module_advancement_derived_actor_state_provider_invalid',
+          message: 'Unknown advancement-derived-state provider: dnd5e_srd_v1'
+        })
+      ])
+    );
+  });
+
   it('formats diagnostics in a normalized way', () => {
     const output = formatModuleDiagnostics([
       {

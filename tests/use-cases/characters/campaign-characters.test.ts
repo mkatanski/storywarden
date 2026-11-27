@@ -9,6 +9,7 @@ import { createCampaignRuntime } from '#composition/campaign-runtime.js';
 import { createSessionRuntime } from '#composition/session-runtime.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 import { createCampaignCharacters } from '#use-cases/characters/campaign-characters.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
@@ -36,7 +37,13 @@ async function createFixture(options: { withSession: boolean }) {
       systemModuleId: SYSTEM_MODULE_ID,
       systemModuleVersion: SYSTEM_MODULE_VERSION
     },
-    system: loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, SYSTEM_MODULE_ID, SYSTEM_MODULE_VERSION),
+    system: loadPinnedSystemModule(
+      DEFAULT_SYSTEMS_ROOT,
+      SYSTEM_MODULE_ID,
+      SYSTEM_MODULE_VERSION,
+      builtInAdvancementProviders
+    ),
+    advancementProviders: builtInAdvancementProviders,
     generateCharacterSuggestion: () =>
       Promise.resolve({
         narrative: { origin: 'Moss-road caravan child' },

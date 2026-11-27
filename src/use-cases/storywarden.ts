@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import { openStorage } from '#composition/index.js';
+import { builtInAdvancementProviders, openStorage } from '#composition/index.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { Storywarden } from './api/handles.js';
 import { listCampaignSummaries } from './storywarden/campaign-records.js';
@@ -24,11 +24,13 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions = {})
     env,
     options: { ...options, agentRuntime },
     dataDir,
-    storage
+    storage,
+    // Built once per process in composition; every module this facade loads is checked against it.
+    advancementProviders: builtInAdvancementProviders
   };
 
   return {
-    listSystems: listSystemSummaries,
+    listSystems: () => listSystemSummaries(context.advancementProviders),
     listCampaigns: () => listCampaignSummaries(storage.repos),
     createCampaign: (input) => createCampaign(context, input),
     resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),

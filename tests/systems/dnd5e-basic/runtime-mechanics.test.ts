@@ -9,10 +9,11 @@ import {
   moduleUrl,
   pointerTerms
 } from './support.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('declares dnd5e-basic runtime mechanics definitions', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.resources.resources.map((resource) => resource.id).sort()).toEqual([
       'action_surge',
@@ -86,7 +87,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('backs every dnd5e-basic resource and resolution pointer with starter derived cache numbers', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     for (const fileName of ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml']) {
       const actor = compileStarterDerivedCache(fileName);
@@ -139,7 +140,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('reconciles starter resources from non-zero derived cache maxima where supported', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const effectRepo = {
       listActiveBySubject: () => []
     };
@@ -201,7 +202,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('models spell_save as caster passive DC against a target rolled save', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
     const service = createResolutionService({

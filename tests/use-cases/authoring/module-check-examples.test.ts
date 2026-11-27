@@ -10,6 +10,7 @@ import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
 } from './support/module-check-fixtures.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 function createModuleRootWithBrokenStateDefinitionsAndExamples(
   exampleFiles: Record<string, string>
@@ -140,7 +141,8 @@ describe('module diagnostics', () => {
 
   it('keeps examples authoring-only and outside module.yaml', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     expect(system).not.toHaveProperty('examples');

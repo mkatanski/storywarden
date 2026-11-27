@@ -13,19 +13,19 @@ import {
   spellcasting,
   sumTrackRanks,
   weaponHitBonus
-} from './dnd5e-srd-v1/derived-values.js';
-import { dedupeRefs, originGrantedAccess } from './dnd5e-srd-v1/granted-access.js';
+} from './derived-values.js';
+import { dedupeRefs, originGrantedAccess } from './granted-access.js';
 import {
   createDnd5eSrdV1DefaultLookup,
   dnd5eSrdLookupSchema,
   type Dnd5eSrdLookup
-} from './dnd5e-srd-v1/lookup.js';
+} from './lookup.js';
 import {
   abilitiesFromSheet,
   classNameFromSheet,
   preparedSpellIds,
   speciesIdFromSheet
-} from './dnd5e-srd-v1/sheet-readers.js';
+} from './sheet-readers.js';
 
 export { createDnd5eSrdV1DefaultLookup, type Dnd5eSrdLookup };
 

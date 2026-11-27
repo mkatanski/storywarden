@@ -5,6 +5,8 @@ import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { createModuleRoot, writeCompendiumBundle } from './support/module-loader-fixtures.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 
 describe('loadSystemModule', () => {
   it('loads every capability family declared in the module manifest', () => {
@@ -75,7 +77,10 @@ describe('loadSystemModule', () => {
       'utf8'
     );
 
-    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+    const system = loadSystemModule(
+      pathToFileURL(moduleRoot + path.sep),
+      builtInAdvancementProviders
+    );
 
     expect(system.capabilities).toEqual({
       families: [
@@ -112,7 +117,10 @@ describe('loadSystemModule', () => {
       'utf8'
     );
 
-    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+    const system = loadSystemModule(
+      pathToFileURL(moduleRoot + path.sep),
+      builtInAdvancementProviders
+    );
 
     expect(system.advancementDerivedActorState).toEqual({
       provider: 'dnd5e_srd_v1',
@@ -144,9 +152,47 @@ describe('loadSystemModule', () => {
       'utf8'
     );
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Unknown advancement-derived-state provider: unknown_provider/
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Unknown advancement-derived-state provider: unknown_provider/);
+  });
+
+  it('knows only the advancement providers of the registry it is given', () => {
+    const moduleRoot = createModuleRoot({
+      effectsDocumentLines: ['effects: []'],
+      extraTopLevelLines: [
+        'capabilities:',
+        '  families:',
+        '    - advancement_derived_actor_state',
+        '  advancementDerivedActorState:',
+        '    provider: custom_provider',
+        '    config: capabilities/advancement-derived-state.yaml'
+      ]
+    });
+    const customProviders: AdvancementDerivedStateProviderRegistry = {
+      custom_provider: {
+        id: 'custom_provider',
+        version: '1',
+        compile: () => {
+          throw new Error('not compiled by module validation');
+        }
+      }
+    };
+
+    mkdirSync(path.join(moduleRoot, 'capabilities'), { recursive: true });
+    writeFileSync(
+      path.join(moduleRoot, 'capabilities', 'advancement-derived-state.yaml'),
+      'canonicalAdvancementPath: /mechanics/advancement',
+      'utf8'
     );
+
+    expect(
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), customProviders)
+        .advancementDerivedActorState?.provider
+    ).toBe('custom_provider');
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Unknown advancement-derived-state provider: custom_provider/);
   });
 
   it('rejects duplicate capability family declarations in the module manifest', () => {
@@ -159,8 +205,8 @@ describe('loadSystemModule', () => {
       ]
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Duplicate capability family id: rules_compendium_access/
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Duplicate capability family id: rules_compendium_access/);
   });
 });

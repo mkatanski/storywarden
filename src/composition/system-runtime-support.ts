@@ -1,4 +1,7 @@
-import { resolveAdvancementDerivedStateProvider } from '#domains/game-system/index.js';
+import {
+  type AdvancementDerivedStateProviderRegistry,
+  resolveAdvancementDerivedStateProviderFrom
+} from '#domains/actors/index.js';
 
 type RuntimeSupportSystem = {
   advancementDerivedActorState?: {
@@ -6,7 +9,11 @@ type RuntimeSupportSystem = {
   };
 };
 
-export function createSystemRuntimeSupport(system: RuntimeSupportSystem): {
+/** The default advancement lookup of the system's provider, taken from the given registry. */
+export function createSystemRuntimeSupport(
+  system: RuntimeSupportSystem,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+): {
   advancementDerivedStateLookup?: Record<string, unknown>;
 } {
   const providerId = system.advancementDerivedActorState?.provider;
@@ -15,7 +22,7 @@ export function createSystemRuntimeSupport(system: RuntimeSupportSystem): {
     return {};
   }
 
-  const provider = resolveAdvancementDerivedStateProvider(providerId);
+  const provider = resolveAdvancementDerivedStateProviderFrom(providerId, advancementProviders);
 
   return {
     advancementDerivedStateLookup: provider.createDefaultLookup?.()

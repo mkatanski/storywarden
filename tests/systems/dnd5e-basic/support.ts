@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { dnd5eSrdV1Provider } from '#domains/game-system/advancement-providers/dnd5e-srd-v1.js';
+import { dnd5eSrdV1Provider } from '#plugins/dnd5e-srd-v1/index.js';
 import type { RuntimeSubjectResourceStateRow } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import { defined } from '../../support/defined.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 // Shared fixtures for the dnd5e-basic module tests: module paths, starter templates,
 // derived-cache compilation, and compendium lookups.
@@ -32,7 +33,7 @@ export function templateFileNames(charactersRoot: string) {
 
 export function idsByKind(kind: string) {
   return (
-    loadSystemModule(moduleUrl)
+    loadSystemModule(moduleUrl, builtInAdvancementProviders)
       .compendium?.records.filter((record) => record.kind === kind)
       .map((record) => record.id)
       .sort() ?? []
@@ -91,14 +92,14 @@ export function templateWith(input: {
 }
 
 export function recordData(kind: string, id: string) {
-  return loadSystemModule(moduleUrl).compendium?.records.find(
+  return loadSystemModule(moduleUrl, builtInAdvancementProviders).compendium?.records.find(
     (record) => record.kind === kind && record.id === id
   )?.data as Record<string, unknown> | undefined;
 }
 
 export function recordSourceLocators(kind: string, id: string) {
   return (
-    loadSystemModule(moduleUrl)
+    loadSystemModule(moduleUrl, builtInAdvancementProviders)
       .compendium?.records.find((record) => record.kind === kind && record.id === id)
       ?.source.map((source) => source.locator)
       .sort() ?? []
@@ -107,7 +108,7 @@ export function recordSourceLocators(kind: string, id: string) {
 
 export function relationshipTargets(kind: string, id: string, relationshipKind: string) {
   return (
-    loadSystemModule(moduleUrl)
+    loadSystemModule(moduleUrl, builtInAdvancementProviders)
       .compendium?.records.find((record) => record.kind === kind && record.id === id)
       ?.relationships.filter((relationship) => relationship.kind === relationshipKind)
       .map((relationship) => `${relationship.target.kind}:${relationship.target.id}`)
@@ -116,7 +117,7 @@ export function relationshipTargets(kind: string, id: string, relationshipKind: 
 }
 
 export function compileStarterDerivedCache(fileName: string) {
-  const system = loadSystemModule(moduleUrl);
+  const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
   const moduleSheet = readStarterTemplate(fileName);
   const className = (moduleSheet.identity as Record<string, unknown>).className;
   const compiled = dnd5eSrdV1Provider.compile({

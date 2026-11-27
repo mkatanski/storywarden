@@ -7,10 +7,11 @@ import {
   recordSourceLocators,
   relationshipTargets
 } from './support.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('loads portable SRD source metadata and the Fighter seed record', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const srdSource = system.compendium?.sources.sources.find(
       (source) => source.id === 'srd_5_2_1'
     );
@@ -46,7 +47,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('ships required dnd5e rules sections and condition records', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.rules.map((rule) => rule.id).sort()).toEqual([
       'attack_and_damage',
@@ -132,7 +133,7 @@ describe('dnd5e-basic module', () => {
       'magic_initiate_druid'
     ]);
     const leaked =
-      loadSystemModule(moduleUrl)
+      loadSystemModule(moduleUrl, builtInAdvancementProviders)
         .compendium?.records.map((record) => record.id)
         .filter((id) => forbiddenIds.has(id)) ?? [];
 
@@ -233,7 +234,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('uses internal item ids for creature gear entries', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const itemIds = new Set(idsByKind('item'));
     const unresolvedGear =
       system.compendium?.records
@@ -269,7 +270,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('keeps Sage Wizard-origin spells separate from Wizard class support', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const wizardOriginSpells = system.compendium?.records
       .filter((record) => record.kind === 'spell')
       .filter((record) =>

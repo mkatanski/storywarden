@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { loadModuleExampleEntries, runModuleExamples } from '#use-cases/authoring/examples.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { examplesRoot, moduleUrl } from './support.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const entries = loadModuleExampleEntries(examplesRoot);
 
     expect(entries.map((entry) => (entry.ok ? entry.value.id : entry.fileName)).sort()).toEqual([

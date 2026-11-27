@@ -391,6 +391,21 @@ describe('openStorywarden', () => {
     });
   });
 
+  it('fails to resume a campaign pinned to a system that is not installed', async () => {
+    const dataDir = await createTempDir();
+    const campaignId = inspect(dataDir).repos.campaigns.create({
+      name: 'Lost Pin',
+      playMode: 'solo',
+      systemModuleId: 'missing-system',
+      systemModuleVersion: '9.9.9',
+      activePolicyVersion: 1
+    });
+
+    await expect(open(dataDir).resumeCampaign(campaignId)).rejects.toThrow(
+      'Installed system not found: missing-system@9.9.9'
+    );
+  });
+
   it('resumes into onboarding when the campaign has no playable character', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);

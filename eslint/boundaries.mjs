@@ -5,8 +5,9 @@
 export const LAYER_RULES = {
   apps: ['use-cases', 'shared'],
   'use-cases': ['tools', 'composition', 'domains', 'infra', 'shared'],
-  composition: ['tools', 'domains', 'infra', 'shared'],
+  composition: ['tools', 'plugins', 'domains', 'infra', 'shared'],
   tools: ['domains', 'infra', 'shared'],
+  plugins: ['domains', 'shared'],
   domains: ['infra', 'shared'],
   infra: ['shared'],
   shared: []
@@ -63,12 +64,22 @@ function layerPatterns(layer, requireDomainIndex) {
       )
     );
   }
-  const reachesDomains = LAYER_RULES[layer].includes('*') || LAYER_RULES[layer].includes('domains');
-  if (requireDomainIndex && reachesDomains) {
+  const reaches = (target) =>
+    LAYER_RULES[layer].includes('*') || LAYER_RULES[layer].includes(target);
+  if (requireDomainIndex && reaches('domains')) {
     patterns.push(
       pattern(
         '^#domains/[^/]+/(?!index\\.js$)',
         'Import a domain only through #domains/<domain>/index.js.'
+      )
+    );
+  }
+  // A plugin's index.ts is its public API, like a domain's.
+  if (requireDomainIndex && reaches('plugins')) {
+    patterns.push(
+      pattern(
+        '^#plugins/[^/]+/(?!index\\.js$)',
+        'Import a plugin only through #plugins/<plugin>/index.js.'
       )
     );
   }

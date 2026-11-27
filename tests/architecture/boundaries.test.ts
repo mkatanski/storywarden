@@ -44,7 +44,17 @@ describe('import boundaries', () => {
     ['src/apps/mcp-server/x.ts', '#composition/index.js'],
     ['src/apps/mcp-server/x.ts', '#use-cases/tool-server/launch.js'],
     ['src/apps/mcp-server/x.ts', '../tui/app.js'],
-    ['src/apps/module-check/x.ts', '#domains/game-system/index.js']
+    ['src/apps/module-check/x.ts', '#domains/game-system/index.js'],
+    ['src/domains/game-system/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/domains/actors/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/use-cases/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/tools/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/apps/tui/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/composition/x.ts', '#plugins/dnd5e-srd-v1/provider.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#composition/index.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#infra/db/database.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#domains/actors/advancement/types.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#plugins/dnd5e-srd-v1/lookup.js']
   ])('forbids %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
       1
@@ -76,6 +86,11 @@ describe('import boundaries', () => {
     ['src/apps/mcp-server/x.ts', '#use-cases/index.js'],
     ['src/apps/mcp-server/x.ts', './server.js'],
     ['src/apps/module-check/x.ts', '#shared/promise-try.js'],
+    ['src/composition/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#domains/actors/index.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#shared/json-pointer.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', './lookup.js'],
+    ['tests/x.test.ts', '#plugins/dnd5e-srd-v1/provider.js'],
     ['tests/x.test.ts', '#use-cases/storywarden.js'],
     ['tests/x.test.ts', '#domains/actors/characters/types.js']
   ])('allows %s importing %s', (file, specifier) => {

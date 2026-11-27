@@ -10,6 +10,7 @@ import { createCampaignRuntime } from '#composition/campaign-runtime.js';
 import { createSessionRuntime, runSessionStartup } from '#composition/session-runtime.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 import type { ToolEventMetadata } from '#tools/context.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
@@ -38,7 +39,13 @@ async function createSessionFixture(
   const turn = storage.repos.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
   const campaignRuntime = createCampaignRuntime(storage, {
     campaign: { id: campaignId, systemModuleId, systemModuleVersion },
-    system: loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, systemModuleId, systemModuleVersion)
+    system: loadPinnedSystemModule(
+      DEFAULT_SYSTEMS_ROOT,
+      systemModuleId,
+      systemModuleVersion,
+      builtInAdvancementProviders
+    ),
+    advancementProviders: builtInAdvancementProviders
   });
 
   return { storage, campaignId, turn, campaignRuntime };

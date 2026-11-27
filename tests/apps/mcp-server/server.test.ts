@@ -57,6 +57,7 @@ vi.mock('#use-cases/tool-server/persistent-tool-registry.js', () => ({
 }));
 
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 import { startMcpServer } from '#apps/mcp-server/server.js';
 import { resolutionResultSchema } from '#tools/resolution.js';
 import {
@@ -210,7 +211,12 @@ describe('startMcpServer', () => {
   it('builds the persistent registry from its options and connects one stdio transport', async () => {
     await startMcpServerQuietly(serverOptions);
 
-    expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith(serverOptions);
+    // The pinned module is loaded once and handed on with the registry it was validated against.
+    expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith({
+      ...serverOptions,
+      advancementProviders: builtInAdvancementProviders,
+      system: expect.objectContaining({ id: 'example-fantasy', version: '0.2.0' })
+    });
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
   });

@@ -1,3 +1,4 @@
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import { loadPinnedSystemModule, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 import {
   loadCampaignPolicy,
@@ -22,12 +23,14 @@ export function loadCampaignRuntimeResources(input: {
   campaign: PersistedCampaignConfig;
   campaignId: string;
   dataDir: string;
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
 }) {
   const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
   const system = loadPinnedSystemModule(
     DEFAULT_SYSTEMS_ROOT,
     input.campaign.systemModuleId,
-    input.campaign.systemModuleVersion
+    input.campaign.systemModuleVersion,
+    input.advancementProviders
   );
 
   const policy = loadCampaignPolicy({
@@ -56,11 +59,12 @@ export type CurrentCampaignResourcesDeps = {
   campaigns: Storage['repos']['campaigns'];
   campaignId: string;
   dataDir: string;
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
 };
 
 /** Reloads the resources from the campaign row as it is now, so policy activation takes effect. */
 export function loadCurrentCampaignRuntimeResources(deps: CurrentCampaignResourcesDeps) {
-  const { campaigns, campaignId, dataDir } = deps;
+  const { campaigns, campaignId, dataDir, advancementProviders } = deps;
   const campaign = campaigns.get(campaignId);
 
   if (!campaign) {
@@ -70,6 +74,7 @@ export function loadCurrentCampaignRuntimeResources(deps: CurrentCampaignResourc
   return loadCampaignRuntimeResources({
     campaign,
     campaignId,
-    dataDir
+    dataDir,
+    advancementProviders
   });
 }
