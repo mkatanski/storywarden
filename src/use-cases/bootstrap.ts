@@ -13,7 +13,7 @@ export type { LiveSession } from './live-session/types.js';
 export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}): LiveSession {
   const setup = setUpLiveSession(env, options);
   const { agentRuntime, dataFile, storage, sessionId } = setup;
-  const narration = createLiveNarration(setup, options);
+  const narration = createLiveNarration(setup);
 
   return {
     ...createSessionHandle(setup, narration),

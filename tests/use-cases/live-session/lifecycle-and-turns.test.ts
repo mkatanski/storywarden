@@ -588,7 +588,40 @@ describe('createLiveSession', () => {
     expect(readCheckpointLabels(dataDir, secondSession.session.id)).not.toContain('alpha');
   });
 
-  it('uses the injected agent runtime when narration is not overridden directly', async () => {
+  it('runs a turn with an in-process tool call that carries the turn id', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        agentRuntime: scripted.runtime
+      }
+    );
+    scripted.queueRuns({
+      toolCalls: [
+        {
+          name: 'register_narrative_ref',
+          arguments: { refKind: 'npc', refId: 'seer', displayName: 'The Seer' }
+        }
+      ],
+      reply: 'The seer looks up from the embers.'
+    });
+
+    await session.runGmTurn('I greet the seer.');
+
+    const events = session.listEvents();
+    const playerInput = events.find((event) => event.kind === 'player_input');
+    const registered = events.find((event) => event.kind === 'narrative_ref_registered');
+
+    expect(playerInput?.turnId).toEqual(expect.any(String));
+    expect(registered?.turnId).toBe(playerInput?.turnId);
+    expect(registered?.policyVersionId).toBe(playerInput?.policyVersionId);
+  });
+
+  it('narrates through the injected agent runtime', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(

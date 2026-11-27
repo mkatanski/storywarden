@@ -63,14 +63,11 @@ export async function openCampaignSession(
       sessionId,
       sessionTitle,
       agentRuntime: options.agentRuntime,
-      runNarration: options.runNarration,
-      runLifecycleNarration: options.runLifecycleNarration,
       advancementDerivedStateLookup: resolveAdvancementLookup(
         options.advancementDerivedStateLookup,
         campaign
       ),
-      generateCharacterSuggestion: options.generateCharacterSuggestion,
-      generateDraft: options.generateDraft
+      generateCharacterSuggestion: options.generateCharacterSuggestion
     });
     const opening = await session.runOpening(openSession ? 'resume' : 'new_session');
 

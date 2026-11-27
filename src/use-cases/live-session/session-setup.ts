@@ -124,7 +124,7 @@ function ensureLiveSessionRecord(
 
 /**
  * Opens storage, ensures the campaign and session, builds the campaign and session runtimes, runs
- * the startup step, and builds the tool registry. Everything a live session needs before it can
+ * the startup step, and builds the tool registry the GM gets. Everything a live session needs before it can
  * take input.
  */
 export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
@@ -144,7 +144,6 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
     dataDir,
     agentRuntime,
-    generateDraft: options.generateDraft,
     playMode
   });
   const { activeCampaign, campaignDir } = ensureLiveCampaign(campaigns, {
@@ -225,7 +224,6 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     campaignRuntime,
     sessionRuntime,
     policyService,
-    registry,
     state,
     agentRuntime,
     gmToolAccess,

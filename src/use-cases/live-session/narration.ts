@@ -1,4 +1,4 @@
-import { createNarrationRunners, type NarrationOptions } from './gm-runtime.js';
+import { createGmSession } from './gm/gm-session.js';
 import { runGmTurn, type GmTurnDeps } from './gm-turn.js';
 import {
   buildLifecycleContext,
@@ -11,24 +11,19 @@ import type { LiveSessionSetup } from './session-setup.js';
 import type { OpeningKind } from './types.js';
 
 /**
- * Wires the GM side of a live session: the narration runners, the context builders, the session
+ * Wires the GM side of a live session: the GM session, the context builders, the session
  * opening, the end of the session (wrap-up and close), and the free-text GM turn.
  */
-export function createLiveNarration(setup: LiveSessionSetup, options: NarrationOptions) {
-  const { storage, campaignRuntime, sessionRuntime, registry } = setup;
+export function createLiveNarration(setup: LiveSessionSetup) {
+  const { storage, campaignRuntime, sessionRuntime } = setup;
   const { campaignId, dataDir, sessionId } = setup;
   const { eventLog } = storage;
   const { campaigns, sessions, turns } = storage.repos;
-  const { runNarration, runLifecycleNarration } = createNarrationRunners(
-    {
-      agentRuntime: setup.agentRuntime,
-      gmToolAccess: setup.gmToolAccess,
-      gmPaths: setup.gmPaths,
-      campaignId,
-      campaigns
-    },
-    options
-  );
+  const gm = createGmSession({
+    runtime: setup.agentRuntime,
+    toolAccess: setup.gmToolAccess,
+    ...setup.gmPaths
+  });
   const loadRuntimeResources = () =>
     loadCurrentCampaignRuntimeResources({ campaigns, campaignId, dataDir });
   const contextDeps: NarrationContextDeps = {
@@ -48,8 +43,7 @@ export function createLiveNarration(setup: LiveSessionSetup, options: NarrationO
     sessionId,
     sessions,
     eventLog,
-    registry,
-    runLifecycleNarration,
+    gm,
     buildLifecycleContext: (input) => buildLifecycleContext(contextDeps, input)
   };
   const gmTurnDeps: GmTurnDeps = {
@@ -58,9 +52,8 @@ export function createLiveNarration(setup: LiveSessionSetup, options: NarrationO
     turns,
     eventLog,
     toolContext: sessionRuntime.toolContext,
-    registry,
     state: setup.state,
-    runNarration,
+    gm,
     loadRuntimeResources,
     buildNarrationContext: (input) => buildNarrationContext(contextDeps, input)
   };

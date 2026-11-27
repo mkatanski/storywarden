@@ -18,12 +18,6 @@ import {
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
 } from './live-session/defaults.js';
 
-type Draft = {
-  slug: string;
-  title: string;
-  synopsis: string;
-};
-
 type LocalStudioOptions = {
   autoPromote?: boolean;
   campaignId?: string;
@@ -31,8 +25,6 @@ type LocalStudioOptions = {
   dataDir?: string;
   /** The runtime the draft agent runs on; defaults to the configured provider. */
   agentRuntime?: AgentRuntime;
-  /** Transitional: removed in SW-54 Task 10. Tests script `agentRuntime` instead. */
-  generateDraft?: (input: { theme: string; playMode: PlayMode }) => Promise<Draft>;
   playMode?: PlayMode;
 };
 
@@ -57,9 +49,7 @@ export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
   });
 
   return createStudioService({
-    generateDraft:
-      options.generateDraft ??
-      createDraftGenerator(options.agentRuntime ?? createAgentRuntime(config.ai)),
+    generateDraft: createDraftGenerator(options.agentRuntime ?? createAgentRuntime(config.ai)),
     promoteDraft:
       options.autoPromote === false
         ? undefined
