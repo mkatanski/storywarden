@@ -1,4 +1,4 @@
-import type { SessionRuntime } from '../../../runtime/index.js';
+import type { SessionRuntime } from '#composition/index.js';
 import type { LiveCommandHandler } from '../types.js';
 
 export type CheckpointCommandDeps = {

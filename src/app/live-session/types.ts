@@ -1,8 +1,8 @@
-import type { CharacterCreationDraft } from '../../characters/creation-types.js';
-import type { AppConfig, PlayMode } from '../../core/types.js';
-import type { GmLifecycleContext, GmRunContext, GmRuntime } from '../../gm/types.js';
-import type { OwnedRuntimeCollectionsLookup } from '../../runtime/index.js';
-import type { ToolRegistry } from '../../tools/registry.js';
+import type { CharacterCreationDraft } from '#domains/actors/characters/creation-types.js';
+import type { AppConfig, PlayMode } from '#shared/core-types.js';
+import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
+import type { OwnedRuntimeCollectionsLookup } from '#composition/index.js';
+import type { ToolRegistry } from '#tools/registry.js';
 
 export type SessionInputResult = {
   output: string;

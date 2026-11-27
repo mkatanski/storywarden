@@ -6,9 +6,23 @@
   "engines": {
     "node": ">=22"
   },
+  "imports": {
+    "#entrypoints/*": "./src/entrypoints/*",
+    "#tui/*": "./src/tui/*",
+    "#app/*": "./src/app/*",
+    "#gm/*": "./src/gm/*",
+    "#mcp/*": "./src/mcp/*",
+    "#tools/*": "./src/tools/*",
+    "#composition/*": "./src/composition/*",
+    "#module-authoring/*": "./src/module-authoring/*",
+    "#system-modules/*": "./src/system-modules/*",
+    "#domains/*": "./src/domains/*",
+    "#infra/*": "./src/infra/*",
+    "#shared/*": "./src/shared/*"
+  },
   "scripts": {
-    "dev": "tsx src/cli.tsx",
-    "module:check": "tsx src/module-check-cli.ts",
+    "dev": "tsx src/entrypoints/cli.tsx",
+    "module:check": "tsx src/entrypoints/module-check.ts",
     "test": "vitest run --no-file-parallelism",
     "test:watch": "vitest",
     "check": "tsc --noEmit",

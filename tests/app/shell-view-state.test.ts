@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createCliShell } from '../../src/app/shell.js';
-import { promiseTry } from '../../src/core/promise-try.js';
+import { createCliShell } from '#app/shell.js';
+import { promiseTry } from '#shared/promise-try.js';
 
 const IDLE_COMMANDS = [
   'systems',

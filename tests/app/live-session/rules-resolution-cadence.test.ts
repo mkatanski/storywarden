@@ -1,11 +1,11 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createLiveSession } from '../../../src/app/bootstrap.js';
-import { createDatabase, runMigrations } from '../../../src/db/database.js';
-import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
-import { createEventLog } from '../../../src/memory/event-log.js';
-import { promiseTry } from '../../../src/core/promise-try.js';
+import { createLiveSession } from '#app/bootstrap.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { createEventLog } from '#domains/audit/event-log.js';
+import { promiseTry } from '#shared/promise-try.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);

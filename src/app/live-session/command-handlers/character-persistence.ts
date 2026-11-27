@@ -1,7 +1,7 @@
-import type { CharacterCreationDraft } from '../../../characters/creation-types.js';
-import type { CampaignRuntime, Storage } from '../../../runtime/index.js';
-import type { ToolContext } from '../../../tools/context.js';
-import { appendCharacterStateReconciledEvent } from '../../../tools/support/runtime-events.js';
+import type { CharacterCreationDraft } from '#domains/actors/characters/creation-types.js';
+import type { CampaignRuntime, Storage } from '#composition/index.js';
+import type { ToolContext } from '#tools/context.js';
+import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 
 export type CharacterPersistenceDeps = {
   campaignId: string;

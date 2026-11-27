@@ -1,4 +1,4 @@
-import { parseCommand } from '../../terminal/commands.js';
+import { parseCommand } from '../parse-command.js';
 import {
   createAuditCommandHandler,
   createExplainTurnCommandHandler

@@ -1,7 +1,7 @@
-import type { Visibility } from '../../audit/types.js';
-import type { CharacterStateReconciliation } from '../../character-state/projection-service.js';
-import type { ResourceMutationResult } from '../../character-state/resource-state-service.js';
-import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
+import type { Visibility } from '#domains/audit/types.js';
+import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
+import type { ResourceMutationResult } from '#domains/actors/state/resource-state-service.js';
+import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import type { CharacterProjectionRefreshReason, EventLogLike, ToolContext } from '../context.js';
 
 type EventMetadata = { turnId?: string; policyVersionId?: number };

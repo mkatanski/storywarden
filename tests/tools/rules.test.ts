@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
-import { rulesTools } from '../../src/tools/rules.js';
-import type { ToolContext } from '../../src/tools/context.js';
+import { createToolRegistry } from '#tools/registry.js';
+import { rulesTools } from '#tools/rules.js';
+import type { ToolContext } from '#tools/context.js';
 import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
 
 type RulesStubs = ToolContext['rules'];

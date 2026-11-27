@@ -1,12 +1,12 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import type { SceneState } from '../../src/core/types.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCheckpointService } from '../../src/engine/checkpoints.js';
-import type { ToolContext } from '../../src/tools/context.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
-import { sceneTools } from '../../src/tools/scene.js';
-import { DEFAULT_SCENE_STATE } from '../../src/session/support.js';
+import type { SceneState } from '#shared/core-types.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCheckpointService } from '#domains/campaign/checkpoints.js';
+import type { ToolContext } from '#tools/context.js';
+import { createToolRegistry } from '#tools/registry.js';
+import { sceneTools } from '#tools/scene.js';
+import { DEFAULT_SCENE_STATE } from '#domains/campaign/sessions/support.js';
 import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
 
 const ruins: SceneState = {

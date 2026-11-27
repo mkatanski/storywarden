@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { promiseTry } from '../core/promise-try.js';
+import { promiseTry } from '#shared/promise-try.js';
 import { defineTool, type Tool } from './define-tool.js';
 import { characterSummaryOutputSchema, nonEmptyStringInputSchema } from './schemas.js';
 import { appendCharacterStateReconciledEvent } from './support/runtime-events.js';

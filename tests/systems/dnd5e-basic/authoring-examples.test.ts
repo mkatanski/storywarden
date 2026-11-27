@@ -1,0 +1,66 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadModuleExampleEntries, runModuleExamples } from '#system-modules/examples.js';
+import { loadSystemModule } from '#system-modules/module-loader.js';
+import { examplesRoot, moduleUrl } from './support.js';
+
+describe('dnd5e-basic module', () => {
+  it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {
+    const system = loadSystemModule(moduleUrl);
+    const entries = loadModuleExampleEntries(examplesRoot);
+
+    expect(entries.map((entry) => (entry.ok ? entry.value.id : entry.fileName)).sort()).toEqual([
+      'channel_divinity_turn_undead',
+      'cleric_guiding_bolt',
+      'fighter_attack',
+      'goblin_encounter',
+      'short_rest_recovery',
+      'undead_encounter'
+    ]);
+    expect(entries.every((entry) => entry.ok)).toBe(true);
+
+    const examples = entries.flatMap((entry) => (entry.ok ? [entry.value] : []));
+    const guidingBolt = examples.find((example) => example.id === 'cleric_guiding_bolt');
+    const turnUndead = examples.find((example) => example.id === 'channel_divinity_turn_undead');
+
+    expect(guidingBolt).toMatchObject({
+      kind: 'resolution',
+      request: {
+        method: 'attack',
+        payload: {
+          profileId: 'spell_attack',
+          actorSubject: { kind: 'character', id: 'elian_voss' },
+          actor: { source: 'rolled' },
+          opponentSubject: { kind: 'character', id: 'skeleton' }
+        }
+      }
+    });
+    expect(turnUndead).toMatchObject({
+      kind: 'effect',
+      request: {
+        method: 'apply',
+        payload: {
+          characterId: 'skeleton',
+          effectId: 'frightened',
+          reasonCode: 'turn_undead_tracking_only'
+        }
+      }
+    });
+
+    const results = await runModuleExamples(system, examplesRoot, examples);
+
+    expect(
+      results.every((result) => result.ok),
+      JSON.stringify(results, null, 2)
+    ).toBe(true);
+  });
+
+  it('ships the Shrine Below Briarbridge as authoring proof material, not runtime data', () => {
+    const proofPath = path.join(examplesRoot, 'the-shrine-below-briarbridge.md');
+    const proof = fs.readFileSync(proofPath, 'utf8');
+
+    expect(proof).toContain('authoring/proof material');
+    expect(proof).toContain('not runtime campaign data');
+  });
+});

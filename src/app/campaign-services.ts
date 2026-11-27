@@ -1,7 +1,11 @@
 import path from 'node:path';
-import { loadPinnedSystemModule } from '../modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '../modules/module-root.js';
-import { createCampaignRuntime, openStorage, type CampaignRuntimeInput } from '../runtime/index.js';
+import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import {
+  createCampaignRuntime,
+  openStorage,
+  type CampaignRuntimeInput
+} from '#composition/index.js';
 
 /**
  * Character onboarding services for the shell, before the campaign has any session. Built from the

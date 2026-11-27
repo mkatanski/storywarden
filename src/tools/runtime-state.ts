@@ -1,8 +1,8 @@
 import * as z from 'zod';
-import { visibilitySchema } from '../audit/types.js';
-import type { ResourceMutationResult } from '../character-state/resource-state-service.js';
-import { promiseTry } from '../core/promise-try.js';
-import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
+import { visibilitySchema } from '#domains/audit/types.js';
+import type { ResourceMutationResult } from '#domains/actors/state/resource-state-service.js';
+import { promiseTry } from '#shared/promise-try.js';
+import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';

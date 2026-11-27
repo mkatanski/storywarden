@@ -1,8 +1,8 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import { Text } from 'ink';
-import { useMouse } from '../../src/tui/hooks/use-mouse.js';
-import type { MouseEvent } from '../../src/tui/mouse/parse.js';
+import { useMouse } from '#tui/hooks/use-mouse.js';
+import type { MouseEvent } from '#tui/mouse/parse.js';
 
 type MouseEventHandler = (event: MouseEvent) => void;
 

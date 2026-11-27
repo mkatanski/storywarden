@@ -2,9 +2,9 @@ import * as z from 'zod';
 import type {
   RecoveryApplicationResult,
   RecoveryContext
-} from '../character-state/recovery-service.js';
-import { promiseTry } from '../core/promise-try.js';
-import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
+} from '#domains/actors/state/recovery-service.js';
+import { promiseTry } from '#shared/promise-try.js';
+import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import { removeEffectResultSchema } from './effects.js';

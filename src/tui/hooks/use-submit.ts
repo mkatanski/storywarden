@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { Message } from './use-messages.js';
-import { toErrorMessage } from '../../core/error-message.js';
+import { toErrorMessage } from '#shared/error-message.js';
 
 type ShellLike = {
   handleInput(line: string): Promise<{ output: string }>;

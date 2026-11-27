@@ -1,7 +1,7 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
-import { MessageView } from '../../src/tui/components/message.js';
-import type { Message } from '../../src/tui/hooks/use-messages.js';
+import { MessageView } from '#tui/components/message.js';
+import type { Message } from '#tui/hooks/use-messages.js';
 
 describe('MessageView', () => {
   it('renders a user message with "you ▸" label', () => {

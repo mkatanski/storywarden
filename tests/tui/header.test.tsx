@@ -1,7 +1,7 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
-import { Header } from '../../src/tui/components/header.js';
-import type { ShellViewState } from '../../src/app/shell.js';
+import { Header } from '#tui/components/header.js';
+import type { ShellViewState } from '#app/shell.js';
 
 describe('Header', () => {
   it('renders app name, campaign, session, system, play mode and phase when all extras are present', () => {

@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from '../../src/tui/markdown/render.js';
+import { renderMarkdown } from '#tui/markdown/render.js';
 
 describe('renderMarkdown', () => {
   it('wraps bold in ANSI bold sequences', () => {

@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { recoveryTools } from '../../src/tools/recovery.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+import { recoveryTools } from '#tools/recovery.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 

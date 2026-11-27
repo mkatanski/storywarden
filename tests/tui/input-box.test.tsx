@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
-import { InputBox } from '../../src/tui/components/input-box.js';
+import { InputBox } from '#tui/components/input-box.js';
 
 type HarnessProps = {
   onSubmit?: (value: string) => void;

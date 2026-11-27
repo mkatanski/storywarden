@@ -1,13 +1,13 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { expect } from '../../support/expect.js';
-import { narrativeTools } from '../../../src/tools/narrative.js';
-import { createToolRegistry } from '../../../src/tools/registry.js';
+import { narrativeTools } from '#tools/narrative.js';
+import { createToolRegistry } from '#tools/registry.js';
 import {
   discardPendingNarrativeInfluences,
   drainPendingNarrativeInfluencesForSession,
   finalizePendingNarrativeInfluences
-} from '../../../src/tools/support/narrative-influence.js';
+} from '#tools/support/narrative-influence.js';
 import { seedNarrativeToolContext } from './seed-narrative-tool-context.js';
 
 const influencePayloadSchema = z.object({

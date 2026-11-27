@@ -1,7 +1,7 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
-import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
-import { SuggestionPopup } from '../../src/tui/components/suggestion-popup.js';
+import { COMMAND_CATALOG } from '#app/command-catalog.js';
+import { SuggestionPopup } from '#tui/components/suggestion-popup.js';
 
 describe('SuggestionPopup', () => {
   it('filters idle commands by prefix "ca" and marks the selected row', () => {

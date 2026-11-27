@@ -1,5 +1,5 @@
-import type { ContextPacket } from '../memory/context-packet.js';
-import type { PlayMode } from '../core/types.js';
+import type { ContextPacket } from './context/context-packet.js';
+import type { PlayMode } from '#shared/core-types.js';
 import type {
   FailForwardMode,
   InformationGenerosity,
@@ -9,7 +9,7 @@ import type {
   RetreatSafetyValve,
   RewardCadence,
   RollDisposition
-} from '../policy/types.js';
+} from '#domains/campaign/policy/types.js';
 
 export type GmPolicySummary = {
   version: number;

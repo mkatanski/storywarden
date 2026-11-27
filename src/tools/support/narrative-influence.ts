@@ -1,5 +1,5 @@
-import type { OwnerAuditEntry } from '../../audit/types.js';
-import type { PendingNarrativeInfluenceRow } from '../../db/repositories/pending-narrative-influence-repository.js';
+import type { OwnerAuditEntry } from '#domains/audit/types.js';
+import type { PendingNarrativeInfluenceRow } from '#domains/narrative/pending-narrative-influence-repository.js';
 import type { ToolContext, ToolEventMetadata } from '../context.js';
 
 export type NarrativeInfluenceContext = Pick<

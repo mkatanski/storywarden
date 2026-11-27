@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectionReducer, type SelectionState } from '../../src/tui/hooks/use-selection.js';
+import { selectionReducer, type SelectionState } from '#tui/hooks/use-selection.js';
 
 const EMPTY: SelectionState = { selection: null, copiedCharCount: null };
 

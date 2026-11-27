@@ -1,10 +1,10 @@
 import {
   buildTurnExplanationDossier,
   serializeTurnExplanation
-} from '../../../audit/explain-turn.js';
-import { collectOwnerAuditEntries, serializeOwnerAudit } from '../../../audit/turn-audit.js';
-import type { AuditEventEntry, OwnerAuditEntry } from '../../../audit/types.js';
-import type { Storage } from '../../../runtime/index.js';
+} from '#domains/audit/explain-turn.js';
+import { collectOwnerAuditEntries, serializeOwnerAudit } from '#domains/audit/turn-audit.js';
+import type { AuditEventEntry, OwnerAuditEntry } from '#domains/audit/types.js';
+import type { Storage } from '#composition/index.js';
 import type { LiveCommandHandler } from '../types.js';
 
 export type AuditCommandDeps = {

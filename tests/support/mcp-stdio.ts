@@ -5,13 +5,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
 import { expect } from './expect.js';
-import type { createLiveSession } from '../../src/app/bootstrap.js';
-import { createSystemRuntimeSupport } from '../../src/app/system-runtime-support.js';
-import { visibilitySchema } from '../../src/audit/types.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
-import { loadSystemModule } from '../../src/modules/module-loader.js';
-import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
+import type { createLiveSession } from '#app/bootstrap.js';
+import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { visibilitySchema } from '#domains/audit/types.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { loadSystemModule } from '#system-modules/module-loader.js';
+import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -63,6 +63,14 @@ export async function releaseStdioResources() {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 }
 
+/** An empty temporary directory, removed by `releaseStdioResources`. */
+export async function createTempDir(prefix: string) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+
+  return dir;
+}
+
 /** A temporary data directory holding one dnd5e campaign and its first policy file. */
 export async function createCampaignDataDir(campaignName: string) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-mcp-stdio-'));
@@ -99,8 +107,11 @@ export function parseMcpLaunchConfig(codexConfig: unknown) {
 }
 
 /** Launches the MCP server with that command and connects the real MCP SDK client over stdio. */
-export async function connectMcpClient(launch: { command: string; args: string[] }) {
-  const transport = new StdioClientTransport({ ...launch, stderr: 'pipe' });
+export async function connectMcpClient(
+  launch: { command: string; args: string[] },
+  options: { cwd?: string } = {}
+) {
+  const transport = new StdioClientTransport({ ...launch, ...options, stderr: 'pipe' });
   const client = new Client({ name: 'codex-dm-stdio-test', version: '0.0.0' });
 
   // Registered before connecting, so cleanup also stops a server whose handshake failed.

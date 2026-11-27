@@ -1,7 +1,7 @@
-import { toErrorMessage } from '../../core/error-message.js';
-import type { GmLifecycleContext } from '../../gm/types.js';
-import type { Storage } from '../../runtime/index.js';
-import type { ToolRegistry } from '../../tools/registry.js';
+import { toErrorMessage } from '#shared/error-message.js';
+import type { GmLifecycleContext } from '#gm/types.js';
+import type { Storage } from '#composition/index.js';
+import type { ToolRegistry } from '#tools/registry.js';
 import type { LifecycleContextInput } from './narration-context.js';
 import type { LifecycleNarrationRunner, OpeningKind, SessionInputResult } from './types.js';
 

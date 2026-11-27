@@ -1,18 +1,18 @@
-import type { PackScopedRef } from '../../../src/capabilities/types.js';
-import { createEffectStateService } from '../../../src/character-state/effect-state-service.js';
-import { createRecoveryService } from '../../../src/character-state/recovery-service.js';
-import { createResourceStateService } from '../../../src/character-state/resource-state-service.js';
-import { createDatabase, runMigrations } from '../../../src/db/database.js';
-import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
-import { createCharacterRepository } from '../../../src/db/repositories/character-repository.js';
-import { createOwnedItemRepository } from '../../../src/db/repositories/owned-item-repository.js';
-import { createPreparedPowerRepository } from '../../../src/db/repositories/prepared-power-repository.js';
-import { createRuntimeSubjectEffectRepository } from '../../../src/db/repositories/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '../../../src/db/repositories/runtime-subject-resource-repository.js';
-import { createSessionRepository } from '../../../src/db/repositories/session-repository.js';
-import { createEventLog } from '../../../src/memory/event-log.js';
-import { createOwnedRuntimeCollectionsService } from '../../../src/owned-runtime-collections/service.js';
-import type { ToolContext } from '../../../src/tools/context.js';
+import type { PackScopedRef } from '#system-modules/capabilities.js';
+import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
+import { createRecoveryService } from '#domains/actors/state/recovery-service.js';
+import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
+import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
+import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { createEventLog } from '#domains/audit/event-log.js';
+import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import type { ToolContext } from '#tools/context.js';
 import { createFakeToolContext } from './fake-tool-context.js';
 
 /**

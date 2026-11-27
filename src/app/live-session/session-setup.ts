@@ -1,20 +1,20 @@
 import path from 'node:path';
-import { assertAdvancementDerivedStateLookupConfigured } from '../../advancement-derived-state/service.js';
-import { loadConfig, type EnvInput } from '../../config/env.js';
-import type { AppConfig, PlayMode } from '../../core/types.js';
-import { assertSafePathSegment } from '../../filesystem/path-segment.js';
-import { createPolicyService } from '../../policy/policy-service.js';
+import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/advancement/service.js';
+import { loadConfig, type EnvInput } from '#infra/config/env.js';
+import type { AppConfig, PlayMode } from '#shared/core-types.js';
+import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { createPolicyService } from '#domains/campaign/policy/policy-service.js';
 import {
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
   runSessionStartup,
   type Storage
-} from '../../runtime/index.js';
-import { DEFAULT_SCENE_STATE } from '../../session/support.js';
-import { createToolRegistry } from '../../tools/registry.js';
-import { drainPendingNarrativeInfluencesForSession } from '../../tools/support/narrative-influence.js';
-import { buildCampaignDir, ensureCampaignPolicyFile } from '../campaign-files.js';
+} from '#composition/index.js';
+import { DEFAULT_SCENE_STATE } from '#domains/campaign/sessions/support.js';
+import { createToolRegistry } from '#tools/registry.js';
+import { drainPendingNarrativeInfluencesForSession } from '#tools/support/narrative-influence.js';
+import { buildCampaignDir, ensureCampaignPolicyFile } from '#domains/campaign/campaign-files.js';
 import { createLocalStudio } from '../studio.js';
 import {
   DEFAULT_CAMPAIGN_ID,

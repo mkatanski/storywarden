@@ -1,6 +1,6 @@
 import * as z from 'zod';
-import { promiseTry } from '../core/promise-try.js';
-import type { ResolutionResult } from '../resolution/types.js';
+import { promiseTry } from '#shared/promise-try.js';
+import type { ResolutionResult } from '#domains/resolution/types.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import {

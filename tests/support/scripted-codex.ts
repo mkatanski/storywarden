@@ -1,5 +1,5 @@
 import { callTool, connectMcpClient, parseMcpLaunchConfig } from './mcp-stdio.js';
-import type { createCodexGmRuntime } from '../../src/gm/codex-gm.js';
+import type { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 
 /** The Codex SDK client factory that `createCodexGmRuntime` takes as its seam. */
 export type CreateCodexClient = NonNullable<Parameters<typeof createCodexGmRuntime>[2]>;

@@ -1,17 +1,17 @@
 import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createSystemRuntimeSupport } from '../app/system-runtime-support.js';
-import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
-import { loadPinnedSystemModule } from '../modules/module-loader.js';
-import { toErrorMessage } from '../core/error-message.js';
+import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
+import { toErrorMessage } from '#shared/error-message.js';
 
-export { resolutionResultSchema } from '../tools/resolution.js';
+export { resolutionResultSchema } from '#tools/resolution.js';
 export {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema
-} from '../tools/runtime-state.js';
+} from '#tools/runtime-state.js';
 
 type CliOptions = {
   campaignId: string;

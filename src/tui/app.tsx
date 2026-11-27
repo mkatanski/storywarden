@@ -14,7 +14,7 @@ import { useScrollbackViewport, useScrollKeys } from './hooks/use-scrollback-vie
 import { useSelectionResets, useSelectionTracking } from './hooks/use-selection-tracking.js';
 import { usePopupKeys, useSlashPopup } from './hooks/use-slash-popup.js';
 import { useSubmit } from './hooks/use-submit.js';
-import type { CliShell } from '../app/shell.js';
+import type { CliShell } from '#app/shell.js';
 
 type Props = {
   shell: Pick<

@@ -1,6 +1,6 @@
 import * as z from 'zod';
-import { promiseTry } from '../core/promise-try.js';
-import { rollDice } from '../engine/dice.js';
+import { promiseTry } from '#shared/promise-try.js';
+import { rollDice } from '#domains/resolution/dice.js';
 import { defineTool, type Tool } from './define-tool.js';
 
 export const diceTools: readonly Tool[] = [

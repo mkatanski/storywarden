@@ -1,12 +1,12 @@
-import type { GmRunContext } from '../../gm/types.js';
-import type { Storage } from '../../runtime/index.js';
-import { appendRecap } from '../../session/support.js';
-import type { ToolContext } from '../../tools/context.js';
-import type { ToolRegistry } from '../../tools/registry.js';
+import type { GmRunContext } from '#gm/types.js';
+import type { Storage } from '#composition/index.js';
+import { appendRecap } from '#domains/campaign/sessions/support.js';
+import type { ToolContext } from '#tools/context.js';
+import type { ToolRegistry } from '#tools/registry.js';
 import {
   discardPendingNarrativeInfluences,
   finalizePendingNarrativeInfluences
-} from '../../tools/support/narrative-influence.js';
+} from '#tools/support/narrative-influence.js';
 import type { NarrationContextInput } from './narration-context.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
 import type { LiveSessionState, NarrationRunner, SessionInputResult } from './types.js';

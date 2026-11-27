@@ -1,25 +1,25 @@
-import type { OwnerAuditEntry, Visibility } from '../audit/types.js';
-import type { createCadenceService } from '../cadence/service.js';
-import type { EffectStateService } from '../character-state/effect-state-service.js';
-import type { CharacterStateReconciliation } from '../character-state/projection-service.js';
-import type { RecoveryStateService } from '../character-state/recovery-service.js';
-import type { ResourceStateService } from '../character-state/resource-state-service.js';
-import type { createCharacterService } from '../characters/service.js';
-import type { CharacterSummary } from '../core/types.js';
+import type { OwnerAuditEntry, Visibility } from '#domains/audit/types.js';
+import type { createCadenceService } from '#domains/cadence/service.js';
+import type { EffectStateService } from '#domains/actors/state/effect-state-service.js';
+import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
+import type { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
+import type { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import type { createCharacterService } from '#domains/actors/characters/service.js';
+import type { CharacterSummary } from '#shared/core-types.js';
 import type {
   FinalizablePendingNarrativeInfluenceRow,
   PendingNarrativeInfluenceRow
-} from '../db/repositories/pending-narrative-influence-repository.js';
-import type { RuntimeSubjectEffectStateRow } from '../db/repositories/runtime-subject-effect-repository.js';
-import type { RuntimeSubjectResourceStateRow } from '../db/repositories/runtime-subject-resource-repository.js';
-import type { SessionRepository } from '../db/repositories/session-repository.js';
-import type { createCheckpointService } from '../engine/checkpoints.js';
-import type { EntityInstantiationService } from '../entity-instantiation/service.js';
-import type { createNarrativeStateService } from '../narrative-state/service.js';
-import type { OwnedRuntimeCollectionsService } from '../owned-runtime-collections/service.js';
-import type { createResolutionService } from '../resolution/service.js';
-import type { createRulesService } from '../rules/rules-service.js';
-import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
+} from '#domains/narrative/pending-narrative-influence-repository.js';
+import type { RuntimeSubjectEffectStateRow } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import type { RuntimeSubjectResourceStateRow } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import type { SessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import type { createCheckpointService } from '#domains/campaign/checkpoints.js';
+import type { EntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
+import type { createNarrativeStateService } from '#domains/narrative/service.js';
+import type { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import type { createResolutionService } from '#domains/resolution/service.js';
+import type { createRulesService } from '#domains/rules/rules-service.js';
+import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 
 export type ToolEventMetadata = { turnId: string; policyVersionId: number };
 

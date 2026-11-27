@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { useInput } from 'ink';
-import type { CommandSuggestion } from '../../app/command-catalog.js';
+import type { CommandSuggestion } from '#app/command-catalog.js';
 import { filterCommands } from '../components/suggestion-popup.js';
 
 export type SlashPopup = {

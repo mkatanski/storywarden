@@ -1,10 +1,13 @@
-import { loadPinnedSystemModule } from '../../modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '../../modules/module-root.js';
-import { loadCampaignPolicy } from '../../policy/policy-loader.js';
-import { buildGmEnginePolicy, buildGmPolicySummary } from '../../policy/policy-summary.js';
-import { resolvePromptBundle } from '../../prompts/prompt-resolver.js';
-import type { Storage } from '../../runtime/index.js';
-import { buildCampaignDir, toDirectoryUrl } from '../campaign-files.js';
+import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import { loadCampaignPolicy } from '#domains/campaign/policy/policy-loader.js';
+import {
+  buildGmEnginePolicy,
+  buildGmPolicySummary
+} from '#domains/campaign/policy/policy-summary.js';
+import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';
+import type { Storage } from '#composition/index.js';
+import { buildCampaignDir, toDirectoryUrl } from '#domains/campaign/campaign-files.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
 
 type PersistedCampaignConfig = {
