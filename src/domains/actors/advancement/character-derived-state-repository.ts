@@ -6,7 +6,7 @@ import {
   type DerivedOutputDocument
 } from './types.js';
 import type { GameDb } from '#infra/db/database.js';
-import { parseJsonColumn, prepareRowQuery } from '#infra/db/row-query.js';
+import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const characterDerivedStateRowSchema = z.object({
   characterId: z.string(),
@@ -14,11 +14,30 @@ const characterDerivedStateRowSchema = z.object({
   derivedOutputDocumentJson: z.string()
 });
 
-export function createCharacterDerivedStateRepository(db: GameDb) {
-  const selectByCharacter = prepareRowQuery(db, {
-    label: 'character derived state',
-    row: characterDerivedStateRowSchema,
-    sql: `
+type CharacterDerivedStateRow = z.infer<typeof characterDerivedStateRowSchema>;
+
+/** One character's compiled advancement state and derived output document. */
+export type CharacterDerivedStateRecord = {
+  characterId: string;
+  advancementState: AdvancementState;
+  document: DerivedOutputDocument;
+};
+
+/** The derived state an advancement provider compiled for each runtime character, one per character. */
+export interface CharacterDerivedStateRepository {
+  /** Stores the character's derived state, replacing the one stored before. */
+  upsert(input: CharacterDerivedStateRecord): void;
+  get(characterId: string): CharacterDerivedStateRecord | null;
+}
+
+export class SqliteCharacterDerivedStateRepository implements CharacterDerivedStateRepository {
+  private readonly selectByCharacter: RowQuery<CharacterDerivedStateRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectByCharacter = prepareRowQuery(db, {
+      label: 'character derived state',
+      row: characterDerivedStateRowSchema,
+      sql: `
             SELECT
               character_id AS characterId,
               advancement_state_json AS advancementStateJson,
@@ -26,15 +45,12 @@ export function createCharacterDerivedStateRepository(db: GameDb) {
             FROM character_derived_state_documents
             WHERE character_id = ?
           `
-  });
+    });
+  }
 
-  return {
-    upsert(input: {
-      characterId: string;
-      advancementState: AdvancementState;
-      document: DerivedOutputDocument;
-    }) {
-      db.prepare(
+  upsert(input: CharacterDerivedStateRecord): void {
+    this.db
+      .prepare(
         `
           INSERT INTO character_derived_state_documents (
             character_id,
@@ -50,32 +66,38 @@ export function createCharacterDerivedStateRepository(db: GameDb) {
             derived_output_document_json = excluded.derived_output_document_json,
             updated_at = CURRENT_TIMESTAMP
         `
-      ).run({
+      )
+      .run({
         characterId: input.characterId,
         advancementStateJson: JSON.stringify(input.advancementState),
         derivedOutputDocumentJson: JSON.stringify(input.document)
       });
-    },
-    get(characterId: string) {
-      const row = selectByCharacter.get(characterId);
+  }
 
-      if (!row) {
-        return null;
-      }
+  get(characterId: string): CharacterDerivedStateRecord | null {
+    const row = this.selectByCharacter.get(characterId);
 
-      const owner = `character ${row.characterId}`;
-
-      return {
-        characterId: row.characterId,
-        advancementState: parseJsonColumn(advancementStateSchema, row.advancementStateJson, {
-          column: 'advancement_state_json',
-          owner
-        }),
-        document: parseJsonColumn(derivedOutputDocumentSchema, row.derivedOutputDocumentJson, {
-          column: 'derived_output_document_json',
-          owner
-        })
-      };
+    if (!row) {
+      return null;
     }
-  };
+
+    const owner = `character ${row.characterId}`;
+
+    return {
+      characterId: row.characterId,
+      advancementState: parseJsonColumn(advancementStateSchema, row.advancementStateJson, {
+        column: 'advancement_state_json',
+        owner
+      }),
+      document: parseJsonColumn(derivedOutputDocumentSchema, row.derivedOutputDocumentJson, {
+        column: 'derived_output_document_json',
+        owner
+      })
+    };
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createCharacterDerivedStateRepository(db: GameDb): CharacterDerivedStateRepository {
+  return new SqliteCharacterDerivedStateRepository(db);
 }

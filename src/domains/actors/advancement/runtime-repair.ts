@@ -3,28 +3,22 @@ import {
   summarizeModuleSheet
 } from '../characters/summary.js';
 import type { RuntimeCharacter } from '../characters/types.js';
-import type {
-  AdvancementDerivedStateLookup,
-  CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView
-} from './types.js';
+import type { AdvancementDerivedStateService } from './service.js';
+import type { AdvancementDerivedStateLookup, DerivedRuntimeCollectionsView } from './types.js';
 
-type AdvancementDerivedStateServiceLike = {
-  isEnabled?: () => boolean;
-  needsRebuild(input: { character: RuntimeCharacter }): boolean;
-  compile(input: {
-    characterId: string;
-    sheetVersion: number;
-    moduleSheet: Record<string, unknown>;
-    runtimeCollections?: DerivedRuntimeCollectionsView;
-    lookup: AdvancementDerivedStateLookup;
-  }): CompiledCharacterDerivedState | null;
-  upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void;
-};
+/**
+ * What a rebuild uses of the derived-state service. Without `isEnabled`, a service counts as
+ * enabled.
+ */
+type DerivedStateRebuildService = Pick<
+  AdvancementDerivedStateService,
+  'needsRebuild' | 'compile' | 'upsert'
+> &
+  Partial<Pick<AdvancementDerivedStateService, 'isEnabled'>>;
 
 export function rebuildCharacterDerivedStateIfStale(input: {
   character: RuntimeCharacter;
-  advancementDerivedStateService?: AdvancementDerivedStateServiceLike;
+  advancementDerivedStateService?: DerivedStateRebuildService;
   advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   runtimeCollections?: DerivedRuntimeCollectionsView;
   characterRepo: {

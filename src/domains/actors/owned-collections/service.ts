@@ -12,39 +12,30 @@ import type {
 
 type CharacterOwnerRef = Extract<RuntimeSubjectRef, { kind: 'character' }>;
 
-export type OwnedRuntimeCollectionsService = {
-  getOwnedItem(itemInstanceId: string): OwnedItemInstance | null;
-  listGrantedPowerRefs(owner: RuntimeSubjectRef): PackScopedRef[];
-  grantItem(input: {
-    owner: RuntimeSubjectRef;
-    itemRef: PackScopedRef;
-    quantity: number;
-  }): OwnedItemInstance;
-  setItemLocation(input: {
-    itemInstanceId: string;
-    location: OwnedItemLocation;
-    assignmentKey?: string;
-  }): OwnedItemInstance;
-  listOwnedItems(owner: RuntimeSubjectRef): OwnedItemInstance[];
-  preparePower(input: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): PreparedPowerState;
-  unpreparePower(input: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): void;
-  listPowerState(owner: RuntimeSubjectRef): PowerStateView;
-  reconcileCharacterCollections(input: {
-    owner: RuntimeSubjectRef;
-    grantedPowerRefs: PackScopedRef[];
-    isItemAssignmentLegal: (item: OwnedItemInstance) => boolean;
-    isPreparationLegal: (powerRef: PackScopedRef) => boolean;
-  }): {
-    illegalAssignments: Array<{
-      itemInstanceId: string;
-      fromLocation: Exclude<OwnedItemLocation, 'carried'>;
-      assignmentKey?: string;
-    }>;
-    removedPreparedPowers: PackScopedRef[];
-  };
+/** An item whose assignment became illegal, which reconciliation moved back to `carried`. */
+export type IllegalItemAssignment = {
+  itemInstanceId: string;
+  fromLocation: Exclude<OwnedItemLocation, 'carried'>;
+  assignmentKey?: string;
 };
 
-export type OwnedRuntimeCollectionsServiceInput = {
+export type ReconcileCharacterCollectionsInput = {
+  owner: RuntimeSubjectRef;
+  grantedPowerRefs: PackScopedRef[];
+  isItemAssignmentLegal: (item: OwnedItemInstance) => boolean;
+  isPreparationLegal: (powerRef: PackScopedRef) => boolean;
+};
+
+export type CharacterCollectionsReconciliation = {
+  illegalAssignments: IllegalItemAssignment[];
+  removedPreparedPowers: PackScopedRef[];
+};
+
+/**
+ * What `OwnedRuntimeCollectionsService` needs: the two repositories, the powers a character is
+ * granted, and the system module's optional rules for item locations and power preparation.
+ */
+export type OwnedRuntimeCollectionsServiceDeps = {
   ownedItems: OwnedItemRepository;
   preparedPowers: PreparedPowerRepository;
   listGrantedPowerRefs: (owner: CharacterOwnerRef) => PackScopedRef[];
@@ -83,142 +74,181 @@ function buildGrantedView(
   }));
 }
 
-export function createOwnedRuntimeCollectionsService(
-  input: OwnedRuntimeCollectionsServiceInput
-): OwnedRuntimeCollectionsService {
-  return {
-    getOwnedItem(itemInstanceId) {
-      return input.ownedItems.get(itemInstanceId);
-    },
-    listGrantedPowerRefs(owner) {
-      assertCharacterOwner(owner);
-      return input.listGrantedPowerRefs(owner);
-    },
-    grantItem({ owner, itemRef, quantity }) {
-      assertCharacterOwner(owner);
+/**
+ * A character's owned items and prepared powers. Only characters own collections; every method
+ * rejects any other owner.
+ */
+export class OwnedRuntimeCollectionsService {
+  constructor(private readonly deps: OwnedRuntimeCollectionsServiceDeps) {}
 
-      if (!Number.isInteger(quantity) || quantity < 1) {
-        throw new Error('Owned item quantity must be a positive integer');
-      }
+  getOwnedItem(itemInstanceId: string): OwnedItemInstance | null {
+    return this.deps.ownedItems.get(itemInstanceId);
+  }
 
-      return input.ownedItems.create({
-        owner,
-        itemRef,
-        quantity,
-        location: 'carried',
-        moduleState: {}
-      });
-    },
-    setItemLocation({ itemInstanceId, location, assignmentKey }) {
-      const existing = input.ownedItems.get(itemInstanceId);
+  listGrantedPowerRefs(owner: RuntimeSubjectRef): PackScopedRef[] {
+    assertCharacterOwner(owner);
+    return this.deps.listGrantedPowerRefs(owner);
+  }
 
-      if (!existing) {
-        throw new Error(`Owned item not found: ${itemInstanceId}`);
-      }
+  grantItem({
+    owner,
+    itemRef,
+    quantity
+  }: {
+    owner: RuntimeSubjectRef;
+    itemRef: PackScopedRef;
+    quantity: number;
+  }): OwnedItemInstance {
+    assertCharacterOwner(owner);
 
-      assertCharacterOwner(existing.owner);
-      input.validateItemLocation?.({
-        owner: existing.owner,
-        item: existing,
-        location,
-        ...(assignmentKey !== undefined ? { assignmentKey } : {})
-      });
-
-      const updated = input.ownedItems.updateLocation({
-        id: itemInstanceId,
-        location,
-        assignmentKey
-      });
-
-      if (!updated) {
-        throw new Error(`Owned item not found: ${itemInstanceId}`);
-      }
-
-      return updated;
-    },
-    listOwnedItems(owner) {
-      assertCharacterOwner(owner);
-      return input.ownedItems.listByOwner(owner);
-    },
-    preparePower({ owner, powerRef }) {
-      assertCharacterOwner(owner);
-      const grantedPowerRefs = input.listGrantedPowerRefs(owner);
-
-      if (!hasPowerRef(grantedPowerRefs, powerRef)) {
-        throw new Error(`Power is not granted: ${powerRef.kind}:${powerRef.id}`);
-      }
-
-      input.validatePreparedPower?.({
-        owner,
-        powerRef,
-        grantedPowerRefs,
-        preparedPowerRefs: input.preparedPowers.listByOwner(owner).map((entry) => entry.powerRef)
-      });
-
-      return input.preparedPowers.create({
-        owner,
-        powerRef
-      });
-    },
-    unpreparePower({ owner, powerRef }) {
-      assertCharacterOwner(owner);
-      input.preparedPowers.delete(owner, powerRef);
-    },
-    listPowerState(owner) {
-      assertCharacterOwner(owner);
-      const grantedPowerRefs = input.listGrantedPowerRefs(owner);
-
-      return {
-        granted: buildGrantedView(owner, grantedPowerRefs),
-        prepared: input.preparedPowers.listByOwner(owner)
-      };
-    },
-    reconcileCharacterCollections({
-      owner,
-      grantedPowerRefs,
-      isItemAssignmentLegal,
-      isPreparationLegal
-    }) {
-      assertCharacterOwner(owner);
-      const illegalAssignments: Array<{
-        itemInstanceId: string;
-        fromLocation: Exclude<OwnedItemLocation, 'carried'>;
-        assignmentKey?: string;
-      }> = [];
-      const removedPreparedPowers: PackScopedRef[] = [];
-
-      for (const item of input.ownedItems.listByOwner(owner)) {
-        if (item.location === 'carried' || isItemAssignmentLegal(item)) {
-          continue;
-        }
-
-        input.ownedItems.updateLocation({
-          id: item.id,
-          location: 'carried'
-        });
-        illegalAssignments.push({
-          itemInstanceId: item.id,
-          fromLocation: item.location,
-          ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
-        });
-      }
-
-      for (const prepared of input.preparedPowers.listByOwner(owner)) {
-        if (
-          hasPowerRef(grantedPowerRefs, prepared.powerRef) &&
-          isPreparationLegal(prepared.powerRef)
-        ) {
-          continue;
-        }
-
-        input.preparedPowers.delete(owner, prepared.powerRef);
-        removedPreparedPowers.push(prepared.powerRef);
-      }
-
-      return {
-        illegalAssignments,
-        removedPreparedPowers
-      };
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      throw new Error('Owned item quantity must be a positive integer');
     }
-  };
+
+    return this.deps.ownedItems.create({
+      owner,
+      itemRef,
+      quantity,
+      location: 'carried',
+      moduleState: {}
+    });
+  }
+
+  setItemLocation({
+    itemInstanceId,
+    location,
+    assignmentKey
+  }: {
+    itemInstanceId: string;
+    location: OwnedItemLocation;
+    assignmentKey?: string;
+  }): OwnedItemInstance {
+    const existing = this.deps.ownedItems.get(itemInstanceId);
+
+    if (!existing) {
+      throw new Error(`Owned item not found: ${itemInstanceId}`);
+    }
+
+    assertCharacterOwner(existing.owner);
+    this.deps.validateItemLocation?.({
+      owner: existing.owner,
+      item: existing,
+      location,
+      ...(assignmentKey !== undefined ? { assignmentKey } : {})
+    });
+
+    const updated = this.deps.ownedItems.updateLocation({
+      id: itemInstanceId,
+      location,
+      assignmentKey
+    });
+
+    if (!updated) {
+      throw new Error(`Owned item not found: ${itemInstanceId}`);
+    }
+
+    return updated;
+  }
+
+  listOwnedItems(owner: RuntimeSubjectRef): OwnedItemInstance[] {
+    assertCharacterOwner(owner);
+    return this.deps.ownedItems.listByOwner(owner);
+  }
+
+  preparePower({
+    owner,
+    powerRef
+  }: {
+    owner: RuntimeSubjectRef;
+    powerRef: PackScopedRef;
+  }): PreparedPowerState {
+    assertCharacterOwner(owner);
+    const grantedPowerRefs = this.deps.listGrantedPowerRefs(owner);
+
+    if (!hasPowerRef(grantedPowerRefs, powerRef)) {
+      throw new Error(`Power is not granted: ${powerRef.kind}:${powerRef.id}`);
+    }
+
+    this.deps.validatePreparedPower?.({
+      owner,
+      powerRef,
+      grantedPowerRefs,
+      preparedPowerRefs: this.deps.preparedPowers.listByOwner(owner).map((entry) => entry.powerRef)
+    });
+
+    return this.deps.preparedPowers.create({
+      owner,
+      powerRef
+    });
+  }
+
+  unpreparePower({ owner, powerRef }: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): void {
+    assertCharacterOwner(owner);
+    this.deps.preparedPowers.delete(owner, powerRef);
+  }
+
+  listPowerState(owner: RuntimeSubjectRef): PowerStateView {
+    assertCharacterOwner(owner);
+    const grantedPowerRefs = this.deps.listGrantedPowerRefs(owner);
+
+    return {
+      granted: buildGrantedView(owner, grantedPowerRefs),
+      prepared: this.deps.preparedPowers.listByOwner(owner)
+    };
+  }
+
+  /**
+   * Moves every item whose assignment is no longer legal back to `carried`, and unprepares every
+   * power that is no longer granted or no longer legal to prepare.
+   */
+  reconcileCharacterCollections({
+    owner,
+    grantedPowerRefs,
+    isItemAssignmentLegal,
+    isPreparationLegal
+  }: ReconcileCharacterCollectionsInput): CharacterCollectionsReconciliation {
+    assertCharacterOwner(owner);
+    const illegalAssignments: IllegalItemAssignment[] = [];
+    const removedPreparedPowers: PackScopedRef[] = [];
+
+    for (const item of this.deps.ownedItems.listByOwner(owner)) {
+      if (item.location === 'carried' || isItemAssignmentLegal(item)) {
+        continue;
+      }
+
+      this.deps.ownedItems.updateLocation({
+        id: item.id,
+        location: 'carried'
+      });
+      illegalAssignments.push({
+        itemInstanceId: item.id,
+        fromLocation: item.location,
+        ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
+      });
+    }
+
+    for (const prepared of this.deps.preparedPowers.listByOwner(owner)) {
+      if (
+        hasPowerRef(grantedPowerRefs, prepared.powerRef) &&
+        isPreparationLegal(prepared.powerRef)
+      ) {
+        continue;
+      }
+
+      this.deps.preparedPowers.delete(owner, prepared.powerRef);
+      removedPreparedPowers.push(prepared.powerRef);
+    }
+
+    return {
+      illegalAssignments,
+      removedPreparedPowers
+    };
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createOwnedRuntimeCollectionsService(
+  deps: OwnedRuntimeCollectionsServiceDeps
+): OwnedRuntimeCollectionsService {
+  return new OwnedRuntimeCollectionsService(deps);
 }

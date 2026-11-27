@@ -1,40 +1,23 @@
 import type { RuntimeCharacter } from '../characters/types.js';
 import type {
-  AdvancementDerivedActorStateConfig,
+  AdvancementDerivedActorStateContract,
+  AdvancementDerivedStateSystem
+} from '../ports.js';
+import type {
+  CharacterDerivedStateRecord,
+  CharacterDerivedStateRepository
+} from './character-derived-state-repository.js';
+import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProviderRegistry,
   CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView
+  DerivedRuntimeCollectionsView,
+  RegisteredAdvancementDerivedStateProvider
 } from './types.js';
 import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry.js';
 
-type AdvancementDerivedStateRepository = {
-  get(characterId: string): {
-    characterId: string;
-    advancementState: CompiledCharacterDerivedState['advancementState'];
-    document: CompiledCharacterDerivedState['document'];
-  } | null;
-  upsert(input: {
-    characterId: string;
-    advancementState: CompiledCharacterDerivedState['advancementState'];
-    document: CompiledCharacterDerivedState['document'];
-  }): void;
-};
-
-type AdvancementDerivedActorStateContract = {
-  provider: string;
-  configPath: string;
-  config: AdvancementDerivedActorStateConfig;
-};
-
-type AdvancementDerivedStateSystemLike = {
-  id?: string;
-  version?: string;
-  advancementDerivedActorState?: AdvancementDerivedActorStateContract;
-};
-
 export function assertAdvancementDerivedStateLookupConfigured(input: {
-  system: AdvancementDerivedStateSystemLike;
+  system: AdvancementDerivedStateSystem;
   advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   consumer: string;
 }) {
@@ -52,78 +35,116 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
   );
 }
 
-export function createAdvancementDerivedStateService(input: {
-  system: AdvancementDerivedStateSystemLike;
-  repo: AdvancementDerivedStateRepository;
+/**
+ * What `AdvancementDerivedStateService` needs: the pinned system module, the repository it keeps
+ * compiled state in, the provider registry it resolves the module's provider in, and optionally a
+ * clock for `compiledAt`.
+ */
+export type AdvancementDerivedStateServiceDeps = {
+  system: AdvancementDerivedStateSystem;
+  repo: CharacterDerivedStateRepository;
   providers: AdvancementDerivedStateProviderRegistry;
   now?: () => string;
-}) {
-  const contract = input.system.advancementDerivedActorState;
-  const provider = contract
-    ? resolveAdvancementDerivedStateProviderFrom(contract.provider, input.providers)
-    : null;
+};
 
-  return {
-    isEnabled() {
-      return !!contract && !!provider;
-    },
-    get(characterId: string) {
-      return input.repo.get(characterId);
-    },
-    needsRebuild(inputValue: { character: RuntimeCharacter }) {
-      if (!contract || !provider) {
-        return false;
-      }
+/** One character's sheet, as `AdvancementDerivedStateService.compile` reads it. */
+export type CompileCharacterDerivedStateInput = {
+  characterId: string;
+  sheetVersion: number;
+  moduleSheet: Record<string, unknown>;
+  runtimeCollections?: DerivedRuntimeCollectionsView;
+  lookup: AdvancementDerivedStateLookup;
+};
 
-      const persisted = input.repo.get(inputValue.character.id);
+/**
+ * Compiles characters' advancement into derived state with the provider the system module names,
+ * and keeps the compiled state. Without the `advancement_derived_actor_state` capability it is
+ * disabled: nothing needs a rebuild and nothing compiles.
+ */
+export class AdvancementDerivedStateService {
+  private readonly contract: AdvancementDerivedActorStateContract | undefined;
+  private readonly provider: RegisteredAdvancementDerivedStateProvider | null;
 
-      if (!persisted) {
-        return true;
-      }
+  constructor(private readonly deps: AdvancementDerivedStateServiceDeps) {
+    this.contract = deps.system.advancementDerivedActorState;
+    this.provider = this.contract
+      ? resolveAdvancementDerivedStateProviderFrom(this.contract.provider, deps.providers)
+      : null;
+  }
 
-      return (
-        persisted.document.providerId !== provider.id ||
-        persisted.document.providerVersion !== provider.version ||
-        persisted.document.sourceSheetVersion !== inputValue.character.sheetVersion
-      );
-    },
-    compile(inputValue: {
-      characterId: string;
-      sheetVersion: number;
-      moduleSheet: Record<string, unknown>;
-      runtimeCollections?: DerivedRuntimeCollectionsView;
-      lookup: AdvancementDerivedStateLookup;
-    }) {
-      if (!contract || !provider) {
-        return null;
-      }
+  isEnabled(): boolean {
+    return !!this.contract && !!this.provider;
+  }
 
-      const compiled = provider.compile({
-        characterId: inputValue.characterId,
-        sheetVersion: inputValue.sheetVersion,
-        moduleSheet: inputValue.moduleSheet,
-        runtimeCollections: inputValue.runtimeCollections,
-        config: contract.config,
-        lookup: inputValue.lookup
-      });
+  get(characterId: string): CharacterDerivedStateRecord | null {
+    return this.deps.repo.get(characterId);
+  }
 
-      return {
-        ...compiled,
-        document: {
-          ...compiled.document,
-          providerId: provider.id,
-          providerVersion: provider.version,
-          sourceSheetVersion: inputValue.sheetVersion,
-          compiledAt: input.now?.() ?? new Date().toISOString()
-        }
-      };
-    },
-    upsert(inputValue: { characterId: string; compiled: CompiledCharacterDerivedState }) {
-      input.repo.upsert({
-        characterId: inputValue.characterId,
-        advancementState: inputValue.compiled.advancementState,
-        document: inputValue.compiled.document
-      });
+  /**
+   * Whether the stored state is missing, or was compiled by another provider, another provider
+   * version, or from another sheet version.
+   */
+  needsRebuild(input: { character: RuntimeCharacter }): boolean {
+    const provider = this.provider;
+
+    if (!this.contract || !provider) {
+      return false;
     }
-  };
+
+    const persisted = this.deps.repo.get(input.character.id);
+
+    if (!persisted) {
+      return true;
+    }
+
+    return (
+      persisted.document.providerId !== provider.id ||
+      persisted.document.providerVersion !== provider.version ||
+      persisted.document.sourceSheetVersion !== input.character.sheetVersion
+    );
+  }
+
+  compile(input: CompileCharacterDerivedStateInput): CompiledCharacterDerivedState | null {
+    const contract = this.contract;
+    const provider = this.provider;
+
+    if (!contract || !provider) {
+      return null;
+    }
+
+    const compiled = provider.compile({
+      characterId: input.characterId,
+      sheetVersion: input.sheetVersion,
+      moduleSheet: input.moduleSheet,
+      runtimeCollections: input.runtimeCollections,
+      config: contract.config,
+      lookup: input.lookup
+    });
+
+    return {
+      ...compiled,
+      document: {
+        ...compiled.document,
+        providerId: provider.id,
+        providerVersion: provider.version,
+        sourceSheetVersion: input.sheetVersion,
+        compiledAt: this.deps.now?.() ?? new Date().toISOString()
+      }
+    };
+  }
+
+  upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void {
+    this.deps.repo.upsert({
+      characterId: input.characterId,
+      advancementState: input.compiled.advancementState,
+      document: input.compiled.document
+    });
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createAdvancementDerivedStateService(
+  deps: AdvancementDerivedStateServiceDeps
+): AdvancementDerivedStateService {
+  return new AdvancementDerivedStateService(deps);
 }
