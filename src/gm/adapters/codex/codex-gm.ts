@@ -31,7 +31,9 @@ type CreateCodexClient = (
 };
 
 const require = createRequire(import.meta.url);
-const MCP_SERVER_PATH = fileURLToPath(new URL('../../../mcp/server.ts', import.meta.url));
+const MCP_SERVER_PATH = fileURLToPath(
+  new URL('../../../entrypoints/mcp-server.ts', import.meta.url)
+);
 const SYSTEMS_ROOT = fileURLToPath(new URL('../../../../systems', import.meta.url));
 const TSX_LOADER_PATH = require.resolve('tsx');
 
