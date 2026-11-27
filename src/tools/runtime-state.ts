@@ -1,13 +1,19 @@
 import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
-import type { ResourceMutationResult, RuntimeSubjectRef } from '#domains/actors/index.js';
+import type {
+  EffectStateService,
+  ResourceMutationResult,
+  ResourceStateService,
+  RuntimeSubjectRef
+} from '#domains/actors/index.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import { promiseTry } from '#shared/promise-try.js';
-import type { ToolContext } from './context.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
 import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';
 import { characterSubject } from './support/character-subject.js';
 import { appendResourceStateChangedEvent } from './support/runtime-events.js';
-import { assertScopedSubject } from './support/scope.js';
+import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+import { Tool } from './tool-decorator.js';
 
 export const runtimeResourceStateSchema = z.object({
   subject: runtimeSubjectRefOutputSchema,
@@ -50,6 +56,38 @@ export const resourceMutationSchema = z.object({
   visibility: visibilitySchema
 });
 
+const getCharacterRuntimeStateInput = z.object({
+  characterId: nonEmptyStringInputSchema
+});
+
+const resourceAmountInput = z.object({
+  characterId: nonEmptyStringInputSchema,
+  resourceId: nonEmptyStringInputSchema,
+  amount: z.number().int().min(1),
+  reasonCode: nonEmptyStringInputSchema
+});
+
+const setResourceValueInput = z.object({
+  characterId: nonEmptyStringInputSchema,
+  resourceId: nonEmptyStringInputSchema,
+  value: z.number().int().min(0),
+  reasonCode: nonEmptyStringInputSchema
+});
+
+type ResourceAmountInput = {
+  subject: RuntimeSubjectRef;
+  resourceId: string;
+  amount: number;
+  reasonCode: string;
+};
+
+type ResourceValueInput = {
+  subject: RuntimeSubjectRef;
+  resourceId: string;
+  value: number;
+  reasonCode: string;
+};
+
 function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null }>(effect: T) {
   const { exclusiveSlotKey, ...rest } = effect;
 
@@ -59,163 +97,183 @@ function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null
   };
 }
 
-export function getSubjectRuntimeState(ctx: ToolContext, subject: RuntimeSubjectRef) {
-  const scopedSubject = assertScopedSubject(ctx, subject);
-
-  return {
-    subject: scopedSubject,
-    resources: ctx.resourceStateService.listResources(scopedSubject).map((resource) => ({
-      subject: resource.subject,
-      resourceId: resource.resourceId,
-      currentValue: resource.currentValue,
-      maxValue: resource.maxValue,
-      visibility: resource.visibility
-    })),
-    effects: ctx.effectStateService.listEffects(scopedSubject).map((effect) =>
-      normalizeRuntimeEffectState({
-        id: effect.id,
-        subject: effect.subject,
-        effectId: effect.effectId,
-        status: effect.status,
-        visibility: effect.visibility,
-        exclusiveSlotKey: effect.exclusiveSlotKey,
-        durationJson: effect.durationJson,
-        stateJson: effect.stateJson
-      })
-    )
-  };
-}
-
-export type SubjectRuntimeState = ReturnType<typeof getSubjectRuntimeState>;
-
-type ResourceAmountInput = {
-  subject: RuntimeSubjectRef;
-  resourceId: string;
-  amount: number;
-  reasonCode: string;
+/**
+ * What the runtime-state tools use: the campaign scope and its characters, the session's event
+ * log and transaction runner, and the resource and effect state services.
+ */
+export type RuntimeStateToolsDeps = ScopeContext & {
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  /** Read on every append, so events carry the turn metadata current at that moment. */
+  getEventMetadata: () => EventMetadata | undefined;
+  resourceStateService: Pick<
+    ResourceStateService,
+    'listResources' | 'restoreResource' | 'setResourceValue' | 'spendResource'
+  >;
+  effectStateService: Pick<EffectStateService, 'listEffects'>;
 };
 
-function mutateSubjectResource(
-  ctx: ToolContext,
-  subject: RuntimeSubjectRef,
-  mutate: () => ResourceMutationResult
-): ResourceMutationResult {
-  const metadata = ctx.getEventMetadata();
+/** The tools for a character's live runtime resources and effects. */
+export class RuntimeStateTools {
+  constructor(private readonly deps: RuntimeStateToolsDeps) {}
 
-  assertScopedSubject(ctx, subject);
-
-  const result = mutate();
-
-  appendResourceStateChangedEvent({
-    eventLog: ctx.eventLog,
-    metadata,
-    result,
-    sessionId: ctx.sessionId,
-    source: 'runtime_tool'
-  });
-
-  return result;
-}
-
-export function spendSubjectResource(
-  ctx: ToolContext,
-  input: ResourceAmountInput
-): ResourceMutationResult {
-  return mutateSubjectResource(ctx, input.subject, () =>
-    ctx.resourceStateService.spendResource(input)
-  );
-}
-
-export function restoreSubjectResource(
-  ctx: ToolContext,
-  input: ResourceAmountInput
-): ResourceMutationResult {
-  return mutateSubjectResource(ctx, input.subject, () =>
-    ctx.resourceStateService.restoreResource(input)
-  );
-}
-
-export function setSubjectResourceValue(
-  ctx: ToolContext,
-  input: { subject: RuntimeSubjectRef; resourceId: string; value: number; reasonCode: string }
-): ResourceMutationResult {
-  return mutateSubjectResource(ctx, input.subject, () =>
-    ctx.resourceStateService.setResourceValue(input)
-  );
-}
-
-const resourceAmountInputSchema = z.object({
-  characterId: nonEmptyStringInputSchema,
-  resourceId: nonEmptyStringInputSchema,
-  amount: z.number().int().min(1),
-  reasonCode: nonEmptyStringInputSchema
-});
-
-export const runtimeStateTools: readonly DefinedTool[] = [
-  defineTool({
+  @Tool({
     name: 'get_character_runtime_state',
     description: 'Return live runtime resources and active effects for one character.',
-    input: z.object({
-      characterId: nonEmptyStringInputSchema
-    }),
-    output: runtimeStateEnvelopeSchema,
-    handler: ({ characterId }, ctx) =>
-      promiseTry(() => getSubjectRuntimeState(ctx, characterSubject(characterId)))
-  }),
-  defineTool({
+    input: getCharacterRuntimeStateInput,
+    output: runtimeStateEnvelopeSchema
+  })
+  getCharacterRuntimeState({
+    characterId
+  }: z.output<typeof getCharacterRuntimeStateInput>): Promise<
+    z.output<typeof runtimeStateEnvelopeSchema>
+  > {
+    return promiseTry(() => this.getSubjectRuntimeState(characterSubject(characterId)));
+  }
+
+  @Tool({
     name: 'spend_resource',
     description: 'Spend a live runtime resource from a character.',
-    input: resourceAmountInputSchema,
-    output: resourceMutationSchema,
-    handler: ({ characterId, resourceId, amount, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() =>
-          spendSubjectResource(ctx, {
-            subject: characterSubject(characterId),
-            resourceId,
-            amount,
-            reasonCode
-          })
-        )
+    input: resourceAmountInput,
+    output: resourceMutationSchema
+  })
+  spendResource({
+    characterId,
+    resourceId,
+    amount,
+    reasonCode
+  }: z.output<typeof resourceAmountInput>): Promise<z.output<typeof resourceMutationSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() =>
+        this.spendSubjectResource({
+          subject: characterSubject(characterId),
+          resourceId,
+          amount,
+          reasonCode
+        })
       )
-  }),
-  defineTool({
+    );
+  }
+
+  @Tool({
     name: 'restore_resource',
     description: 'Restore a live runtime resource for a character.',
-    input: resourceAmountInputSchema,
-    output: resourceMutationSchema,
-    handler: ({ characterId, resourceId, amount, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() =>
-          restoreSubjectResource(ctx, {
-            subject: characterSubject(characterId),
-            resourceId,
-            amount,
-            reasonCode
-          })
-        )
+    input: resourceAmountInput,
+    output: resourceMutationSchema
+  })
+  restoreResource({
+    characterId,
+    resourceId,
+    amount,
+    reasonCode
+  }: z.output<typeof resourceAmountInput>): Promise<z.output<typeof resourceMutationSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() =>
+        this.restoreSubjectResource({
+          subject: characterSubject(characterId),
+          resourceId,
+          amount,
+          reasonCode
+        })
       )
-  }),
-  defineTool({
+    );
+  }
+
+  @Tool({
     name: 'set_resource_value',
     description: 'Set a live runtime resource to an exact value.',
-    input: z.object({
-      characterId: nonEmptyStringInputSchema,
-      resourceId: nonEmptyStringInputSchema,
-      value: z.number().int().min(0),
-      reasonCode: nonEmptyStringInputSchema
-    }),
-    output: resourceMutationSchema,
-    handler: ({ characterId, resourceId, value, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() =>
-          setSubjectResourceValue(ctx, {
-            subject: characterSubject(characterId),
-            resourceId,
-            value,
-            reasonCode
-          })
-        )
-      )
+    input: setResourceValueInput,
+    output: resourceMutationSchema
   })
-];
+  setResourceValue({
+    characterId,
+    resourceId,
+    value,
+    reasonCode
+  }: z.output<typeof setResourceValueInput>): Promise<z.output<typeof resourceMutationSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() =>
+        this.setSubjectResourceValue({
+          subject: characterSubject(characterId),
+          resourceId,
+          value,
+          reasonCode
+        })
+      )
+    );
+  }
+
+  /**
+   * Spends a resource of any runtime subject, not only a character, and logs the change with the
+   * subject in its payload. The tools pass a character subject; it runs in the caller's
+   * transaction.
+   */
+  spendSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
+    return this.mutateSubjectResource(input.subject, () =>
+      this.deps.resourceStateService.spendResource(input)
+    );
+  }
+
+  /** Like `spendSubjectResource`, for restoring a resource. */
+  restoreSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
+    return this.mutateSubjectResource(input.subject, () =>
+      this.deps.resourceStateService.restoreResource(input)
+    );
+  }
+
+  /** Like `spendSubjectResource`, for setting a resource to an exact value. */
+  setSubjectResourceValue(input: ResourceValueInput): ResourceMutationResult {
+    return this.mutateSubjectResource(input.subject, () =>
+      this.deps.resourceStateService.setResourceValue(input)
+    );
+  }
+
+  private getSubjectRuntimeState(subject: RuntimeSubjectRef) {
+    const scopedSubject = assertScopedSubject(this.deps, subject);
+
+    return {
+      subject: scopedSubject,
+      resources: this.deps.resourceStateService.listResources(scopedSubject).map((resource) => ({
+        subject: resource.subject,
+        resourceId: resource.resourceId,
+        currentValue: resource.currentValue,
+        maxValue: resource.maxValue,
+        visibility: resource.visibility
+      })),
+      effects: this.deps.effectStateService.listEffects(scopedSubject).map((effect) =>
+        normalizeRuntimeEffectState({
+          id: effect.id,
+          subject: effect.subject,
+          effectId: effect.effectId,
+          status: effect.status,
+          visibility: effect.visibility,
+          exclusiveSlotKey: effect.exclusiveSlotKey,
+          durationJson: effect.durationJson,
+          stateJson: effect.stateJson
+        })
+      )
+    };
+  }
+
+  private mutateSubjectResource(
+    subject: RuntimeSubjectRef,
+    mutate: () => ResourceMutationResult
+  ): ResourceMutationResult {
+    const metadata = this.deps.getEventMetadata();
+
+    assertScopedSubject(this.deps, subject);
+
+    const result = mutate();
+
+    appendResourceStateChangedEvent({
+      eventLog: this.deps.eventLog,
+      metadata,
+      result,
+      sessionId: this.deps.sessionId,
+      source: 'runtime_tool'
+    });
+
+    return result;
+  }
+}
