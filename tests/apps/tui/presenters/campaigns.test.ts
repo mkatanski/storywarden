@@ -82,6 +82,17 @@ describe('presentSessionEnd', () => {
     });
   });
 
+  it('leaves out a blank wrap-up so only the system reply remains', () => {
+    expect(presentSessionEnd({ kind: 'wrapped_up', wrapUp: { text: '' } })).toEqual({
+      gm: null,
+      system: 'Session ended.'
+    });
+    expect(presentSessionEnd({ kind: 'wrapped_up', wrapUp: { text: '  \n ' } })).toEqual({
+      gm: null,
+      system: 'Session ended.'
+    });
+  });
+
   it('folds a failed wrap-up into one system reply', () => {
     expect(presentSessionEnd({ kind: 'wrap_up_failed', message: 'boom' })).toEqual({
       gm: null,

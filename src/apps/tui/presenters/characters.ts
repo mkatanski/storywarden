@@ -1,8 +1,6 @@
-import type { DraftChoiceOutcome, SessionHandle } from '#use-cases/index.js';
+import type { CharacterSummary, DraftChoiceOutcome } from '#use-cases/index.js';
 
-type CharacterSummaries = ReturnType<SessionHandle['characters']['list']>;
-
-export function presentCharacterList(characters: CharacterSummaries): string {
+export function presentCharacterList(characters: CharacterSummary[]): string {
   if (characters.length === 0) {
     return 'No characters in campaign.';
   }

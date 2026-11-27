@@ -1,6 +1,4 @@
-import type { AuditEntry, SessionHandle } from '#use-cases/index.js';
-
-type TurnExplanation = ReturnType<SessionHandle['explainTurn']>;
+import type { AuditEntry, TurnExplanationDossier } from '#use-cases/index.js';
 
 export function presentAudit(entries: AuditEntry[]): string {
   if (entries.length === 0) {
@@ -22,7 +20,7 @@ export function presentAudit(entries: AuditEntry[]): string {
   )}`;
 }
 
-export function presentTurnExplanation(dossier: TurnExplanation): string {
+export function presentTurnExplanation(dossier: TurnExplanationDossier | null): string {
   if (!dossier) {
     return 'Explain turn: no recorded turn found.';
   }

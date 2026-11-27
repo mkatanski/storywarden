@@ -1,6 +1,9 @@
-import type { ActivePolicyView, CheckpointInfo, RuleHit, SessionHandle } from '#use-cases/index.js';
-
-type PolicyDiff = ReturnType<SessionHandle['policy']['diff']>;
+import type {
+  ActivePolicyView,
+  CheckpointInfo,
+  PolicyDiffEntry,
+  RuleHit
+} from '#use-cases/index.js';
 
 export function presentRuleHit(hit: RuleHit | null, query: string): string {
   return hit ? `Rule: ${hit.title} (${query})` : 'Rule: not found';
@@ -25,7 +28,7 @@ export function presentPolicyShown(view: ActivePolicyView): string {
 export function presentPolicyDiff(
   fromVersion: number,
   toVersion: number,
-  diff: PolicyDiff
+  diff: PolicyDiffEntry[]
 ): string {
   return `Policy diff ${fromVersion} -> ${toVersion}:\n${JSON.stringify(diff, null, 2)}`;
 }

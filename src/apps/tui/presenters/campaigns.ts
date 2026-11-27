@@ -48,7 +48,9 @@ export function presentSessionEnd(result: SessionEndResult): {
   system: string;
 } {
   if (result.kind === 'wrapped_up') {
-    return { gm: result.wrapUp.text, system: 'Session ended.' };
+    const wrapUp = result.wrapUp.text;
+
+    return { gm: wrapUp.trim() === '' ? null : wrapUp, system: 'Session ended.' };
   }
 
   return { gm: null, system: `GM wrap-up failed: ${result.message}\n\nSession ended.` };
