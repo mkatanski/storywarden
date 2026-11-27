@@ -10,7 +10,10 @@ export class CharacterScope {
   private readonly scope: ScopeCoordinates;
 
   constructor(
-    private readonly characters: Pick<CharacterRepository, 'get' | 'listByCampaign' | 'listSummaries'>,
+    private readonly characters: Pick<
+      CharacterRepository,
+      'get' | 'listByCampaign' | 'listSummaries'
+    >,
     scope: ScopeCoordinates
   ) {
     this.scope = {

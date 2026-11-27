@@ -5,7 +5,7 @@ import type {
   AdvancementState,
   DerivedOutputDocument
 } from './advancement/types.js';
-import type { CharacterServiceDeps } from './characters/service/types.js';
+import type { CharacterServiceDeps, RuntimeCharacterRecord } from './characters/service/types.js';
 import type { OwnedItemInstance } from './owned-collections/types.js';
 import type { RuntimeSubjectRef } from './runtime-subject.js';
 import type { EffectsDocument, ResourcesDocument } from './state/types.js';
@@ -59,11 +59,11 @@ export interface CombatantRemoval {
  */
 export interface OwnedRuntimeCollectionsLookup {
   isItemAssignmentLegal?: (input: {
-    character: Record<string, unknown>;
+    character: RuntimeCharacterRecord;
     item: OwnedItemInstance;
   }) => boolean;
   isPreparationLegal?: (input: {
-    character: Record<string, unknown>;
+    character: RuntimeCharacterRecord;
     powerRef: PackScopedRef;
     preparedPowerRefs?: PackScopedRef[];
     grantedPowerRefs?: PackScopedRef[];

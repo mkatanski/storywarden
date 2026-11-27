@@ -72,23 +72,23 @@ describe('OwnedCollectionLegality', () => {
   it('throws on an illegal item assignment', () => {
     const { legality } = legalityWith({ isItemAssignmentLegal: () => false });
 
-    expect(() =>
-      legality.validateItemLocation({ owner, item: shield, location: 'equipped' })
-    ).toThrow('Illegal item assignment for item:shield at equipped');
+    expect(() => {
+      legality.validateItemLocation({ owner, item: shield, location: 'equipped' });
+    }).toThrow('Illegal item assignment for item:shield at equipped');
   });
 
   it('throws on an illegal power preparation, passing the granted and prepared powers', () => {
     const isPreparationLegal = vi.fn(() => false);
     const { legality } = legalityWith({ isPreparationLegal });
 
-    expect(() =>
+    expect(() => {
       legality.validatePreparedPower({
         owner,
         powerRef: bless,
         grantedPowerRefs: [bless],
         preparedPowerRefs: []
-      })
-    ).toThrow('Illegal power preparation: spell:bless');
+      });
+    }).toThrow('Illegal power preparation: spell:bless');
     expect(isPreparationLegal).toHaveBeenCalledWith({
       character: hero,
       powerRef: bless,
@@ -100,13 +100,13 @@ describe('OwnedCollectionLegality', () => {
   it('requires the character to be in scope when the lookup has the rule', () => {
     const { legality } = legalityWith({ isItemAssignmentLegal: () => true });
 
-    expect(() =>
+    expect(() => {
       legality.validateItemLocation({
         owner: { kind: 'character', id: 'pc_other' },
         item: shield,
         location: 'equipped'
-      })
-    ).toThrow('Character not found: pc_other');
+      });
+    }).toThrow('Character not found: pc_other');
   });
 
   it('allows everything, without looking the character up, for a rule the lookup lacks', () => {

@@ -73,7 +73,8 @@ async function createFixture(options: { withSession: boolean }) {
     runtime: campaignRuntime.actors,
     session
   });
-  const eventKinds = () => storage.audit.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
+  const eventKinds = () =>
+    storage.audit.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
 
   return { storage, characters, eventKinds };
 }

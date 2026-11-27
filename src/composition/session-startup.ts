@@ -16,7 +16,10 @@ function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
 }
 
 function buildRuntimeCollectionsView(
-  ownedRuntimeCollections: Pick<OwnedRuntimeCollectionsService, 'listOwnedItems' | 'listPowerState'>,
+  ownedRuntimeCollections: Pick<
+    OwnedRuntimeCollectionsService,
+    'listOwnedItems' | 'listPowerState'
+  >,
   characterId: string
 ) {
   const owner = { kind: 'character' as const, id: characterId };

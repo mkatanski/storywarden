@@ -76,8 +76,8 @@ describe('createCampaignRuntime', () => {
       templateId: 'apprentice-scout'
     });
 
-    expect(runtime.actors.characterScope.listPlayableSummaries().map((summary) => summary.id)).toContain(
-      characterId
-    );
+    expect(
+      runtime.actors.characterScope.listPlayableSummaries().map((summary) => summary.id)
+    ).toContain(characterId);
   });
 });

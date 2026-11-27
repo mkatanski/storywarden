@@ -505,7 +505,10 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
 
     storage.campaign.sessions.setSceneState(first.session.session.id, SHRINE_SCENE);
-    storage.campaign.sessions.updateRecap(first.session.session.id, 'The shrine doors cracked open.');
+    storage.campaign.sessions.updateRecap(
+      first.session.session.id,
+      'The shrine doors cracked open.'
+    );
     await expect(reused.session.end()).resolves.toEqual({
       kind: 'wrapped_up',
       wrapUp: { text: 'Wrap-up: The party pauses at the shrine threshold.' }

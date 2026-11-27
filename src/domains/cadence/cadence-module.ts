@@ -4,7 +4,10 @@ import {
   type CadenceStateRepository
 } from './cadence-state-repository.js';
 import { CombatantRemover } from './combatant-remover.js';
-import { SqliteProgressionRepository, type ProgressionRepository } from './progression-repository.js';
+import {
+  SqliteProgressionRepository,
+  type ProgressionRepository
+} from './progression-repository.js';
 
 /**
  * The cadence domain at app scope: the progression records and the projected cadence state of

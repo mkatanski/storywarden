@@ -8,7 +8,9 @@ import type { CharacterOwnerRef } from './types.js';
  * grants none.
  */
 export class AdvancementGrantedPowers {
-  constructor(private readonly derivedState: Pick<AdvancementDerivedStateService, 'get'> | undefined) {}
+  constructor(
+    private readonly derivedState: Pick<AdvancementDerivedStateService, 'get'> | undefined
+  ) {}
 
   listGrantedPowerRefs(owner: CharacterOwnerRef): PackScopedRef[] {
     const derivedState = this.derivedState?.get(owner.id);

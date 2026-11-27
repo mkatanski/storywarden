@@ -12,7 +12,11 @@ import { createRulesPackFromModule, type RulesPack } from '#domains/rules/index.
 import type { Storage } from './storage.js';
 
 /** The campaign record fields the campaign scope is bound to. */
-export type CampaignCoordinates = { id: string; systemModuleId: string; systemModuleVersion: string };
+export type CampaignCoordinates = {
+  id: string;
+  systemModuleId: string;
+  systemModuleVersion: string;
+};
 
 export type CampaignRuntimeInput = {
   campaign: CampaignCoordinates;
