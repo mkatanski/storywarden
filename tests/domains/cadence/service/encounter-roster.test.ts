@@ -109,11 +109,11 @@ describe('CadenceService encounter roster', () => {
     expect(cadenceState.getEncounter('enc_1')).toMatchObject({ status: 'ended' });
   });
 
-  it.each([
-    ['an active combatant', [] as CadenceCommand[]],
+  it.each<[string, CadenceCommand[]]>([
+    ['an active combatant', []],
     [
       'a removed combatant',
-      [{ kind: 'remove_combatant', encounterId: 'enc_1', combatantId: 'npc_1' }] as CadenceCommand[]
+      [{ kind: 'remove_combatant', encounterId: 'enc_1', combatantId: 'npc_1' }]
     ]
   ])(
     'rejects add_combatant with the id of %s in the encounter, and commits nothing',
