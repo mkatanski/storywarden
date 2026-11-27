@@ -22,7 +22,7 @@ async function createCampaignWithoutSession() {
   const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
-  const campaignId = storage.repos.campaigns.create({
+  const campaignId = storage.campaign.campaigns.create({
     name: 'Onboarding',
     playMode: 'solo',
     systemModuleId: SYSTEM_MODULE_ID,
@@ -62,22 +62,22 @@ describe('createCampaignRuntime', () => {
   it('builds without a session and writes nothing', async () => {
     const { storage, campaignId, runtime } = await createCampaignWithoutSession();
 
-    expect(storage.repos.sessions.listByCampaign(campaignId)).toEqual([]);
+    expect(storage.campaign.sessions.listByCampaign(campaignId)).toEqual([]);
     expect(countRows(storage, 'event_log')).toBe(0);
     expect(countRows(storage, 'rules_sections')).toBe(0);
-    expect(storage.rules.search('initiative', { packId: runtime.rulesPack.id })).toEqual([]);
+    expect(storage.rules.rules.search('initiative', { packId: runtime.rulesPack.id })).toEqual([]);
   });
 
   it('serves onboarding character import without a session', async () => {
     const { campaignId, runtime } = await createCampaignWithoutSession();
 
-    const { characterId } = runtime.characterService.importLibraryCharacter({
+    const { characterId } = runtime.actors.characterService.importLibraryCharacter({
       campaignId,
       templateId: 'apprentice-scout'
     });
 
-    expect(runtime.characterScope.listPlayableSummaries().map((summary) => summary.id)).toContain(
-      characterId
-    );
+    expect(
+      runtime.actors.characterScope.listPlayableSummaries().map((summary) => summary.id)
+    ).toContain(characterId);
   });
 });

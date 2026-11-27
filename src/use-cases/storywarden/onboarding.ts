@@ -36,7 +36,7 @@ export function openSessionForCampaign(
   const { env, options, dataDir, storage, advancementProviders } = context;
 
   return openCampaignSession(
-    { env, options, dataDir, sessions: storage.repos.sessions, advancementProviders },
+    { env, options, dataDir, sessions: storage.campaign.sessions, advancementProviders },
     campaign
   );
 }
@@ -53,7 +53,7 @@ export function createCampaignOnboarding(
   const characters = createCampaignCharacters({
     campaignId: campaign.id,
     transaction: storage.transaction,
-    runtime: createOnboardingRuntime(context, campaign),
+    runtime: createOnboardingRuntime(context, campaign).actors,
     session: null
   });
 

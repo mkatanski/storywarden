@@ -1,13 +1,13 @@
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import { loadPinnedSystemModule, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 import {
+  type CampaignRepository,
   loadCampaignPolicy,
   buildGmEnginePolicy,
   buildGmPolicySummary,
   buildCampaignDir,
   toDirectoryUrl
 } from '#domains/campaign/index.js';
-import type { Storage } from '#composition/index.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
 import { resolvePromptBundle } from './gm/prompt-resolver.js';
 
@@ -56,7 +56,7 @@ export function loadCampaignRuntimeResources(input: {
 export type CampaignRuntimeResources = ReturnType<typeof loadCampaignRuntimeResources>;
 
 export type CurrentCampaignResourcesDeps = {
-  campaigns: Storage['repos']['campaigns'];
+  campaigns: CampaignRepository;
   campaignId: string;
   dataDir: string;
   advancementProviders: AdvancementDerivedStateProviderRegistry;

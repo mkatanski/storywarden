@@ -42,14 +42,14 @@ export const creationConfigSchema = z
 /** A system module's prompt-assisted creation steps, as `creation/character.yaml` declares them. */
 export type CreationConfig = z.infer<typeof creationConfigSchema>;
 
-type CharacterCreationSuggestion = {
+export type CharacterCreationSuggestion = {
   narrative?: Record<string, unknown>;
   stepPrompt?: string;
   suggestedStepId?: string;
 };
 
 /** Asks for the opening narrative and step of a new draft, from the player's seed prompt. */
-type SuggestCharacterCreation = (input: {
+export type SuggestCharacterCreation = (input: {
   seedPrompt: string;
 }) => Promise<CharacterCreationSuggestion>;
 

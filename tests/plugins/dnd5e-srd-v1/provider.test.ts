@@ -6,7 +6,7 @@ import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from '#plugins/dnd5e-srd-v1/i
 import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider
-} from '#domains/actors/advancement/types.js';
+} from '#domains/actors/ports.js';
 import { defined } from '../../support/defined.js';
 
 describe('dnd5eSrdV1Provider', () => {

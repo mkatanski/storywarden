@@ -48,9 +48,11 @@ function createService(
   return new OwnedRuntimeCollectionsService({
     ownedItems: new SqliteOwnedItemRepository(db),
     preparedPowers: new SqlitePreparedPowerRepository(db),
-    listGrantedPowerRefs: options.listGrantedPowerRefs ?? (() => []),
-    validateItemLocation: options.validateItemLocation,
-    validatePreparedPower: options.validatePreparedPower
+    grantedPowers: { listGrantedPowerRefs: options.listGrantedPowerRefs ?? (() => []) },
+    legality: {
+      validateItemLocation: options.validateItemLocation ?? (() => undefined),
+      validatePreparedPower: options.validatePreparedPower ?? (() => undefined)
+    }
   });
 }
 

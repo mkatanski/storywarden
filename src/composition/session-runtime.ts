@@ -1,19 +1,18 @@
-import {
-  rebuildCharacterDerivedStateIfStale,
-  type CharacterStateReconciliation
-} from '#domains/actors/index.js';
-import { CadenceProjector, CadenceService } from '#domains/cadence/index.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '#domains/campaign/index.js';
+import { CadenceSessionModule } from '#domains/cadence/index.js';
+import { CampaignSessionModule } from '#domains/campaign/index.js';
 import type { ToolContext, ToolEventMetadata } from '#tools/context.js';
-import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 import type { CampaignRuntime } from './campaign-runtime.js';
+import { buildSaveCheckpoint } from './checkpoint-saving.js';
 
-/** A campaign runtime bound to one session, with the session's cadence and tool context. */
+/**
+ * The session scope: the campaign scope it was built on, the session-scope module of each domain,
+ * `saveCheckpoint`, and the session's tool context.
+ */
 export type SessionRuntime = {
   campaignRuntime: CampaignRuntime;
   sessionId: string;
-  cadenceService: CadenceService;
+  cadence: CadenceSessionModule;
+  campaign: CampaignSessionModule;
   saveCheckpoint: (label: string) => Promise<string>;
   toolContext: ToolContext;
 };
@@ -25,76 +24,55 @@ export type SessionRuntimeInput = {
   turnContextAvailable: boolean;
 };
 
-function buildCadenceService(
+/** The one `ToolContext` of the session, over the modules of the app, campaign and session scopes. */
+function buildToolContext(
   campaignRuntime: CampaignRuntime,
+  session: Pick<SessionRuntime, 'cadence' | 'saveCheckpoint'>,
   input: SessionRuntimeInput
-): CadenceService {
-  const { storage, system, characterScope, effectStateService, recoveryService } = campaignRuntime;
-  const cadenceDefinitions = system.cadence?.definitions ?? {
-    initiative: undefined,
-    counters: [],
-    actionSlots: [],
-    travelPaces: [],
-    restKinds: []
-  };
+): ToolContext {
+  const { storage, campaign, actors } = campaignRuntime;
+  const { characterService } = actors;
 
-  return new CadenceService({
+  return {
+    campaignId: campaign.id,
     sessionId: input.sessionId,
-    progression: storage.repos.progression,
-    cadenceState: storage.repos.cadenceState,
-    projector: new CadenceProjector(storage.repos.cadenceState, cadenceDefinitions),
-    cadenceDefinitions,
-    eventLog: storage.eventLog,
-    listCharacterIds: () => characterScope.listSummaries().map((summary) => summary.id),
-    effectService: {
-      evaluateEffectExpiry: ({ subject, context }) =>
-        subject.kind === 'character'
-          ? effectStateService.evaluateEffectExpiry({ subject, context })
-          : {
-              expiringEffectIds: [],
-              durationUpdates: []
-            },
-      expireEffects: (expiry) => effectStateService.expireEffects(expiry)
-    },
-    recoveryService,
+    systemModuleId: campaign.systemModuleId,
+    systemModuleVersion: campaign.systemModuleVersion,
+    rulesPackId: campaignRuntime.rulesPack.id,
+    turnContextAvailable: input.turnContextAvailable,
+    transaction: storage.transaction,
+    eventLog: storage.audit.eventLog,
     getEventMetadata: input.getEventMetadata,
-    transaction: storage.transaction
-  });
-}
-
-function buildSaveCheckpoint(campaignRuntime: CampaignRuntime, sessionId: string) {
-  const { storage, campaign, characterScope } = campaignRuntime;
-  const { sessions } = storage.repos;
-
-  return (label: string): Promise<string> =>
-    promiseTry(() => {
-      const session = sessions.get(sessionId);
-
-      if (!session) {
-        throw new Error(`Missing session: ${sessionId}`);
-      }
-
-      const snapshot = buildCheckpointSnapshot({
+    characters: storage.actors.characters,
+    resourceRepo: storage.actors.runtimeSubjectResources,
+    effectRepo: storage.actors.runtimeSubjectEffects,
+    resourceStateService: actors.resourceStateService,
+    effectStateService: actors.effectStateService,
+    recoveryService: actors.recoveryService,
+    ownedRuntimeCollections: actors.ownedRuntimeCollections,
+    entityInstantiation: actors.entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
         campaignId: campaign.id,
-        recap: session.recap,
-        scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
-        sessionId,
-        characters: characterScope,
-        events: storage.eventLog
-      });
-      const checkpointId = storage.checkpoints.save(label, snapshot);
-
-      storage.eventLog.append(sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
-
-      return checkpointId;
-    });
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    explanations: storage.audit.explanations,
+    pendingNarrativeInfluences: storage.narrative.pendingNarrativeInfluences,
+    narrativeStateService: campaignRuntime.narrative.narrativeStateService,
+    rules: storage.rules.rules,
+    sessions: storage.campaign.sessions,
+    checkpoints: storage.campaign.checkpoints,
+    saveCheckpoint: session.saveCheckpoint,
+    listScopedCharacterSummaries: () => actors.characterScope.listSummaries(),
+    characterService,
+    cadenceService: session.cadence.cadenceService,
+    resolutionService: campaignRuntime.resolution.resolutionService
+  };
 }
 
 /**
- * Adds what needs a session to a campaign runtime: cadence, `saveCheckpoint`, and the one
+ * Builds the session-scope modules on a campaign runtime, plus `saveCheckpoint` and the one
  * `ToolContext` for the tool registry, the same for every caller of the registry, in the live
  * session and in the MCP server process alike.
  */
@@ -102,112 +80,32 @@ export function createSessionRuntime(
   campaignRuntime: CampaignRuntime,
   input: SessionRuntimeInput
 ): SessionRuntime {
-  const { storage, campaign, characterService } = campaignRuntime;
+  const { storage, campaign, system, actors } = campaignRuntime;
   const { sessionId } = input;
-  const cadenceService = buildCadenceService(campaignRuntime, input);
-  const saveCheckpoint = buildSaveCheckpoint(campaignRuntime, sessionId);
-  const toolContext: ToolContext = {
-    campaignId: campaign.id,
-    sessionId,
-    systemModuleId: campaign.systemModuleId,
-    systemModuleVersion: campaign.systemModuleVersion,
-    rulesPackId: campaignRuntime.rulesPack.id,
-    turnContextAvailable: input.turnContextAvailable,
-    transaction: storage.transaction,
-    eventLog: storage.eventLog,
-    getEventMetadata: input.getEventMetadata,
-    characters: storage.repos.characters,
-    resourceRepo: storage.repos.runtimeSubjectResources,
-    effectRepo: storage.repos.runtimeSubjectEffects,
-    resourceStateService: campaignRuntime.resourceStateService,
-    effectStateService: campaignRuntime.effectStateService,
-    recoveryService: campaignRuntime.recoveryService,
-    ownedRuntimeCollections: campaignRuntime.ownedRuntimeCollections,
-    entityInstantiation: campaignRuntime.entityInstantiation,
-    refreshCharacterProjection: ({ characterId }) =>
-      characterService.refreshCharacterProjection({
-        campaignId: campaign.id,
-        characterId,
-        trigger: 'runtime_collection_mutated'
-      }),
-    explanations: storage.repos.explanations,
-    pendingNarrativeInfluences: storage.repos.pendingNarrativeInfluences,
-    narrativeStateService: campaignRuntime.narrativeStateService,
-    rules: storage.rules,
-    sessions: storage.repos.sessions,
-    checkpoints: storage.checkpoints,
-    saveCheckpoint,
-    listScopedCharacterSummaries: () => campaignRuntime.characterScope.listSummaries(),
-    characterService,
-    cadenceService,
-    resolutionService: campaignRuntime.resolutionService
-  };
-
-  return { campaignRuntime, sessionId, cadenceService, saveCheckpoint, toolContext };
-}
-
-function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
-  return (
-    reconciliation.initializedResources.length > 0 ||
-    reconciliation.clampedResources.length > 0 ||
-    reconciliation.maxValueChangedResources.length > 0 ||
-    reconciliation.visibilityChangedResources.length > 0
+  const cadence = new CadenceSessionModule({
+    scope: {
+      sessionId,
+      getEventMetadata: input.getEventMetadata,
+      transaction: storage.transaction,
+      system
+    },
+    cadence: storage.cadence,
+    audit: storage.audit,
+    actors
+  });
+  const campaignSession = new CampaignSessionModule(
+    { sessionId, campaignId: campaign.id, dataDir: storage.dataDir },
+    storage.campaign,
+    storage.audit
   );
-}
-
-function buildRuntimeCollectionsView(
-  ownedRuntimeCollections: CampaignRuntime['ownedRuntimeCollections'],
-  characterId: string
-) {
-  const owner = { kind: 'character' as const, id: characterId };
+  const saveCheckpoint = buildSaveCheckpoint(campaignRuntime, sessionId);
 
   return {
-    ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
-      itemRef: item.itemRef,
-      location: item.location,
-      ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
-    })),
-    preparedPowerRefs: ownedRuntimeCollections
-      .listPowerState(owner)
-      .prepared.map((prepared) => prepared.powerRef)
+    campaignRuntime,
+    sessionId,
+    cadence,
+    campaign: campaignSession,
+    saveCheckpoint,
+    toolContext: buildToolContext(campaignRuntime, { cadence, saveCheckpoint }, input)
   };
-}
-
-/**
- * The explicit startup step: indexes the pinned rules pack, then repairs stale derived state and
- * reconciles every scoped character. It never touches pending narrative influences; only the live
- * session drains them.
- */
-export function runSessionStartup(runtime: SessionRuntime): void {
-  const { campaignRuntime, toolContext } = runtime;
-  const { storage, system, characterScope, projectionService } = campaignRuntime;
-
-  storage.rules.indexPack(campaignRuntime.rulesPack);
-
-  storage.transaction(() => {
-    for (const character of characterScope.list()) {
-      const repaired = rebuildCharacterDerivedStateIfStale({
-        character,
-        advancementDerivedStateService: campaignRuntime.advancementDerivedStateService,
-        advancementDerivedStateLookup: campaignRuntime.advancementDerivedStateLookup,
-        runtimeCollections: buildRuntimeCollectionsView(
-          campaignRuntime.ownedRuntimeCollections,
-          character.id
-        ),
-        characterRepo: storage.repos.characters,
-        mappings: system.character.mappings
-      });
-      const reconciliation = projectionService.reconcileCharacterState({
-        character: repaired.character,
-        trigger: 'startup'
-      });
-
-      if (reconciliationChanged(reconciliation)) {
-        appendCharacterStateReconciledEvent(toolContext, {
-          characterId: character.id,
-          reconciliation
-        });
-      }
-    }
-  });
 }

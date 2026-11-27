@@ -1,25 +1,35 @@
-import type { EntityBlueprintRef } from './types.js';
+import type { CombatantRemoval } from '../ports.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
+import type { RuntimeSubjectEffectRepository } from '../state/runtime-subject-effect-repository.js';
+import type { RuntimeSubjectResourceRepository } from '../state/runtime-subject-resource-repository.js';
+import type { CompendiumBlueprints } from './compendium-blueprints.js';
 import type { EncounterEntityRepository } from './encounter-entity-repository.js';
-import type { InstantiatedEncounterEntity } from './types.js';
-
-type EncounterBlueprint = {
-  name: string;
-  summary: string[];
-  moduleState?: Record<string, unknown>;
-};
+import type {
+  EncounterBlueprint,
+  EntityBlueprintRef,
+  InstantiatedEncounterEntity
+} from './types.js';
 
 /**
- * What `EntityInstantiationService` needs: the entity repository, plus the blueprint lookup and the
- * subject-state steps that composition fills in today.
+ * Seeds a new encounter entity's runtime state from its blueprint. No system seeds any state yet,
+ * so the actors module passes none.
+ */
+export interface EncounterEntitySeeder {
+  seed(subject: RuntimeSubjectRef, blueprint: EncounterBlueprint): void;
+}
+
+/**
+ * What `EntityInstantiationService` needs: the entity repository, the blueprints, the combatant
+ * removal port, the subject-scoped resources and effects it clears on removal, and optionally a
+ * seeder for a new entity's state.
  */
 export type EntityInstantiationServiceDeps = {
   entities: EncounterEntityRepository;
-  resolveBlueprint: (blueprintRef: EntityBlueprintRef) => EncounterBlueprint;
-  seedSubjectState: (subject: RuntimeSubjectRef, blueprint: EncounterBlueprint) => void;
-  removeCombatantsForSubject: (subject: RuntimeSubjectRef) => string[];
-  clearResources: (subject: RuntimeSubjectRef) => void;
-  clearEffects: (subject: RuntimeSubjectRef) => void;
+  blueprints: Pick<CompendiumBlueprints, 'resolve'>;
+  combatants: CombatantRemoval;
+  resources: Pick<RuntimeSubjectResourceRepository, 'deleteBySubject'>;
+  effects: Pick<RuntimeSubjectEffectRepository, 'deleteBySubject'>;
+  seeder?: EncounterEntitySeeder;
 };
 
 export type InstantiateEncounterEntityInput = {
@@ -54,7 +64,7 @@ export class EntityInstantiationService {
   }: InstantiateEncounterEntityInput): {
     entity: InstantiatedEncounterEntity;
   } {
-    const blueprint = this.deps.resolveBlueprint(blueprintRef);
+    const blueprint = this.deps.blueprints.resolve(blueprintRef);
     const entity = this.deps.entities.create({
       encounterId,
       blueprintRef,
@@ -65,7 +75,7 @@ export class EntityInstantiationService {
       status: 'active'
     });
 
-    this.deps.seedSubjectState(
+    this.deps.seeder?.seed(
       {
         kind: 'encounter_entity',
         id: entity.id
@@ -93,10 +103,13 @@ export class EntityInstantiationService {
       kind: 'encounter_entity',
       id: entityId
     } as const;
-    const removedCombatantIds = this.deps.removeCombatantsForSubject(subject);
+    const removedCombatantIds = this.deps.combatants.removeSubjectCombatants(
+      entity.encounterId,
+      subject
+    );
 
-    this.deps.clearResources(subject);
-    this.deps.clearEffects(subject);
+    this.deps.resources.deleteBySubject(subject);
+    this.deps.effects.deleteBySubject(subject);
     this.deps.entities.markRemoved(entityId);
 
     return {

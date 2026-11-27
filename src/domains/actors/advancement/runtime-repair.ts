@@ -5,7 +5,7 @@ import {
 import type { CharacterRepository } from '../characters/character-repository.js';
 import type { RuntimeCharacter } from '../characters/types.js';
 import type { AdvancementDerivedStateService } from './service.js';
-import type { AdvancementDerivedStateLookup, DerivedRuntimeCollectionsView } from './types.js';
+import type { AdvancementDerivedStateLookup, DerivedRuntimeCollectionsView } from '../ports.js';
 
 /**
  * What a rebuild uses of the derived-state service. Without `isEnabled`, a service counts as

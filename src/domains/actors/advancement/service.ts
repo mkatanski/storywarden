@@ -1,19 +1,17 @@
 import type { RuntimeCharacter } from '../characters/types.js';
 import type {
   AdvancementDerivedActorStateContract,
-  AdvancementDerivedStateSystem
+  AdvancementDerivedStateLookup,
+  AdvancementDerivedStateProviderRegistry,
+  AdvancementDerivedStateSystem,
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView,
+  RegisteredAdvancementDerivedStateProvider
 } from '../ports.js';
 import type {
   CharacterDerivedStateRecord,
   CharacterDerivedStateRepository
 } from './character-derived-state-repository.js';
-import type {
-  AdvancementDerivedStateLookup,
-  AdvancementDerivedStateProviderRegistry,
-  CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView,
-  RegisteredAdvancementDerivedStateProvider
-} from './types.js';
 import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry.js';
 
 export function assertAdvancementDerivedStateLookupConfigured(input: {

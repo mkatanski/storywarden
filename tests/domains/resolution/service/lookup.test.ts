@@ -31,9 +31,9 @@ const profiles: ResolutionProfile[] = [
 const hero: ResolutionSubject = { moduleSheet: { name: 'Hero' }, derivedCache: {} };
 
 function createLookup() {
-  return new ResolutionLookup(profiles, (subject) =>
-    subject.kind === 'character' && subject.id === 'pc-1' ? hero : null
-  );
+  return new ResolutionLookup(profiles, {
+    find: (subject) => (subject.kind === 'character' && subject.id === 'pc-1' ? hero : null)
+  });
 }
 
 describe('ResolutionLookup', () => {

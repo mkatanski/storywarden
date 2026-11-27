@@ -1,16 +1,17 @@
 import type { PackScopedRef } from '#domains/rules/index.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
+import type { OwnedCollectionLegality } from './collection-legality.js';
+import type { AdvancementGrantedPowers } from './granted-powers.js';
 import type { OwnedItemRepository } from './owned-item-repository.js';
 import type { PreparedPowerRepository } from './prepared-power-repository.js';
 import type {
+  CharacterOwnerRef,
   GrantedPowerAccessView,
   OwnedItemInstance,
   OwnedItemLocation,
   PowerStateView,
   PreparedPowerState
 } from './types.js';
-
-type CharacterOwnerRef = Extract<RuntimeSubjectRef, { kind: 'character' }>;
 
 /** An item whose assignment became illegal, which reconciliation moved back to `carried`. */
 export type IllegalItemAssignment = {
@@ -33,24 +34,13 @@ export type CharacterCollectionsReconciliation = {
 
 /**
  * What `OwnedRuntimeCollectionsService` needs: the two repositories, the powers a character is
- * granted, and the system module's optional rules for item locations and power preparation.
+ * granted, and the system's optional legality rules for item locations and power preparation.
  */
 export type OwnedRuntimeCollectionsServiceDeps = {
   ownedItems: OwnedItemRepository;
   preparedPowers: PreparedPowerRepository;
-  listGrantedPowerRefs: (owner: CharacterOwnerRef) => PackScopedRef[];
-  validateItemLocation?: (input: {
-    owner: CharacterOwnerRef;
-    item: OwnedItemInstance;
-    location: OwnedItemLocation;
-    assignmentKey?: string;
-  }) => void;
-  validatePreparedPower?: (input: {
-    owner: CharacterOwnerRef;
-    powerRef: PackScopedRef;
-    grantedPowerRefs: PackScopedRef[];
-    preparedPowerRefs: PackScopedRef[];
-  }) => void;
+  grantedPowers: Pick<AdvancementGrantedPowers, 'listGrantedPowerRefs'>;
+  legality?: Pick<OwnedCollectionLegality, 'validateItemLocation' | 'validatePreparedPower'>;
 };
 
 function assertCharacterOwner(owner: RuntimeSubjectRef): asserts owner is CharacterOwnerRef {
@@ -87,7 +77,7 @@ export class OwnedRuntimeCollectionsService {
 
   listGrantedPowerRefs(owner: RuntimeSubjectRef): PackScopedRef[] {
     assertCharacterOwner(owner);
-    return this.deps.listGrantedPowerRefs(owner);
+    return this.deps.grantedPowers.listGrantedPowerRefs(owner);
   }
 
   grantItem({
@@ -130,7 +120,7 @@ export class OwnedRuntimeCollectionsService {
     }
 
     assertCharacterOwner(existing.owner);
-    this.deps.validateItemLocation?.({
+    this.deps.legality?.validateItemLocation({
       owner: existing.owner,
       item: existing,
       location,
@@ -163,13 +153,13 @@ export class OwnedRuntimeCollectionsService {
     powerRef: PackScopedRef;
   }): PreparedPowerState {
     assertCharacterOwner(owner);
-    const grantedPowerRefs = this.deps.listGrantedPowerRefs(owner);
+    const grantedPowerRefs = this.deps.grantedPowers.listGrantedPowerRefs(owner);
 
     if (!hasPowerRef(grantedPowerRefs, powerRef)) {
       throw new Error(`Power is not granted: ${powerRef.kind}:${powerRef.id}`);
     }
 
-    this.deps.validatePreparedPower?.({
+    this.deps.legality?.validatePreparedPower({
       owner,
       powerRef,
       grantedPowerRefs,
@@ -189,7 +179,7 @@ export class OwnedRuntimeCollectionsService {
 
   listPowerState(owner: RuntimeSubjectRef): PowerStateView {
     assertCharacterOwner(owner);
-    const grantedPowerRefs = this.deps.listGrantedPowerRefs(owner);
+    const grantedPowerRefs = this.deps.grantedPowers.listGrantedPowerRefs(owner);
 
     return {
       granted: buildGrantedView(owner, grantedPowerRefs),

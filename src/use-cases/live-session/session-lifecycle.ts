@@ -1,5 +1,6 @@
 import { toErrorMessage } from '#shared/error-message.js';
-import type { Storage } from '#composition/index.js';
+import type { EventLog } from '#domains/audit/index.js';
+import type { SessionRepository } from '#domains/campaign/index.js';
 import type { Narration, SessionEndResult } from '../api/views.js';
 import type { GmSession } from './gm/gm-session.js';
 import type { GmLifecycleContext } from './gm/types.js';
@@ -8,8 +9,8 @@ import type { OpeningKind } from './types.js';
 
 export type SessionLifecycleDeps = {
   sessionId: string;
-  sessions: Storage['repos']['sessions'];
-  eventLog: Storage['eventLog'];
+  sessions: SessionRepository;
+  eventLog: EventLog;
   gm: GmSession;
   buildLifecycleContext: (input: LifecycleContextInput) => GmLifecycleContext;
 };

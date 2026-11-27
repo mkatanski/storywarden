@@ -97,7 +97,7 @@ Responsibilities:
 ### Module System
 
 - `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`
-- `src/domains/actors/advancement/` (the advancement-derived-state provider contract, `withLookupCheck`, and resolving a provider in a registry)
+- `src/domains/actors/ports.ts` (the advancement-derived-state provider contract) and `src/domains/actors/advancement/` (`withLookupCheck`, resolving a provider in a registry, and a provider's default lookup)
 - `src/plugins/` (system-specific code, one folder per plugin: `dnd5e-srd-v1/` is the advancement provider of the D&D 5e SRD modules)
 - `src/composition/advancement-providers.ts` (the built-in advancement provider registry)
 - `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner in `examples/`)

@@ -1,6 +1,6 @@
 import { evaluateSummedValue } from './evaluator.js';
 import { resolveAutoClassification, resolveClassification } from './service/classification.js';
-import { ResolutionLookup, type ResolutionSubjectFinder } from './service/lookup.js';
+import { ResolutionLookup, type ResolutionSubjects } from './service/lookup.js';
 import { resolveParticipantTotal } from './service/participant.js';
 import type {
   AttackResolutionRequest,
@@ -47,8 +47,8 @@ function combineVisibilities(
 export class ResolutionService {
   private readonly lookup: ResolutionLookup;
 
-  constructor(profiles: ResolutionProfile[], getSubject: ResolutionSubjectFinder) {
-    this.lookup = new ResolutionLookup(profiles, getSubject);
+  constructor(profiles: ResolutionProfile[], subjects: ResolutionSubjects) {
+    this.lookup = new ResolutionLookup(profiles, subjects);
   }
 
   resolveCheck(input: CheckResolutionRequest): CheckResolutionResult {

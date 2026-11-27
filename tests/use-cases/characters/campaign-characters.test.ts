@@ -25,7 +25,7 @@ async function createFixture(options: { withSession: boolean }) {
   const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
-  const campaignId = storage.repos.campaigns.create({
+  const campaignId = storage.campaign.campaigns.create({
     name: 'Characters',
     playMode: 'solo',
     systemModuleId: SYSTEM_MODULE_ID,
@@ -54,7 +54,7 @@ async function createFixture(options: { withSession: boolean }) {
   let session = null;
 
   if (options.withSession) {
-    storage.repos.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
+    storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
     const sessionRuntime = createSessionRuntime(campaignRuntime, {
       sessionId: SESSION_ID,
       getEventMetadata: () => undefined,
@@ -62,7 +62,7 @@ async function createFixture(options: { withSession: boolean }) {
     });
     session = {
       sessionId: SESSION_ID,
-      eventLog: storage.eventLog,
+      eventLog: storage.audit.eventLog,
       toolContext: sessionRuntime.toolContext
     };
   }
@@ -70,10 +70,11 @@ async function createFixture(options: { withSession: boolean }) {
   const characters = createCampaignCharacters({
     campaignId,
     transaction: storage.transaction,
-    runtime: campaignRuntime,
+    runtime: campaignRuntime.actors,
     session
   });
-  const eventKinds = () => storage.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
+  const eventKinds = () =>
+    storage.audit.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
 
   return { storage, characters, eventKinds };
 }
@@ -105,7 +106,7 @@ describe('createCampaignCharacters', () => {
 
     expect(characters.hasPlayableCharacter()).toBe(true);
     expect(characters.list()).toHaveLength(1);
-    expect(storage.eventLog.listRecent(SESSION_ID, 100)).toEqual([]);
+    expect(storage.audit.eventLog.listRecent(SESSION_ID, 100)).toEqual([]);
     const rows = storage.db.prepare('SELECT COUNT(*) AS count FROM event_log').get() as {
       count: number;
     };

@@ -15,3 +15,10 @@ export type InstantiatedEncounterEntity = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** What a new encounter entity is built from: its name, summary and module state. */
+export type EncounterBlueprint = {
+  name: string;
+  summary: string[];
+  moduleState?: Record<string, unknown>;
+};

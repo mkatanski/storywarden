@@ -18,6 +18,7 @@ import { CharacterService } from '#domains/actors/characters/service.js';
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import { AdvancementGrantedPowers } from '#domains/actors/owned-collections/granted-powers.js';
 import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
 import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
@@ -550,7 +551,7 @@ describe('CharacterService', () => {
     const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
       ownedItems: new SqliteOwnedItemRepository(db),
       preparedPowers: new SqlitePreparedPowerRepository(db),
-      listGrantedPowerRefs: () => grantedPowerRefs
+      grantedPowers: { listGrantedPowerRefs: () => grantedPowerRefs }
     });
     const projectionService = {
       reconcileCharacterState: vi.fn((input: { character: { id: string }; trigger: string }) => {
@@ -723,12 +724,7 @@ describe('CharacterService', () => {
     const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
       ownedItems: new SqliteOwnedItemRepository(db),
       preparedPowers: new SqlitePreparedPowerRepository(db),
-      listGrantedPowerRefs: (owner) =>
-        derivedRepo
-          .get(owner.id)
-          ?.document.outputs.flatMap((output) =>
-            output.kind === 'access_ref' ? [output.ref] : []
-          ) ?? []
+      grantedPowers: new AdvancementGrantedPowers(derivedRepo)
     });
     const service = new CharacterService({
       dataDir,
@@ -824,12 +820,7 @@ describe('CharacterService', () => {
     const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
       ownedItems: new SqliteOwnedItemRepository(db),
       preparedPowers: new SqlitePreparedPowerRepository(db),
-      listGrantedPowerRefs: (owner) =>
-        derivedRepo
-          .get(owner.id)
-          ?.document.outputs.flatMap((output) =>
-            output.kind === 'access_ref' ? [output.ref] : []
-          ) ?? []
+      grantedPowers: new AdvancementGrantedPowers(derivedRepo)
     });
     const service = new CharacterService({
       dataDir,

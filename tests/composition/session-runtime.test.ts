@@ -7,7 +7,8 @@ import { defined } from '../support/defined.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { createCampaignRuntime } from '#composition/campaign-runtime.js';
-import { createSessionRuntime, runSessionStartup } from '#composition/session-runtime.js';
+import { createSessionRuntime } from '#composition/session-runtime.js';
+import { runSessionStartup } from '#composition/session-startup.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 import type { ToolEventMetadata } from '#tools/context.js';
 import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
@@ -29,14 +30,14 @@ async function createSessionFixture(
   const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
-  const campaignId = storage.repos.campaigns.create({
+  const campaignId = storage.campaign.campaigns.create({
     name: 'Session runtime',
     playMode: 'solo',
     systemModuleId,
     systemModuleVersion
   });
-  storage.repos.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-  const turn = storage.repos.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
+  storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
+  const turn = storage.audit.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
   const campaignRuntime = createCampaignRuntime(storage, {
     campaign: { id: campaignId, systemModuleId, systemModuleVersion },
     system: loadPinnedSystemModule(
@@ -59,14 +60,14 @@ function seedCharactersNeedingReconciliation({
   campaignId,
   campaignRuntime
 }: SessionFixture) {
-  const { characterId } = campaignRuntime.characterService.importLibraryCharacter({
+  const { characterId } = campaignRuntime.actors.characterService.importLibraryCharacter({
     campaignId,
     templateId: 'apprentice-scout'
   });
-  const imported = defined(storage.repos.characters.get(characterId));
+  const imported = defined(storage.actors.characters.get(characterId));
 
-  storage.repos.runtimeSubjectResources.deleteBySubject({ kind: 'character', id: characterId });
-  storage.repos.characters.upsert({
+  storage.actors.runtimeSubjectResources.deleteBySubject({ kind: 'character', id: characterId });
+  storage.actors.characters.upsert({
     ...imported,
     id: 'pc-old',
     systemModuleVersion: '0.1.0'
@@ -76,7 +77,7 @@ function seedCharactersNeedingReconciliation({
 }
 
 function listEvents(storage: Storage, kind: string) {
-  return storage.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
+  return storage.audit.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
 }
 
 afterEach(async () => {
@@ -97,7 +98,7 @@ describe('createSessionRuntime', () => {
     });
 
     const checkpointId = await saveCheckpoint('camp');
-    const latest = defined(storage.eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
+    const latest = defined(storage.audit.eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
 
     expect(checkpointId).toEqual(expect.any(String));
     expect(latest.kind).toBe('checkpoint_saved');
@@ -122,7 +123,7 @@ describe('createSessionRuntime', () => {
       '0.1.0'
     );
     const seedMarkedCharacter = (id: string, systemModuleVersion: string) => {
-      storage.repos.characters.upsert({
+      storage.actors.characters.upsert({
         id,
         campaignId,
         systemModuleId: 'reference-adventure',
@@ -131,14 +132,14 @@ describe('createSessionRuntime', () => {
         sheetVersion: 1,
         moduleSheet: {}
       });
-      campaignRuntime.effectStateService.applyEffect({
+      campaignRuntime.actors.effectStateService.applyEffect({
         subject: { kind: 'character', id },
         effectId: 'signal_mark',
         reasonCode: 'test_setup'
       });
     };
     const activeEffectCount = (id: string) =>
-      storage.repos.runtimeSubjectEffects.listActiveBySubject({ kind: 'character', id }).length;
+      storage.actors.runtimeSubjectEffects.listActiveBySubject({ kind: 'character', id }).length;
 
     seedMarkedCharacter('pc-current', '0.1.0');
     seedMarkedCharacter('pc-old', '0.0.9');
@@ -147,7 +148,7 @@ describe('createSessionRuntime', () => {
       sessionId: SESSION_ID,
       getEventMetadata: () => ({ turnId: turn.id, policyVersionId: 1 }),
       turnContextAvailable: true
-    });
+    }).cadence;
 
     await cadenceService.execute({ kind: 'advance_time', unit: 'minute', amount: 30 });
 
@@ -172,7 +173,7 @@ describe('runSessionStartup', () => {
     const reconciled = listEvents(storage, 'character_state_reconciled');
 
     expect(
-      storage.rules.search('initiative', { packId: campaignRuntime.rulesPack.id })
+      storage.rules.rules.search('initiative', { packId: campaignRuntime.rulesPack.id })
     ).not.toEqual([]);
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
@@ -212,7 +213,7 @@ describe('runSessionStartup', () => {
       turnContextAvailable: true
     });
     // A GM response makes the influence finalizable, so a drain at startup would remove it.
-    const gmResponseEventId = storage.eventLog.append(
+    const gmResponseEventId = storage.audit.eventLog.append(
       SESSION_ID,
       'gm_response',
       { text: 'The door creaks open.' },
@@ -220,8 +221,8 @@ describe('runSessionStartup', () => {
       { turnId: turn.id, policyVersionId: 1 }
     );
 
-    storage.repos.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
-    storage.repos.pendingNarrativeInfluences.enqueue({
+    storage.audit.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
+    storage.narrative.pendingNarrativeInfluences.enqueue({
       explanationRef: 'x',
       turnId: turn.id,
       policyVersionId: 1,
@@ -231,6 +232,6 @@ describe('runSessionStartup', () => {
     });
     runSessionStartup(runtime);
 
-    expect(storage.repos.pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
+    expect(storage.narrative.pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
   });
 });

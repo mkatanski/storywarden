@@ -21,3 +21,14 @@ export function hasTravelPace(definitions: CadenceDefinitionsDocument, paceId: s
 export function getRestKindDefinition(definitions: CadenceDefinitionsDocument, restKindId: string) {
   return definitions.restKinds.find((restKind) => restKind.id === restKindId) ?? null;
 }
+
+/** The definitions of a module without a cadence contract: no counters, slots, paces or rests. */
+export function emptyCadenceDefinitions(): CadenceDefinitionsDocument {
+  return {
+    initiative: undefined,
+    counters: [],
+    actionSlots: [],
+    travelPaces: [],
+    restKinds: []
+  };
+}

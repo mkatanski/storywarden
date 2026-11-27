@@ -6,7 +6,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { z } from 'zod';
 import { expect } from './expect.js';
 import type { createLiveSession } from '#use-cases/bootstrap.js';
-import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { createDefaultAdvancementLookup } from '#domains/actors/advancement/provider-registry.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
@@ -44,10 +44,10 @@ export const stdioSystem = loadSystemModule(
 );
 
 /** The lookup a live session over the stdio campaign's system module needs. */
-export const stdioAdvancementDerivedStateLookup = createSystemRuntimeSupport(
+export const stdioAdvancementDerivedStateLookup = createDefaultAdvancementLookup(
   stdioSystem,
   builtInAdvancementProviders
-).advancementDerivedStateLookup;
+);
 
 const tempDirs: string[] = [];
 const clients: Client[] = [];

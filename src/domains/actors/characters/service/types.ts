@@ -5,10 +5,10 @@ import type {
   CharacterStateReconciliation
 } from '../../state/projection-service.js';
 import type { AdvancementDerivedStateService } from '../../advancement/service.js';
-import type { PackScopedRef } from '#domains/rules/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
-import type { OwnedItemInstance, OwnedItemLocation } from '../../owned-collections/types.js';
+import type { OwnedItemLocation } from '../../owned-collections/types.js';
 import type { OwnedRuntimeCollectionsService } from '../../owned-collections/service.js';
+import type { OwnedRuntimeCollectionsLookup } from '../../ports.js';
 
 export type RuntimeCharacterRecord = {
   id: string;
@@ -40,16 +40,8 @@ export type CharacterServiceDeps = {
     | 'reconcileCharacterCollections'
     | 'setItemLocation'
   >;
-  ownedRuntimeCollectionsLookup?: {
-    isItemAssignmentLegal?: (input: {
-      character: RuntimeCharacterRecord;
-      item: OwnedItemInstance;
-    }) => boolean;
-    isPreparationLegal?: (input: {
-      character: RuntimeCharacterRecord;
-      powerRef: PackScopedRef;
-    }) => boolean;
-  };
+  /** The system's legality rules, which reloading a sheet reconciles the collections against. */
+  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   system: {
     id: string;
     version: string;

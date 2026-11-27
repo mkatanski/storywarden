@@ -5,13 +5,13 @@ import type {
   TurnExplanationDossier,
   TurnRepository
 } from '#domains/audit/index.js';
-import type { Storage } from '#composition/index.js';
+import type { CampaignRepository } from '#domains/campaign/index.js';
 import type { AuditEntry } from '../api/views.js';
 
 export type SessionAuditDeps = {
   campaignId: string;
   sessionId: string;
-  campaigns: Storage['repos']['campaigns'];
+  campaigns: CampaignRepository;
   turns: TurnRepository;
   explanations: ExplanationRepository;
   eventLog: EventLog;

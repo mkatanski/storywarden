@@ -1,6 +1,9 @@
 import type { PackScopedRef } from '#domains/rules/index.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 
+/** The owner of a collection: only characters own items and prepared powers. */
+export type CharacterOwnerRef = Extract<RuntimeSubjectRef, { kind: 'character' }>;
+
 export const ownedItemLocationValues = ['carried', 'equipped', 'assigned'] as const;
 
 export type OwnedItemLocation = (typeof ownedItemLocationValues)[number];

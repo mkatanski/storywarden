@@ -1,4 +1,5 @@
-import { builtInAdvancementProviders, createSystemRuntimeSupport } from '#composition/index.js';
+import { builtInAdvancementProviders } from '#composition/index.js';
+import { createDefaultAdvancementLookup } from '#domains/actors/index.js';
 import { loadPinnedSystemModule } from '#domains/game-system/index.js';
 import type { ToolRegistry } from '#tools/registry.js';
 import type { McpServerProcessOptions } from './launch.js';
@@ -22,6 +23,6 @@ export function openSessionToolRegistry(options: McpServerProcessOptions): ToolR
     ...options,
     advancementProviders,
     system,
-    ...createSystemRuntimeSupport(system, advancementProviders)
+    advancementDerivedStateLookup: createDefaultAdvancementLookup(system, advancementProviders)
   });
 }

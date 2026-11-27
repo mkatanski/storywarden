@@ -184,7 +184,7 @@ export function seedToolContext(
   const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
     ownedItems: new SqliteOwnedItemRepository(db),
     preparedPowers: new SqlitePreparedPowerRepository(db),
-    listGrantedPowerRefs: () => options.grantedPowerRefs ?? []
+    grantedPowers: { listGrantedPowerRefs: () => options.grantedPowerRefs ?? [] }
   });
   const ctx = createFakeToolContext({
     campaignId,

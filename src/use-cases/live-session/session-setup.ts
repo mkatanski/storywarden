@@ -3,8 +3,9 @@ import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/i
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import type { AppConfig } from '#infra/config/types.js';
 import {
+  type CampaignRepository,
   type PlayMode,
-  PolicyService,
+  type SessionRepository,
   DEFAULT_SCENE_STATE,
   buildCampaignDir,
   ensureCampaignPolicyFile
@@ -15,8 +16,7 @@ import {
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
-  runSessionStartup,
-  type Storage
+  runSessionStartup
 } from '#composition/index.js';
 import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
@@ -54,7 +54,7 @@ function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
  * default policy file only for a campaign this call created.
  */
 function ensureLiveCampaign(
-  campaigns: Storage['repos']['campaigns'],
+  campaigns: CampaignRepository,
   input: {
     campaignId: string;
     campaignName: string;
@@ -95,7 +95,7 @@ function ensureLiveCampaign(
 
 /** Ensures the session row exists, belongs to the campaign, and has a scene state. */
 function ensureLiveSessionRecord(
-  sessions: Storage['repos']['sessions'],
+  sessions: SessionRepository,
   input: { sessionId: string; campaignId: string; title: string }
 ) {
   const { sessionId, campaignId } = input;
@@ -137,7 +137,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   // Checks both ids as path segments before any file is opened or written.
   const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
   const storage = openStorage(dataFile);
-  const { campaigns, sessions, policyVersions } = storage.repos;
+  const { campaigns, sessions } = storage.campaign;
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
   const existingCampaign = campaigns.get(campaignId);
@@ -173,14 +173,6 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
-  });
-  const policyService = new PolicyService({
-    campaignDir,
-    campaignId,
-    sessionId,
-    campaigns,
-    policyVersions,
-    eventLog: storage.eventLog
   });
   const state: LiveSessionState = { activeRuntimeTurnMetadata: null };
 
@@ -228,7 +220,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     studio,
     campaignRuntime,
     sessionRuntime,
-    policyService,
+    policyService: sessionRuntime.campaign.policyService,
     state,
     agentRuntime,
     gmToolAccess,
