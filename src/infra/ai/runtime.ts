@@ -1,0 +1,70 @@
+import type * as z from 'zod';
+
+/**
+ * A tool the model may call, already bound to its context. The tool registry's `RegisteredTool`
+ * fits it structurally, so the port does not import `tools/` and `infra/` keeps depending only
+ * on `shared/`.
+ */
+export type AgentTool = {
+  readonly name: string;
+  readonly description: string;
+  readonly input: z.ZodObject;
+  readonly output: z.ZodObject;
+  invoke(rawInput: unknown): Promise<Record<string, unknown>>;
+};
+
+/** The same tools served by a separate stdio MCP process, for runtimes that only take MCP servers. */
+export type McpStdioServer = {
+  readonly name: string;
+  readonly command: string;
+  readonly args: readonly string[];
+};
+
+/**
+ * How the tools of one session reach the model. A runtime uses whichever path it supports:
+ * in-process `tools`, or the `mcpStdio` launch of a process that serves the same tools.
+ */
+export type AgentToolAccess = {
+  readonly tools: readonly AgentTool[];
+  readonly mcpStdio?: McpStdioServer;
+};
+
+export type AgentSessionSpec = {
+  /** Stable instructions for the whole session (system or developer prompt). */
+  readonly instructions: string;
+  readonly toolAccess: AgentToolAccess;
+  /** A private directory the runtime may write to for this session. */
+  readonly workDir: string;
+};
+
+/**
+ * One agent conversation. The port never passes conversation history: a stateful runtime may keep
+ * its own thread inside the session, and a stateless one sends each `run` on its own. Agents put
+ * what the model must remember into each input.
+ */
+export type AgentSession = {
+  /**
+   * Sends one input, lets the model call tools, and returns its final text as is, possibly empty.
+   * The agent decides what an empty reply means.
+   */
+  run(input: string): Promise<string>;
+};
+
+export type StructuredRequest<S extends z.ZodType> = {
+  readonly instructions?: string;
+  readonly input: string;
+  readonly output: S;
+};
+
+/** Runs agents on one AI provider. Adapters live in `infra/ai/adapters/<provider>/`. */
+export type AgentRuntime = {
+  /** Provider and model, for display (`LiveSession.model`). */
+  readonly description: { readonly provider: string; readonly model: string };
+  openSession(spec: AgentSessionSpec): AgentSession;
+  /**
+   * One-shot structured generation without tools. The adapter sends `request.output` to the
+   * provider in its schema format, then parses and validates the reply with it; it throws when
+   * the reply does not validate.
+   */
+  generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>>;
+};
