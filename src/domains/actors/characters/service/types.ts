@@ -4,10 +4,7 @@ import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
 } from '../../state/projection-service.js';
-import type {
-  CompiledCharacterDerivedState,
-  DerivedRuntimeCollectionsView
-} from '../../advancement/types.js';
+import type { AdvancementDerivedStateService } from '../../advancement/service.js';
 import type { PackScopedRef } from '#domains/rules/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import type { OwnedItemInstance, OwnedItemLocation } from '../../owned-collections/types.js';
@@ -31,16 +28,7 @@ export type CharacterServiceDeps = {
   repo: Pick<CharacterRepository, 'get' | 'upsert' | 'listByCampaign' | 'listSummaries'>;
   transaction: TransactionRunner;
   projectionService: Pick<CharacterStateProjectionService, 'reconcileCharacterState'>;
-  advancementDerivedStateService?: {
-    compile(input: {
-      characterId: string;
-      sheetVersion: number;
-      moduleSheet: Record<string, unknown>;
-      runtimeCollections?: DerivedRuntimeCollectionsView;
-      lookup: Record<string, unknown>;
-    }): CompiledCharacterDerivedState | null;
-    upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void;
-  };
+  advancementDerivedStateService?: Pick<AdvancementDerivedStateService, 'compile' | 'upsert'>;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollections?: Pick<
     OwnedRuntimeCollectionsService,
