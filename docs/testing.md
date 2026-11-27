@@ -13,8 +13,11 @@ Run these before claiming a change is complete. CI runs them on pull requests to
 
 - `tests/support/expect.ts`: the Vitest `expect` with asymmetric matchers (`expect.any`, `expect.objectContaining`, ...) typed as `unknown` instead of `any`. Import `expect` from here when a matcher sits inside an expected object, otherwise typed linting reports an unsafe `any` assignment.
 - `tests/support/defined.ts`: `defined(value, description)` narrows away `null` and `undefined` or throws. Use it instead of non-null assertions (`value!`).
-- `tests/support/mcp-stdio.ts`: seeds a temporary dnd5e campaign, launches the real MCP server from a GM runtime's launch config and connects the real MCP SDK client over stdio. Call `releaseStdioResources` in `afterEach`.
-- `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model.
+- `tests/support/scripted-agent-runtime.ts`: `createScriptedAgentRuntime()`, an `AgentRuntime` with no model. Pass `scripted.runtime` as `agentRuntime` to `createLiveSession`, `openStorywarden` or `createLocalStudio`. Sessions replay queued runs (`queueRuns`: expected input fragments, tool calls, reply, or a function of the run that can `callTool`) or answer with `respond`; tool calls go to the live session's registry in process, so tool events carry the turn's metadata. `generate` replays `queueOutputs` or the `generate` option through the request's schema. It records sessions, inputs, tool calls and generate requests, and fails loudly on an unscripted run. This is how every use-case test drives the model.
+- `tests/support/gm-input.ts`: `parseGmInput(input)` reads a GM turn or lifecycle input back into its parts (request, lifecycle kind, play mode, locale, engine policy, policy summary, session packet), so a scripted run can assert on what the GM received.
+- `tests/support/gm-contexts.ts`: a fully filled GM turn context and lifecycle context for tests of the GM input and session.
+- `tests/support/mcp-stdio.ts`: seeds a temporary dnd5e campaign, launches the real MCP server from the launch config the Codex adapter hands to Codex, and connects the real MCP SDK client over stdio. Call `releaseStdioResources` in `afterEach`.
+- `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client (`CreateCodexClient`) that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model. Only `tests/e2e/golden-session.test.ts` and `tests/mcp/server-stdio.test.ts` use it, because they test the Codex adapter, the MCP process, the turn context file and SQLite together.
 
 ## Test Layout
 
@@ -28,7 +31,7 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Bootstrap / Session Flow
 
-- `npm test -- tests/use-cases/live-session tests/gm/adapters/codex/codex-gm.test.ts`
+- `npm test -- tests/use-cases/live-session tests/infra/ai`
 
 ### TUI
 
@@ -46,7 +49,7 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Policy / Prompts
 
-- `npm test -- tests/domains/campaign/policy/policy-loader.test.ts tests/gm/prompts/prompt-resolver.test.ts tests/gm/adapters/codex/codex-gm.test.ts`
+- `npm test -- tests/domains/campaign/policy/policy-loader.test.ts tests/use-cases/live-session/gm tests/infra/ai/adapters/codex`
 
 ### Rules Lookup
 
@@ -62,7 +65,7 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### MCP Tools / Codex SDK
 
-- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/gm/adapters/codex`
+- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/infra/ai`
 - `tests/mcp/server-stdio.test.ts` runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
 - `tests/e2e/golden-session.test.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
 - `tests/mcp/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies

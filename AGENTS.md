@@ -63,9 +63,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 `src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
 
 - `src/entrypoints/`: process entry points: `cli.tsx` (the TUI), `module-check.ts` (`npm run module:check`), `mcp-server.ts` (the MCP server process that Codex launches)
-- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
+- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
 - `src/apps/`: one folder per app, each a thin client of `use-cases/`. `apps/tui/` is the ink terminal app: `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. A future web app would be `apps/web/`
-- `src/gm/`: GM runtime types and instruction assembly; `gm/adapters/codex/` is the Codex SDK adapter, `gm/prompts/` resolves prompt fragments, `gm/context/` builds the context packet
 - `src/mcp/server.ts`: the MCP stdio server; registers every tool from the registry in a loop
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
 - `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples. `persistent-tool-registry.ts` opens it for the MCP server process
@@ -78,7 +77,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
 - `src/domains/rules/`: rules packs, compendium, and rules search
 - `src/domains/audit/`: event log, turns, turn explanations, and owner audit
-- `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), and env config (`config/`)
+- `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), env config (`config/`), and the AI runtime (`ai/`): the provider-neutral `AgentRuntime` port (`runtime.ts`), the `AiConfig` union (`config.ts`), `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`. `docs/architecture/ai-adapters.md` explains how to add a provider
 - `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
 - `systems/`: versioned game systems
 - `tests/`: regression and integration coverage; mirrors `src/`
@@ -101,15 +100,16 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/use-cases/live-session/*.test.ts`
   - `tests/use-cases/storywarden.test.ts`
   - `tests/apps/tui/controller/*.test.ts`
-  - `tests/gm/adapters/codex/codex-gm.test.ts`
+  - `tests/use-cases/live-session/gm/*.test.ts`
   - `tests/e2e/golden-session.test.ts`
 - If you change rules lookup behavior, inspect:
   - `tests/domains/rules/rules-service.test.ts`
   - `tests/use-cases/live-session/*.test.ts`
 - If you change prompt or policy loading, inspect:
   - `tests/domains/campaign/policy/policy-loader.test.ts`
-  - `tests/gm/prompts/prompt-resolver.test.ts`
-  - `tests/gm/adapters/codex/codex-gm.test.ts`
+  - `tests/use-cases/live-session/gm/prompt-resolver.test.ts`
+  - `tests/use-cases/live-session/gm/gm-input.test.ts`
+  - `tests/infra/ai/adapters/codex/codex-runtime.test.ts`
 - If you change event-log or audit behavior, inspect:
   - `tests/domains/audit/event-log.test.ts`
   - `tests/domains/audit/turn-audit.test.ts`
@@ -122,8 +122,14 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/mcp/server.test.ts`
   - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
   - `tests/tools/tool-table.test.ts`
-  - `tests/gm/adapters/codex/codex-sdk.test.ts`
+  - `tests/infra/ai/adapters/codex/*.test.ts`
   - `docs/codex-runtime-notes.md`
+- If you change the AI runtime port, the AI config or an adapter, inspect:
+  - `tests/infra/ai/**/*.test.ts`
+  - `tests/use-cases/live-session/gm/*.test.ts`
+  - `tests/use-cases/studio/draft-agent.test.ts`
+  - `tests/e2e/golden-session.test.ts` and `tests/mcp/server-stdio.test.ts`
+  - `docs/architecture/ai-adapters.md`
 - If you change module authoring contracts, inspect:
   - `tests/module-authoring/module-check*.test.ts`
   - `tests/system-modules/module-loader*.test.ts`
@@ -156,6 +162,7 @@ If you are verifying `main` while extra git worktrees exist under `.worktrees/`,
 - `docs/current-state.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/invariants.md`
+- `docs/architecture/ai-adapters.md`
 - `docs/testing.md`
 - `docs/billing-and-auth.md`
 - `docs/distribution-notes.md`

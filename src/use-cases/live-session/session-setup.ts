@@ -124,8 +124,8 @@ function ensureLiveSessionRecord(
 
 /**
  * Opens storage, ensures the campaign and session, builds the campaign and session runtimes, runs
- * the startup step, and builds the tool registry the GM gets. Everything a live session needs before it can
- * take input.
+ * the startup step, and builds the GM's tool access and agent runtime. Everything a live session
+ * needs before it can take input.
  */
 export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   const config: AppConfig = loadConfig(env);

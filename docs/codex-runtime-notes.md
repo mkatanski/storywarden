@@ -18,19 +18,20 @@ It means:
 
 ## What Is True Today
 
-The current GM runtime does all of the following:
+The GM runs on the provider-neutral `AgentRuntime` port (`src/infra/ai/runtime.ts`), and Codex is its only adapter. The Codex adapter and the GM agent together do all of the following:
 
-- injects a GM contract that explicitly says the model is not acting as a coding assistant
-- injects per-turn GM instructions, policy summary, prompt fragments, and the current context packet
-- writes a runtime `AGENTS.md` file into the Codex workspace
-- disables network access
-- uses a read-only sandbox
-- tells Codex to use the local MCP tools instead of shell/file exploration
+- put the Codex preamble before the GM's instructions: the model is not acting as a coding assistant, must not inspect files, run shell commands or modify the workspace, should prefer the MCP tools over any local command, and the workspace exists only to run this session
+- inject the GM session instructions (the GM contract and "Respond to the player in immersive plain text.") once per session, and per-turn GM instructions, policy summary, prompt fragments, and the current context packet in each input
+- write a runtime `AGENTS.md` file into the Codex workspace, with the same text as `developer_instructions`
+- disable network access
+- use a read-only sandbox
 
 Relevant files:
 
-- `src/gm/instructions.ts`
-- `src/gm/adapters/codex/codex-gm.ts`
+- `src/infra/ai/adapters/codex/preamble.ts` (the Codex preamble, the only Codex-specific instruction text)
+- `src/infra/ai/adapters/codex/codex-runtime.ts` (thread setup, `developer_instructions`, `AGENTS.md`, the MCP server config, structured `generate`)
+- `src/use-cases/live-session/gm/instructions.ts` and `src/use-cases/live-session/gm/gm-input.ts` (the provider-neutral GM contract and inputs)
+- `src/use-cases/live-session/gm/gm-session.ts` (the GM session: writes the turn context file, fails on an empty reply)
 
 This is enough to make the runtime behave much more like a GM than a coding assistant in practice.
 
@@ -76,8 +77,8 @@ Avoid saying:
 
 The GM runtime depends on these Codex config keys:
 
-- `developer_instructions` (the GM contract)
-- `mcp_servers.codex_dm.command` and `mcp_servers.codex_dm.args` (the local MCP server)
+- `developer_instructions` (the Codex preamble, then the GM session instructions)
+- `mcp_servers.codex_dm.command` and `mcp_servers.codex_dm.args` (the local MCP server, from `buildMcpServerLaunch` in `src/composition/mcp-server-process.ts`)
 - `model_reasoning_effort`, `approval_policy` and `sandbox_workspace_write.network_access`, set by the SDK from `ThreadOptions`
 
 Checked against SDK and CLI 0.172.0 on 2026-11-25: `codex debug prompt-input` shows the developer instructions in the model input, and `codex mcp list` shows the `codex_dm` server built from the overrides.
@@ -86,8 +87,8 @@ When updating the SDK again:
 
 - diff `node_modules/@openai/codex-sdk/dist/index.d.ts` and `index.js` against the previous version
 - check the config keys above with `codex debug prompt-input -c ...` and `codex mcp list -c ...`
-- run `npx codex debug models` to confirm the default model in `src/infra/config/env.ts` is still in the catalog
-- `tests/gm/adapters/codex/codex-sdk.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
+- run `npx codex debug models` to confirm the default model in `src/infra/ai/adapters/codex/config.ts` is still in the catalog
+- `tests/infra/ai/adapters/codex/codex-client.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
 
 ## MCP Tool Registration
 
@@ -103,9 +104,11 @@ The SDK parses the arguments with the input schema before calling the tool, and 
 
 The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`. `tests/tools/tool-table.test.ts` converts every tool's schemas with `z.toJSONSchema` to catch this early.
 
-`tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory builds its GM runtime, the test launches the MCP server with the exact command that runtime gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
+`tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory opens its GM session on the Codex adapter, the test launches the MCP server with the exact command that adapter gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 
-`tests/e2e/golden-session.test.ts` plays a short session through the same path. Only the model is scripted: `tests/support/scripted-codex.ts` replaces the Codex SDK client that `createCodexGmRuntime` takes as its third argument. Each scripted run launches the MCP server from the launch config the runtime passed to the client, calls the scripted tools over stdio and returns a fixed reply, so the live session, the turn context file, the MCP server process and SQLite all run as in production.
+`tests/e2e/golden-session.test.ts` plays a short session through the same path. Only the model is scripted: `tests/support/scripted-codex.ts` replaces the Codex SDK client that `createCodexAgentRuntime` takes as its second argument. Each scripted run launches the MCP server from the launch config the adapter passed to the client, calls the scripted tools over stdio and returns a fixed reply, so the live session, the turn context file, the MCP server process and SQLite all run as in production.
+
+Every other use-case test replaces the whole runtime with `tests/support/scripted-agent-runtime.ts`, which calls the tools in process and never touches the Codex adapter or the MCP process.
 
 ## Related Docs
 

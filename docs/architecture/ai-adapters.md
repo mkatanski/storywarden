@@ -1,0 +1,63 @@
+# How to add an AI adapter
+
+The GM and the campaign draft agent run on one provider-neutral port, `AgentRuntime` in `src/infra/ai/runtime.ts`. Codex is the only adapter today (`src/infra/ai/adapters/codex/`). This guide lists what a second adapter, for example one for Claude, has to provide. Nothing outside `src/infra/ai/` changes when you add one.
+
+The layer rules keep the boundary: `infra/` may import only `shared/`, so an adapter never sees the GM, campaigns or turns. Agents live with the use cases that use them (`src/use-cases/live-session/gm/`, `src/use-cases/studio/draft-agent.ts`) and send the adapter only instructions, inputs, tools and schemas.
+
+## 1. Implement `AgentRuntime`
+
+Create `src/infra/ai/adapters/<provider>/` and export a factory that returns an `AgentRuntime`:
+
+- `description`: `{ provider, model }`. The session shows the model (`LiveSession.model`).
+- `openSession(spec)`: returns an `AgentSession` whose `run(input)` sends one input, lets the model call tools until it is done, and returns its final text as is, even when it is empty. The GM decides what an empty reply means.
+- `generate(request)`: one structured generation without tools; see section 6.
+
+`spec.instructions` are the stable session instructions (system or developer prompt). `spec.workDir` is a private directory the adapter may write to. Provider-specific text goes into the adapter, never into the agents: the Codex adapter adds its own preamble (`preamble.ts`), because only a coding agent with a workspace and a shell needs to hear it.
+
+## 2. Own the config schema and the env reader
+
+Put the adapter's config next to it, as `adapters/codex/config.ts` does:
+
+- a zod schema with `provider: z.literal('<provider>')` and a `model: string`, plus whatever the provider needs (auth, effort, ...);
+- an env reader, `(<env>) => <Provider>AiConfig`, that keeps env names, defaults and error messages in one place;
+- the `CODEX_DM_PROVIDER` values the adapter owns.
+
+Then register them in `src/infra/ai/config.ts`: add the env values to the provider enum and map each value to the reader in `ENV_READERS`. `loadAiConfig(env)` reads `CODEX_DM_PROVIDER` and hands the environment to the reader that owns the value.
+
+## 3. Add the union member and the factory entry
+
+- Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `src/infra/ai/config.ts`.
+- Add an entry for the provider to `RUNTIME_FACTORIES` in `src/infra/ai/create-agent-runtime.ts`. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
+
+`createAgentRuntime(config.ai)` is the only place that picks an adapter. The facade creates one runtime per `openStorywarden` call and hands it to every session and studio.
+
+## 4. Choose a tool path
+
+Each session gets its tools in two forms (`spec.toolAccess`):
+
+- `tools`: the live session's registry tools, already bound to the session. Each has a name, a description, zod `input` and `output` schemas, and `invoke(rawInput)`, which validates the input, runs the tool and validates the result. Tool events written during a turn carry that turn's metadata. Use this path when the provider lets you run tools in your own process.
+- `mcpStdio`: the launch (`command`, `args`, server name `codex_dm`) of a separate MCP server process that serves the same tools over stdio. Use it when the provider only accepts MCP servers. The GM session writes the turn context file before each run, so tool events in that process carry the turn's metadata too.
+
+The Codex adapter uses `mcpStdio` and throws when it is missing, because Codex cannot call in-process tools.
+
+## 5. History
+
+The port never passes conversation history. A stateful adapter may keep its own thread or session inside an `AgentSession`, as the Codex adapter keeps one Codex thread per session. A stateless adapter can send each `run` on its own: every GM input already carries the recap and the last dialogue lines (`ContextPacket.recap` and `recentDialogue`).
+
+## 6. Structured output
+
+`generate` gets the zod schema in `request.output`. Convert it to the provider's schema format (the Codex adapter uses `z.toJSONSchema` without the `$schema` key, `toCodexOutputSchema`), send it with the request, then parse the reply and validate it with `request.output.parse`. A reply that is not valid JSON or does not match the schema must reject: the studio then promotes nothing. Prepend `request.instructions`, when given, in whatever way the provider expects.
+
+## 7. Testing
+
+- Unit-test the adapter with a fake provider client, as `tests/infra/ai/adapters/codex/codex-runtime.test.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, the empty reply passed through, and `generate` with a valid and an invalid reply.
+- Test the config reader like `tests/infra/config/env.test.ts`.
+- Use-case tests do not need the adapter: they run on `tests/support/scripted-agent-runtime.ts`.
+- If the adapter uses `mcpStdio`, an end-to-end test like `tests/e2e/golden-session.test.ts` can drive it through the real MCP process with a scripted client.
+
+## 8. Mapping notes (untested pointers)
+
+These are starting points, not verified designs. Check the provider's current documentation before relying on them.
+
+- **Claude Messages API.** The in-process `tools` fit the TypeScript SDK's Tool Runner: wrap each tool with `betaZodTool` (from `@anthropic-ai/sdk/helpers/beta/zod`) using its zod input schema and `invoke`, and run the loop with `client.beta.messages.toolRunner(...)`. The runner is stateless across calls, which fits section 5. Structured output for `generate` goes through `output_config.format` with a JSON schema (or `client.messages.parse()`).
+- **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`, a separate product from the Messages API SDK). Pass `mcpStdio` as a stdio MCP server in its options. Like Codex, it is a coding agent with built-in file and shell tools, so its adapter would need its own preamble and tool restrictions.
