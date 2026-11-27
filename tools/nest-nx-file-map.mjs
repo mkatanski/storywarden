@@ -602,6 +602,13 @@ const KINDS = {
 };
 
 const NOTES = {
+  'src/use-cases/tool-server/session-tool-registry.ts':
+    'SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)',
+  'src/use-cases/tool-server/persistent-tool-registry.ts':
+    'SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)',
+  'src/apps/mcp-server/server.ts': 'SW-85 replaces it with the thin wrapper over the MCP SDK (6.3)',
+  'src/domains/game-system/module-root.ts':
+    'SW-74 resolves the systems root from the workspace or configuration, not from this file (section 14)',
   'src/domains/actors/runtime-subject.ts':
     'moves to the shared kernel: RuntimeSubjectRef is the reference combat, checks and characters share',
   'src/domains/actors/actors-campaign-module.ts':
@@ -626,18 +633,18 @@ const NOTES = {
   'src/domains/game-system/types.ts':
     'application, not domain: it value-imports the definition schemas of other contexts',
   'src/infra/db/database.ts':
-    'TransactionRunner and runInTransaction change in SW-86 (see Transactions)',
+    'SW-74 ships the migrations next to the bundle; SW-77 turns TransactionRunner into an abstract class (section 8)',
   'src/tools/index.ts': 'only re-exports, and nothing imports it',
   'src/tools/narrative.ts':
     'only re-exports the two narrative tool classes; importers import their files',
-  'src/tools/registry.ts': 'replaced by @nestjs/mcp discovery in SW-85',
+  'src/tools/registry.ts':
+    'stays: the one tool registry of the MCP and in-process paths (section 6)',
   'src/tools/tool-contract.ts':
-    'replaced by @nestjs/mcp in SW-85; a thin adapter may stay (see MCP)',
+    'stays: input parsing, output validation and error texts of every tool (section 6)',
   'src/tools/tool-decorator.ts':
-    'rewritten for legacy decorators in SW-74; replaced by @nestjs/mcp @Tool in SW-85',
-  'src/tools/parse-error-message.ts':
-    'stays with the tool contract until SW-85 decides its fate (see MCP)',
-  'src/tools/tools-module.ts': 'deleted in SW-85: the tool order moves to TOOL_ORDER (see MCP)',
+    'SW-74 rewrites it as a legacy decorator with the same API (spike, section 6); it stays',
+  'src/tools/parse-error-message.ts': 'stays with the tool contract',
+  'src/tools/tools-module.ts': 'SW-83 replaces it with TOOL_PROVIDERS (section 6.2)',
   'src/use-cases/api/domain-types.ts': 'only re-exports; its lines move to libs/play/src/index.ts',
   'src/use-cases/authoring/examples.ts':
     'only re-exports; its lines move to libs/game-systems/src/index.ts',
@@ -655,7 +662,7 @@ const NOTES = {
     'the one place that registers built-in plugins; becomes a GameSystemsModule provider in SW-79',
   'src/use-cases/scopes/index.ts': 'deleted with the scope classes in SW-83',
   'src/use-cases/tool-server/launch.ts':
-    'the launch command follows the spike (build output instead of tsx) in SW-74',
+    'SW-74 launches the built MCP server instead of tsx, with the entry path from the app (section 14)',
 
   'tests/architecture/boundaries.test.ts':
     'pins eslint/boundaries.mjs, which the move retires; SW-76 adds tools/architecture specs',

@@ -188,9 +188,9 @@ const tools = await this.moduleRef.resolve(SessionTools, contextId);
 ## Wiring run-time data (campaign and session scopes)
 
 The current code builds per-campaign and per-session object graphs from run-time data (the
-pinned system module, the session id). Nest has several ways to do that. This repo uses
-option 1 for services, option 2 only for the session an in-process tool call serves, and option
-4 in the MCP server process (target spec, section 5):
+pinned system module, the session id). Nest has several ways to do that. This repo uses option
+1 for services and tools (a tool method takes the call's session as a parameter) and option 4 in
+the MCP server process (target spec, section 5):
 
 1. **Stateless singletons plus explicit context.** Services stay singletons and receive the
    campaign or session context as method arguments, or a singleton factory builds plain

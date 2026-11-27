@@ -317,8 +317,8 @@ library. Every other part of the layer rule applies to every library from SW-76 
 | `src/use-cases/scopes/advancement-providers.ts`                                                                            | `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` |
 | the rest of `src/use-cases/` (facade, live session, GM agent, studio agent, characters use case, api, tool server, scopes) | `libs/play/`                                                             |
 | `src/tools/<area>.ts` (tool classes)                                                                                       | `libs/<context>/src/presenters/mcp/<area>.tools.ts` (table in 2.3)       |
-| `src/tools/` decorator, registry, contract, error formatting, shared schemas                                               | `libs/core/src/mcp/` until SW-85 (section 6)                             |
-| `src/tools/tools-module.ts`                                                                                                | `libs/play/src/application/tool-server/tools.module.ts` until SW-85      |
+| `src/tools/` decorator, registry, contract, error formatting, shared schemas                                               | `libs/core/src/mcp/` (section 6)                                         |
+| `src/tools/tools-module.ts`                                                                                                | `libs/play/src/application/tool-server/tools.module.ts` until SW-83      |
 | `src/infra/config/`, `db/`, `filesystem/`, `ai/`                                                                           | `libs/core/src/config/`, `database/`, `filesystem/`, `ai/`               |
 | `src/shared/` (helpers)                                                                                                    | `libs/shared/src/util/`; `visibility.ts` to `libs/shared/src/domain/`    |
 | `src/plugins/dnd5e-srd-v1/`                                                                                                | `libs/plugins/dnd5e-srd-v1/src/`                                         |
@@ -485,8 +485,8 @@ export class RulesModule {}
 - The module binds ports directly with `{ provide: Port, useClass: Adapter }`. No
   `withInfrastructure` dynamic module: there is one persistence per port, and specs override a
   provider with `Test.createTestingModule(...).overrideProvider(...)`.
-- Tool classes are providers of their context's module and are not exported; the MCP server finds
-  them through the module (section 6).
+- Tool classes are providers of their context's module and are exported for `play`, which builds
+  the registry from them in the order of `TOOL_PROVIDERS` (section 6).
 - Hand-written module classes from today (`AuditModule` with readonly fields, the
   `*CampaignModule` and `*SessionModule` classes) disappear in phase 2. The file map maps each to
   its library root; the phase 2 issue replaces its content with the Nest module or merges it into
@@ -569,12 +569,12 @@ Guards:
 | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AppScope` (database, transaction runner, data directory, app-scope modules)                             | the Nest application context of the process: `ConfigModule`, `DatabaseModule` and every context module, all singletons                                   |
 | `CampaignScope` (the campaign, its pinned `LoadedSystemModule`, the rules pack, campaign-scope modules)  | no object. Services are singletons and take a `CampaignContext` parameter; definitions come from `GameSystemRegistry` through each context's system port |
-| `SessionScope` (session id, `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint`, `ToolsModule`) | no object. Services take a `SessionContext` parameter; tools read the current `SessionContext` from `ToolCallContext`; the rest is in 5.5 and section 6  |
+| `SessionScope` (session id, `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint`, `ToolsModule`) | no object. Services and tool methods take a `SessionContext` parameter; the rest is in 5.5 and section 6                                                 |
 | `AppScope.open(dataFile)` and `close()`                                                                  | `DatabaseModule` opens and migrates in a factory, closes in `onModuleDestroy`; the app calls `app.close()`                                               |
 | `createLiveSession` owning its own app scope                                                             | `createLiveSession` creates and closes its own application context                                                                                       |
 
 Decision: **singleton providers everywhere, with the campaign and session passed as values.** No
-request-scoped providers (they bubble up, skip lifecycle hooks, and `@nestjs/mcp` refuses them),
+request-scoped providers (they bubble up to every consumer and skip lifecycle hooks),
 and no child application context per session.
 
 ### 5.2 The context values
@@ -693,40 +693,47 @@ Until SW-83, the scope classes pass these values by hand, as today.
 
 ### 5.5 Per-turn and per-call context
 
-- **Services:** explicit parameters (5.2). No `nestjs-cls` in `domain/` or `application/`.
-- **Tools:** a tool method receives only the GM's input, so it reads the session it serves from
-  `ToolCallContext`, an abstract class in `libs/core/src/mcp/tool-call-context.ts`:
+Decision: **explicit values everywhere, no async-local context.**
+
+- **Services** take the `CampaignContext` or `SessionContext` of 5.2 as a parameter.
+- **Tools** take the session of the call as the second parameter of every tool method. The
+  repo's own `@Tool` decorator and registry (section 6) make that possible, and it keeps one rule
+  for the whole code base: context travels as a value.
 
   ```ts
-  export abstract class ToolCallContext {
-    /** The session and turn of the tool call in progress. */
-    abstract current(): SessionContext;
+  @Tool({ name: 'start_combat', description: '...', input: startCombatInput, output: combatOutput })
+  startCombat(
+    input: z.output<typeof startCombatInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof combatOutput>> {
+    return promiseTry(() => this.combat.apply(session, { kind: 'start_combat', ...input }));
   }
   ```
 
-  The tool passes that value on to services or, in phase 4, into commands. `play` binds the
-  implementation:
-  - in the MCP server process, `ProcessToolCallContext`: the campaign, pin and session from the
-    process arguments, and the turn metadata read from the turn context file at each call, as
-    `createPersistentToolRegistry` does today;
-  - in process (the `AgentToolAccess.tools` of a live session, used by in-process runtimes and the
-    scripted runtime in specs), `ClsToolCallContext`: each bound `AgentTool.invoke` runs the tool
-    inside `ClsService.run()` with the live session's `SessionContext`, so concurrent sessions in
-    one process never see each other's context. `nestjs-cls` is used for this and nothing else,
-    unless section 8 adopts `@nestjs-cls/transactional`.
+  Each path supplies the session when it invokes a tool:
+  - the MCP server process builds it from its arguments (campaign, pin, session) and reads the
+    turn metadata from the turn context file at each call, as `createPersistentToolRegistry` does
+    today;
+  - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
+    runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session, so
+    its `invoke(rawInput)` passes the session's current `SessionContext`.
 
-- **`turnContextAvailable`** (gates `record_narrative_influence`): in the MCP process, whether the
-  arguments name a turn context file; in process, whether the live session has a turn context.
-  `ToolCallContext` exposes it as `turnContextAvailable(): boolean`.
+  Concurrent sessions in one process never share state, because no tool holds a session.
+  `nestjs-cls` is not used: the spike rules out `@nestjs-cls/transactional` (section 8), so
+  nothing else needs it.
+
+- **`turnContextAvailable`** (gates `record_narrative_influence`) is an option of the registry,
+  given when the registry is built for a process or a session (6.4).
 - **`saveCheckpoint`:** `SceneTools` calls the campaigns checkpoint service directly from SW-82 on
   (2.2), so it is no longer a scope input.
 
 ### 5.6 The MCP server process
 
 The process serves exactly one session. `apps/mcp-server/src/main.ts` parses its arguments with
-`parseMcpServerArgs` (unchanged) and boots `McpServerModule.forSession(args)`, a dynamic root
-module that binds `ProcessToolCallContext` with those arguments. Every provider stays a singleton.
-The arguments and their parsing stay identical; the launch command itself follows section 14.
+`parseMcpServerArgs` and boots `McpServerModule.forSession(args)`, a dynamic root module that
+provides those arguments; the server builds each call's `SessionContext` from them. Every provider
+stays a singleton. The arguments stay the same; the launch drops the `tsx` loader (section 14), so
+`parseMcpServerArgs` and its spec lose the leading `--import <loader> <entry>`.
 
 ### 5.7 Keeping the code green during phase 2
 
@@ -750,28 +757,34 @@ One application context and one database connection per process, as today.
 
 ## 6. MCP tools
 
+Decision, from the spike: **the repo keeps its own `@Tool` decorator, tool registry and tool
+contract in `libs/core/src/mcp/`, and the MCP server is a thin wrapper over the MCP SDK on a Nest
+application context.** Not `@nestjs/mcp`: version 0.0.5 registers tools only by scanning modules
+(no list filtered by availability), orders them by module structure instead of an explicit list,
+turns every error that is not an `HttpException` into "Internal server error" (today the GM sees
+"Character not found: nope"), and requires MCP SDK v2. Its `tools/list` output would be
+byte-identical, so it can be revisited after its 0.1 release; that needs its own issue.
+
 ### 6.1 Tools are providers in `presenters/mcp/`
 
-From phase 1, every tool class lives in its context's `presenters/mcp/<area>.tools.ts`. In phase 1
-it keeps today's `@Tool` decorator (rewritten for legacy decorators in SW-74; see 14) from
-`@storywarden/core/mcp`, and today's registry builds the registry from instances. From phase 2 the
-tool classes are `@Injectable()` providers of their context's module. SW-85 switches the decorator
-and the server as section 14 decides.
+From phase 1, every tool class lives in its context's `presenters/mcp/<area>.tools.ts` and uses
+`@Tool` from `@storywarden/core/mcp`, rewritten for legacy decorators in SW-74 with the same API
+and the same type-level checks (spike, section 6). From phase 2 the tool classes are
+`@Injectable()` providers of their context's module, and each tool method takes the call's
+`SessionContext` as its second parameter (5.5).
 
 ```ts
 // libs/combat/src/presenters/mcp/combat.tools.ts (after SW-81)
 @Injectable()
 export class CombatTools {
-  constructor(
-    private readonly combat: CombatService,
-    private readonly toolCall: ToolCallContext
-  ) {}
+  constructor(private readonly combat: CombatService) {}
 
   @Tool({ name: 'start_combat', description: '...', input: startCombatInput, output: combatOutput })
-  startCombat(input: z.output<typeof startCombatInput>): Promise<z.output<typeof combatOutput>> {
-    return promiseTry(() =>
-      this.combat.apply(this.toolCall.current(), { kind: 'start_combat', ...input })
-    );
+  startCombat(
+    input: z.output<typeof startCombatInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof combatOutput>> {
+    return promiseTry(() => this.combat.apply(session, { kind: 'start_combat', ...input }));
   }
 }
 ```
@@ -779,7 +792,7 @@ export class CombatTools {
 ### 6.2 One list fixes the order
 
 `tools/list` stays identical: names, descriptions, input and output JSON Schemas, and order. The
-order is set in one place, not left to provider discovery:
+order is set in one place:
 
 ```ts
 // libs/play/src/application/tool-server/tool-providers.ts (SW-83)
@@ -803,30 +816,34 @@ export const TOOL_PROVIDERS = [
 ```
 
 Within a class, tools register in method declaration order, as today. SW-83 replaces `ToolsModule`
-with this list; both the MCP server and the in-process access build from it. The tool-table spec
-moves from `tools.module.spec.ts` to `tool-providers.spec.ts` and keeps its assertions: 57 tools
-with a turn context, 56 without.
+with this list: `play` resolves each class from the application context, in this order, and passes
+the instances to `createToolRegistry`. The tool-table spec moves from `tools.module.spec.ts` to
+`tool-providers.spec.ts` and keeps its assertions: 57 tools with a turn context, 56 without.
 
 ### 6.3 One tool contract for both paths
 
-Both paths share one contract: input parsing, output validation, error texts and availability.
+The registry is the one source of the tools, their order and their contract (input parsing,
+output validation, error texts), for both paths:
 
-- **MCP path:** the MCP server in `apps/mcp-server` serves the tools of `TOOL_PROVIDERS`, resolved
-  from the application context.
-- **In-process path:** `play` builds the session's `AgentToolAccess.tools` from the same instances:
-  each `AgentTool` is a tool bound to that session (5.5), with today's `invoke` contract
-  (`invokeTool`: parse, call, validate, same error texts).
+- **MCP path (SW-85):** a provider in `apps/mcp-server`, about 40 lines, builds an SDK `McpServer`
+  from the registry, registers each tool in registry order with its Zod schemas, connects the
+  stdio transport, and closes the server when the application context closes. Its logger writes
+  to stderr (or `logger: false`), because stdout carries the protocol. It replaces today's
+  `server.ts` loop and the persistent tool registry of `play`'s tool server.
+- **In-process path:** `play` builds the session's `AgentToolAccess.tools` from the same registry,
+  each `AgentTool` bound to the session (5.5), with today's `invoke` contract (`invokeTool`: parse,
+  call, validate, same error texts).
 
-Until SW-85 both paths use today's registry. Whether SW-85 serves through `@nestjs/mcp` directly or
-keeps a thin adapter in `libs/core/src/mcp/` on top of it (for the order, the error texts and the
-in-process path) follows section 14.
+The MCP SDK stays on v1. Moving to SDK v2 changes `$schema` in every `tools/list` entry and the
+SDK's error texts; it does not depend on Nest and gets its own issue if it is wanted.
 
 ### 6.4 Availability
 
 `record_narrative_influence` is listed only when a turn context is available. The rule stays on
-the tool (`isAvailable`) and reads `ToolCallContext.turnContextAvailable()`. The MCP server decides
-it once at startup (the process serves one session); the in-process access decides it when it binds
-the session's tools.
+the tool (`isAvailable`), as a predicate over the registry's options:
+`createToolRegistry(tools, { turnContextAvailable })`. The MCP server sets the option once, from
+whether its arguments name a turn context file; the in-process path sets it when it builds the
+session's registry, from whether the live session has a turn context.
 
 ---
 
@@ -863,13 +880,13 @@ libs/combat/src/
 
 ### 7.2 Tools dispatch through the buses
 
-A tool validates its input (the schema does), reads `ToolCallContext`, maps the input to a command
+A tool validates its input (the schema does), maps the input and the call's session to a command
 or query and dispatches it, then maps the result to its output schema. No domain logic in a tool.
 
 ```ts
 @Tool({ name: 'resolve_check', /* ... */ })
-async resolveCheck(input: z.output<typeof resolveCheckInput>) {
-  return this.commandBus.execute(new ResolveCheckCommand(this.toolCall.current(), input));
+resolveCheck(input: z.output<typeof resolveCheckInput>, session: SessionContext) {
+  return this.commandBus.execute(new ResolveCheckCommand(session, input));
 }
 ```
 
@@ -946,18 +963,46 @@ failed and reach the caller, and sagas are fire-and-forget.
 
 ## 8. Transactions
 
-Pending the toolchain spike (SW-73, question 7). Requirements that do not depend on it:
+Decision, from the spike: **an own synchronous `TransactionRunner` port. No
+`@nestjs-cls/transactional`.**
 
-- The `TransactionRunner` contract stays: synchronous, nested calls become savepoints, a failure
-  rolls back only the innermost level.
+Why: Drizzle on better-sqlite3 runs synchronous transactions and turns a nested transaction into a
+savepoint, exactly as `runInTransaction` does today. `@nestjs-cls/transactional` assumes
+asynchronous work: with the synchronous driver, a `@Transactional()` method returns a promise
+while its type stays synchronous, `TransactionHost.withTransaction` takes an async callback (the
+case that breaks: writes after the first `await` land outside the transaction), and three of its
+propagation modes crash on a synchronous result. During a synchronous transaction no other
+JavaScript runs, so no async-local context is needed to find the open transaction: every
+statement on the one connection runs inside it.
+
+```ts
+// libs/core/src/database/transaction-runner.ts (SW-77)
+type SyncWork<T> = () => T extends PromiseLike<unknown> ? never : T;
+
+/** Runs work in one transaction; a nested run becomes a savepoint. The work must be synchronous. */
+export abstract class TransactionRunner {
+  abstract run<T>(work: SyncWork<T>): T;
+}
+```
+
+- SW-77 turns today's function type into this abstract class, with a better-sqlite3
+  implementation over `runInTransaction`; services inject it by type.
+- SW-86 adds `DrizzleTransactionRunner`, which runs the work in
+  `db.$client.transaction(() => …)()` and throws (rolling back) when the work returns a promise.
+  Repositories keep using the root Drizzle instance. While old repositories and Drizzle ones share
+  the connection (`drizzle({ client })`), their transactions join each other.
+- The contract stays: synchronous, nested calls become savepoints, a failure rolls back only the
+  innermost level. An async callback does not compile.
 - Transaction boundaries stay exactly where they are today (`docs/architecture/classes-and-modules.md`,
   "Transactions").
-- `TransactionRunner` becomes an abstract class in `libs/core/src/database/` (SW-77), injected by
-  type.
 
-This section will record the spike's verdict on `@nestjs-cls/transactional` with its Drizzle
-adapter (`TransactionHost`, `@Transactional()`) against explicit `tx` passing, with the reason and
-an example, before this PR leaves draft.
+Persistence choices that follow from the spike, for SW-86 to SW-90: `drizzle-orm` and
+`drizzle-kit` 1.0, pinned to the exact release candidate until 1.0.0 ships; migrations in
+drizzle-kit 1.0's folder format with today's `0001_baseline.sql` verbatim as the first migration,
+applied by an own small runner (legacy adoption of `schema_migrations`, foreign keys off outside
+the transaction, `foreign_key_check` before the commit), not Drizzle's `migrate()`; FTS5 tables and
+the two `DEFERRABLE` foreign keys stay hand-written SQL, and every generated table rebuild is
+reviewed.
 
 ### 8.1 Where the Drizzle schema lives
 
@@ -1112,33 +1157,33 @@ issue, as the project rules say. If the map is wrong for a file, the move stops 
 Nothing of the old architecture survives the project. Each concept, where it goes, and who
 removes the old one:
 
-| Concept today                                                                                       | Goes to                                                                                        | Removed by                                                                    |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| top-level split by kind (`src/apps`, `use-cases`, `tools`, `domains`, `infra`, `shared`, `plugins`) | `apps/` and `libs/` by context                                                                 | SW-75                                                                         |
-| `#…` aliases and `package.json` `imports`                                                           | `@storywarden/...` import paths                                                                | SW-75                                                                         |
-| `.js` suffixes in relative imports                                                                  | extensionless relative imports                                                                 | SW-75 (closes SW-36)                                                          |
-| `tests/` mirror tree                                                                                | colocated specs, `testing/` folders, `apps/mcp-server-e2e`                                     | SW-75                                                                         |
-| `eslint/boundaries.mjs`, `eslint/boundaries.d.mts`                                                  | tags and `depConstraints` (1.4), `eslint/layers.mjs` (1.6)                                     | SW-76 (SW-75 may switch the old rules off; they match no file after the move) |
-| `tests/architecture/*`                                                                              | `tools/architecture/` specs and Nx cycle detection                                             | deleted by SW-75, replaced by SW-76                                           |
-| `DOMAIN_ALLOWLIST`, `LAYER_RULES`, `APPS`, `PLUGINS`                                                | the constraints in 1.4                                                                         | SW-76                                                                         |
-| hand-written domain module classes (`AuditModule`, `ActorsCampaignModule`, …)                       | one Nest `<Context>Module` per library                                                         | SW-78 to SW-82                                                                |
-| `AppScope`, `CampaignScope`, `SessionScope`, `src/use-cases/scopes/`                                | Nest application context, singletons, `CampaignContext` and `SessionContext` (section 5)       | SW-83                                                                         |
-| `builtInAdvancementProviders` in `use-cases/scopes/`                                                | `game-systems`' built-in registry, a Nest provider                                             | SW-75 (move), SW-79 (provider)                                                |
-| `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint` scope inputs                           | `SessionContext.turn`, `ToolCallContext`, the campaigns checkpoint service                     | SW-82, SW-83                                                                  |
-| `ToolsModule` and its hand-built tool list                                                          | `TOOL_PROVIDERS` and the Nest providers                                                        | SW-83, SW-85                                                                  |
-| `@Tool` (TC39) in `src/tools/tool-decorator.ts`                                                     | a legacy-decorator `@Tool` in `libs/core/src/mcp/` (SW-74), then the server of section 14      | SW-85                                                                         |
-| `createToolRegistry`, `tool-contract.ts`, `parse-error-message.ts`                                  | `libs/core/src/mcp/` until SW-85, then section 14's server; what stays is a thin adapter there | SW-85                                                                         |
-| the custom MCP server loop (`apps/mcp-server/server.ts`)                                            | the MCP server of section 14 on a Nest application context                                     | SW-85                                                                         |
-| `src/use-cases/tool-server/` (persistent tool registry)                                             | `McpServerModule.forSession` and `ProcessToolCallContext`                                      | SW-85                                                                         |
-| SQL in `Sqlite*` repositories, `prepareRowQuery`                                                    | Drizzle adapters behind the same ports                                                         | SW-86 to SW-90                                                                |
-| `runInTransaction` and the function-typed `TransactionRunner`                                       | section 8's decision                                                                           | SW-86                                                                         |
-| services that hold domain rules and work on rows                                                    | aggregates, entities, value objects; commands and queries                                      | SW-91 to SW-97                                                                |
-| the cadence projector, record appliers, committer                                                   | `CombatSession` with `on<Event>` handlers (7.4)                                                | SW-92                                                                         |
-| `docs/architecture/classes-and-modules.md`                                                          | folded into the final architecture doc and the architecture skill (section 12)                 | SW-98                                                                         |
-| `docs/architecture/invariants.md` layer and domain tables                                           | the tags and the layer rule                                                                    | SW-76                                                                         |
-| `docs/architecture/overview.md`, `docs/testing.md`, `README.md`, `CLAUDE.md` paths                  | the new paths and commands                                                                     | SW-75 (paths), SW-74 (commands), SW-98 (final)                                |
-| this document and the file map                                                                      | the final architecture doc; the CSV is deleted                                                 | SW-98                                                                         |
-| `tools/nest-nx-file-map.mjs`                                                                        | nothing                                                                                        | SW-75                                                                         |
+| Concept today                                                                                       | Goes to                                                                                  | Removed by                                                                    |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| top-level split by kind (`src/apps`, `use-cases`, `tools`, `domains`, `infra`, `shared`, `plugins`) | `apps/` and `libs/` by context                                                           | SW-75                                                                         |
+| `#…` aliases and `package.json` `imports`                                                           | `@storywarden/...` import paths                                                          | SW-75                                                                         |
+| `.js` suffixes in relative imports                                                                  | extensionless relative imports                                                           | SW-75 (closes SW-36)                                                          |
+| `tests/` mirror tree                                                                                | colocated specs, `testing/` folders, `apps/mcp-server-e2e`                               | SW-75                                                                         |
+| `eslint/boundaries.mjs`, `eslint/boundaries.d.mts`                                                  | tags and `depConstraints` (1.4), `eslint/layers.mjs` (1.6)                               | SW-76 (SW-75 may switch the old rules off; they match no file after the move) |
+| `tests/architecture/*`                                                                              | `tools/architecture/` specs and Nx cycle detection                                       | deleted by SW-75, replaced by SW-76                                           |
+| `DOMAIN_ALLOWLIST`, `LAYER_RULES`, `APPS`, `PLUGINS`                                                | the constraints in 1.4                                                                   | SW-76                                                                         |
+| hand-written domain module classes (`AuditModule`, `ActorsCampaignModule`, …)                       | one Nest `<Context>Module` per library                                                   | SW-78 to SW-82                                                                |
+| `AppScope`, `CampaignScope`, `SessionScope`, `src/use-cases/scopes/`                                | Nest application context, singletons, `CampaignContext` and `SessionContext` (section 5) | SW-83                                                                         |
+| `builtInAdvancementProviders` in `use-cases/scopes/`                                                | `game-systems`' built-in registry, a Nest provider                                       | SW-75 (move), SW-79 (provider)                                                |
+| `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint` scope inputs                           | `SessionContext.turn`, the registry's options, the campaigns checkpoint service          | SW-82, SW-83                                                                  |
+| `ToolsModule` and its hand-built tool list                                                          | `TOOL_PROVIDERS` and the Nest providers                                                  | SW-83, SW-85                                                                  |
+| `@Tool` (TC39) in `src/tools/tool-decorator.ts`                                                     | the same API as a legacy decorator in `libs/core/src/mcp/tool.decorator.ts`              | SW-74                                                                         |
+| `createToolRegistry`, `tool-contract.ts`, `parse-error-message.ts` in `src/tools/`                  | `libs/core/src/mcp/`, the one tool contract of both paths (6.3)                          | SW-75 (move)                                                                  |
+| the custom MCP server loop (`apps/mcp-server/server.ts`)                                            | a thin wrapper provider over the MCP SDK on a Nest application context (6.3)             | SW-85                                                                         |
+| `src/use-cases/tool-server/` (persistent tool registry)                                             | `McpServerModule.forSession` and the MCP server's thin wrapper (6.3)                     | SW-85                                                                         |
+| SQL in `Sqlite*` repositories, `prepareRowQuery`                                                    | Drizzle adapters behind the same ports                                                   | SW-86 to SW-90                                                                |
+| `runInTransaction` and the function-typed `TransactionRunner`                                       | the abstract class `TransactionRunner` with `run(work)` (section 8)                      | SW-77 (port), SW-86 (Drizzle)                                                 |
+| services that hold domain rules and work on rows                                                    | aggregates, entities, value objects; commands and queries                                | SW-91 to SW-97                                                                |
+| the cadence projector, record appliers, committer                                                   | `CombatSession` with `on<Event>` handlers (7.4)                                          | SW-92                                                                         |
+| `docs/architecture/classes-and-modules.md`                                                          | folded into the final architecture doc and the architecture skill (section 12)           | SW-98                                                                         |
+| `docs/architecture/invariants.md` layer and domain tables                                           | the tags and the layer rule                                                              | SW-76                                                                         |
+| `docs/architecture/overview.md`, `docs/testing.md`, `README.md`, `CLAUDE.md` paths                  | the new paths and commands                                                               | SW-75 (paths), SW-74 (commands), SW-98 (final)                                |
+| this document and the file map                                                                      | the final architecture doc; the CSV is deleted                                           | SW-98                                                                         |
+| `tools/nest-nx-file-map.mjs`                                                                        | nothing                                                                                  | SW-75                                                                         |
 
 ---
 
@@ -1187,8 +1232,8 @@ SW-86 and SW-91 each add a section).
 | 2     | SW-78, SW-79   | audit and rules; game-systems, `GameSystemRegistry`, the provider registry                                                                                         |
 | 2     | SW-80          | characters                                                                                                                                                         |
 | 2     | SW-81, SW-82   | combat and checks; campaigns and narrative; checkpoint saving to campaigns                                                                                         |
-| 2     | SW-83          | play, `ContextPortsModule`, `ToolCallContext`, `TOOL_PROVIDERS`; scopes deleted                                                                                    |
-| 2     | SW-84, SW-85   | the TUI on an application context and module-check on `nest-commander`; the MCP server                                                                             |
+| 2     | SW-83          | play, `ContextPortsModule`, the session parameter of tool methods, `TOOL_PROVIDERS`; scopes deleted                                                                |
+| 2     | SW-84, SW-85   | the TUI on an application context and module-check on `nest-commander`; the MCP server as a thin wrapper over the MCP SDK (6.3)                                    |
 | 3     | SW-86 to SW-90 | Drizzle, transactions from section 8                                                                                                                               |
 | 4     | SW-91 to SW-97 | CQRS and the domain model (section 7)                                                                                                                              |
 | 4     | SW-98          | final docs, `CLAUDE.md`, the architecture skill, the whole-repo review                                                                                             |
@@ -1197,18 +1242,30 @@ SW-86 and SW-91 each add a section).
 
 ## 14. Toolchain decisions from the spike
 
-Pending: SW-73 (`docs/architecture/nest-nx-spike.md`). This section will take, with a reason and an
-example for each, the spike's recommended configuration for:
+From `docs/architecture/nest-nx-spike.md` (SW-73). SW-74 applies them. Each line names the
+spike's section.
 
-- the compiler or bundler per app, ESM output, `better-sqlite3` kept external, class names kept;
-- extensionless imports (`moduleResolution`) and how `@storywarden/...` paths resolve (npm
-  workspaces with project references, or `paths`);
-- the Vitest transform for decorator metadata and the test run time;
-- legacy decorators and the shape of the rewritten `@Tool`;
-- the dev loop and `module:check`;
-- the MCP server launch command, its start time, and `@nestjs/mcp` against a thin wrapper of our
-  own (6.3);
-- `nest-commander` or an alternative for module-check;
-- the ESLint setup with `@nx/eslint-plugin` and the `import type` guard (4.3);
-- CI with `nx run-many` or `nx affected`;
-- transactions (section 8).
+| Question                                  | Decision                                                                                                                                                                                                                                                                                                                                                           | Spike |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Module format                             | ESM everywhere: ink cannot be loaded from CommonJS.                                                                                                                                                                                                                                                                                                                | 1     |
+| Build                                     | Each app is bundled with rolldown to ESM (`apps/<app>/rolldown.config.ts`); Oxc emits the decorator metadata from `tsconfig.app.json`; third-party packages, better-sqlite3 among them, stay external; `keepNames: true` for CQRS. Libraries are not buildable: each app bundles the libraries it imports from source. Fallback: Rspack with `builtin:swc-loader`. | 1     |
+| Type checking                             | `tsc` only type-checks (`noEmit`, or `emitDeclarationOnly` for project references); it never emits JavaScript.                                                                                                                                                                                                                                                     | 2     |
+| Imports without `.js`                     | `"module": "preserve"` (bundler resolution) in `tsconfig.base.json`. Today's `.js` imports still compile under it, so SW-74 switches the resolution and SW-75 drops the suffixes.                                                                                                                                                                                  | 2     |
+| Decorators                                | `experimentalDecorators` and `emitDecoratorMetadata` everywhere; TC39 and legacy decorators cannot share a TypeScript project. `@Tool` is rewritten as a legacy method decorator with the same API and all five type-level checks (definitions on the prototype, bound per instance by `toolsOf`).                                                                 | 6     |
+| Injection by type                         | Inject a class imported as a value; `import type` emits `Object` (Oxc, SWC) or `Function` (`tsc`), and Nest cannot resolve it (4.3).                                                                                                                                                                                                                               | 1     |
+| Resources found through `import.meta.url` | Bundling breaks source-relative paths. SW-74 gives each a location that survives it: the migrations ship next to the bundle (or are imported as text), the systems root comes from the workspace or configuration, and the MCP server entry comes from the app (below).                                                                                            | 1     |
+| MCP launch                                | Codex runs `node <workspace>/apps/mcp-server/dist/main.js` with today's arguments, no `tsx` loader. The TUI app resolves that path relative to its own bundle and gives it to the session (a launch option until phase 2, an injection token after); the TUI and the e2e project depend on the MCP server's build.                                                 | 5     |
+| MCP server                                | An own thin wrapper over the MCP SDK on a Nest application context, not `@nestjs/mcp` (section 6).                                                                                                                                                                                                                                                                 | 5     |
+| Transactions and Drizzle                  | Section 8.                                                                                                                                                                                                                                                                                                                                                         | 7     |
+
+The spike's sections on tests (3), the dev loop (4), ESLint (8) and CI (9) are still open on its
+branch. When they land, SW-74 applies them, and this table gains their rows:
+
+- the Vitest version and transform for decorator metadata (the spike's direction: Vitest 5 on
+  Vite 8, the same Oxc transform as the build), and the test run time;
+- the dev loop for `npm run dev` and `npm run module:check`, and `nest-commander` for module-check;
+- the ESLint setup with `@nx/eslint-plugin` and the lint side of the `import type` guard (4.3);
+- CI with `nx run-many` or `nx affected`, and how `@storywarden/...` paths resolve (npm workspaces
+  with project references, or `paths`).
+
+None of those changes a decision in sections 1 to 13.
