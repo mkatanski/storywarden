@@ -109,7 +109,7 @@ export function createScriptedAgentRuntime(
     const missing = (scripted.inputIncludes ?? []).filter((text) => !input.includes(text));
 
     if (missing.length > 0) {
-      throw new Error(`Agent run input is missing ${JSON.stringify(missing)}`);
+      throw new Error(`Agent run input is missing ${JSON.stringify(missing)}:\n${input}`);
     }
 
     for (const call of scripted.toolCalls ?? []) {
