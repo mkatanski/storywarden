@@ -94,22 +94,18 @@ async function startGoldenSession() {
 describe('golden session', () => {
   it('plays a session through the real live session and MCP server', async () => {
     const { session, codex } = await startGoldenSession();
-    const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
+    const characterId = importCharacter(session, FIGHTER_TEMPLATE_ID);
 
     codex.queueRuns(...buildScript(characterId));
 
-    await expect(session.runSessionOpening('new_session')).resolves.toEqual({
-      output: OPENING_REPLY
+    await expect(session.runOpening('new_session')).resolves.toEqual({ text: OPENING_REPLY });
+    await expect(session.runGmTurn('I wade to the cracked door and listen.')).resolves.toEqual({
+      text: LISTEN_REPLY
     });
-    await expect(session.handleInput('I wade to the cracked door and listen.')).resolves.toEqual({
-      output: LISTEN_REPLY
-    });
-    await expect(session.handleInput('/rules initiative')).resolves.toEqual({
-      output: 'Rule: Encounter Flow (initiative)'
-    });
-    await expect(session.handleInput('/checkpoint before-door')).resolves.toEqual({
-      output: 'Checkpoint saved: before-door',
-      checkpoint: { id: expect.any(String), label: 'before-door' }
+    expect(session.searchRules('initiative')).toEqual({ title: 'Encounter Flow' });
+    await expect(session.saveCheckpoint('before-door')).resolves.toEqual({
+      id: expect.any(String),
+      label: 'before-door'
     });
     expect(codex.remainingRuns()).toBe(0);
 
@@ -151,8 +147,8 @@ describe('golden session', () => {
       'checkpoint_saved'
     ]);
 
-    // Hidden mechanics written by the server show up in /audit; public ones stay out of it.
-    await expect(readOwnerAudit(session)).resolves.toEqual([
+    // Hidden mechanics written by the server show up in the audit; public ones stay out of it.
+    expect(readOwnerAudit(session)).toEqual([
       { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
     ]);
   });

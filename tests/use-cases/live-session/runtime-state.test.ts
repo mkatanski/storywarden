@@ -153,8 +153,7 @@ describe('createLiveSession', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    characterId = importResult.output.split(': ').at(-1) ?? '';
+    characterId = session.characters.importTemplate('apprentice-scout').characterId;
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -165,8 +164,8 @@ describe('createLiveSession', () => {
        WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
-    await expect(session.handleInput('Run runtime tools.')).resolves.toEqual({
-      output: 'Runtime tools executed'
+    await expect(session.runGmTurn('Run runtime tools.')).resolves.toEqual({
+      text: 'Runtime tools executed'
     });
 
     const runtimeEvents = session
@@ -227,9 +226,14 @@ describe('createLiveSession', () => {
     const turnIds = new Set(runtimeEvents.map((event) => event.turnId));
     expect(turnIds.size).toBe(1);
 
-    const auditResult = await session.handleInput('/audit');
-    expect(auditResult.output).toContain('"kind": "resource_state_changed"');
-    expect(auditResult.output).toContain('"visibility": "gm_hidden"');
+    expect(session.getAudit()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'resource_state_changed',
+          visibility: 'gm_hidden'
+        })
+      ])
+    );
   });
 
   it('derives granted power access for collection tools from advancement outputs in live sessions', async () => {
@@ -357,8 +361,8 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('Prepare Bless.')).resolves.toEqual({
-      output: 'prepared'
+    await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
+      text: 'prepared'
     });
     expect(session.listEvents(20)).toEqual(
       expect.arrayContaining([
@@ -501,8 +505,8 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('Equip the chain mail.')).resolves.toEqual({
-      output: 'equipped'
+    await expect(session.runGmTurn('Equip the chain mail.')).resolves.toEqual({
+      text: 'equipped'
     });
     expect(characters.get(characterId)?.derivedCache).toEqual(
       expect.objectContaining({
@@ -681,8 +685,8 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('Run runtime proof.')).resolves.toEqual({
-      output: 'runtime ok'
+    await expect(session.runGmTurn('Run runtime proof.')).resolves.toEqual({
+      text: 'runtime ok'
     });
     expect(entityId).toBeTruthy();
     expect(

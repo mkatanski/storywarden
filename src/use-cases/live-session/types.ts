@@ -1,9 +1,12 @@
 import type { AppConfig } from '#infra/config/types.js';
 import type { PlayMode } from '#domains/campaign/index.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
-import type { OwnedRuntimeCollectionsLookup } from '#composition/index.js';
+import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
 import type { ToolRegistry } from '#tools/registry.js';
+import type { SessionHandle } from '../api/handles.js';
+import type { Narration } from '../api/views.js';
 
+/** The text answer of the transitional `handleInput`; removed with it. */
 export type SessionInputResult = {
   output: string;
   checkpoint?: { id: string; label: string };
@@ -26,6 +29,16 @@ export type LifecycleNarrationRunner = (
 ) => Promise<string>;
 
 export type OpeningKind = 'new_session' | 'resume';
+
+/** What `createLiveSession` returns: the session handle plus what tests and the shell still use. */
+export type LiveSession = SessionHandle & {
+  readonly dataFile: string;
+  readonly model: string;
+  runOpening(kind: OpeningKind): Promise<Narration>;
+  listEvents(limit?: number): ReturnType<Storage['eventLog']['listRecent']>;
+  /** Transitional: routes slash commands to their text adapters, anything else to a GM turn. */
+  handleInput(input: string): Promise<SessionInputResult>;
+};
 
 export type LiveSessionOptions = {
   campaignId?: string;

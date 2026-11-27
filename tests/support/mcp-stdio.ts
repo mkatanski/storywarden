@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { expect } from './expect.js';
 import type { createLiveSession } from '#use-cases/bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
-import { visibilitySchema } from '#shared/visibility.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#system-modules/module-loader.js';
@@ -34,14 +33,6 @@ const mcpLaunchConfigSchema = z.object({
     })
   })
 });
-
-const ownerAuditSchema = z.array(
-  z.object({
-    kind: z.string(),
-    payload: z.unknown(),
-    visibility: visibilitySchema
-  })
-);
 
 export const stdioSystem = loadSystemModule(
   new URL(
@@ -130,26 +121,21 @@ export async function callTool(client: Client, name: string, args: Record<string
   return result.structuredContent;
 }
 
-/** Imports a bundled character template through the live session's `/character import`. */
-export async function importCharacter(session: LiveSession, templateId: string) {
-  const { output } = await session.handleInput(`/character import ${templateId}`);
-  const characterId = /^Character imported: (\S+)$/.exec(output)?.[1];
-
-  if (!characterId) {
-    throw new Error(`Unexpected /character import output: ${output}`);
-  }
-
-  return characterId;
+/** Imports a bundled character template through the live session's characters. */
+export function importCharacter(session: LiveSession, templateId: string) {
+  return session.characters.importTemplate(templateId).characterId;
 }
 
-/** The hidden-mechanics entries that the live session's `/audit` shows. */
-export async function readOwnerAudit(session: LiveSession) {
-  const { output } = await session.handleInput('/audit');
-  const prefix = 'Audit: ';
-
-  if (!output.startsWith(prefix)) {
-    throw new Error(`Unexpected /audit output: ${output}`);
-  }
-
-  return ownerAuditSchema.parse(JSON.parse(output.slice(prefix.length)));
+/**
+ * The hidden-mechanics entries of the live session's audit, as the audit presenter shows them:
+ * structured explanations as they are, other events as their kind, payload and visibility.
+ */
+export function readOwnerAudit(session: LiveSession) {
+  return session
+    .getAudit()
+    .map((entry) =>
+      'explanationRef' in entry
+        ? entry
+        : { kind: entry.kind, payload: entry.payload, visibility: entry.visibility }
+    );
 }

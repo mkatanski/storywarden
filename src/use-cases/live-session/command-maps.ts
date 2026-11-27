@@ -1,4 +1,4 @@
-import { createCampaignCharacters } from '../characters/campaign-characters.js';
+import type { SessionHandle } from '../api/handles.js';
 import { parseCommand } from '../parse-command.js';
 import {
   createAuditCommandHandler,
@@ -9,7 +9,6 @@ import { createCharacterCommandHandler } from './command-handlers/character.js';
 import { createCheckpointCommandHandler } from './command-handlers/checkpoint.js';
 import { createPolicyCommandHandler } from './command-handlers/policy.js';
 import { createRulesCommandHandler } from './command-handlers/rules.js';
-import type { LiveSessionSetup } from './session-setup.js';
 import type { LiveCommandHandler } from './types.js';
 
 export type CommandHandlerMap<THandler> = ReadonlyMap<string, THandler>;
@@ -28,55 +27,20 @@ export function findCommandHandler<THandler>(
   return command && handler ? { handler, args: command.args } : null;
 }
 
-/** The slash commands of a live session, each with only the services it needs. */
+/**
+ * The slash commands of a live session. Transitional: each handler parses its arguments, calls the
+ * session handle and formats today's text. Removed together with `handleInput`.
+ */
 export function createLiveCommandHandlers(
-  setup: LiveSessionSetup
+  session: SessionHandle
 ): CommandHandlerMap<LiveCommandHandler> {
-  const { storage, campaignRuntime, sessionRuntime, campaignId, sessionId } = setup;
-  const { eventLog, rules } = storage;
-  const { campaigns, turns, explanations } = storage.repos;
-
   return new Map<string, LiveCommandHandler>([
-    [
-      'character',
-      createCharacterCommandHandler({
-        characters: createCampaignCharacters({
-          campaignId,
-          transaction: storage.transaction,
-          runtime: campaignRuntime,
-          session: { sessionId, eventLog, toolContext: sessionRuntime.toolContext }
-        })
-      })
-    ],
-    [
-      'rules',
-      createRulesCommandHandler({
-        sessionId,
-        rulesPackId: campaignRuntime.rulesPack.id,
-        rules,
-        eventLog
-      })
-    ],
-    [
-      'checkpoint',
-      createCheckpointCommandHandler({ saveCheckpoint: sessionRuntime.saveCheckpoint })
-    ],
-    [
-      'campaign',
-      createCampaignCommandHandler({
-        campaignId,
-        sessionId,
-        dataDir: setup.dataDir,
-        playMode: setup.playMode,
-        studio: setup.studio,
-        eventLog
-      })
-    ],
-    ['policy', createPolicyCommandHandler({ policyService: setup.policyService })],
-    ['audit', createAuditCommandHandler({ sessionId, explanations, eventLog })],
-    [
-      'explain-turn',
-      createExplainTurnCommandHandler({ campaignId, sessionId, campaigns, turns, explanations })
-    ]
+    ['character', createCharacterCommandHandler({ characters: session.characters })],
+    ['rules', createRulesCommandHandler(session)],
+    ['checkpoint', createCheckpointCommandHandler(session)],
+    ['campaign', createCampaignCommandHandler(session)],
+    ['policy', createPolicyCommandHandler(session)],
+    ['audit', createAuditCommandHandler(session)],
+    ['explain-turn', createExplainTurnCommandHandler(session)]
   ]);
 }

@@ -23,12 +23,7 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
-
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
-    }
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -49,7 +44,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     expect(
@@ -69,7 +64,7 @@ describe('createPersistentToolRegistry', () => {
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'`
         )
-        .get(session.sessionId)
+        .get(session.session.id)
     ).toEqual({ count: 0 });
   });
 
@@ -85,12 +80,7 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const firstImport = await session.handleInput('/character import apprentice-scout');
-    const mismatchedCharacterId = firstImport.output.split(': ').at(-1);
-
-    if (!mismatchedCharacterId) {
-      throw new Error('Expected first import output to include a character id');
-    }
+    const mismatchedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -100,12 +90,7 @@ describe('createPersistentToolRegistry', () => {
        WHERE id = ?`
     ).run(mismatchedCharacterId);
 
-    const secondImport = await session.handleInput('/character import apprentice-scout');
-    const matchingCharacterId = secondImport.output.split(': ').at(-1);
-
-    if (!matchingCharacterId) {
-      throw new Error('Expected second import output to include a character id');
-    }
+    const matchingCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
 
     const registry = createPersistentToolRegistry({
       campaignId: 'default-campaign',
@@ -113,7 +98,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({
@@ -178,7 +163,7 @@ describe('createPersistentToolRegistry', () => {
         systemsRoot: path.join(process.cwd(), 'systems'),
         systemId: 'example-fantasy',
         systemVersion: '9.9.9',
-        sessionId: session.sessionId
+        sessionId: session.session.id
       })
     ).toThrow(
       /Campaign default-campaign is pinned to example-fantasy@0\.2\.0, but registry requested example-fantasy@9\.9\.9/
@@ -206,7 +191,7 @@ describe('createPersistentToolRegistry', () => {
         systemsRoot: path.join(process.cwd(), 'systems'),
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
-        sessionId: session.sessionId
+        sessionId: session.session.id
       })
     ).toThrow(/Missing campaign: missing-campaign/);
   });
@@ -300,7 +285,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     await expect(

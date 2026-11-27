@@ -7,9 +7,10 @@ import {
   discardPendingNarrativeInfluences,
   finalizePendingNarrativeInfluences
 } from '#tools/support/narrative-influence.js';
+import type { Narration } from '../api/views.js';
 import type { NarrationContextInput } from './narration-context.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
-import type { LiveSessionState, NarrationRunner, SessionInputResult } from './types.js';
+import type { LiveSessionState, NarrationRunner } from './types.js';
 
 export type GmTurnDeps = {
   sessionId: string;
@@ -51,7 +52,7 @@ function failTurnSafely(
  * metadata active for tool events, then records the response, finalizes pending narrative
  * influences, updates the recap and completes the turn. Any failure marks the turn failed.
  */
-export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<SessionInputResult> {
+export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narration> {
   const { sessionId, sessions, turns, eventLog, toolContext, registry, state } = deps;
   const { runNarration, buildNarrationContext } = deps;
   const session = sessions.get(sessionId);
@@ -83,9 +84,9 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Sessio
       turnId: turn.id,
       policyVersionId: turn.policyVersionId
     });
-    const output = await runNarration(input, context, { registry });
+    const text = await runNarration(input, context, { registry });
 
-    gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text: output }, 'public', {
+    gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text }, 'public', {
       turnId: turn.id,
       policyVersionId: turn.policyVersionId
     });
@@ -99,7 +100,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Sessio
       outcomeEventId: gmResponseEventId
     });
 
-    sessions.updateRecap(sessionId, appendRecap(session.recap, input, output));
+    sessions.updateRecap(sessionId, appendRecap(session.recap, input, text));
 
     turns.complete({
       id: turn.id,
@@ -107,7 +108,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Sessio
       gmResponseEventId
     });
 
-    return { output };
+    return { text };
   } catch (error) {
     return failTurnSafely(
       turns,

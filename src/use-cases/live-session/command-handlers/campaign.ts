@@ -1,22 +1,10 @@
-import path from 'node:path';
-import type { PlayMode } from '#domains/campaign/index.js';
-import type { Storage } from '#composition/index.js';
-import type { createLocalStudio } from '../../studio.js';
+import type { SessionHandle } from '../../api/handles.js';
 import type { LiveCommandHandler } from '../types.js';
 
-export type CampaignCommandDeps = {
-  campaignId: string;
-  sessionId: string;
-  dataDir: string;
-  playMode: PlayMode;
-  studio: ReturnType<typeof createLocalStudio>;
-  eventLog: Storage['eventLog'];
-};
-
-/** `/campaign <theme>`: drafts a campaign seed into the campaign directory. */
-export function createCampaignCommandHandler(deps: CampaignCommandDeps): LiveCommandHandler {
-  const { campaignId, sessionId, dataDir, playMode, studio, eventLog } = deps;
-
+/** Transitional `/campaign <theme>` adapter over `draftCampaign`. */
+export function createCampaignCommandHandler(
+  session: Pick<SessionHandle, 'draftCampaign'>
+): LiveCommandHandler {
   return async (args) => {
     const theme = args.join(' ').trim();
 
@@ -24,20 +12,7 @@ export function createCampaignCommandHandler(deps: CampaignCommandDeps): LiveCom
       return { output: 'Usage: /campaign <theme>' };
     }
 
-    const result = await studio.generateCampaign({
-      rootDir: path.join(dataDir, 'campaigns', campaignId),
-      theme,
-      playMode
-    });
-
-    eventLog.append(sessionId, 'campaign_drafted', {
-      canonEntryId: result.canonEntryId,
-      canonPromoted: result.canonPromoted,
-      files: result.files,
-      slug: result.slug,
-      theme,
-      title: result.title
-    });
+    const result = await session.draftCampaign(theme);
 
     return {
       output: `Campaign drafted: ${result.title}`

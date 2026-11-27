@@ -5,7 +5,6 @@ import { beginCharacterOnboarding } from './character-onboarding.js';
 import { NO_ACTIVE_CAMPAIGN_MESSAGE, renderCampaignHelp } from './messages.js';
 import { attachToCampaignSession, servicesForCampaign } from './session-attachment.js';
 import type { ShellContext, ShellResponse } from './types.js';
-import { toErrorMessage } from '#shared/error-message.js';
 
 type CampaignActionHandler = (
   context: ShellContext,
@@ -120,21 +119,16 @@ function showCampaignStatus({ state }: ShellContext): ShellResponse {
   };
 }
 
-async function endSession({ sessions, state }: ShellContext): Promise<ShellResponse> {
+async function endSession({ state }: ShellContext): Promise<ShellResponse> {
   if (!state.attachedSession || !state.activeSessionId) {
     return { output: 'No active session.' };
   }
 
-  let wrapUpOutput: string;
+  // end() closes the session row whether or not the wrap-up succeeded.
+  const result = await state.attachedSession.end();
+  const wrapUpOutput =
+    result.kind === 'wrapped_up' ? result.wrapUp.text : `GM wrap-up failed: ${result.message}`;
 
-  try {
-    wrapUpOutput = (await state.attachedSession.runSessionWrapUp()).output;
-  } catch (error) {
-    const message = toErrorMessage(error);
-    wrapUpOutput = `GM wrap-up failed: ${message}`;
-  }
-
-  sessions.close(state.activeSessionId);
   state.activeSessionId = null;
   state.attachedSession = null;
 

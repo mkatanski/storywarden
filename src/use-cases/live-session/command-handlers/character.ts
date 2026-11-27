@@ -107,7 +107,7 @@ const characterActions: ReadonlyMap<string, CharacterAction> = new Map<string, C
   ['reload', reloadFirst]
 ]);
 
-/** `/character <action> ...`: dispatches to the action handler, or prints the usage. */
+/** Transitional `/character <action> ...` adapter over the session's characters, or the usage. */
 export function createCharacterCommandHandler({
   characters
 }: CharacterCommandDeps): LiveCommandHandler {

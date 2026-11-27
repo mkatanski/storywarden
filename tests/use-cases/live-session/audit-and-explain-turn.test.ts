@@ -18,7 +18,7 @@ import { cleanupTempDirs, createTempDir } from './support.js';
 afterEach(cleanupTempDirs);
 
 describe('createLiveSession', () => {
-  it('returns a clear empty message for /audit when no hidden mechanics exist', async () => {
+  it('returns no audit entries when no hidden mechanics exist', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -30,12 +30,10 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('/audit')).resolves.toEqual({
-      output: 'Audit: no hidden mechanics recorded yet.'
-    });
+    expect(session.getAudit()).toEqual([]);
   });
 
-  it('returns structured explanation envelopes for /audit', async () => {
+  it('returns structured explanation entries from getAudit', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -47,13 +45,13 @@ describe('createLiveSession', () => {
       }
     );
 
-    await session.handleInput('Open the sealed door.');
+    await session.runGmTurn('Open the sealed door.');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
     const explanations = createExplanationRepository(db);
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -71,14 +69,17 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    const result = await session.handleInput('/audit');
-
-    expect(result.output).toContain('"decisionKind": "hidden_dc"');
-    expect(result.output).toContain('"stateIds": [');
-    expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
+    expect(session.getAudit()).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-hidden-dc',
+        decisionKind: 'hidden_dc',
+        stateIds: ['state-hidden-door'],
+        turnId: latestTurn.id
+      })
+    ]);
   });
 
-  it('shows owner-audit events without an explanation alongside structured explanations in /audit', async () => {
+  it('returns owner-audit events without an explanation alongside structured explanations', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -90,14 +91,14 @@ describe('createLiveSession', () => {
       }
     );
 
-    await session.handleInput('Open the sealed door.');
-    await session.handleInput('/policy set judgment.failForward strong');
+    await session.runGmTurn('Open the sealed door.');
+    session.policy.set('judgment.failForward', 'strong');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
     const explanations = createExplanationRepository(db);
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -115,12 +116,22 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    const result = await session.handleInput('/audit');
+    const audit = session.getAudit();
 
-    expect(result.output).toContain('"decisionKind": "hidden_dc"');
-    expect(result.output).toContain('"stateIds": [');
-    expect(result.output).toContain('"kind": "policy_change"');
-    expect(result.output).toContain('"changeKind": "version_created"');
+    expect(audit).toHaveLength(2);
+    expect(audit).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          decisionKind: 'hidden_dc',
+          stateIds: ['state-hidden-door']
+        }),
+        expect.objectContaining({
+          kind: 'policy_change',
+          visibility: 'owner_audit',
+          payload: expect.objectContaining({ changeKind: 'version_created' })
+        })
+      ])
+    );
   });
 
   it('keeps older hidden audit entries visible after more than 20 public events', async () => {
@@ -140,9 +151,9 @@ describe('createLiveSession', () => {
     const explanations = createExplanationRepository(db);
     const eventLog = createEventLog(db);
 
-    await session.handleInput('Inspect the hidden chamber.');
+    await session.runGmTurn('Inspect the hidden chamber.');
 
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -161,14 +172,17 @@ describe('createLiveSession', () => {
     });
 
     for (let index = 1; index <= 21; index++) {
-      eventLog.append(session.sessionId, 'public_noise', { index });
+      eventLog.append(session.session.id, 'public_noise', { index });
     }
 
-    const result = await session.handleInput('/audit');
-
-    expect(result.output).toContain('"decisionKind": "hidden_dc"');
-    expect(result.output).toContain('"stateIds": [');
-    expect(result.output).toContain(`"turnId": "${latestTurn.id}"`);
+    expect(session.getAudit()).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-older',
+        decisionKind: 'hidden_dc',
+        stateIds: ['state-hidden-door'],
+        turnId: latestTurn.id
+      })
+    ]);
   });
 
   it('explains the latest turn against the captured policy version after activation moves on', async () => {
@@ -183,15 +197,15 @@ describe('createLiveSession', () => {
       }
     );
 
-    await session.handleInput('Inspect the archway.');
-    await session.handleInput('/policy set judgment.failForward strong');
-    await session.handleInput('/policy activate 2');
+    await session.runGmTurn('Inspect the archway.');
+    session.policy.set('judgment.failForward', 'strong');
+    session.policy.activate(2);
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
     const explanations = createExplanationRepository(db);
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -209,15 +223,23 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    const result = await session.handleInput('/explain-turn latest');
-
-    expect(result.output).toContain(`"policyVersionId": ${latestTurn.policyVersionId}`);
-    expect(result.output).toContain('"currentActivePolicyVersion": 2');
-    expect(result.output).toContain('"decisionKind": "passive_notice"');
-    expect(result.output).toContain('"stateIds": [');
+    expect(session.explainTurn('latest')).toEqual(
+      expect.objectContaining({
+        turnId: latestTurn.id,
+        policyVersionId: latestTurn.policyVersionId,
+        currentActivePolicyVersion: 2,
+        explanations: [
+          expect.objectContaining({
+            decisionKind: 'passive_notice',
+            stateIds: ['state-passive-search']
+          })
+        ]
+      })
+    );
+    expect(latestTurn.policyVersionId).toBe(1);
   });
 
-  it('keeps public narrative influence explanations visible in /audit and /explain-turn', async () => {
+  it('keeps public narrative influence explanations visible in getAudit and explainTurn', async () => {
     const dataDir = await createTempDir();
     const turnContextFile = path.join(dataDir, 'turn-context.json');
     let sessionId = '';
@@ -284,27 +306,28 @@ describe('createLiveSession', () => {
         }
       }
     );
-    sessionId = session.sessionId;
+    sessionId = session.session.id;
 
-    await expect(session.handleInput('Follow the omen.')).resolves.toEqual({
-      output: 'Narrative influence recorded'
+    await expect(session.runGmTurn('Follow the omen.')).resolves.toEqual({
+      text: 'Narrative influence recorded'
     });
 
-    const auditResult = await session.handleInput('/audit');
-    expect(auditResult.output).toContain('"decisionKind": "narrative_influence"');
-    expect(auditResult.output).toContain('"stateIds": [');
-    expect(auditResult.output).toContain('"visibility": "owner_audit"');
+    const influenceEntry = expect.objectContaining({
+      decisionKind: 'narrative_influence',
+      stateIds: [relationshipStateId],
+      visibility: 'owner_audit'
+    });
 
-    const explainResult = await session.handleInput('/explain-turn latest');
-    expect(explainResult.output).toContain('"decisionKind": "narrative_influence"');
-    expect(explainResult.output).toContain('"stateIds": [');
-    expect(explainResult.output).toContain('"visibility": "owner_audit"');
+    expect(session.getAudit()).toEqual(expect.arrayContaining([influenceEntry]));
+    expect(session.explainTurn('latest')).toEqual(
+      expect.objectContaining({ explanations: [influenceEntry] })
+    );
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
     const explanations = createExplanationRepository(db);
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -410,15 +433,16 @@ describe('createLiveSession', () => {
       }
     );
 
-    const auditResult = await session.handleInput('/audit');
-    expect(auditResult.output).toContain('"decisionKind": "narrative_influence"');
-    expect(auditResult.output).toContain('"stateIds": [');
-    expect(auditResult.output).toContain('"visibility": "owner_audit"');
+    const recoveredEntry = expect.objectContaining({
+      decisionKind: 'narrative_influence',
+      stateIds: ['state-1'],
+      visibility: 'owner_audit'
+    });
 
-    const explainResult = await session.handleInput('/explain-turn latest');
-    expect(explainResult.output).toContain('"decisionKind": "narrative_influence"');
-    expect(explainResult.output).toContain('"stateIds": [');
-    expect(explainResult.output).toContain('"visibility": "owner_audit"');
+    expect(session.getAudit()).toEqual(expect.arrayContaining([recoveredEntry]));
+    expect(session.explainTurn('latest')).toEqual(
+      expect.objectContaining({ turnId: turn.id, explanations: [recoveredEntry] })
+    );
 
     expect(explanations.listByTurn(turn.id)).toEqual([
       expect.objectContaining({
@@ -430,7 +454,7 @@ describe('createLiveSession', () => {
     ]);
   });
 
-  it('returns the explicit empty explanation message when a turn has no explanations', async () => {
+  it('returns a dossier with no explanations when a turn has none', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -442,17 +466,20 @@ describe('createLiveSession', () => {
       }
     );
 
-    await session.handleInput('Look around carefully.');
+    await session.runGmTurn('Look around carefully.');
 
-    const result = await session.handleInput('/explain-turn latest');
-
-    expect(result.output).toContain('"explanations": []');
-    expect(result.output).toContain(
-      '"message": "No hidden or policy-relevant decisions recorded for this turn."'
-    );
+    expect(session.explainTurn('latest')).toEqual({
+      turnId: expect.any(String),
+      sequence: 1,
+      policyVersionId: 1,
+      currentActivePolicyVersion: 1,
+      playerInputEventId: expect.any(Number),
+      gmResponseEventId: expect.any(Number),
+      explanations: []
+    });
   });
 
-  it('does not allow /explain-turn to read another session by turn id', async () => {
+  it('explains a turn of this session by id but not a turn of another session', async () => {
     const dataDir = await createTempDir();
     const firstSession = createLiveSession(
       {
@@ -475,19 +502,21 @@ describe('createLiveSession', () => {
       }
     );
 
-    await firstSession.handleInput('Scout ahead.');
+    await firstSession.runGmTurn('Scout ahead.');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
-    const foreignTurn = turns.getLatestForSession(firstSession.sessionId);
+    const foreignTurn = turns.getLatestForSession(firstSession.session.id);
 
     if (!foreignTurn) {
       throw new Error('Expected a recorded turn');
     }
 
-    await expect(secondSession.handleInput(`/explain-turn ${foreignTurn.id}`)).resolves.toEqual({
-      output: 'Explain turn: no recorded turn found.'
-    });
+    expect(firstSession.explainTurn(foreignTurn.id)).toEqual(
+      expect.objectContaining({ turnId: foreignTurn.id, explanations: [] })
+    );
+    expect(secondSession.explainTurn(foreignTurn.id)).toBeNull();
+    expect(secondSession.explainTurn('latest')).toBeNull();
   });
 });

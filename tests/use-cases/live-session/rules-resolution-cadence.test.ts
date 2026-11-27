@@ -65,11 +65,11 @@ describe('createLiveSession', () => {
       })
     );
 
-    await expect(session.handleInput('Test the lock.')).resolves.toEqual({
-      output: 'resolved'
+    await expect(session.runGmTurn('Test the lock.')).resolves.toEqual({
+      text: 'resolved'
     });
 
-    const events = createEventLog(db).listOwnerAudit(session.sessionId);
+    const events = createEventLog(db).listOwnerAudit(session.session.id);
 
     expect(events).toEqual(
       expect.arrayContaining([
@@ -147,8 +147,8 @@ describe('createLiveSession', () => {
       })
     );
 
-    await expect(session.handleInput('Search the room carefully.')).resolves.toEqual({
-      output: 'passive-ok'
+    await expect(session.runGmTurn('Search the room carefully.')).resolves.toEqual({
+      text: 'passive-ok'
     });
   });
 
@@ -238,10 +238,10 @@ describe('createLiveSession', () => {
       })
     );
 
-    await expect(session.handleInput('wrong campaign')).rejects.toThrowError(
+    await expect(session.runGmTurn('wrong campaign')).rejects.toThrowError(
       'Resolution character not found: pc-other-campaign'
     );
-    await expect(session.handleInput('wrong version')).rejects.toThrowError(
+    await expect(session.runGmTurn('wrong version')).rejects.toThrowError(
       'Resolution character not found: pc-other-version'
     );
   });
@@ -295,12 +295,11 @@ describe('createLiveSession', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    characterId = importResult.output.split(': ').at(-1) ?? '';
+    characterId = session.characters.importTemplate('apprentice-scout').characterId;
     expect(characterId).toBeTruthy();
 
-    await expect(session.handleInput('Advance cadence.')).resolves.toEqual({
-      output: 'Cadence updated'
+    await expect(session.runGmTurn('Advance cadence.')).resolves.toEqual({
+      text: 'Cadence updated'
     });
 
     const progressionEvents = session
@@ -341,12 +340,12 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(restartedSession.handleInput('What is active?')).resolves.toEqual({
-      output: 'Loaded cadence'
+    await expect(restartedSession.runGmTurn('What is active?')).resolves.toEqual({
+      text: 'Loaded cadence'
     });
   });
 
-  it('keeps /rules pack-scoped after compendium indexing is enabled', async () => {
+  it('keeps searchRules pack-scoped after compendium indexing is enabled', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -358,17 +357,14 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('/rules initiative')).resolves.toEqual({
-      output: 'Rule: Initiative (initiative)'
-    });
+    expect(session.searchRules('initiative')).toEqual({ title: 'Initiative' });
+    expect(session.searchRules('zzqx-no-such-rule')).toBeNull();
 
-    expect(session.listEvents(20)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'rules_lookup',
-          payload: expect.objectContaining({ query: 'initiative' })
-        })
-      ])
-    );
+    expect(
+      session
+        .listEvents(20)
+        .filter((event) => event.kind === 'rules_lookup')
+        .map((event) => event.payload)
+    ).toEqual([{ query: 'initiative' }, { query: 'zzqx-no-such-rule' }]);
   });
 });

@@ -10,13 +10,50 @@ import { createNarrativeConsequenceRepository } from '#domains/narrative/narrati
 import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
 import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import type { GmRunContext } from '#gm/types.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
 
+function readSessionStatus(dataDir: string, sessionId: string) {
+  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  runMigrations(db);
+
+  try {
+    return createSessionRepository(db).get(sessionId)?.status;
+  } finally {
+    db.close();
+  }
+}
+
 describe('createLiveSession', () => {
+  it('exposes the campaign and session it plays', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: () => Promise.resolve('unused')
+      }
+    );
+
+    expect(session.campaign).toEqual({
+      id: 'default-campaign',
+      name: 'Local Campaign',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      playMode: 'solo'
+    });
+    expect(session.session).toEqual({
+      id: 'default-campaign-session',
+      title: 'Current Session'
+    });
+  });
+
   it('emits a GM-first session opening without creating a normal turn', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
@@ -31,9 +68,9 @@ describe('createLiveSession', () => {
       }
     );
 
-    const result = await session.runSessionOpening('resume');
+    const result = await session.runOpening('resume');
 
-    expect(result.output).toBe('Lifecycle: session_opening/resume');
+    expect(result).toEqual({ text: 'Lifecycle: session_opening/resume' });
     expect(session.listEvents(20)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -73,12 +110,12 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.runSessionOpening('resume')).resolves.toEqual({
-      output: expect.stringMatching(/^turn=\d+$/)
+    await expect(session.runOpening('resume')).resolves.toEqual({
+      text: expect.stringMatching(/^turn=\d+$/)
     });
   });
 
-  it('emits wrap-up lifecycle events and does not create a normal turn for wrap-up', async () => {
+  it('ends the session with a wrap-up: lifecycle events, no normal turn, and a closed session row', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -91,18 +128,56 @@ describe('createLiveSession', () => {
       }
     );
 
-    const result = await session.runSessionWrapUp();
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('open');
 
-    expect(result.output).toBe('Wrap-up complete.');
+    const result = await session.end();
+
+    expect(result).toEqual({ kind: 'wrapped_up', wrapUp: { text: 'Wrap-up complete.' } });
     expect(session.listEvents(20)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'session_wrap_up_started' }),
-        expect.objectContaining({ kind: 'session_wrap_up_completed' })
+        expect.objectContaining({
+          kind: 'session_wrap_up_completed',
+          payload: { text: 'Wrap-up complete.' }
+        })
       ])
     );
     expect(session.listEvents(20).map((event) => event.kind)).not.toEqual(
       expect.arrayContaining(['player_input', 'gm_response'])
     );
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
+  });
+
+  it('closes the session row and returns wrap_up_failed when the wrap-up narration throws', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      {
+        runNarration: () => Promise.resolve('unused'),
+        runLifecycleNarration: () =>
+          promiseTry(() => {
+            throw new Error('wrap-up failed');
+          })
+      }
+    );
+
+    await expect(session.end()).resolves.toEqual({
+      kind: 'wrap_up_failed',
+      message: 'wrap-up failed'
+    });
+    expect(session.listEvents(20)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'session_wrap_up_started' }),
+        expect.objectContaining({
+          kind: 'session_wrap_up_failed',
+          payload: { message: 'wrap-up failed' }
+        })
+      ])
+    );
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
   });
 
   it('persists event log, recap, and checkpoints across restarts', async () => {
@@ -136,15 +211,21 @@ describe('createLiveSession', () => {
       })
     );
 
-    const firstTurn = await firstSession.handleInput('Enter the flooded ruins.');
-    const checkpoint = await firstSession.handleInput('/checkpoint before-door');
+    const firstTurn = await firstSession.runGmTurn('Enter the flooded ruins.');
+    const checkpoint = await firstSession.saveCheckpoint('before-door');
 
-    expect(firstTurn.output).toBe('Narrated: Enter the flooded ruins.');
-    expect(checkpoint.output).toContain('Checkpoint saved');
-    expect(checkpoint.checkpoint).toEqual({
+    expect(firstTurn).toEqual({ text: 'Narrated: Enter the flooded ruins.' });
+    expect(checkpoint).toEqual({
       id: expect.any(String),
       label: 'before-door'
     });
+    expect(
+      firstSession.listEvents(10).filter((event) => event.kind === 'checkpoint_saved')
+    ).toEqual([
+      expect.objectContaining({
+        payload: { checkpointId: checkpoint.id, label: 'before-door' }
+      })
+    ]);
     await expect(fs.stat(path.join(dataDir, 'codex-dm.sqlite'))).resolves.toBeDefined();
 
     const restartedSession = createLiveSession(
@@ -167,9 +248,9 @@ describe('createLiveSession', () => {
       }
     );
 
-    const secondTurn = await restartedSession.handleInput('Continue deeper.');
+    const secondTurn = await restartedSession.runGmTurn('Continue deeper.');
 
-    expect(secondTurn.output).toBe('Continued');
+    expect(secondTurn).toEqual({ text: 'Continued' });
     expect(restartedSession.listEvents(10).map((event) => event.kind)).toEqual(
       expect.arrayContaining(['player_input', 'gm_response', 'checkpoint_saved'])
     );
@@ -222,7 +303,7 @@ describe('createLiveSession', () => {
       }
     );
 
-    await firstSession.handleInput('Set the opening scene.');
+    await firstSession.runGmTurn('Set the opening scene.');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -344,9 +425,9 @@ describe('createLiveSession', () => {
       }
     );
 
-    const turn = await restartedSession.handleInput('What do I see?');
+    const turn = await restartedSession.runGmTurn('What do I see?');
 
-    expect(turn.output).toBe('Loaded persisted scene');
+    expect(turn).toEqual({ text: 'Loaded persisted scene' });
   });
 
   it('retains player input linkage when a recorded turn fails', async () => {
@@ -364,12 +445,12 @@ describe('createLiveSession', () => {
       }
     );
 
-    await expect(session.handleInput('Trigger a failure.')).rejects.toThrow('Narration failed');
+    await expect(session.runGmTurn('Trigger a failure.')).rejects.toThrow('Narration failed');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
-    const latestTurn = turns.getLatestForSession(session.sessionId);
+    const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
       throw new Error('Expected a recorded turn');
@@ -413,8 +494,8 @@ describe('createLiveSession', () => {
       }
     );
 
-    await firstSession.handleInput('Begin campaign A.');
-    await firstSession.handleInput('/checkpoint alpha');
+    await firstSession.runGmTurn('Begin campaign A.');
+    await firstSession.saveCheckpoint('alpha');
 
     const secondSession = createLiveSession(
       {
@@ -446,7 +527,7 @@ describe('createLiveSession', () => {
       }
     );
 
-    await secondSession.handleInput('Begin campaign B.');
+    await secondSession.runGmTurn('Begin campaign B.');
   });
 
   it('uses the injected GM runtime when narration is not overridden directly', async () => {
@@ -469,9 +550,9 @@ describe('createLiveSession', () => {
       }
     );
 
-    const result = await session.handleInput('Scout the bridge.');
+    const result = await session.runGmTurn('Scout the bridge.');
 
-    expect(result.output).toBe('Codex runtime response');
+    expect(result).toEqual({ text: 'Codex runtime response' });
     expect(createGmRuntime).toHaveBeenCalledTimes(1);
   });
 });

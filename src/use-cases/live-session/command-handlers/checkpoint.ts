@@ -1,14 +1,10 @@
-import type { SessionRuntime } from '#composition/index.js';
+import type { SessionHandle } from '../../api/handles.js';
 import type { LiveCommandHandler } from '../types.js';
 
-export type CheckpointCommandDeps = {
-  saveCheckpoint: SessionRuntime['saveCheckpoint'];
-};
-
-/** `/checkpoint <label>`: saves a session snapshot through the session runtime. */
-export function createCheckpointCommandHandler(deps: CheckpointCommandDeps): LiveCommandHandler {
-  const { saveCheckpoint } = deps;
-
+/** Transitional `/checkpoint <label>` adapter over `saveCheckpoint`. */
+export function createCheckpointCommandHandler(
+  session: Pick<SessionHandle, 'saveCheckpoint'>
+): LiveCommandHandler {
   return async (args) => {
     const label = args.join(' ').trim();
 
@@ -16,11 +12,11 @@ export function createCheckpointCommandHandler(deps: CheckpointCommandDeps): Liv
       return { output: 'Usage: /checkpoint <label>' };
     }
 
-    const checkpointId = await saveCheckpoint(label);
+    const checkpoint = await session.saveCheckpoint(label);
 
     return {
       output: `Checkpoint saved: ${label}`,
-      checkpoint: { id: checkpointId, label }
+      checkpoint
     };
   };
 }

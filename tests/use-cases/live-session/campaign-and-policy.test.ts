@@ -102,7 +102,7 @@ tone:
       }
     );
 
-    await expect(session.handleInput('Ruszam w las.')).resolves.toEqual({ output: 'ok' });
+    await expect(session.runGmTurn('Ruszam w las.')).resolves.toEqual({ text: 'ok' });
   });
 
   it('rejects an existing campaign when its pinned policy file is missing', async () => {
@@ -225,7 +225,7 @@ tone:
     ).toThrowError(/advancementDerivedStateLookup is required/);
   });
 
-  it('generates campaign drafts from the live terminal session and promotes them to canon', async () => {
+  it('drafts a campaign from the live session, promotes it to canon and records campaign_drafted', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       {
@@ -243,15 +243,25 @@ tone:
       }
     );
 
-    const result = await session.handleInput('/campaign mysterious ruins');
+    const draftFile = path.join(
+      dataDir,
+      'campaigns',
+      'default-campaign',
+      'bell-of-tides',
+      'campaign.md'
+    );
+    const result = await session.draftCampaign('mysterious ruins');
 
-    expect(result.output).toContain('Campaign drafted: The Bell of Tides (solo)');
-    await expect(
-      fs.readFile(
-        path.join(dataDir, 'campaigns', 'default-campaign', 'bell-of-tides', 'campaign.md'),
-        'utf8'
-      )
-    ).resolves.toBe('# The Bell of Tides (solo)\n\nBuilt from mysterious ruins.\n');
+    expect(result).toEqual({
+      title: 'The Bell of Tides (solo)',
+      slug: 'bell-of-tides',
+      files: [draftFile],
+      canonPromoted: true,
+      canonEntryId: expect.any(String)
+    });
+    await expect(fs.readFile(draftFile, 'utf8')).resolves.toBe(
+      '# The Bell of Tides (solo)\n\nBuilt from mysterious ruins.\n'
+    );
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -259,8 +269,21 @@ tone:
 
     expect(canon.listByCampaign('default-campaign')).toEqual([
       expect.objectContaining({
+        id: result.canonEntryId,
         kind: 'campaign_draft',
         title: 'The Bell of Tides (solo)'
+      })
+    ]);
+    expect(session.listEvents(20).filter((event) => event.kind === 'campaign_drafted')).toEqual([
+      expect.objectContaining({
+        payload: {
+          canonEntryId: result.canonEntryId,
+          canonPromoted: true,
+          files: [draftFile],
+          slug: 'bell-of-tides',
+          theme: 'mysterious ruins',
+          title: 'The Bell of Tides (solo)'
+        }
       })
     ]);
   });
@@ -282,12 +305,30 @@ tone:
       }
     );
 
-    await session.handleInput('First turn.');
-    await session.handleInput('/policy set judgment.failForward strong');
-    await session.handleInput('/policy activate 2');
-    await session.handleInput('Second turn.');
+    await session.runGmTurn('First turn.');
+    expect(session.policy.set('judgment.failForward', 'strong')).toEqual({ version: 2 });
+    expect(session.policy.diff(1, 2)).toEqual([
+      { path: 'judgment.failForward', from: 'off', to: 'strong' }
+    ]);
+    expect(session.policy.activate(2)).toEqual({ version: 2 });
+    await session.runGmTurn('Second turn.');
 
     expect(seenVersions).toEqual([1, 2]);
+    expect(
+      session
+        .listEvents(20)
+        .filter((event) => event.kind === 'policy_change')
+        .map((event) => ({ payload: event.payload, visibility: event.visibility }))
+    ).toEqual([
+      {
+        payload: { changeKind: 'version_created', path: 'judgment.failForward', version: 2 },
+        visibility: 'owner_audit'
+      },
+      {
+        payload: { changeKind: 'version_activated', version: 2 },
+        visibility: 'owner_audit'
+      }
+    ]);
   });
 
   it('shows the active policy as a compact summary', async () => {
@@ -297,16 +338,25 @@ tone:
       CODEX_DM_DATA_DIR: dataDir
     });
 
-    const result = await session.handleInput('/policy show');
-
-    expect(result.output).toContain('Policy v1 (active):');
-    expect(result.output).toContain('"version": 1');
-    expect(result.output).toContain('"enginePolicy"');
-    expect(result.output).toContain('"locale": "en"');
-    expect(result.output).toContain('"showDcs": false');
-    expect(result.output).toContain('"allowHiddenRolls": true');
-    expect(result.output).toContain('"policySummary"');
-    expect(result.output).not.toContain('"summary"');
+    expect(session.policy.show()).toEqual({
+      version: 1,
+      enginePolicy: {
+        locale: 'en',
+        showDcs: false,
+        allowHiddenRolls: true
+      },
+      policySummary: {
+        version: 1,
+        rollDisposition: 'standard',
+        failForward: 'off',
+        informationGenerosity: 'medium',
+        retreatSafetyValve: 'off',
+        rewardCadence: 'standard',
+        narrationDensity: 'balanced',
+        npcWarmth: 'neutral',
+        kidSafetyLevel: 'standard'
+      }
+    });
   });
 
   it('stores campaign drafts in campaign-specific directories', async () => {
@@ -340,11 +390,11 @@ tone:
       }
     );
 
-    await expect(firstSession.handleInput('/campaign shared theme')).resolves.toMatchObject({
-      output: 'Campaign drafted: Shared Draft (solo)'
+    await expect(firstSession.draftCampaign('shared theme')).resolves.toMatchObject({
+      title: 'Shared Draft (solo)'
     });
-    await expect(secondSession.handleInput('/campaign shared theme')).resolves.toMatchObject({
-      output: 'Campaign drafted: Shared Draft (solo)'
+    await expect(secondSession.draftCampaign('shared theme')).resolves.toMatchObject({
+      title: 'Shared Draft (solo)'
     });
     await expect(
       fs.readFile(

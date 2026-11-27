@@ -79,13 +79,13 @@ export async function attachToCampaignSession(context: ShellContext, input: Atta
   state.onboarding = null;
 
   try {
-    const opening = await attachedSession.runSessionOpening(openingKind);
+    const opening = await attachedSession.runOpening(openingKind);
 
     state.activeCampaignId = input.campaignId;
     state.activeSessionId = sessionId;
     state.attachedSession = attachedSession;
 
-    return opening;
+    return { output: opening.text };
   } catch (error) {
     if (!openSession) {
       sessions.close(sessionId);

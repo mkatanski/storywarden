@@ -6,17 +6,13 @@ import {
   type NarrationContextDeps
 } from './narration-context.js';
 import { loadCurrentCampaignRuntimeResources } from './runtime-resources.js';
-import {
-  runSessionOpening,
-  runSessionWrapUp,
-  type SessionLifecycleDeps
-} from './session-lifecycle.js';
+import { endSession, runSessionOpening, type SessionLifecycleDeps } from './session-lifecycle.js';
 import type { LiveSessionSetup } from './session-setup.js';
 import type { OpeningKind } from './types.js';
 
 /**
  * Wires the GM side of a live session: the narration runners, the context builders, the session
- * opening and wrap-up, and the free-text GM turn.
+ * opening, the end of the session (wrap-up and close), and the free-text GM turn.
  */
 export function createLiveNarration(setup: LiveSessionSetup, options: NarrationOptions) {
   const { storage, campaignRuntime, sessionRuntime, registry } = setup;
@@ -71,8 +67,10 @@ export function createLiveNarration(setup: LiveSessionSetup, options: NarrationO
   };
 
   return {
-    runSessionOpening: (openingKind: OpeningKind) => runSessionOpening(lifecycleDeps, openingKind),
-    runSessionWrapUp: () => runSessionWrapUp(lifecycleDeps),
+    runOpening: (openingKind: OpeningKind) => runSessionOpening(lifecycleDeps, openingKind),
+    end: () => endSession(lifecycleDeps),
     runGmTurn: (input: string) => runGmTurn(gmTurnDeps, input)
   };
 }
+
+export type LiveNarration = ReturnType<typeof createLiveNarration>;

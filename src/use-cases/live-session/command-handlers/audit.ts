@@ -1,107 +1,19 @@
-import {
-  buildTurnExplanationDossier,
-  serializeTurnExplanation,
-  collectOwnerAuditEntries,
-  serializeOwnerAudit,
-  type AuditEventEntry,
-  type OwnerAuditEntry
-} from '#domains/audit/index.js';
-import type { Storage } from '#composition/index.js';
+import { serializeOwnerAudit, serializeTurnExplanation } from '#domains/audit/index.js';
+import type { SessionHandle } from '../../api/handles.js';
 import type { LiveCommandHandler } from '../types.js';
 
-export type AuditCommandDeps = {
-  sessionId: string;
-  explanations: Storage['repos']['explanations'];
-  eventLog: Storage['eventLog'];
-};
-
-export type ExplainTurnCommandDeps = {
-  campaignId: string;
-  sessionId: string;
-  campaigns: Storage['repos']['campaigns'];
-  turns: Storage['repos']['turns'];
-  explanations: Storage['repos']['explanations'];
-};
-
-function buildAuditOutput(entries: Array<AuditEventEntry | OwnerAuditEntry>) {
-  const entriesToSerialize = collectOwnerAuditEntries(entries);
-
-  return serializeOwnerAudit(entriesToSerialize);
+/** Transitional `/audit` adapter over `getAudit`. */
+export function createAuditCommandHandler(
+  session: Pick<SessionHandle, 'getAudit'>
+): LiveCommandHandler {
+  return () => ({ output: serializeOwnerAudit(session.getAudit()) });
 }
 
-function serializeTurnExplanationForSession(
-  turns: Storage['repos']['turns'],
-  explanations: Storage['repos']['explanations'],
-  sessionId: string,
-  selector: string,
-  currentActivePolicyVersion: number
-) {
-  const turn =
-    selector === 'latest'
-      ? turns.getLatestForSession(sessionId)
-      : (() => {
-          const selectedTurn = turns.get(selector);
-
-          if (!selectedTurn || selectedTurn.sessionId !== sessionId) {
-            return null;
-          }
-
-          return selectedTurn;
-        })();
-
-  if (!turn) {
-    return serializeTurnExplanation(null);
-  }
-
-  const dossier = buildTurnExplanationDossier({
-    turn,
-    currentActivePolicyVersion,
-    explanations: collectOwnerAuditEntries(explanations.listByTurn(turn.id))
+/** Transitional `/explain-turn [latest|<turn-id>]` adapter over `explainTurn`. */
+export function createExplainTurnCommandHandler(
+  session: Pick<SessionHandle, 'explainTurn'>
+): LiveCommandHandler {
+  return (args) => ({
+    output: serializeTurnExplanation(session.explainTurn(args[0] ?? 'latest'))
   });
-
-  return serializeTurnExplanation(dossier);
-}
-
-/**
- * `/audit`: structured explanations of the session, plus the owner-audit events that have no
- * structured explanation (policy changes, for example).
- */
-export function createAuditCommandHandler(deps: AuditCommandDeps): LiveCommandHandler {
-  const { sessionId, explanations, eventLog } = deps;
-
-  return () => {
-    const structuredEntries = explanations.listBySession(sessionId);
-    const explainedEventIds = new Set(structuredEntries.map((entry) => entry.eventId));
-    const unexplainedEntries = eventLog
-      .listOwnerAudit(sessionId)
-      .filter((entry) => !explainedEventIds.has(entry.eventId));
-
-    return {
-      output: buildAuditOutput([...structuredEntries, ...unexplainedEntries])
-    };
-  };
-}
-
-/** `/explain-turn [latest|<turn-id>]`: the explanation dossier of one turn of this session. */
-export function createExplainTurnCommandHandler(deps: ExplainTurnCommandDeps): LiveCommandHandler {
-  const { campaignId, sessionId, campaigns, turns, explanations } = deps;
-
-  return (args) => {
-    const selector = args[0] ?? 'latest';
-    const campaign = campaigns.get(campaignId);
-
-    if (!campaign) {
-      throw new Error(`Missing campaign: ${campaignId}`);
-    }
-
-    return {
-      output: serializeTurnExplanationForSession(
-        turns,
-        explanations,
-        sessionId,
-        selector,
-        campaign.activePolicyVersion
-      )
-    };
-  };
 }
