@@ -1,4 +1,5 @@
 import {
+  type AdvancementDerivedStateProviderRegistry,
   createAdvancementDerivedStateService,
   createEffectStateService,
   createCharacterStateProjectionService,
@@ -11,10 +12,7 @@ import {
   type OwnedItemInstance
 } from '#domains/actors/index.js';
 import { type PackScopedRef, createRulesPackFromModule } from '#domains/rules/index.js';
-import {
-  type LoadedSystemModule,
-  builtInAdvancementDerivedStateProviders
-} from '#domains/game-system/index.js';
+import type { LoadedSystemModule } from '#domains/game-system/index.js';
 import {
   createNarrativeContextService,
   createNarrativeRefResolver,
@@ -40,6 +38,8 @@ export type OwnedRuntimeCollectionsLookup = {
 export type CampaignRuntimeInput = {
   campaign: { id: string; systemModuleId: string; systemModuleVersion: string };
   system: LoadedSystemModule;
+  /** The registry the derived-state service resolves the system's advancement provider in. */
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   generateCharacterSuggestion?: (input: { seedPrompt: string }) => Promise<{
@@ -52,13 +52,17 @@ export type CampaignRuntimeInput = {
 type CharacterState = ReturnType<typeof buildCharacterState>;
 type OwnedRuntimeCollections = ReturnType<typeof buildOwnedRuntimeCollections>;
 
-function buildCharacterState(storage: Storage, system: LoadedSystemModule) {
+function buildCharacterState(
+  storage: Storage,
+  system: LoadedSystemModule,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+) {
   const { characterDerivedState, runtimeSubjectResources, runtimeSubjectEffects } = storage.repos;
   const advancementDerivedStateService = system.advancementDerivedActorState
     ? createAdvancementDerivedStateService({
         system,
         repo: characterDerivedState,
-        providers: builtInAdvancementDerivedStateProviders
+        providers: advancementProviders
       })
     : undefined;
   const projectionService = createCharacterStateProjectionService({
@@ -339,7 +343,7 @@ export function createCampaignRuntime(storage: Storage, input: CampaignRuntimeIn
     systemModuleVersion: campaign.systemModuleVersion
   });
   const rulesPack = createRulesPackFromModule(system);
-  const characterState = buildCharacterState(storage, system);
+  const characterState = buildCharacterState(storage, system, input.advancementProviders);
   const ownedRuntimeCollections = buildOwnedRuntimeCollections(storage, {
     characterScope,
     advancementDerivedStateService: characterState.advancementDerivedStateService,

@@ -10,6 +10,7 @@ import {
   loadModuleExamples,
   runModuleExamples
 } from '#use-cases/authoring/examples.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 function createExamplesDir() {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-examples-'));
@@ -23,7 +24,8 @@ function createExamplesDir() {
 describe('module examples', () => {
   it('loads authoring-only resolution examples and executes them against real services', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const examplesDir = createExamplesDir();
 
@@ -87,7 +89,8 @@ describe('module examples', () => {
 
   it('runs all approved example kinds from the richer reference module', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/reference-adventure/0.1.0/', import.meta.url)
+      new URL('../../../systems/reference-adventure/0.1.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const examplesDir = fileURLToPath(
       new URL('../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
@@ -480,7 +483,8 @@ describe('module examples', () => {
 
   it('isolates runtime failures per example instead of aborting the batch', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
 
     const results = await runModuleExamples(system, '/tmp/unused', [

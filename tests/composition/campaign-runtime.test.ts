@@ -7,6 +7,7 @@ import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { createCampaignRuntime } from '#composition/campaign-runtime.js';
 import { openStorage, type Storage } from '#composition/storage.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
@@ -33,7 +34,13 @@ async function createCampaignWithoutSession() {
       systemModuleId: SYSTEM_MODULE_ID,
       systemModuleVersion: SYSTEM_MODULE_VERSION
     },
-    system: loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, SYSTEM_MODULE_ID, SYSTEM_MODULE_VERSION)
+    system: loadPinnedSystemModule(
+      DEFAULT_SYSTEMS_ROOT,
+      SYSTEM_MODULE_ID,
+      SYSTEM_MODULE_VERSION,
+      builtInAdvancementProviders
+    ),
+    advancementProviders: builtInAdvancementProviders
   });
 
   return { storage, campaignId, runtime };

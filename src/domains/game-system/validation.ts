@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/index.js';
 import {
   createModuleDiagnostic,
@@ -35,14 +36,22 @@ export type SystemModuleInspection = {
 type ModuleSections = ReturnType<typeof loadModuleSections>;
 
 /** Resolves and loads every manifest section. The call order fixes the diagnostics order. */
-function loadModuleSections(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {
+function loadModuleSections(
+  manifest: ModuleManifest,
+  sink: ModuleDiagnosticsSink,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+) {
   const { characterSchemaPath, characterCreationPath } = loadCharacterDocumentSections(
     manifest,
     sink
   );
   const stateDefinitions = loadCharacterStateSection(manifest, sink);
   const promptsRoot = resolvePromptsRoot(manifest, sink);
-  const advancementDerivedActorState = loadAdvancementDerivedActorStateSection(manifest, sink);
+  const advancementDerivedActorState = loadAdvancementDerivedActorStateSection(
+    manifest,
+    sink,
+    advancementProviders
+  );
   const resolution = loadResolutionSection(manifest, sink);
   const cadenceDefinitions = resolveCadenceDefinitionsPath(manifest, sink);
   const narrativeDefinitions = resolveNarrativeDefinitionsPath(manifest, sink);
@@ -164,7 +173,14 @@ function buildLoadedModule(
   };
 }
 
-export function inspectSystemModule(root: URL): SystemModuleInspection {
+/**
+ * Validates the module at `root` and builds it when validation finds no errors. A module may name
+ * only an advancement provider that `advancementProviders` has.
+ */
+export function inspectSystemModule(
+  root: URL,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+): SystemModuleInspection {
   const rootDir = fileURLToPath(root);
   const diagnostics: ModuleDiagnostic[] = [];
   const manifest = validateModuleManifest(rootDir, diagnostics);
@@ -177,7 +193,7 @@ export function inspectSystemModule(root: URL): SystemModuleInspection {
     { rootDir, moduleId: manifest.id, moduleVersion: manifest.version },
     diagnostics
   );
-  const sections = loadModuleSections(manifest, sink);
+  const sections = loadModuleSections(manifest, sink, advancementProviders);
 
   validateSectionIntegrity(manifest, sections, sink);
 

@@ -25,7 +25,12 @@ export function createLiveNarration(setup: LiveSessionSetup) {
     ...setup.gmPaths
   });
   const loadRuntimeResources = () =>
-    loadCurrentCampaignRuntimeResources({ campaigns, campaignId, dataDir });
+    loadCurrentCampaignRuntimeResources({
+      campaigns,
+      campaignId,
+      dataDir,
+      advancementProviders: setup.advancementProviders
+    });
   const contextDeps: NarrationContextDeps = {
     sessionId,
     playMode: setup.playMode,

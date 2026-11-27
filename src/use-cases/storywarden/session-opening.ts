@@ -1,8 +1,9 @@
 import type { EnvInput } from '#infra/config/env.js';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import type { SessionRepository } from '#domains/campaign/index.js';
 import type { Narration } from '../api/views.js';
 import { createLiveSession, type LiveSession } from '../bootstrap.js';
-import { resolveAdvancementLookup } from './systems.js';
+import { loadInstalledSystem, resolveAdvancementLookup } from './systems.js';
 import type { CampaignRecord, StorywardenOptions } from './types.js';
 
 export type SessionOpeningDeps = {
@@ -10,6 +11,7 @@ export type SessionOpeningDeps = {
   options: StorywardenOptions;
   dataDir: string;
   sessions: SessionRepository;
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
 };
 
 export type OpenedLiveSession = { session: LiveSession; opening: Narration };
@@ -41,7 +43,7 @@ export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
 ): Promise<OpenedLiveSession> {
-  const { env, options, dataDir, sessions } = deps;
+  const { env, options, dataDir, sessions, advancementProviders } = deps;
   const openSession = sessions.getLatestOpenByCampaign(campaign.id);
   const previousSessions = openSession ? [] : sessions.listByCampaign(campaign.id);
   const sessionTitle = openSession?.title ?? `Session ${previousSessions.length + 1}`;
@@ -63,9 +65,11 @@ export async function openCampaignSession(
       sessionId,
       sessionTitle,
       agentRuntime: options.agentRuntime,
+      advancementProviders,
       advancementDerivedStateLookup: resolveAdvancementLookup(
         options.advancementDerivedStateLookup,
-        campaign
+        () => loadInstalledSystem(campaign, advancementProviders),
+        advancementProviders
       ),
       generateCharacterSuggestion: options.generateCharacterSuggestion
     });

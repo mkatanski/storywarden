@@ -1,11 +1,15 @@
 import { pathToFileURL } from 'node:url';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import type { LoadedSystemModule } from './types.js';
 import { formatModuleDiagnostics, hasModuleErrors } from './diagnostics.js';
 import { resolveContainedPath } from './module-root.js';
 import { inspectSystemModule } from './validation.js';
 
-export function loadSystemModule(root: URL): LoadedSystemModule {
-  const inspection = inspectSystemModule(root);
+export function loadSystemModule(
+  root: URL,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+): LoadedSystemModule {
+  const inspection = inspectSystemModule(root, advancementProviders);
 
   if (hasModuleErrors(inspection.diagnostics) || !inspection.module) {
     throw new Error(
@@ -22,9 +26,11 @@ export function loadSystemModule(root: URL): LoadedSystemModule {
 export function loadPinnedSystemModule(
   systemsRoot: string,
   systemModuleId: string,
-  systemModuleVersion: string
+  systemModuleVersion: string,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
 ): LoadedSystemModule {
   return loadSystemModule(
-    pathToFileURL(resolveContainedPath(systemsRoot, systemModuleId, systemModuleVersion))
+    pathToFileURL(resolveContainedPath(systemsRoot, systemModuleId, systemModuleVersion)),
+    advancementProviders
   );
 }

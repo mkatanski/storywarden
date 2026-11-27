@@ -8,6 +8,7 @@ import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creati
 import { createCharacterCreationService } from '#domains/actors/characters/creation-service.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { promiseTry } from '#shared/promise-try.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 function writeFile(filePath: string, content: string) {
   mkdirSync(path.dirname(filePath), { recursive: true });
@@ -20,7 +21,10 @@ function copyExampleModule(sourceDir: string, targetDir: string) {
 }
 
 function loadExampleFantasySystem() {
-  return loadSystemModule(new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url));
+  return loadSystemModule(
+    new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+    builtInAdvancementProviders
+  );
 }
 
 describe('createCharacterCreationService', () => {
@@ -159,7 +163,7 @@ describe('createCharacterCreationService', () => {
     );
 
     const service = createCharacterCreationService({
-      system: loadSystemModule(pathToFileURL(`${systemDir}/`)),
+      system: loadSystemModule(pathToFileURL(`${systemDir}/`), builtInAdvancementProviders),
       suggest: () =>
         Promise.resolve({
           suggestedStepId: 'archetype'

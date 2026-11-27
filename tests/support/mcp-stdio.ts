@@ -11,6 +11,7 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -38,12 +39,15 @@ export const stdioSystem = loadSystemModule(
   new URL(
     `../../systems/${STDIO_SYSTEM_MODULE_ID}/${STDIO_SYSTEM_MODULE_VERSION}/`,
     import.meta.url
-  )
+  ),
+  builtInAdvancementProviders
 );
 
 /** The lookup a live session over the stdio campaign's system module needs. */
-export const stdioAdvancementDerivedStateLookup =
-  createSystemRuntimeSupport(stdioSystem).advancementDerivedStateLookup;
+export const stdioAdvancementDerivedStateLookup = createSystemRuntimeSupport(
+  stdioSystem,
+  builtInAdvancementProviders
+).advancementDerivedStateLookup;
 
 const tempDirs: string[] = [];
 const clients: Client[] = [];

@@ -3,10 +3,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { moduleRoot, moduleUrl, promptsRoot } from './support.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('loads the dnd5e-basic module skeleton', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.id).toBe('dnd5e-basic');
     expect(system.version).toBe('1.0.0');
@@ -30,7 +31,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('declares all four capability families and the dnd5e_srd_v1 provider config', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.capabilities).toEqual({
       families: [
@@ -50,7 +51,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('declares the dnd5e-basic compendium kinds and recipes', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.compendium?.definitions.kinds.map((kind) => kind.id).sort()).toEqual([
       'background',

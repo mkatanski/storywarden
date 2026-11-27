@@ -1,5 +1,8 @@
 import type { GameDb } from '#infra/db/database.js';
-import { createCharacterSchemaValidator } from '#domains/actors/index.js';
+import {
+  type AdvancementDerivedStateProviderRegistry,
+  createCharacterSchemaValidator
+} from '#domains/actors/index.js';
 import {
   createCampaignRuntime,
   createSessionRuntime,
@@ -28,7 +31,8 @@ export function closeExampleDatabase(db: GameDb | undefined) {
 
 export function createExampleRuntime(
   system: LoadedSystemModule,
-  characters: ModuleExample['characters']
+  characters: ModuleExample['characters'],
+  advancementProviders: AdvancementDerivedStateProviderRegistry
 ): ExampleRuntime {
   const storage = openStorage(':memory:');
 
@@ -73,7 +77,8 @@ export function createExampleRuntime(
         systemModuleId: system.id,
         systemModuleVersion: system.version
       },
-      system
+      system,
+      advancementProviders
     });
     const { cadenceService } = createSessionRuntime(campaignRuntime, {
       sessionId,

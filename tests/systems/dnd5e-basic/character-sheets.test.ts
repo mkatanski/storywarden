@@ -10,10 +10,11 @@ import {
   templateFileNames,
   templateWith
 } from './support.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('validates only the approved bundled starter character templates', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
     const charactersRoot = system.templates?.charactersRoot;
 
@@ -29,7 +30,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('resolves bundled starter template references to shipped compendium records', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const charactersRoot = system.templates?.charactersRoot;
     const itemIds = recordIdsByKind('item');
     const spellIds = recordIdsByKind('spell');
@@ -71,7 +72,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('rejects deferred player classes in character sheets', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
     const template = readStarterTemplate('ironvale-fighter.yaml');
 
@@ -89,7 +90,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('rejects invalid class, subclass, and level combinations in character sheets', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
     const mismatchedLevel = readStarterTemplate('ironvale-fighter.yaml');
     const mismatchedMechanics = {
@@ -144,7 +145,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('rejects level 1-2 prepared level 2 Cleric spells', () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
     const cleric = readStarterTemplate('briarbridge-cleric.yaml');
     const mechanics = cleric.mechanics as Record<string, unknown>;
@@ -176,7 +177,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('starts a prompt-assisted character draft', async () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const service = createCharacterCreationService({
       system,
       suggest: () => Promise.resolve({})
@@ -239,7 +240,7 @@ describe('dnd5e-basic module', () => {
   });
 
   it('creates level 1 Cleric drafts without level 2 prepared spells', async () => {
-    const system = loadSystemModule(moduleUrl);
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const service = createCharacterCreationService({
       system,
       suggest: () => Promise.resolve({})

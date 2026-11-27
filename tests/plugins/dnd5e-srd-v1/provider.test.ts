@@ -1,15 +1,13 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { resolveAdvancementDerivedStateProvider } from '#domains/game-system/advancement-providers/provider-registry.js';
-import {
-  dnd5eSrdV1Provider,
-  type Dnd5eSrdLookup
-} from '#domains/game-system/advancement-providers/dnd5e-srd-v1.js';
+import { expect } from '../../support/expect.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { resolveAdvancementDerivedStateProviderFrom } from '#domains/actors/advancement/provider-registry.js';
+import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from '#plugins/dnd5e-srd-v1/index.js';
 import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider
 } from '#domains/actors/advancement/types.js';
-import { defined } from '../../../support/defined.js';
+import { defined } from '../../support/defined.js';
 
 describe('dnd5eSrdV1Provider', () => {
   it('is typed by its own lookup, which cannot be widened to an untyped one', () => {
@@ -342,7 +340,10 @@ describe('dnd5eSrdV1Provider', () => {
   });
 
   it('checks a lookup passed through the provider registry before compiling', () => {
-    const provider = resolveAdvancementDerivedStateProvider('dnd5e_srd_v1');
+    const provider = resolveAdvancementDerivedStateProviderFrom(
+      'dnd5e_srd_v1',
+      builtInAdvancementProviders
+    );
     const input = {
       characterId: 'pc_1',
       sheetVersion: 1,

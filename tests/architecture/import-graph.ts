@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 /**
  * The import graph of `src/` between units: a unit is `domains/<domain>` for files under
- * `src/domains/`, and the top-level folder for every other file.
+ * `src/domains/`, `plugins/<plugin>` for files under `src/plugins/`, and the top-level folder for
+ * every other file.
  */
 export type UnitGraph = Map<string, Set<string>>;
 
@@ -28,7 +29,7 @@ function listSourceFiles(dir: string): string[] {
 function unitOf(srcRoot: string, file: string): string {
   const [top, second] = path.relative(srcRoot, file).split(path.sep);
 
-  return top === 'domains' ? `domains/${second}` : top;
+  return top === 'domains' || top === 'plugins' ? `${top}/${second}` : top;
 }
 
 function resolveAlias(

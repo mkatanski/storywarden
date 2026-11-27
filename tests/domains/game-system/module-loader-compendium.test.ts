@@ -9,6 +9,7 @@ import {
   createRuleFileLines,
   writeCompendiumBundle
 } from './support/module-loader-fixtures.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('loadSystemModule', () => {
   it('loads a module with enriched rules metadata, compendium records, and bundle recipes', () => {
@@ -178,7 +179,10 @@ describe('loadSystemModule', () => {
       }
     });
 
-    const system = loadSystemModule(pathToFileURL(moduleRoot + path.sep));
+    const system = loadSystemModule(
+      pathToFileURL(moduleRoot + path.sep),
+      builtInAdvancementProviders
+    );
 
     expect(system.rules).toEqual(
       expect.arrayContaining([
@@ -297,9 +301,9 @@ describe('loadSystemModule', () => {
       }
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /spell[\s\S]*missing_rule[\s\S]*missing/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/spell[\s\S]*missing_rule[\s\S]*missing/i);
   });
 
   it('rejects duplicate compendium record ids across record files', () => {
@@ -386,9 +390,9 @@ describe('loadSystemModule', () => {
       ].join('\n')
     );
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Duplicate compendium record id "class:fighter"/
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Duplicate compendium record id "class:fighter"/);
   });
 
   it('requires rules_compendium_access when compendium is declared', () => {
@@ -443,7 +447,9 @@ describe('loadSystemModule', () => {
       }
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(
       /compendium requires capabilities\.families to include "rules_compendium_access"/
     );
   });
@@ -454,8 +460,8 @@ describe('loadSystemModule', () => {
       extraTopLevelLines: ['capabilities:', '  families:', '    - rules_compendium_access']
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /rules_compendium_access requires a compendium block/
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/rules_compendium_access requires a compendium block/);
   });
 });

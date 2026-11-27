@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
+import { builtInAdvancementProviders } from '#composition/index.js';
 import {
   DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
@@ -40,12 +42,17 @@ export function parseModuleTarget(input: string): ModuleTarget {
 }
 
 /**
- * Inspects a module the way runtime boot loads it, then validates its authoring-only examples.
- * Examples are checked only for a module that loaded: when a section fails, the check reports that
- * failure and skips the examples. Example errors withhold the module, as section errors do.
+ * Inspects a module the way runtime boot loads it, against a provider registry (by default the
+ * built-in one), then validates its authoring-only examples. A provider id the registry lacks is an
+ * error. Examples are checked only for a module that loaded: when a section fails, the check
+ * reports that failure and skips the examples. Example errors withhold the module, as section
+ * errors do.
  */
-export function checkSystemModuleRoot(root: URL): SystemModuleInspection {
-  const inspection = inspectSystemModule(root);
+export function checkSystemModuleRoot(
+  root: URL,
+  advancementProviders: AdvancementDerivedStateProviderRegistry = builtInAdvancementProviders
+): SystemModuleInspection {
+  const inspection = inspectSystemModule(root, advancementProviders);
 
   if (!inspection.module) {
     return inspection;
@@ -87,17 +94,25 @@ function moduleMatchesTarget(module: { id: string; version: string }, target?: M
   return true;
 }
 
-/** Checks the installed modules under `systemsRoot`, by default the bundled `systems/` directory. */
+/**
+ * Checks the installed modules under `systemsRoot`, by default the bundled `systems/` directory,
+ * against one provider registry, by default the built-in one.
+ */
 export function checkInstalledModules(input: {
   systemsRoot?: URL;
   target?: ModuleTarget;
+  advancementProviders?: AdvancementDerivedStateProviderRegistry;
 }): ModuleCheckRun {
   const systemsRoot = input.systemsRoot ?? pathToFileURL(DEFAULT_SYSTEMS_ROOT);
+  const advancementProviders = input.advancementProviders ?? builtInAdvancementProviders;
   const discoveredModules = discoverInstalledModules(systemsRoot).filter((module) =>
     moduleMatchesTarget(module, input.target)
   );
   const modules = discoveredModules.map((module) => {
-    const result = checkSystemModuleRoot(pathToFileURL(`${module.rootDir}${path.sep}`));
+    const result = checkSystemModuleRoot(
+      pathToFileURL(`${module.rootDir}${path.sep}`),
+      advancementProviders
+    );
 
     return {
       ...result,

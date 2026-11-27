@@ -1,9 +1,5 @@
 // Public API of the game-system domain. Code outside src/domains/game-system/ imports only from here.
 export {
-  builtInAdvancementDerivedStateProviders,
-  resolveAdvancementDerivedStateProvider
-} from './advancement-providers/provider-registry.js';
-export {
   createModuleDiagnostic,
   createModuleDiagnosticsSink,
   formatModuleDiagnostics,

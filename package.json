@@ -11,6 +11,7 @@
     "#use-cases/*": "./src/use-cases/*",
     "#tools/*": "./src/tools/*",
     "#composition/*": "./src/composition/*",
+    "#plugins/*": "./src/plugins/*",
     "#domains/*": "./src/domains/*",
     "#infra/*": "./src/infra/*",
     "#shared/*": "./src/shared/*"

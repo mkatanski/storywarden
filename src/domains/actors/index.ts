@@ -1,6 +1,10 @@
 // Public API of the actors domain. Code outside src/domains/actors/ imports only from here.
 export { createCharacterDerivedStateRepository } from './advancement/character-derived-state-repository.js';
-export { resolveAdvancementDerivedStateProviderFrom } from './advancement/resolve-provider.js';
+export {
+  hasAdvancementDerivedStateProvider,
+  resolveAdvancementDerivedStateProviderFrom,
+  withLookupCheck
+} from './advancement/provider-registry.js';
 export { rebuildCharacterDerivedStateIfStale } from './advancement/runtime-repair.js';
 export {
   assertAdvancementDerivedStateLookupConfigured,
@@ -14,6 +18,7 @@ export type {
   AdvancementDerivedActorStateConfig,
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider,
+  AdvancementDerivedStateProviderRegistry,
   AdvancementState,
   DerivedRuntimeCollectionsView,
   ProviderAdvancementView,

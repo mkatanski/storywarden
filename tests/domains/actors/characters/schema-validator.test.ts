@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { readYamlFile } from '#domains/actors/characters/files.js';
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 describe('createCharacterSchemaValidator', () => {
   it('accepts a valid module-owned sheet without runtime resources and rejects an invalid one', () => {
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
     );
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
 

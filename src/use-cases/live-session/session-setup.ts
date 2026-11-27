@@ -11,6 +11,7 @@ import {
 } from '#domains/campaign/index.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
 import {
+  builtInAdvancementProviders,
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
@@ -138,6 +139,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   const storage = openStorage(dataFile);
   const { campaigns, sessions, policyVersions } = storage.repos;
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
+  const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
   const existingCampaign = campaigns.get(campaignId);
   const studio = createLocalStudio(env, {
     campaignId,
@@ -156,7 +158,8 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   const initialResources = loadCampaignRuntimeResources({
     campaign: activeCampaign,
     campaignId,
-    dataDir
+    dataDir,
+    advancementProviders
   });
   assertAdvancementDerivedStateLookupConfigured({
     system: initialResources.system,
@@ -166,6 +169,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   const campaignRuntime = createCampaignRuntime(storage, {
     campaign: activeCampaign,
     system: initialResources.system,
+    advancementProviders,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
@@ -220,6 +224,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     activeCampaign,
     playMode,
     sessionId,
+    advancementProviders,
     studio,
     campaignRuntime,
     sessionRuntime,

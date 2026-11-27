@@ -1,24 +1,14 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { loadAdvancementDerivedActorStateConfig } from '#domains/game-system/advancement-providers/config-loader.js';
-import { withLookupCheck } from '#domains/game-system/advancement-providers/provider-registry.js';
+import {
+  hasAdvancementDerivedStateProvider,
+  resolveAdvancementDerivedStateProviderFrom,
+  withLookupCheck
+} from '#domains/actors/advancement/provider-registry.js';
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
 } from '#domains/actors/advancement/types.js';
-
-function writeConfig(contents: string) {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'derived-config-'));
-  const file = path.join(root, 'advancement-derived-state.yaml');
-
-  mkdirSync(root, { recursive: true });
-  writeFileSync(file, contents, 'utf8');
-
-  return file;
-}
 
 const scaleLookupSchema = z.object({ proficiencyBonus: z.number().int() });
 
@@ -53,33 +43,6 @@ const compileInput = {
   config: { canonicalAdvancementPath: '/mechanics/advancement' }
 };
 
-describe('loadAdvancementDerivedActorStateConfig', () => {
-  it('loads the canonical advancement path', () => {
-    expect(
-      loadAdvancementDerivedActorStateConfig(
-        writeConfig('canonicalAdvancementPath: /mechanics/advancement')
-      )
-    ).toEqual({
-      canonicalAdvancementPath: '/mechanics/advancement'
-    });
-  });
-
-  it('rejects the removed lookupRoles and compatibility keys', () => {
-    expect(() =>
-      loadAdvancementDerivedActorStateConfig(
-        writeConfig(
-          [
-            'canonicalAdvancementPath: /mechanics/advancement',
-            'lookupRoles: {}',
-            'compatibility:',
-            '  derivedCacheLayout: dnd5e_srd_v1'
-          ].join('\n')
-        )
-      )
-    ).toThrow(/unrecognized_keys[\s\S]*"lookupRoles"[\s\S]*"compatibility"/);
-  });
-});
-
 describe('advancement-derived-state provider contract', () => {
   it('passes a provider its own typed lookup', () => {
     const compiled = scaleProvider.compile({ ...compileInput, lookup: { proficiencyBonus: 3 } });
@@ -97,6 +60,29 @@ describe('advancement-derived-state provider contract', () => {
     ).toEqual([{ kind: 'numeric_value', id: 'proficiency_bonus', value: 2 }]);
     expect(() => registered.compile({ ...compileInput, lookup: {} })).toThrow(
       /Invalid lookup for advancement-derived-state provider scale_provider:[\s\S]*proficiencyBonus/
+    );
+  });
+});
+
+describe('advancement-derived-state provider registry', () => {
+  const registry = { [scaleProvider.id]: withLookupCheck(scaleProvider) };
+
+  it('knows and resolves only the providers the given registry has', () => {
+    expect(hasAdvancementDerivedStateProvider('scale_provider', registry)).toBe(true);
+    expect(hasAdvancementDerivedStateProvider('dnd5e_srd_v1', registry)).toBe(false);
+    expect(resolveAdvancementDerivedStateProviderFrom('scale_provider', registry)).toBe(
+      registry.scale_provider
+    );
+    expect(() => resolveAdvancementDerivedStateProviderFrom('dnd5e_srd_v1', registry)).toThrow(
+      'Unknown advancement-derived-state provider: dnd5e_srd_v1'
+    );
+  });
+
+  it('ignores what the registry inherits, such as constructor', () => {
+    expect(hasAdvancementDerivedStateProvider('constructor', registry)).toBe(false);
+    expect(hasAdvancementDerivedStateProvider('toString', {})).toBe(false);
+    expect(() => resolveAdvancementDerivedStateProviderFrom('constructor', registry)).toThrow(
+      'Unknown advancement-derived-state provider: constructor'
     );
   });
 });

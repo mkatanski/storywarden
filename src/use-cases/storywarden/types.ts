@@ -1,4 +1,5 @@
 import type { EnvInput } from '#infra/config/env.js';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import type { Storage } from '#composition/index.js';
 import type { LiveSessionOptions } from '../live-session/types.js';
 
@@ -17,4 +18,6 @@ export type StorywardenContext = {
   options: StorywardenOptions;
   dataDir: string;
   storage: Storage;
+  /** The provider registry every module load and campaign runtime of this facade uses. */
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
 };

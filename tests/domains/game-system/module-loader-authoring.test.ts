@@ -13,6 +13,7 @@ import {
   writeCadenceDefinitions,
   writeResolutionProfiles
 } from './support/module-loader-fixtures.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 /** Makes `examples` something the authoring checker rejects, so any read of it would surface. */
 const unreadableExamples = {
@@ -43,12 +44,14 @@ describe('inspectSystemModule and loadSystemModule', () => {
         expect.objectContaining({ code: 'module_directory_invalid', file: 'examples' })
       ]);
 
-      const inspection = inspectSystemModule(root);
+      const inspection = inspectSystemModule(root, builtInAdvancementProviders);
 
       expect(inspection.diagnostics).toEqual([]);
       expect(inspection.module).toBeDefined();
       expect(inspection.module).not.toHaveProperty('examples');
-      expect(loadSystemModule(root)).toMatchObject({ id: inspection.module?.id });
+      expect(loadSystemModule(root, builtInAdvancementProviders)).toMatchObject({
+        id: inspection.module?.id
+      });
     }
   );
 });
@@ -59,9 +62,9 @@ describe('loadSystemModule', () => {
       characterSchemaLines: ['type: prompt_assisted']
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Invalid schema\.character JSON Schema/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Invalid schema\.character JSON Schema/i);
   });
 
   it('rejects malformed character creation documents', () => {
@@ -69,9 +72,9 @@ describe('loadSystemModule', () => {
       characterCreationLines: ['type: prompt_assisted', 'steps:', '  not-an-array: true']
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /Invalid character\.creation document/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/Invalid character\.creation document/i);
   });
 
   it('rejects invalid character mapping resource path pointers before runtime use', () => {
@@ -79,9 +82,9 @@ describe('loadSystemModule', () => {
       extraCharacterLines: ['    resourcePaths:', '      stamina: not-a-pointer']
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /invalid json pointer/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/invalid json pointer/i);
   });
 
   it('rejects invalid creation target pointers before drafting starts', () => {
@@ -95,9 +98,9 @@ describe('loadSystemModule', () => {
       ]
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /invalid json pointer/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/invalid json pointer/i);
   });
 
   it('rejects prompt-assisted creation steps without targets', () => {
@@ -111,7 +114,9 @@ describe('loadSystemModule', () => {
       ]
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(/target/i);
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/target/i);
   });
 
   it('rejects empty authoring pointers before runtime use', () => {
@@ -120,9 +125,9 @@ describe('loadSystemModule', () => {
       extraCharacterLines: ['    resourcePaths:', '      stamina: ""']
     });
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /expected string to have >=1 characters/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/expected string to have >=1 characters/i);
   });
 
   it('rejects a profile-linked initiative when the resolution profile is missing', () => {
@@ -157,9 +162,9 @@ describe('loadSystemModule', () => {
       'restKinds: []'
     ]);
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /resolution profile/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/resolution profile/i);
   });
 
   it('rejects unknown completion recoveries in cadence rest kinds', () => {
@@ -178,9 +183,9 @@ describe('loadSystemModule', () => {
       '      - missing_recovery'
     ]);
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /completion recovery/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/completion recovery/i);
   });
 
   it('rejects missing step_count cadence counters', () => {
@@ -195,9 +200,9 @@ describe('loadSystemModule', () => {
       'restKinds: []'
     ]);
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /step_count/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/step_count/i);
   });
 
   it('rejects duplicate rule ids across the loaded module rule collection', () => {
@@ -216,8 +221,8 @@ describe('loadSystemModule', () => {
       }).join('\n')
     );
 
-    expect(() => loadSystemModule(pathToFileURL(moduleRoot + path.sep))).toThrowError(
-      /duplicate rule id/i
-    );
+    expect(() =>
+      loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+    ).toThrowError(/duplicate rule id/i);
   });
 });

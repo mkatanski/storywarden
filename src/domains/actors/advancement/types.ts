@@ -85,6 +85,14 @@ export type RegisteredAdvancementDerivedStateProvider = {
   ) => CompiledCharacterDerivedState;
 };
 
+/**
+ * The advancement-derived-state providers an app ships, keyed by provider id. The app assembles
+ * it where it is wired and passes it to module validation and to the derived-state service.
+ */
+export type AdvancementDerivedStateProviderRegistry = Readonly<
+  Partial<Record<string, RegisteredAdvancementDerivedStateProvider>>
+>;
+
 export const advancementTrackStateSchema = z
   .object({
     trackId: definitionIdSchema,

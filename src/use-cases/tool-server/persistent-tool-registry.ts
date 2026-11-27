@@ -1,6 +1,14 @@
-import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/index.js';
-import { loadPinnedSystemModule, assertContainedSegments } from '#domains/game-system/index.js';
 import {
+  type AdvancementDerivedStateProviderRegistry,
+  assertAdvancementDerivedStateLookupConfigured
+} from '#domains/actors/index.js';
+import {
+  loadPinnedSystemModule,
+  assertContainedSegments,
+  type LoadedSystemModule
+} from '#domains/game-system/index.js';
+import {
+  builtInAdvancementProviders,
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
@@ -18,9 +26,37 @@ type PersistentToolRegistryOptions = {
   systemVersion: string;
   sessionId: string;
   turnContextFile?: string;
+  /** The registry the pinned module is validated against; defaults to the built-in providers. */
+  advancementProviders?: AdvancementDerivedStateProviderRegistry;
+  /**
+   * The module `systemId@systemVersion` under `systemsRoot`, when the caller has loaded it with
+   * the same registry already. Otherwise it is loaded here, after the campaign and session checks.
+   * A module with another id or version is refused.
+   */
+  system?: LoadedSystemModule;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
 };
+
+/** The module the caller passed, checked against the requested pin, or else the loaded one. */
+function resolvePinnedSystem(
+  options: PersistentToolRegistryOptions,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+): LoadedSystemModule {
+  const { system, systemsRoot, systemId, systemVersion } = options;
+
+  if (!system) {
+    return loadPinnedSystemModule(systemsRoot, systemId, systemVersion, advancementProviders);
+  }
+
+  if (system.id !== systemId || system.version !== systemVersion) {
+    throw new Error(
+      `createPersistentToolRegistry was given the module ${system.id}@${system.version}, but registry requested ${systemId}@${systemVersion}`
+    );
+  }
+
+  return system;
+}
 
 export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
@@ -53,11 +89,8 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     );
   }
 
-  const system = loadPinnedSystemModule(
-    options.systemsRoot,
-    options.systemId,
-    options.systemVersion
-  );
+  const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
+  const system = resolvePinnedSystem(options, advancementProviders);
   assertAdvancementDerivedStateLookupConfigured({
     system,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
@@ -67,6 +100,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const campaignRuntime = createCampaignRuntime(storage, {
     campaign,
     system,
+    advancementProviders,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
   });

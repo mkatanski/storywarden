@@ -1,4 +1,5 @@
 import type { AgentRuntime } from '#infra/ai/runtime.js';
+import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import type { PlayMode } from '#domains/campaign/index.js';
 import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
 import type { SessionHandle } from '../api/handles.js';
@@ -23,6 +24,13 @@ export type LiveSessionOptions = {
     stepPrompt?: string;
     suggestedStepId?: string;
   }>;
+  /**
+   * The registry the session's module is validated against and its advancement provider is
+   * resolved in; defaults to the built-in providers. It applies only in this process: the MCP
+   * server process the GM reaches the tools through always uses the built-in registry, so a custom
+   * registry here only fits a runtime that takes the tools in process.
+   */
+  advancementProviders?: AdvancementDerivedStateProviderRegistry;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;
