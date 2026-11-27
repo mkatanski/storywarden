@@ -15,11 +15,10 @@ import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repo
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import {
-  cleanupTempDirs,
-  createTempDir,
   createCapabilityEnabledSystem,
   createSpellGrantLookup
-} from './support.js';
+} from '../../../support/capability-enabled-system.js';
+import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
 
