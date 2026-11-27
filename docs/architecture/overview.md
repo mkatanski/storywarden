@@ -96,7 +96,10 @@ Responsibilities:
 
 ### Module System
 
-- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`, and the built-in `advancement-providers/`
+- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`
+- `src/domains/actors/advancement/` (the advancement-derived-state provider contract, `withLookupCheck`, and resolving a provider in a registry)
+- `src/plugins/` (system-specific code, one folder per plugin: `dnd5e-srd-v1/` is the advancement provider of the D&D 5e SRD modules)
+- `src/composition/advancement-providers.ts` (the built-in advancement provider registry)
 - `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner in `examples/`)
 - `src/apps/module-check/` (the `npm run module:check` process)
 
@@ -106,6 +109,7 @@ Responsibilities:
 - validate module manifests and rule files
 - validate authoring-only examples, in `use-cases/authoring/` only, after the module has loaded
 - contain module roots inside `systems/`
+- keep system-specific code out of the core: it lives in `src/plugins/` and is registered at wiring time. Composition assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
 
 ### Policy And Prompts
 

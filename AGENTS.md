@@ -65,15 +65,16 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the turn context file, and the persistent tool registry (`openSessionToolRegistry`). `authoring/` holds the `module:check` checker and the module examples (loading, validation, and the runner); the checker inspects a module first, then validates its examples. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
 - `src/apps/`: one folder per app, each a thin client of `use-cases/` with its process entry point in `main.ts(x)`. `apps/tui/` is the ink terminal app (`npm run dev`): `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. `apps/mcp-server/` is the MCP stdio server process that Codex launches; `server.ts` registers every tool from the session's registry in a loop. `apps/module-check/` is `npm run module:check`. A future web app would be `apps/web/`
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
-- `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples
+- `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples. `advancement-providers.ts` assembles the built-in advancement provider registry from `src/plugins/`
+- `src/plugins/`: system-specific code, one folder per plugin with an `index.ts` public API. `dnd5e-srd-v1/` is the advancement-derived-state provider of the D&D 5e SRD modules. Plugins are registered where the app is wired (`src/composition/advancement-providers.ts`), and the use-case entry points pass that registry down; the domains receive it and never import a plugin
 - `src/domains/campaign/`: campaigns, canon, checkpoints, campaign files, `policy/` (campaign policy schema, loader, versions), `sessions/` (sessions, scene, recap), `drafts/` (campaign drafts)
-- `src/domains/actors/`: runtime subjects: `characters/` (schema, creation, import/export, reconciliation), `state/` (resources, effects, recovery, runtime projection), `advancement/`, `owned-collections/` (items, prepared powers), `encounter-entities/`
+- `src/domains/actors/`: runtime subjects: `characters/` (schema, creation, import/export, reconciliation), `state/` (resources, effects, recovery, runtime projection), `advancement/` (derived state, and the provider contract and registry mechanics), `owned-collections/` (items, prepared powers), `encounter-entities/`
 - `src/domains/resolution/`: generic mechanical resolution contracts and evaluators, and dice
 - `src/domains/cadence/`: combat, initiative, travel, rest, and progression state
 - `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
 - `src/domains/rules/`: rules packs, compendium, and rules search
 - `src/domains/audit/`: event log, turns, turn explanations, and owner audit
-- `src/domains/game-system/`: system module discovery, loading, containment, validation, the capability contract, and the built-in advancement providers
+- `src/domains/game-system/`: system module discovery, loading, containment, validation, and the capability contract. Loading and validation take the advancement provider registry as an argument
 - `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), env config (`config/`), and the AI runtime (`ai/`): the provider-neutral `AgentRuntime` port (`runtime.ts`), the `AiConfig` union (`config.ts`), `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`. `docs/architecture/ai-adapters.md` explains how to add a provider
 - `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
 - `systems/`: versioned game systems
@@ -93,7 +94,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 - Never push to `main`. Work on a branch and open a pull request; the repo allows squash merges only, and the pull request title becomes the commit subject on `main`. `.githooks/pre-push` blocks pushes to `main` once `git config core.hooksPath .githooks` is set.
 - Preserve the separation between storytelling and mechanics.
-- Keep system-specific behavior in system modules, not in core runtime code.
+- Keep system-specific behavior in system modules, not in core runtime code. System-specific code that a module cannot express as data lives in `src/plugins/` and is registered at wiring time in `src/composition/`.
 - If you change bootstrap or the use-cases facade, also inspect:
   - `tests/use-cases/live-session/*.test.ts`
   - `tests/use-cases/storywarden.test.ts`
@@ -133,6 +134,12 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/domains/game-system/module-loader*.test.ts`
   - `tests/use-cases/authoring/examples.test.ts`
   - `tests/systems/dnd5e-basic/authoring-examples.test.ts`
+- If you change a plugin, the advancement provider contract or the provider registry, inspect:
+  - `tests/plugins/**/*.test.ts`
+  - `tests/domains/actors/advancement/*.test.ts`
+  - `tests/composition/advancement-providers.test.ts`
+  - `tests/domains/game-system/module-loader-capabilities.test.ts`
+  - `tests/systems/dnd5e-basic/*.test.ts`
 - If you change the layout or the import rules, inspect:
   - `eslint/boundaries.mjs`
   - `tests/architecture/*.test.ts`
