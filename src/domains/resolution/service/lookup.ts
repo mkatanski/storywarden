@@ -6,12 +6,8 @@ export type ResolutionSubject = {
   derivedCache: Record<string, unknown>;
 };
 
-export type ResolutionServiceOptions = {
-  profiles: ResolutionProfile[];
-  getSubject: (subject: RuntimeSubjectRef) => ResolutionSubject | null;
-};
-
-export type ResolutionLookup = ReturnType<typeof createResolutionLookup>;
+/** Finds the runtime subject a request names, or null when the campaign has no such subject. */
+export type ResolutionSubjectFinder = (subject: RuntimeSubjectRef) => ResolutionSubject | null;
 
 /** Shape check only: an unknown kind or id is reported later as "subject not found". */
 function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
@@ -19,21 +15,18 @@ function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
 }
 
 /** Finds the profile and the runtime subjects a resolution request names. */
-export function createResolutionLookup(options: ResolutionServiceOptions) {
-  const profiles = new Map(options.profiles.map((profile) => [profile.id, profile] as const));
+export class ResolutionLookup {
+  private readonly profiles: Map<string, ResolutionProfile>;
 
-  function getProfile(profileId: string) {
-    const profile = profiles.get(profileId);
-
-    if (!profile) {
-      throw new Error(`Resolution profile not found: ${profileId}`);
-    }
-
-    return profile;
+  constructor(
+    profiles: ResolutionProfile[],
+    private readonly getSubject: ResolutionSubjectFinder
+  ) {
+    this.profiles = new Map(profiles.map((profile) => [profile.id, profile] as const));
   }
 
-  function getCheckProfile(profileId: string) {
-    const profile = getProfile(profileId);
+  getCheckProfile(profileId: string) {
+    const profile = this.getProfile(profileId);
 
     if (profile.kind !== 'check') {
       throw new Error(`Resolution profile not found: ${profileId}`);
@@ -42,8 +35,8 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getSaveProfile(profileId: string) {
-    const profile = getProfile(profileId);
+  getSaveProfile(profileId: string) {
+    const profile = this.getProfile(profileId);
 
     if (profile.kind !== 'save') {
       throw new Error(`Resolution profile not found: ${profileId}`);
@@ -52,8 +45,8 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getAttackProfile(profileId: string) {
-    const profile = getProfile(profileId);
+  getAttackProfile(profileId: string) {
+    const profile = this.getProfile(profileId);
 
     if (profile.kind !== 'attack') {
       throw new Error(`Resolution profile not found: ${profileId}`);
@@ -62,8 +55,8 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
     return profile;
   }
 
-  function getContestProfile(profileId: string) {
-    const profile = getProfile(profileId);
+  getContestProfile(profileId: string) {
+    const profile = this.getProfile(profileId);
 
     if (profile.kind !== 'contest') {
       throw new Error(`Resolution profile not found: ${profileId}`);
@@ -74,12 +67,12 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
 
   // A request built outside the typed tool path can lack a valid subject (for example one that
   // names its actor by character id), so the subject is checked as unknown input.
-  function getRuntimeSubject(subject: unknown) {
+  getRuntimeSubject(subject: unknown): ResolutionSubject {
     if (!isSubjectReference(subject)) {
       throw new Error('Resolution subject not found: invalid subject reference');
     }
 
-    const runtimeSubject = options.getSubject(subject);
+    const runtimeSubject = this.getSubject(subject);
 
     if (!runtimeSubject) {
       if (subject.kind === 'character') {
@@ -92,11 +85,13 @@ export function createResolutionLookup(options: ResolutionServiceOptions) {
     return runtimeSubject;
   }
 
-  return {
-    getCheckProfile,
-    getSaveProfile,
-    getAttackProfile,
-    getContestProfile,
-    getRuntimeSubject
-  };
+  private getProfile(profileId: string): ResolutionProfile {
+    const profile = this.profiles.get(profileId);
+
+    if (!profile) {
+      throw new Error(`Resolution profile not found: ${profileId}`);
+    }
+
+    return profile;
+  }
 }
