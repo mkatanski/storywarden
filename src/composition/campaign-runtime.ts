@@ -8,6 +8,7 @@ import { createCharacterCreationService } from '#domains/actors/characters/creat
 import { createCharacterService } from '#domains/actors/characters/service.js';
 import { createEntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
 import type { LoadedSystemModule } from '#system-modules/types.js';
+import { builtInAdvancementDerivedStateProviders } from '#system-modules/advancement-providers/provider-registry.js';
 import { createNarrativeContextService } from '#domains/narrative/context-service.js';
 import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
 import { createNarrativeStateService } from '#domains/narrative/service.js';
@@ -51,7 +52,8 @@ function buildCharacterState(storage: Storage, system: LoadedSystemModule) {
   const advancementDerivedStateService = system.advancementDerivedActorState
     ? createAdvancementDerivedStateService({
         system,
-        repo: characterDerivedState
+        repo: characterDerivedState,
+        providers: builtInAdvancementDerivedStateProviders
       })
     : undefined;
   const projectionService = createCharacterStateProjectionService({
