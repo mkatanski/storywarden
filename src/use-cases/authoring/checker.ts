@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
   formatModuleDiagnostics,
   hasModuleErrors,
@@ -69,11 +70,13 @@ function moduleMatchesTarget(module: { id: string; version: string }, target?: M
   return true;
 }
 
+/** Checks the installed modules under `systemsRoot`, by default the bundled `systems/` directory. */
 export function checkInstalledModules(input: {
-  systemsRoot: URL;
+  systemsRoot?: URL;
   target?: ModuleTarget;
 }): ModuleCheckRun {
-  const discoveredModules = discoverInstalledModules(input.systemsRoot).filter((module) =>
+  const systemsRoot = input.systemsRoot ?? pathToFileURL(DEFAULT_SYSTEMS_ROOT);
+  const discoveredModules = discoverInstalledModules(systemsRoot).filter((module) =>
     moduleMatchesTarget(module, input.target)
   );
   const modules = discoveredModules.map((module) => {

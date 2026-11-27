@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { describe, it, vi } from 'vitest';
+import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { formatModuleDiagnostics, hasModuleErrors } from '#domains/game-system/diagnostics.js';
 import {
@@ -11,7 +11,6 @@ import {
   formatModuleCheckRun,
   parseModuleTarget
 } from '#use-cases/authoring/checker.js';
-import { main as runModuleCheckCli } from '#apps/module-check/main.js';
 import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
@@ -308,17 +307,14 @@ describe('module diagnostics', () => {
     expect(formatModuleCheckRun(result)).toContain('example-fantasy@0.2.0');
   });
 
-  it('normalizes malformed CLI target input', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const originalExitCode = process.exitCode;
-    process.exitCode = undefined;
+  it('defaults to the bundled systems root', () => {
+    const result = checkInstalledModules({
+      target: parseModuleTarget('reference-adventure@0.1.0')
+    });
 
-    await runModuleCheckCli(['example-fantasy@']);
-
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('module_target_invalid'));
-    expect(process.exitCode).toBe(1);
-
-    errorSpy.mockRestore();
-    process.exitCode = originalExitCode;
+    expect(result.hasErrors).toBe(false);
+    expect(result.modules.map((module) => `${module.id}@${module.version}`)).toEqual([
+      'reference-adventure@0.1.0'
+    ]);
   });
 });

@@ -50,9 +50,5 @@ export { parseMcpServerArgs } from './tool-server/launch.js';
 export type { McpServerProcessOptions } from './tool-server/launch.js';
 export { checkInstalledModules, parseModuleTarget } from './authoring/checker.js';
 export type { CheckedInstalledModule, ModuleCheckRun, ModuleTarget } from './authoring/checker.js';
-export {
-  DEFAULT_SYSTEMS_ROOT,
-  createModuleDiagnostic,
-  formatModuleDiagnostics
-} from './authoring/module-diagnostics.js';
+export { createModuleDiagnostic, formatModuleDiagnostics } from './authoring/module-diagnostics.js';
 export type { ModuleDiagnostic } from './authoring/module-diagnostics.js';

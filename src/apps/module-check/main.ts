@@ -3,14 +3,11 @@ import { pathToFileURL } from 'node:url';
 import {
   checkInstalledModules,
   createModuleDiagnostic,
-  DEFAULT_SYSTEMS_ROOT,
   formatModuleDiagnostics,
   parseModuleTarget
 } from '#use-cases/index.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { toErrorMessage } from '#shared/error-message.js';
-
-const SYSTEMS_ROOT = pathToFileURL(DEFAULT_SYSTEMS_ROOT);
 
 export function main(argv = process.argv.slice(2)) {
   return promiseTry(() => {
@@ -36,10 +33,7 @@ export function main(argv = process.argv.slice(2)) {
       }
     }
 
-    const result = checkInstalledModules({
-      systemsRoot: SYSTEMS_ROOT,
-      target
-    });
+    const result = checkInstalledModules({ target });
 
     if (result.hasErrors) {
       console.error(formatModuleDiagnostics(result.diagnostics));
