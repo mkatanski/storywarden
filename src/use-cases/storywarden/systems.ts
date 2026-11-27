@@ -1,13 +1,12 @@
 import { toDirectoryUrl } from '#domains/campaign/index.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
 import { discoverInstalledModules } from '#system-modules/discovery.js';
 import { loadSystemModule } from '#system-modules/module-loader.js';
 import type { SystemSummary } from '../api/views.js';
 
-const SYSTEMS_ROOT = new URL('../../../systems/', import.meta.url);
-
 function getInstalledSystems() {
-  return discoverInstalledModules(SYSTEMS_ROOT).map((entry) =>
+  return discoverInstalledModules(toDirectoryUrl(DEFAULT_SYSTEMS_ROOT)).map((entry) =>
     loadSystemModule(toDirectoryUrl(entry.rootDir))
   );
 }

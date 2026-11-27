@@ -1,10 +1,14 @@
-import type { CampaignOnboarding } from '#use-cases/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
+import type {
+  CampaignOnboarding,
+  NoPlayableCharacter,
+  SessionOpened,
+  UseCaseResult
+} from '#use-cases/index.js';
 import type { ParsedCommand } from '../commands/parse-command.js';
 import { presentUseCaseError } from '../presenters/errors.js';
 import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages.js';
 import { ONBOARDING_CHARACTER_ACTIONS, ONBOARDING_CHARACTER_USAGE } from './character-actions.js';
-import { answer, gmReply, systemReply, type RouteResult } from './state.js';
+import { answer, errorReply, gmReply, systemReply, type RouteResult } from './state.js';
 
 /**
  * Starts the first session once a character operation produced a playable character. The
@@ -18,13 +22,13 @@ async function startSessionIfReady(
     return answer(characterReply);
   }
 
-  let started: Awaited<ReturnType<CampaignOnboarding['startSession']>>;
+  let started: UseCaseResult<SessionOpened, NoPlayableCharacter>;
 
   try {
     started = await onboarding.startSession();
   } catch (error) {
     return {
-      replies: [systemReply(characterReply), systemReply(`Error: ${toErrorMessage(error)}`)],
+      replies: [systemReply(characterReply), errorReply(error)],
       next: { kind: 'idle' }
     };
   }

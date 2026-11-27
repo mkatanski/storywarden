@@ -31,7 +31,7 @@ In the live REPL:
 - `/campaign resume <campaign-id>` reconnects to the latest open session or opens a new one
 - `/campaign status` shows the active campaign and session
 - `/campaign end-session` runs GM-guided wrap-up and closes the active session
-- `/campaign draft <theme>` drafts a local campaign seed inside the active campaign and promotes it to canon
+- `/campaign draft <theme>` drafts a local campaign seed during a session and promotes it to canon
 - `/character list` shows campaign character summaries
 - `/character import <template-id>` copies a bundled system template or user library template into the campaign
 - `/character create <prompt>` starts a prompt-assisted character draft

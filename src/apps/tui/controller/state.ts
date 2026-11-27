@@ -1,3 +1,4 @@
+import { toErrorMessage } from '#shared/error-message.js';
 import type { CampaignOnboarding, SessionHandle, SystemSummary } from '#use-cases/index.js';
 
 /** One message the TUI shows, marked as GM narration or a system message. */
@@ -32,6 +33,11 @@ export function systemReply(text: string): Reply {
 
 export function gmReply(text: string): Reply {
   return { role: 'gm', text };
+}
+
+/** The system reply for an unexpected failure. */
+export function errorReply(error: unknown): Reply {
+  return systemReply(`Error: ${toErrorMessage(error)}`);
 }
 
 /** One system reply that leaves the state as it is. */

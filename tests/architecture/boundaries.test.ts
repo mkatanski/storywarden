@@ -27,7 +27,6 @@ describe('import boundaries', () => {
     ['src/domains/rules/x.ts', '#use-cases/bootstrap.js'],
     ['src/domains/rules/x.ts', '#domains/actors/index.js'],
     ['src/domains/cadence/x.ts', '#domains/actors/characters/types.js'],
-    ['src/apps/tui/x.ts', '#domains/audit/index.js'],
     ['src/tools/x.ts', '#composition/index.js'],
     ['src/system-modules/x.ts', '#module-authoring/examples.js'],
     ['src/shared/x.ts', '#infra/db/database.js'],

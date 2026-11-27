@@ -12,7 +12,7 @@ const FORCED_EXIT_CODE = 130;
 /**
  * Leaves the TUI while a GM turn is still running. The Codex SDK call cannot be cancelled and would
  * keep the process alive until the GM answers, so restore the terminal, dispose the facade (which
- * closes SQLite) and end the process now.
+ * closes its own storage) and end the process now.
  */
 function forceExit(instance: Instance, storywarden: Storywarden): void {
   instance.unmount();

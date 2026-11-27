@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { SessionHandle } from '../api/handles.js';
 import type { CampaignDraftResult } from '../api/views.js';
+import { toCampaignInfo } from '../campaign-info.js';
 import { createCampaignCharacters } from '../characters/campaign-characters.js';
 import type { LiveNarration } from './narration.js';
 import { createSessionAudit } from './session-audit.js';
@@ -66,13 +67,7 @@ export function createSessionHandle(
   });
 
   return {
-    campaign: {
-      id: activeCampaign.id,
-      name: activeCampaign.name,
-      systemModuleId: activeCampaign.systemModuleId,
-      systemModuleVersion: activeCampaign.systemModuleVersion,
-      playMode: activeCampaign.playMode
-    },
+    campaign: toCampaignInfo(activeCampaign),
     session: { id: sessionId, title: readSessionTitle(setup) },
     characters: createCampaignCharacters({
       campaignId,

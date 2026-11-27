@@ -4,20 +4,11 @@ import {
   type PlayMode
 } from '#domains/campaign/index.js';
 import type { Storage } from '#composition/index.js';
-import type { CampaignInfo, CampaignSummary } from '../api/views.js';
+import type { CampaignSummary } from '../api/views.js';
+import { toCampaignInfo } from '../campaign-info.js';
 import type { CampaignRecord } from './types.js';
 
 type CampaignRepos = Pick<Storage['repos'], 'campaigns' | 'sessions'>;
-
-export function toCampaignInfo(campaign: CampaignRecord): CampaignInfo {
-  return {
-    id: campaign.id,
-    name: campaign.name,
-    systemModuleId: campaign.systemModuleId,
-    systemModuleVersion: campaign.systemModuleVersion,
-    playMode: campaign.playMode
-  };
-}
 
 /** Every campaign with its most recent session (an open one first), or null when it has none. */
 export function listCampaignSummaries({ campaigns, sessions }: CampaignRepos): CampaignSummary[] {

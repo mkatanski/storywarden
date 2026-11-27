@@ -31,7 +31,9 @@ export function phaseOf(state: TuiState): Phase {
   }
 }
 
-function campaignHeader(campaign: CampaignInfo): Partial<HeaderView> {
+function campaignHeader(
+  campaign: CampaignInfo
+): Pick<HeaderView, 'activeCampaign' | 'systemModule' | 'playMode'> {
   return {
     activeCampaign: { id: campaign.id, name: campaign.name },
     systemModule: { id: campaign.systemModuleId, version: campaign.systemModuleVersion },

@@ -164,7 +164,7 @@ describe('/campaign during a session', () => {
     expect(controller.getView().phase).toBe('session');
   });
 
-  it('resumes an open session or creates a new one after closure', async () => {
+  it('ends the session, returns to idle, resumes the campaign and drafts in the new session', async () => {
     const session = createFakeSession({
       wrapUp: 'Wrap-up: The camp settles and the spoils are counted.'
     });

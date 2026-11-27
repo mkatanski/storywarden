@@ -1,5 +1,4 @@
 import type { Storywarden } from '#use-cases/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
 import { COMMAND_CATALOG, type CommandSuggestion } from '../commands/catalog.js';
 import { parseCommand, type ParsedCommand } from '../commands/parse-command.js';
 import { presentWelcome } from '../presenters/messages.js';
@@ -8,7 +7,7 @@ import { routeDialog } from './routes-dialog.js';
 import { routeOutsideSession, routeSystems } from './routes-idle.js';
 import { routeOnboarding } from './routes-onboarding.js';
 import { routeSession } from './routes-session.js';
-import { systemReply, type Reply, type RouteResult, type TuiState } from './state.js';
+import { errorReply, systemReply, type Reply, type RouteResult, type TuiState } from './state.js';
 import { buildHeaderView, phaseOf, type HeaderView } from './view.js';
 
 export type TuiController = {
@@ -87,7 +86,7 @@ export function createTuiController(storywarden: Storywarden): TuiController {
 
         return result.replies;
       } catch (error) {
-        return [systemReply(`Error: ${toErrorMessage(error)}`)];
+        return [errorReply(error)];
       }
     },
     getView() {

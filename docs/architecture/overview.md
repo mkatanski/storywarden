@@ -26,6 +26,14 @@ The folder layout and the import rules between folders and domains are in `docs/
 - `src/use-cases/studio.ts`
 - `src/use-cases/api/` (contract types)
 
+Responsibilities:
+
+- session boot
+- context assembly
+- campaign draft generation
+- rules lookup, checkpoints, policy, audit and turn explanation
+- character import, export, reload and prompt-assisted creation
+
 Use cases are typed operations. They format no player text and know no slash syntax. Expected failures return `{ ok: false, error }` data.
 
 ### Apps
@@ -37,12 +45,9 @@ Each app is a thin client of `use-cases/`. A web app is not built yet; it would 
 
 Responsibilities:
 
-- session boot
-- slash-command parsing and routing (TUI)
-- context assembly
-- campaign draft generation
-- `/rules`, `/checkpoint`, `/policy`, `/audit`, `/explain-turn`
-- character import/export/reload and prompt-assisted creation
+- slash-command parsing and routing
+- the campaign creation dialog
+- presenters that turn use-case results into player text
 
 ### GM Runtime
 

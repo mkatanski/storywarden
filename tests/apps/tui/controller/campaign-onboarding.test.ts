@@ -276,7 +276,7 @@ describe('character onboarding', () => {
     const { controller } = await onboardingController();
 
     await expect(controller.submit('/campaign draft misty vale')).resolves.toEqual([
-      system('No active campaign. Use /campaign resume <campaign-id> first.')
+      system('No active session.')
     ]);
     await expect(controller.submit('/campaign end-session')).resolves.toEqual([
       system('No active session.')

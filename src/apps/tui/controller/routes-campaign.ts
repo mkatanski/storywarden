@@ -128,6 +128,10 @@ async function draft(
   state: TuiState,
   rest: string[]
 ): Promise<RouteResult> {
+  if (state.kind === 'onboarding') {
+    return answer('No active session.');
+  }
+
   if (state.kind !== 'session') {
     return answer('No active campaign. Use /campaign resume <campaign-id> first.');
   }
