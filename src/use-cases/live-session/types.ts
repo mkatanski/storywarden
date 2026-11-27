@@ -1,10 +1,10 @@
-import type { CodexAiConfig } from '#infra/ai/adapters/codex/config.js';
+import type { AgentRuntime } from '#infra/ai/runtime.js';
 import type { PlayMode } from '#domains/campaign/index.js';
-import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
 import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
 import type { ToolRegistry } from '#tools/registry.js';
 import type { SessionHandle } from '../api/handles.js';
 import type { Narration } from '../api/views.js';
+import type { GmLifecycleContext, GmRunContext } from './gm/types.js';
 
 export type TurnHelpers = {
   registry: ToolRegistry;
@@ -41,6 +41,7 @@ export type LiveSessionOptions = {
     stepPrompt?: string;
     suggestedStepId?: string;
   }>;
+  /** Transitional: removed in SW-54 Task 10. Tests script `agentRuntime` instead. */
   generateDraft?: (input: { theme: string; playMode: PlayMode }) => Promise<{
     slug: string;
     title: string;
@@ -49,17 +50,11 @@ export type LiveSessionOptions = {
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;
-  createGmRuntime?: (
-    config: CodexAiConfig,
-    options: {
-      campaignId: string;
-      dataDir: string;
-      sessionId: string;
-      systemModuleId: string;
-      systemModuleVersion: string;
-    }
-  ) => GmRuntime;
+  /** The runtime the GM and the draft agent run on; defaults to the configured provider. */
+  agentRuntime?: AgentRuntime;
+  /** Transitional: removed in SW-54 Task 10. Tests script `agentRuntime` instead. */
   runNarration?: NarrationRunner;
+  /** Transitional: removed in SW-54 Task 10. Tests script `agentRuntime` instead. */
   runLifecycleNarration?: LifecycleNarrationRunner;
   sessionId?: string;
   sessionTitle?: string;

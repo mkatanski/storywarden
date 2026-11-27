@@ -6,6 +6,7 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -168,6 +169,25 @@ describe('createPersistentToolRegistry', () => {
     ).toThrow(
       /Campaign default-campaign is pinned to example-fantasy@0\.2\.0, but registry requested example-fantasy@9\.9\.9/
     );
+  });
+
+  it('rejects system module versions that escape the systems root', async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+    db.close();
+
+    expect(() =>
+      createPersistentToolRegistry({
+        campaignId: 'campaign-1',
+        dataFile,
+        systemsRoot: DEFAULT_SYSTEMS_ROOT,
+        systemId: 'example-fantasy',
+        systemVersion: '../../outside',
+        sessionId: 'session-1'
+      })
+    ).toThrowError(/escapes systems root/);
   });
 
   it('fails fast when the requested campaign does not exist', async () => {

@@ -12,13 +12,15 @@ import {
 } from '../support/mcp-stdio.js';
 import { createScriptedCodexClient, type ScriptedGmRun } from '../support/scripted-codex.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
+import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
+import { loadConfig } from '#infra/config/env.js';
 
 /**
  * A short solo session played end to end. Only the model is scripted: a stand-in for the Codex SDK
  * client replays the GM's tool calls and replies. Everything below it is production code. The live
- * session builds each GM prompt and turn context, `createCodexGmRuntime` writes the turn context
- * file and hands the stand-in its real MCP launch config, and every GM run launches the MCP server
+ * session builds each GM prompt and turn context, the GM session writes the turn context file, the
+ * Codex adapter (`createCodexAgentRuntime`) hands the stand-in its real MCP launch config, and
+ * every GM run launches the MCP server
  * from that config as a child process and calls its tools over stdio against a temporary SQLite
  * database, as `codex exec` does.
  */
@@ -77,16 +79,13 @@ function buildScript(characterId: string): ScriptedGmRun[] {
 async function startGoldenSession() {
   const dataDir = await createCampaignDataDir('Flooded ruins');
   const codex = createScriptedCodexClient();
-  const session = createLiveSession(
-    { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
-    {
-      campaignId: STDIO_CAMPAIGN_ID,
-      dataDir,
-      advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
-      createGmRuntime: (config, options) =>
-        createCodexGmRuntime(config, options, codex.createClient)
-    }
-  );
+  const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+  const session = createLiveSession(env, {
+    campaignId: STDIO_CAMPAIGN_ID,
+    dataDir,
+    advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
+    agentRuntime: createCodexAgentRuntime(loadConfig(env).ai, codex.createClient)
+  });
 
   return { session, codex };
 }

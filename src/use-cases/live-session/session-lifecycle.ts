@@ -1,8 +1,8 @@
 import { toErrorMessage } from '#shared/error-message.js';
-import type { GmLifecycleContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
 import type { ToolRegistry } from '#tools/registry.js';
 import type { Narration, SessionEndResult } from '../api/views.js';
+import type { GmLifecycleContext } from './gm/types.js';
 import type { LifecycleContextInput } from './narration-context.js';
 import type { LifecycleNarrationRunner, OpeningKind } from './types.js';
 

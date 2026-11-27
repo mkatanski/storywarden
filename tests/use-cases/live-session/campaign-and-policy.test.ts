@@ -181,6 +181,23 @@ tone:
     ).toThrowError(/campaignId must be a single safe path segment/);
   });
 
+  it('rejects session ids that are not a single safe path segment before opening storage', async () => {
+    const dataDir = await createTempDir();
+
+    expect(() =>
+      createLiveSession(
+        {
+          OPENAI_API_KEY: 'test-key',
+          CODEX_DM_DATA_DIR: dataDir
+        },
+        {
+          sessionId: '../escape'
+        }
+      )
+    ).toThrowError(/sessionId must be a single safe path segment/);
+    await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
+  });
+
   it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');

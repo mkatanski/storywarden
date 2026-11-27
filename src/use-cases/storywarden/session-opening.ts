@@ -62,7 +62,7 @@ export async function openCampaignSession(
       dataDir,
       sessionId,
       sessionTitle,
-      createGmRuntime: options.createGmRuntime,
+      agentRuntime: options.agentRuntime,
       runNarration: options.runNarration,
       runLifecycleNarration: options.runLifecycleNarration,
       advancementDerivedStateLookup: resolveAdvancementLookup(

@@ -12,13 +12,13 @@ export type { LiveSession } from './live-session/types.js';
  */
 export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {}): LiveSession {
   const setup = setUpLiveSession(env, options);
-  const { config, dataFile, storage, sessionId } = setup;
+  const { agentRuntime, dataFile, storage, sessionId } = setup;
   const narration = createLiveNarration(setup, options);
 
   return {
     ...createSessionHandle(setup, narration),
     dataFile,
-    model: config.ai.model,
+    model: agentRuntime.description.model,
     runOpening: narration.runOpening,
     listEvents(limit = 50) {
       return storage.eventLog.listRecent(sessionId, limit).reverse();

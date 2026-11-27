@@ -5,11 +5,10 @@
 export const LAYER_RULES = {
   entrypoints: ['*'],
   apps: ['use-cases', 'shared'],
-  'use-cases': ['gm', 'tools', 'composition', 'system-modules', 'domains', 'infra', 'shared'],
+  'use-cases': ['tools', 'composition', 'system-modules', 'domains', 'infra', 'shared'],
   mcp: ['composition', 'tools', 'system-modules', 'infra', 'shared'],
   'module-authoring': ['composition', 'tools', 'system-modules', 'domains', 'infra', 'shared'],
   composition: ['tools', 'system-modules', 'domains', 'infra', 'shared'],
-  gm: ['tools', 'domains', 'infra', 'shared'],
   tools: ['domains', 'infra', 'shared'],
   'system-modules': ['domains', 'infra', 'shared'],
   domains: ['infra', 'shared'],

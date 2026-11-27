@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
@@ -11,8 +11,8 @@ import { createRelationshipStateRepository } from '#domains/narrative/relationsh
 import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import type { GmRunContext } from '#gm/types.js';
 import { promiseTry } from '#shared/promise-try.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -530,29 +530,27 @@ describe('createLiveSession', () => {
     await secondSession.runGmTurn('Begin campaign B.');
   });
 
-  it('uses the injected GM runtime when narration is not overridden directly', async () => {
+  it('uses the injected agent runtime when narration is not overridden directly', async () => {
     const dataDir = await createTempDir();
-    const runTurn = vi.fn((_input: string, context: GmRunContext) =>
-      promiseTry(() => {
-        expect(context.contextPacket.recentDialogue).toEqual(['Player: Scout the bridge.']);
-        return 'Codex runtime response';
-      })
-    );
-    const runLifecycle = vi.fn(() => Promise.resolve('Lifecycle runtime response'));
-    const createGmRuntime = vi.fn(() => ({ runTurn, runLifecycle }));
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        createGmRuntime
+        agentRuntime: scripted.runtime
       }
     );
+    scripted.queueRuns({
+      inputIncludes: ['Player input:\nScout the bridge.', '"Player: Scout the bridge."'],
+      reply: 'Agent runtime response'
+    });
 
     const result = await session.runGmTurn('Scout the bridge.');
 
-    expect(result).toEqual({ text: 'Codex runtime response' });
-    expect(createGmRuntime).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ text: 'Agent runtime response' });
+    expect(scripted.sessions).toHaveLength(1);
+    expect(session.model).toBe('scripted-model');
   });
 });

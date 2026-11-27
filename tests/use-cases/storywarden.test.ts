@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 import { promiseTry } from '#shared/promise-try.js';
+import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
 import {
   openStorywarden,
   type CampaignOnboarding,
@@ -248,11 +249,14 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(inspect(dataDir), onboarding.campaign.id)).toEqual([]);
   });
 
-  it('uses an injected GM runtime for the session opening', async () => {
+  it('uses an injected agent runtime for the session opening', async () => {
     const dataDir = await createTempDir();
-    const runLifecycle = vi.fn(() => Promise.resolve('Injected opening.'));
-    const createGmRuntime = vi.fn(() => ({ runTurn: vi.fn(), runLifecycle }));
-    const facade = open(dataDir, { createGmRuntime });
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_opening'],
+      reply: 'Injected opening.'
+    });
+    const facade = open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
@@ -260,8 +264,8 @@ describe('openStorywarden', () => {
     const { opening } = unwrap(await onboarding.startSession());
 
     expect(opening).toEqual({ text: 'Injected opening.' });
-    expect(createGmRuntime).toHaveBeenCalledTimes(1);
-    expect(runLifecycle).toHaveBeenCalledTimes(1);
+    expect(scripted.sessions).toHaveLength(1);
+    expect(scripted.remainingRuns()).toBe(0);
   });
 
   it('starts the first session after a template import during onboarding', async () => {

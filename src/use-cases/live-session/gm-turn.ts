@@ -1,4 +1,3 @@
-import type { GmRunContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
 import { appendRecap } from '#domains/campaign/index.js';
 import type { ToolContext } from '#tools/context.js';
@@ -8,6 +7,7 @@ import {
   finalizePendingNarrativeInfluences
 } from '#tools/support/narrative-influence.js';
 import type { Narration } from '../api/views.js';
+import type { GmRunContext } from './gm/types.js';
 import type { NarrationContextInput } from './narration-context.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
 import type { LiveSessionState, NarrationRunner } from './types.js';

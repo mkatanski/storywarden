@@ -1,7 +1,7 @@
-import type { AppConfig } from '#infra/config/types.js';
-import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
-import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
+import type { AgentRuntime, AgentToolAccess } from '#infra/ai/runtime.js';
+import { createGmSession } from './gm/gm-session.js';
+import type { GmLifecycleContext, GmRunContext } from './gm/types.js';
 import type {
   LifecycleNarrationRunner,
   LiveSessionOptions,
@@ -10,52 +10,46 @@ import type {
 } from './types.js';
 
 export type GmRuntimeDeps = {
-  config: AppConfig;
+  agentRuntime: AgentRuntime;
+  gmToolAccess: AgentToolAccess;
+  gmPaths: { workDir: string; turnContextFile: string };
   campaignId: string;
-  dataDir: string;
-  sessionId: string;
-  activeCampaign: { systemModuleId: string; systemModuleVersion: string };
   campaigns: Storage['repos']['campaigns'];
 };
 
-export type NarrationOptions = Pick<
-  LiveSessionOptions,
-  'createGmRuntime' | 'runNarration' | 'runLifecycleNarration'
->;
+export type NarrationOptions = Pick<LiveSessionOptions, 'runNarration' | 'runLifecycleNarration'>;
 
 /**
- * Picks the narration runners: the injected callbacks when given, otherwise the GM runtime. When
+ * Picks the narration runners: the injected callbacks when given, otherwise the GM session. When
  * only `runNarration` is injected, lifecycle narration is adapted onto it.
  */
 export function createNarrationRunners(
   deps: GmRuntimeDeps,
   options: NarrationOptions
 ): { runNarration: NarrationRunner; runLifecycleNarration: LifecycleNarrationRunner } {
-  const { config, campaignId, dataDir, sessionId, activeCampaign, campaigns } = deps;
-  const gmRuntime =
+  const { campaignId, campaigns } = deps;
+  const gmSession =
     options.runNarration && options.runLifecycleNarration
       ? null
-      : (options.createGmRuntime ?? createCodexGmRuntime)(config.ai, {
-          campaignId,
-          dataDir,
-          sessionId,
-          systemModuleId: activeCampaign.systemModuleId,
-          systemModuleVersion: activeCampaign.systemModuleVersion
+      : createGmSession({
+          runtime: deps.agentRuntime,
+          toolAccess: deps.gmToolAccess,
+          ...deps.gmPaths
         });
-  // gmRuntime is only null when both narration callbacks are injected, so the fallbacks below
+  // gmSession is only null when both narration callbacks are injected, so the fallbacks below
   // that need it are never used in that case.
-  const requireGmRuntime = () => {
-    if (!gmRuntime) {
-      throw new Error('GM runtime is not available when narration callbacks are injected');
+  const requireGmSession = () => {
+    if (!gmSession) {
+      throw new Error('GM session is not available when narration callbacks are injected');
     }
 
-    return gmRuntime;
+    return gmSession;
   };
   const injectedRunNarration = options.runNarration;
   const runNarration =
     injectedRunNarration ??
     (async (input: string, context: GmRunContext) => {
-      return requireGmRuntime().runTurn(input, context);
+      return requireGmSession().runTurn(input, context);
     });
   const runLifecycleNarration =
     options.runLifecycleNarration ??
@@ -74,7 +68,7 @@ export function createNarrationRunners(
           );
         }
       : async (input: string, context: GmLifecycleContext) => {
-          return requireGmRuntime().runLifecycle(input, context);
+          return requireGmSession().runLifecycle(input, context);
         });
 
   return { runNarration, runLifecycleNarration };

@@ -10,7 +10,6 @@
     "#entrypoints/*": "./src/entrypoints/*",
     "#apps/*": "./src/apps/*",
     "#use-cases/*": "./src/use-cases/*",
-    "#gm/*": "./src/gm/*",
     "#mcp/*": "./src/mcp/*",
     "#tools/*": "./src/tools/*",
     "#composition/*": "./src/composition/*",

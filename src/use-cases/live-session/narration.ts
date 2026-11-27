@@ -21,11 +21,10 @@ export function createLiveNarration(setup: LiveSessionSetup, options: NarrationO
   const { campaigns, sessions, turns } = storage.repos;
   const { runNarration, runLifecycleNarration } = createNarrationRunners(
     {
-      config: setup.config,
+      agentRuntime: setup.agentRuntime,
+      gmToolAccess: setup.gmToolAccess,
+      gmPaths: setup.gmPaths,
       campaignId,
-      dataDir,
-      sessionId,
-      activeCampaign: setup.activeCampaign,
       campaigns
     },
     options
