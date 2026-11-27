@@ -1,6 +1,6 @@
 # Classes And Domain Modules
 
-`src/` takes the shape of a NestJS app (classes, constructor injection, one module per domain) without the NestJS framework. The audit domain (`src/domains/audit/`) is the pilot, and the snippets come from it unless marked as a target. SW-65 converts the other domains, SW-66 gives them their modules, and SW-67 turns the tools into classes.
+`src/` takes the shape of a NestJS app (classes, constructor injection, one module per domain) without the NestJS framework. The audit domain (`src/domains/audit/`) is the pilot, and the snippets come from it unless marked as a target. SW-65 converts the other domains, SW-66 gives them their modules, SW-67 turns the tools into classes, and SW-70 turns the three scopes into classes in `src/use-cases/scopes/`.
 
 We do not use NestJS itself, because:
 
@@ -62,6 +62,7 @@ export class SqliteEventLog implements EventLog {
 - More than 3, or two of the same type: one named deps object, `<Class>Deps`, passed as the one parameter and stored as `private readonly deps` or copied into fields. An existing input type is renamed to it. `RecoveryServiceDeps` has two `{ id: string }[]` fields, and `CadenceServiceDeps` has 11.
 - Fields are assigned in the constructor body. A field initializer cannot read a parameter property: with `useDefineForClassFields` (our ES2023 target) it runs first, and `tsc` reports TS2729.
 - A constructor may validate and build lookup maps (pure computation, no I/O), such as `assertRecoveryTargetsKnown` and `buildRecoveryDefinitionMap`.
+- A class that needs I/O before it can be built gets a factory that does the I/O and then calls `new`: the function `createCharacterSchemaValidator` reads its schema file, and the static `AppScope.open` opens and migrates the database.
 - Function-typed parameters are allowed for scope inputs (`getEventMetadata`, the `TransactionRunner`) and for values a module adapts in one expression (`listCharacterIds`). Every other dependency is an object.
 - Helpers that do not use `this` are module-level functions (`toAuditEventEntry`), not methods.
 
@@ -82,7 +83,7 @@ export class RecoveryStateService {
 ## File Names
 
 - No NestJS suffixes (`.service.ts`, `.repository.ts`, `.module.ts`). Files are kebab-case. A new file is named after its main class or interface. Existing files keep their names during SW-65, so `recovery-service.ts` holds `RecoveryStateService`.
-- A domain module lives in `<domain>-module.ts` (`audit-module.ts`). Scope modules live in `<domain>-campaign-module.ts` and `<domain>-session-module.ts`. The campaign studio module, which stands outside the scope objects, lives in `campaign-studio-module.ts`.
+- A domain module lives in `<domain>-module.ts` (`audit-module.ts`). Scope modules live in `<domain>-campaign-module.ts` and `<domain>-session-module.ts`. The campaign studio module, which stands outside the scopes, lives in `campaign-studio-module.ts`. The scope classes live in `src/use-cases/scopes/<scope>-scope.ts`.
 - Collaborators of a split class live in a folder named after the class's file (`turn-repository/`), with files named by responsibility.
 
 ## Splitting A Large Class
@@ -128,7 +129,7 @@ export class SqliteTurnRepository implements TurnRepository {
 
 - Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository inserts a campaign outside the seed transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
 - A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `#infra/db/database.js`. A nested call becomes a savepoint. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
-- A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` (`<T>(work: () => T) => T`, in `src/infra/db/database.ts`). The app scope builds one runner next to `GameDb` (`storage.transaction` today), and the composition root passes it to each campaign-scope module that needs it, as a constructor parameter next to its other scope inputs.
+- A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` (`<T>(work: () => T) => T`, in `src/infra/db/database.ts`). The app scope builds one runner next to `GameDb` (`AppScope.transaction`), and the campaign and session scopes pass it to each module that needs it, as a constructor parameter next to its other scope inputs.
 - In SW-65, `TransactionRunner` replaced `RecoveryTransactionRunner`, `CadenceServiceInput.transaction`, the characters service's `options.transaction` and the tool context's `ToolTransactionRunner`.
 
 ## Decorators
@@ -163,6 +164,8 @@ A domain module is our version of `@Module({ imports, providers, exports })`. It
 - **Receives** (imports) in its constructor: its scope's inputs (`GameDb` at app scope), then the modules of the domains it may import, then one provider for each port it owns, typed as that port.
 - **Builds** (providers) every class of its domain at its scope, with `new`, in the constructor. Nothing else constructs these classes, except tests.
 - **Exports** public `readonly` fields, typed as interfaces for repositories and as classes for services. What it builds but does not export stays a constructor local or a private field.
+
+The scope classes (`AppScope`, `CampaignScope`, `SessionScope`; see "Scopes") construct the domain modules; nothing else does, except tests.
 
 What a module may contain besides `new`:
 
@@ -207,55 +210,64 @@ export class AuditModule {
 | `CampaignSessionModule`    | session  | the session id, the campaign id, the data directory; `CampaignModule`, `AuditModule`                                                                                                       | `policyService`                                                                                                                                                                                                                                                                                                  |
 | `CampaignStudioModule`     | campaign | the campaign id, the draft generator, whether drafts go to canon; `CampaignModule`                                                                                                         | `studioService`                                                                                                                                                                                                                                                                                                  |
 
-A module with more than three constructor parameters takes one deps object, as any class does: `{ scope, actors, rules, combatantRemoval }`. Each campaign and session module types the loaded system module as a port of its own domain (`ActorsSystem`, `NarrativeSystem`, `ResolutionSystem`, `CadenceSystem`), because game-system imports those domains; the composition root passes the `LoadedSystemModule`, which matches each by shape.
+A module with more than three constructor parameters takes one deps object, as any class does: `{ scope, actors, rules, combatantRemoval }`. Each campaign and session module types the loaded system module as a port of its own domain (`ActorsSystem`, `NarrativeSystem`, `ResolutionSystem`, `CadenceSystem`), because game-system imports those domains; `CampaignScope` and `SessionScope` pass the `LoadedSystemModule`, which matches each by shape.
 
 ## Scopes
 
-| Scope    | Built once per                                 | Inputs                                                | Holds                                                                                                                           | Built by                                                                                     |
-| -------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| app      | database connection; the TUI process opens one | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index, the AI runtime                                                   | `openStorage`; the AI runtime in `openStorywarden`                                           |
-| campaign | campaign and pinned system module              | the campaign record, `LoadedSystemModule`, the runner | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `createCampaignRuntime`                                                                      |
-| session  | session                                        | the session id, `getEventMetadata`                    | cadence, the campaign policy, the narrative influences, the reconciliation recorder, the tools (`ToolsModule`)                  | `createSessionRuntime`, also for the MCP server process through `src/use-cases/tool-server/` |
+| Scope    | Built once per                                 | Inputs                                                | Holds                                                                                                                           | Built by                                                                                         |
+| -------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| app      | database connection; the TUI process opens one | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index, the AI runtime                                                   | `AppScope.open`; the AI runtime in `openStorywarden`                                             |
+| campaign | campaign and pinned system module              | the campaign record, `LoadedSystemModule`, the runner | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `new CampaignScope(appScope, input)`                                                             |
+| session  | session                                        | the session id, `getEventMetadata`                    | cadence, the campaign policy, the narrative influences, the reconciliation recorder, the tools (`ToolsModule`)                  | `new SessionScope(campaignScope, input)`, also for the MCP server process through `tool-server/` |
 
 - A class lives in the earliest scope whose inputs cover its constructor. If it needs the session id, session; if it needs the system module or a campaign id, campaign; otherwise app.
 - Repositories are always app scope. They take campaign and session ids as method arguments.
 - A domain has one module per scope it has classes in: `AuditModule` (app), `NarrativeCampaignModule` (campaign), `CadenceSessionModule` (session). A scope module receives its domain's module from the scope before.
-- The composition root only builds the modules of each scope, in dependency (topological) order: every module after the modules it receives. `DOMAIN_ALLOWLIST` is alphabetical, not an order. Each scope is a plain object of its inputs and modules: `Storage` (`openStorage`), `CampaignRuntime` (`createCampaignRuntime`) and `SessionRuntime` (`createSessionRuntime`), in `src/composition/`. From `createCampaignRuntime`:
+- Each scope is a class in `src/use-cases/scopes/`, our version of one root module per scope: `AppScope` (`app-scope.ts`), `CampaignScope` (`campaign-scope.ts`) and `SessionScope` (`session-scope.ts`). The use cases open a campaign or session scope at run time, when a player picks a campaign or starts a session, so building one is application work and the scopes live with the use cases. There is no composition layer.
+- A scope only builds the modules of its scope, in its constructor, in dependency (topological) order: every module after the modules it receives. `DOMAIN_ALLOWLIST` is alphabetical, not an order. Its public `readonly` fields are its inputs and its modules, and it receives the scope before it as its first constructor parameter, which it keeps as a field (`campaignScope.appScope`, `sessionScope.campaignScope`). From `CampaignScope`:
 
 ```ts
-const rulesPack = createRulesPackFromModule(system);
-const actors = new ActorsCampaignModule({
-  scope: { campaign, system, rulesPackId: rulesPack.id, dataDir: storage.dataDir, … },
-  actors: storage.actors,
-  rules: storage.rules,
-  combatantRemoval: storage.cadence.combatantRemover
-});
-const narrative = new NarrativeCampaignModule({ scope: { campaignId: campaign.id, system }, … });
+constructor(appScope: AppScope, input: CampaignScopeInput) {
+  const { campaign, system } = input;
 
-return { storage, campaign, system, …, rulesPack, actors, narrative, resolution: new ResolutionCampaignModule(system, actors) };
+  this.appScope = appScope;
+  // …
+  this.rulesPack = createRulesPackFromModule(system);
+  this.actors = new ActorsCampaignModule({
+    scope: { campaign, system, rulesPackId: this.rulesPack.id, dataDir: appScope.dataDir, … },
+    actors: appScope.actors,
+    rules: appScope.rules,
+    combatantRemoval: appScope.cadence.combatantRemover
+  });
+  this.narrative = new NarrativeCampaignModule({ scope: { campaignId: campaign.id, system }, … });
+  this.resolution = new ResolutionCampaignModule(system, this.actors);
+}
 ```
 
-- One process opens one app scope. The facade (`openStorywarden`) opens it, every onboarding handle, session handle and studio it opens shares it, and its `dispose()` closes it. `createLiveSession`, for a caller without a facade, opens storage of its own and closes it with `close()`. The MCP server process and each module example open their own.
-- The campaign studio is the one module outside the three scope objects: `CampaignStudioModule` needs a campaign id and a draft generator but not the pinned system module, so `createCampaignStudio` builds it on the app scope.
-- Composition holds no use case. Session startup (`runSessionStartup`) and checkpoint saving (`saveSessionCheckpoint`) live in `src/use-cases/live-session/`. Composition may not import `use-cases/`, so the session scope receives checkpoint saving as a scope input (`saveCheckpoint`) and hands it to the `ToolsModule`, which gives it to `SceneTools` for the `save_checkpoint` tool.
+- Constructors do no I/O (see "Constructors"). Opening and migrating the database is the static factory `AppScope.open(dataFile)`, which then calls `new AppScope(db, dataFile)`; when a migration throws, it closes the database before it rethrows. The constructor only builds the app-scope modules on the open database. `CampaignScope` and `SessionScope` have no factory: they are built with `new`, and their construction writes nothing and indexes nothing.
+- `AppScope` owns the connection: its `close()` closes it, and closing it again does nothing. `transaction` is a `TransactionRunner` field, not a method, because the scopes hand it on as a scope input.
+- One process opens one app scope. The facade (`openStorywarden`) opens it, every onboarding handle, session handle and studio it opens shares it, and its `dispose()` closes it; if building the facade's agent runtime throws, `openStorywarden` closes it before it rethrows. `createLiveSession`, for a caller without a facade, opens an app scope of its own and closes it with `close()`. The MCP server process and each module example open their own.
+- The campaign studio is the one module outside the three scopes: `CampaignStudioModule` needs a campaign id and a draft generator but not the pinned system module, so the method `AppScope.createCampaignStudio(scope)` builds it on the app scope.
+- The built-in advancement provider registry (`builtInAdvancementProviders`, `advancement-providers.ts`) lives next to the scopes, and `use-cases/` is the only layer that may import `plugins/`.
+- The scopes hold no use case, and they import nothing else from `use-cases/`. Session startup (`runSessionStartup`) and checkpoint saving (`saveSessionCheckpoint`) live in `src/use-cases/live-session/`. The session scope receives checkpoint saving as a scope input (`saveCheckpoint`) and hands it to the `ToolsModule`, which gives it to `SceneTools` for the `save_checkpoint` tool.
 
 ## Depending On Another Domain
 
-- **The provider exports the interface (the default).** If the consumer may import the provider (the edge is in `DOMAIN_ALLOWLIST`, or the consumer is `tools/`, `use-cases/` or `composition/`), it depends on the provider's interface or service class. If the edge is missing and adding it keeps the domain graph acyclic, the edge is added. One contract has one name.
+- **The provider exports the interface (the default).** If the consumer may import the provider (the edge is in `DOMAIN_ALLOWLIST`, or the consumer is `tools/` or `use-cases/`), it depends on the provider's interface or service class. If the edge is missing and adding it keeps the domain graph acyclic, the edge is added. One contract has one name.
 - **The consumer owns a port, only against a cycle.** If the provider already depends on the consumer, directly or through other domains, the consumer defines an `interface` in `<consumer>/ports.ts`, named for its need, with only the methods or fields it reads. The provider's class says `implements` when its domain may import the consumer's, and otherwise matches by shape. System-specific code (the advancement providers in `src/plugins/`) only ever implements ports.
 - A repository writes only its own domain's tables. It may read other domains' tables in SQL, for joins and reference checks, without an edge: `TurnCommands` reads `sessions` and `campaigns`.
 
 What the rule changed in SW-65:
 
-| Before                                                                                                                                                                         | After                                                                              | Edge                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------- |
-| cadence `EventLogLike`                                                                                                                                                         | `Pick<EventLog, 'append'>`                                                         | new: cadence → audit      |
-| narrative `createNarrativeRefResolver`'s inline `characters` type                                                                                                              | `Pick<CharacterRepository, 'get'>`                                                 | new: narrative → actors   |
-| narrative `createNarrativeRefResolver`'s inline `campaigns` type                                                                                                               | `Pick<CampaignRepository, 'get'>`                                                  | new: narrative → campaign |
-| cadence `EffectServiceLike`, `RecoveryServiceLike`                                                                                                                             | `Pick<EffectStateService, …>`, `Pick<RecoveryStateService, …>`                     | exists: cadence → actors  |
-| campaign `CharacterSummarySource`                                                                                                                                              | `Pick<CharacterRepository, 'listSummaries'>`; composition passes the scoped list   | exists: campaign → actors |
-| actors and narrative `*RepoLike`, `*ServiceLike`, `*Store` types, the resolver's inline `narrativeRefs`                                                                        | `Pick` of their own domain's interfaces and classes                                | none                      |
-| rules `RulesPackSource`, actors `AdvancementDerivedStateSystemLike`; later the advancement provider contract that `src/plugins/` implements, and the combatant removal (SW-66) | ports in `ports.ts` (game-system imports rules and actors; cadence imports actors) | none, a cycle             |
+| Before                                                                                                                                                                         | After                                                                                  | Edge                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------- |
+| cadence `EventLogLike`                                                                                                                                                         | `Pick<EventLog, 'append'>`                                                             | new: cadence → audit      |
+| narrative `createNarrativeRefResolver`'s inline `characters` type                                                                                                              | `Pick<CharacterRepository, 'get'>`                                                     | new: narrative → actors   |
+| narrative `createNarrativeRefResolver`'s inline `campaigns` type                                                                                                               | `Pick<CampaignRepository, 'get'>`                                                      | new: narrative → campaign |
+| cadence `EffectServiceLike`, `RecoveryServiceLike`                                                                                                                             | `Pick<EffectStateService, …>`, `Pick<RecoveryStateService, …>`                         | exists: cadence → actors  |
+| campaign `CharacterSummarySource`                                                                                                                                              | `Pick<CharacterRepository, 'listSummaries'>`; checkpoint saving passes the scoped list | exists: campaign → actors |
+| actors and narrative `*RepoLike`, `*ServiceLike`, `*Store` types, the resolver's inline `narrativeRefs`                                                                        | `Pick` of their own domain's interfaces and classes                                    | none                      |
+| rules `RulesPackSource`, actors `AdvancementDerivedStateSystemLike`; later the advancement provider contract that `src/plugins/` implements, and the combatant removal (SW-66) | ports in `ports.ts` (game-system imports rules and actors; cadence imports actors)     | none, a cycle             |
 
 The new edges are cadence → audit, narrative → actors and narrative → campaign. The graph stays acyclic.
 
@@ -265,9 +277,9 @@ SW-66 added no edge. Its ports are actors' `CombatantRemoval`, `OwnedRuntimeColl
 
 ## Rules That Span Two Domains
 
-- The domain whose state a rule changes owns the rule, as a class with its own tests. Removing an encounter entity also removes its combatants. The combatants are cadence state, so cadence owns the class `CombatantRemover`. Actors removes the entity and may not import cadence, so actors owns the port `CombatantRemoval`, and its entity service calls it. `CombatantRemover` implements the port, and the composition root passes it to the actors module.
+- The domain whose state a rule changes owns the rule, as a class with its own tests. Removing an encounter entity also removes its combatants. The combatants are cadence state, so cadence owns the class `CombatantRemover`. Actors removes the entity and may not import cadence, so actors owns the port `CombatantRemoval`, and its entity service calls it. `CombatantRemover` implements the port, and `CampaignScope` passes it to the actors module.
 - A rule that only calls two domains in sequence and owns no state belongs to the use case that runs it.
-- A rule never sits in the composition root. SW-66 gave each anonymous function that composition filled a function-typed dependency with an owner and tests:
+- A rule never sits in a scope class. SW-66 gave each anonymous function that the composition root of the time filled a function-typed dependency with an owner and tests:
 
 | Was in composition                                                             | Now                                                                               | Owner   |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------- |
@@ -426,7 +438,7 @@ A gated tool passes `isAvailable`, a predicate over the instance, which the regi
 
 ### The Tools Module
 
-- `ToolsModule` (`src/tools/tools-module.ts`) is the tools' module at session scope. `createSessionRuntime` builds it last, after every session-scope module, and every caller takes its registry: the live session (`sessionRuntime.tools.registry`) and the MCP server process (`createPersistentToolRegistry`).
+- `ToolsModule` (`src/tools/tools-module.ts`) is the tools' module at session scope. `SessionScope` builds it last, after every session-scope module, and every caller takes its registry: the live session (`sessionScope.tools.registry`) and the MCP server process (`createPersistentToolRegistry`).
 - It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) and every module a tool takes services from: `audit`, `rules`, `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope).
 - Deps that several classes share are built once, as constructor locals: `sessionEvents` (the session id, the runner, the event log and `getEventMetadata`), which the classes that change actor or narrative state spread into their deps (encounter entity, runtime state, effect, recovery and narrative state tools, and owned item and power tools through `ownedCollections`); the campaign's `characterScope`; and `ownedCollections`, which `OwnedItemTools` and `PowerTools` both take whole, with the one `refreshCharacterProjection` adapter arrow.
 - The constructor then lists the tool classes in registration order and passes them to `createToolRegistry`. The registration order is the order `tools/list` returns, and `tests/tools/tool-table.test.ts` pins it, with and without a turn context. The `tools/list` snapshot sorts the tools by name, so it pins only their contracts.
@@ -476,8 +488,8 @@ SW-65 converted the domains in these steps. It is done: no migration wrapper is 
 1. **Edges first.** One serial step adds the three new edges to `DOMAIN_ALLOWLIST` and to the table in `invariants.md`, before any domain is converted.
 2. **Waves.** A domain is converted after the domains whose new interfaces it types against. Wave 1, in parallel: rules, actors, resolution, cadence, campaign, game-system. Wave 2: narrative, which needs actors' `CharacterRepository` and campaign's `CampaignRepository`. Within a wave, type only against names that exist on the base branch; actors' existing service types keep their names when they become classes, so cadence can use them in wave 1.
 3. **Per domain.** Convert each factory to a class (and an interface for a repository). Keep the factory as a one-line migration wrapper around `new X(…)` until the final step. Replace the domain's `ReturnType<typeof create…>` and `*Like`, `*Store` and `*Source` types as above, and its `*Deps` plus free functions with collaborator classes. Export the new names from `index.ts`.
-4. **Hands off.** A converting agent does not edit `src/tools/`, `src/composition/`, `eslint/boundaries.mjs` or `docs/architecture/invariants.md`. The wrappers kept them compiling.
-5. **Final serial step.** It removes the wrappers: each `createX(…)` in `src/composition/`, `src/use-cases/` and `tests/` becomes `new X(…)`, and `index.ts` exports the classes those construct as values until SW-66's modules take that over. It also replaces the `ReturnType<typeof create…>` uses outside the domain folders (`src/composition/`, `src/tools/context.ts`, `src/use-cases/`, and the two in `src/use-cases/authoring/examples/` that name actors' schema validator), the `*Like` types in `src/tools/context.ts` (removed in SW-67), `ToolTransactionRunner`, and campaign's `CharacterSummarySource`, whose replacement changes what composition passes.
+4. **Hands off.** A converting agent does not edit `src/tools/`, the composition root (now `src/use-cases/scopes/`), `eslint/boundaries.mjs` or `docs/architecture/invariants.md`. The wrappers kept them compiling.
+5. **Final serial step.** It removes the wrappers: each `createX(…)` in the composition root, `src/use-cases/` and `tests/` becomes `new X(…)`, and `index.ts` exports the classes those construct as values until SW-66's modules take that over. It also replaces the `ReturnType<typeof create…>` uses outside the domain folders (the composition root, `src/tools/context.ts`, `src/use-cases/`, and the two in `src/use-cases/authoring/examples/` that name actors' schema validator), the `*Like` types in `src/tools/context.ts` (removed in SW-67), `ToolTransactionRunner`, and campaign's `CharacterSummarySource`, whose replacement changes what composition passes.
 
 Function-typed dependencies that composition filled with a rule (`removeCombatantsForSubject`, `resolveBlueprint`, `seedSubjectState`, `clearResources` and `clearEffects`, resolution's `getSubject`, `listGrantedPowerRefs`, the item and power validators) stayed until SW-66 turned them into ports and classes (see "Rules That Span Two Domains"). Done means these return nothing, and every injected dependency is typed as an interface, a class, a `Pick` of one, a port, a data type or a function, never an inline object type:
 

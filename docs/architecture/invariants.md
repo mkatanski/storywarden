@@ -8,7 +8,7 @@ These are the constraints that should not be broken casually.
 - Campaigns do not switch systems mid-stream.
 - Existing campaigns must fail if their pinned policy artifact is missing.
 - System module roots must stay contained inside `systems/`.
-- System-specific code lives in `src/plugins/<plugin>/` and is registered at wiring time: `src/composition/advancement-providers.ts` assembles the built-in advancement provider registry, and the use-case entry points pass it to module validation and to the derived-state service. The domains receive the registry and never import a provider, so a module may name only a provider that the registry it is validated against has.
+- System-specific code lives in `src/plugins/<plugin>/` and is registered at wiring time: `src/use-cases/scopes/advancement-providers.ts` assembles the built-in advancement provider registry, and the use-case entry points pass it to module validation and to the derived-state service. The domains receive the registry and never import a provider, so a module may name only a provider that the registry it is validated against has.
 
 ## Prompt And Policy Boundaries
 
@@ -62,7 +62,8 @@ These are the constraints that should not be broken casually.
 
 - Imports inside one top-level folder, or inside one domain, are relative. Everything else uses a `#` alias from `package.json` `imports` (`#domains/cadence/index.js`, `#infra/db/database.js`). Tests import source code only through aliases.
 - Code outside a domain imports it only through the domain's `index.ts`, which only re-exports.
-- Each folder under `src/plugins/` is one plugin and is listed in `PLUGINS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this, and that no file sits directly in `src/plugins/`. Code outside a plugin imports it only through the plugin's `index.ts`, and only `composition/` imports plugins at all. Inside a plugin, imports are relative; a plugin imports only domain indexes and `shared/`, never another plugin. The import-graph test treats each plugin as its own unit.
+- Each folder under `src/plugins/` is one plugin and is listed in `PLUGINS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this, and that no file sits directly in `src/plugins/`. Code outside a plugin imports it only through the plugin's `index.ts`, and only `use-cases/` imports plugins at all (today only `use-cases/scopes/advancement-providers.ts` does). Inside a plugin, imports are relative; a plugin imports only domain indexes and `shared/`, never another plugin. The import-graph test treats each plugin as its own unit.
+- The domain modules of the app, campaign and session scopes are built by the scope classes in `src/use-cases/scopes/` (`AppScope`, `CampaignScope`, `SessionScope`). Opening a scope at run time is application work, so there is no separate composition layer.
 - Type-only imports follow the same rules.
 - Each folder under `src/apps/` is one app (`tui`, `mcp-server`, `module-check`) and is listed in `APPS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js` (plus `#shared/*`), and never a domain or another app.
 - Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.
@@ -71,8 +72,7 @@ These are the constraints that should not be broken casually.
 | Folder         | May import from                                                                 |
 | -------------- | ------------------------------------------------------------------------------- |
 | `apps/<app>/`  | `use-cases/` (only through `#use-cases/index.js`), `shared/`                    |
-| `use-cases/`   | `tools/`, `composition/`, `domains/`, `infra/`, `shared/`                       |
-| `composition/` | `tools/`, `plugins/` (only through `index.js`), `domains/`, `infra/`, `shared/` |
+| `use-cases/`   | `tools/`, `plugins/` (only through `index.js`), `domains/`, `infra/`, `shared/` |
 | `tools/`       | `domains/`, `infra/`, `shared/`                                                 |
 | `plugins/<p>/` | `domains/`, `shared/`                                                           |
 | `domains/<d>/` | the domains in its allowlist (below), `infra/`, `shared/`                       |
