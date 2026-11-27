@@ -29,7 +29,19 @@ describe('findCycles', () => {
 });
 
 describe('import graph of src/', () => {
-  it('src has no import cycles between top-level folders and domains', () => {
+  it('src has no import cycles between top-level folders, domains and plugins', () => {
     expect(findCycles(buildUnitGraph('src'))).toEqual([]);
+  });
+
+  it('treats each plugin as its own unit', () => {
+    const graph = buildUnitGraph('src');
+
+    expect(graph.get('composition')).toContain('plugins/dnd5e-srd-v1');
+    expect([...(graph.get('plugins/dnd5e-srd-v1') ?? [])].sort()).toEqual([
+      'domains/actors',
+      'domains/rules',
+      'shared'
+    ]);
+    expect(graph.has('plugins')).toBe(false);
   });
 });

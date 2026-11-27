@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { z } from 'zod';
-import { APPS, DOMAIN_ALLOWLIST, LAYER_RULES } from '../../eslint/boundaries.mjs';
+import { APPS, DOMAIN_ALLOWLIST, LAYER_RULES, PLUGINS } from '../../eslint/boundaries.mjs';
 import { expect } from '../support/expect.js';
 
 /**
  * The boundary rules are generated from the tables in `eslint/boundaries.mjs`. A folder missing
- * from them gets no rules at all, so every folder of `src/` and `src/domains/` must be listed.
+ * from them gets no rules at all, so every folder of `src/`, `src/domains/`, `src/apps/` and
+ * `src/plugins/` must be listed.
  */
 
 const repoRoot = new URL('../../', import.meta.url);
@@ -46,7 +47,15 @@ describe('src/ layout', () => {
     expect(entries(new URL('apps/', srcDir), 'directories')).toEqual([...APPS].sort());
   });
 
+  it('lists every plugin under src/plugins/ in PLUGINS', () => {
+    expect(entries(new URL('plugins/', srcDir), 'directories')).toEqual([...PLUGINS].sort());
+  });
+
   it('keeps no files directly in src/', () => {
     expect(entries(srcDir, 'files')).toEqual([]);
+  });
+
+  it('keeps no files directly in src/plugins/, only plugin folders', () => {
+    expect(entries(new URL('plugins/', srcDir), 'files')).toEqual([]);
   });
 });

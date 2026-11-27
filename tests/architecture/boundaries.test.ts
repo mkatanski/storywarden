@@ -2,7 +2,7 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it } from 'vitest';
-import { buildBoundaryConfigs } from '../../eslint/boundaries.mjs';
+import { PLUGINS, buildBoundaryConfigs } from '../../eslint/boundaries.mjs';
 import { expect } from '../support/expect.js';
 
 /**
@@ -11,14 +11,27 @@ import { expect } from '../support/expect.js';
  */
 
 const linter = new Linter();
+const parserConfig: Linter.Config = {
+  files: ['**/*.{ts,tsx}'],
+  languageOptions: { parser: tseslint.parser }
+};
 const configs: Linter.Config[] = [
-  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser } },
+  parserConfig,
   ...buildBoundaryConfigs({ severity: 'error', requireDomainIndex: true })
 ];
+// A second, hypothetical plugin, to check the rules between two plugins.
+const twoPluginConfigs: Linter.Config[] = [
+  parserConfig,
+  ...buildBoundaryConfigs({
+    severity: 'error',
+    requireDomainIndex: true,
+    plugins: [...PLUGINS, 'other-plugin']
+  })
+];
 
-function boundaryErrors(file: string, code: string) {
+function boundaryErrors(file: string, code: string, withConfigs = configs) {
   return linter
-    .verify(code, configs, { filename: path.join(process.cwd(), file) })
+    .verify(code, withConfigs, { filename: path.join(process.cwd(), file) })
     .filter((message) => message.ruleId === 'no-restricted-imports');
 }
 
@@ -54,11 +67,37 @@ describe('import boundaries', () => {
     ['src/plugins/dnd5e-srd-v1/x.ts', '#composition/index.js'],
     ['src/plugins/dnd5e-srd-v1/x.ts', '#infra/db/database.js'],
     ['src/plugins/dnd5e-srd-v1/x.ts', '#domains/actors/advancement/types.js'],
-    ['src/plugins/dnd5e-srd-v1/x.ts', '#plugins/dnd5e-srd-v1/lookup.js']
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#plugins/dnd5e-srd-v1/lookup.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#domains/rules/rules-pack.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '#use-cases/index.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '../../domains/actors/index.js'],
+    ['src/plugins/dnd5e-srd-v1/sub/x.ts', '../../../shared/json-pointer.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '../../plugins/other-plugin/x.js']
   ])('forbids %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
       1
     );
+  });
+
+  it.each([
+    ['src/plugins/other-plugin/x.ts', '../dnd5e-srd-v1/lookup.js'],
+    ['src/plugins/other-plugin/sub/x.ts', '../../dnd5e-srd-v1/index.js'],
+    ['src/plugins/other-plugin/x.ts', '#plugins/dnd5e-srd-v1/index.js'],
+    ['src/plugins/dnd5e-srd-v1/x.ts', '../other-plugin/x.js']
+  ])('forbids plugin %s importing another plugin through %s', (file, specifier) => {
+    expect(
+      boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`, twoPluginConfigs)
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ['src/plugins/other-plugin/x.ts', './lookup.js'],
+    ['src/plugins/other-plugin/sub/x.ts', '../lookup.js'],
+    ['src/plugins/other-plugin/x.ts', '#domains/actors/index.js']
+  ])('allows plugin %s importing %s', (file, specifier) => {
+    expect(
+      boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`, twoPluginConfigs)
+    ).toEqual([]);
   });
 
   it('forbids type-only imports across a boundary too', () => {

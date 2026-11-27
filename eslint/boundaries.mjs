@@ -28,6 +28,12 @@ export const DOMAIN_ALLOWLIST = {
 /** Apps under src/apps/. Each may import only #use-cases/index.js and shared, never another app. */
 export const APPS = ['tui', 'mcp-server', 'module-check'];
 
+/**
+ * Plugins under src/plugins/. Each may import only domain indexes and shared, never another plugin,
+ * and only composition imports a plugin, through its index.ts.
+ */
+export const PLUGINS = ['dnd5e-srd-v1'];
+
 const LAYERS = Object.keys(LAYER_RULES);
 const DOMAINS = Object.keys(DOMAIN_ALLOWLIST);
 // Folder names only contain letters and hyphens; escape the rest anyway. A hyphen needs no escape
@@ -106,6 +112,34 @@ function appPatterns(app) {
   ];
 }
 
+function pluginPatterns(plugin, plugins, requireDomainIndex) {
+  const otherPlugins = plugins.filter((other) => other !== plugin);
+  const allowed = LAYER_RULES.plugins;
+  const patterns = [
+    pattern(
+      '^#plugins/',
+      `Inside src/plugins/${plugin}/ use relative imports; plugins never import each other.`
+    ),
+    pattern(
+      `^(\\.\\./)+(${any([...LAYERS, ...otherPlugins])})/`,
+      `Imports that leave src/plugins/${plugin}/ must use a # alias, and never reach another plugin.`
+    ),
+    pattern(
+      `^#(${any(LAYERS.filter((other) => other !== 'plugins' && !allowed.includes(other)))})/`,
+      `src/plugins/${plugin}/ may import only from: ${allowed.join(', ')}.`
+    )
+  ];
+  if (requireDomainIndex) {
+    patterns.push(
+      pattern(
+        '^#domains/[^/]+/(?!index\\.js$)',
+        'Import a domain only through #domains/<domain>/index.js.'
+      )
+    );
+  }
+  return patterns;
+}
+
 function domainPatterns(domain, requireDomainIndex) {
   const allowed = DOMAIN_ALLOWLIST[domain];
   const forbiddenDomains = DOMAINS.filter((other) => other !== domain && !allowed.includes(other));
@@ -145,14 +179,15 @@ function domainPatterns(domain, requireDomainIndex) {
 }
 
 /**
- * One flat-config block per top-level folder of src/ (except domains), one per domain, one per app, and
- * one for tests. The blocks match disjoint files, so each file gets exactly one
- * `no-restricted-imports` setting.
+ * One flat-config block per top-level folder of src/ (except domains, apps and plugins), one per
+ * domain, one per app, one per plugin, and one for tests. The blocks match disjoint files, so each
+ * file gets exactly one `no-restricted-imports` setting. `plugins` defaults to PLUGINS; the
+ * boundary tests pass a second name to check the rules between plugins.
  */
-export function buildBoundaryConfigs({ severity, requireDomainIndex }) {
+export function buildBoundaryConfigs({ severity, requireDomainIndex, plugins = PLUGINS }) {
   const rule = (patterns) => ({ 'no-restricted-imports': [severity, { patterns }] });
   return [
-    ...LAYERS.filter((layer) => layer !== 'domains' && layer !== 'apps').map((layer) => ({
+    ...LAYERS.filter((layer) => !['domains', 'apps', 'plugins'].includes(layer)).map((layer) => ({
       name: `boundaries/${layer}`,
       files: [`src/${layer}/**/*.{ts,tsx}`],
       rules: rule(layerPatterns(layer, requireDomainIndex))
@@ -166,6 +201,11 @@ export function buildBoundaryConfigs({ severity, requireDomainIndex }) {
       name: `boundaries/apps/${app}`,
       files: [`src/apps/${app}/**/*.{ts,tsx}`],
       rules: rule(appPatterns(app))
+    })),
+    ...plugins.map((plugin) => ({
+      name: `boundaries/plugins/${plugin}`,
+      files: [`src/plugins/${plugin}/**/*.{ts,tsx}`],
+      rules: rule(pluginPatterns(plugin, plugins, requireDomainIndex))
     })),
     {
       name: 'boundaries/tests',
