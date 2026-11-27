@@ -58,11 +58,11 @@ These are the constraints that should not be broken casually.
 
 ## Code Layout And Import Boundaries
 
-`src/` is split by kind of code at the top level, and the game logic is grouped by domain under `src/domains/`. ESLint enforces the rules below with `no-restricted-imports` blocks generated in `eslint/boundaries.mjs`; `tests/architecture/boundaries.test.ts` pins the patterns, and `tests/architecture/import-graph.test.ts` fails on any import cycle between top-level folders and domains.
+`src/` is split by kind of code at the top level, and the game logic is grouped by domain under `src/domains/`. ESLint enforces the rules below with `no-restricted-imports` blocks generated in `eslint/boundaries.mjs`; `tests/architecture/boundaries.test.ts` pins the patterns, and `tests/architecture/import-graph.test.ts` fails on any import cycle between top-level folders, domains and plugins.
 
 - Imports inside one top-level folder, or inside one domain, are relative. Everything else uses a `#` alias from `package.json` `imports` (`#domains/cadence/index.js`, `#infra/db/database.js`). Tests import source code only through aliases.
 - Code outside a domain imports it only through the domain's `index.ts`, which only re-exports.
-- Each folder under `src/plugins/` is one plugin. Code outside it imports it only through the plugin's `index.ts`, and only `composition/` imports plugins at all.
+- Each folder under `src/plugins/` is one plugin and is listed in `PLUGINS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this, and that no file sits directly in `src/plugins/`. Code outside a plugin imports it only through the plugin's `index.ts`, and only `composition/` imports plugins at all. Inside a plugin, imports are relative; a plugin imports only domain indexes and `shared/`, never another plugin. The import-graph test treats each plugin as its own unit.
 - Type-only imports follow the same rules.
 - Each folder under `src/apps/` is one app (`tui`, `mcp-server`, `module-check`) and is listed in `APPS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js` (plus `#shared/*`), and never a domain or another app.
 - Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.

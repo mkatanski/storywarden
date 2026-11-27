@@ -26,7 +26,9 @@ export type LiveSessionOptions = {
   }>;
   /**
    * The registry the session's module is validated against and its advancement provider is
-   * resolved in; defaults to the built-in providers.
+   * resolved in; defaults to the built-in providers. It applies only in this process: the MCP
+   * server process the GM reaches the tools through always uses the built-in registry, so a custom
+   * registry here only fits a runtime that takes the tools in process.
    */
   advancementProviders?: AdvancementDerivedStateProviderRegistry;
   advancementDerivedStateLookup?: Record<string, unknown>;

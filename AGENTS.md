@@ -37,7 +37,7 @@ What is not done yet:
 - the first full playable D&D system module
 - D&D content and rules data: classes, species, spells, monsters, items, starter adventure slice
 - vector retrieval
-- plugin/hybrid system-module execution
+- plugin/hybrid system-module execution: loading code that a system module ships, at runtime. `src/plugins/` holds only built-in provider code that is compiled into the app and registered in `src/composition/`
 
 Do not describe the repo as having a finished D&D game. It has a finished platform that is ready for one.
 
@@ -87,7 +87,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Which folders may import which, and which domains may import which, is listed in `docs/architecture/invariants.md` and enforced by `eslint/boundaries.mjs`. A new domain-to-domain dependency is a one-line change to `DOMAIN_ALLOWLIST` there, and it must keep the domain graph acyclic.
 - A new top-level folder of `src/` needs an entry in `LAYER_RULES` and a `#<folder>/*` alias in `package.json`; a new domain needs an entry in `DOMAIN_ALLOWLIST`. Without one the folder gets no boundary rules, and `tests/architecture/layout.test.ts` fails.
 - Each folder under `src/apps/` is one app and must be listed in `APPS` in `eslint/boundaries.mjs`. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js`, plus `#shared/*`; it never imports a domain or another app.
-- `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders and domains.
+- Each folder under `src/plugins/` is one plugin and must be listed in `PLUGINS` in `eslint/boundaries.mjs`. Only `composition/` imports `plugins/`, through each plugin's `index.ts`. Inside a plugin, imports are relative; a plugin imports only domain indexes (`#domains/<domain>/index.js`) and `#shared/*`, and never another plugin.
+- `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders, domains and plugins.
 - Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them. `docs/architecture/classes-and-modules.md` has the conventions; audit is converted, and the other domains follow it.
 
 ## How To Work Safely
