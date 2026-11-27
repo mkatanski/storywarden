@@ -2,17 +2,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import type { McpServerProcessOptions } from '#composition/mcp-server-process.js';
 import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 
-export type McpServerOptions = {
-  campaignId: string;
-  dataFile: string;
-  systemsRoot: string;
-  systemId: string;
-  systemVersion: string;
-  sessionId: string;
-  turnContextFile?: string;
-};
+export type McpServerOptions = McpServerProcessOptions;
 
 function buildReply<T extends Record<string, unknown>>(value: T) {
   return {

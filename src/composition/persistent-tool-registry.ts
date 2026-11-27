@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/index.js';
 import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 import { assertContainedSegments } from '#system-modules/module-root.js';
@@ -9,6 +8,7 @@ import {
   runSessionStartup,
   type OwnedRuntimeCollectionsLookup
 } from './index.js';
+import { readTurnContextMetadata } from './mcp-server-process.js';
 import { createToolRegistry, type ToolRegistry } from '#tools/registry.js';
 
 type PersistentToolRegistryOptions = {
@@ -22,44 +22,6 @@ type PersistentToolRegistryOptions = {
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
 };
-
-function readTurnContextMetadata(turnContextFile?: string) {
-  if (!turnContextFile) {
-    return undefined;
-  }
-
-  try {
-    const parsed = JSON.parse(fs.readFileSync(turnContextFile, 'utf8')) as {
-      policyVersionId?: unknown;
-      turnId?: unknown;
-    };
-    const policyVersionId = parsed.policyVersionId;
-
-    if (parsed.turnId === undefined && policyVersionId === undefined) {
-      return undefined;
-    }
-
-    if (
-      typeof parsed.turnId !== 'string' ||
-      parsed.turnId.trim().length === 0 ||
-      typeof policyVersionId !== 'number' ||
-      !Number.isInteger(policyVersionId)
-    ) {
-      throw new Error(`Invalid turn context file: ${turnContextFile}`);
-    }
-
-    return {
-      turnId: parsed.turnId,
-      policyVersionId
-    };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return undefined;
-    }
-
-    throw error;
-  }
-}
 
 export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
