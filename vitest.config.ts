@@ -5,8 +5,7 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 20000,
     pool: 'forks',
-    // One test file at a time until SW-100 makes the TUI tests wait for their frame under load.
-    fileParallelism: false,
+    maxWorkers: 2,
     // Nx forces colours in the tasks it runs; the TUI tests compare plain text.
     env: { FORCE_COLOR: '0' },
     coverage: {

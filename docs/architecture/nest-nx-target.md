@@ -1480,7 +1480,7 @@ Where the interim layout forced a choice the items above leave open:
   file map sends to game-systems' and play's `testing/`.
 - **The local ESLint rule's spec** is `tests/architecture/no-type-import-injection.test.ts` until
   the move; the file map sends it to `tools/architecture/`, which SW-76 makes a project.
-- **Tests** keep running one file at a time (`fileParallelism: false`) until SW-100.
+- **Tests** run their files in parallel on two workers (`maxWorkers: 2`), as SW-100 left them.
 - **CI** runs `lint typecheck test build check-modules`; SW-75 adds `e2e` with
   `apps/mcp-server-e2e`.
 

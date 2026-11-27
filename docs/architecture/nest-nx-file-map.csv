@@ -532,6 +532,7 @@ tests/support/scripted-agent-runtime.ts,libs/core/src/testing/scripted-agent-run
 tests/support/scripted-codex.ts,apps/mcp-server-e2e/src/support/scripted-codex.ts,test support
 tests/support/session-runtime-fixture.ts,libs/play/src/testing/session-runtime-fixture.ts,test support
 tests/support/systems-root.ts,libs/game-systems/src/testing/systems-root.ts,test support; phase 1 rewrites its relative import.meta.url paths
+tests/support/wait-for-frame.ts,apps/tui/src/testing/wait-for-frame.ts,test support
 tests/systems/dnd5e-basic/authoring-examples.test.ts,libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts,spec
 tests/systems/dnd5e-basic/character-sheets.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/character-sheets.spec.ts,spec
 tests/systems/dnd5e-basic/compendium-records.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/compendium-records.spec.ts,spec

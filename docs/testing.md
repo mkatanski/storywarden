@@ -10,7 +10,7 @@ Run these before claiming a change is complete. Each npm script runs an Nx targe
 - `npm test`
 - `npm run module:check` (every module in `systems/`)
 
-`npm test` runs `nx run codex-dm:test`: Vitest over `tests/`, one file at a time (`fileParallelism: false` in `vitest.config.ts`, until SW-100 lets the TUI tests run in parallel). Its target depends on `@storywarden/mcp-server:build`, because the stdio test, the golden session and the launch test start the built MCP server, `apps/mcp-server/dist/main.js`, as Codex does. Vitest compiles the code with Vite's Oxc transform, the same compiler and decorator options as the rolldown bundles. Nx forces colours in its tasks, so `vitest.config.ts` sets `FORCE_COLOR` to `0` for the tests that compare plain terminal text. Nx caches a passing run; `npm test -- --skip-nx-cache` runs it again.
+`npm test` runs `nx run codex-dm:test`: Vitest over `tests/`, with the test files in parallel on two workers. Its target depends on `@storywarden/mcp-server:build`, because the stdio test, the golden session and the launch test start the built MCP server, `apps/mcp-server/dist/main.js`, as Codex does. Vitest compiles the code with Vite's Oxc transform, the same compiler and decorator options as the rolldown bundles. Nx forces colours in its tasks, so `vitest.config.ts` sets `FORCE_COLOR` to `0` for the tests that compare plain terminal text. Nx caches a passing run; `npm test -- --skip-nx-cache` runs it again.
 
 ## Test Helpers
 

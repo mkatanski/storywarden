@@ -517,6 +517,7 @@ const TEST_PATHS = {
 const TEST_SUPPORT = {
   'tests/apps/mcp-server/__snapshots__/': 'apps/mcp-server-e2e/src/__snapshots__/',
   'tests/apps/tui/controller/fake-storywarden.ts': 'apps/tui/src/testing/fake-storywarden.ts',
+  'tests/support/wait-for-frame.ts': 'apps/tui/src/testing/wait-for-frame.ts',
 
   'tests/domains/cadence/service/support.ts': 'libs/combat/src/testing/combat-service-fixture.ts',
   'tests/domains/game-system/support/module-loader-fixtures.ts':

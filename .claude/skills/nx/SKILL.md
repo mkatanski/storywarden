@@ -46,6 +46,8 @@ Since SW-74 the repo is an Nx workspace with an interim layout: the code and tes
 and `module-check` has a `check-modules` target. SW-75 turns the root project into the
 libraries. `nx.json` registers `@nx/rolldown/plugin`, `@nx/vitest` and `@nx/eslint/plugin`;
 `@nx/js/typescript` comes with the libraries, because it infers nothing for the workspace root.
+`nx.json` sets `"analytics": false`: without a value, Nx 24 asks for analytics consent on its
+first run in a terminal, which would stop `npm run dev` at a prompt.
 
 The rest of the setup, which the move keeps unless an issue says otherwise: npm workspaces with
 `package-lock.json`, Node 26, Prettier, GitHub Actions without Nx Cloud. The regression guards
