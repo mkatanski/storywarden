@@ -75,8 +75,9 @@ export class ToolsModule {
   constructor(deps: ToolsModuleDeps) {
     const { scope, audit, actors, actorsCampaign, actorsSession, narrativeCampaign } = deps;
     const { characterScope } = actorsCampaign;
-    // Every tool that writes state runs in the session's transactions and appends its events, with
-    // the turn metadata, to the session's event log.
+    // The tools that change actor or narrative state run in the session's transactions and append
+    // their events, with the turn metadata, to the session's event log. Scene, rules and resolution
+    // tools take only what they use.
     const sessionEvents = {
       sessionId: scope.sessionId,
       transaction: scope.transaction,
