@@ -16,7 +16,7 @@ import type {
   SummedValue
 } from './types.js';
 
-/** The input of `createResolutionService`, the migration wrapper below. */
+/** Migration wrapper for SW-65: the input of `createResolutionService`. Removed with it. */
 export type ResolutionServiceOptions = {
   profiles: ResolutionProfile[];
   getSubject: ResolutionSubjectFinder;
