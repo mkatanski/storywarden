@@ -135,11 +135,19 @@ export class SqliteTurnRepository implements TurnRepository {
 
 - Standard (TC39) decorators only. `experimentalDecorators` stays off. No `emitDecoratorMetadata`, no parameter decorators, no `reflect-metadata`. esbuild (in tsx and vitest) compiles standard decorators with the current `tsconfig.json`.
 - A decorator that must find the methods it decorates collects them per instance with `context.addInitializer`. It never reads `context.metadata`: Node 26 has no `Symbol.metadata`, so esbuild stores the metadata under `Symbol.for('Symbol.metadata')`, while `tsc`'s own emit would give `undefined`.
-- The one planned decorator is `@Tool` (SW-67). A spike collected decorated methods this way under tsx and vitest, and `tsc` checked the decorator's types. In sketch:
+- The one decorator is `@Tool` (`src/tools/tool-decorator.ts`; see "Tools"). Its initializer registers the method bound to the instance, never the bare method, so `unbound-method` has nothing to report:
 
 ```ts
-context.addInitializer(function (this: This) {
-  register(this, definition, (input: Input) => method.call(this, input));
+context.addInitializer(function (this: T) {
+  const tools = toolsByInstance.get(this) ?? [];
+
+  tools.push({
+    name: options.name,
+    // …
+    isAvailable: () => options.isAvailable?.(this) ?? true,
+    invoke: (rawInput) => invokeTool(options, rawInput, (input) => method.call(this, input))
+  });
+  toolsByInstance.set(this, tools);
 });
 ```
 
@@ -193,6 +201,8 @@ export class AuditModule {
 | `ActorsCampaignModule`     | campaign | the campaign, the module (as the `ActorsSystem` port), the rules pack id, the data directory, the runner, the caller's lookups; `ActorsModule`, `RulesModule`; the `CombatantRemoval` port | `characterScope`, `advancementDerivedStateService` (when the module has the capability), `projectionService`, `resourceStateService`, `effectStateService`, `recoveryService`, `characterEffectExpiry`, `ownedRuntimeCollections`, `entityInstantiation`, `subjectSheets`, `characterService`, `creationService` |
 | `NarrativeCampaignModule`  | campaign | the campaign id, the module (as `NarrativeSystem`); `NarrativeModule`, `ActorsModule`, `CampaignModule`                                                                                    | `narrativeStateService`, `narrativeContextService`                                                                                                                                                                                                                                                               |
 | `ResolutionCampaignModule` | campaign | the module (as `ResolutionSystem`); `ActorsCampaignModule`                                                                                                                                 | `resolutionService`                                                                                                                                                                                                                                                                                              |
+| `ActorsSessionModule`      | session  | the session id, `getEventMetadata`; `ActorsModule`, `AuditModule`                                                                                                                          | `reconciliationRecorder`                                                                                                                                                                                                                                                                                         |
+| `NarrativeSessionModule`   | session  | the session id, the runner; `NarrativeModule`, `AuditModule`                                                                                                                               | `narrativeInfluenceService`                                                                                                                                                                                                                                                                                      |
 | `CadenceSessionModule`     | session  | the session id, `getEventMetadata`, the runner, the module (as `CadenceSystem`); `CadenceModule`, `AuditModule`, `ActorsCampaignModule`                                                    | `cadenceService`                                                                                                                                                                                                                                                                                                 |
 | `CampaignSessionModule`    | session  | the session id, the campaign id, the data directory; `CampaignModule`, `AuditModule`                                                                                                       | `policyService`                                                                                                                                                                                                                                                                                                  |
 | `CampaignStudioModule`     | campaign | the campaign id, the draft generator, whether drafts go to canon; `CampaignModule`                                                                                                         | `studioService`                                                                                                                                                                                                                                                                                                  |
@@ -205,7 +215,7 @@ A module with more than three constructor parameters takes one deps object, as a
 | -------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | app      | database connection; the TUI process opens one | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index, the AI runtime                                                   | `openStorage`; the AI runtime in `openStorywarden`                                           |
 | campaign | campaign and pinned system module              | the campaign record, `LoadedSystemModule`, the runner | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `createCampaignRuntime`                                                                      |
-| session  | session                                        | the session id, `getEventMetadata`                    | cadence, the campaign policy, the tool context                                                                                  | `createSessionRuntime`, also for the MCP server process through `src/use-cases/tool-server/` |
+| session  | session                                        | the session id, `getEventMetadata`                    | cadence, the campaign policy, the narrative influences, the reconciliation recorder, the tools (`ToolsModule`)                  | `createSessionRuntime`, also for the MCP server process through `src/use-cases/tool-server/` |
 
 - A class lives in the earliest scope whose inputs cover its constructor. If it needs the session id, session; if it needs the system module or a campaign id, campaign; otherwise app.
 - Repositories are always app scope. They take campaign and session ids as method arguments.
@@ -227,7 +237,7 @@ return { storage, campaign, system, …, rulesPack, actors, narrative, resolutio
 
 - One process opens one app scope. The facade (`openStorywarden`) opens it, every onboarding handle, session handle and studio it opens shares it, and its `dispose()` closes it. `createLiveSession`, for a caller without a facade, opens storage of its own and closes it with `close()`. The MCP server process and each module example open their own.
 - The campaign studio is the one module outside the three scope objects: `CampaignStudioModule` needs a campaign id and a draft generator but not the pinned system module, so `createCampaignStudio` builds it on the app scope.
-- Composition holds no use case. Session startup (`runSessionStartup`) and checkpoint saving (`saveSessionCheckpoint`) live in `src/use-cases/live-session/`. The session scope still builds the `ToolContext` until SW-67, so it receives checkpoint saving as a scope input (`saveCheckpoint`) and hands it to the `save_checkpoint` tool.
+- Composition holds no use case. Session startup (`runSessionStartup`) and checkpoint saving (`saveSessionCheckpoint`) live in `src/use-cases/live-session/`. Composition may not import `use-cases/`, so the session scope receives checkpoint saving as a scope input (`saveCheckpoint`) and hands it to the `ToolsModule`, which gives it to `SceneTools` for the `save_checkpoint` tool.
 
 ## Depending On Another Domain
 
@@ -249,6 +259,8 @@ What the rule changed in SW-65:
 
 The new edges are cadence → audit, narrative → actors and narrative → campaign. The graph stays acyclic.
 
+SW-67 added two edges, actors → audit and narrative → audit, for the logic it moved out of `src/tools/support/` (see "Rules That Span Two Domains"). Like cadence and campaign, actors and narrative now record their own events in audit's event log. Audit imports no domain, so the graph stays acyclic.
+
 SW-66 added no edge. Its ports are actors' `CombatantRemoval`, `OwnedRuntimeCollectionsLookup` and `ActorsSystem`, the advancement provider contract (moved from `actors/advancement/types.ts` to `actors/ports.ts`), and cadence's `CadenceSystem`, narrative's `NarrativeSystem` and resolution's `ResolutionSystem`.
 
 ## Rules That Span Two Domains
@@ -268,6 +280,19 @@ SW-66 added no edge. Its ports are actors' `CombatantRemoval`, `OwnedRuntimeColl
 | the item and power validators, and the `ownedRuntimeCollectionsLookup` adapter | `OwnedCollectionLegality`; the lookup itself goes to `CharacterService` unchanged | actors  |
 | the `evaluateEffectExpiry` adapter for subjects that are not characters        | `CharacterEffectExpiry`                                                           | actors  |
 | `createSystemRuntimeSupport`                                                   | the function `createDefaultAdvancementLookup`                                     | actors  |
+
+SW-67 moved the logic of `src/tools/support/` that the use cases called, so `src/use-cases/` imports nothing from `src/tools/` but the registry types:
+
+| Was in `src/tools/support/`                                                                                                                         | Now                                                                                                         | Owner     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------- |
+| `persistNarrativeInfluence`, `finalizePendingNarrativeInfluences`, `drainPendingNarrativeInfluencesForSession`, `discardPendingNarrativeInfluences` | `NarrativeInfluenceService` (`persist`, `finalizePending`, `drainPending`, `discardPending`), session scope | narrative |
+| `appendCharacterStateReconciledEvent`                                                                                                               | `CharacterReconciliationRecorder.record`, session scope                                                     | actors    |
+| `aggregateRuntimeEventVisibility`                                                                                                                   | `mostRestrictiveVisibility` in `src/shared/visibility.ts`                                                   | shared    |
+
+- The pending influences are narrative state, and finalizing one turns it into the narrative influence's record. So narrative owns the service, which writes the event and the explanation through audit's interfaces.
+- `character_state_reconciled` records actor state. So actors owns the recorder, as cadence owns its own events.
+- The visibility precedence is a rule about `Visibility` alone, which `shared/` defines; actors and the tools both use it.
+- The tools reach the two services through their constructors, or through the `ToolContext` until their area is converted. `tools/support/` keeps only helpers that only tools use (`scope.ts`, `character-subject.ts`, the effect and resource events, `refreshCharacterProjection`), typed without `ToolContext`.
 
 ## Methods Passed As Callbacks
 
@@ -291,6 +316,128 @@ const eventLog: Pick<EventLog, 'append'> = {
 ```
 
 - No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new SqliteEventLog(db)`.
+
+## Tools
+
+The deterministic tools are grouped into classes by area, all in `src/tools/`, one area per file: `SceneTools` in `scene.ts`, and after SW-67 `DiceTools`, `RulesTools`, `EffectTools` and the others. A tool class is our version of a tool provider in `@nestjs/mcp`: a service whose methods are tools. Domains never import the decorator or the tool schemas.
+
+### The Class
+
+- A tool class is a service class, and "Constructors" applies: it receives only the services its tools use, typed as a `Pick` of an interface or class, plus its scope values (`sessionId`, `campaignId`, `rulesPackId`, …) and function-typed scope inputs (`transaction`, `getEventMetadata`, `saveCheckpoint`). More than 3 dependencies take one `<Class>Deps` object, which the file exports for the tests.
+- Each tool is one method with `@Tool({ name, description, input, output })`, plus `isAvailable` when the tool is gated. The class's tools register in the order its methods are declared, and that order is part of the registration order.
+- The schemas are module-level constants (`updateSceneStateInput`, `updateSceneStateOutput`), because the method's types name them: its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`, written out. A method may leave the parameter out when the tool reads no input.
+- The body is the old handler with `ctx.x` replaced by `this.deps.x` (or the positional field). Keep `promiseTry` around synchronous work, every `transaction(…)` boundary, every event (kind, payload, visibility, metadata) and every error text exactly as they were.
+- A method without `@Tool` is not a tool. Use `private` methods for helpers that read the deps, and module-level functions for helpers that do not.
+
+From `src/tools/scene.ts`:
+
+```ts
+/** What the scene tools use: the session, its scene state and event log, and its checkpoints. */
+export type SceneToolsDeps = {
+  sessionId: string;
+  sessions: Pick<SessionRepository, 'getSceneState' | 'setSceneState'>;
+  eventLog: Pick<EventLog, 'append'>;
+  checkpoints: Pick<CheckpointService, 'load'>;
+  /** Saves a checkpoint of the session; the use case `save_checkpoint` runs. */
+  saveCheckpoint: (label: string) => Promise<string>;
+};
+
+/** The tools for the session's scene state and its checkpoints. */
+export class SceneTools {
+  constructor(private readonly deps: SceneToolsDeps) {}
+
+  @Tool({
+    name: 'update_scene_state',
+    description: 'Persist updates to the current scene state.',
+    input: updateSceneStateInput,
+    output: updateSceneStateOutput
+  })
+  updateSceneState(
+    patch: z.output<typeof updateSceneStateInput>
+  ): Promise<z.output<typeof updateSceneStateOutput>> {
+    return promiseTry(() => {
+      const scene = coerceSceneState(patch, this.currentScene());
+
+      this.deps.sessions.setSceneState(this.deps.sessionId, scene);
+      this.deps.eventLog.append(this.deps.sessionId, 'scene_updated', scene);
+
+      return { ok: true as const, scene };
+    });
+  }
+  // …
+}
+```
+
+### The Decorator
+
+- `@Tool` (`src/tools/tool-decorator.ts`) collects the method with `context.addInitializer` (see "Decorators"). Each instance registers its methods, bound to itself, when it is constructed, and `toolsOf(instance)` lists them.
+- A tool's `invoke` is `invokeTool` (`src/tools/tool-contract.ts`), the same contract as `defineTool`: it parses the input, calls the method, and validates the result against the output schema, with the same error texts.
+- `Tool<I, O>(options)` returns a decorator generic in the class, and it accepts only a method of type `(input: z.output<I>) => Promise<z.output<O>>`. On any other method, `tsc` reports TS1241 at the `@Tool` line. `tests/tools/tool-decorator.test.ts` pins this with `// @ts-expect-error` lines, which `npm run check` verifies.
+
+### Availability
+
+A gated tool passes `isAvailable`, a predicate over the instance, which the registry asks once, when it is built. The flag comes in through the constructor, from the tools module's scope (`ToolsScope.turnContextAvailable`). The predicate sits inside the class body, so it may read a private field. Target for `record_narrative_influence`:
+
+```ts
+@Tool({
+  name: 'record_narrative_influence',
+  description: 'Record a narrative influence explanation linked to the current turn.',
+  input: recordNarrativeInfluenceInput,
+  output: narrativeInfluenceExplanationSchema,
+  isAvailable: (tools: NarrativeTools) => tools.deps.turnContextAvailable
+})
+```
+
+### Where Tool Classes Are Built
+
+- `ToolsModule` (`src/tools/tools-module.ts`) is the tools' module at session scope. `createSessionRuntime` builds it last, after every session-scope module, and every caller takes its registry: the live session (`sessionRuntime.tools.registry`) and the MCP server process (`createPersistentToolRegistry`).
+- It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the pinned module, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) and every module a tool takes services from: `audit`, `rules`, `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope). A tool class picks its services from these, so a converted area never changes the deps type.
+- Its constructor holds the ordered table: one entry per area, in registration order, each under a comment naming its file. An entry builds the area's tool class with `new`, or spreads the area's `defineTool` tools until the area is converted. The table goes to `createToolRegistry(table, ctx)`, and the module exports the result as `registry`.
+- `createToolRegistry` accepts tool-class instances and `defineTool` tools in one list. It checks that names are unique across the whole table, then keeps the tools that are available. `ctx` is the `ToolContext` that only `defineTool` tools need; `buildToolContext` in the same file builds it, and a table of tool classes alone needs none: `createToolRegistry([new SceneTools(…)])`.
+- The module imports every area through `src/tools/areas.ts`, which re-exports each area file (`import * as areas from './areas.js'`). Converting an area changes no import line in the module.
+
+```ts
+this.registry = createToolRegistry(
+  [
+    // dice.ts
+    ...areas.diceTools,
+    // rules.ts
+    ...areas.rulesTools,
+    // characters.ts
+    ...areas.characterTools,
+    // scene.ts
+    new areas.SceneTools({
+      sessionId: deps.scope.sessionId,
+      sessions: deps.campaign.sessions,
+      eventLog: deps.audit.eventLog,
+      checkpoints: deps.campaign.checkpoints,
+      saveCheckpoint: deps.scope.saveCheckpoint
+    }),
+    // owned-items.ts
+    ...areas.ownedItemTools
+    // …
+  ],
+  buildToolContext(deps)
+);
+```
+
+### Converting An Area (SW-67)
+
+SW-67 converts the areas in parallel, one pull request per group. Each group touches only the lines listed here, so the pull requests merge without conflicts.
+
+1. **The area file.** Turn `src/tools/<area>.ts` into `export class <Area>Tools` as in "The Class", and export its deps type. Keep the file's other exports that other files or tests import (`resolutionResultSchema`, `runtimeStateEnvelopeSchema`, `removeEffectResultSchema`, …) under their names. If one class would pass 400 lines, split the area into several classes by responsibility, export them all from the area file (`areas.ts` re-exports only that file), and list them in the area's entry in their tools' order. `narrative.ts` may keep its `narrative/` folder this way.
+2. **Its entry in the table.** In `tools-module.ts`, change only the lines between your area's `// <area>.ts` comment and the next comment: replace `...areas.<area>Tools,` with `new areas.<Area>Tools({ … }),`, taking each service from `deps` (`deps.audit.eventLog`, `deps.actorsCampaign.effectStateService`, `deps.scope.sessionId`, …). Never edit the comments: they keep your lines apart from your neighbor's.
+3. **Its tests.** `tests/tools/<area>.test.ts` constructs the class with fakes, or with the real services of a seed (`seedToolContext()` and `seedNarrativeToolContext()` in `tests/tools/support/` return them as fields of their `ctx`), and calls `createToolRegistry([tools])`, as `tests/tools/scene.test.ts` does. Keep every expectation; change only how the test builds the tools.
+4. **Hands off.** Do not edit `context.ts`, `buildToolContext`, `ToolsModuleDeps`, `ToolsScope`, `areas.ts`, `registry.ts`, `tool-decorator.ts`, `tool-contract.ts`, `src/tools/support/`, `src/composition/`, or `tests/tools/support/fake-tool-context.ts` and the seeds. A `ToolContext` field your area no longer uses stays; the cleanup step removes `ToolContext`, `defineTool` and `buildToolContext` at once. `src/tools/support/` helpers take a plain type (`ScopeContext`, `CharacterProjectionRefresh`), so pass an object with those fields, such as your deps.
+5. **Check.** `tests/apps/mcp-server/__snapshots__/tools-list.json` must not change, and `tests/tools/tool-table.test.ts` must pass unchanged.
+
+| Group                | Area files and their entries in `tools-module.ts`                       |
+| -------------------- | ----------------------------------------------------------------------- |
+| pilot (step 1, done) | `scene.ts`                                                              |
+| A                    | `dice.ts`, `rules.ts`, `characters.ts`                                  |
+| B                    | `runtime-state.ts`, `effects.ts`, `recovery.ts`                         |
+| C                    | `owned-items.ts`, `powers.ts`, `encounter-entities.ts`, `resolution.ts` |
+| D                    | `narrative.ts` (and `narrative/`), `cadence.ts`                         |
 
 ## Migrating A Domain (SW-65)
 
