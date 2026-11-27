@@ -518,6 +518,14 @@ export class RulesModule {}
 Global modules: `ConfigModule` and `DatabaseModule` (core), `CqrsModule.forRoot()` (global by
 design) and the `ContextPortsModule` of section 5.4. Nothing else is global.
 
+The database connection: `GameDb` is only a TypeScript type, so it cannot be a token.
+`DatabaseModule` (SW-77) exports the connection as the abstract class `GameDatabase`
+(`libs/core/src/database/game-database.ts`), with one member,
+`abstract readonly connection: GameDb`. Every SQLite adapter injects `GameDatabase` by type and
+reads `database.connection` in its constructor, as today's classes take `db`. SW-86 adds the
+Drizzle client as a second token next to it; nothing uses a string or symbol token for the
+database.
+
 Root modules:
 
 - **`PlayModule`** (`libs/play/src/play.module.ts`) is the root of the runtime from SW-77 on. It
@@ -714,8 +722,9 @@ The stopgap of SW-80 builds today's remover on the shared connection, as `AppSco
 {
   provide: CombatantRemoval,
   // Replaced by `useExisting: CombatantRemover` in SW-81, when combat becomes a Nest module.
-  useFactory: (db: GameDb) => new CombatantRemover(new SqliteCombatStateRepository(db)),
-  inject: [GameDb] // the connection token DatabaseModule exports (SW-77)
+  useFactory: (database: GameDatabase) =>
+    new CombatantRemover(new SqliteCombatStateRepository(database.connection)),
+  inject: [GameDatabase] // the connection DatabaseModule exports (4.1)
 }
 ```
 
