@@ -150,9 +150,23 @@ export class ToolsModule {
         // recovery.ts
         ...areas.recoveryTools,
         // narrative.ts
-        ...areas.narrativeTools,
+        new areas.NarrativeStateTools({
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          narrativeStateService: deps.narrativeCampaign.narrativeStateService
+        }),
+        new areas.NarrativeInfluenceTools({
+          turnContextAvailable: deps.scope.turnContextAvailable,
+          transaction: deps.scope.transaction,
+          getEventMetadata: deps.scope.getEventMetadata,
+          narrativeStateService: deps.narrativeCampaign.narrativeStateService,
+          pendingNarrativeInfluences: deps.narrative.pendingNarrativeInfluences,
+          narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService
+        }),
         // cadence.ts
-        ...areas.cadenceTools,
+        new areas.CadenceTools(deps.cadenceSession.cadenceService),
         // resolution.ts
         ...areas.resolutionTools
       ],

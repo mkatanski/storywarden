@@ -1,15 +1,19 @@
 import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
 import { promiseTry } from '#shared/promise-try.js';
-import type { ToolContext } from '../context.js';
-import { defineTool } from '../define-tool.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { NarrativeStateService } from '#domains/narrative/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import { assertToolOutput } from '../tool-contract.js';
+import { Tool } from '../tool-decorator.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
 import {
   listNarrativeStateOutputSchema,
   narrativeConsequenceRowSchema,
   narrativePromotionSchema,
   narrativeRefInputSchema,
+  narrativeRefRowSchema,
+  narrativeRegisterRefKindSchema,
   narrativeScopeSchema,
   narrativeStateTypeSchema,
   narrativeTerminalStatusSchema,
@@ -20,14 +24,74 @@ import {
   resolveNarrativeStateOutputSchema
 } from './schemas.js';
 
-function appendNarrativeEvent(
-  ctx: ToolContext,
-  kind: string,
-  payload: unknown,
-  state: { visibility: z.output<typeof visibilitySchema> }
-) {
-  ctx.eventLog.append(ctx.sessionId, kind, payload, state.visibility, ctx.getEventMetadata());
-}
+const registerNarrativeRefInput = z
+  .object({
+    refKind: narrativeRegisterRefKindSchema,
+    refId: stringOrNumberIdInputSchema,
+    displayName: nonEmptyStringInputSchema,
+    metadata: z.record(z.string(), z.unknown()).optional()
+  })
+  .strict();
+
+const upsertRelationshipStateInput = z
+  .object({
+    kind: nonEmptyStringInputSchema,
+    source: narrativeRefInputSchema,
+    target: narrativeRefInputSchema,
+    summary: nonEmptyStringInputSchema,
+    visibility: visibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional(),
+    strengthValue: z.number().optional(),
+    rankKey: nonEmptyStringInputSchema.optional()
+  })
+  .strict();
+
+const recordNarrativeConsequenceInput = z
+  .object({
+    kind: nonEmptyStringInputSchema,
+    subject: narrativeRefInputSchema.optional(),
+    target: narrativeRefInputSchema.optional(),
+    scope: narrativeScopeSchema,
+    summary: nonEmptyStringInputSchema,
+    detail: z.record(z.string(), z.unknown()),
+    visibility: visibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional()
+  })
+  .strict();
+
+const advanceNarrativeThreadInput = z
+  .object({
+    threadId: stringOrNumberIdInputSchema.optional(),
+    kind: nonEmptyStringInputSchema,
+    title: nonEmptyStringInputSchema,
+    subject: narrativeRefInputSchema.optional(),
+    target: narrativeRefInputSchema.optional(),
+    summary: nonEmptyStringInputSchema,
+    visibility: visibilitySchema.optional(),
+    promotion: narrativePromotionSchema.optional(),
+    nextStatus: narrativeThreadNextStatusSchema.optional()
+  })
+  .strict();
+
+const promoteNarrativeStateInput = z
+  .object({
+    stateType: narrativeStateTypeSchema,
+    stateId: stringOrNumberIdInputSchema,
+    promotion: narrativePromotionSchema
+  })
+  .strict();
+
+const resolveNarrativeStateInput = z
+  .object({
+    stateType: narrativeStateTypeSchema,
+    stateId: stringOrNumberIdInputSchema,
+    terminalStatus: narrativeTerminalStatusSchema,
+    reasonCode: nonEmptyStringInputSchema,
+    replacementStateId: stringOrNumberIdInputSchema.optional()
+  })
+  .strict();
+
+const listNarrativeStateInput = z.object({}).strict();
 
 function parseDetailJson(detailJson: string): unknown {
   try {
@@ -38,29 +102,89 @@ function parseDetailJson(detailJson: string): unknown {
   }
 }
 
-export const upsertRelationshipStateTool = defineTool({
-  name: 'upsert_relationship_state',
-  description: 'Create or update a narrative relationship state.',
-  input: z
-    .object({
-      kind: nonEmptyStringInputSchema,
-      source: narrativeRefInputSchema,
-      target: narrativeRefInputSchema,
-      summary: nonEmptyStringInputSchema,
-      visibility: visibilitySchema.optional(),
-      promotion: narrativePromotionSchema.optional(),
-      strengthValue: z.number().optional(),
-      rankKey: nonEmptyStringInputSchema.optional()
-    })
-    .strict(),
-  output: relationshipStateRowSchema,
-  handler: (input, ctx) =>
-    promiseTry(() => {
-      const committed = ctx.transaction(() => {
-        const result = ctx.narrativeStateService.upsertRelationshipState(input);
+/**
+ * What the narrative state tools use: the campaign's narrative state, and the session's event log,
+ * which mirrors each change in the same transaction with the turn metadata current at that moment.
+ */
+export type NarrativeStateToolsDeps = {
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  getEventMetadata: () => EventMetadata | undefined;
+  narrativeStateService: Pick<
+    NarrativeStateService,
+    | 'registerNarrativeRef'
+    | 'upsertRelationshipState'
+    | 'recordNarrativeConsequence'
+    | 'advanceNarrativeThread'
+    | 'promoteNarrativeState'
+    | 'resolveNarrativeState'
+    | 'listNarrativeState'
+  >;
+};
 
-        appendNarrativeEvent(
-          ctx,
+/**
+ * The tools that register narrative refs and change or list the campaign's narrative state:
+ * relationships, consequences and threads. Each change appends one event with the state's
+ * visibility.
+ */
+export class NarrativeStateTools {
+  constructor(private readonly deps: NarrativeStateToolsDeps) {}
+
+  @Tool({
+    name: 'register_narrative_ref',
+    description: 'Register or refresh a narrative reference for the active campaign.',
+    input: registerNarrativeRefInput,
+    output: narrativeRefRowSchema
+  })
+  registerNarrativeRef({
+    refKind,
+    refId,
+    displayName,
+    metadata
+  }: z.output<typeof registerNarrativeRefInput>): Promise<z.output<typeof narrativeRefRowSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const result = this.deps.narrativeStateService.registerNarrativeRef({
+          refKind,
+          refId,
+          displayName,
+          ...(metadata ? { metadata } : {})
+        });
+
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'narrative_ref_registered',
+          {
+            refKind: result.refKind,
+            refId: result.refId,
+            displayName: result.displayName,
+            status: result.status,
+            metadata: metadata ?? {}
+          },
+          'owner_audit',
+          this.deps.getEventMetadata()
+        );
+
+        return result;
+      })
+    );
+  }
+
+  @Tool({
+    name: 'upsert_relationship_state',
+    description: 'Create or update a narrative relationship state.',
+    input: upsertRelationshipStateInput,
+    output: relationshipStateRowSchema
+  })
+  upsertRelationshipState(
+    input: z.output<typeof upsertRelationshipStateInput>
+  ): Promise<z.output<typeof relationshipStateRowSchema>> {
+    return promiseTry(() => {
+      const committed = this.deps.transaction(() => {
+        const result = this.deps.narrativeStateService.upsertRelationshipState(input);
+
+        this.appendNarrativeEvent(
           'relationship_state_changed',
           {
             stateId: result.id,
@@ -83,32 +207,23 @@ export const upsertRelationshipStateTool = defineTool({
       assertToolOutput('upsert_relationship_state', relationshipStateRowSchema, committed);
 
       return committed;
-    })
-});
+    });
+  }
 
-export const recordNarrativeConsequenceTool = defineTool({
-  name: 'record_narrative_consequence',
-  description: 'Record a narrative consequence tied to the current campaign.',
-  input: z
-    .object({
-      kind: nonEmptyStringInputSchema,
-      subject: narrativeRefInputSchema.optional(),
-      target: narrativeRefInputSchema.optional(),
-      scope: narrativeScopeSchema,
-      summary: nonEmptyStringInputSchema,
-      detail: z.record(z.string(), z.unknown()),
-      visibility: visibilitySchema.optional(),
-      promotion: narrativePromotionSchema.optional()
-    })
-    .strict(),
-  output: narrativeConsequenceRowSchema,
-  handler: (input, ctx) =>
-    promiseTry(() => {
-      const committed = ctx.transaction(() => {
-        const result = ctx.narrativeStateService.recordNarrativeConsequence(input);
+  @Tool({
+    name: 'record_narrative_consequence',
+    description: 'Record a narrative consequence tied to the current campaign.',
+    input: recordNarrativeConsequenceInput,
+    output: narrativeConsequenceRowSchema
+  })
+  recordNarrativeConsequence(
+    input: z.output<typeof recordNarrativeConsequenceInput>
+  ): Promise<z.output<typeof narrativeConsequenceRowSchema>> {
+    return promiseTry(() => {
+      const committed = this.deps.transaction(() => {
+        const result = this.deps.narrativeStateService.recordNarrativeConsequence(input);
 
-        appendNarrativeEvent(
-          ctx,
+        this.appendNarrativeEvent(
           'narrative_consequence_recorded',
           {
             stateId: result.id,
@@ -135,33 +250,23 @@ export const recordNarrativeConsequenceTool = defineTool({
       assertToolOutput('record_narrative_consequence', narrativeConsequenceRowSchema, committed);
 
       return committed;
-    })
-});
+    });
+  }
 
-export const advanceNarrativeThreadTool = defineTool({
-  name: 'advance_narrative_thread',
-  description: 'Advance or create a narrative thread.',
-  input: z
-    .object({
-      threadId: stringOrNumberIdInputSchema.optional(),
-      kind: nonEmptyStringInputSchema,
-      title: nonEmptyStringInputSchema,
-      subject: narrativeRefInputSchema.optional(),
-      target: narrativeRefInputSchema.optional(),
-      summary: nonEmptyStringInputSchema,
-      visibility: visibilitySchema.optional(),
-      promotion: narrativePromotionSchema.optional(),
-      nextStatus: narrativeThreadNextStatusSchema.optional()
-    })
-    .strict(),
-  output: narrativeThreadRowSchema,
-  handler: (input, ctx) =>
-    promiseTry(() => {
-      const committed = ctx.transaction(() => {
-        const result = ctx.narrativeStateService.advanceNarrativeThread(input);
+  @Tool({
+    name: 'advance_narrative_thread',
+    description: 'Advance or create a narrative thread.',
+    input: advanceNarrativeThreadInput,
+    output: narrativeThreadRowSchema
+  })
+  advanceNarrativeThread(
+    input: z.output<typeof advanceNarrativeThreadInput>
+  ): Promise<z.output<typeof narrativeThreadRowSchema>> {
+    return promiseTry(() => {
+      const committed = this.deps.transaction(() => {
+        const result = this.deps.narrativeStateService.advanceNarrativeThread(input);
 
-        appendNarrativeEvent(
-          ctx,
+        this.appendNarrativeEvent(
           'narrative_thread_changed',
           {
             stateId: result.id,
@@ -187,27 +292,23 @@ export const advanceNarrativeThreadTool = defineTool({
       assertToolOutput('advance_narrative_thread', narrativeThreadRowSchema, committed);
 
       return committed;
-    })
-});
+    });
+  }
 
-export const promoteNarrativeStateTool = defineTool({
-  name: 'promote_narrative_state',
-  description: 'Promote a narrative state into a more prominent tier.',
-  input: z
-    .object({
-      stateType: narrativeStateTypeSchema,
-      stateId: stringOrNumberIdInputSchema,
-      promotion: narrativePromotionSchema
-    })
-    .strict(),
-  output: promoteNarrativeStateOutputSchema,
-  handler: (input, ctx) =>
-    promiseTry(() => {
-      const committed = ctx.transaction(() => {
-        const row = ctx.narrativeStateService.promoteNarrativeState(input);
+  @Tool({
+    name: 'promote_narrative_state',
+    description: 'Promote a narrative state into a more prominent tier.',
+    input: promoteNarrativeStateInput,
+    output: promoteNarrativeStateOutputSchema
+  })
+  promoteNarrativeState(
+    input: z.output<typeof promoteNarrativeStateInput>
+  ): Promise<z.output<typeof promoteNarrativeStateOutputSchema>> {
+    return promiseTry(() => {
+      const committed = this.deps.transaction(() => {
+        const row = this.deps.narrativeStateService.promoteNarrativeState(input);
 
-        appendNarrativeEvent(
-          ctx,
+        this.appendNarrativeEvent(
           'narrative_state_promoted',
           {
             stateType: input.stateType,
@@ -225,29 +326,23 @@ export const promoteNarrativeStateTool = defineTool({
       assertToolOutput('promote_narrative_state', promoteNarrativeStateOutputSchema, committed);
 
       return committed;
-    })
-});
+    });
+  }
 
-export const resolveNarrativeStateTool = defineTool({
-  name: 'resolve_narrative_state',
-  description: 'Resolve a narrative state into a terminal status.',
-  input: z
-    .object({
-      stateType: narrativeStateTypeSchema,
-      stateId: stringOrNumberIdInputSchema,
-      terminalStatus: narrativeTerminalStatusSchema,
-      reasonCode: nonEmptyStringInputSchema,
-      replacementStateId: stringOrNumberIdInputSchema.optional()
-    })
-    .strict(),
-  output: resolveNarrativeStateOutputSchema,
-  handler: (input, ctx) =>
-    promiseTry(() => {
-      const committed = ctx.transaction(() => {
-        const result = ctx.narrativeStateService.resolveNarrativeState(input);
+  @Tool({
+    name: 'resolve_narrative_state',
+    description: 'Resolve a narrative state into a terminal status.',
+    input: resolveNarrativeStateInput,
+    output: resolveNarrativeStateOutputSchema
+  })
+  resolveNarrativeState(
+    input: z.output<typeof resolveNarrativeStateInput>
+  ): Promise<z.output<typeof resolveNarrativeStateOutputSchema>> {
+    return promiseTry(() => {
+      const committed = this.deps.transaction(() => {
+        const result = this.deps.narrativeStateService.resolveNarrativeState(input);
 
-        appendNarrativeEvent(
-          ctx,
+        this.appendNarrativeEvent(
           'narrative_state_resolved',
           {
             stateType: result.stateType,
@@ -267,20 +362,36 @@ export const resolveNarrativeStateTool = defineTool({
       assertToolOutput('resolve_narrative_state', resolveNarrativeStateOutputSchema, committed);
 
       return committed;
-    })
-});
+    });
+  }
 
-export const listNarrativeStateTool = defineTool({
-  name: 'list_narrative_state',
-  description: 'List the campaign narrative state snapshot.',
-  input: z.object({}).strict(),
-  output: listNarrativeStateOutputSchema,
-  handler: (_input, ctx) =>
-    promiseTry(() => {
-      const snapshot = ctx.narrativeStateService.listNarrativeState();
+  @Tool({
+    name: 'list_narrative_state',
+    description: 'List the campaign narrative state snapshot.',
+    input: listNarrativeStateInput,
+    output: listNarrativeStateOutputSchema
+  })
+  listNarrativeState(): Promise<z.output<typeof listNarrativeStateOutputSchema>> {
+    return promiseTry(() => {
+      const snapshot = this.deps.narrativeStateService.listNarrativeState();
 
       assertToolOutput('list_narrative_state', listNarrativeStateOutputSchema, snapshot);
 
       return snapshot;
-    })
-});
+    });
+  }
+
+  private appendNarrativeEvent(
+    kind: string,
+    payload: unknown,
+    state: { visibility: z.output<typeof visibilitySchema> }
+  ) {
+    this.deps.eventLog.append(
+      this.deps.sessionId,
+      kind,
+      payload,
+      state.visibility,
+      this.deps.getEventMetadata()
+    );
+  }
+}

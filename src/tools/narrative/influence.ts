@@ -2,52 +2,76 @@ import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
 import { mostRestrictiveVisibility } from '#shared/visibility.js';
+import type { EventMetadata } from '#domains/audit/index.js';
 import type {
   NarrativeConsequenceRow,
+  NarrativeInfluenceService,
+  NarrativeStateService,
   NarrativeThreadRow,
+  PendingNarrativeInfluenceRepository,
   RelationshipStateRow
 } from '#domains/narrative/index.js';
-import type { ToolContext } from '../context.js';
-import { defineTool } from '../define-tool.js';
+import type { TransactionRunner } from '#infra/db/database.js';
+import { Tool } from '../tool-decorator.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
 import { narrativeInfluenceExplanationSchema } from './schemas.js';
 
 type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
 
-function findNarrativeStateById(ctx: ToolContext, stateId: string): NarrativeStateRow | null {
-  const snapshot = ctx.narrativeStateService.listNarrativeState();
+const recordNarrativeInfluenceInput = z
+  .object({
+    stateIds: z.array(stringOrNumberIdInputSchema).min(1),
+    outcomeEventId: z.number().int().optional(),
+    summary: nonEmptyStringInputSchema
+  })
+  .strict();
 
-  return (
-    snapshot.relationships.find((row) => row.id === stateId) ??
-    snapshot.consequences.find((row) => row.id === stateId) ??
-    snapshot.threads.find((row) => row.id === stateId) ??
-    null
-  );
-}
+/**
+ * What the narrative influence tool uses: whether the session has a turn context, the turn
+ * metadata, the campaign's narrative state it cites, and where it records the influence.
+ */
+export type NarrativeInfluenceToolsDeps = {
+  /** Whether a turn context is configured; gates `record_narrative_influence`. */
+  turnContextAvailable: boolean;
+  transaction: TransactionRunner;
+  getEventMetadata: () => Required<EventMetadata> | undefined;
+  narrativeStateService: Pick<NarrativeStateService, 'listNarrativeState'>;
+  pendingNarrativeInfluences: Pick<PendingNarrativeInfluenceRepository, 'enqueue'>;
+  narrativeInfluenceService: Pick<NarrativeInfluenceService, 'persist'>;
+};
 
-export const recordNarrativeInfluenceTool = defineTool({
-  name: 'record_narrative_influence',
-  description: 'Record a narrative influence explanation linked to the current turn.',
-  input: z
-    .object({
-      stateIds: z.array(stringOrNumberIdInputSchema).min(1),
-      outcomeEventId: z.number().int().optional(),
-      summary: nonEmptyStringInputSchema
-    })
-    .strict(),
-  output: narrativeInfluenceExplanationSchema,
-  isAvailable: (ctx) => ctx.turnContextAvailable,
-  handler: ({ stateIds, outcomeEventId, summary }, ctx) =>
-    promiseTry(() =>
-      ctx.transaction(() => {
-        const metadata = ctx.getEventMetadata();
+/**
+ * The tool that records how narrative state influenced the current turn. It is listed only when
+ * the session has a turn context. An influence without an outcome event waits as a pending
+ * influence until the turn finalizes it.
+ */
+export class NarrativeInfluenceTools {
+  constructor(private readonly deps: NarrativeInfluenceToolsDeps) {}
+
+  @Tool({
+    name: 'record_narrative_influence',
+    description: 'Record a narrative influence explanation linked to the current turn.',
+    input: recordNarrativeInfluenceInput,
+    output: narrativeInfluenceExplanationSchema,
+    isAvailable: (tools: NarrativeInfluenceTools) => tools.deps.turnContextAvailable
+  })
+  recordNarrativeInfluence({
+    stateIds,
+    outcomeEventId,
+    summary
+  }: z.output<typeof recordNarrativeInfluenceInput>): Promise<
+    z.output<typeof narrativeInfluenceExplanationSchema>
+  > {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
 
         if (!metadata) {
           throw new Error('record_narrative_influence requires turn metadata');
         }
 
         const states = stateIds.map((stateId) => {
-          const row = findNarrativeStateById(ctx, stateId);
+          const row = this.findNarrativeStateById(stateId);
 
           if (!row) {
             throw new Error(`Narrative state not found: ${stateId}`);
@@ -59,7 +83,7 @@ export const recordNarrativeInfluenceTool = defineTool({
         const explanationRef = randomUUID();
 
         if (outcomeEventId === undefined) {
-          const pendingRecord = ctx.pendingNarrativeInfluences.enqueue({
+          const pendingRecord = this.deps.pendingNarrativeInfluences.enqueue({
             explanationRef,
             turnId: metadata.turnId,
             policyVersionId: metadata.policyVersionId,
@@ -71,7 +95,7 @@ export const recordNarrativeInfluenceTool = defineTool({
           return { ...pendingRecord, eventId: null, outcomeEventId: null };
         }
 
-        const explanation = ctx.narrativeInfluenceService.persist(
+        const explanation = this.deps.narrativeInfluenceService.persist(
           {
             explanationRef,
             turnId: metadata.turnId,
@@ -88,5 +112,17 @@ export const recordNarrativeInfluenceTool = defineTool({
 
         return { ...explanation, decisionKind: 'narrative_influence' as const };
       })
-    )
-});
+    );
+  }
+
+  private findNarrativeStateById(stateId: string): NarrativeStateRow | null {
+    const snapshot = this.deps.narrativeStateService.listNarrativeState();
+
+    return (
+      snapshot.relationships.find((row) => row.id === stateId) ??
+      snapshot.consequences.find((row) => row.id === stateId) ??
+      snapshot.threads.find((row) => row.id === stateId) ??
+      null
+    );
+  }
+}
