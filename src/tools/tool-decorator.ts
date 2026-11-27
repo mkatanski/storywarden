@@ -36,7 +36,7 @@ const toolsByInstance = new WeakMap<object, BoundTool[]>();
 /**
  * Marks a method of a tool class as one deterministic tool. Each instance of the class registers
  * the method, bound to itself, when it is constructed; `toolsOf(instance)` lists them in the
- * order the methods are declared. `invoke` runs the same contract as `defineTool` (`invokeTool`).
+ * order the methods are declared. `invoke` runs the tool's contract (`invokeTool`).
  *
  * The types make the method match the schemas: it takes `z.output<typeof input>` and returns
  * `Promise<z.output<typeof output>>`, and TypeScript rejects the decorator on any other method.

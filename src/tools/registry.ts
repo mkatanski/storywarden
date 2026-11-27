@@ -1,9 +1,7 @@
-import type { ToolContext } from './context.js';
-import { isDefinedTool, type DefinedTool } from './define-tool.js';
 import type { ToolContract } from './tool-contract.js';
 import { toolsOf, type BoundTool } from './tool-decorator.js';
 
-/** A tool ready to call: bound to its tool-class instance, or to the registry's `ToolContext`. */
+/** A tool ready to call, bound to its tool-class instance. */
 export type RegisteredTool = ToolContract & {
   invoke(rawInput: unknown): Promise<Record<string, unknown>>;
 };
@@ -16,52 +14,24 @@ export type ToolRegistry = {
 /** An instance of a tool class: a class whose tool methods carry `@Tool`. */
 export type ToolProvider = object;
 
-/**
- * One entry of the ordered tool table: a tool-class instance, which brings all of its `@Tool`
- * methods, or one `defineTool` tool of an area that is not a tool class yet.
- */
-export type ToolTableEntry = ToolProvider | DefinedTool;
-
-function bindDefinedTool(tool: DefinedTool, ctx: ToolContext | undefined): BoundTool {
-  if (!ctx) {
-    throw new Error(`Tool ${tool.name} is defined with defineTool and needs a ToolContext`);
-  }
-
-  return {
-    name: tool.name,
-    description: tool.description,
-    input: tool.input,
-    output: tool.output,
-    isAvailable: () => tool.isAvailable(ctx),
-    invoke: (rawInput) => tool.invoke(rawInput, ctx)
-  };
-}
-
-function toolsOfEntry(entry: ToolTableEntry, ctx: ToolContext | undefined): readonly BoundTool[] {
-  if (isDefinedTool(entry)) {
-    return [bindDefinedTool(entry, ctx)];
-  }
-
-  const tools = toolsOf(entry);
+function toolsOfProvider(provider: ToolProvider): readonly BoundTool[] {
+  const tools = toolsOf(provider);
 
   if (tools.length === 0) {
-    throw new Error(`Not a tool provider, it has no @Tool methods: ${entry.constructor.name}`);
+    throw new Error(`Not a tool provider, it has no @Tool methods: ${provider.constructor.name}`);
   }
 
   return tools;
 }
 
 /**
- * Builds the registry of an ordered tool table. Each tool-class instance contributes its `@Tool`
- * methods in declaration order, and each `defineTool` tool is bound to `ctx`, which only those
- * tools need. Tool names must be unique across the whole table, available or not; only the tools
- * whose `isAvailable` is true are listed and callable.
+ * Builds the registry over an ordered list of tool-class instances. Each instance contributes its
+ * `@Tool` methods in declaration order, so the list's order is the registration order. Tool names
+ * must be unique across the whole list, available or not; only the tools whose `isAvailable` is
+ * true are listed and callable.
  */
-export function createToolRegistry(
-  table: readonly ToolTableEntry[],
-  ctx?: ToolContext
-): ToolRegistry {
-  const candidates = table.flatMap((entry) => toolsOfEntry(entry, ctx));
+export function createToolRegistry(providers: readonly ToolProvider[]): ToolRegistry {
+  const candidates = providers.flatMap(toolsOfProvider);
   const names = new Set<string>();
 
   for (const tool of candidates) {

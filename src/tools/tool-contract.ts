@@ -44,10 +44,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The whole contract of a tool call, the same for `defineTool` tools and `@Tool` methods: parse
- * the input, call the handler, and validate its result against the output schema, so every caller
- * of the registry gets the same value and the same error texts. The texts match what the MCP SDK
- * reports for the same failures.
+ * The whole contract of a tool call, which every `@Tool` method runs: parse the input, call the
+ * method, and validate its result against the output schema, so every caller of the registry gets
+ * the same value and the same error texts. The texts match what the MCP SDK reports for the same
+ * failures.
  */
 export async function invokeTool<I extends z.ZodObject, O extends z.ZodObject>(
   tool: ToolSchemas<I, O>,

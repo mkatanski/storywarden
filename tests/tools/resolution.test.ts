@@ -9,7 +9,7 @@ import type {
 } from '#domains/resolution/types.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { ResolutionTools } from '#tools/resolution.js';
-import { createFakeEventLog } from './support/fake-tool-context.js';
+import { createFakeEventLog } from './support/fakes.js';
 
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };

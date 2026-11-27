@@ -2,10 +2,10 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { OwnedItemTools } from '#tools/owned-items.js';
+import { OwnedItemTools, type OwnedItemToolsDeps } from '#tools/owned-items.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
-import { seedToolContext } from './support/seed-tool-context.js';
+import { createFakeEventLog, notStubbed } from './support/fakes.js';
+import { seedRuntimeState } from './support/seed-runtime-state.js';
 
 const ownedItemListSchema = z.object({ items: z.array(z.object({ id: z.string() })) });
 
@@ -17,9 +17,53 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
+/** The owned item tools over seeded runtime state, with `overrides` replacing some of their deps. */
+function setupSeeded(overrides: Partial<OwnedItemToolsDeps> = {}) {
+  const seed = seedRuntimeState();
+  const tools = new OwnedItemTools({
+    characterScope: seed.characterScope,
+    sessionId: seed.sessionId,
+    transaction: seed.transaction,
+    eventLog: seed.eventLog,
+    getEventMetadata: () => undefined,
+    ownedRuntimeCollections: seed.ownedRuntimeCollections,
+    refreshCharacterProjection: () => null,
+    reconciliationRecorder: seed.reconciliationRecorder,
+    ...overrides
+  });
+
+  return { ...seed, registry: createToolRegistry([tools]) };
+}
+
+function fakeOwnedRuntimeCollections(): OwnedItemToolsDeps['ownedRuntimeCollections'] {
+  return {
+    getOwnedItem: notStubbed('ownedRuntimeCollections.getOwnedItem'),
+    grantItem: notStubbed('ownedRuntimeCollections.grantItem'),
+    setItemLocation: notStubbed('ownedRuntimeCollections.setItemLocation'),
+    listOwnedItems: notStubbed('ownedRuntimeCollections.listOwnedItems')
+  };
+}
+
+/** The owned item tools over fakes whose every method throws until `overrides` replaces it. */
+function setupFake(overrides: Partial<OwnedItemToolsDeps> = {}) {
+  const tools = new OwnedItemTools({
+    characterScope: { require: notStubbed('characterScope.require') },
+    sessionId: 'session-1',
+    transaction: (work) => work(),
+    eventLog: createFakeEventLog(),
+    getEventMetadata: () => undefined,
+    ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
+    refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
+    reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
+    ...overrides
+  });
+
+  return { registry: createToolRegistry([tools]) };
+}
+
 describe('owned item tools', () => {
   it('registers its tools in declaration order', () => {
-    const registry = createToolRegistry([new OwnedItemTools(createFakeToolContext())]);
+    const { registry } = setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'list_owned_items',
@@ -30,8 +74,7 @@ describe('owned item tools', () => {
 
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
     const refreshCharacterProjection = vi.fn(() => reconciliation);
-    const { ctx, eventLog, sessionId } = seedToolContext({ refreshCharacterProjection });
-    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
+    const { registry, eventLog, sessionId } = setupSeeded({ refreshCharacterProjection });
 
     const item = await registry.execute('grant_owned_item', {
       owner: { kind: 'character', id: ' pc_1 ' },
@@ -92,8 +135,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects an unknown owned item instance', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
+    const { registry } = setupSeeded();
 
     await expect(
       registry.execute('set_owned_item_location', {
@@ -105,13 +147,9 @@ describe('owned item tools', () => {
 
   it('rejects a non-positive quantity before calling the collection service', async () => {
     const grantItem = vi.fn();
-    const ctx = createFakeToolContext();
-    const registry = createToolRegistry([
-      new OwnedItemTools({
-        ...ctx,
-        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, grantItem }
-      })
-    ]);
+    const { registry } = setupFake({
+      ownedRuntimeCollections: { ...fakeOwnedRuntimeCollections(), grantItem }
+    });
 
     await expect(
       registry.execute('grant_owned_item', {
@@ -125,13 +163,9 @@ describe('owned item tools', () => {
 
   it('rejects unknown owner kinds before calling the collection service', async () => {
     const listOwnedItems = vi.fn(() => []);
-    const ctx = createFakeToolContext();
-    const registry = createToolRegistry([
-      new OwnedItemTools({
-        ...ctx,
-        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, listOwnedItems }
-      })
-    ]);
+    const { registry } = setupFake({
+      ownedRuntimeCollections: { ...fakeOwnedRuntimeCollections(), listOwnedItems }
+    });
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'npc', id: 'pc_1' } })
@@ -140,8 +174,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects encounter-entity owners for collections', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
+    const { registry } = setupSeeded();
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -149,8 +182,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects characters outside the campaign scope', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
+    const { registry } = setupSeeded();
 
     await expect(
       registry.execute('grant_owned_item', {

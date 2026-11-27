@@ -2,31 +2,17 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import {
-  NarrativeInfluenceTools,
-  NarrativeStateTools,
-  type NarrativeInfluenceToolsDeps,
-  type NarrativeStateToolsDeps
-} from '#tools/narrative.js';
+import { NarrativeInfluenceTools, NarrativeStateTools } from '#tools/narrative.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { narrativeToolOutputs } from './tool-fixtures.js';
-import { createFakeEventLog } from './support/fake-tool-context.js';
-import { seedNarrativeToolContext } from './support/seed-narrative-tool-context.js';
+import { createFakeEventLog, notStubbed } from './support/fakes.js';
+import { seedNarrativeState, type NarrativeToolsDeps } from './support/seed-narrative-state.js';
 
 const idSchema = z.object({ id: z.string() });
-
-/** What the narrative tool classes use together. A seed's `ctx` has every field. */
-type NarrativeToolsDeps = NarrativeStateToolsDeps & NarrativeInfluenceToolsDeps;
 
 /** The registry of the narrative tool classes over `deps`, in registration order. */
 function narrativeRegistry(deps: NarrativeToolsDeps) {
   return createToolRegistry([new NarrativeStateTools(deps), new NarrativeInfluenceTools(deps)]);
-}
-
-function notStubbed(path: string): () => never {
-  return () => {
-    throw new Error(`fake NarrativeToolsDeps: ${path} not stubbed`);
-  };
 }
 
 function fakeNarrativeStateService(): NarrativeToolsDeps['narrativeStateService'] {
@@ -100,8 +86,8 @@ describe('narrative tools', () => {
   });
 
   it('mirrors narrative mutations into visibility-aware event-log entries', async () => {
-    const { ctx, campaignId, eventLog, sessionId } = seedNarrativeToolContext();
-    const registry = narrativeRegistry(ctx);
+    const { deps, campaignId, eventLog, sessionId } = seedNarrativeState();
+    const registry = narrativeRegistry(deps);
 
     await registry.execute('register_narrative_ref', {
       refKind: 'npc',
@@ -225,8 +211,8 @@ describe('narrative tools', () => {
   });
 
   it('records narrative influence explanations with state ids and outcome links', async () => {
-    const { ctx, eventLog, explanations, sessionId, turn } = seedNarrativeToolContext();
-    const registry = narrativeRegistry(ctx);
+    const { deps, eventLog, explanations, sessionId, turn } = seedNarrativeState();
+    const registry = narrativeRegistry(deps);
     const relationship = await seedTrustRelationship(registry);
     const outcomeEventId = eventLog.append(
       sessionId,
@@ -265,8 +251,8 @@ describe('narrative tools', () => {
   });
 
   it('defers an influence without a guessed outcome event id', async () => {
-    const { ctx, eventLog, sessionId } = seedNarrativeToolContext();
-    const registry = narrativeRegistry(ctx);
+    const { deps, eventLog, sessionId } = seedNarrativeState();
+    const registry = narrativeRegistry(deps);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -288,8 +274,8 @@ describe('narrative tools', () => {
   });
 
   it('requires turn metadata for record_narrative_influence', async () => {
-    const { ctx } = seedNarrativeToolContext({ getEventMetadata: () => undefined });
-    const registry = narrativeRegistry(ctx);
+    const { deps } = seedNarrativeState({ getEventMetadata: () => undefined });
+    const registry = narrativeRegistry(deps);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(

@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { RulesTools, type RulesToolsDeps } from '#tools/rules.js';
-import { createFakeEventLog } from './support/fake-tool-context.js';
+import { createFakeEventLog } from './support/fakes.js';
 
 type RulesStubs = RulesToolsDeps['rules'];
 

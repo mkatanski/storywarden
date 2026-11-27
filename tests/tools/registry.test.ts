@@ -2,33 +2,12 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { defineTool } from '#tools/define-tool.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { nonEmptyStringInputSchema } from '#tools/schemas.js';
 import { Tool } from '#tools/tool-decorator.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
 
 const textInput = z.object({ text: nonEmptyStringInputSchema });
 const textOutput = z.object({ text: z.string() }).strict();
-
-function echoTool(name: string) {
-  return defineTool({
-    name,
-    description: `Echo text as ${name}.`,
-    input: textInput,
-    output: textOutput,
-    handler: ({ text }) => Promise.resolve({ text: `${name}:${text}` })
-  });
-}
-
-const gatedTool = defineTool({
-  name: 'gated',
-  description: 'Needs a turn context.',
-  input: textInput,
-  output: textOutput,
-  isAvailable: (ctx) => ctx.turnContextAvailable,
-  handler: ({ text }) => Promise.resolve({ text })
-});
 
 /** A tool class with one tool per name; `gated` needs the flag its constructor receives. */
 class EchoTools {
@@ -59,9 +38,25 @@ class EchoTools {
   }
 }
 
-/** A class whose only tool is named `echo`, like `echoTool('echo')`. */
+/** A class with one tool, `first`. */
+class FirstTools {
+  @Tool({ name: 'first', description: 'Comes first.', input: textInput, output: textOutput })
+  first({ text }: z.output<typeof textInput>): Promise<z.output<typeof textOutput>> {
+    return Promise.resolve({ text: `first:${text}` });
+  }
+}
+
+/** A class with one tool, `last`. */
+class LastTools {
+  @Tool({ name: 'last', description: 'Comes last.', input: textInput, output: textOutput })
+  last({ text }: z.output<typeof textInput>): Promise<z.output<typeof textOutput>> {
+    return Promise.resolve({ text: `last:${text}` });
+  }
+}
+
+/** A class whose only tool is named `class_echo`, like `EchoTools`' first tool. */
 class ClashingTools {
-  @Tool({ name: 'echo', description: 'Clashes.', input: textInput, output: textOutput })
+  @Tool({ name: 'class_echo', description: 'Clashes.', input: textInput, output: textOutput })
   echo(): Promise<z.output<typeof textOutput>> {
     return Promise.resolve({ text: 'clash' });
   }
@@ -69,48 +64,39 @@ class ClashingTools {
 
 describe('createToolRegistry', () => {
   it('throws on duplicate tool names', () => {
-    expect(() =>
-      createToolRegistry([echoTool('echo'), echoTool('echo')], createFakeToolContext())
-    ).toThrow('Duplicate tool name: echo');
-  });
-
-  it('lists only available tools', () => {
-    const registry = createToolRegistry(
-      [echoTool('echo'), gatedTool],
-      createFakeToolContext({ turnContextAvailable: false })
+    expect(() => createToolRegistry([new FirstTools(), new FirstTools()])).toThrow(
+      'Duplicate tool name: first'
     );
-
-    expect(registry.tools.map((tool) => tool.name)).toEqual(['echo']);
   });
 
   it('answers Unknown tool for unavailable and unknown names', async () => {
-    const registry = createToolRegistry(
-      [echoTool('echo'), gatedTool],
-      createFakeToolContext({ turnContextAvailable: false })
-    );
+    const registry = createToolRegistry([new EchoTools('class', false)]);
 
-    await expect(registry.execute('gated', { text: 'x' })).rejects.toThrow('Unknown tool: gated');
+    await expect(registry.execute('class_gated', { text: 'x' })).rejects.toThrow(
+      'Unknown tool: class_gated'
+    );
     await expect(registry.execute('nope', {})).rejects.toThrow('Unknown tool: nope');
   });
 
   it('executes through invoke', async () => {
-    const registry = createToolRegistry([echoTool('echo'), gatedTool], createFakeToolContext());
-    const echo = defined(registry.tools.find((tool) => tool.name === 'echo'));
+    const registry = createToolRegistry([new EchoTools('class', true)]);
+    const echo = defined(registry.tools.find((tool) => tool.name === 'class_echo'));
 
-    await expect(registry.execute('echo', { text: ' hi ' })).resolves.toEqual({
-      text: 'echo:hi'
+    await expect(registry.execute('class_echo', { text: ' hi ' })).resolves.toEqual({
+      text: 'class:hi'
     });
-    await expect(echo.invoke({ text: 'there' })).resolves.toEqual({ text: 'echo:there' });
-    await expect(registry.execute('echo', { text: '' })).rejects.toThrow(
-      /^Input validation error: Invalid arguments for tool echo: /
+    await expect(echo.invoke({ text: 'there' })).resolves.toEqual({ text: 'class:there' });
+    await expect(registry.execute('class_echo', { text: '' })).rejects.toThrow(
+      /^Input validation error: Invalid arguments for tool class_echo: /
     );
   });
 
-  it('lists tool-class tools and defineTool tools in one ordered table', () => {
-    const registry = createToolRegistry(
-      [echoTool('first'), new EchoTools('class', true), echoTool('last')],
-      createFakeToolContext()
-    );
+  it('lists the tools of every instance in table order', () => {
+    const registry = createToolRegistry([
+      new FirstTools(),
+      new EchoTools('class', true),
+      new LastTools()
+    ]);
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'first',
@@ -119,20 +105,6 @@ describe('createToolRegistry', () => {
       'class_broken',
       'last'
     ]);
-  });
-
-  it('needs no ToolContext for a table of tool-class instances', async () => {
-    const registry = createToolRegistry([new EchoTools('class', true)]);
-
-    await expect(registry.execute('class_echo', { text: ' hi ' })).resolves.toEqual({
-      text: 'class:hi'
-    });
-  });
-
-  it('refuses a defineTool tool without a ToolContext', () => {
-    expect(() => createToolRegistry([echoTool('echo')])).toThrow(
-      'Tool echo is defined with defineTool and needs a ToolContext'
-    );
   });
 
   it('refuses an object without @Tool methods', () => {
@@ -145,10 +117,10 @@ describe('createToolRegistry', () => {
     );
   });
 
-  it('throws on duplicate tool names across both kinds of tool', () => {
-    expect(() =>
-      createToolRegistry([echoTool('echo'), new ClashingTools()], createFakeToolContext())
-    ).toThrow('Duplicate tool name: echo');
+  it('throws on duplicate tool names across tool classes', () => {
+    expect(() => createToolRegistry([new EchoTools('class', true), new ClashingTools()])).toThrow(
+      'Duplicate tool name: class_echo'
+    );
   });
 
   it('throws on duplicate names of unavailable tools too', () => {
@@ -168,7 +140,7 @@ describe('createToolRegistry', () => {
     expect(open.tools.map((tool) => tool.name)).toContain('class_gated');
   });
 
-  it('gives tool-class tools the same error texts as defineTool tools', async () => {
+  it('reports input validation errors and tool errors with the contract texts', async () => {
     const registry = createToolRegistry([new EchoTools('class', true)]);
 
     await expect(registry.execute('class_echo', { text: '' })).rejects.toThrow(

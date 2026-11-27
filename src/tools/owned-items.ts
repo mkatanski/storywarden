@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import type { OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
+import type { CharacterScope, OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
 import type { EventLog, EventMetadata } from '#domains/audit/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import {
@@ -13,8 +13,8 @@ import {
 import {
   refreshCharacterProjection,
   type CharacterProjectionRefresh
-} from './support/runtime-events.js';
-import { assertScopedCollectionOwner, type ScopeContext } from './support/scope.js';
+} from './character-projection.js';
+import { assertScopedCollectionOwner } from './runtime-subjects.js';
 import { Tool } from './tool-decorator.js';
 
 const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
@@ -52,21 +52,21 @@ const setOwnedItemLocationInput = z.object({
 });
 
 /**
- * What the owned item tools use: the campaign scope an owner must be in, the session's event log
+ * What the owned item tools use: the character scope an owner must be in, the session's event log
  * and turn metadata, the owned runtime collections, and the character projection refresh that
  * runs after each mutation.
  */
-export type OwnedItemToolsDeps = ScopeContext &
-  CharacterProjectionRefresh & {
-    sessionId: string;
-    transaction: TransactionRunner;
-    eventLog: Pick<EventLog, 'append'>;
-    getEventMetadata: () => EventMetadata | undefined;
-    ownedRuntimeCollections: Pick<
-      OwnedRuntimeCollectionsService,
-      'listOwnedItems' | 'grantItem' | 'getOwnedItem' | 'setItemLocation'
-    >;
-  };
+export type OwnedItemToolsDeps = CharacterProjectionRefresh & {
+  characterScope: Pick<CharacterScope, 'require'>;
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  getEventMetadata: () => EventMetadata | undefined;
+  ownedRuntimeCollections: Pick<
+    OwnedRuntimeCollectionsService,
+    'listOwnedItems' | 'grantItem' | 'getOwnedItem' | 'setItemLocation'
+  >;
+};
 
 /** The tools for the owned item instances of a character in the campaign. */
 export class OwnedItemTools {
@@ -83,7 +83,7 @@ export class OwnedItemTools {
   }: z.output<typeof listOwnedItemsInput>): Promise<z.output<typeof listOwnedItemsOutput>> {
     return promiseTry(() => ({
       items: this.deps.ownedRuntimeCollections.listOwnedItems(
-        assertScopedCollectionOwner(this.deps, owner)
+        assertScopedCollectionOwner(this.deps.characterScope, owner)
       )
     }));
   }
@@ -103,7 +103,7 @@ export class OwnedItemTools {
       this.deps.transaction(() => {
         const metadata = this.deps.getEventMetadata();
         const item = this.deps.ownedRuntimeCollections.grantItem({
-          owner: assertScopedCollectionOwner(this.deps, owner),
+          owner: assertScopedCollectionOwner(this.deps.characterScope, owner),
           itemRef,
           quantity
         });
@@ -149,7 +149,7 @@ export class OwnedItemTools {
           throw new Error(`Owned item not found: ${itemInstanceId}`);
         }
 
-        assertScopedCollectionOwner(this.deps, existing.owner);
+        assertScopedCollectionOwner(this.deps.characterScope, existing.owner);
 
         const updated = this.deps.ownedRuntimeCollections.setItemLocation({
           itemInstanceId,

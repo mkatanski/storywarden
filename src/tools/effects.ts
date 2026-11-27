@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { mostRestrictiveVisibility, visibilitySchema } from '#shared/visibility.js';
 import type {
   ApplyEffectResult,
+  CharacterScope,
   EffectExpiryContext,
   EffectExpiryEvaluation,
   EffectStateService,
@@ -17,9 +18,8 @@ import {
   runtimeSubjectRefOutputSchema,
   stringOrIntIdInputSchema
 } from './schemas.js';
-import { characterSubject } from './support/character-subject.js';
-import { appendEffectStateChangedEvent } from './support/runtime-events.js';
-import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+import { appendEffectStateChangedEvent } from './runtime-state-events.js';
+import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
 import { Tool } from './tool-decorator.js';
 
 const runtimeDurationOutputSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
@@ -159,10 +159,11 @@ function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId
 }
 
 /**
- * What the effect tools use: the campaign scope and its characters, the session's event log and
+ * What the effect tools use: the campaign's character scope, the session's event log and
  * transaction runner, the stored effect states, and the effect state service.
  */
-export type EffectToolsDeps = ScopeContext & {
+export type EffectToolsDeps = {
+  characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLog, 'append'>;
@@ -340,7 +341,7 @@ export class EffectTools {
       throw new Error(`Effect state not found: ${effectStateId}`);
     }
 
-    assertScopedSubject(this.deps, effect.subject);
+    assertScopedSubject(this.deps.characterScope, effect.subject);
     return effect;
   }
 
@@ -353,7 +354,7 @@ export class EffectTools {
     const { subject, effectId, reasonCode, state } = input;
     const metadata = this.deps.getEventMetadata();
 
-    assertScopedSubject(this.deps, subject);
+    assertScopedSubject(this.deps.characterScope, subject);
 
     const result = this.deps.effectStateService.applyEffect({
       subject,
@@ -414,7 +415,7 @@ export class EffectTools {
     subject: RuntimeSubjectRef;
     context: EffectExpiryContext;
   }): EffectExpiryEvaluation {
-    assertScopedSubject(this.deps, input.subject);
+    assertScopedSubject(this.deps.characterScope, input.subject);
 
     return this.deps.effectStateService.evaluateEffectExpiry(input);
   }

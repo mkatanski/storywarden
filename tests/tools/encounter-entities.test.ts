@@ -2,7 +2,8 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { EncounterEntityTools, type EncounterEntityToolsDeps } from '#tools/encounter-entities.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { seedToolContext } from './support/seed-tool-context.js';
+import { notStubbed } from './support/fakes.js';
+import { seedRuntimeState } from './support/seed-runtime-state.js';
 
 type InstantiateInput = Parameters<
   EncounterEntityToolsDeps['entityInstantiation']['instantiate']
@@ -28,10 +29,31 @@ function createEntityInstantiation() {
   return { instantiate, remove };
 }
 
+/**
+ * The encounter entity tools over the seeded session's event log and transactions, and the given
+ * entity instantiation.
+ */
+function setup(
+  entityInstantiation: EncounterEntityToolsDeps['entityInstantiation'] = {
+    instantiate: notStubbed('entityInstantiation.instantiate'),
+    remove: notStubbed('entityInstantiation.remove')
+  }
+) {
+  const seed = seedRuntimeState();
+  const tools = new EncounterEntityTools({
+    sessionId: seed.sessionId,
+    transaction: seed.transaction,
+    eventLog: seed.eventLog,
+    getEventMetadata: () => undefined,
+    entityInstantiation
+  });
+
+  return { ...seed, registry: createToolRegistry([tools]) };
+}
+
 describe('encounter entity tools', () => {
   it('registers its tools in declaration order', () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([new EncounterEntityTools(ctx)]);
+    const { registry } = setup();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'instantiate_encounter_entity',
@@ -41,8 +63,7 @@ describe('encounter entity tools', () => {
 
   it('records encounter entity instantiation and removal through the runtime event log', async () => {
     const entityInstantiation = createEntityInstantiation();
-    const { ctx, eventLog, sessionId } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry([new EncounterEntityTools(ctx)]);
+    const { registry, eventLog, sessionId } = setup(entityInstantiation);
 
     await expect(
       registry.execute('instantiate_encounter_entity', {
@@ -98,8 +119,7 @@ describe('encounter entity tools', () => {
 
   it('omits absent optional fields from the instantiation request', async () => {
     const entityInstantiation = createEntityInstantiation();
-    const { ctx } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry([new EncounterEntityTools(ctx)]);
+    const { registry } = setup(entityInstantiation);
 
     await registry.execute('instantiate_encounter_entity', {
       encounterId: 'enc_1',
@@ -114,8 +134,7 @@ describe('encounter entity tools', () => {
 
   it('rejects a whitespace-only reasonCode for remove_encounter_entity', async () => {
     const entityInstantiation = createEntityInstantiation();
-    const { ctx } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry([new EncounterEntityTools(ctx)]);
+    const { registry } = setup(entityInstantiation);
 
     await expect(
       registry.execute('remove_encounter_entity', { entityId: 'wolf_1', reasonCode: '   ' })

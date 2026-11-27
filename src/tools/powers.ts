@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import type { OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
+import type { CharacterScope, OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
 import type { EventLog, EventMetadata } from '#domains/audit/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import {
@@ -12,8 +12,8 @@ import {
 import {
   refreshCharacterProjection,
   type CharacterProjectionRefresh
-} from './support/runtime-events.js';
-import { assertScopedCollectionOwner, type ScopeContext } from './support/scope.js';
+} from './character-projection.js';
+import { assertScopedCollectionOwner } from './runtime-subjects.js';
 import { Tool } from './tool-decorator.js';
 
 const grantedPowerStateSchema = z.object({
@@ -47,21 +47,21 @@ const unpreparePowerOutput = z.object({
 });
 
 /**
- * What the power tools use: the campaign scope an owner must be in, the session's event log and
+ * What the power tools use: the character scope an owner must be in, the session's event log and
  * turn metadata, the owned runtime collections, and the character projection refresh that runs
  * after each mutation.
  */
-export type PowerToolsDeps = ScopeContext &
-  CharacterProjectionRefresh & {
-    sessionId: string;
-    transaction: TransactionRunner;
-    eventLog: Pick<EventLog, 'append'>;
-    getEventMetadata: () => EventMetadata | undefined;
-    ownedRuntimeCollections: Pick<
-      OwnedRuntimeCollectionsService,
-      'listPowerState' | 'preparePower' | 'unpreparePower'
-    >;
-  };
+export type PowerToolsDeps = CharacterProjectionRefresh & {
+  characterScope: Pick<CharacterScope, 'require'>;
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  getEventMetadata: () => EventMetadata | undefined;
+  ownedRuntimeCollections: Pick<
+    OwnedRuntimeCollectionsService,
+    'listPowerState' | 'preparePower' | 'unpreparePower'
+  >;
+};
 
 /** The tools for the granted and prepared powers of a character in the campaign. */
 export class PowerTools {
@@ -78,7 +78,7 @@ export class PowerTools {
   }: z.output<typeof listPowerStateInput>): Promise<z.output<typeof listPowerStateOutput>> {
     return promiseTry(() =>
       this.deps.ownedRuntimeCollections.listPowerState(
-        assertScopedCollectionOwner(this.deps, owner)
+        assertScopedCollectionOwner(this.deps.characterScope, owner)
       )
     );
   }
@@ -97,7 +97,7 @@ export class PowerTools {
       this.deps.transaction(() => {
         const metadata = this.deps.getEventMetadata();
         const prepared = this.deps.ownedRuntimeCollections.preparePower({
-          owner: assertScopedCollectionOwner(this.deps, owner),
+          owner: assertScopedCollectionOwner(this.deps.characterScope, owner),
           powerRef
         });
 
@@ -131,7 +131,7 @@ export class PowerTools {
     return promiseTry(() =>
       this.deps.transaction(() => {
         const metadata = this.deps.getEventMetadata();
-        const scopedOwner = assertScopedCollectionOwner(this.deps, owner);
+        const scopedOwner = assertScopedCollectionOwner(this.deps.characterScope, owner);
 
         this.deps.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
         this.deps.eventLog.append(

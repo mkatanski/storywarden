@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import type {
+  CharacterScope,
   RecoveryApplicationResult,
   RecoveryContext,
   RecoveryStateService,
@@ -17,12 +18,11 @@ import {
   runtimeSubjectRefOutputSchema,
   stringOrIntIdInputSchema
 } from './schemas.js';
-import { characterSubject } from './support/character-subject.js';
 import {
   appendEffectStateChangedEvent,
   appendResourceStateChangedEvent
-} from './support/runtime-events.js';
-import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+} from './runtime-state-events.js';
+import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
 import { Tool } from './tool-decorator.js';
 
 const recoveryContextInputSchema = z.object({
@@ -49,10 +49,11 @@ const applyRecoveryOutput = z.object({
 });
 
 /**
- * What the recovery tools use: the campaign scope and its characters, the session's event log and
+ * What the recovery tools use: the campaign's character scope, the session's event log and
  * transaction runner, the stored effect states, and the recovery service.
  */
-export type RecoveryToolsDeps = ScopeContext & {
+export type RecoveryToolsDeps = {
+  characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLog, 'append'>;
@@ -99,7 +100,7 @@ export class RecoveryTools {
     const { subject, recoveryId, context, reasonCode } = input;
     const metadata = this.deps.getEventMetadata();
 
-    assertScopedSubject(this.deps, subject);
+    assertScopedSubject(this.deps.characterScope, subject);
 
     const result = this.deps.recoveryService.applyRecovery({
       subject,

@@ -1,10 +1,11 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
+import { CharacterScope } from '#domains/actors/characters/character-scope.js';
 import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
 import { CharacterTools, type CharacterToolsDeps } from '#tools/characters.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, fakeStoredCharacter } from './support/fake-tool-context.js';
+import { createFakeEventLog, fakeStoredCharacter, notStubbed } from './support/fakes.js';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
@@ -26,11 +27,15 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
-function notStubbed(path: string): () => never {
-  return () => {
-    throw new Error(`fake CharacterToolsDeps: ${path} not stubbed`);
-  };
-}
+// The real character scope of campaign-1, over the records above.
+const characterScope = new CharacterScope(
+  {
+    get: (id) => characterRecords.get(id) ?? null,
+    listByCampaign: notStubbed('characters.listByCampaign'),
+    listSummaries: notStubbed('characters.listSummaries')
+  },
+  { campaignId: 'campaign-1', systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
+);
 
 function setup(overrides: Partial<CharacterToolsDeps> = {}) {
   const exportCharacter = vi.fn(({ characterId }: { characterId: string }) => ({
@@ -40,11 +45,8 @@ function setup(overrides: Partial<CharacterToolsDeps> = {}) {
   const eventLog = createFakeEventLog();
   const tools = new CharacterTools({
     campaignId: 'campaign-1',
-    systemModuleId: 'example-fantasy',
-    systemModuleVersion: '0.2.0',
     transaction: (work) => work(),
-    characters: { get: (id) => characterRecords.get(id) ?? null },
-    characterScope: { listSummaries: notStubbed('characterScope.listSummaries') },
+    characterScope,
     characterService: { exportCharacter, reloadCharacter },
     reconciliationRecorder: new CharacterReconciliationRecorder({
       sessionId: 'session-1',
@@ -84,7 +86,12 @@ describe('character tools', () => {
 
   it('lists scoped character summaries wrapped in characters', async () => {
     const summaries = [{ id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }];
-    const { registry } = setup({ characterScope: { listSummaries: () => summaries } });
+    const { registry } = setup({
+      characterScope: {
+        listSummaries: () => summaries,
+        require: notStubbed('characterScope.require')
+      }
+    });
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({
       characters: summaries

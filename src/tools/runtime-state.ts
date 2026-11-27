@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { visibilitySchema } from '#shared/visibility.js';
 import type {
+  CharacterScope,
   EffectStateService,
   ResourceMutationResult,
   ResourceStateService,
@@ -10,9 +11,8 @@ import type { EventLog, EventMetadata } from '#domains/audit/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';
-import { characterSubject } from './support/character-subject.js';
-import { appendResourceStateChangedEvent } from './support/runtime-events.js';
-import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+import { appendResourceStateChangedEvent } from './runtime-state-events.js';
+import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
 import { Tool } from './tool-decorator.js';
 
 export const runtimeResourceStateSchema = z.object({
@@ -98,10 +98,11 @@ function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null
 }
 
 /**
- * What the runtime-state tools use: the campaign scope and its characters, the session's event
- * log and transaction runner, and the resource and effect state services.
+ * What the runtime-state tools use: the campaign's character scope, the session's event log and
+ * transaction runner, and the resource and effect state services.
  */
-export type RuntimeStateToolsDeps = ScopeContext & {
+export type RuntimeStateToolsDeps = {
+  characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLog, 'append'>;
@@ -205,32 +206,31 @@ export class RuntimeStateTools {
   }
 
   /**
-   * Spends a resource of any runtime subject, not only a character, and logs the change with the
-   * subject in its payload. The tools pass a character subject; it runs in the caller's
-   * transaction.
+   * Spends a resource of a runtime subject and logs the change with the subject in its payload.
+   * The tools pass a character subject; it runs in the caller's transaction.
    */
-  spendSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
+  private spendSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
     return this.mutateSubjectResource(input.subject, () =>
       this.deps.resourceStateService.spendResource(input)
     );
   }
 
   /** Like `spendSubjectResource`, for restoring a resource. */
-  restoreSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
+  private restoreSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
     return this.mutateSubjectResource(input.subject, () =>
       this.deps.resourceStateService.restoreResource(input)
     );
   }
 
   /** Like `spendSubjectResource`, for setting a resource to an exact value. */
-  setSubjectResourceValue(input: ResourceValueInput): ResourceMutationResult {
+  private setSubjectResourceValue(input: ResourceValueInput): ResourceMutationResult {
     return this.mutateSubjectResource(input.subject, () =>
       this.deps.resourceStateService.setResourceValue(input)
     );
   }
 
   private getSubjectRuntimeState(subject: RuntimeSubjectRef) {
-    const scopedSubject = assertScopedSubject(this.deps, subject);
+    const scopedSubject = assertScopedSubject(this.deps.characterScope, subject);
 
     return {
       subject: scopedSubject,
@@ -262,7 +262,7 @@ export class RuntimeStateTools {
   ): ResourceMutationResult {
     const metadata = this.deps.getEventMetadata();
 
-    assertScopedSubject(this.deps, subject);
+    assertScopedSubject(this.deps.characterScope, subject);
 
     const result = mutate();
 

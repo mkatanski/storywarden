@@ -1,8 +1,8 @@
 import { ActorsSessionModule } from '#domains/actors/index.js';
+import type { EventMetadata } from '#domains/audit/index.js';
 import { CadenceSessionModule } from '#domains/cadence/index.js';
 import { CampaignSessionModule } from '#domains/campaign/index.js';
 import { NarrativeSessionModule } from '#domains/narrative/index.js';
-import type { ToolEventMetadata } from '#tools/context.js';
 import { ToolsModule } from '#tools/tools-module.js';
 import type { CampaignRuntime } from './campaign-runtime.js';
 
@@ -23,7 +23,7 @@ export type SessionRuntime = {
 export type SessionRuntimeInput = {
   sessionId: string;
   /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: () => ToolEventMetadata | undefined;
+  getEventMetadata: () => Required<EventMetadata> | undefined;
   turnContextAvailable: boolean;
   /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
   saveCheckpoint: (label: string) => Promise<string>;
@@ -65,8 +65,6 @@ export function createSessionRuntime(
     scope: {
       campaignId: campaign.id,
       sessionId,
-      systemModuleId: campaign.systemModuleId,
-      systemModuleVersion: campaign.systemModuleVersion,
       rulesPackId: campaignRuntime.rulesPack.id,
       turnContextAvailable: input.turnContextAvailable,
       transaction: storage.transaction,

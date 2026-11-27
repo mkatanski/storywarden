@@ -2,7 +2,7 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { defined } from '../../support/defined.js';
 import { createSessionRuntime } from '#composition/session-runtime.js';
-import type { ToolEventMetadata } from '#tools/context.js';
+import type { EventMetadata } from '#domains/audit/index.js';
 import { runSessionStartup } from '#use-cases/live-session/session-startup.js';
 import {
   closeSessionFixtures,
@@ -40,7 +40,7 @@ describe('runSessionStartup', () => {
   it('stamps startup events with the metadata current at append time', async () => {
     const fixture = await createSessionFixture();
     const { storage, turn, campaignRuntime } = fixture;
-    let current: ToolEventMetadata | undefined = undefined;
+    let current: Required<EventMetadata> | undefined = undefined;
     const runtime = createSessionRuntime(
       campaignRuntime,
       sessionInput({ getEventMetadata: () => current })
