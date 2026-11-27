@@ -18,7 +18,7 @@
   "scripts": {
     "dev": "tsx src/apps/tui/main.tsx",
     "module:check": "tsx src/apps/module-check/main.ts",
-    "test": "vitest run --no-file-parallelism",
+    "test": "vitest run",
     "test:watch": "vitest",
     "check": "tsc --noEmit",
     "lint": "eslint .",
