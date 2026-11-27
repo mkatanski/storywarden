@@ -63,7 +63,7 @@ export class SqliteRulesService implements RulesService {
     this.related = new RelatedRecords(db, this.lookup);
     this.playBundles = new PlayBundleBuilder({
       db,
-      compendium: this.lookup,
+      lookup: this.lookup,
       sections: this.sections,
       related: this.related
     });
