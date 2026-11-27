@@ -41,13 +41,12 @@ function buildLiveSession(
 /**
  * Opens (or resumes) a campaign session on storage the caller owns, and returns its typed handle.
  * The facade passes its own storage, so every session it opens shares that one connection, and
- * the facade closes it. The session plays in the storage's data directory; `options.dataDir` is
- * ignored.
+ * the facade closes it. The session plays in the storage's data directory.
  */
 export function openLiveSession(
   storage: Storage,
   env: EnvInput,
-  options: LiveSessionOptions = {}
+  options: Omit<LiveSessionOptions, 'dataDir'> = {}
 ): LiveSession {
   const target = resolveLiveSessionTarget(env, { ...options, dataDir: storage.dataDir });
 

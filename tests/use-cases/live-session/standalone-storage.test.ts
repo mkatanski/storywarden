@@ -96,5 +96,6 @@ describe('createLiveSession', () => {
       })
     ).toThrowError(/sessionId must be a single safe path segment/);
     expect(openedStorages).toEqual([]);
+    await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 });

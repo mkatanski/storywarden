@@ -16,7 +16,7 @@ export type { CampaignRecord } from '#domains/campaign/index.js';
 export type StorywardenContext = {
   env: EnvInput;
   options: StorywardenOptions;
-  dataDir: string;
+  /** The process's one storage; its `dataDir` is the facade's data directory. */
   storage: Storage;
   /** The provider registry every module load and campaign runtime of this facade uses. */
   advancementProviders: AdvancementDerivedStateProviderRegistry;

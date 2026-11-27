@@ -26,7 +26,6 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions = {})
   const context: StorywardenContext = {
     env,
     options: { ...options, agentRuntime },
-    dataDir,
     storage,
     // Built once per process in composition; every module this facade loads is checked against it.
     advancementProviders: builtInAdvancementProviders
