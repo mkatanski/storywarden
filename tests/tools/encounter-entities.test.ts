@@ -31,7 +31,7 @@ describe('encounter entity tools', () => {
   it('records encounter entity instantiation and removal through the runtime event log', async () => {
     const entityInstantiation = createEntityInstantiation();
     const { ctx, eventLog, sessionId } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry(ctx, encounterEntityTools);
+    const registry = createToolRegistry(encounterEntityTools, ctx);
 
     await expect(
       registry.execute('instantiate_encounter_entity', {
@@ -88,7 +88,7 @@ describe('encounter entity tools', () => {
   it('omits absent optional fields from the instantiation request', async () => {
     const entityInstantiation = createEntityInstantiation();
     const { ctx } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry(ctx, encounterEntityTools);
+    const registry = createToolRegistry(encounterEntityTools, ctx);
 
     await registry.execute('instantiate_encounter_entity', {
       encounterId: 'enc_1',
@@ -104,7 +104,7 @@ describe('encounter entity tools', () => {
   it('rejects a whitespace-only reasonCode for remove_encounter_entity', async () => {
     const entityInstantiation = createEntityInstantiation();
     const { ctx } = seedToolContext({ entityInstantiation });
-    const registry = createToolRegistry(ctx, encounterEntityTools);
+    const registry = createToolRegistry(encounterEntityTools, ctx);
 
     await expect(
       registry.execute('remove_encounter_entity', { entityId: 'wolf_1', reasonCode: '   ' })

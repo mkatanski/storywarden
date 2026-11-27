@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
 import { LINKED_RULE_KIND } from '#domains/rules/index.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -104,7 +104,7 @@ const playBundleSchema = z.object({
   relationships: z.array(compendiumRelationshipSchema)
 });
 
-export const rulesTools: readonly Tool[] = [
+export const rulesTools: readonly DefinedTool[] = [
   defineTool({
     name: 'lookup_rules',
     description: 'Look up exact local rules entries.',

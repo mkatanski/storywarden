@@ -2,12 +2,11 @@ import {
   CreationStepHasNoOptionsError,
   type ActorsCampaignModule,
   type CharacterCreationDraft,
+  type CharacterReconciliationRecorder,
   type CharacterStateReconciliation
 } from '#domains/actors/index.js';
 import type { EventLog } from '#domains/audit/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
-import type { ToolContext } from '#tools/context.js';
-import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 import type { CampaignCharacters } from '../api/handles.js';
 import type { CharacterDraftView } from '../api/views.js';
 import { commitCharacterReconciliation } from './character-persistence.js';
@@ -15,7 +14,7 @@ import { commitCharacterReconciliation } from './character-persistence.js';
 export type CharacterSessionContext = {
   sessionId: string;
   eventLog: EventLog;
-  toolContext: ToolContext;
+  reconciliationRecorder: CharacterReconciliationRecorder;
 };
 
 export type CampaignCharactersDeps = {
@@ -45,10 +44,7 @@ export function createCampaignCharacters(deps: CampaignCharactersDeps): Campaign
 
   const reconciled = (characterId: string, reconciliation: CharacterStateReconciliation) => {
     if (session) {
-      appendCharacterStateReconciledEvent(session.toolContext, {
-        characterId,
-        reconciliation
-      });
+      session.reconciliationRecorder.record({ characterId, reconciliation });
     }
   };
 

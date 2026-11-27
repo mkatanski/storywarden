@@ -18,6 +18,11 @@ export type {
   NarrativeConsequenceRepository,
   NarrativeConsequenceRow
 } from './narrative-consequence-repository.js';
+export type {
+  FinalizePendingNarrativeInfluencesInput,
+  NarrativeInfluenceService,
+  NarrativeInfluenceServiceDeps
+} from './narrative-influence-service.js';
 export { NarrativeModule } from './narrative-module.js';
 export type {
   NarrativeRefRepository,
@@ -37,6 +42,8 @@ export type {
   PendingNarrativeInfluenceRepository,
   PendingNarrativeInfluenceRow
 } from './pending-narrative-influence-repository.js';
+export { NarrativeSessionModule } from './narrative-session-module.js';
+export type { NarrativeSessionScope } from './narrative-session-module.js';
 export type { NarrativeSystem } from './ports.js';
 export type { NarrativeRefResolver, NarrativeRefResolverDeps } from './ref-resolver.js';
 export type {

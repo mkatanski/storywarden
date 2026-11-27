@@ -10,12 +10,17 @@ import {
 afterEach(closeSessionFixtures);
 
 describe('createSessionRuntime', () => {
-  it("hands the session's checkpoint saving to the tool context", async () => {
+  it("hands the session's checkpoint saving to the save_checkpoint tool", async () => {
     const { campaignRuntime } = await createSessionFixture();
     const saveCheckpoint = vi.fn(() => Promise.resolve('checkpoint-1'));
-    const { toolContext } = createSessionRuntime(campaignRuntime, sessionInput({ saveCheckpoint }));
+    const { registry } = createSessionRuntime(
+      campaignRuntime,
+      sessionInput({ saveCheckpoint })
+    ).tools;
 
-    await expect(toolContext.saveCheckpoint('camp')).resolves.toBe('checkpoint-1');
+    await expect(registry.execute('save_checkpoint', { label: 'camp' })).resolves.toEqual({
+      checkpointId: 'checkpoint-1'
+    });
     expect(saveCheckpoint).toHaveBeenCalledWith('camp');
   });
 

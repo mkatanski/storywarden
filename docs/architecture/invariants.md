@@ -83,10 +83,10 @@ Domains may import only the domains in their allowlist (`DOMAIN_ALLOWLIST` in `e
 
 | Domain           | May import domains                                      |
 | ---------------- | ------------------------------------------------------- |
-| `actors`         | `rules`                                                 |
+| `actors`         | `audit`, `rules`                                        |
 | `cadence`        | `actors`, `audit`                                       |
 | `campaign`       | `actors`, `audit`                                       |
 | `game-system`    | `actors`, `cadence`, `narrative`, `resolution`, `rules` |
-| `narrative`      | `actors`, `campaign`                                    |
+| `narrative`      | `actors`, `audit`, `campaign`                           |
 | `resolution`     | `actors`                                                |
 | `rules`, `audit` | none                                                    |

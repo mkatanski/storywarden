@@ -66,7 +66,7 @@ function setup(overrides: Partial<ToolContext['resolutionService']> = {}) {
   };
   const ctx = createFakeToolContext({ resolutionService });
 
-  return { ctx, resolutionService, registry: createToolRegistry(ctx, resolutionTools) };
+  return { ctx, resolutionService, registry: createToolRegistry(resolutionTools, ctx) };
 }
 
 describe('resolution tools', () => {

@@ -74,7 +74,11 @@ export function createSessionHandle(
       campaignId,
       transaction: storage.transaction,
       runtime: campaignRuntime.actors,
-      session: { sessionId, eventLog, toolContext: sessionRuntime.toolContext }
+      session: {
+        sessionId,
+        eventLog,
+        reconciliationRecorder: sessionRuntime.actors.reconciliationRecorder
+      }
     }),
     policy: createSessionPolicy(setup.policyService),
     runGmTurn: narration.runGmTurn,

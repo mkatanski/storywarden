@@ -1,9 +1,9 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
 import { rollDice } from '#domains/resolution/index.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 
-export const diceTools: readonly Tool[] = [
+export const diceTools: readonly DefinedTool[] = [
   defineTool({
     name: 'roll_dice',
     description: 'Roll deterministic dice using a provided seed.',

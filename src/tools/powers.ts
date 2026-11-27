@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
@@ -27,7 +27,7 @@ const powerInputSchema = z.object({
   powerRef: packScopedRefInputSchema
 });
 
-export const powerTools: readonly Tool[] = [
+export const powerTools: readonly DefinedTool[] = [
   defineTool({
     name: 'list_power_state',
     description: 'List granted and prepared power state for one runtime subject.',

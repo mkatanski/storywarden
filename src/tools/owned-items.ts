@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -25,7 +25,7 @@ const ownedItemInstanceSchema = z.object({
   updatedAt: z.string().min(1)
 });
 
-export const ownedItemTools: readonly Tool[] = [
+export const ownedItemTools: readonly DefinedTool[] = [
   defineTool({
     name: 'list_owned_items',
     description: 'List canonical owned item instances for one runtime subject.',

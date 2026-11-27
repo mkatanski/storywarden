@@ -1,55 +1,11 @@
 import type { Visibility } from '#shared/visibility.js';
 import type {
+  CharacterReconciliationRecorder,
   CharacterStateReconciliation,
   ResourceMutationResult,
   RuntimeSubjectRef
 } from '#domains/actors/index.js';
 import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { CharacterProjectionRefreshReason, ToolContext } from '../context.js';
-
-const visibilityPrecedence: Record<Visibility, number> = {
-  public: 0,
-  reveal_later: 1,
-  owner_audit: 2,
-  gm_hidden: 3
-};
-
-export function aggregateRuntimeEventVisibility(visibilities: Visibility[]) {
-  let mostRestrictive: Visibility = 'public';
-
-  for (const visibility of visibilities) {
-    if (visibilityPrecedence[visibility] > visibilityPrecedence[mostRestrictive]) {
-      mostRestrictive = visibility;
-    }
-  }
-
-  return mostRestrictive;
-}
-
-function reconciliationResourceIds(reconciliation: CharacterStateReconciliation) {
-  return [
-    ...reconciliation.initializedResources,
-    ...reconciliation.clampedResources.map((resource) => resource.resourceId),
-    ...reconciliation.maxValueChangedResources.map((resource) => resource.resourceId),
-    ...reconciliation.visibilityChangedResources.map((resource) => resource.resourceId)
-  ];
-}
-
-function reconciliationVisibilities(
-  reconciliation: CharacterStateReconciliation,
-  lookupResourceVisibility: (resourceId: string) => Visibility | null
-) {
-  return [
-    ...reconciliationResourceIds(reconciliation).flatMap((resourceId) => {
-      const visibility = lookupResourceVisibility(resourceId);
-      return visibility ? [visibility] : [];
-    }),
-    ...reconciliation.visibilityChangedResources.flatMap((resource) => [
-      resource.fromVisibility,
-      resource.toVisibility
-    ])
-  ];
-}
 
 export function appendResourceStateChangedEvent(input: {
   eventLog: Pick<EventLog, 'append'>;
@@ -117,42 +73,27 @@ export function appendEffectStateChangedEvent(input: {
   );
 }
 
-type ReconciledEventContext = Pick<
-  ToolContext,
-  'eventLog' | 'sessionId' | 'resourceRepo' | 'getEventMetadata'
->;
+export type CharacterProjectionRefreshReason =
+  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
 
-export function appendCharacterStateReconciledEvent(
-  ctx: ReconciledEventContext,
-  input: { characterId: string; reconciliation: CharacterStateReconciliation }
-): void {
-  const visibility = aggregateRuntimeEventVisibility(
-    reconciliationVisibilities(input.reconciliation, (resourceId) => {
-      const row = ctx.resourceRepo.get({ kind: 'character', id: input.characterId }, resourceId);
-      return row?.visibility ?? null;
-    })
-  );
+/** What `refreshCharacterProjection` uses: the refresh itself, and the reconciliation recorder. */
+export type CharacterProjectionRefresh = {
+  refreshCharacterProjection: (input: {
+    characterId: string;
+    reason: CharacterProjectionRefreshReason;
+  }) => CharacterStateReconciliation | null;
+  reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
+};
 
-  ctx.eventLog.append(
-    ctx.sessionId,
-    'character_state_reconciled',
-    {
-      characterId: input.characterId,
-      ...input.reconciliation
-    },
-    visibility,
-    ctx.getEventMetadata()
-  );
-}
-
+/** Refreshes the character's projection and records the reconciliation, if the refresh made one. */
 export function refreshCharacterProjection(
-  ctx: ReconciledEventContext & Pick<ToolContext, 'refreshCharacterProjection'>,
+  refresh: CharacterProjectionRefresh,
   characterId: string,
   reason: CharacterProjectionRefreshReason
 ): void {
-  const reconciliation = ctx.refreshCharacterProjection({ characterId, reason });
+  const reconciliation = refresh.refreshCharacterProjection({ characterId, reason });
 
   if (reconciliation) {
-    appendCharacterStateReconciledEvent(ctx, { characterId, reconciliation });
+    refresh.reconciliationRecorder.record({ characterId, reconciliation });
   }
 }

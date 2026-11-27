@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#shared/visibility.js';
+import { mostRestrictiveVisibility, visibilitySchema } from '#shared/visibility.js';
 import type {
   ApplyEffectResult,
   EffectExpiryContext,
@@ -9,17 +9,14 @@ import type {
 } from '#domains/actors/index.js';
 import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from './context.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefOutputSchema,
   stringOrIntIdInputSchema
 } from './schemas.js';
 import { characterSubject } from './support/character-subject.js';
-import {
-  aggregateRuntimeEventVisibility,
-  appendEffectStateChangedEvent
-} from './support/runtime-events.js';
+import { appendEffectStateChangedEvent } from './support/runtime-events.js';
 import { assertScopedSubject } from './support/scope.js';
 
 const runtimeDurationOutputSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
@@ -160,7 +157,7 @@ export function applySubjectEffect(
     ? getScopedEffectState(ctx, result.supersededEffectStateId)
     : null;
   const supersessionVisibility = supersededEffect
-    ? aggregateRuntimeEventVisibility([supersededEffect.visibility, result.visibility])
+    ? mostRestrictiveVisibility([supersededEffect.visibility, result.visibility])
     : result.visibility;
 
   if (supersededEffect) {
@@ -213,7 +210,7 @@ export function evaluateSubjectEffectExpiry(
   return ctx.effectStateService.evaluateEffectExpiry(input);
 }
 
-export const effectTools: readonly Tool[] = [
+export const effectTools: readonly DefinedTool[] = [
   defineTool({
     name: 'apply_effect',
     description: 'Apply a live runtime effect to a character.',
@@ -357,7 +354,7 @@ export const effectTools: readonly Tool[] = [
                 ...(effect.exclusiveSlotKey ? { exclusiveSlotKey: effect.exclusiveSlotKey } : {})
               }))
             },
-            aggregateRuntimeEventVisibility(visibilityEffects.map((effect) => effect.visibility)),
+            mostRestrictiveVisibility(visibilityEffects.map((effect) => effect.visibility)),
             metadata
           );
 

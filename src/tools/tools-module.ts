@@ -1,0 +1,148 @@
+import type {
+  ActorsCampaignModule,
+  ActorsModule,
+  ActorsSessionModule
+} from '#domains/actors/index.js';
+import type { AuditModule } from '#domains/audit/index.js';
+import type { CadenceSessionModule } from '#domains/cadence/index.js';
+import type { CampaignModule } from '#domains/campaign/index.js';
+import type {
+  NarrativeCampaignModule,
+  NarrativeModule,
+  NarrativeSessionModule
+} from '#domains/narrative/index.js';
+import type { ResolutionCampaignModule } from '#domains/resolution/index.js';
+import type { RulesModule } from '#domains/rules/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
+import * as areas from './areas.js';
+import type { ToolContext, ToolEventMetadata } from './context.js';
+import { createToolRegistry, type ToolRegistry } from './registry.js';
+
+/** The session the tools module is built for: its campaign, pinned module and turn context. */
+export type ToolsScope = {
+  campaignId: string;
+  sessionId: string;
+  systemModuleId: string;
+  systemModuleVersion: string;
+  rulesPackId: string;
+  /** Whether a turn context is configured; gates `record_narrative_influence`. */
+  turnContextAvailable: boolean;
+  transaction: TransactionRunner;
+  /** Read on every append, so events carry the turn metadata current at that moment. */
+  getEventMetadata: () => ToolEventMetadata | undefined;
+  /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
+  saveCheckpoint: (label: string) => Promise<string>;
+};
+
+/**
+ * What the tools module receives: its scope, and every module of the app, campaign and session
+ * scopes that a tool takes services from. A tool class picks its services from these.
+ */
+export type ToolsModuleDeps = {
+  scope: ToolsScope;
+  audit: AuditModule;
+  rules: RulesModule;
+  actors: ActorsModule;
+  campaign: CampaignModule;
+  narrative: NarrativeModule;
+  actorsCampaign: ActorsCampaignModule;
+  narrativeCampaign: NarrativeCampaignModule;
+  resolutionCampaign: ResolutionCampaignModule;
+  actorsSession: ActorsSessionModule;
+  narrativeSession: NarrativeSessionModule;
+  cadenceSession: CadenceSessionModule;
+};
+
+/** The one `ToolContext` of the session, for the areas that are not tool classes yet. */
+function buildToolContext(deps: ToolsModuleDeps): ToolContext {
+  const { scope, actorsCampaign } = deps;
+  const { characterService } = actorsCampaign;
+
+  return {
+    campaignId: scope.campaignId,
+    sessionId: scope.sessionId,
+    systemModuleId: scope.systemModuleId,
+    systemModuleVersion: scope.systemModuleVersion,
+    rulesPackId: scope.rulesPackId,
+    turnContextAvailable: scope.turnContextAvailable,
+    transaction: scope.transaction,
+    eventLog: deps.audit.eventLog,
+    getEventMetadata: scope.getEventMetadata,
+    characters: deps.actors.characters,
+    effectRepo: deps.actors.runtimeSubjectEffects,
+    resourceStateService: actorsCampaign.resourceStateService,
+    effectStateService: actorsCampaign.effectStateService,
+    recoveryService: actorsCampaign.recoveryService,
+    ownedRuntimeCollections: actorsCampaign.ownedRuntimeCollections,
+    entityInstantiation: actorsCampaign.entityInstantiation,
+    refreshCharacterProjection: ({ characterId }) =>
+      characterService.refreshCharacterProjection({
+        campaignId: scope.campaignId,
+        characterId,
+        trigger: 'runtime_collection_mutated'
+      }),
+    reconciliationRecorder: deps.actorsSession.reconciliationRecorder,
+    pendingNarrativeInfluences: deps.narrative.pendingNarrativeInfluences,
+    narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService,
+    narrativeStateService: deps.narrativeCampaign.narrativeStateService,
+    rules: deps.rules.rules,
+    listScopedCharacterSummaries: () => actorsCampaign.characterScope.listSummaries(),
+    characterService,
+    cadenceService: deps.cadenceSession.cadenceService,
+    resolutionService: deps.resolutionCampaign.resolutionService
+  };
+}
+
+/**
+ * The tools at session scope. It builds each tool class with only the services its tools use,
+ * and the registry over every tool in registration order, which is the order `tools/list` returns.
+ * `tests/tools/tool-table.test.ts` pins that order; the `tools/list` snapshot sorts by name and
+ * pins only the contracts. Every caller of the registry, the live session and the MCP server
+ * process alike, gets it from here.
+ *
+ * Each area has one entry in the table, under a comment naming its file. The comments separate
+ * the entries, so converting two neighboring areas in parallel never changes adjacent lines.
+ */
+export class ToolsModule {
+  readonly registry: ToolRegistry;
+
+  constructor(deps: ToolsModuleDeps) {
+    this.registry = createToolRegistry(
+      [
+        // dice.ts
+        ...areas.diceTools,
+        // rules.ts
+        ...areas.rulesTools,
+        // characters.ts
+        ...areas.characterTools,
+        // scene.ts
+        new areas.SceneTools({
+          sessionId: deps.scope.sessionId,
+          sessions: deps.campaign.sessions,
+          eventLog: deps.audit.eventLog,
+          checkpoints: deps.campaign.checkpoints,
+          saveCheckpoint: deps.scope.saveCheckpoint
+        }),
+        // owned-items.ts
+        ...areas.ownedItemTools,
+        // powers.ts
+        ...areas.powerTools,
+        // encounter-entities.ts
+        ...areas.encounterEntityTools,
+        // runtime-state.ts
+        ...areas.runtimeStateTools,
+        // effects.ts
+        ...areas.effectTools,
+        // recovery.ts
+        ...areas.recoveryTools,
+        // narrative.ts
+        ...areas.narrativeTools,
+        // cadence.ts
+        ...areas.cadenceTools,
+        // resolution.ts
+        ...areas.resolutionTools
+      ],
+      buildToolContext(deps)
+    );
+  }
+}

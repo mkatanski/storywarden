@@ -14,7 +14,7 @@ describe('power tools', () => {
       { refreshCharacterProjection },
       { grantedPowerRefs: [powerRef] }
     );
-    const registry = createToolRegistry(ctx, powerTools);
+    const registry = createToolRegistry(powerTools, ctx);
 
     await expect(registry.execute('prepare_power', { owner, powerRef })).resolves.toMatchObject({
       owner,
@@ -52,7 +52,7 @@ describe('power tools', () => {
 
   it('rejects encounter-entity owners', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ctx, powerTools);
+    const registry = createToolRegistry(powerTools, ctx);
 
     await expect(
       registry.execute('list_power_state', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -63,10 +63,10 @@ describe('power tools', () => {
     const preparePower = vi.fn();
     // A plain fake: spreading the seeded context's service, a class instance, would drop its methods.
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(
-      { ...ctx, ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower } },
-      powerTools
-    );
+    const registry = createToolRegistry(powerTools, {
+      ...ctx,
+      ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower }
+    });
 
     await expect(
       registry.execute('prepare_power', {

@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   characterSubjectRefInputSchema,
   nonEmptyStringInputSchema,
@@ -99,7 +99,7 @@ const combatTurnInputSchema = z.object({
  * Each handler spreads its parsed input into a `CadenceCommand`. Parsed input carries no keys for
  * absent optional fields, so the command omits them instead of setting them to `undefined`.
  */
-export const cadenceTools: readonly Tool[] = [
+export const cadenceTools: readonly DefinedTool[] = [
   defineTool({
     name: 'get_cadence_state',
     description: 'Return the projected cadence state for the active session.',

@@ -1,10 +1,6 @@
 import type { EventLog, TurnRepository } from '#domains/audit/index.js';
 import { appendRecap, type SessionRepository } from '#domains/campaign/index.js';
-import type { ToolContext } from '#tools/context.js';
-import {
-  discardPendingNarrativeInfluences,
-  finalizePendingNarrativeInfluences
-} from '#tools/support/narrative-influence.js';
+import type { NarrativeInfluenceService } from '#domains/narrative/index.js';
 import type { Narration } from '../api/views.js';
 import type { GmSession } from './gm/gm-session.js';
 import type { GmRunContext } from './gm/types.js';
@@ -17,7 +13,7 @@ export type GmTurnDeps = {
   sessions: SessionRepository;
   turns: TurnRepository;
   eventLog: EventLog;
-  toolContext: ToolContext;
+  narrativeInfluenceService: NarrativeInfluenceService;
   state: LiveSessionState;
   gm: GmSession;
   loadRuntimeResources: () => CampaignRuntimeResources;
@@ -52,7 +48,7 @@ function failTurnSafely(
  * influences, updates the recap and completes the turn. Any failure marks the turn failed.
  */
 export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narration> {
-  const { sessionId, sessions, turns, eventLog, toolContext, state } = deps;
+  const { sessionId, sessions, turns, eventLog, narrativeInfluenceService, state } = deps;
   const { gm, buildNarrationContext } = deps;
   const session = sessions.get(sessionId);
 
@@ -93,7 +89,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       id: turn.id,
       gmResponseEventId
     });
-    finalizePendingNarrativeInfluences(toolContext, {
+    narrativeInfluenceService.finalizePending({
       turnId: turn.id,
       policyVersionId: turn.policyVersionId,
       outcomeEventId: gmResponseEventId
@@ -120,7 +116,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
     );
   } finally {
     if (gmResponseEventId === null) {
-      discardPendingNarrativeInfluences(toolContext, turn.id);
+      narrativeInfluenceService.discardPending(turn.id);
     }
     state.activeRuntimeTurnMetadata = null;
   }

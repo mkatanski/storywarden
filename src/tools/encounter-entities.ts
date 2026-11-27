@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type Tool } from './define-tool.js';
+import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -20,7 +20,7 @@ const instantiatedEncounterEntitySchema = z.object({
   updatedAt: z.string().min(1)
 });
 
-export const encounterEntityTools: readonly Tool[] = [
+export const encounterEntityTools: readonly DefinedTool[] = [
   defineTool({
     name: 'instantiate_encounter_entity',
     description: 'Instantiate a creature blueprint into a light encounter entity.',
