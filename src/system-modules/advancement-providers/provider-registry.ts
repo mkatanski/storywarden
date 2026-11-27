@@ -5,6 +5,7 @@ import type {
   AdvancementDerivedStateProvider,
   RegisteredAdvancementDerivedStateProvider
 } from '#domains/actors/advancement/types.js';
+import { resolveAdvancementDerivedStateProviderFrom } from '#domains/actors/advancement/resolve-provider.js';
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The
@@ -33,7 +34,13 @@ export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   };
 }
 
-const builtInProviders: Partial<Record<string, RegisteredAdvancementDerivedStateProvider>> = {
+/**
+ * The providers the platform ships, keyed by provider id. Composition passes this map to the
+ * advancement-derived-state service.
+ */
+export const builtInAdvancementDerivedStateProviders: Partial<
+  Record<string, RegisteredAdvancementDerivedStateProvider>
+> = {
   [dnd5eSrdV1Provider.id]: withLookupCheck(dnd5eSrdV1Provider)
 };
 
@@ -41,18 +48,15 @@ export function hasAdvancementDerivedStateProvider(
   id: string,
   overrides?: Record<string, RegisteredAdvancementDerivedStateProvider>
 ) {
-  return !!(overrides?.[id] ?? builtInProviders[id]);
+  return !!(overrides?.[id] ?? builtInAdvancementDerivedStateProviders[id]);
 }
 
 export function resolveAdvancementDerivedStateProvider(
   id: string,
   overrides?: Record<string, RegisteredAdvancementDerivedStateProvider>
 ) {
-  const provider = overrides?.[id] ?? builtInProviders[id];
-
-  if (!provider) {
-    throw new Error(`Unknown advancement-derived-state provider: ${id}`);
-  }
-
-  return provider;
+  return (
+    overrides?.[id] ??
+    resolveAdvancementDerivedStateProviderFrom(id, builtInAdvancementDerivedStateProviders)
+  );
 }

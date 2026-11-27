@@ -18,6 +18,7 @@ import { createCharacterService } from '#domains/actors/characters/service.js';
 import { loadSystemModule } from '#system-modules/module-loader.js';
 import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
+import { builtInAdvancementDerivedStateProviders } from '#system-modules/advancement-providers/provider-registry.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -732,6 +733,7 @@ describe('createCharacterService', () => {
       advancementDerivedStateService: createAdvancementDerivedStateService({
         system,
         repo: derivedRepo,
+        providers: builtInAdvancementDerivedStateProviders,
         now: () => '2026-04-24T00:00:00.000Z'
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),
@@ -830,6 +832,7 @@ describe('createCharacterService', () => {
       advancementDerivedStateService: createAdvancementDerivedStateService({
         system,
         repo: derivedRepo,
+        providers: builtInAdvancementDerivedStateProviders,
         now: () => '2026-04-24T00:00:00.000Z'
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),

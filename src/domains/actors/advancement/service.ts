@@ -6,7 +6,7 @@ import type {
   DerivedRuntimeCollectionsView,
   RegisteredAdvancementDerivedStateProvider
 } from './types.js';
-import { resolveAdvancementDerivedStateProvider } from '#system-modules/advancement-providers/provider-registry.js';
+import { resolveAdvancementDerivedStateProviderFrom } from './resolve-provider.js';
 
 type AdvancementDerivedStateRepository = {
   get(characterId: string): {
@@ -55,12 +55,12 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
 export function createAdvancementDerivedStateService(input: {
   system: AdvancementDerivedStateSystemLike;
   repo: AdvancementDerivedStateRepository;
-  providers?: Record<string, RegisteredAdvancementDerivedStateProvider>;
+  providers: Partial<Record<string, RegisteredAdvancementDerivedStateProvider>>;
   now?: () => string;
 }) {
   const contract = input.system.advancementDerivedActorState;
   const provider = contract
-    ? resolveAdvancementDerivedStateProvider(contract.provider, input.providers)
+    ? resolveAdvancementDerivedStateProviderFrom(contract.provider, input.providers)
     : null;
 
   return {
