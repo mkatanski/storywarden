@@ -85,7 +85,7 @@ export function createSessionHandle(
       return hit ? { title: hit.title } : null;
     },
     async saveCheckpoint(label) {
-      return { id: await sessionRuntime.saveCheckpoint(label), label };
+      return { id: await setup.saveCheckpoint(label), label };
     },
     getAudit: audit.getAudit,
     explainTurn: audit.explainTurn,

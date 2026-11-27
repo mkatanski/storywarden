@@ -15,8 +15,7 @@ import {
   builtInAdvancementProviders,
   createCampaignRuntime,
   createSessionRuntime,
-  openStorage,
-  runSessionStartup
+  type Storage
 } from '#composition/index.js';
 import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
@@ -33,21 +32,37 @@ import {
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
   DEFAULT_SESSION_TITLE
 } from './defaults.js';
+import { saveSessionCheckpoint } from './checkpoint-saving.js';
 import { gmSessionPaths } from './gm/paths.js';
 import { loadCampaignRuntimeResources } from './runtime-resources.js';
+import { runSessionStartup } from './session-startup.js';
 import type { LiveSessionOptions, LiveSessionState } from './types.js';
 
 function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
 }
 
-function createLiveDatabase(config: AppConfig, options?: LiveSessionOptions) {
-  const dataDir = path.resolve(options?.dataDir ?? config.dataDir);
-  return {
-    dataDir,
-    dataFile: path.join(dataDir, 'codex-dm.sqlite')
-  };
+/** The database file in a data directory; one process opens one storage on it. */
+export function databaseFileIn(dataDir: string) {
+  return path.join(dataDir, 'codex-dm.sqlite');
 }
+
+/**
+ * What a live session plays and where: the config, the data directory, the campaign and session
+ * ids, and the GM's paths. Checks both ids as path segments; opens and writes nothing, so a caller
+ * that opens storage for the session runs it first.
+ */
+export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
+  const config: AppConfig = loadConfig(env);
+  const dataDir = path.resolve(options.dataDir ?? config.dataDir);
+  const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
+  const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
+  const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
+
+  return { config, dataDir, campaignId, sessionId, gmPaths };
+}
+
+export type LiveSessionTarget = ReturnType<typeof resolveLiveSessionTarget>;
 
 /**
  * Ensures the campaign row exists (pinned to the default module on first use), and writes the
@@ -124,27 +139,26 @@ function ensureLiveSessionRecord(
 }
 
 /**
- * Opens storage, ensures the campaign and session, builds the campaign and session runtimes, runs
- * the startup step, and builds the GM's tool access and agent runtime. Everything a live session
- * needs before it can take input.
+ * On the caller's storage: ensures the campaign and session, builds the campaign and session
+ * runtimes, runs the startup step, and builds the GM's tool access and agent runtime. Everything a
+ * live session needs before it can take input. The target's data directory is the storage's.
  */
-export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
-  const config: AppConfig = loadConfig(env);
-  const { dataDir, dataFile } = createLiveDatabase(config, options);
-  const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
+export function setUpLiveSession(
+  storage: Storage,
+  target: LiveSessionTarget,
+  env: EnvInput,
+  options: LiveSessionOptions
+) {
+  const { config, dataDir, campaignId, sessionId, gmPaths } = target;
+  const { dataFile } = storage;
   const playMode = options.playMode ?? 'solo';
-  const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
-  // Checks both ids as path segments before any file is opened or written.
-  const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
-  const storage = openStorage(dataFile);
   const { campaigns, sessions } = storage.campaign;
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
   const existingCampaign = campaigns.get(campaignId);
-  const studio = createLocalStudio(env, {
+  const studio = createLocalStudio(storage, env, {
     campaignId,
     campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-    dataDir,
     agentRuntime,
     playMode
   });
@@ -182,10 +196,13 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
   });
 
+  const saveCheckpoint = (label: string) =>
+    saveSessionCheckpoint(campaignRuntime, sessionId, label);
   const sessionRuntime = createSessionRuntime(campaignRuntime, {
     sessionId,
     getEventMetadata: () => state.activeRuntimeTurnMetadata ?? undefined,
-    turnContextAvailable: true
+    turnContextAvailable: true,
+    saveCheckpoint
   });
 
   drainPendingNarrativeInfluencesForSession(sessionRuntime.toolContext, sessionId);
@@ -220,6 +237,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     studio,
     campaignRuntime,
     sessionRuntime,
+    saveCheckpoint,
     policyService: sessionRuntime.campaign.policyService,
     state,
     agentRuntime,

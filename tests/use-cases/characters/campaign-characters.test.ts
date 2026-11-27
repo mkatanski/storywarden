@@ -58,7 +58,8 @@ async function createFixture(options: { withSession: boolean }) {
     const sessionRuntime = createSessionRuntime(campaignRuntime, {
       sessionId: SESSION_ID,
       getEventMetadata: () => undefined,
-      turnContextAvailable: true
+      turnContextAvailable: true,
+      saveCheckpoint: () => Promise.reject(new Error('saveCheckpoint is not used here'))
     });
     session = {
       sessionId: SESSION_ID,

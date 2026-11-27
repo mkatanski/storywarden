@@ -609,6 +609,20 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['closed']);
   });
 
+  it('shares its storage with the sessions it opens, and closes it on dispose', async () => {
+    const facade = open(await createTempDir(), { agentRuntime: replyingRuntime('You arrive.') });
+    const onboarding = createExampleCampaign(facade);
+
+    onboarding.characters.importTemplate('apprentice-scout');
+    const { session } = unwrap(await onboarding.startSession());
+
+    expect(session.getAudit()).toEqual(expect.any(Array));
+    facade.dispose();
+
+    // The session has no connection of its own, so the facade's dispose releases it too.
+    expect(() => session.getAudit()).toThrow('The database connection is not open');
+  });
+
   it('closes its own storage on dispose', async () => {
     const facade = open(await createTempDir());
 

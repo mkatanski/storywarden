@@ -33,12 +33,9 @@ export function openSessionForCampaign(
   context: StorywardenContext,
   campaign: CampaignRecord
 ): Promise<SessionOpened> {
-  const { env, options, dataDir, storage, advancementProviders } = context;
+  const { env, options, storage, advancementProviders } = context;
 
-  return openCampaignSession(
-    { env, options, dataDir, sessions: storage.campaign.sessions, advancementProviders },
-    campaign
-  );
+  return openCampaignSession({ env, options, storage, advancementProviders }, campaign);
 }
 
 /**

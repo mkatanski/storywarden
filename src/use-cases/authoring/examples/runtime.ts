@@ -12,6 +12,7 @@ import type { CadenceService } from '#domains/cadence/index.js';
 import { createCampaignRuntime, createSessionRuntime, openStorage } from '#composition/index.js';
 import type { LoadedSystemModule } from '#domains/game-system/index.js';
 import type { ResolutionService } from '#domains/resolution/index.js';
+import { saveSessionCheckpoint } from '../../live-session/checkpoint-saving.js';
 import type { ModuleExample } from './schemas.js';
 
 export type ExampleRuntime = {
@@ -87,7 +88,8 @@ export function createExampleRuntime(
         turnId: turn.id,
         policyVersionId: 1
       }),
-      turnContextAvailable: true
+      turnContextAvailable: true,
+      saveCheckpoint: (label) => saveSessionCheckpoint(campaignRuntime, sessionId, label)
     }).cadence;
     const { actors, resolution } = campaignRuntime;
 

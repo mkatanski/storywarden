@@ -3,8 +3,8 @@ import {
   type CharacterStateReconciliation,
   type OwnedRuntimeCollectionsService
 } from '#domains/actors/index.js';
+import type { SessionRuntime } from '#composition/index.js';
 import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
-import type { SessionRuntime } from './session-runtime.js';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
   return (
@@ -39,7 +39,8 @@ function buildRuntimeCollectionsView(
 /**
  * The explicit startup step: indexes the pinned rules pack, then repairs stale derived state and
  * reconciles every scoped character. It never touches pending narrative influences; only the live
- * session drains them. It moves into the use cases in SW-66 part 2.
+ * session drains them. The live session and the MCP server process run it once, after building the
+ * session runtime.
  */
 export function runSessionStartup(runtime: SessionRuntime): void {
   const { campaignRuntime, toolContext } = runtime;

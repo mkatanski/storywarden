@@ -20,7 +20,7 @@ We do not use NestJS itself, because:
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `ResolutionService`), with no interface and no prefix:
 
 - Where a named type for the service exists (`EffectStateService`, `RecoveryStateService`, `ResourceStateService`, `CharacterStateProjectionService`, `EntityInstantiationService`, `OwnedRuntimeCollectionsService`, cadence's `CadenceProjector`), the class takes that name and the type goes away.
-- `index.ts` exports it with `export type { NarrativeStateService }`. Code outside the domain can name it but not construct it (TS1362); the domain module constructs it. The one exception left is campaign's `StudioService` (see "Domain Modules").
+- `index.ts` exports it with `export type { NarrativeStateService }`. Code outside the domain can name it but not construct it (TS1362); the domain module constructs it.
 
 **Things built once from configuration** are a class when they hold state and behavior (`NarrativeKindCatalog`, `ResolutionLookup`, `CharacterSchemaValidator`, game-system's `ModuleDiagnosticsSink`), and a function when they are pure.
 
@@ -82,7 +82,7 @@ export class RecoveryStateService {
 ## File Names
 
 - No NestJS suffixes (`.service.ts`, `.repository.ts`, `.module.ts`). Files are kebab-case. A new file is named after its main class or interface. Existing files keep their names during SW-65, so `recovery-service.ts` holds `RecoveryStateService`.
-- A domain module lives in `<domain>-module.ts` (`audit-module.ts`). Scope modules live in `<domain>-campaign-module.ts` and `<domain>-session-module.ts`.
+- A domain module lives in `<domain>-module.ts` (`audit-module.ts`). Scope modules live in `<domain>-campaign-module.ts` and `<domain>-session-module.ts`. The campaign studio module, which stands outside the scope objects, lives in `campaign-studio-module.ts`.
 - Collaborators of a split class live in a folder named after the class's file (`turn-repository/`), with files named by responsibility.
 
 ## Splitting A Large Class
@@ -180,7 +180,7 @@ export class AuditModule {
 }
 ```
 
-`index.ts` exports the module classes, the interfaces, ports and data types, the service classes with `export type`, and pure functions; never a `Sqlite` class. The one exception left is campaign's `StudioService`, which the local studio use case still constructs on storage of its own until the studio shares the process's storage. Tests construct a class through its file path (`#domains/audit/event-log.js`), which the test import rules allow.
+`index.ts` exports the module classes, the interfaces, ports and data types, the service classes with `export type`, and pure functions; never a `Sqlite` class. Tests construct a class through its file path (`#domains/audit/event-log.js`), which the test import rules allow.
 
 | Module                     | Scope    | Receives                                                                                                                                                                                   | Exports                                                                                                                                                                                                                                                                                                          |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -195,6 +195,7 @@ export class AuditModule {
 | `ResolutionCampaignModule` | campaign | the module (as `ResolutionSystem`); `ActorsCampaignModule`                                                                                                                                 | `resolutionService`                                                                                                                                                                                                                                                                                              |
 | `CadenceSessionModule`     | session  | the session id, `getEventMetadata`, the runner, the module (as `CadenceSystem`); `CadenceModule`, `AuditModule`, `ActorsCampaignModule`                                                    | `cadenceService`                                                                                                                                                                                                                                                                                                 |
 | `CampaignSessionModule`    | session  | the session id, the campaign id, the data directory; `CampaignModule`, `AuditModule`                                                                                                       | `policyService`                                                                                                                                                                                                                                                                                                  |
+| `CampaignStudioModule`     | campaign | the campaign id, the draft generator, whether drafts go to canon; `CampaignModule`                                                                                                         | `studioService`                                                                                                                                                                                                                                                                                                  |
 
 A module with more than three constructor parameters takes one deps object, as any class does: `{ scope, actors, rules, combatantRemoval }`. Each campaign and session module types the loaded system module as a port of its own domain (`ActorsSystem`, `NarrativeSystem`, `ResolutionSystem`, `CadenceSystem`), because game-system imports those domains; the composition root passes the `LoadedSystemModule`, which matches each by shape.
 
@@ -202,9 +203,9 @@ A module with more than three constructor parameters takes one deps object, as a
 
 | Scope    | Built once per                    | Inputs                                                | Holds                                                                                                                           | Built by                                                                                     |
 | -------- | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| app      | database connection               | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index, the AI runtime                                                   | `openStorage`; the AI runtime in `openStorywarden`                                           |
+| app      | process (one database connection) | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index, the AI runtime                                                   | `openStorage`; the AI runtime in `openStorywarden`                                           |
 | campaign | campaign and pinned system module | the campaign record, `LoadedSystemModule`, the runner | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `createCampaignRuntime`                                                                      |
-| session  | session                           | the session id, `getEventMetadata`                    | cadence, the campaign policy, checkpoint saving, the session audit, the tool context                                            | `createSessionRuntime`, also for the MCP server process through `src/use-cases/tool-server/` |
+| session  | session                           | the session id, `getEventMetadata`                    | cadence, the campaign policy, the tool context                                                                                  | `createSessionRuntime`, also for the MCP server process through `src/use-cases/tool-server/` |
 
 - A class lives in the earliest scope whose inputs cover its constructor. If it needs the session id, session; if it needs the system module or a campaign id, campaign; otherwise app.
 - Repositories are always app scope. They take campaign and session ids as method arguments.
@@ -224,7 +225,9 @@ const narrative = new NarrativeCampaignModule({ scope: { campaignId: campaign.id
 return { storage, campaign, system, …, rulesPack, actors, narrative, resolution: new ResolutionCampaignModule(system, actors) };
 ```
 
-- The session scope still builds the `ToolContext` until SW-67, and composition still holds two session steps that are use cases, `runSessionStartup` and `saveCheckpoint`, until the second part of SW-66 moves them into `src/use-cases/`.
+- One process opens one app scope. The facade (`openStorywarden`) opens it, every onboarding handle, session handle and studio it opens shares it, and its `dispose()` closes it. `createLiveSession`, for a caller without a facade, opens storage of its own and closes it with `close()`. The MCP server process and each module example open their own.
+- The campaign studio is the one module outside the three scope objects: `CampaignStudioModule` needs a campaign id and a draft generator but not the pinned system module, so `createCampaignStudio` builds it on the app scope.
+- Composition holds no use case. Session startup (`runSessionStartup`) and checkpoint saving (`saveSessionCheckpoint`) live in `src/use-cases/live-session/`. The session scope still builds the `ToolContext` until SW-67, so it receives checkpoint saving as a scope input (`saveCheckpoint`) and hands it to the `save_checkpoint` tool.
 
 ## Depending On Another Domain
 

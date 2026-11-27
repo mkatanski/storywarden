@@ -12,9 +12,10 @@ import {
   builtInAdvancementProviders,
   createCampaignRuntime,
   createSessionRuntime,
-  openStorage,
-  runSessionStartup
+  openStorage
 } from '#composition/index.js';
+import { saveSessionCheckpoint } from '../live-session/checkpoint-saving.js';
+import { runSessionStartup } from '../live-session/session-startup.js';
 import { readTurnContextMetadata } from './turn-context-file.js';
 import { createToolRegistry, type ToolRegistry } from '#tools/registry.js';
 
@@ -107,7 +108,8 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   const sessionRuntime = createSessionRuntime(campaignRuntime, {
     sessionId: options.sessionId,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    turnContextAvailable: options.turnContextFile !== undefined
+    turnContextAvailable: options.turnContextFile !== undefined,
+    saveCheckpoint: (label) => saveSessionCheckpoint(campaignRuntime, options.sessionId, label)
   });
 
   runSessionStartup(sessionRuntime);

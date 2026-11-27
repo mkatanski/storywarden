@@ -1,16 +1,17 @@
+import type { Storage } from '#composition/index.js';
 import type { EnvInput } from '#infra/config/env.js';
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import type { SessionRepository } from '#domains/campaign/index.js';
 import type { Narration } from '../api/views.js';
-import { createLiveSession, type LiveSession } from '../bootstrap.js';
+import { openLiveSession, type LiveSession } from '../bootstrap.js';
 import { loadInstalledSystem, resolveAdvancementLookup } from './systems.js';
 import type { CampaignRecord, StorywardenOptions } from './types.js';
 
 export type SessionOpeningDeps = {
   env: EnvInput;
   options: StorywardenOptions;
-  dataDir: string;
-  sessions: SessionRepository;
+  /** The facade's storage, which the live session shares. */
+  storage: Storage;
   advancementProviders: AdvancementDerivedStateProviderRegistry;
 };
 
@@ -35,15 +36,17 @@ function carryOverPreviousSession(
 
 /**
  * Reuses the campaign's open session, or creates `Session N+1` with the previous session's recap
- * and scene carried over. Then opens a live session on it and runs the opening narration: `resume`
- * for a reused session, `new_session` otherwise. A session row created here is closed again when
- * setting up the live session or its opening fails, and the error is rethrown.
+ * and scene carried over. Then opens a live session on it, on the facade's storage, and runs the
+ * opening narration: `resume` for a reused session, `new_session` otherwise. A session row created
+ * here is closed again when setting up the live session or its opening fails, and the error is
+ * rethrown; the failed session holds no connection of its own.
  */
 export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
 ): Promise<OpenedLiveSession> {
-  const { env, options, dataDir, sessions, advancementProviders } = deps;
+  const { env, options, storage, advancementProviders } = deps;
+  const { sessions } = storage.campaign;
   const openSession = sessions.getLatestOpenByCampaign(campaign.id);
   const previousSessions = openSession ? [] : sessions.listByCampaign(campaign.id);
   const sessionTitle = openSession?.title ?? `Session ${previousSessions.length + 1}`;
@@ -57,11 +60,10 @@ export async function openCampaignSession(
       carryOverPreviousSession(sessions, previousSession, sessionId);
     }
 
-    const session = createLiveSession(env, {
+    const session = openLiveSession(storage, env, {
       campaignId: campaign.id,
       campaignName: campaign.name,
       playMode: campaign.playMode,
-      dataDir,
       sessionId,
       sessionTitle,
       agentRuntime: options.agentRuntime,

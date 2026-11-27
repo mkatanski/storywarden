@@ -3,6 +3,8 @@ import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import { builtInAdvancementProviders, openStorage } from '#composition/index.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { Storywarden } from './api/handles.js';
+import { databaseFileIn } from './live-session/session-setup.js';
+import { closeStorage } from './storage.js';
 import { listCampaignSummaries } from './storywarden/campaign-records.js';
 import { createCampaign, resumeCampaign } from './storywarden/campaigns.js';
 import { listSystemSummaries } from './storywarden/systems.js';
@@ -11,13 +13,14 @@ import type { StorywardenContext, StorywardenOptions } from './storywarden/types
 export type { StorywardenOptions } from './storywarden/types.js';
 
 /**
- * Opens the use-cases facade on the configured data directory. `dispose()` closes the storage the
- * facade opened, which its onboarding handles use; a session handle has storage of its own.
+ * Opens the use-cases facade on the configured data directory. The facade opens the process's one
+ * storage, and every onboarding handle, session handle and studio it opens shares it. `dispose()`
+ * closes it, after which none of them can be used.
  */
 export function openStorywarden(env: EnvInput, options: StorywardenOptions = {}): Storywarden {
   const config = loadConfig(env);
   const dataDir = path.resolve(config.dataDir);
-  const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openStorage(databaseFileIn(dataDir));
   // One runtime per facade, shared by every session and studio it opens.
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const context: StorywardenContext = {
@@ -35,9 +38,7 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions = {})
     createCampaign: (input) => createCampaign(context, input),
     resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),
     dispose() {
-      if (storage.db.open) {
-        storage.db.close();
-      }
+      closeStorage(storage);
     }
   };
 }
