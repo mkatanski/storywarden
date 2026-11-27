@@ -58,8 +58,3 @@ export class SqliteRelationshipStateRepository implements RelationshipStateRepos
     this.commands.updateStatus(id, status);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createRelationshipStateRepository(db: GameDb): RelationshipStateRepository {
-  return new SqliteRelationshipStateRepository(db);
-}

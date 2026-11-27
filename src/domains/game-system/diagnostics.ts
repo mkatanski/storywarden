@@ -292,11 +292,3 @@ export class ModuleDiagnosticsSink {
     this.error({ code, message, file });
   }
 }
-
-/** Migration wrapper for SW-65: authoring and tests still call it. Removed with the other `createX` wrappers. */
-export function createModuleDiagnosticsSink(
-  identity: ModuleDiagnosticIdentity,
-  diagnostics?: ModuleDiagnostic[]
-): ModuleDiagnosticsSink {
-  return new ModuleDiagnosticsSink(identity, diagnostics);
-}

@@ -4,7 +4,7 @@ import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import type { AppConfig } from '#infra/config/types.js';
 import {
   type PlayMode,
-  createPolicyService,
+  PolicyService,
   DEFAULT_SCENE_STATE,
   buildCampaignDir,
   ensureCampaignPolicyFile
@@ -174,7 +174,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
-  const policyService = createPolicyService({
+  const policyService = new PolicyService({
     campaignDir,
     campaignId,
     sessionId,

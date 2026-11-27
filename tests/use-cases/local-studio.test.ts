@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLocalStudio } from '#use-cases/studio.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCanonRepository } from '#domains/campaign/canon-repository.js';
+import { SqliteCanonRepository } from '#domains/campaign/canon-repository.js';
 import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
 
 const tempDirs: string[] = [];
@@ -46,7 +46,7 @@ describe('createLocalStudio', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const canon = createCanonRepository(db);
+    const canon = new SqliteCanonRepository(db);
 
     expect(canon.listByCampaign('default-campaign')).toEqual([
       expect.objectContaining({

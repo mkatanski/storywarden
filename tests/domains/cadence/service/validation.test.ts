@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { seedCadenceService } from './support.js';
 
-describe('createCadenceService', () => {
+describe('CadenceService', () => {
   it('rejects initiative orders that reference combatants outside the encounter roster', async () => {
     const { service } = seedCadenceService();
 

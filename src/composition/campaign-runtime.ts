@@ -1,24 +1,30 @@
 import {
   type AdvancementDerivedStateProviderRegistry,
-  createAdvancementDerivedStateService,
-  createEffectStateService,
-  createCharacterStateProjectionService,
-  createRecoveryService,
-  createResourceStateService,
-  createCharacterCreationService,
-  createCharacterService,
-  createEntityInstantiationService,
-  createOwnedRuntimeCollectionsService,
+  AdvancementDerivedStateService,
+  EffectStateService,
+  CharacterStateProjectionService,
+  RecoveryStateService,
+  ResourceStateService,
+  CharacterCreationService,
+  CharacterService,
+  createCharacterSchemaValidator,
+  loadCharacterCreationConfig,
+  EntityInstantiationService,
+  OwnedRuntimeCollectionsService,
   type OwnedItemInstance
 } from '#domains/actors/index.js';
-import { type PackScopedRef, createRulesPackFromModule } from '#domains/rules/index.js';
+import {
+  type PackScopedRef,
+  type RulesPack,
+  createRulesPackFromModule
+} from '#domains/rules/index.js';
 import type { LoadedSystemModule } from '#domains/game-system/index.js';
 import {
-  createNarrativeContextService,
-  createNarrativeRefResolver,
-  createNarrativeStateService
+  NarrativeContextService,
+  NarrativeRefResolver,
+  NarrativeStateService
 } from '#domains/narrative/index.js';
-import { createResolutionService } from '#domains/resolution/index.js';
+import { ResolutionService } from '#domains/resolution/index.js';
 import { createCharacterScope, type CharacterScope } from './character-scope.js';
 import type { Storage } from './storage.js';
 
@@ -49,6 +55,28 @@ export type CampaignRuntimeInput = {
   }>;
 };
 
+/** Everything bound to one campaign and its pinned system module; see `createCampaignRuntime`. */
+export type CampaignRuntime = {
+  storage: Storage;
+  campaign: CampaignRuntimeInput['campaign'];
+  system: LoadedSystemModule;
+  advancementDerivedStateLookup: Record<string, unknown> | undefined;
+  characterScope: CharacterScope;
+  rulesPack: RulesPack;
+  advancementDerivedStateService: AdvancementDerivedStateService | undefined;
+  projectionService: CharacterStateProjectionService;
+  resourceStateService: ResourceStateService;
+  effectStateService: EffectStateService;
+  recoveryService: RecoveryStateService;
+  ownedRuntimeCollections: OwnedRuntimeCollectionsService;
+  entityInstantiation: EntityInstantiationService;
+  characterService: CharacterService;
+  creationService: CharacterCreationService;
+  narrativeStateService: NarrativeStateService;
+  narrativeContextService: NarrativeContextService;
+  resolutionService: ResolutionService;
+};
+
 type CharacterState = ReturnType<typeof buildCharacterState>;
 type OwnedRuntimeCollections = ReturnType<typeof buildOwnedRuntimeCollections>;
 
@@ -59,27 +87,24 @@ function buildCharacterState(
 ) {
   const { characterDerivedState, runtimeSubjectResources, runtimeSubjectEffects } = storage.repos;
   const advancementDerivedStateService = system.advancementDerivedActorState
-    ? createAdvancementDerivedStateService({
+    ? new AdvancementDerivedStateService({
         system,
         repo: characterDerivedState,
         providers: advancementProviders
       })
     : undefined;
-  const projectionService = createCharacterStateProjectionService({
+  const projectionService = new CharacterStateProjectionService({
     resourceRepo: runtimeSubjectResources,
     effectRepo: runtimeSubjectEffects,
     resources: system.resources,
     effects: system.effects
   });
-  const resourceStateService = createResourceStateService({
-    resourceRepo: runtimeSubjectResources,
-    resources: system.resources.resources
-  });
-  const effectStateService = createEffectStateService({
-    effectRepo: runtimeSubjectEffects,
-    effectDefinitions: system.effects.effects
-  });
-  const recoveryService = createRecoveryService({
+  const resourceStateService = new ResourceStateService(
+    runtimeSubjectResources,
+    system.resources.resources
+  );
+  const effectStateService = new EffectStateService(runtimeSubjectEffects, system.effects.effects);
+  const recoveryService = new RecoveryStateService({
     recoveries: system.resources.recoveries,
     resourceDefinitions: system.resources.resources,
     effectDefinitions: system.effects.effects,
@@ -118,7 +143,7 @@ function buildOwnedRuntimeCollections(
     );
   };
 
-  return createOwnedRuntimeCollectionsService({
+  return new OwnedRuntimeCollectionsService({
     ownedItems: storage.repos.ownedItems,
     preparedPowers: storage.repos.preparedPowers,
     listGrantedPowerRefs,
@@ -165,7 +190,7 @@ function buildEntityInstantiation(storage: Storage, rulesPackId: string) {
   const { encounterEntities, cadenceState, runtimeSubjectResources, runtimeSubjectEffects } =
     storage.repos;
 
-  return createEntityInstantiationService({
+  return new EntityInstantiationService({
     entities: encounterEntities,
     resolveBlueprint: (blueprintRef) => {
       const record = storage.rules.getCompendiumEntry({
@@ -251,7 +276,8 @@ function buildCharacters(
   }
 ) {
   const lookup = input.ownedRuntimeCollectionsLookup;
-  const characterService = createCharacterService({
+  const validator = createCharacterSchemaValidator(input.system.character.schemaPath);
+  const characterService = new CharacterService({
     dataDir: storage.dataDir,
     repo: storage.repos.characters,
     transaction: storage.transaction,
@@ -267,12 +293,14 @@ function buildCharacters(
             lookup.isPreparationLegal?.({ character, powerRef }) ?? true
         }
       : undefined,
-    system: input.system
-  });
-  const creationService = createCharacterCreationService({
     system: input.system,
-    suggest: input.generateCharacterSuggestion ?? (() => Promise.resolve({}))
+    validator
   });
+  const creationService = new CharacterCreationService(
+    loadCharacterCreationConfig(input.system.character.creationPath),
+    validator,
+    input.generateCharacterSuggestion ?? (() => Promise.resolve({}))
+  );
 
   return { characterService, creationService };
 }
@@ -280,10 +308,10 @@ function buildCharacters(
 function buildNarrative(storage: Storage, campaignId: string, system: LoadedSystemModule) {
   const { campaigns, characters, narrativeRefs, relationships } = storage.repos;
   const { narrativeConsequences, narrativeThreads } = storage.repos;
-  const narrativeStateService = createNarrativeStateService({
+  const narrativeStateService = new NarrativeStateService({
     campaignId,
     definitions: system.narrative?.definitions,
-    resolver: createNarrativeRefResolver({
+    resolver: new NarrativeRefResolver({
       campaignId,
       campaigns,
       characters,
@@ -294,7 +322,7 @@ function buildNarrative(storage: Storage, campaignId: string, system: LoadedSyst
     consequences: narrativeConsequences,
     threads: narrativeThreads
   });
-  const narrativeContextService = createNarrativeContextService({
+  const narrativeContextService = new NarrativeContextService({
     campaignId,
     relationships,
     consequences: narrativeConsequences,
@@ -309,24 +337,21 @@ function buildResolution(
   system: LoadedSystemModule,
   characterScope: CharacterScope
 ) {
-  return createResolutionService({
-    profiles: system.resolution?.profiles ?? [],
-    getSubject: (subject) => {
-      if (subject.kind === 'character') {
-        return characterScope.find(subject.id);
-      }
-
-      const entity = storage.repos.encounterEntities.get(subject.id);
-
-      if (!entity || entity.status !== 'active') {
-        return null;
-      }
-
-      return {
-        moduleSheet: entity.moduleState,
-        derivedCache: {}
-      };
+  return new ResolutionService(system.resolution?.profiles ?? [], (subject) => {
+    if (subject.kind === 'character') {
+      return characterScope.find(subject.id);
     }
+
+    const entity = storage.repos.encounterEntities.get(subject.id);
+
+    if (!entity || entity.status !== 'active') {
+      return null;
+    }
+
+    return {
+      moduleSheet: entity.moduleState,
+      derivedCache: {}
+    };
   });
 }
 
@@ -334,7 +359,10 @@ function buildResolution(
  * Everything that needs only a campaign and its pinned system module. Onboarding uses this level
  * directly, before the campaign has a session. Construction writes nothing and indexes nothing.
  */
-export function createCampaignRuntime(storage: Storage, input: CampaignRuntimeInput) {
+export function createCampaignRuntime(
+  storage: Storage,
+  input: CampaignRuntimeInput
+): CampaignRuntime {
   const { campaign, system } = input;
   const characterScope = createCharacterScope({
     characters: storage.repos.characters,
@@ -371,5 +399,3 @@ export function createCampaignRuntime(storage: Storage, input: CampaignRuntimeIn
     resolutionService: buildResolution(storage, system, characterScope)
   };
 }
-
-export type CampaignRuntime = ReturnType<typeof createCampaignRuntime>;

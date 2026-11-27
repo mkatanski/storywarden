@@ -1,10 +1,10 @@
 import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 
 const characterSubject: RuntimeSubjectRef = {
@@ -16,8 +16,8 @@ function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -40,66 +40,63 @@ function seedService() {
     derivedCache: {}
   });
 
-  const effectRepo = createRuntimeSubjectEffectRepository(db);
-  const service = createEffectStateService({
-    effectRepo,
-    effectDefinitions: [
-      {
-        id: 'watchful_focus',
-        visibility: 'public',
-        exclusiveSlotKey: 'focus',
-        exclusiveBehavior: 'supersede',
-        duration: {
-          kind: 'step_count',
-          counter: 'round',
-          amount: 10
-        }
-      },
-      {
-        id: 'warded_focus',
-        visibility: 'owner_audit',
-        exclusiveSlotKey: 'focus',
-        exclusiveBehavior: 'reject',
-        duration: {
-          kind: 'elapsed_time',
-          unit: 'minute',
-          amount: 2
-        }
-      },
-      {
-        id: 'brief_haste',
-        visibility: 'public',
-        exclusiveBehavior: 'reject',
-        duration: {
-          kind: 'elapsed_time',
-          unit: 'minute',
-          amount: 2
-        }
-      },
-      {
-        id: 'lingering_silence',
-        visibility: 'gm_hidden',
-        exclusiveBehavior: 'reject',
-        duration: {
-          kind: 'until_recovery',
-          recoveryId: 'short_rest'
-        }
-      },
-      {
-        id: 'enduring_aura',
-        visibility: 'public',
-        exclusiveBehavior: 'reject',
-        duration: {
-          kind: 'indefinite'
-        }
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+  const service = new EffectStateService(effectRepo, [
+    {
+      id: 'watchful_focus',
+      visibility: 'public',
+      exclusiveSlotKey: 'focus',
+      exclusiveBehavior: 'supersede',
+      duration: {
+        kind: 'step_count',
+        counter: 'round',
+        amount: 10
       }
-    ]
-  });
+    },
+    {
+      id: 'warded_focus',
+      visibility: 'owner_audit',
+      exclusiveSlotKey: 'focus',
+      exclusiveBehavior: 'reject',
+      duration: {
+        kind: 'elapsed_time',
+        unit: 'minute',
+        amount: 2
+      }
+    },
+    {
+      id: 'brief_haste',
+      visibility: 'public',
+      exclusiveBehavior: 'reject',
+      duration: {
+        kind: 'elapsed_time',
+        unit: 'minute',
+        amount: 2
+      }
+    },
+    {
+      id: 'lingering_silence',
+      visibility: 'gm_hidden',
+      exclusiveBehavior: 'reject',
+      duration: {
+        kind: 'until_recovery',
+        recoveryId: 'short_rest'
+      }
+    },
+    {
+      id: 'enduring_aura',
+      visibility: 'public',
+      exclusiveBehavior: 'reject',
+      duration: {
+        kind: 'indefinite'
+      }
+    }
+  ]);
 
   return { service, effectRepo };
 }
 
-describe('createEffectStateService', () => {
+describe('EffectStateService', () => {
   it('applies an effect and stores runtime duration state', () => {
     const { service, effectRepo } = seedService();
 

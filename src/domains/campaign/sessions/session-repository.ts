@@ -218,8 +218,3 @@ export class SqliteSessionRepository implements SessionRepository {
       .run(id, JSON.stringify(sceneState));
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createSessionRepository(db: GameDb): SessionRepository {
-  return new SqliteSessionRepository(db);
-}

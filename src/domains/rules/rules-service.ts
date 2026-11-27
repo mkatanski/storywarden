@@ -97,8 +97,3 @@ export class SqliteRulesService implements RulesService {
     return this.playBundles.build(input);
   }
 }
-
-/** Migration wrapper for SW-65: storage and tests still call it. Removed with the other wrappers. */
-export function createRulesService(db: GameDb): RulesService {
-  return new SqliteRulesService(db);
-}

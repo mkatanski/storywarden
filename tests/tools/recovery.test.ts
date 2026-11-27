@@ -3,7 +3,7 @@ import { expect } from '../support/expect.js';
 import type { EventLog } from '#domains/audit/index.js';
 import { recoveryTools } from '#tools/recovery.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
+import { createFakeToolContext, fakeStoredCharacter } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
@@ -97,12 +97,13 @@ describe('recovery tools', () => {
     const registry = createToolRegistry(
       createFakeToolContext({
         characters: {
-          get: (id) => ({
-            id,
-            campaignId: 'campaign-1',
-            systemModuleId: 'example-fantasy',
-            systemModuleVersion: '0.2.0'
-          })
+          get: (id) =>
+            fakeStoredCharacter({
+              id,
+              campaignId: 'campaign-1',
+              systemModuleId: 'example-fantasy',
+              systemModuleVersion: '0.2.0'
+            })
         },
         recoveryService: { applyRecovery }
       }),

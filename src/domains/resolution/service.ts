@@ -16,12 +16,6 @@ import type {
   SummedValue
 } from './types.js';
 
-/** Migration wrapper for SW-65: the input of `createResolutionService`. Removed with it. */
-export type ResolutionServiceOptions = {
-  profiles: ResolutionProfile[];
-  getSubject: ResolutionSubjectFinder;
-};
-
 function createAttackTargetValue(
   profile: Extract<ResolutionProfile, { kind: 'attack' }>
 ): SummedValue {
@@ -236,9 +230,4 @@ export class ResolutionService {
       specialFlags: [...actorResolved.specialFlags, ...opponentResolved.specialFlags]
     };
   }
-}
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the others. */
-export function createResolutionService(options: ResolutionServiceOptions): ResolutionService {
-  return new ResolutionService(options.profiles, options.getSubject);
 }

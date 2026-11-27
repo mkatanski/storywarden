@@ -128,8 +128,3 @@ export class SqliteNarrativeRefRepository implements NarrativeRefRepository {
       .run(input.status, input.campaignId, input.refKind, input.refId);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createNarrativeRefRepository(db: GameDb): NarrativeRefRepository {
-  return new SqliteNarrativeRefRepository(db);
-}

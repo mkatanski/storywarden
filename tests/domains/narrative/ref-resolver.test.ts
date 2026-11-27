@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
+import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
 
 function seedResolverHarness() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const narrativeRefs = createNarrativeRefRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const narrativeRefs = new SqliteNarrativeRefRepository(db);
 
   const campaignId = campaigns.create({
     name: 'Ashfall',
@@ -79,7 +79,7 @@ function seedResolverHarness() {
   return {
     campaignId,
     otherCampaignId,
-    resolver: createNarrativeRefResolver({
+    resolver: new NarrativeRefResolver({
       campaignId,
       campaigns,
       characters,
@@ -88,7 +88,7 @@ function seedResolverHarness() {
   };
 }
 
-describe('createNarrativeRefResolver', () => {
+describe('NarrativeRefResolver', () => {
   it('resolves campaign, same-campaign characters, and active campaign-local refs', () => {
     const { campaignId, resolver } = seedResolverHarness();
 

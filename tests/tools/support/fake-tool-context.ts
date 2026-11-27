@@ -1,3 +1,4 @@
+import type { ScopeCoordinates, StoredRuntimeCharacter } from '#domains/actors/index.js';
 import type { Visibility } from '#shared/visibility.js';
 import type { ToolContext } from '#tools/context.js';
 
@@ -119,6 +120,25 @@ export function createFakeToolContext(overrides: Partial<ToolContext> = {}): Too
   recordedEvents.set(ctx, events);
 
   return ctx;
+}
+
+/**
+ * A stored character for fakes of `characters.get`, which return what `CharacterRepository.get`
+ * returns. Only the id and the scope coordinates vary; the sheets are empty.
+ */
+export function fakeStoredCharacter(
+  character: ScopeCoordinates & { id: string }
+): StoredRuntimeCharacter {
+  return {
+    ...character,
+    kind: 'player',
+    sheetVersion: 1,
+    sourceLibraryId: undefined,
+    moduleSheetJson: '{}',
+    derivedCacheJson: '{}',
+    moduleSheet: {},
+    derivedCache: {}
+  };
 }
 
 /** The events appended through the default fake event log of `ctx`. */

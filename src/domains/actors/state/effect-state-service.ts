@@ -201,11 +201,3 @@ export class EffectStateService {
     };
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createEffectStateService(input: {
-  effectRepo: EffectRows;
-  effectDefinitions: EffectDefinition[];
-}): EffectStateService {
-  return new EffectStateService(input.effectRepo, input.effectDefinitions);
-}

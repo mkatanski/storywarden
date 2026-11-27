@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
@@ -11,8 +11,8 @@ function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -37,8 +37,8 @@ function seedRuntimeCharacter() {
 
   return {
     db,
-    resourceRepo: createRuntimeSubjectResourceRepository(db),
-    effectRepo: createRuntimeSubjectEffectRepository(db)
+    resourceRepo: new SqliteRuntimeSubjectResourceRepository(db),
+    effectRepo: new SqliteRuntimeSubjectEffectRepository(db)
   };
 }
 

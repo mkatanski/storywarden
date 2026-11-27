@@ -1,13 +1,7 @@
 export type {
   CharacterProjectionRefreshReason,
-  CharacterRecord,
-  CharacterRepoLike,
-  EffectRepoLike,
-  PendingNarrativeInfluenceRepositoryLike,
-  ResourceRepoLike,
   ToolContext,
-  ToolEventMetadata,
-  ToolTransactionRunner
+  ToolEventMetadata
 } from './context.js';
 export { defineTool, type Tool, type ToolSpec } from './define-tool.js';
 export { createToolRegistry, type RegisteredTool, type ToolRegistry } from './registry.js';

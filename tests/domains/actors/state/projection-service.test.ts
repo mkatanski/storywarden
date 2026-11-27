@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
+import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
 import type { EffectsDocument, ResourcesDocument } from '#domains/actors/state/types.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { defined } from '../../../support/defined.js';
 
@@ -12,10 +12,10 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const resourceRepo = createRuntimeSubjectResourceRepository(db);
-  const effectRepo = createRuntimeSubjectEffectRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -51,7 +51,7 @@ function createContext() {
     character: defined(characters.get(characterId), 'seeded character'),
     effectRepo,
     resourceRepo,
-    projectionService: createCharacterStateProjectionService({
+    projectionService: new CharacterStateProjectionService({
       resourceRepo,
       effectRepo,
       resources: {
@@ -107,7 +107,7 @@ function createContext() {
   };
 }
 
-describe('createCharacterStateProjectionService', () => {
+describe('CharacterStateProjectionService', () => {
   it('seeds missing runtime resource rows from module definitions', () => {
     const { character, effectRepo, resourceRepo, projectionService } = createContext();
 

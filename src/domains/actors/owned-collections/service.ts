@@ -245,10 +245,3 @@ export class OwnedRuntimeCollectionsService {
     };
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createOwnedRuntimeCollectionsService(
-  deps: OwnedRuntimeCollectionsServiceDeps
-): OwnedRuntimeCollectionsService {
-  return new OwnedRuntimeCollectionsService(deps);
-}

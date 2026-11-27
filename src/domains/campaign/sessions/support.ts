@@ -1,10 +1,6 @@
-import type { CharacterSummary } from '#domains/actors/index.js';
+import type { CharacterRepository } from '#domains/actors/index.js';
 import type { EventLog } from '#domains/audit/index.js';
 import type { SceneState } from './types.js';
-
-type CharacterSummarySource = {
-  listCharacterSummaries: (campaignId: string) => CharacterSummary[];
-};
 
 const DIALOGUE_EVENT_KINDS = new Set(['player_input', 'gm_response']);
 const RECAP_LINE_LIMIT = 12;
@@ -108,11 +104,12 @@ export function buildCheckpointSnapshot(input: {
   recap: string;
   scene: SceneState;
   sessionId: string;
-  sessions: CharacterSummarySource;
+  /** The party: composition passes the campaign's character scope. */
+  characters: Pick<CharacterRepository, 'listSummaries'>;
   events: EventLog;
 }) {
   return {
-    party: input.sessions.listCharacterSummaries(input.campaignId),
+    party: input.characters.listSummaries(input.campaignId),
     recap: input.recap,
     recentDialogue: listRecentDialogue(input.events, input.sessionId, 8),
     scene: input.scene

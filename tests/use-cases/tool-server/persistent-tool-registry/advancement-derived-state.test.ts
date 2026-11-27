@@ -3,16 +3,16 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { createEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
+import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import {
   cleanupTempDirs,
@@ -30,8 +30,8 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -65,9 +65,9 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const characters = createCharacterRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -179,16 +179,16 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
-    const characters = createCharacterRepository(db);
-    const derivedState = createCharacterDerivedStateRepository(db);
-    const entities = createEncounterEntityRepository(db);
-    const resources = createRuntimeSubjectResourceRepository(db);
-    const effects = createRuntimeSubjectEffectRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const derivedState = new SqliteCharacterDerivedStateRepository(db);
+    const entities = new SqliteEncounterEntityRepository(db);
+    const resources = new SqliteRuntimeSubjectResourceRepository(db);
+    const effects = new SqliteRuntimeSubjectEffectRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({

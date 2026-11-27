@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 
 function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -36,7 +36,7 @@ function seedRuntimeCharacter() {
 
   return {
     db,
-    derivedState: createCharacterDerivedStateRepository(db)
+    derivedState: new SqliteCharacterDerivedStateRepository(db)
   };
 }
 

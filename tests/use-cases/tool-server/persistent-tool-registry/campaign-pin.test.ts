@@ -3,8 +3,8 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
@@ -283,8 +283,8 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const otherCampaignId = campaigns.create({
       name: 'Other Campaign',
       playMode: 'solo',

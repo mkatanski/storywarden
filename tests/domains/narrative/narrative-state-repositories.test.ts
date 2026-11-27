@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { createNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
+import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
+import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
+import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
 
 function seedNarrativeStateRepos() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -20,10 +20,10 @@ function seedNarrativeStateRepos() {
 
   return {
     campaignId,
-    consequenceRepo: createNarrativeConsequenceRepository(db),
-    narrativeRefRepo: createNarrativeRefRepository(db),
-    relationshipRepo: createRelationshipStateRepository(db),
-    threadRepo: createNarrativeThreadRepository(db)
+    consequenceRepo: new SqliteNarrativeConsequenceRepository(db),
+    narrativeRefRepo: new SqliteNarrativeRefRepository(db),
+    relationshipRepo: new SqliteRelationshipStateRepository(db),
+    threadRepo: new SqliteNarrativeThreadRepository(db)
   };
 }
 

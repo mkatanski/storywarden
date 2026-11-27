@@ -5,7 +5,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
-import { createCharacterCreationService } from '#domains/actors/characters/creation-service.js';
+import {
+  CharacterCreationService,
+  loadCharacterCreationConfig
+} from '#domains/actors/characters/creation-service.js';
+import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
@@ -27,15 +31,16 @@ function loadExampleFantasySystem() {
   );
 }
 
-describe('createCharacterCreationService', () => {
+describe('CharacterCreationService', () => {
   const exampleModuleRoot = fileURLToPath(
     new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
 
   function createService(system = loadExampleFantasySystem()) {
-    return createCharacterCreationService({
-      system,
-      suggest: ({ seedPrompt }) =>
+    return new CharacterCreationService(
+      loadCharacterCreationConfig(system.character.creationPath),
+      createCharacterSchemaValidator(system.character.schemaPath),
+      ({ seedPrompt }) =>
         promiseTry(() => {
           expect(seedPrompt).toBe('I want a road scout');
           return {
@@ -43,7 +48,7 @@ describe('createCharacterCreationService', () => {
             suggestedStepId: 'archetype'
           };
         })
-    });
+    );
   }
 
   it('starts a draft without failing on pending required fields and completes the flow', async () => {
@@ -162,13 +167,15 @@ describe('createCharacterCreationService', () => {
       ].join('\n')
     );
 
-    const service = createCharacterCreationService({
-      system: loadSystemModule(pathToFileURL(`${systemDir}/`), builtInAdvancementProviders),
-      suggest: () =>
+    const system = loadSystemModule(pathToFileURL(`${systemDir}/`), builtInAdvancementProviders);
+    const service = new CharacterCreationService(
+      loadCharacterCreationConfig(system.character.creationPath),
+      createCharacterSchemaValidator(system.character.schemaPath),
+      () =>
         Promise.resolve({
           suggestedStepId: 'archetype'
         })
-    });
+    );
 
     const draft = await service.startDraft({
       seedPrompt: 'I want a road scout'

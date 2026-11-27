@@ -191,8 +191,3 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
       .run(status, id);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createNarrativeThreadRepository(db: GameDb): NarrativeThreadRepository {
-  return new SqliteNarrativeThreadRepository(db);
-}

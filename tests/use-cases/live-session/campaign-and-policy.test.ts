@@ -5,8 +5,8 @@ import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { createCanonRepository } from '#domains/campaign/canon-repository.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCanonRepository } from '#domains/campaign/canon-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { parseGmInput } from '../../support/gm-input.js';
 import {
   createScriptedAgentRuntime,
@@ -36,7 +36,7 @@ describe('createLiveSession', () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
     const campaignId = 'campaign-pl';
 
     campaigns.ensure({
@@ -122,7 +122,7 @@ tone:
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
     const campaignId = 'campaign-missing-policy';
 
     campaigns.ensure({
@@ -152,7 +152,7 @@ tone:
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
     const campaignId = 'campaign-escape';
 
     campaigns.ensure({
@@ -217,7 +217,7 @@ tone:
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
     const campaignId = 'campaign-derived-state';
     const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
 
@@ -294,7 +294,7 @@ tone:
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const canon = createCanonRepository(db);
+    const canon = new SqliteCanonRepository(db);
 
     expect(canon.listByCampaign('default-campaign')).toEqual([
       expect.objectContaining({

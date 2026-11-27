@@ -78,8 +78,3 @@ export class SqliteCampaignRepository implements CampaignRepository {
     });
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createCampaignRepository(db: GameDb): CampaignRepository {
-  return new SqliteCampaignRepository(db);
-}

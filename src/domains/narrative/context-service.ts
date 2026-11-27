@@ -345,10 +345,3 @@ export class NarrativeContextService {
     };
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createNarrativeContextService(
-  deps: NarrativeContextServiceDeps
-): NarrativeContextService {
-  return new NarrativeContextService(deps);
-}

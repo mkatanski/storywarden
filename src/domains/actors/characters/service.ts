@@ -1,6 +1,5 @@
 import type { CharacterCreationDraft } from './creation-types.js';
 import type { CharacterStateReconciliation } from '../state/projection-service.js';
-import { createCharacterSchemaValidator } from './schema-validator.js';
 import { summarizeModuleSheet } from './summary.js';
 import type { CharacterSummary } from './types.js';
 import { CampaignSheetFiles } from './service/campaign-sheet-file.js';
@@ -123,17 +122,4 @@ export class CharacterService {
 
     return Array.from(summaries.values());
   }
-}
-
-/**
- * Migration wrapper for SW-65: composition and tests still call it. It reads the character schema,
- * which the constructor may not. Removed with the other `createX` wrappers.
- */
-export function createCharacterService(
-  options: Omit<CharacterServiceDeps, 'validator'>
-): CharacterService {
-  return new CharacterService({
-    ...options,
-    validator: createCharacterSchemaValidator(options.system.character.schemaPath)
-  });
 }

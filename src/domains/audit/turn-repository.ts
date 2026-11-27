@@ -72,8 +72,3 @@ export class SqliteTurnRepository implements TurnRepository {
     return this.queries.getLatestForSession(sessionId);
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createTurnRepository(db: GameDb): TurnRepository {
-  return new SqliteTurnRepository(db);
-}

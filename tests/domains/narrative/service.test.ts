@@ -1,14 +1,14 @@
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { createNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
-import { createNarrativeStateService } from '#domains/narrative/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
+import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
+import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
+import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
+import { NarrativeStateService } from '#domains/narrative/service.js';
 import type { NarrativeDefinitionsDocument } from '#domains/narrative/types.js';
 
 function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
@@ -65,12 +65,12 @@ function createServiceHarness(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const refs = createNarrativeRefRepository(db);
-  const relationships = createRelationshipStateRepository(db);
-  const consequences = createNarrativeConsequenceRepository(db);
-  const threads = createNarrativeThreadRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const refs = new SqliteNarrativeRefRepository(db);
+  const relationships = new SqliteRelationshipStateRepository(db);
+  const consequences = new SqliteNarrativeConsequenceRepository(db);
+  const threads = new SqliteNarrativeThreadRepository(db);
 
   const campaignId = campaigns.create({
     name: 'Ashfall',
@@ -110,14 +110,14 @@ function createServiceHarness(
     derivedCache: {}
   });
 
-  const resolver = createNarrativeRefResolver({
+  const resolver = new NarrativeRefResolver({
     campaignId,
     campaigns,
     characters,
     narrativeRefs: refs
   });
 
-  const service = createNarrativeStateService({
+  const service = new NarrativeStateService({
     campaignId,
     definitions,
     resolver,
@@ -138,7 +138,7 @@ function createServiceHarness(
   };
 }
 
-describe('createNarrativeStateService', () => {
+describe('NarrativeStateService', () => {
   it('registers campaign-local narrative refs with active status and metadata json', () => {
     const { campaignId, refs, service } = createServiceHarness();
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createNarrativeContextService } from '#domains/narrative/context-service.js';
+import { NarrativeContextService } from '#domains/narrative/context-service.js';
 
-describe('createNarrativeContextService', () => {
+describe('NarrativeContextService', () => {
   it('orders selected rows by projection preference, recency, and id instead of repository order', () => {
-    const service = createNarrativeContextService({
+    const service = new NarrativeContextService({
       campaignId: 'campaign-1',
       relationships: {
         listByCampaign: () => [
@@ -133,7 +133,7 @@ describe('createNarrativeContextService', () => {
   });
 
   it('keeps directly relevant and campaign-wide promoted rows together under the bound', () => {
-    const service = createNarrativeContextService({
+    const service = new NarrativeContextService({
       campaignId: 'campaign-1',
       relationships: {
         listByCampaign: () => [
@@ -413,7 +413,7 @@ describe('createNarrativeContextService', () => {
   });
 
   it('keeps advanced threads in projected active thread context until they reach a terminal state', () => {
-    const service = createNarrativeContextService({
+    const service = new NarrativeContextService({
       campaignId: 'campaign-1',
       relationships: { listByCampaign: () => [] },
       consequences: { listByCampaign: () => [] },
@@ -478,7 +478,7 @@ describe('createNarrativeContextService', () => {
   });
 
   it('keeps each narrative category bounded', () => {
-    const service = createNarrativeContextService({
+    const service = new NarrativeContextService({
       campaignId: 'campaign-1',
       relationships: {
         listByCampaign: () =>
@@ -556,7 +556,7 @@ describe('createNarrativeContextService', () => {
   });
 
   it('keeps projecting context when a consequence detailJson payload is malformed', () => {
-    const service = createNarrativeContextService({
+    const service = new NarrativeContextService({
       campaignId: 'campaign-1',
       relationships: { listByCampaign: () => [] },
       consequences: {

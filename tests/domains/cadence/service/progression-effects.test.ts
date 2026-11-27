@@ -1,16 +1,16 @@
 import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { createCadenceService } from '#domains/cadence/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { CadenceService } from '#domains/cadence/service.js';
 import type { CadenceStateStub } from './projector-stub.js';
 import { seedCadenceService } from './support.js';
 
-describe('createCadenceService', () => {
+describe('CadenceService', () => {
   it('derives elapsed-time expiry contexts when time advances', async () => {
     const { service, effectService } = seedCadenceService();
 
@@ -167,11 +167,11 @@ describe('createCadenceService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const progression = createProgressionRepository(db);
-    const cadenceState = createCadenceStateRepository(db) as CadenceStateStub;
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const progression = new SqliteProgressionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db) as CadenceStateStub;
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -187,7 +187,7 @@ describe('createCadenceService', () => {
       sessionId,
       policyVersionId: 1
     });
-    const service = createCadenceService({
+    const service = new CadenceService({
       sessionId,
       progression,
       cadenceState,

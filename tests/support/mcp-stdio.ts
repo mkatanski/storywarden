@@ -8,7 +8,7 @@ import { expect } from './expect.js';
 import type { createLiveSession } from '#use-cases/bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
@@ -73,7 +73,7 @@ export async function createCampaignDataDir(campaignName: string) {
 
   const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
   runMigrations(db);
-  createCampaignRepository(db).ensure({
+  new SqliteCampaignRepository(db).ensure({
     id: STDIO_CAMPAIGN_ID,
     name: campaignName,
     playMode: 'solo',

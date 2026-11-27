@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 
 const tempDirs: string[] = [];
 
@@ -216,7 +216,7 @@ describe('game database migrations', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',

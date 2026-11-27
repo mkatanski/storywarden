@@ -169,8 +169,3 @@ export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenc
       .run(status, id);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createNarrativeConsequenceRepository(db: GameDb): NarrativeConsequenceRepository {
-  return new SqliteNarrativeConsequenceRepository(db);
-}

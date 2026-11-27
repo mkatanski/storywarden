@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 
 // Repositories check every row they read against a schema, so a column that holds something the
 // row type does not allow fails at the query, naming it, instead of later in the caller.
 function seedCampaign() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const campaigns = createCampaignRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -36,7 +36,7 @@ describe('repository row parsing', () => {
 
   it('rejects a stored scene state that is missing fields', () => {
     const { db, campaignId } = seedCampaign();
-    const sessions = createSessionRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const sessionId = sessions.create({ campaignId, title: 'Session 1' });
 
     db.prepare('INSERT INTO session_scene_state (session_id, scene_state_json) VALUES (?, ?)').run(
@@ -51,7 +51,7 @@ describe('repository row parsing', () => {
 
   it('rejects a runtime character whose module sheet is not a JSON object', () => {
     const { db, campaignId } = seedCampaign();
-    const characters = createCharacterRepository(db);
+    const characters = new SqliteCharacterRepository(db);
 
     characters.upsert({
       id: 'pc_1',

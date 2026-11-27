@@ -96,8 +96,3 @@ export class StudioService {
     };
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createStudioService(deps: StudioServiceDeps): StudioService {
-  return new StudioService(deps);
-}

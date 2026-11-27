@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { SqliteEventLog } from '#domains/audit/event-log.js';
 
@@ -66,8 +66,8 @@ describe('SqliteEventLog', () => {
   it('auto-populates policy version id for turn-linked events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
 

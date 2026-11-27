@@ -2,9 +2,9 @@ import path from 'node:path';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import {
   type PlayMode,
-  createStudioService,
-  createCanonRepository,
-  createCampaignRepository
+  StudioService,
+  SqliteCanonRepository,
+  SqliteCampaignRepository
 } from '#domains/campaign/index.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
@@ -35,8 +35,8 @@ export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
 
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const canon = createCanonRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const canon = new SqliteCanonRepository(db);
   const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
 
   // An existing campaign keeps its pinned module; a new one gets the live session's default.
@@ -48,7 +48,7 @@ export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
     systemModuleVersion: DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
   });
 
-  return createStudioService({
+  return new StudioService({
     generateDraft: createDraftGenerator(options.agentRuntime ?? createAgentRuntime(config.ai)),
     promoteDraft:
       options.autoPromote === false

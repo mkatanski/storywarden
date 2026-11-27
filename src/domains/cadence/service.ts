@@ -48,8 +48,3 @@ export class CadenceService {
     return promiseTry(() => dispatchCadenceCommand(this.handlers, command.kind, command));
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createCadenceService(deps: CadenceServiceDeps): CadenceService {
-  return new CadenceService(deps);
-}

@@ -248,11 +248,3 @@ export class ResourceStateService {
     return row;
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createResourceStateService(input: {
-  resourceRepo: ResourceRows;
-  resources: ResourceDefinition[];
-}): ResourceStateService {
-  return new ResourceStateService(input.resourceRepo, input.resources);
-}

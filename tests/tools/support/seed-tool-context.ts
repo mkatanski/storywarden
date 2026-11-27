@@ -1,17 +1,17 @@
 import type { PackScopedRef } from '#domains/rules/types.js';
-import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
-import { createRecoveryService } from '#domains/actors/state/recovery-service.js';
-import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
+import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
+import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
+import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import type { ToolContext } from '#tools/context.js';
 import { createFakeToolContext } from './fake-tool-context.js';
 
@@ -29,11 +29,11 @@ export function seedToolContext(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const resourceRepo = createRuntimeSubjectResourceRepository(db);
-  const effectRepo = createRuntimeSubjectEffectRepository(db);
-  const sessions = createSessionRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+  const sessions = new SqliteSessionRepository(db);
   const campaignId = campaigns.create({
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
@@ -119,56 +119,50 @@ export function seedToolContext(
   });
 
   const transaction = <T>(work: () => T) => db.transaction(work)();
-  const resourceStateService = createResourceStateService({
-    resourceRepo,
-    resources: [
-      {
-        id: 'stamina',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 2 },
-        maxValue: { kind: 'fixed', value: 6 }
-      }
-    ]
-  });
-  const effectStateService = createEffectStateService({
-    effectRepo,
-    effectDefinitions: [
-      {
-        id: 'brief_haste',
-        visibility: 'public',
-        exclusiveBehavior: 'reject',
-        duration: { kind: 'elapsed_time', unit: 'minute', amount: 2 }
-      },
-      {
-        id: 'shadow_clock',
-        visibility: 'gm_hidden',
-        exclusiveSlotKey: 'stance',
-        exclusiveBehavior: 'supersede',
-        duration: { kind: 'step_count', counter: 'round', amount: 2 }
-      },
-      {
-        id: 'silver_guard',
-        visibility: 'public',
-        exclusiveSlotKey: 'stance',
-        exclusiveBehavior: 'supersede',
-        duration: { kind: 'step_count', counter: 'round', amount: 2 }
-      },
-      {
-        id: 'veil_guard',
-        visibility: 'gm_hidden',
-        exclusiveSlotKey: 'stance',
-        exclusiveBehavior: 'supersede',
-        duration: { kind: 'step_count', counter: 'round', amount: 2 }
-      },
-      {
-        id: 'lingering_silence',
-        visibility: 'gm_hidden',
-        exclusiveBehavior: 'reject',
-        duration: { kind: 'indefinite' }
-      }
-    ]
-  });
-  const recoveryService = createRecoveryService({
+  const resourceStateService = new ResourceStateService(resourceRepo, [
+    {
+      id: 'stamina',
+      visibility: 'public',
+      initialValue: { kind: 'fixed', value: 2 },
+      maxValue: { kind: 'fixed', value: 6 }
+    }
+  ]);
+  const effectStateService = new EffectStateService(effectRepo, [
+    {
+      id: 'brief_haste',
+      visibility: 'public',
+      exclusiveBehavior: 'reject',
+      duration: { kind: 'elapsed_time', unit: 'minute', amount: 2 }
+    },
+    {
+      id: 'shadow_clock',
+      visibility: 'gm_hidden',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'silver_guard',
+      visibility: 'public',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'veil_guard',
+      visibility: 'gm_hidden',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'lingering_silence',
+      visibility: 'gm_hidden',
+      exclusiveBehavior: 'reject',
+      duration: { kind: 'indefinite' }
+    }
+  ]);
+  const recoveryService = new RecoveryStateService({
     recoveries: [
       {
         id: 'breather',
@@ -186,10 +180,10 @@ export function seedToolContext(
     effectService: effectStateService,
     transaction
   });
-  const eventLog = createEventLog(db);
-  const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
-    ownedItems: createOwnedItemRepository(db),
-    preparedPowers: createPreparedPowerRepository(db),
+  const eventLog = new SqliteEventLog(db);
+  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
+    ownedItems: new SqliteOwnedItemRepository(db),
+    preparedPowers: new SqlitePreparedPowerRepository(db),
     listGrantedPowerRefs: () => options.grantedPowerRefs ?? []
   });
   const ctx = createFakeToolContext({

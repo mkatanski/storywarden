@@ -5,9 +5,9 @@ import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.j
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -78,7 +78,7 @@ describe('createLiveSession', () => {
       text: 'resolved'
     });
 
-    const events = createEventLog(db).listOwnerAudit(session.session.id);
+    const events = new SqliteEventLog(db).listOwnerAudit(session.session.id);
 
     expect(events).toEqual(
       expect.arrayContaining([
@@ -197,8 +197,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
-    const turns = createTurnRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const turns = new SqliteTurnRepository(db);
 
     campaigns.ensure({
       id: 'other-campaign',

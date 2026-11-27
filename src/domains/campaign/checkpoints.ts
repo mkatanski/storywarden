@@ -66,8 +66,3 @@ export class SqliteCheckpointService implements CheckpointService {
     return this.selectRecent.all(limit);
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createCheckpointService(db: GameDb): CheckpointService {
-  return new SqliteCheckpointService(db);
-}

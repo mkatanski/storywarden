@@ -4,12 +4,12 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
+import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import { openMcpProcessRegistry } from '../../../support/mcp-process-registry.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
@@ -135,12 +135,12 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
-    const explanations = createExplanationRepository(db);
-    const eventLog = createEventLog(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
+    const eventLog = new SqliteEventLog(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

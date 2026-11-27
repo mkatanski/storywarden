@@ -1,6 +1,6 @@
 import { createCharacterSchemaValidator } from '#domains/actors/index.js';
 import {
-  createModuleDiagnosticsSink,
+  ModuleDiagnosticsSink,
   type LoadedSystemModule,
   type ModuleDiagnostic,
   resolveOptionalReadableModulePath
@@ -39,7 +39,7 @@ function collectKnownIds(module: LoadedSystemModule): ExampleKnownIds {
  * references against the module's rules, state definitions, resolution profiles and cadence.
  */
 export function validateLoadedModuleExamples(module: LoadedSystemModule): ModuleDiagnostic[] {
-  const sink = createModuleDiagnosticsSink({
+  const sink = new ModuleDiagnosticsSink({
     rootDir: module.rootDir,
     moduleId: module.id,
     moduleVersion: module.version

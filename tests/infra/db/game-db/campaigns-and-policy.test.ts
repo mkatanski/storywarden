@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 
 describe('game repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
 
     campaigns.ensure({
       id: 'camp-1',
@@ -43,8 +43,8 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -129,8 +129,8 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -178,8 +178,8 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -229,8 +229,8 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
 
     const ashfallId = campaigns.create({
       name: 'Ashfall',

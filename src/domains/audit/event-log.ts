@@ -179,8 +179,3 @@ export class SqliteEventLog implements EventLog {
     return { ...metadata, policyVersionId: turn.policyVersionId };
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createEventLog(db: GameDb): EventLog {
-  return new SqliteEventLog(db);
-}

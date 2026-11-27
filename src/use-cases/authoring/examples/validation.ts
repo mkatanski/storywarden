@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { createCharacterSchemaValidator } from '#domains/actors/index.js';
+import type { CharacterSchemaValidator } from '#domains/actors/index.js';
 import { toErrorMessage } from '#shared/error-message.js';
 import type { ModuleDiagnostic } from '#domains/game-system/index.js';
 import { addExampleDiagnostic } from './example-diagnostics.js';
@@ -8,7 +8,7 @@ import { validateExampleReferences } from './references.js';
 import type { ModuleExample } from './schemas.js';
 import type { ExampleIdentity, ExampleKnownIds } from './types.js';
 
-type ExampleSheetValidator = Pick<ReturnType<typeof createCharacterSchemaValidator>, 'validate'>;
+type ExampleSheetValidator = Pick<CharacterSchemaValidator, 'validate'>;
 
 type ExampleSheetValidation = {
   identity: ExampleIdentity;
