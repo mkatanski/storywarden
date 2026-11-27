@@ -406,6 +406,23 @@ describe('openStorywarden', () => {
     );
   });
 
+  it('fails with the same error when an advancement lookup is injected', async () => {
+    const dataDir = await createTempDir();
+    const campaignId = inspect(dataDir).repos.campaigns.create({
+      name: 'Lost Pin',
+      playMode: 'solo',
+      systemModuleId: 'missing-system',
+      systemModuleVersion: '9.9.9',
+      activePolicyVersion: 1
+    });
+    // With a lookup injected, nothing resolves the default lookup; the installed check still runs.
+    const facade = open(dataDir, { advancementDerivedStateLookup: {} });
+
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow(
+      'Installed system not found: missing-system@9.9.9'
+    );
+  });
+
   it('resumes into onboarding when the campaign has no playable character', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
