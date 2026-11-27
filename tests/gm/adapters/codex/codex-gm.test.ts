@@ -181,7 +181,7 @@ describe('createCodexGmRuntime', () => {
           mcp_servers: {
             codex_dm: {
               args: expect.arrayContaining([
-                expect.stringContaining('src/mcp/server.ts'),
+                expect.stringContaining('src/entrypoints/mcp-server.ts'),
                 '--data-file',
                 path.join(dataDir, 'codex-dm.sqlite'),
                 '--campaign-id',
