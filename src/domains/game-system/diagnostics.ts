@@ -255,21 +255,19 @@ export type ModuleScopedDiagnostic = {
 
 /**
  * Collects error diagnostics for one module. Every diagnostic and related location it records
- * carries the bound identity, so call sites pass only what differs.
+ * carries the bound identity, so call sites pass only what differs. It appends to `diagnostics`,
+ * which a caller may pass in to share one list between several sinks.
  */
-export type ModuleDiagnosticsSink = {
-  readonly identity: ModuleDiagnosticIdentity;
-  readonly diagnostics: ModuleDiagnostic[];
-  error: (diagnostic: ModuleScopedDiagnostic) => void;
-  fileError: (code: string, message: string, file: string) => void;
-};
+export class ModuleDiagnosticsSink {
+  constructor(
+    readonly identity: ModuleDiagnosticIdentity,
+    readonly diagnostics: ModuleDiagnostic[] = []
+  ) {}
 
-export function createModuleDiagnosticsSink(
-  identity: ModuleDiagnosticIdentity,
-  diagnostics: ModuleDiagnostic[] = []
-): ModuleDiagnosticsSink {
-  const error = (diagnostic: ModuleScopedDiagnostic) => {
-    diagnostics.push(
+  error(diagnostic: ModuleScopedDiagnostic): void {
+    const { identity } = this;
+
+    this.diagnostics.push(
       createModuleDiagnostic({
         code: diagnostic.code,
         message: diagnostic.message,
@@ -288,14 +286,17 @@ export function createModuleDiagnosticsSink(
         }))
       })
     );
-  };
+  }
 
-  return {
-    identity,
-    diagnostics,
-    error,
-    fileError: (code, message, file) => {
-      error({ code, message, file });
-    }
-  };
+  fileError(code: string, message: string, file: string): void {
+    this.error({ code, message, file });
+  }
+}
+
+/** Migration wrapper for SW-65: authoring and tests still call it. Removed with the other `createX` wrappers. */
+export function createModuleDiagnosticsSink(
+  identity: ModuleDiagnosticIdentity,
+  diagnostics?: ModuleDiagnostic[]
+): ModuleDiagnosticsSink {
+  return new ModuleDiagnosticsSink(identity, diagnostics);
 }
