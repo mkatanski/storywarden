@@ -1,84 +1,84 @@
 import type {
-  NarrativeConsequenceStore,
   NarrativeStateRow,
-  NarrativeStateType,
-  NarrativeThreadStore,
-  RelationshipStateStore
+  NarrativeStateServiceDeps,
+  NarrativeStateSnapshot,
+  NarrativeStateType
 } from './types.js';
 
-/** The campaign's relationship, consequence and thread stores. */
-export type StateRecordDeps = {
-  campaignId: string;
-  relationships: RelationshipStateStore;
-  consequences: NarrativeConsequenceStore;
-  threads: NarrativeThreadStore;
-};
+/** The campaign's relationship, consequence and thread repositories. */
+export type NarrativeStateRecordsDeps = Pick<
+  NarrativeStateServiceDeps,
+  'campaignId' | 'relationships' | 'consequences' | 'threads'
+>;
 
-/** Loads a state row of the given type, or throws if the active campaign has none with that id. */
-export function getStateRecord(
-  deps: StateRecordDeps,
-  stateType: NarrativeStateType,
-  stateId: string
-): NarrativeStateRow {
-  if (stateType === 'relationship') {
-    const row = deps.relationships.get(stateId);
+/** Reads the campaign's state rows, never another campaign's. */
+export class NarrativeStateRecords {
+  constructor(private readonly deps: NarrativeStateRecordsDeps) {}
 
-    if (!row || row.campaignId !== deps.campaignId) {
-      throw new Error(`Narrative relationship not found: ${stateId}`);
+  /** Loads a state row of the given type, or throws if the active campaign has none with that id. */
+  get(stateType: NarrativeStateType, stateId: string): NarrativeStateRow {
+    const { campaignId } = this.deps;
+
+    if (stateType === 'relationship') {
+      const row = this.deps.relationships.get(stateId);
+
+      if (!row || row.campaignId !== campaignId) {
+        throw new Error(`Narrative relationship not found: ${stateId}`);
+      }
+
+      return row;
+    }
+
+    if (stateType === 'consequence') {
+      const row = this.deps.consequences.get(stateId);
+
+      if (!row || row.campaignId !== campaignId) {
+        throw new Error(`Narrative consequence not found: ${stateId}`);
+      }
+
+      return row;
+    }
+
+    const row = this.deps.threads.get(stateId);
+
+    if (!row || row.campaignId !== campaignId) {
+      throw new Error(`Narrative thread not found: ${stateId}`);
     }
 
     return row;
   }
 
-  if (stateType === 'consequence') {
-    const row = deps.consequences.get(stateId);
+  /** Finds a state row of any type in the active campaign. */
+  findAny(stateId: string): NarrativeStateRow | null {
+    const { campaignId } = this.deps;
+    const relationship = this.deps.relationships.get(stateId);
 
-    if (!row || row.campaignId !== deps.campaignId) {
-      throw new Error(`Narrative consequence not found: ${stateId}`);
+    if (relationship?.campaignId === campaignId) {
+      return relationship;
     }
 
-    return row;
+    const consequence = this.deps.consequences.get(stateId);
+
+    if (consequence?.campaignId === campaignId) {
+      return consequence;
+    }
+
+    const thread = this.deps.threads.get(stateId);
+
+    if (thread?.campaignId === campaignId) {
+      return thread;
+    }
+
+    return null;
   }
 
-  const row = deps.threads.get(stateId);
+  list(): NarrativeStateSnapshot {
+    const { campaignId } = this.deps;
 
-  if (!row || row.campaignId !== deps.campaignId) {
-    throw new Error(`Narrative thread not found: ${stateId}`);
+    return {
+      relationships: this.deps.relationships.listByCampaign(campaignId),
+      consequences: this.deps.consequences.listByCampaign(campaignId),
+      threads: this.deps.threads.listByCampaign(campaignId)
+    };
   }
-
-  return row;
-}
-
-/** Finds a state row of any type in the active campaign. */
-export function getAnyStateRecord(
-  deps: StateRecordDeps,
-  stateId: string
-): NarrativeStateRow | null {
-  const relationship = deps.relationships.get(stateId);
-
-  if (relationship?.campaignId === deps.campaignId) {
-    return relationship;
-  }
-
-  const consequence = deps.consequences.get(stateId);
-
-  if (consequence?.campaignId === deps.campaignId) {
-    return consequence;
-  }
-
-  const thread = deps.threads.get(stateId);
-
-  if (thread?.campaignId === deps.campaignId) {
-    return thread;
-  }
-
-  return null;
-}
-
-export function listNarrativeState(deps: StateRecordDeps) {
-  return {
-    relationships: deps.relationships.listByCampaign(deps.campaignId),
-    consequences: deps.consequences.listByCampaign(deps.campaignId),
-    threads: deps.threads.listByCampaign(deps.campaignId)
-  };
 }

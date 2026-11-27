@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { Visibility } from '#shared/visibility.js';
 import { formatJsonSchemaErrors } from '#shared/json-schema.js';
+import type { NarrativeConsequenceRow } from '../narrative-consequence-repository.js';
 import type { NarrativePromotion } from '../relationship-state-repository.js';
 import { assertRoleRefKind, resolveVisibility } from './kind-constraints.js';
-import type { ConsequenceKindDefinition, DetailSchemaValidator } from './kind-definitions.js';
+import type { ConsequenceKindDefinition, NarrativeKindCatalog } from './kind-definitions.js';
 import { resolveRef } from './refs.js';
-import type { NarrativeConsequenceStore, NarrativeRef, NarrativeRefResolver } from './types.js';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
 
-export type ConsequenceDeps = {
-  campaignId: string;
-  resolver: NarrativeRefResolver;
-  consequences: NarrativeConsequenceStore;
-  consequenceDefinition: (kind: string) => ConsequenceKindDefinition | null;
-  detailSchemaValidators: ReadonlyMap<string, DetailSchemaValidator>;
+export type NarrativeConsequencesDeps = Pick<
+  NarrativeStateServiceDeps,
+  'campaignId' | 'resolver' | 'consequences'
+> & {
+  kinds: NarrativeKindCatalog;
 };
 
 export type NarrativeConsequenceInput = {
@@ -26,88 +26,89 @@ export type NarrativeConsequenceInput = {
   promotion?: NarrativePromotion;
 };
 
-function assertConsequenceDetailMatchesSchema(
-  deps: ConsequenceDeps,
-  kind: string,
-  definition: ConsequenceKindDefinition | null,
-  detail: Record<string, unknown>
-) {
-  if (!definition) {
-    return;
+/** Records the campaign's consequences, each checked against its kind and detail schema. */
+export class NarrativeConsequences {
+  constructor(private readonly deps: NarrativeConsequencesDeps) {}
+
+  record(consequence: NarrativeConsequenceInput): NarrativeConsequenceRow {
+    const subject = resolveRef(this.deps.resolver, consequence.subject);
+    const target = resolveRef(this.deps.resolver, consequence.target);
+    const definition = this.deps.kinds.consequenceDefinition(consequence.kind);
+
+    if (definition) {
+      assertRoleRefKind(
+        'subject',
+        `consequence kind "${consequence.kind}"`,
+        definition.subjectKinds,
+        subject
+      );
+      assertRoleRefKind(
+        'target',
+        `consequence kind "${consequence.kind}"`,
+        definition.targetKinds,
+        target
+      );
+
+      if (!definition.scopes.includes(consequence.scope)) {
+        throw new Error(
+          `Invalid scope "${consequence.scope}" for consequence kind "${consequence.kind}"`
+        );
+      }
+    }
+
+    this.assertDetailMatchesSchema(consequence.kind, definition, consequence.detail);
+
+    const id = randomUUID();
+    this.deps.consequences.create({
+      id,
+      campaignId: this.deps.campaignId,
+      kind: consequence.kind,
+      subjectRefKind: subject?.kind ?? null,
+      subjectRefId: subject?.id ?? null,
+      targetRefKind: target?.kind ?? null,
+      targetRefId: target?.id ?? null,
+      scope: consequence.scope,
+      summary: consequence.summary,
+      detailJson: JSON.stringify(consequence.detail),
+      visibility: resolveVisibility(consequence.visibility, definition),
+      promotion: consequence.promotion ?? 'none',
+      status: 'active'
+    });
+
+    const row = this.deps.consequences.get(id);
+
+    if (!row) {
+      throw new Error(`Narrative consequence not found: ${id}`);
+    }
+
+    return row;
   }
 
-  const validate = deps.detailSchemaValidators.get(definition.detailSchema);
+  private assertDetailMatchesSchema(
+    kind: string,
+    definition: ConsequenceKindDefinition | null,
+    detail: Record<string, unknown>
+  ): void {
+    if (!definition) {
+      return;
+    }
 
-  if (!validate) {
-    throw new Error(
-      `Missing detail schema "${definition.detailSchema}" for consequence kind "${kind}"`
-    );
-  }
+    const validate = this.deps.kinds.detailSchemaValidator(definition.detailSchema);
 
-  if (validate(detail)) {
-    return;
-  }
-
-  throw new Error(
-    `Narrative consequence detail validation failed for kind "${kind}": ${formatJsonSchemaErrors(
-      validate.errors
-    )}`
-  );
-}
-
-export function recordNarrativeConsequence(
-  deps: ConsequenceDeps,
-  consequence: NarrativeConsequenceInput
-) {
-  const subject = resolveRef(deps.resolver, consequence.subject);
-  const target = resolveRef(deps.resolver, consequence.target);
-  const definition = deps.consequenceDefinition(consequence.kind);
-
-  if (definition) {
-    assertRoleRefKind(
-      'subject',
-      `consequence kind "${consequence.kind}"`,
-      definition.subjectKinds,
-      subject
-    );
-    assertRoleRefKind(
-      'target',
-      `consequence kind "${consequence.kind}"`,
-      definition.targetKinds,
-      target
-    );
-
-    if (!definition.scopes.includes(consequence.scope)) {
+    if (!validate) {
       throw new Error(
-        `Invalid scope "${consequence.scope}" for consequence kind "${consequence.kind}"`
+        `Missing detail schema "${definition.detailSchema}" for consequence kind "${kind}"`
       );
     }
+
+    if (validate(detail)) {
+      return;
+    }
+
+    throw new Error(
+      `Narrative consequence detail validation failed for kind "${kind}": ${formatJsonSchemaErrors(
+        validate.errors
+      )}`
+    );
   }
-
-  assertConsequenceDetailMatchesSchema(deps, consequence.kind, definition, consequence.detail);
-
-  const id = randomUUID();
-  deps.consequences.create({
-    id,
-    campaignId: deps.campaignId,
-    kind: consequence.kind,
-    subjectRefKind: subject?.kind ?? null,
-    subjectRefId: subject?.id ?? null,
-    targetRefKind: target?.kind ?? null,
-    targetRefId: target?.id ?? null,
-    scope: consequence.scope,
-    summary: consequence.summary,
-    detailJson: JSON.stringify(consequence.detail),
-    visibility: resolveVisibility(consequence.visibility, definition),
-    promotion: consequence.promotion ?? 'none',
-    status: 'active'
-  });
-
-  const row = deps.consequences.get(id);
-
-  if (!row) {
-    throw new Error(`Narrative consequence not found: ${id}`);
-  }
-
-  return row;
 }

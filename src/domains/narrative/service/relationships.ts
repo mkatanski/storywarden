@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { Visibility } from '#shared/visibility.js';
-import type { NarrativePromotion } from '../relationship-state-repository.js';
+import type { NarrativePromotion, RelationshipStateRow } from '../relationship-state-repository.js';
 import { assertRoleRefKind, refKindAllowed, resolveVisibility } from './kind-constraints.js';
-import type { RelationshipKindDefinition } from './kind-definitions.js';
-import type { NarrativeRef, NarrativeRefResolver, RelationshipStateStore } from './types.js';
+import type { NarrativeKindCatalog, RelationshipKindDefinition } from './kind-definitions.js';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
 
-export type RelationshipDeps = {
-  campaignId: string;
-  resolver: NarrativeRefResolver;
-  relationships: RelationshipStateStore;
-  relationshipDefinition: (kind: string) => RelationshipKindDefinition | null;
+export type RelationshipStatesDeps = Pick<
+  NarrativeStateServiceDeps,
+  'campaignId' | 'resolver' | 'relationships'
+> & {
+  kinds: NarrativeKindCatalog;
 };
 
 export type RelationshipStateInput = {
@@ -25,25 +25,6 @@ export type RelationshipStateInput = {
 
 function compareNarrativeRefs(left: NarrativeRef, right: NarrativeRef) {
   return left.kind.localeCompare(right.kind) || left.id.localeCompare(right.id);
-}
-
-function findRelationshipByNaturalKey(
-  deps: RelationshipDeps,
-  inputRef: {
-    kind: string;
-    source: NarrativeRef;
-    target: NarrativeRef;
-  }
-) {
-  return deps.relationships.listByCampaign(deps.campaignId).find((row) => {
-    return (
-      row.kind === inputRef.kind &&
-      row.sourceRefKind === inputRef.source.kind &&
-      row.sourceRefId === inputRef.source.id &&
-      row.targetRefKind === inputRef.target.kind &&
-      row.targetRefId === inputRef.target.id
-    );
-  });
 }
 
 /**
@@ -130,38 +111,60 @@ function assertRelationshipValueMode(
   }
 }
 
-export function upsertRelationshipState(
-  deps: RelationshipDeps,
-  relationship: RelationshipStateInput
-) {
-  const source = deps.resolver.assertResolvable(relationship.source);
-  const target = deps.resolver.assertResolvable(relationship.target);
-  const definition = deps.relationshipDefinition(relationship.kind);
+/** Upserts the campaign's relationships by kind and endpoints. */
+export class RelationshipStates {
+  constructor(private readonly deps: RelationshipStatesDeps) {}
 
-  const normalized = resolveRelationshipEndpoints(relationship.kind, definition, source, target);
-  assertRelationshipValueMode(relationship.kind, definition, relationship);
+  /**
+   * Adds the relationship, or updates the summary and values of the existing one. An existing
+   * relationship keeps its id, visibility, promotion and status.
+   */
+  upsert(relationship: RelationshipStateInput): RelationshipStateRow {
+    const source = this.deps.resolver.assertResolvable(relationship.source);
+    const target = this.deps.resolver.assertResolvable(relationship.target);
+    const definition = this.deps.kinds.relationshipDefinition(relationship.kind);
 
-  const existing = findRelationshipByNaturalKey(deps, {
-    kind: relationship.kind,
-    source: normalized.source,
-    target: normalized.target
-  });
-  const nextPromotion = existing?.promotion ?? relationship.promotion ?? 'none';
-  const nextStatus = existing?.status ?? 'active';
+    const normalized = resolveRelationshipEndpoints(relationship.kind, definition, source, target);
+    assertRelationshipValueMode(relationship.kind, definition, relationship);
 
-  return deps.relationships.upsert({
-    id: existing?.id ?? randomUUID(),
-    campaignId: deps.campaignId,
-    kind: relationship.kind,
-    sourceRefKind: normalized.source.kind,
-    sourceRefId: normalized.source.id,
-    targetRefKind: normalized.target.kind,
-    targetRefId: normalized.target.id,
-    summary: relationship.summary,
-    visibility: existing?.visibility ?? resolveVisibility(relationship.visibility, definition),
-    promotion: nextPromotion,
-    status: nextStatus,
-    strengthValue: relationship.strengthValue ?? null,
-    rankKey: relationship.rankKey ?? null
-  });
+    const existing = this.findByNaturalKey({
+      kind: relationship.kind,
+      source: normalized.source,
+      target: normalized.target
+    });
+    const nextPromotion = existing?.promotion ?? relationship.promotion ?? 'none';
+    const nextStatus = existing?.status ?? 'active';
+
+    return this.deps.relationships.upsert({
+      id: existing?.id ?? randomUUID(),
+      campaignId: this.deps.campaignId,
+      kind: relationship.kind,
+      sourceRefKind: normalized.source.kind,
+      sourceRefId: normalized.source.id,
+      targetRefKind: normalized.target.kind,
+      targetRefId: normalized.target.id,
+      summary: relationship.summary,
+      visibility: existing?.visibility ?? resolveVisibility(relationship.visibility, definition),
+      promotion: nextPromotion,
+      status: nextStatus,
+      strengthValue: relationship.strengthValue ?? null,
+      rankKey: relationship.rankKey ?? null
+    });
+  }
+
+  private findByNaturalKey(inputRef: {
+    kind: string;
+    source: NarrativeRef;
+    target: NarrativeRef;
+  }): RelationshipStateRow | undefined {
+    return this.deps.relationships.listByCampaign(this.deps.campaignId).find((row) => {
+      return (
+        row.kind === inputRef.kind &&
+        row.sourceRefKind === inputRef.source.kind &&
+        row.sourceRefId === inputRef.source.id &&
+        row.targetRefKind === inputRef.target.kind &&
+        row.targetRefId === inputRef.target.id
+      );
+    });
+  }
 }
