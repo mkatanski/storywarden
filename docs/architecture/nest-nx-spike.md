@@ -27,17 +27,17 @@ The prototypes ran on copies of `main` at `bbce92d` (and the parallel-test check
 
 ## Answers at a glance
 
-| #   | Question                  | Answer                                                                                                                                                                                                                                                                 |
-| --- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Build per app             | Bundle each app with rolldown to ESM. Oxc emits the decorator metadata from the tsconfig. better-sqlite3 always stays external; `mcp-server` also bundles its other dependencies to start fast.                                                                        |
-| 2   | Imports without `.js`     | `module: "preserve"` (bundler resolution). Type checking, the bundles and the tests resolve extensionless imports, and today's `.js` imports keep compiling.                                                                                                           |
-| 3   | Tests                     | Vitest 5 on Vite 8 through `@nx/vitest`, with Oxc (no plugin; `unplugin-swc` works too). The suite passes. Dropping `--no-file-parallelism` cuts it from 87 s to 28 s on 2 workers and 11 to 16 s on 6, once one flaky TUI test is fixed. A Nest context costs 1.4 ms. |
-| 4   | Dev loop                  | `npm run dev` builds through Nx, then runs the bundle with `node`, so ink owns the terminal. `nx run … --tui=false` also works; Nx's terminal UI must be off. `module:check` becomes an Nx target.                                                                     |
-| 5   | MCP child process         | `node <workspace>/apps/mcp-server/dist/main.js`, no loader. Today's server, bundled, answers `tools/list` in 214 ms against 815 ms; Nest should add about 40 ms. Own thin wrapper over the MCP SDK, not `@nestjs/mcp`.                                                 |
-| 6   | Decorators                | Confirmed: TC39 and legacy decorators cannot share one TypeScript project. A legacy `@Tool` keeps the same API and all five type-level checks.                                                                                                                         |
-| 7   | Drizzle on better-sqlite3 | Synchronous transactions and savepoints work. `@nestjs-cls/transactional` does not work with a synchronous driver: use an own `TransactionRunner`. drizzle-kit 1.0 `pull` is close; FTS5 and `DEFERRABLE` stay hand-written SQL.                                       |
-| 8   | ESLint                    | `nx.configs['flat/base']` plus `strictTypeChecked` with `projectService` works on project references. A small local rule catches `import type` of injected classes. Run lint through Nx.                                                                               |
-| 9   | CI                        | `nx affected` on pull requests, `nx run-many` on `main`, Nx's local cache through `actions/cache`. A clean run should drop from about 3 minutes to about 2.                                                                                                            |
+| #   | Question                  | Answer                                                                                                                                                                                                                                                                                               |
+| --- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Build per app             | Bundle each app with rolldown to ESM. Oxc emits the decorator metadata from the tsconfig. better-sqlite3 always stays external; `mcp-server` also bundles its other dependencies to start fast.                                                                                                      |
+| 2   | Imports without `.js`     | `module: "preserve"` (bundler resolution). Type checking, the bundles and the tests resolve extensionless imports, and today's `.js` imports keep compiling.                                                                                                                                         |
+| 3   | Tests                     | Vitest 5 on Vite 8 through `@nx/vitest`, with Oxc (no plugin; `unplugin-swc` works too). The suite passes. Vitest 5 plus file parallelism cuts it from 87 s to 28 s on 2 workers (Vitest 3 on 2 workers: 36.6 s) and about 11 s on 6, once one flaky TUI test is fixed. A Nest context costs 1.4 ms. |
+| 4   | Dev loop                  | `npm run dev` builds through Nx, then runs the bundle with `node`, so ink owns the terminal. `nx run … --tui=false` also works; Nx's terminal UI must be off. `module:check` becomes an Nx target.                                                                                                   |
+| 5   | MCP child process         | `node <workspace>/apps/mcp-server/dist/main.js`, no loader. Today's server, bundled, answers `tools/list` in 214 ms against 815 ms; Nest should add about 40 ms. Own thin wrapper over the MCP SDK, not `@nestjs/mcp`.                                                                               |
+| 6   | Decorators                | Confirmed: TC39 and legacy decorators cannot share one TypeScript project. A legacy `@Tool` keeps the same API and all five type-level checks.                                                                                                                                                       |
+| 7   | Drizzle on better-sqlite3 | Synchronous transactions and savepoints work. `@nestjs-cls/transactional` does not work with a synchronous driver: use an own `TransactionRunner`. drizzle-kit 1.0 `pull` is close; FTS5 and `DEFERRABLE` stay hand-written SQL.                                                                     |
+| 8   | ESLint                    | `nx.configs['flat/base']` plus `strictTypeChecked` with `projectService` works on project references. A small local rule catches `import type` of injected classes. Run lint through Nx.                                                                                                             |
+| 9   | CI                        | `nx affected` on pull requests, `nx run-many` on `main`, Nx's local cache through `actions/cache`. A clean run should drop from about 3 minutes to about 2.                                                                                                                                          |
 
 ## 1. Build per app
 
@@ -97,7 +97,7 @@ Three places locate files relative to their own source file, which no longer hol
 - the migrations folder (`src/infra/db/database.ts`): `./migrations/`;
 - the MCP server entry (`src/use-cases/tool-server/launch.ts`): `../../apps/mcp-server/main.ts`.
 
-Phase 1 must give each a location that survives bundling: copy the migrations next to the bundle as an asset (or import them as text), resolve the systems root from the workspace or from configuration, and let the TUI app tell the session where the built MCP server is (section 5).
+Phase 1 must give each a location that survives bundling: copy the migrations folder next to the bundle as an asset (Drizzle's migrator in phase 3 reads a folder at run time, so embedding them would not last), resolve the systems root from the workspace or from configuration, and let the TUI app tell the session where the built MCP server is (section 5).
 
 ### Recommendation
 
@@ -132,7 +132,7 @@ export default defineConfig({
 
 Libraries are not buildable: each app bundle compiles the libraries it imports from source. The apps' `package.json` files list the third-party packages they import, which keeps the external list honest (`@nx/dependency-checks` can enforce it).
 
-`mcp-server` is the exception to "dependencies stay external", because Codex starts it for every GM thread. Its config bundles every dependency except better-sqlite3 (a native addon), `@openai/codex-sdk` (it locates its own binary) and the optional Nest packages that `@nestjs/core` loads only when an app uses them (`@nestjs/microservices`, `@nestjs/websockets`, `@nestjs/platform-express`, `class-validator`, `class-transformer`). Measured with today's server: 214 ms with dependencies bundled against 241 ms external. With Nest the gap should grow to about 120 ms: Nest's packages cost about 160 ms when their 530 files load one by one, and about 40 ms bundled (section 5). rolldown bundled Nest, rxjs, MCP SDK v2 and Zod this way without errors, and the bundled thin wrapper served its 57 tools.
+`mcp-server` is the exception to "dependencies stay external", because Codex starts it for every GM thread. Its config bundles every dependency except better-sqlite3 (a native addon), `@openai/codex-sdk` (it locates its own binary) and the optional Nest packages that `@nestjs/core` loads only when an app uses them (`@nestjs/microservices`, `@nestjs/websockets`, `@nestjs/platform-express`, `class-validator`, `class-transformer`). Measured with today's server in one pass: 214 ms with dependencies bundled against 241 ms external (238 ms in the main table, an earlier pass). With Nest the gap should grow to about 120 ms: Nest's packages cost about 160 ms when their 530 files load one by one, and about 40 ms bundled (section 5). rolldown bundled Nest, rxjs, MCP SDK v2 and Zod this way without errors, and the bundled thin wrapper served its 57 tools.
 
 Why rolldown over the other working builds:
 
@@ -181,7 +181,7 @@ The full suite (178 files, 1387 tests) ran on copies of the repo with the legacy
 - Vitest 5.1 with `unplugin-swc`;
 - Vitest 5.1 through the `test` target that `@nx/vitest` infers (`vitest run`, cached, inputs `default`, `^default`, the Vitest version and the `CI` variable).
 
-Every setup passes every test except "serves tools when launched from a working directory outside the repository", which fails because tsx cannot find the tsconfig (section 5); the build removes that failure. Under `nx test`, five TUI tests also fail until colors are turned off (below).
+Every setup passes every test except "serves tools when launched from a working directory outside the repository", which fails because tsx cannot find the tsconfig (section 5). A launch from the built bundle should not depend on the working directory, so the build should remove that failure; that is reasoned, not tested. Under `nx test`, five TUI tests also fail until colors are turned off (below).
 
 ### What moving to Vitest 5 and Nx changes
 
@@ -234,7 +234,7 @@ The suite builds sessions or app scopes in about 85 places (`createLiveSession` 
 
 ### What changes
 
-Today `npm run dev` and `npm run module:check` run TypeScript through tsx. tsx cannot run Nest code (no decorator metadata), and Node's own type stripping cannot either: `node src/main.ts` fails with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` ("TypeScript parameter property is not supported in strip-only mode"), and decorators are not erasable syntax. That rules out the `serve` target that `@nx/rolldown/plugin` infers for a rolldown app (`node --watch src/main.ts`). Every app runs from its bundle.
+Today `npm run dev` and `npm run module:check` run TypeScript through tsx. tsx cannot run Nest code (no decorator metadata), and Node's own type stripping cannot either: `node src/main.ts` fails with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` ("TypeScript parameter property is not supported in strip-only mode"), and decorators are not erasable syntax. That rules out the `serve` target that `@nx/js/node` infers for a Node app from the `// @nx-target-name: serve` header in `src/main.ts` (`node --watch src/main.ts`); `@nx/rolldown/plugin` itself infers only `build`. Every app runs from its bundle.
 
 ### The TUI on a real terminal
 
@@ -257,7 +257,7 @@ The `module-check` app gets a `check-modules` target that depends on the app's `
 
 ### Recommendation
 
-- `npm run dev`: `nx run tui:build && node apps/tui/dist/main.js`. Nx builds the TUI and, through `implicitDependencies`, the MCP server; then `node` runs the bundle as a direct child of npm, so ink owns the terminal. `nx run tui:serve --tui=false` is the Nx-only equivalent.
+- `npm run dev`: `nx run tui:build --tui=false && node apps/tui/dist/main.js`. Nx builds the TUI and, through `implicitDependencies`, the MCP server; then `node` runs the bundle as a direct child of npm, so ink owns the terminal. `nx run tui:serve --tui=false` is the Nx-only equivalent.
 - Replace the inferred `serve` of each app with one that depends on `build` and runs the bundle. A watch mode (`rolldown --watch` plus `node --watch dist/main.js`) suits the MCP server and module-check; for the TUI a restart on every save is more disruptive than useful.
 - `npm run module:check`: `nx run module-check:check-modules`.
 
@@ -268,6 +268,8 @@ The `module-check` app gets a `check-modules` target that depends on the app's `
 Codex runs `process.execPath` with the absolute path of the built entry, `<workspace>/apps/mcp-server/dist/main.js`, and the same arguments as today, without `--import`. `parseMcpServerArgs` and its tests lose the leading `--import <loader> <entry>`.
 
 The play library cannot compute that path from its own `import.meta.url` once it is bundled into the TUI. The TUI app, which owns the composition, resolves it relative to its own bundle and provides it to the session through an injection token. The TUI project declares `implicitDependencies: ["mcp-server"]` and its `build` and `serve` targets depend on `^build`, so the MCP server is always built first.
+
+Tests that spawn the real MCP server need the bundle too: the stdio test (`tests/apps/mcp-server/server-stdio.test.ts`, through `tests/support/mcp-stdio.ts`), the golden session (`tests/e2e/golden-session.test.ts`, with `tests/support/scripted-codex.ts`) and `tests/use-cases/tool-server/mcp-server-process.test.ts`. Their projects' `test` targets depend on `mcp-server:build`. This spike measured the bundle's startup but did not run those tests against it; SW-74 must prove them against the bundle.
 
 Today the launch already depends on the working directory: with legacy decorators, `node --import tsx …/main.ts` started outside the repository cannot find `tsconfig.json`, compiles `@Tool` as a TC39 decorator and crashes (`TypeError: Cannot read properties of undefined (reading 'value')`); the TUI under the same condition fails with `React is not defined`. The MCP stdio test "serves tools when launched from a working directory outside the repository" catches it. A built entry has no such dependency. On Node 26, tsx also prints `DEP0205 module.register() is deprecated` on every start.
 
@@ -299,7 +301,7 @@ Where the time goes:
 
 ### `@nestjs/mcp` or an own wrapper
 
-`@nestjs/mcp` 0.0.5 works under an SWC-compiled ESM build: a provider injected by type is resolved, `McpStdioServer.listen()` serves stdio, and `McpStdioLogger` keeps Nest's log lines on stderr. It is not the right fit yet:
+`@nestjs/mcp` 0.0.5 works under an SWC-compiled ESM build, one file per source file and bundled: a provider injected by type is resolved, `McpStdioServer.listen()` serves stdio, and `McpStdioLogger` keeps Nest's log lines on stderr. It is not the right fit yet:
 
 - **Registration.** It scans decorated provider methods once, at module init. Imperative registration (`McpRegistry.register()`) is an open pull request. Today's server registers the session registry's tools in a loop, filtered by `isAvailable` (57 tools with a turn context, 56 without).
 - **Order.** `tools/list` follows the module structure: root providers first, then imported modules, then the `providers` array order, then method order. It is deterministic but implied. Today the order is an explicit list that the tool-table test pins.
@@ -581,13 +583,13 @@ jobs:
 
 ### Clean run time
 
-Measured locally on a copy with Nx 24.1 and Vitest 5 (14 cores, so parallel tasks gain more here than on a 2-vCPU runner):
+Measured locally on a copy with Nx 24.1 and Vitest 5 (14 cores, so parallel tasks gain more here than on a 2-vCPU runner). On the copy, `typecheck` and `check-modules` were the existing `check` and `module:check` scripts:
 
-| Run                                                                                                           | Time          |
-| ------------------------------------------------------------------------------------------------------------- | ------------- |
-| today's CI steps one after another: Prettier, ESLint, `tsc`, tests with `--no-file-parallelism`, module check | 82 s          |
-| Prettier, then `nx run-many -t lint check test module:check --parallel=3 --skip-nx-cache`, tests on 2 workers | 37 s          |
-| `npm ci` with a warm npm cache: today (385 packages) / with Nx, Vitest 5, SWC and Nest (796 packages)         | 3.8 s / 7.4 s |
+| Run                                                                                                                | Time          |
+| ------------------------------------------------------------------------------------------------------------------ | ------------- |
+| today's CI steps one after another: Prettier, ESLint, `tsc`, tests with `--no-file-parallelism`, module check      | 82 s          |
+| Prettier, then `nx run-many -t lint typecheck test check-modules --parallel=3 --skip-nx-cache`, tests on 2 workers | 37 s          |
+| `npm ci` with a warm npm cache: today (385 packages) / with Nx, Vitest 5, SWC and Nest (796 packages)              | 3.8 s / 7.4 s |
 
 Estimate for the 2-vCPU runner, from today's step times: `npm ci` about 15 s slower than today's 13 to 16 s; lint, type checking and tests overlapping, with the tests on 2 workers instead of 100 to 133 s sequential; rolldown builds in well under a second per app; about 3 s of Nx overhead. A clean run should take about 2 minutes instead of about 3, and a docs-only pull request well under a minute (checkout, `npm ci`, `sync:check`, Prettier). The first phase 1 pull request (SW-74) measures the real number.
 
@@ -603,13 +605,13 @@ The workflow above: `affected` for pull requests, `run-many` for `main`, the Nx 
 
 **TypeScript.** The TS solution setup that Nx 24 generates (npm workspaces, project references, `nx sync`). In `tsconfig.base.json`: `"module": "preserve"`, `experimentalDecorators`, `emitDecoratorMetadata`, `isolatedModules`, `strict`, `target` ES2023, plus `jsx: react-jsx` in the TUI's projects. Libraries are not buildable; their `exports` point at `./src/index.ts`. `tsc` only type-checks.
 
-**Apps.** Each app is bundled by rolldown to ESM with `keepNames` and the tsconfig's decorator options (section 1). `tui` and `module-check` keep their dependencies external; `mcp-server` bundles them except better-sqlite3, `@openai/codex-sdk` and Nest's optional packages. Migrations are copied next to the bundle or embedded, the systems root comes from configuration, and the TUI app provides the built MCP server's path. Every app runs on a Nest application context whose logger writes to stderr or is off. Codex launches `node <workspace>/apps/mcp-server/dist/main.js` with today's arguments; the server serves stdio through an own thin wrapper over the MCP SDK, in the session registry's order. `module-check` parses its arguments with `node:util` `parseArgs`.
+**Apps.** Each app is bundled by rolldown to ESM with `keepNames` and the tsconfig's decorator options (section 1). `tui` and `module-check` keep their dependencies external; `mcp-server` bundles them except better-sqlite3, `@openai/codex-sdk` and Nest's optional packages. The migrations folder is copied next to the bundle, the systems root comes from configuration, and the TUI app provides the built MCP server's path. Every app runs on a Nest application context whose logger writes to stderr or is off. Codex launches `node <workspace>/apps/mcp-server/dist/main.js` with today's arguments; the server serves stdio through an own thin wrapper over the MCP SDK, in the session registry's order. `module-check` parses its arguments with `node:util` `parseArgs`.
 
-**Tests.** `@nx/vitest`'s inferred `test` target and one `vitest.config.mts` per project, on Vite 8's Oxc transform, with `test.env.FORCE_COLOR = '0'` and without `--no-file-parallelism` (after SW-100). One test per app creates its root module's application context, so wiring mistakes fail in CI.
+**Tests.** `@nx/vitest`'s inferred `test` target and one `vitest.config.mts` per project, on Vite 8's Oxc transform, with `test.env.FORCE_COLOR = '0'` and without `--no-file-parallelism` (after SW-100). One test per app creates its root module's application context, so wiring mistakes fail in CI. The `test` targets of the projects whose tests spawn the real MCP server depend on `mcp-server:build`.
 
 **Lint.** The flat config in section 8, with the local `no-type-import-injection` rule, run through Nx.
 
-**Dev loop.** `npm run dev` is `nx run tui:build && node apps/tui/dist/main.js`; `npm run module:check` is `nx run module-check:check-modules`. Each app's `serve` target runs its bundle, not its sources.
+**Dev loop.** `npm run dev` is `nx run tui:build --tui=false && node apps/tui/dist/main.js`; `npm run module:check` is `nx run module-check:check-modules`. Each app's `serve` target runs its bundle, not its sources.
 
 **Persistence (phase 3).** Drizzle on the same better-sqlite3 connection, an own synchronous `TransactionRunner`, the hand-written baseline as Drizzle's first migration, an own migration runner, and FTS5 and the `DEFERRABLE` foreign keys in hand-written SQL (section 7).
 
@@ -618,8 +620,8 @@ The workflow above: `affected` for pull requests, `run-many` for `main`, the Nx 
 **Order in phase 1.**
 
 1. Switch to `"module": "preserve"`; today's `.js` imports keep compiling.
-2. Rewrite `@Tool`, turn on both decorator options and launch the MCP server from a build, in one PR; if they must be split, the tsx launch names the tsconfig explicitly in between (section 6).
-3. Replace the three `import.meta.url` resource lookups before the first bundle ships.
+2. Replace the three `import.meta.url` resource lookups: copy the migrations folder next to each bundle, take the systems root from configuration, and let the TUI provide the MCP server's path. The first bundle, the MCP server in step 3, breaks without them.
+3. Rewrite `@Tool`, turn on both decorator options and launch the MCP server from a build, in one PR, with the tests that spawn the server running against the bundle. If they must be split, the tsx launch names the tsconfig explicitly in between (section 6).
 4. Fix SW-100 before tests run in parallel.
 
 ### Effect on planned issues
@@ -648,6 +650,6 @@ The workflow above: `affected` for pull requests, `run-many` for `main`, the Nx 
 The `nestjs` and `nx` skills were written before this spike and leave these choices open. Phase 1 (SW-74) updates them:
 
 - `nx` (`references/generators.md`, `references/testing.md`) and `nestjs` (`references/toolchain.md`): rolldown 1.3 does emit decorator metadata, from the tsconfig or `transform.decorator`, and agrees with SWC on every case tried; it needs `keepNames`, and the Oxc helpers must be bundled. Vite 8's Oxc transform is not "partial" compared with SWC on those cases.
-- `nx` (`references/generators.md`): the `serve` target that `@nx/rolldown/plugin` infers runs `node --watch src/main.ts`, which cannot run this code.
+- `nx` (`references/generators.md`): the `serve` target that `@nx/js/node` infers from the `// @nx-target-name: serve` header runs `node --watch src/main.ts`, which cannot run this code; `@nx/rolldown/plugin` infers only `build`.
 - `nestjs` (`references/toolchain.md`): the open questions (bundler, ESM or CommonJS, SWC or `tsc`, the dev runner, TypeScript 7's metadata) are answered here; TypeScript 7's emit no longer matters because `tsc` does not emit.
 - `nestjs` (`references/cli-and-mcp.md`): `nest-commander` 3.21 works from ESM on Nest 12, and the `overrides` entry silences the peer warning; the repo uses an application context with `parseArgs` instead. `@nestjs/mcp` masks non-HTTP errors as "Internal server error" and lists tools in module order.
