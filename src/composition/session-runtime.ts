@@ -2,18 +2,16 @@ import { CadenceSessionModule } from '#domains/cadence/index.js';
 import { CampaignSessionModule } from '#domains/campaign/index.js';
 import type { ToolContext, ToolEventMetadata } from '#tools/context.js';
 import type { CampaignRuntime } from './campaign-runtime.js';
-import { buildSaveCheckpoint } from './checkpoint-saving.js';
 
 /**
  * The session scope: the campaign scope it was built on, the session-scope module of each domain,
- * `saveCheckpoint`, and the session's tool context.
+ * and the session's tool context.
  */
 export type SessionRuntime = {
   campaignRuntime: CampaignRuntime;
   sessionId: string;
   cadence: CadenceSessionModule;
   campaign: CampaignSessionModule;
-  saveCheckpoint: (label: string) => Promise<string>;
   toolContext: ToolContext;
 };
 
@@ -22,12 +20,14 @@ export type SessionRuntimeInput = {
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => ToolEventMetadata | undefined;
   turnContextAvailable: boolean;
+  /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
+  saveCheckpoint: (label: string) => Promise<string>;
 };
 
 /** The one `ToolContext` of the session, over the modules of the app, campaign and session scopes. */
 function buildToolContext(
   campaignRuntime: CampaignRuntime,
-  session: Pick<SessionRuntime, 'cadence' | 'saveCheckpoint'>,
+  cadence: CadenceSessionModule,
   input: SessionRuntimeInput
 ): ToolContext {
   const { storage, campaign, actors } = campaignRuntime;
@@ -63,18 +63,18 @@ function buildToolContext(
     rules: storage.rules.rules,
     sessions: storage.campaign.sessions,
     checkpoints: storage.campaign.checkpoints,
-    saveCheckpoint: session.saveCheckpoint,
+    saveCheckpoint: input.saveCheckpoint,
     listScopedCharacterSummaries: () => actors.characterScope.listSummaries(),
     characterService,
-    cadenceService: session.cadence.cadenceService,
+    cadenceService: cadence.cadenceService,
     resolutionService: campaignRuntime.resolution.resolutionService
   };
 }
 
 /**
- * Builds the session-scope modules on a campaign runtime, plus `saveCheckpoint` and the one
- * `ToolContext` for the tool registry, the same for every caller of the registry, in the live
- * session and in the MCP server process alike.
+ * Builds the session-scope modules on a campaign runtime, plus the one `ToolContext` for the tool
+ * registry, the same for every caller of the registry, in the live session and in the MCP server
+ * process alike.
  */
 export function createSessionRuntime(
   campaignRuntime: CampaignRuntime,
@@ -98,14 +98,12 @@ export function createSessionRuntime(
     storage.campaign,
     storage.audit
   );
-  const saveCheckpoint = buildSaveCheckpoint(campaignRuntime, sessionId);
 
   return {
     campaignRuntime,
     sessionId,
     cadence,
     campaign: campaignSession,
-    saveCheckpoint,
-    toolContext: buildToolContext(campaignRuntime, { cadence, saveCheckpoint }, input)
+    toolContext: buildToolContext(campaignRuntime, cadence, input)
   };
 }

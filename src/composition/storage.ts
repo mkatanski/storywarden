@@ -14,11 +14,13 @@ import { NarrativeModule } from '#domains/narrative/index.js';
 import { RulesModule } from '#domains/rules/index.js';
 
 /**
- * The app scope: the database, its transaction runner, the data directory, and the app-scope
- * module of each domain, which hold every repository on the database.
+ * The app scope: the database, its transaction runner, the database file and its directory, and
+ * the app-scope module of each domain, which hold every repository on the database. One process
+ * opens one storage on a database file and shares it; whoever opened it closes `db`.
  */
 export type Storage = {
   db: GameDb;
+  dataFile: string;
   dataDir: string;
   transaction: TransactionRunner;
   audit: AuditModule;
@@ -40,6 +42,7 @@ export function openStorage(dataFile: string): Storage {
 
   return {
     db,
+    dataFile,
     dataDir: path.dirname(dataFile),
     transaction: (work) => runInTransaction(db, work),
     audit: new AuditModule(db),

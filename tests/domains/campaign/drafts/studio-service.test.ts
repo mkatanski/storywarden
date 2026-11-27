@@ -104,6 +104,33 @@ describe('studio service', () => {
     await expect(fs.readFile(`${rootDir}/broken-promotion/campaign.md`, 'utf8')).rejects.toThrow();
   });
 
+  it('removes the generated draft and its directory if canon promotion throws synchronously', async () => {
+    const service = new StudioService({
+      generateDraft: () =>
+        Promise.resolve({
+          slug: 'sync-broken-promotion',
+          title: 'Sync Broken Promotion',
+          synopsis: 'The canon repository throws before returning a promise.'
+        }),
+      promoteDraft: () => {
+        throw new Error('canon write failed');
+      }
+    });
+
+    await expect(
+      service.generateCampaign({
+        rootDir,
+        theme: 'rollback',
+        playMode: 'solo'
+      })
+    ).rejects.toThrow('canon write failed');
+
+    await expect(
+      fs.readFile(`${rootDir}/sync-broken-promotion/campaign.md`, 'utf8')
+    ).rejects.toThrow();
+    await expect(fs.stat(`${rootDir}/sync-broken-promotion`)).rejects.toThrow();
+  });
+
   it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {
     const service = new StudioService({
       generateDraft: () =>

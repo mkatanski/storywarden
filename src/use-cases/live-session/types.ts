@@ -10,12 +10,17 @@ import type { Narration } from '../api/views.js';
 
 export type OpeningKind = 'new_session' | 'resume';
 
-/** What `createLiveSession` returns: the session handle plus what the facade and tests use. */
+/** What `openLiveSession` returns: the session handle plus what the facade and tests use. */
 export type LiveSession = SessionHandle & {
   readonly dataFile: string;
   readonly model: string;
   runOpening(kind: OpeningKind): Promise<Narration>;
   listEvents(limit?: number): AuditEventEntry[];
+};
+
+/** What `createLiveSession` returns: a live session on storage of its own, which `close()` closes. */
+export type StandaloneLiveSession = LiveSession & {
+  close(): void;
 };
 
 export type LiveSessionOptions = {

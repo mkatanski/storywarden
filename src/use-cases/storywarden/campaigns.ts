@@ -30,7 +30,7 @@ export function createCampaign(
   }
 
   const campaign = createCampaignWithPolicy(
-    { dataDir: context.dataDir, campaigns: context.storage.campaign.campaigns },
+    { dataDir: context.storage.dataDir, campaigns: context.storage.campaign.campaigns },
     { name, playMode, systemModuleId: systemId, systemModuleVersion: systemVersion }
   );
 

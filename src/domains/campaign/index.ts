@@ -1,8 +1,6 @@
 // Public API of the campaign domain. Code outside src/domains/campaign/ imports only from here.
 // It exports the modules, the interfaces and data types, the service classes as types, and pure
-// functions. Only the modules construct the classes, so no `Sqlite*` class is exported. The one
-// exception is `StudioService`, which the local studio use case still constructs on a database of
-// its own; it moves into a module when the studio shares the process's storage.
+// functions. Only the modules construct the classes, so no `Sqlite*` class is exported.
 export { buildCampaignDir, ensureCampaignPolicyFile, toDirectoryUrl } from './campaign-files.js';
 export { CampaignModule } from './campaign-module.js';
 export type {
@@ -13,10 +11,11 @@ export type {
 } from './campaign-repository.js';
 export { CampaignSessionModule } from './campaign-session-module.js';
 export type { CampaignSessionScope } from './campaign-session-module.js';
+export { CampaignStudioModule } from './campaign-studio-module.js';
+export type { CampaignStudioScope } from './campaign-studio-module.js';
 export type { CanonEntry, CanonRepository, PromoteCanonEntryInput } from './canon-repository.js';
 export type { CheckpointService, CheckpointSummary } from './checkpoints.js';
-export { StudioService } from './drafts/studio-service.js';
-export type { StudioServiceDeps } from './drafts/studio-service.js';
+export type { StudioService, StudioServiceDeps } from './drafts/studio-service.js';
 export type { PolicyDiffEntry } from './policy/policy-diff.js';
 export { loadCampaignPolicy } from './policy/policy-loader.js';
 export type { PolicyService, PolicyServiceDeps } from './policy/policy-service.js';
