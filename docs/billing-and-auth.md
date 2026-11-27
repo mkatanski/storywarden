@@ -25,7 +25,7 @@ Operationally:
 
 Current code behavior:
 
-- this is the default provider in `src/config/env.ts`
+- this is the default provider in `src/infra/config/env.ts`
 - no `apiKey` is passed to the SDK in this mode
 - the app still uses `@openai/codex-sdk`; only the auth path differs
 
@@ -47,7 +47,7 @@ Current code behavior:
 
 - `OPENAI_API_KEY` is required in this mode
 - the app still uses `@openai/codex-sdk`
-- the SDK receives `apiKey` explicitly from `src/providers/codex-sdk.ts`
+- the SDK receives `apiKey` explicitly from `src/gm/adapters/codex/codex-sdk.ts`
 
 ## Non-Mixing Rule
 
@@ -55,8 +55,8 @@ Current code behavior:
 
 Current implementation already follows that rule:
 
-- provider selection happens in `src/config/env.ts`
-- only `openai_api` passes `apiKey` into the SDK in `src/providers/codex-sdk.ts`
+- provider selection happens in `src/infra/config/env.ts`
+- only `openai_api` passes `apiKey` into the SDK in `src/gm/adapters/codex/codex-sdk.ts`
 - if `OPENAI_API_KEY` exists in the environment but the provider is `codex_subscription`, the key is ignored by the provider layer
 
 So the effective runtime behavior today is:
@@ -70,9 +70,9 @@ Yes.
 
 Today the live GM runtime and studio generation path both go through the Codex SDK:
 
-- `src/gm/codex-gm.ts`
+- `src/gm/adapters/codex/codex-gm.ts`
 - `src/app/studio.ts`
-- `src/providers/codex-sdk.ts`
+- `src/gm/adapters/codex/codex-sdk.ts`
 
 That means:
 

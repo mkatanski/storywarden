@@ -60,26 +60,37 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## Key Paths
 
+`src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
+
+- `src/entrypoints/`: process entry points: `cli.tsx` (the TUI), `module-check.ts` (`npm run module:check`), `mcp-server.ts` (the MCP server process that Codex launches)
+- `src/tui/`: the ink terminal UI
 - `src/app/bootstrap.ts`: public entry for the live session (`createLiveSession`)
 - `src/app/live-session/`: session setup, GM narration and lifecycle, and the slash-command handler map (`command-maps.ts`, one handler per command in `command-handlers/`)
-- `src/app/shell.ts`: the campaign shell used before a session is attached; `src/app/cli-shell/` holds its campaign wizard, campaign commands, and character onboarding
-- `src/gm/`: Codex GM runtime and instruction assembly
-- `src/mcp/server.ts`: local MCP stdio server; registers every tool from the registry in a loop
+- `src/app/shell.ts`: the campaign shell used before a session is attached; `src/app/shell/` holds its campaign wizard, campaign commands, and character onboarding
+- `src/gm/`: GM runtime types and instruction assembly; `gm/adapters/codex/` is the Codex SDK adapter, `gm/prompts/` resolves prompt fragments, `gm/context/` builds the context packet
+- `src/mcp/server.ts`: the MCP stdio server; registers every tool from the registry in a loop
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
-- `src/runtime/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples
-- `src/engine/persistent-tool-registry.ts`: opens the runtime container for the MCP server process and builds its tool registry
-- `src/modules/`: system module discovery, loading, containment, and authoring validation
-- `src/policy/`: campaign policy schema and loader
-- `src/prompts/`: prompt fragment resolution
-- `src/memory/`: context packet and event log
-- `src/audit/`: visibility and owner-audit helpers
-- `src/characters/`: character schema, creation, import/export, and reconciliation
-- `src/resolution/`: generic mechanical resolution contracts and evaluators
-- `src/character-state/`: resources, effects, recovery, and runtime projection
-- `src/cadence/`: combat, initiative, travel, rest, and progression state
-- `src/narrative-state/`: refs, narrative state, packet projection, and influence hooks
+- `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples. `persistent-tool-registry.ts` opens it for the MCP server process
+- `src/system-modules/`: system module discovery, loading, containment, validation, the capability contract, and the built-in advancement providers
+- `src/module-authoring/`: the `module:check` checker and the example runner
+- `src/domains/campaign/`: campaigns, canon, checkpoints, campaign files, `policy/` (campaign policy schema, loader, versions), `sessions/` (sessions, scene, recap), `drafts/` (campaign drafts)
+- `src/domains/actors/`: runtime subjects: `characters/` (schema, creation, import/export, reconciliation), `state/` (resources, effects, recovery, runtime projection), `advancement/`, `owned-collections/` (items, prepared powers), `encounter-entities/`
+- `src/domains/resolution/`: generic mechanical resolution contracts and evaluators, and dice
+- `src/domains/cadence/`: combat, initiative, travel, rest, and progression state
+- `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
+- `src/domains/rules/`: rules packs, compendium, and rules search
+- `src/domains/audit/`: event log, turns, turn explanations, and owner audit
+- `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), and env config (`config/`)
+- `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
 - `systems/`: versioned game systems
-- `tests/`: regression and integration coverage
+- `tests/`: regression and integration coverage; mirrors `src/`
+
+## Layout and Import Rules
+
+- Imports inside one top-level folder of `src/`, or inside one domain, are relative. Everything else uses the `#` aliases from `package.json` `imports`, for example `#domains/cadence/index.js`. Tests import source code only through aliases.
+- Each domain's `index.ts` is its public API and only re-exports. Code outside a domain imports it through that file.
+- Which folders may import which, and which domains may import which, is listed in `docs/architecture/invariants.md` and enforced by `eslint/boundaries.mjs`. A new domain-to-domain dependency is a one-line change to `DOMAIN_ALLOWLIST` there, and it must keep the domain graph acyclic.
+- `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders and domains.
 
 ## How To Work Safely
 
@@ -88,33 +99,37 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Keep system-specific behavior in system modules, not in core runtime code.
 - If you change bootstrap, also inspect:
   - `tests/app/live-session/*.test.ts`
-  - `tests/gm/codex-gm.test.ts`
+  - `tests/gm/adapters/codex/codex-gm.test.ts`
   - `tests/e2e/golden-session.test.ts`
 - If you change rules lookup behavior, inspect:
-  - `tests/rules/rules-service.test.ts`
+  - `tests/domains/rules/rules-service.test.ts`
   - `tests/app/live-session/*.test.ts`
 - If you change prompt or policy loading, inspect:
-  - `tests/policy/policy-loader.test.ts`
-  - `tests/prompts/prompt-resolver.test.ts`
-  - `tests/gm/codex-gm.test.ts`
+  - `tests/domains/campaign/policy/policy-loader.test.ts`
+  - `tests/gm/prompts/prompt-resolver.test.ts`
+  - `tests/gm/adapters/codex/codex-gm.test.ts`
 - If you change event-log or audit behavior, inspect:
-  - `tests/memory/event-log.test.ts`
-  - `tests/audit/turn-audit.test.ts`
+  - `tests/domains/audit/event-log.test.ts`
+  - `tests/domains/audit/turn-audit.test.ts`
   - `tests/app/live-session/*.test.ts`
 - If you change narrative-state behavior, inspect:
-  - `tests/narrative-state/*.test.ts`
+  - `tests/domains/narrative/*.test.ts`
   - `tests/tools/narrative.test.ts`
   - `tests/app/live-session/*.test.ts`
 - If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
   - `tests/mcp/server.test.ts`
   - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
   - `tests/tools/tool-table.test.ts`
-  - `tests/providers/codex-sdk.test.ts`
+  - `tests/gm/adapters/codex/codex-sdk.test.ts`
   - `docs/codex-runtime-notes.md`
 - If you change module authoring contracts, inspect:
-  - `tests/modules/module-check*.test.ts`
-  - `tests/modules/module-loader*.test.ts`
-  - `tests/modules/examples.test.ts`
+  - `tests/module-authoring/module-check*.test.ts`
+  - `tests/system-modules/module-loader*.test.ts`
+  - `tests/module-authoring/examples.test.ts`
+- If you change the layout or the import rules, inspect:
+  - `eslint/boundaries.mjs`
+  - `tests/architecture/*.test.ts`
+  - `docs/architecture/invariants.md`
 
 ## Verification
 
@@ -127,7 +142,7 @@ Run these before claiming completion (CI runs the same checks plus `npm run modu
 
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or per-file config; fix the type or the code instead.
 
-ESLint also caps code in `src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `src/rules/rules-service.ts` does with `src/rules/rules-service/`.
+ESLint also caps code in `src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `src/domains/rules/rules-service.ts` does with `src/domains/rules/rules-service/`.
 
 If you are verifying `main` while extra git worktrees exist under `.worktrees/`, prefer:
 
