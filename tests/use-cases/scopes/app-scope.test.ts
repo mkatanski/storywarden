@@ -85,7 +85,7 @@ describe('AppScope', () => {
     }
   });
 
-  it('closes its connection once; closing it again does nothing', async () => {
+  it('closes its connection, and a second close() does not throw', async () => {
     const dir = await createTempDir();
     const appScope = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
 
