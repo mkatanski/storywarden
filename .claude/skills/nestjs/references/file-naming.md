@@ -3,9 +3,9 @@
 Sources: `@nestjs/schematics` 12.0.17 templates, docs.nestjs.com "CLI > Usages", the CQRS
 recipe and `kamilmysliwiec/nest-cqrs-example`. Checked 2026-11-27.
 
-The owner decided that this repo uses NestJS file suffixes. The target architecture spec
-(SW-72) fixes the full list; until it lands, use the table below and the examples in
-`ddd-feature-layout.md`.
+The owner decided that this repo uses NestJS file suffixes. The full, closed list for this
+repo is in `docs/architecture/nest-nx-target.md`, section 3; the tables below are the framework's
+background.
 
 ## Rules
 
@@ -68,5 +68,5 @@ owner listed for this repo, and the ones that follow from the same scheme:
 
 The sample groups handlers as `commands/impl/*.command.ts` plus `commands/handlers/*.handler.ts`,
 with a `handlers/index.ts` that defines an array of handlers spread into `providers`. In this
-repo an `index.ts` only re-exports, so list the handlers in the module, or put the array in a
-named file such as `command-handlers.ts`; the spec picks one.
+repo an `index.ts` only re-exports, so the module lists the handlers in `providers` directly,
+and each handler sits next to its command or query (target spec, section 7.1).

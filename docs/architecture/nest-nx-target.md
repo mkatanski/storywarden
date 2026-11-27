@@ -1,0 +1,1214 @@
+# Target Architecture: NestJS on Nx
+
+This is the agreed design for moving Storywarden to an Nx monorepo of NestJS apps and
+bounded-context libraries (Linear project "Storywarden on NestJS and Nx", issues SW-72 to SW-98).
+Every later issue in the project builds on it. Where an issue's text and this document disagree,
+this document wins; an issue that changes a decision here updates this document in the same PR.
+
+Until the move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as
+it is. This document describes where it goes. The file map,
+[`nest-nx-file-map.csv`](nest-nx-file-map.csv), gives every file under `src/` and `tests/` its new
+path.
+
+The toolchain (compiler, bundler, module format, test transform, MCP launch, transactions) comes
+from the toolchain spike, SW-73, in `docs/architecture/nest-nx-spike.md`. Section 14 records what
+this design takes from it; nothing else here depends on a toolchain choice.
+
+## Contents
+
+1. Nx layout
+2. Context map
+3. Names
+4. NestJS modules
+5. Scopes and run-time context
+6. MCP tools
+7. CQRS and the domain model
+8. Transactions
+9. Tests
+10. The file map
+11. Where every current concept goes
+12. `CLAUDE.md` and repo skills
+13. Phases at a glance
+14. Toolchain decisions from the spike
+
+---
+
+## 1. Nx layout
+
+### 1.1 Workspace tree
+
+```
+apps/
+  tui/                  the player's terminal app (ink) on a Nest application context
+  mcp-server/           the MCP stdio server for one session
+  mcp-server-e2e/       end-to-end specs: the golden session, MCP stdio and the tools/list snapshot
+  module-check/         the module authoring CLI (nest-commander)
+libs/
+  audit/  rules/  characters/  combat/  checks/  campaigns/  narrative/  game-systems/  play/
+    src/
+      domain/             types and schemas, pure rules, later aggregates, entities, value objects, events
+      application/        services, ports (abstract classes), later commands, queries and handlers
+      infrastructure/     persistence (SQLite, later Drizzle), file loaders, adapters
+      presenters/mcp/     <area>.tools.ts and dto/: the GM's tools are this library's controllers
+      testing/            fakes, seeds and fixtures for specs (entry point @storywarden/<lib>/testing)
+      <context>.module.ts the library's one Nest module
+      index.ts            the public API: re-exports only
+  core/                   config, database, ai, filesystem, mcp (one library, several entry points)
+  shared/                 domain (shared kernel and domain bases), util, testing
+  plugins/dnd5e-srd-v1/   the advancement provider of the D&D 5e SRD modules
+systems/                  versioned game system modules (content, unchanged)
+tools/architecture/       specs that pin the workspace rules (tags, layer rule); added by SW-76
+eslint/layers.mjs         the layer rule inside each library; added by SW-76
+```
+
+There is no `src/` and no `tests/` folder at the end of phase 1.
+
+### 1.2 Projects
+
+| Project folder              | Nx project name                    | Tags                                 | Entry points (import paths)                                                       |
+| --------------------------- | ---------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `apps/tui`                  | `@storywarden/tui`                 | `scope:tui`, `type:app`              | none                                                                              |
+| `apps/mcp-server`           | `@storywarden/mcp-server`          | `scope:mcp-server`, `type:app`       | none                                                                              |
+| `apps/mcp-server-e2e`       | `@storywarden/mcp-server-e2e`      | `scope:mcp-server`, `type:e2e`       | none                                                                              |
+| `apps/module-check`         | `@storywarden/module-check`        | `scope:module-check`, `type:app`     | none                                                                              |
+| `libs/audit`                | `@storywarden/audit`               | `scope:audit`, `type:feature`        | `@storywarden/audit`, `@storywarden/audit/testing`                                |
+| `libs/rules`                | `@storywarden/rules`               | `scope:rules`, `type:feature`        | `@storywarden/rules`, `/testing`                                                  |
+| `libs/characters`           | `@storywarden/characters`          | `scope:characters`, `type:feature`   | `@storywarden/characters`, `/testing`                                             |
+| `libs/combat`               | `@storywarden/combat`              | `scope:combat`, `type:feature`       | `@storywarden/combat`, `/testing`                                                 |
+| `libs/checks`               | `@storywarden/checks`              | `scope:checks`, `type:feature`       | `@storywarden/checks`, `/testing`                                                 |
+| `libs/campaigns`            | `@storywarden/campaigns`           | `scope:campaigns`, `type:feature`    | `@storywarden/campaigns`, `/testing`                                              |
+| `libs/narrative`            | `@storywarden/narrative`           | `scope:narrative`, `type:feature`    | `@storywarden/narrative`, `/testing`                                              |
+| `libs/game-systems`         | `@storywarden/game-systems`        | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                           |
+| `libs/play`                 | `@storywarden/play`                | `scope:play`, `type:feature`         | `@storywarden/play`, `/testing`                                                   |
+| `libs/core`                 | `@storywarden/core`                | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/filesystem`, `/mcp`, `/testing` |
+| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/util`, `/testing`                                 |
+| `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                |
+| `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                              |
+
+Rules for names and paths:
+
+- Every import between projects uses an `@storywarden/...` path. Imports inside a project are
+  relative and carry no `.js` suffix (`./combat.service`, not `./combat.service.js`).
+- An import path names a project's entry point, never a file inside it:
+  `@storywarden/combat`, never `@storywarden/combat/src/application/combat.service`.
+- `core` and `shared` are one project each with several entry points, because their parts are
+  small and change together; a context library has one main entry point. Each entry point is an
+  `index.ts` in its folder (`libs/core/src/database/index.ts`), which only re-exports.
+- A package name has at most one `/`, so the plugin is `@storywarden/plugin-dnd5e-srd-v1`, not
+  `@storywarden/plugins/dnd5e-srd-v1`. A second plugin is a sibling folder under `libs/plugins/`.
+- Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
+  so commands read `nx test @storywarden/combat`.
+
+How the import paths resolve (npm workspaces with TypeScript project references, or
+`tsconfig.base.json` `paths`) is a toolchain question; see section 14.
+
+### 1.3 Granularity: one library per bounded context
+
+Decision: **one Nx library per bounded context, with the four layers as folders inside it**, as in
+the owner's `alarms` app. Not one library per layer.
+
+Why:
+
+- One feature stays in one folder. That is the readability goal of the whole project.
+- Four libraries per context would mean about 40 projects, each with its own `package.json`,
+  tsconfig files and lint target, and imports between the layers of one context would go through
+  public entry points. The layer split is a rule about folders, not about deployable units.
+- A library per layer only buys enforcement, and section 1.6 gets the same enforcement with one
+  lint rule.
+
+Example: combat's service and its SQLite repository both live in `libs/combat`
+(`src/application/combat.service.ts`,
+`src/infrastructure/persistence/sqlite-combat-state.repository.ts`), and from phase 2 the service
+reaches the repository through the port in `src/application/ports/`.
+
+### 1.4 Tags and dependency constraints
+
+Every project has exactly one `scope:` tag and one `type:` tag. `@nx/enforce-module-boundaries`
+gets these constraints (SW-76 writes them into `eslint.config.mjs`):
+
+```js
+depConstraints: [
+  // What kind of project may depend on what kind.
+  { sourceTag: 'type:app', onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared'] },
+  { sourceTag: 'type:e2e', onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared'] },
+  {
+    sourceTag: 'type:feature',
+    onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared', 'type:plugin']
+  },
+  { sourceTag: 'type:plugin', onlyDependOnLibsWithTags: ['type:feature', 'type:shared'] },
+  { sourceTag: 'type:core', onlyDependOnLibsWithTags: ['type:core', 'type:shared'] },
+  { sourceTag: 'type:shared', onlyDependOnLibsWithTags: ['type:shared'] },
+  { sourceTag: 'type:tooling', onlyDependOnLibsWithTags: [] },
+
+  // Which context may depend on which: today's DOMAIN_ALLOWLIST with the new names.
+  { sourceTag: 'scope:audit', onlyDependOnLibsWithTags: ['scope:core', 'scope:shared'] },
+  {
+    sourceTag: 'scope:rules',
+    onlyDependOnLibsWithTags: ['scope:audit', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:characters',
+    onlyDependOnLibsWithTags: ['scope:audit', 'scope:rules', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:combat',
+    onlyDependOnLibsWithTags: ['scope:characters', 'scope:audit', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:checks',
+    onlyDependOnLibsWithTags: ['scope:characters', 'scope:audit', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:campaigns',
+    onlyDependOnLibsWithTags: ['scope:characters', 'scope:audit', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:narrative',
+    onlyDependOnLibsWithTags: [
+      'scope:characters',
+      'scope:audit',
+      'scope:campaigns',
+      'scope:core',
+      'scope:shared'
+    ]
+  },
+  {
+    sourceTag: 'scope:game-systems',
+    onlyDependOnLibsWithTags: [
+      'scope:characters',
+      'scope:combat',
+      'scope:checks',
+      'scope:narrative',
+      'scope:rules',
+      'scope:plugins',
+      'scope:core',
+      'scope:shared'
+    ]
+  },
+  {
+    sourceTag: 'scope:play',
+    onlyDependOnLibsWithTags: ['type:feature', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:plugins',
+    onlyDependOnLibsWithTags: ['scope:characters', 'scope:rules', 'scope:shared']
+  },
+  { sourceTag: 'scope:core', onlyDependOnLibsWithTags: ['scope:shared'] },
+  { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: [] },
+
+  // Apps.
+  { sourceTag: 'scope:tui', onlyDependOnLibsWithTags: ['scope:play', 'scope:shared'] },
+  {
+    sourceTag: 'scope:mcp-server',
+    onlyDependOnLibsWithTags: ['type:feature', 'scope:core', 'scope:shared']
+  },
+  {
+    sourceTag: 'scope:module-check',
+    onlyDependOnLibsWithTags: ['scope:game-systems', 'scope:core', 'scope:shared']
+  }
+];
+```
+
+How this follows from today's rules:
+
+| Today (`eslint/boundaries.mjs`)                               | Target                                                                                  | Why it changes                                                                      |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `actors` → `audit`, `rules`                                   | `characters` → `audit`, `rules`                                                         | renamed                                                                             |
+| `cadence` → `actors`, `audit`                                 | `combat` → `characters`, `audit`                                                        | renamed                                                                             |
+| `resolution` → `actors`                                       | `checks` → `characters`, `audit`                                                        | new edge `checks` → `audit`: the resolution tools moved in and log to the event log |
+| `rules` → none                                                | `rules` → `audit`                                                                       | new edge: the rules tools moved in and log rule lookups                             |
+| `campaign` → `actors`, `audit`                                | `campaigns` → `characters`, `audit`                                                     | renamed                                                                             |
+| `narrative` → `actors`, `audit`, `campaign`                   | `narrative` → `characters`, `audit`, `campaigns`                                        | renamed                                                                             |
+| `game-system` → actors, cadence, narrative, resolution, rules | `game-systems` → the same, plus `plugins`                                               | the built-in provider registry moved from `use-cases/scopes/` into game-systems     |
+| `use-cases/` → everything but apps                            | `play` → every context, `core`, `shared`                                                | `play` is today's use cases                                                         |
+| `tools/` → domains, infra, shared                             | gone                                                                                    | each tool class lives in its context's `presenters/mcp/`                            |
+| `infra/` → shared                                             | `core` → `shared`                                                                       | renamed                                                                             |
+| `plugins/` → domains, shared; imported only by use-cases      | `plugins` → `characters`, `rules`, `shared`; imported only by `game-systems`            | see 2.4                                                                             |
+| `apps/*` → `use-cases` index, shared                          | `tui` → `play`, `shared`; `module-check` → `game-systems`; `mcp-server` → every context | the MCP server is the composition root of its process                               |
+
+The context graph stays acyclic: `audit` ← `rules` ← `characters` ← {`combat`, `checks`,
+`campaigns`} ← `narrative` ← `game-systems` ← `play`. A new edge is one tag in one constraint and
+must keep the graph acyclic; `@nx/enforce-module-boundaries` reports a cycle with the file chain.
+
+Spec files count: Nx builds the project graph from every file in a project, including specs and
+`testing/`. A spec may not import a project its own project may not depend on. Section 9.4 lists
+the specs that need a change for this, and who changes them.
+
+### 1.5 The shared kernel
+
+`@storywarden/shared/domain` holds what several contexts' domains use as their common language:
+
+| File (in `libs/shared/src/domain/`)                                                | Holds                                                                    | Arrives                   |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------- |
+| `visibility.ts`                                                                    | `Visibility` and `mostRestrictiveVisibility`                             | phase 1 move              |
+| `runtime-subject.ts`                                                               | `RuntimeSubjectRef`, `RuntimeSubjectKind` and their schemas              | phase 1 move              |
+| `pack-scoped-ref.ts`                                                               | `PackScopedRef` and `packScopedRefSchema`, taken out of `rules.types.ts` | SW-76                     |
+| `play-context.ts`                                                                  | `SystemModulePin`, `CampaignContext`, `SessionContext`, `TurnMetadata`   | SW-77 (see 5.2)           |
+| `aggregate-root.ts`, `versioned-aggregate-root.ts`, `value-object.ts`, `entity.ts` | domain bases (section 7)                                                 | SW-77, completed in SW-91 |
+
+Only types that at least two contexts' `domain/` folders need go here. A type that one context
+owns and others merely mention stays with its owner and is imported with `import type`.
+
+### 1.6 The layer rule inside a library
+
+| Layer                             | May import, inside its library                                         | May import from other projects                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `domain/`                         | `domain/`                                                              | `@storywarden/shared/domain`; other projects' public APIs with `import type` only; the packages `zod` and `@nestjs/cqrs` |
+| `application/`                    | `application/`, `domain/`                                              | whatever its project's tags allow                                                                                        |
+| `infrastructure/`                 | `infrastructure/`, `application/` (the ports it implements), `domain/` | whatever its project's tags allow                                                                                        |
+| `presenters/`                     | `presenters/`, `application/`, `domain/`                               | whatever its project's tags allow                                                                                        |
+| `testing/`                        | anything in its library                                                | whatever its project's tags allow, plus other projects' `/testing` entry points                                          |
+| `<context>.module.ts`, `index.ts` | every layer                                                            | whatever its project's tags allow                                                                                        |
+
+Plus three rules that hold everywhere:
+
+- Nothing outside `presenters/` imports it, except the library's module file and `index.ts`.
+- Only spec files (`*.spec.ts`, `*.spec.tsx`) and `testing/` folders import a `testing/` folder or
+  an `@storywarden/*/testing` entry point.
+- Spec files are exempt from the layer table: a spec may import any layer of its own library.
+
+Two decisions beyond the issue's wording, with reasons:
+
+- **A domain may import another context's types with `import type`.** Taking every type that one
+  domain mentions from another context into the shared kernel would turn `shared` into a dumping
+  ground. Types are erased at run time and add no coupling of behaviour. Value imports (schemas,
+  functions, classes) of other contexts stay forbidden in `domain/`. Example:
+  `combat.types.ts` imports `type EffectExpiryContext` from `@storywarden/characters`, and takes
+  `runtimeSubjectRefSchema` from `@storywarden/shared/domain`.
+- **Presenters may import `domain/`.** A tool's DTO schemas describe domain values
+  (`RuntimeSubjectRef`, `Visibility`), and forbidding the import would only force pass-through
+  re-exports in `application/`.
+
+Enforcement (SW-76): a small generator, `eslint/layers.mjs`, builds one flat-config block per
+layer with `@typescript-eslint/no-restricted-imports` patterns on relative paths
+(`**/infrastructure/**` and so on) and on `@storywarden/*` paths (`allowTypeImports: true` for the
+domain's cross-project rule). It replaces `eslint/boundaries.mjs` the way that file is built today,
+so no new lint plugin is needed. `tools/architecture/` pins it with specs that lint a sample bad
+import and expect an error.
+
+Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
+in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
+`presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
+`LIBRARIES_WITH_PORTS`, empty after SW-76. Each phase 2 issue moves its context's repository
+interfaces to `application/ports/` and puts its loaders behind ports or providers, then adds its
+library to the list. SW-83 adds the last one and deletes the list, so the rule applies to every
+library. Every other part of the layer rule applies to every library from SW-76 on.
+
+---
+
+## 2. Context map
+
+### 2.1 Where every current folder goes
+
+| Today                                                                                                                      | Target                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/apps/tui/`, `mcp-server/`, `module-check/`                                                                            | `apps/<app>/src/`, file names unchanged                                  |
+| `src/domains/audit/`                                                                                                       | `libs/audit/`                                                            |
+| `src/domains/rules/`                                                                                                       | `libs/rules/`                                                            |
+| `src/domains/actors/` (characters, state, advancement, owned collections, encounter entities)                              | `libs/characters/`                                                       |
+| `src/domains/actors/runtime-subject.ts`                                                                                    | `libs/shared/src/domain/runtime-subject.ts` (shared kernel)              |
+| `src/domains/cadence/`                                                                                                     | `libs/combat/`                                                           |
+| `src/domains/resolution/` (with the dice)                                                                                  | `libs/checks/`                                                           |
+| `src/domains/campaign/` (campaigns, policy, sessions, scene, checkpoints, canon, drafts and the studio service)            | `libs/campaigns/`                                                        |
+| `src/domains/narrative/`                                                                                                   | `libs/narrative/`                                                        |
+| `src/domains/game-system/`                                                                                                 | `libs/game-systems/`                                                     |
+| `src/use-cases/authoring/` (checker, example loading and validation)                                                       | `libs/game-systems/src/application/authoring/`                           |
+| `src/use-cases/authoring/examples/` runner, run handlers, runtime (the example harness)                                    | `libs/play/src/application/module-examples/`                             |
+| `src/use-cases/scopes/advancement-providers.ts`                                                                            | `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` |
+| the rest of `src/use-cases/` (facade, live session, GM agent, studio agent, characters use case, api, tool server, scopes) | `libs/play/`                                                             |
+| `src/tools/<area>.ts` (tool classes)                                                                                       | `libs/<context>/src/presenters/mcp/<area>.tools.ts` (table in 2.3)       |
+| `src/tools/` decorator, registry, contract, error formatting, shared schemas                                               | `libs/core/src/mcp/` until SW-85 (section 6)                             |
+| `src/tools/tools-module.ts`                                                                                                | `libs/play/src/application/tool-server/tools.module.ts` until SW-85      |
+| `src/infra/config/`, `db/`, `filesystem/`, `ai/`                                                                           | `libs/core/src/config/`, `database/`, `filesystem/`, `ai/`               |
+| `src/shared/` (helpers)                                                                                                    | `libs/shared/src/util/`; `visibility.ts` to `libs/shared/src/domain/`    |
+| `src/plugins/dnd5e-srd-v1/`                                                                                                | `libs/plugins/dnd5e-srd-v1/src/`                                         |
+| `tests/**`                                                                                                                 | next to the code they test, as `*.spec.ts` (section 9)                   |
+
+The file map has the exact path of every file.
+
+### 2.2 Decisions in the context map
+
+- **Encounter entities belong to `characters`.** An encounter entity is a runtime subject like a
+  character: it has resources, effects and recovery, and checks read its sheet through
+  `RuntimeSubjectSheets`. Combat only references it by `RuntimeSubjectRef`. Moving it to combat
+  would add the edges `checks` → `combat` and `combat` → `rules` and split the runtime-subject
+  model in two. The cost is that the `CombatantRemoval` port stays (characters owns it, combat
+  implements it; see 5.4).
+- **Checkpoint saving moves to `campaigns` in SW-82.** `saveSessionCheckpoint` needs sessions,
+  checkpoints, the event log and the campaign's characters, and no live-session state. In phase 1
+  it stays in `play`, because it still takes a `CampaignScope`, which lives in `play`.
+- **The campaign studio is split by layer.** The studio service (drafts and canon) is
+  `campaigns`; the draft agent, which calls the AI runtime, is `play` (`application/studio/`),
+  next to the GM agent. Agents live with the use case that runs them.
+- **The tool server is `play`.** It assembles the tools of one session from every context, so only
+  `play` may own it. Its pieces: the launch command and its arguments
+  (`application/tool-server/launch.ts`), the turn context file
+  (`infrastructure/turn-context-file.ts`) and, until SW-85, the persistent tool registry.
+- **Module authoring is `game-systems`, the example harness is `play`.** The checker and example
+  loading and validation are static checks of a module directory: `game-systems`
+  (`application/authoring/`). Running an example executes mechanics on a real database through
+  characters, combat, checks and campaigns, which is what `play` composes; it is used only by specs
+  today. Keeping it in `play` also keeps the authoring-only invariant structural: nothing in the
+  runtime path imports `application/module-examples/`, and the game-systems loader has no
+  examples section (SW-76 adds a lint pattern that only specs import `module-examples/`).
+- **Specs that load a real system module live in `game-systems`.** Only `game-systems` may load a
+  module, and `characters` may not import it (it imports `characters`). So the characters specs
+  that load `example-fantasy` or `dnd5e-basic`, and the content specs of the bundled `dnd5e-basic`
+  module, live in `libs/game-systems/src/bundled-systems/`. They are integration specs of
+  characters against real modules; unit specs of characters stay next to their subjects.
+
+### 2.3 The tool areas
+
+Registration order is the order of this table, as today.
+
+| Today (`src/tools/`)     | Class today               | Target                                                           | Class target              |
+| ------------------------ | ------------------------- | ---------------------------------------------------------------- | ------------------------- |
+| `dice.ts`                | `DiceTools`               | `libs/checks/src/presenters/mcp/dice.tools.ts`                   | `DiceTools`               |
+| `rules.ts`               | `RulesTools`              | `libs/rules/src/presenters/mcp/rules.tools.ts`                   | `RulesTools`              |
+| `characters.ts`          | `CharacterTools`          | `libs/characters/src/presenters/mcp/character.tools.ts`          | `CharacterTools`          |
+| `scene.ts`               | `SceneTools`              | `libs/campaigns/src/presenters/mcp/scene.tools.ts`               | `SceneTools`              |
+| `owned-items.ts`         | `OwnedItemTools`          | `libs/characters/src/presenters/mcp/owned-item.tools.ts`         | `OwnedItemTools`          |
+| `powers.ts`              | `PowerTools`              | `libs/characters/src/presenters/mcp/power.tools.ts`              | `PowerTools`              |
+| `encounter-entities.ts`  | `EncounterEntityTools`    | `libs/characters/src/presenters/mcp/encounter-entity.tools.ts`   | `EncounterEntityTools`    |
+| `runtime-state.ts`       | `RuntimeStateTools`       | `libs/characters/src/presenters/mcp/runtime-state.tools.ts`      | `RuntimeStateTools`       |
+| `effects.ts`             | `EffectTools`             | `libs/characters/src/presenters/mcp/effect.tools.ts`             | `EffectTools`             |
+| `recovery.ts`            | `RecoveryTools`           | `libs/characters/src/presenters/mcp/recovery.tools.ts`           | `RecoveryTools`           |
+| `narrative/state.ts`     | `NarrativeStateTools`     | `libs/narrative/src/presenters/mcp/narrative-state.tools.ts`     | `NarrativeStateTools`     |
+| `narrative/influence.ts` | `NarrativeInfluenceTools` | `libs/narrative/src/presenters/mcp/narrative-influence.tools.ts` | `NarrativeInfluenceTools` |
+| `cadence.ts`             | `CadenceTools`            | `libs/combat/src/presenters/mcp/combat.tools.ts`                 | `CombatTools`             |
+| `resolution.ts`          | `ResolutionTools`         | `libs/checks/src/presenters/mcp/checks.tools.ts`                 | `ChecksTools`             |
+
+Helpers that only one context's tools use move with them: `runtime-subjects.ts`,
+`runtime-state-events.ts` and `character-projection.ts` to `libs/characters/src/presenters/mcp/`,
+`narrative/schemas.ts` to `libs/narrative/src/presenters/mcp/dto/narrative.dto.ts`. The schemas
+every area shares (`schemas.ts`) go to `libs/core/src/mcp/common.dto.ts`.
+
+### 2.4 Plugins
+
+Only `game-systems` imports a plugin, in one file:
+`libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`. From SW-79 on,
+`GameSystemsModule` provides the registry built there as a Nest provider
+(`AdvancementProviderRegistry`), and every consumer injects it. No other context imports a plugin,
+so the invariant "system-specific code is registered at wiring time, and the domains never import a
+provider" keeps holding. A plugin's spec builds its own registry with `withLookupCheck` from
+`@storywarden/characters` instead of importing game-systems.
+
+---
+
+## 3. Names
+
+### 3.1 File suffixes
+
+A file holds one main thing, and its name says the role: `<name>.<role>.ts`, kebab-case. The class
+in it repeats the role (`combat.service.ts` holds `CombatService`). The list is closed: a role
+that is not in it gets a plain file name equal to its class in kebab-case (`combatant-remover.ts`
+holds `CombatantRemover`), as Nest's `class` and `provider` schematics do.
+
+| Suffix           | Layer                               | Holds                                                                             | Example in this repo                                                                                                                                  |
+| ---------------- | ----------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.module.ts`     | library root                        | the library's Nest module                                                         | `combat.module.ts` → `CombatModule`                                                                                                                   |
+| `.service.ts`    | `application/`                      | an application service: the facade presenters call                                | `combat.service.ts` → `CombatService`                                                                                                                 |
+| `.repository.ts` | `application/ports/`                | a repository port, an abstract class                                              | `ports/combat-state.repository.ts` → `CombatStateRepository`                                                                                          |
+| `.repository.ts` | `infrastructure/persistence/`       | its adapter, prefixed by the technology                                           | `sqlite-combat-state.repository.ts` → `SqliteCombatStateRepository`; in phase 3 `drizzle-combat-state.repository.ts` → `DrizzleCombatStateRepository` |
+| `.port.ts`       | `application/ports/`                | any other port, an abstract class named for what it provides, without a suffix    | `ports/combat-system-source.port.ts` → `CombatSystemSource`; `ai/agent-runtime.port.ts` → `AgentRuntime`                                              |
+| `.command.ts`    | `application/commands/`             | a command                                                                         | `start-combat.command.ts` → `StartCombatCommand`                                                                                                      |
+| `.query.ts`      | `application/queries/`              | a query                                                                           | `get-combat-state.query.ts` → `GetCombatStateQuery`                                                                                                   |
+| `.handler.ts`    | next to its command, query or event | a command, query or event handler                                                 | `start-combat.handler.ts` → `StartCombatHandler`                                                                                                      |
+| `.event.ts`      | `domain/events/`                    | a domain event, past tense                                                        | `combat-started.event.ts` → `CombatStartedEvent`                                                                                                      |
+| `.saga.ts`       | `application/sagas/`                | a saga                                                                            | not used yet (7.6)                                                                                                                                    |
+| `.factory.ts`    | `domain/factories/`                 | a factory of an aggregate                                                         | `campaign.factory.ts` → `CampaignFactory`                                                                                                             |
+| `.read-model.ts` | `domain/read-models/`               | a query's answer                                                                  | `combat-snapshot.read-model.ts` → `CombatSnapshotReadModel`                                                                                           |
+| `.mapper.ts`     | `infrastructure/persistence/`       | converts between an aggregate and its rows                                        | `combat-session.mapper.ts` → `CombatSessionMapper`                                                                                                    |
+| (none)           | `domain/`                           | an aggregate, an entity                                                           | `combat-session.ts` → `CombatSession`; `combatant.ts` → `Combatant`                                                                                   |
+| (none)           | `domain/value-objects/`             | a value object                                                                    | `dice-expression.ts` → `DiceExpression`                                                                                                               |
+| `.error.ts`      | `domain/`                           | a domain error                                                                    | `creation-step-has-no-options.error.ts` → `CreationStepHasNoOptionsError`                                                                             |
+| `.types.ts`      | any                                 | types and zod schemas of one concept, no class                                    | `combat.types.ts`, `progression-record.types.ts`                                                                                                      |
+| `.loader.ts`     | `infrastructure/`                   | reads and parses files                                                            | `combat-definitions.loader.ts`, `system-module.loader.ts`                                                                                             |
+| `.tools.ts`      | `presenters/mcp/`                   | an MCP tool class: the GM's controller                                            | `combat.tools.ts` → `CombatTools`                                                                                                                     |
+| `.dto.ts`        | `presenters/mcp/dto/`               | tool input and output schemas                                                     | `dto/narrative.dto.ts`                                                                                                                                |
+| `.decorator.ts`  | `libs/core/src/mcp/`                | a decorator                                                                       | `tool.decorator.ts` (until SW-85)                                                                                                                     |
+| `.command.ts`    | `apps/module-check/src/`            | a `nest-commander` command; apps hold no CQRS, so the folder makes it unambiguous | `check.command.ts` → `CheckCommand`                                                                                                                   |
+| `.spec.ts(x)`    | next to its subject                 | a spec                                                                            | `combat.service.spec.ts`                                                                                                                              |
+| `.scope.ts`      | `libs/play/src/application/scopes/` | the three scope classes; transitional, deleted in SW-83                           | `app.scope.ts` → `AppScope`                                                                                                                           |
+
+More rules:
+
+- A subject with several specs gets `<subject>.<aspect>.spec.ts`:
+  `system-module.loader.capabilities.spec.ts`.
+- The collaborators of a split class live in a folder named after the main file, with the role's
+  dot as a hyphen: `sqlite-turn.repository.ts` and `sqlite-turn-repository/`,
+  `combat.service.ts` and `combat-service/`. Files inside keep the names they have today.
+- Apps keep their file names: React components and hooks do not take Nest suffixes.
+- Phase 1 renames files only. The class names change in the phase 2 issue of each library, so
+  that every class matches its file (`sqlite-event-log.repository.ts` → `SqliteEventLogRepository`).
+  The file map's notes list every class that changes (`class SqliteEventLog → SqliteEventLogRepository in SW-78`).
+
+### 3.2 Old names in code and in data
+
+Code identifiers use the new context names: `Combat` for `Cadence`, `Characters` or `Character`
+for `Actors`, `Checks` or `Check` for `Resolution`. Each phase 2 issue renames the identifiers of
+its library (classes, types, functions, variables, file and folder names).
+
+These keep their names, because changing them breaks stored data, the module format or the GM's
+tool contract:
+
+- persisted values: table and column names, event log kinds (`resolution_resolved`,
+  `cadence_*`), progression record kinds;
+- the system module format: manifest keys and YAML sections (`cadence`, `resolution`) in
+  `systems/`;
+- MCP tool names, descriptions and JSON property names (`get_cadence_state`), pinned by the
+  `tools/list` snapshot;
+- `CharacterScope` and `ScopeCoordinates`: there "scope" means the campaign a character belongs
+  to, not a dependency injection scope.
+
+SW-98's final `git grep` for `cadence`, `actors`, `resolution` lists exactly these as deliberate.
+
+---
+
+## 4. NestJS modules
+
+### 4.1 One module per library
+
+Each context library exposes one module, `<Context>Module` in `src/<context>.module.ts`. It lists
+every provider of the library and exports only what other libraries inject.
+
+```ts
+// libs/rules/src/rules.module.ts (SW-78)
+@Module({
+  imports: [AuditModule], // RulesTools logs rule lookups to the event log
+  providers: [{ provide: RulesRepository, useClass: SqliteRulesRepository }, RulesTools],
+  exports: [RulesRepository]
+})
+export class RulesModule {}
+```
+
+- The module binds ports directly with `{ provide: Port, useClass: Adapter }`. No
+  `withInfrastructure` dynamic module: there is one persistence per port, and specs override a
+  provider with `Test.createTestingModule(...).overrideProvider(...)`.
+- Tool classes are providers of their context's module and are not exported; the MCP server finds
+  them through the module (section 6).
+- Hand-written module classes from today (`AuditModule` with readonly fields, the
+  `*CampaignModule` and `*SessionModule` classes) disappear in phase 2. The file map maps each to
+  its library root; the phase 2 issue replaces its content with the Nest module or merges it into
+  the library's module and deletes the file.
+- `index.ts` exports the module, the ports, the public services and the types other libraries
+  use. It exports injectable classes as values (`export { CombatService }`), never with
+  `export type`, because a class that Nest injects must exist at run time.
+
+Global modules: `ConfigModule` and `DatabaseModule` (core), `CqrsModule.forRoot()` (global by
+design) and the `ContextPortsModule` of section 5.4. Nothing else is global.
+
+Root modules: each app has one root module that imports what it runs. `TuiModule` imports
+`PlayModule`; `McpServerModule.forSession(args)` imports `PlayModule` for one session and the MCP
+module; `ModuleCheckModule` imports `GameSystemsModule`. `PlayModule` imports the core modules,
+every context module and `ContextPortsModule`.
+
+### 4.2 Ports are abstract classes
+
+A port is an `abstract class`, so it is both the TypeScript contract and the injection token, and
+consumers inject it by type without `@Inject` strings. Nest cannot inject a TypeScript interface:
+interfaces are erased, and the emitted parameter type is `Object`, which carries no identity.
+
+```ts
+// libs/audit/src/application/ports/event-log.repository.ts (SW-78)
+export abstract class EventLogRepository {
+  abstract append(
+    sessionId: string,
+    kind: string,
+    payload: unknown,
+    visibility?: Visibility,
+    metadata?: EventMetadata
+  ): number;
+  abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
+  abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+}
+
+// libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts
+@Injectable()
+export class SqliteEventLogRepository implements EventLogRepository {
+  /* ... */
+}
+```
+
+Adapters `implements` the port (not `extends`). `app.get()` and `moduleRef.get()` return `any` for
+an abstract token, so pass the type: `app.get<EventLogRepository>(EventLogRepository)`.
+
+Ports that exist today move as follows: each repository interface leaves its SQLite file for
+`application/ports/<name>.repository.ts` (the file map's note on each repository names it); each
+`ports.ts` splits into one `<name>.port.ts` per port; `AgentRuntime` becomes an abstract class in
+`libs/core/src/ai/agent-runtime.port.ts` (SW-77).
+
+### 4.3 The `import type` trap
+
+With `emitDecoratorMetadata`, Nest reads a constructor's parameter types from metadata the compiler
+emits. If the class of a parameter is imported with `import type`, the import is erased, the
+metadata says `Function`, and Nest fails with
+`Nest can't resolve dependencies of the X (?). Please make sure that the argument Function at index [0] is available`.
+The same happens when a barrel exports the class with `export type`.
+
+Rules:
+
+- Import a class that a constructor injects with a value import.
+- Export injectable classes from `index.ts` as values.
+- Never turn on an auto-fix that converts value imports to `import type` for decorated files.
+
+Guards:
+
+- Every library has a module spec, `<context>.module.spec.ts`, that compiles its module with
+  `Test.createTestingModule` and resolves every exported provider. A type-only import of an
+  injected class fails that spec at once. The phase 2 issue of each library adds it.
+- The lint side of the guard follows the spike's finding on ESLint (section 14).
+
+---
+
+## 5. Scopes and run-time context
+
+### 5.1 How today's scopes map to NestJS
+
+| Today                                                                                                    | Target                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppScope` (database, transaction runner, data directory, app-scope modules)                             | the Nest application context of the process: `ConfigModule`, `DatabaseModule` and every context module, all singletons                                   |
+| `CampaignScope` (the campaign, its pinned `LoadedSystemModule`, the rules pack, campaign-scope modules)  | no object. Services are singletons and take a `CampaignContext` parameter; definitions come from `GameSystemRegistry` through each context's system port |
+| `SessionScope` (session id, `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint`, `ToolsModule`) | no object. Services take a `SessionContext` parameter; tools read the current `SessionContext` from `ToolCallContext`; the rest is in 5.5 and section 6  |
+| `AppScope.open(dataFile)` and `close()`                                                                  | `DatabaseModule` opens and migrates in a factory, closes in `onModuleDestroy`; the app calls `app.close()`                                               |
+| `createLiveSession` owning its own app scope                                                             | `createLiveSession` creates and closes its own application context                                                                                       |
+
+Decision: **singleton providers everywhere, with the campaign and session passed as values.** No
+request-scoped providers (they bubble up, skip lifecycle hooks, and `@nestjs/mcp` refuses them),
+and no child application context per session.
+
+### 5.2 The context values
+
+```ts
+// libs/shared/src/domain/play-context.ts (SW-77)
+/** The exact system module a campaign is pinned to. */
+export interface SystemModulePin {
+  readonly systemModuleId: string;
+  readonly systemModuleVersion: string;
+}
+
+/** A campaign and its pin: enough to read the campaign's state and its system definitions. */
+export interface CampaignContext {
+  readonly campaignId: string;
+  readonly system: SystemModulePin;
+}
+
+/** The turn an event belongs to. */
+export interface TurnMetadata {
+  readonly turnId: string;
+  readonly policyVersionId: number;
+}
+
+/** A session of a campaign, and the turn in progress when there is one. */
+export interface SessionContext extends CampaignContext {
+  readonly sessionId: string;
+  readonly turn?: TurnMetadata;
+}
+```
+
+- A service method that today relies on the campaign scope takes a `CampaignContext`; one that
+  relies on the session scope takes a `SessionContext`. Example:
+  `combatService.apply(session, command)` instead of a `CadenceService` built with `sessionId` and
+  `getEventMetadata`.
+- The pin travels with the campaign id, so a context resolves its definitions without reading the
+  campaigns table (characters may not depend on campaigns).
+- `getEventMetadata` goes away. The turn metadata is `session.turn`, read at the call, so events
+  still carry the metadata current at the moment of the append.
+- Repositories keep taking plain ids, as today.
+- In phase 4 these values travel inside commands and queries:
+  `new StartCombatCommand(session, input)`.
+
+### 5.3 `GameSystemRegistry` and the system ports
+
+`GameSystemsModule` (SW-79) provides `GameSystemRegistry`. Its `get(pin)` returns the validated
+`LoadedSystemModule` of a pin, loading it once per process and caching it by
+`systemModuleId@systemModuleVersion`. Loading stays contained under the systems root and uses the
+injected advancement provider registry.
+
+Contexts may not import `game-systems` (it imports them). So each context that reads definitions
+owns a port: a lookup by pin that returns today's `XSystem` shape. The port file is the one the
+phase 1 move gives today's `ports.ts` (`combat-system-source.port.ts`); it holds the abstract class
+and its return type.
+
+| Context      | Port (`application/ports/`)                                  | Returns for a pin                         |
+| ------------ | ------------------------------------------------------------ | ----------------------------------------- |
+| `characters` | `CharactersSystemSource`, split out of `characters.ports.ts` | `CharactersSystem` (today `ActorsSystem`) |
+| `combat`     | `CombatSystemSource`                                         | `CombatSystem` (today `CadenceSystem`)    |
+| `checks`     | `ChecksSystemSource`                                         | `ChecksSystem` (today `ResolutionSystem`) |
+| `narrative`  | `NarrativeSystemSource`                                      | `NarrativeSystem`                         |
+| `rules`      | `RulesSystemSource`                                          | `RulesSystem` (today `RulesPackSource`)   |
+
+```ts
+// libs/combat/src/application/ports/combat-system-source.port.ts (SW-81)
+export abstract class CombatSystemSource {
+  abstract get(pin: SystemModulePin): CombatSystem;
+}
+```
+
+`GameSystemRegistry` satisfies every port, because `LoadedSystemModule` has every shape. The
+bindings live in `ContextPortsModule` (5.4).
+
+### 5.4 Ports implemented by a context that depends on the consumer
+
+Two kinds of port point "up" the dependency graph: the system ports above (implemented by
+`game-systems`) and `CombatantRemoval` (owned by `characters`, implemented by combat's
+`CombatantRemover`). A Nest module cannot import a module that imports it without `forwardRef`, and
+the TypeScript import would be a cycle anyway.
+
+Decision: **`ContextPortsModule`**, a `@Global()` module in `libs/play/src/context-ports.module.ts`.
+It imports `GameSystemsModule` and `CombatModule` and binds these ports with `useExisting`:
+
+```ts
+@Global()
+@Module({
+  imports: [GameSystemsModule, CombatModule],
+  providers: [
+    { provide: CharactersSystemSource, useExisting: GameSystemRegistry },
+    { provide: CombatSystemSource, useExisting: GameSystemRegistry },
+    { provide: ChecksSystemSource, useExisting: GameSystemRegistry },
+    { provide: NarrativeSystemSource, useExisting: GameSystemRegistry },
+    { provide: RulesSystemSource, useExisting: GameSystemRegistry },
+    { provide: CombatantRemoval, useExisting: CombatantRemover }
+  ],
+  exports: [
+    CharactersSystemSource,
+    CombatSystemSource,
+    ChecksSystemSource,
+    NarrativeSystemSource,
+    RulesSystemSource,
+    CombatantRemoval
+  ]
+})
+export class ContextPortsModule {}
+```
+
+Why: it is the one place that crosses those edges, it holds only aliases, `play` already depends
+on every context, and each context module stays free of knowing who implements its ports.
+`CombatModule` exports `CombatantRemover` for this binding. SW-83's module spec proves that the
+application context resolves every alias. A context's own module spec provides the ports its
+module needs with a small global module from its own `testing/` folder (for example
+`provideCombatPorts({ systems })`).
+
+Until SW-83, the scope classes pass these values by hand, as today.
+
+### 5.5 Per-turn and per-call context
+
+- **Services:** explicit parameters (5.2). No `nestjs-cls` in `domain/` or `application/`.
+- **Tools:** a tool method receives only the GM's input, so it reads the session it serves from
+  `ToolCallContext`, an abstract class in `libs/core/src/mcp/tool-call-context.ts`:
+
+  ```ts
+  export abstract class ToolCallContext {
+    /** The session and turn of the tool call in progress. */
+    abstract current(): SessionContext;
+  }
+  ```
+
+  The tool passes that value on to services or, in phase 4, into commands. `play` binds the
+  implementation:
+  - in the MCP server process, `ProcessToolCallContext`: the campaign, pin and session from the
+    process arguments, and the turn metadata read from the turn context file at each call, as
+    `createPersistentToolRegistry` does today;
+  - in process (the `AgentToolAccess.tools` of a live session, used by in-process runtimes and the
+    scripted runtime in specs), `ClsToolCallContext`: each bound `AgentTool.invoke` runs the tool
+    inside `ClsService.run()` with the live session's `SessionContext`, so concurrent sessions in
+    one process never see each other's context. `nestjs-cls` is used for this and nothing else,
+    unless section 8 adopts `@nestjs-cls/transactional`.
+
+- **`turnContextAvailable`** (gates `record_narrative_influence`): in the MCP process, whether the
+  arguments name a turn context file; in process, whether the live session has a turn context.
+  `ToolCallContext` exposes it as `turnContextAvailable(): boolean`.
+- **`saveCheckpoint`:** `SceneTools` calls the campaigns checkpoint service directly from SW-82 on
+  (2.2), so it is no longer a scope input.
+
+### 5.6 The MCP server process
+
+The process serves exactly one session. `apps/mcp-server/src/main.ts` parses its arguments with
+`parseMcpServerArgs` (unchanged) and boots `McpServerModule.forSession(args)`, a dynamic root
+module that binds `ProcessToolCallContext` with those arguments. Every provider stays a singleton.
+The arguments and their parsing stay identical; the launch command itself follows section 14.
+
+### 5.7 Keeping the code green during phase 2
+
+Phase 2 converts the contexts one wave at a time (SW-77, then SW-78 and SW-79, SW-80, SW-81 and
+SW-82, SW-83). The rule, set by SW-77:
+
+- Every entry point (`openStorywarden`, `createLiveSession`, the MCP tool server, module-check and
+  the example harness) creates one Nest application context of a root module through
+  `NestFactory.createApplicationContext` and closes it when it closes today.
+- Until SW-83, the scope classes stay. They read every provider that is already a Nest provider
+  from that context (`app.get<EventLogRepository>(EventLogRepository)`), and build the rest with
+  `new`, as today.
+- Each phase 2 issue makes its library a Nest module, registers it in the root module, and switches
+  the scope classes to read its providers.
+- SW-83 converts `play`, deletes `AppScope`, `CampaignScope`, `SessionScope` and
+  `application/scopes/`, and adds `play` to the end of the layer staging list (1.6).
+
+One application context and one database connection per process, as today.
+
+---
+
+## 6. MCP tools
+
+### 6.1 Tools are providers in `presenters/mcp/`
+
+From phase 1, every tool class lives in its context's `presenters/mcp/<area>.tools.ts`. In phase 1
+it keeps today's `@Tool` decorator (rewritten for legacy decorators in SW-74; see 14) from
+`@storywarden/core/mcp`, and today's registry builds the registry from instances. From phase 2 the
+tool classes are `@Injectable()` providers of their context's module. SW-85 switches the decorator
+and the server as section 14 decides.
+
+```ts
+// libs/combat/src/presenters/mcp/combat.tools.ts (after SW-81)
+@Injectable()
+export class CombatTools {
+  constructor(
+    private readonly combat: CombatService,
+    private readonly toolCall: ToolCallContext
+  ) {}
+
+  @Tool({ name: 'start_combat', description: '...', input: startCombatInput, output: combatOutput })
+  startCombat(input: z.output<typeof startCombatInput>): Promise<z.output<typeof combatOutput>> {
+    return promiseTry(() =>
+      this.combat.apply(this.toolCall.current(), { kind: 'start_combat', ...input })
+    );
+  }
+}
+```
+
+### 6.2 One list fixes the order
+
+`tools/list` stays identical: names, descriptions, input and output JSON Schemas, and order. The
+order is set in one place, not left to provider discovery:
+
+```ts
+// libs/play/src/application/tool-server/tool-providers.ts (SW-83)
+/** Every tool class, in registration order; `tools/list` returns their tools in this order. */
+export const TOOL_PROVIDERS = [
+  DiceTools,
+  RulesTools,
+  CharacterTools,
+  SceneTools,
+  OwnedItemTools,
+  PowerTools,
+  EncounterEntityTools,
+  RuntimeStateTools,
+  EffectTools,
+  RecoveryTools,
+  NarrativeStateTools,
+  NarrativeInfluenceTools,
+  CombatTools,
+  ChecksTools
+] as const;
+```
+
+Within a class, tools register in method declaration order, as today. SW-83 replaces `ToolsModule`
+with this list; both the MCP server and the in-process access build from it. The tool-table spec
+moves from `tools.module.spec.ts` to `tool-providers.spec.ts` and keeps its assertions: 57 tools
+with a turn context, 56 without.
+
+### 6.3 One tool contract for both paths
+
+Both paths share one contract: input parsing, output validation, error texts and availability.
+
+- **MCP path:** the MCP server in `apps/mcp-server` serves the tools of `TOOL_PROVIDERS`, resolved
+  from the application context.
+- **In-process path:** `play` builds the session's `AgentToolAccess.tools` from the same instances:
+  each `AgentTool` is a tool bound to that session (5.5), with today's `invoke` contract
+  (`invokeTool`: parse, call, validate, same error texts).
+
+Until SW-85 both paths use today's registry. Whether SW-85 serves through `@nestjs/mcp` directly or
+keeps a thin adapter in `libs/core/src/mcp/` on top of it (for the order, the error texts and the
+in-process path) follows section 14.
+
+### 6.4 Availability
+
+`record_narrative_influence` is listed only when a turn context is available. The rule stays on
+the tool (`isAvailable`) and reads `ToolCallContext.turnContextAvailable()`. The MCP server decides
+it once at startup (the process serves one session); the in-process access decides it when it binds
+the session's tools.
+
+---
+
+## 7. CQRS and the domain model
+
+Phase 4 converts one context at a time; SW-91 (checks) is the pilot and adds a "Commands, queries
+and the domain model" section here with the conventions it proves. This section fixes what the
+parallel issues need to agree on before that.
+
+### 7.1 Layout and naming
+
+```
+libs/combat/src/
+  application/
+    commands/   start-combat.command.ts, start-combat.handler.ts
+    queries/    get-combat-state.query.ts, get-combat-state.handler.ts
+    event-handlers/  <event>.handler.ts (only work that may run outside the command's transaction)
+    ports/      combat-state.repository.ts, combat-system-source.port.ts
+    combat.service.ts   the facade the tools call
+  domain/
+    events/       combat-started.event.ts
+    read-models/  combat-snapshot.read-model.ts
+    value-objects/
+    combat-session.ts   the aggregate root
+    combatant.ts        an entity inside it
+```
+
+- A handler sits next to its command or query, in the same folder. The module lists handlers in
+  its `providers` directly; no handler arrays in `index.ts` (an `index.ts` only re-exports).
+- Commands extend `Command<TResult>` and queries `Query<TResult>` from `@nestjs/cqrs`, with
+  readonly constructor fields. The first field is the `CampaignContext` or `SessionContext`.
+- Names: `<Verb><Noun>Command`, `<Verb><Noun>Handler`, `Get<Noun>Query`, `<Noun><PastVerb>Event`.
+  Examples: `ResolveCheckCommand`, `ResolveCheckHandler`, `CheckResolvedEvent`.
+
+### 7.2 Tools dispatch through the buses
+
+A tool validates its input (the schema does), reads `ToolCallContext`, maps the input to a command
+or query and dispatches it, then maps the result to its output schema. No domain logic in a tool.
+
+```ts
+@Tool({ name: 'resolve_check', /* ... */ })
+async resolveCheck(input: z.output<typeof resolveCheckInput>) {
+  return this.commandBus.execute(new ResolveCheckCommand(this.toolCall.current(), input));
+}
+```
+
+### 7.3 Handlers, aggregates and events
+
+A command handler loads the aggregate through its repository port, calls one domain method, saves
+inside one transaction, and then commits the aggregate's events:
+
+```ts
+async execute(command: StartCombatCommand): Promise<CombatMutationResult> {
+  const combat = this.transactions.run(() => {
+    const loaded = this.publisher.mergeObjectContext(this.combatSessions.load(command.session));
+    loaded.startCombat(command.input);
+    this.combatSessions.save(loaded, command.session);
+    return loaded;
+  });
+  combat.commit(); // after the transaction committed
+  return combat.mutationResult();
+}
+```
+
+- Save first, commit after the transaction: event handlers never react to a change that rolled
+  back.
+- Every write that must succeed or fail with the command (audit entries included) happens inside
+  the transaction, in the handler or the repository, never in an event handler.
+- Domain errors are classes in `domain/` (`*.error.ts`) whose messages are today's error texts,
+  unchanged.
+- Aggregates change state only through `apply(event)` and `protected on<EventName>()` methods.
+  Bundles keep class names (14), because `apply` finds `on<EventName>` by the class name.
+- Every aggregate other than combat stores its state (not its events) and publishes domain events.
+
+### 7.4 Event-sourced combat
+
+- **Aggregate:** `CombatSession` (`libs/combat/src/domain/combat-session.ts`), extending
+  `VersionedAggregateRoot` from `@storywarden/shared/domain`. Not `Encounter`: progression records
+  are numbered per session, and time, travel and rest records share that sequence with encounter
+  records, so the stream is the session. Encounters and combatants are entities inside it.
+- **Events:** one event class per progression record kind, one to one
+  (`combat_started` → `CombatStartedEvent`). The progression records stay the event store: same
+  kinds, payloads, validation and sequence, so existing databases replay without a migration.
+- **Version:** the session's last sequence number. Saving appends the new events numbered after it,
+  in one transaction.
+- **Persisting:** in the repository's `save()`, not in a custom event publisher, because
+  transactions are synchronous and explicit (section 8).
+- **Read model:** the projected state tables stay, as `domain/read-models/`. The repository updates
+  them in the same transaction as the append, as today, so a tool reads its own writes.
+- **Side effects** of time advance, rounds and rest completion (effect expiry, recovery) run inside
+  the same transaction and in today's order, in the command handler through a domain service. Not
+  in a saga: sagas are asynchronous and cannot share the transaction.
+
+`VersionedAggregateRoot` (SW-77, in `libs/shared/src/domain/versioned-aggregate-root.ts`) follows
+the owner's `Alarm`: `version`, `loadFromHistory(history)` that replays with `fromHistory` and sets
+the version to the last position, and no `autoCommit`.
+
+### 7.5 Domain events and the audit event log
+
+The audit event log is a product feature (visibility, `/audit`, turn explanations), not an event
+bus. Decision:
+
+- Audit appends stay explicit, inside the command's transaction, through `EventLogRepository`.
+  They carry `session.turn` as metadata, as today.
+- Domain events are for code that reacts in process and does not need the transaction. Today no
+  such work exists; a context adds an event handler only when one appears.
+- A domain event never replaces an audit append, and an event handler never writes audit entries.
+
+### 7.6 The GM turn flow
+
+`PlayTurnHandler` (SW-97) orchestrates the turn as one handler, in today's order: start the turn,
+build the context packet, run the agent with its tools, finalize the pending narrative influences,
+complete or fail the turn. Not a saga: the steps must run in order, a failure must mark the turn
+failed and reach the caller, and sagas are fire-and-forget.
+
+---
+
+## 8. Transactions
+
+Pending the toolchain spike (SW-73, question 7). Requirements that do not depend on it:
+
+- The `TransactionRunner` contract stays: synchronous, nested calls become savepoints, a failure
+  rolls back only the innermost level.
+- Transaction boundaries stay exactly where they are today (`docs/architecture/classes-and-modules.md`,
+  "Transactions").
+- `TransactionRunner` becomes an abstract class in `libs/core/src/database/` (SW-77), injected by
+  type.
+
+This section will record the spike's verdict on `@nestjs-cls/transactional` with its Drizzle
+adapter (`TransactionHost`, `@Transactional()`) against explicit `tx` passing, with the reason and
+an example, before this PR leaves draft.
+
+### 8.1 Where the Drizzle schema lives
+
+Decision: **one schema in `libs/core/src/database/schema/`, one file per context's tables**
+(`campaigns.schema.ts`, `characters.schema.ts`, …), exported from `@storywarden/core/database`.
+Each context's Drizzle adapters import the tables they use from there.
+
+Why: foreign keys cross contexts (a character row references its campaign), and a Drizzle table
+that references another must import it. Per-context schema files in each library would make
+`characters` import `campaigns`, a cycle. The database also has one migration history, which
+`core` already owns (`migrations/0001_baseline.sql`). A context still writes only its own tables;
+reading another context's tables in a join stays allowed, as today.
+
+---
+
+## 9. Tests
+
+### 9.1 Specs sit next to their subject
+
+Decided by the owner: every test is a `*.spec.ts` (`*.spec.tsx` for ink components) next to the
+code it tests. There is no top-level `tests/` folder after phase 1.
+
+- A spec's subject is the file it mainly exercises; the file map names each spec's path. Example:
+  `tests/domains/cadence/projector.test.ts` → `libs/combat/src/application/combat-projector.spec.ts`.
+- Integration specs that drive several classes of one library sit next to the class at the top
+  of the flow: `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts`.
+- Specs that need a loaded system module live in `libs/game-systems/src/bundled-systems/` (2.2).
+- Each project has its own Vitest config and `test` target. The spec files' tsconfig sets the
+  decorator options (section 14).
+
+### 9.2 Test support
+
+- **Per library:** `src/testing/` holds the library's fakes, seeds and fixtures. Its `index.ts` is
+  the `@storywarden/<lib>/testing` entry point and exports what other projects' specs use.
+  Example: `libs/characters/src/testing/seed-runtime-state.ts`.
+- **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
+- **Core fakes:** `@storywarden/core/testing` (the scripted `AgentRuntime`, and from SW-76 the game
+  database seeds of 9.4).
+- **Fixtures** (YAML, Markdown, JSON) sit in `src/testing/fixtures/` of the library that owns the
+  concept: the campaign policy fixtures in `libs/campaigns/src/testing/fixtures/`.
+- **Apps:** an app has no entry points, so its helpers sit in `apps/<app>/src/testing/` and only
+  its own specs use them.
+- A spec in another project imports a library's code through `@storywarden/<lib>` when the library
+  exports it, and through `@storywarden/<lib>/testing` otherwise; the `testing/index.ts`
+  re-exports what specs elsewhere need (for example the SQLite repositories, which no production
+  code outside the library may construct).
+- Production code never imports `testing/` (1.6).
+
+### 9.3 End-to-end specs
+
+Nx convention: one e2e project per app, next to it. The tests that drive a whole process live in
+**`apps/mcp-server-e2e`** (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
+
+| Spec                                            | Today                                                 |
+| ----------------------------------------------- | ----------------------------------------------------- |
+| `src/golden-session.spec.ts`                    | `tests/e2e/golden-session.test.ts`                    |
+| `src/mcp-stdio.spec.ts`                         | `tests/apps/mcp-server/server-stdio.test.ts`          |
+| `src/__snapshots__/tools-list.json`             | `tests/apps/mcp-server/__snapshots__/tools-list.json` |
+| `src/support/mcp-stdio.ts`, `scripted-codex.ts` | `tests/support/`                                      |
+
+Both launch the real MCP server process from the launch config the Codex adapter gets, which is
+what makes them end-to-end; the golden session needs no TUI, so there is no `tui-e2e`.
+`.prettierignore` follows the snapshot to its new path. How the e2e target depends on the server's
+build is in section 14. `npm test` keeps running every spec of every project, the e2e project
+included, so the regression guards run on every PR.
+
+### 9.4 Specs that need a change for the project graph
+
+The phase 1 move changes only paths and import lines. These specs import a project their own
+project may not depend on; SW-76 fixes them, in small commits, when it turns the boundaries on:
+
+- **Campaign and session rows.** About twenty specs in `audit`, `characters`, `combat` and
+  `game-systems` create campaigns and sessions through the campaigns repository only to satisfy
+  foreign keys. SW-76 adds `seedCampaign(db, overrides?)` and `seedSession(db, overrides?)` to
+  `libs/core/src/testing/game-db-seeds.ts` (plain SQL on the baseline schema, which `core` owns)
+  and switches them. The file map marks each of them.
+- **`fakes.ts`.** SW-76 splits `libs/shared/src/testing/fakes.ts`: `createFakeEventLog` to
+  `libs/audit/src/testing/`, `fakeStoredCharacter` to `libs/characters/src/testing/`; `notStubbed`
+  stays.
+- **The plugin spec** builds its registry with `withLookupCheck(dnd5eSrdV1Provider)` (2.4).
+- **`PackScopedRef`** moves to the shared kernel (1.5), so the characters domain types stop
+  value-importing `rules`.
+
+Two others only change an import line in the move itself, and the file map says which: the
+narrative tools spec imports its tool outputs from narrative's own `testing/`, and the TUI's
+real-facade spec imports the scripted runtime through `@storywarden/play/testing`.
+
+### 9.5 The regression guards in every phase
+
+| Guard                                           | Phase 0 (today)                              | From phase 1                                                 | From SW-85                                            |
+| ----------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| golden session                                  | `tests/e2e/golden-session.test.ts`           | `apps/mcp-server-e2e/src/golden-session.spec.ts`             | unchanged                                             |
+| MCP stdio and the `tools/list` snapshot         | `tests/apps/mcp-server/server-stdio.test.ts` | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`                  | unchanged; the snapshot file stays byte-identical     |
+| tool order (57 with a turn context, 56 without) | `tests/tools/tool-table.test.ts`             | `libs/play/src/application/tool-server/tools.module.spec.ts` | `.../tool-server/tool-providers.spec.ts` (from SW-83) |
+| `module:check`                                  | `npm run module:check`                       | same command                                                 | same command, on `nest-commander` from SW-84          |
+
+Every PR in every phase runs them, through `npm test` and CI. A PR that has to change a guard's
+assertion is wrong unless its issue says the behaviour changes.
+
+### 9.6 Architecture specs
+
+`tests/architecture/*` pins `eslint/boundaries.mjs` and the `src/` layout; the move retires both,
+so SW-75 deletes those four files. SW-76 replaces them with `tools/architecture/`: every project
+has one `scope:` and one `type:` tag, every tag appears in a constraint, the layer rule rejects a
+sample bad import of each kind, and the staging list of 1.6 only shrinks. Nx's own cycle detection
+(inside `@nx/enforce-module-boundaries`) replaces `import-graph.test.ts`.
+
+---
+
+## 10. The file map
+
+[`nest-nx-file-map.csv`](nest-nx-file-map.csv): one row per file under `src/` and `tests/`,
+`old_path,new_path,notes`, sorted by old path.
+
+- `new_path` is the file's path after the phase 1 move. Empty means the move deletes the file;
+  the note says why (a file that only re-exports, the old architecture specs, and three fixture
+  folders that no test reads).
+- `notes` say what the file is (repository, service, module, loader, tools, types, port, rule
+  class, functions, spec, test support, fixture) and what later phases do to it: the port a
+  repository's interface becomes, the split of a `ports.ts`, the class rename, the `import.meta.url`
+  path the move rewrites, and the SW-76 change of 9.4.
+- A file that a later phase splits still has one new path, and its note says who splits it.
+
+It is generated, not written by hand: `node tools/nest-nx-file-map.mjs` writes it from the rules
+in that script (folder rules with per-file names for sources; colocation with the subject for
+specs; tables for test support). `node tools/nest-nx-file-map.mjs --check` fails unless the CSV is
+current and has exactly one row per file under `src/` and `tests/`, every target is under `apps/`
+or `libs/`, no two files share a target, and every test became a `.spec`. `--report` prints the
+project edges the map implies and checks them against 1.4 and 1.6.
+
+Why the generator is committed: PRs that merge before the move (SW-41, SW-69 and others) add or
+rename test files. SW-75 re-runs the generator, so new files get rows by the same rules, and the
+check proves coverage. SW-75 deletes the script after the move. SW-98 deletes the CSV; git keeps it.
+
+What the move script (SW-75) does with the map:
+
+1. `git mv` every row with a new path; `git rm` every row without one. Commit 1 holds only these.
+2. Rewrite imports: between projects to `@storywarden/...` entry points, inside a project to
+   relative paths without `.js`. Move the lines of deleted re-export files into the library's
+   `index.ts` (or point importers at the file). Create each library's `index.ts` entry points and
+   `testing/index.ts` with the exports other projects' specs use. Rewrite every relative
+   `new URL('../…', import.meta.url)` so it points at the same target from the new location.
+3. Add the Nx project files, tsconfigs and Vitest configs (section 14).
+
+A file not detected as a rename (below git's 50% similarity) leaves the PR and gets a follow-up
+issue, as the project rules say. If the map is wrong for a file, the move stops and reports it.
+
+---
+
+## 11. Where every current concept goes
+
+Nothing of the old architecture survives the project. Each concept, where it goes, and who
+removes the old one:
+
+| Concept today                                                                                       | Goes to                                                                                        | Removed by                                                                    |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| top-level split by kind (`src/apps`, `use-cases`, `tools`, `domains`, `infra`, `shared`, `plugins`) | `apps/` and `libs/` by context                                                                 | SW-75                                                                         |
+| `#…` aliases and `package.json` `imports`                                                           | `@storywarden/...` import paths                                                                | SW-75                                                                         |
+| `.js` suffixes in relative imports                                                                  | extensionless relative imports                                                                 | SW-75 (closes SW-36)                                                          |
+| `tests/` mirror tree                                                                                | colocated specs, `testing/` folders, `apps/mcp-server-e2e`                                     | SW-75                                                                         |
+| `eslint/boundaries.mjs`, `eslint/boundaries.d.mts`                                                  | tags and `depConstraints` (1.4), `eslint/layers.mjs` (1.6)                                     | SW-76 (SW-75 may switch the old rules off; they match no file after the move) |
+| `tests/architecture/*`                                                                              | `tools/architecture/` specs and Nx cycle detection                                             | deleted by SW-75, replaced by SW-76                                           |
+| `DOMAIN_ALLOWLIST`, `LAYER_RULES`, `APPS`, `PLUGINS`                                                | the constraints in 1.4                                                                         | SW-76                                                                         |
+| hand-written domain module classes (`AuditModule`, `ActorsCampaignModule`, …)                       | one Nest `<Context>Module` per library                                                         | SW-78 to SW-82                                                                |
+| `AppScope`, `CampaignScope`, `SessionScope`, `src/use-cases/scopes/`                                | Nest application context, singletons, `CampaignContext` and `SessionContext` (section 5)       | SW-83                                                                         |
+| `builtInAdvancementProviders` in `use-cases/scopes/`                                                | `game-systems`' built-in registry, a Nest provider                                             | SW-75 (move), SW-79 (provider)                                                |
+| `getEventMetadata`, `turnContextAvailable`, `saveCheckpoint` scope inputs                           | `SessionContext.turn`, `ToolCallContext`, the campaigns checkpoint service                     | SW-82, SW-83                                                                  |
+| `ToolsModule` and its hand-built tool list                                                          | `TOOL_PROVIDERS` and the Nest providers                                                        | SW-83, SW-85                                                                  |
+| `@Tool` (TC39) in `src/tools/tool-decorator.ts`                                                     | a legacy-decorator `@Tool` in `libs/core/src/mcp/` (SW-74), then the server of section 14      | SW-85                                                                         |
+| `createToolRegistry`, `tool-contract.ts`, `parse-error-message.ts`                                  | `libs/core/src/mcp/` until SW-85, then section 14's server; what stays is a thin adapter there | SW-85                                                                         |
+| the custom MCP server loop (`apps/mcp-server/server.ts`)                                            | the MCP server of section 14 on a Nest application context                                     | SW-85                                                                         |
+| `src/use-cases/tool-server/` (persistent tool registry)                                             | `McpServerModule.forSession` and `ProcessToolCallContext`                                      | SW-85                                                                         |
+| SQL in `Sqlite*` repositories, `prepareRowQuery`                                                    | Drizzle adapters behind the same ports                                                         | SW-86 to SW-90                                                                |
+| `runInTransaction` and the function-typed `TransactionRunner`                                       | section 8's decision                                                                           | SW-86                                                                         |
+| services that hold domain rules and work on rows                                                    | aggregates, entities, value objects; commands and queries                                      | SW-91 to SW-97                                                                |
+| the cadence projector, record appliers, committer                                                   | `CombatSession` with `on<Event>` handlers (7.4)                                                | SW-92                                                                         |
+| `docs/architecture/classes-and-modules.md`                                                          | folded into the final architecture doc and the architecture skill (section 12)                 | SW-98                                                                         |
+| `docs/architecture/invariants.md` layer and domain tables                                           | the tags and the layer rule                                                                    | SW-76                                                                         |
+| `docs/architecture/overview.md`, `docs/testing.md`, `README.md`, `CLAUDE.md` paths                  | the new paths and commands                                                                     | SW-75 (paths), SW-74 (commands), SW-98 (final)                                |
+| this document and the file map                                                                      | the final architecture doc; the CSV is deleted                                                 | SW-98                                                                         |
+| `tools/nest-nx-file-map.mjs`                                                                        | nothing                                                                                        | SW-75                                                                         |
+
+---
+
+## 12. `CLAUDE.md` and repo skills
+
+`CLAUDE.md` (with `AGENTS.md` as a symlink) stays under about 600 lines. It holds what every agent
+needs on every task; depth goes into skills.
+
+**`CLAUDE.md`** gets, as each phase lands:
+
+- the project, its status and the core invariants (as today);
+- Key Paths: one line per app and library, with its scope (SW-75, kept current by every issue that
+  adds a project);
+- the layout and import rules in short: `@storywarden/...` paths, relative imports inside a
+  project without `.js`, `index.ts` only re-exports, `testing/` entry points only for specs, the
+  layer table of 1.6 in five lines, and where the constraints live (SW-75, SW-76);
+- the Nx and npm commands for dev, test, lint, type-check, format and module check (SW-74);
+- "How To Work Safely" with every spec list at its new path (SW-75; each later issue updates the
+  lists it touches);
+- a pointer to the architecture skill and to the `nestjs` and `nx` skills.
+
+**A new skill, `.claude/skills/storywarden-architecture/`**, written by SW-98 with the
+`skill-creator:skill-creator` skill, holds the project-specific conventions that are too long for
+`CLAUDE.md`: the context map and what each context owns, the suffix table and naming rules,
+ports and module wiring, the context values and `ContextPortsModule`, the tool order and the tool
+contract, the CQRS conventions from SW-91, the Drizzle repository conventions from SW-86, the
+"converting a context" checklist from SW-78, and the test layout. Its `SKILL.md` stays short, with
+one reference file per topic.
+
+**The `nestjs` and `nx` skills** keep framework facts. Their paragraphs on this repo point here,
+and SW-74 replaces their toolchain option tables with the spike's decisions.
+
+Until SW-98, this document is the reference: phase 1 to 4 issues read it and add to it (SW-78,
+SW-86 and SW-91 each add a section).
+
+---
+
+## 13. Phases at a glance
+
+| Phase | Issue          | What it does with this design                                                                                                                                      |
+| ----- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | SW-74          | toolchain from section 14, the code still in `src/` and `tests/`; legacy `@Tool`                                                                                   |
+| 1     | SW-75          | the move driven by the file map (section 10)                                                                                                                       |
+| 1     | SW-76          | tags, constraints and the layer rule (1.4, 1.6); the spec changes of 9.4; `tools/architecture/`                                                                    |
+| 2     | SW-77          | core modules, `TransactionRunner` and `AgentRuntime` as abstract classes, shared domain bases and `play-context.ts`, one application context per entry point (5.7) |
+| 2     | SW-78, SW-79   | audit and rules; game-systems, `GameSystemRegistry`, the provider registry                                                                                         |
+| 2     | SW-80          | characters                                                                                                                                                         |
+| 2     | SW-81, SW-82   | combat and checks; campaigns and narrative; checkpoint saving to campaigns                                                                                         |
+| 2     | SW-83          | play, `ContextPortsModule`, `ToolCallContext`, `TOOL_PROVIDERS`; scopes deleted                                                                                    |
+| 2     | SW-84, SW-85   | the TUI on an application context and module-check on `nest-commander`; the MCP server                                                                             |
+| 3     | SW-86 to SW-90 | Drizzle, transactions from section 8                                                                                                                               |
+| 4     | SW-91 to SW-97 | CQRS and the domain model (section 7)                                                                                                                              |
+| 4     | SW-98          | final docs, `CLAUDE.md`, the architecture skill, the whole-repo review                                                                                             |
+
+---
+
+## 14. Toolchain decisions from the spike
+
+Pending: SW-73 (`docs/architecture/nest-nx-spike.md`). This section will take, with a reason and an
+example for each, the spike's recommended configuration for:
+
+- the compiler or bundler per app, ESM output, `better-sqlite3` kept external, class names kept;
+- extensionless imports (`moduleResolution`) and how `@storywarden/...` paths resolve (npm
+  workspaces with project references, or `paths`);
+- the Vitest transform for decorator metadata and the test run time;
+- legacy decorators and the shape of the rewritten `@Tool`;
+- the dev loop and `module:check`;
+- the MCP server launch command, its start time, and `@nestjs/mcp` against a thin wrapper of our
+  own (6.3);
+- `nest-commander` or an alternative for module-check;
+- the ESLint setup with `@nx/eslint-plugin` and the `import type` guard (4.3);
+- CI with `nx run-many` or `nx affected`;
+- transactions (section 8).

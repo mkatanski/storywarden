@@ -274,12 +274,10 @@ The pieces around it in the course:
   (`eventBus.subject$.next(event)`), which update the read models.
 - The version is not bumped after a commit; the next command loads the aggregate again.
 
-For this repo the spec maps the current combat code (it appends progression records and a
-projector rebuilds the state) onto this shape. Options to settle there: whether persisting
-happens in a custom publisher (as above) or explicitly in a repository's `save()`, whether
-projections update synchronously in the same transaction (deterministic tools usually need
-that) or in event handlers, and whether snapshots are needed (encounters are short, so
-probably not).
+For this repo the target spec (section 7.4) maps the current combat code onto this shape: the
+aggregate is `CombatSession` with one stream per session, persisting happens in the repository's
+`save()` rather than a custom publisher, the projected tables update in the same transaction, and
+there are no snapshots.
 
 ## Errors and unhandled exceptions
 

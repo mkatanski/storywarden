@@ -2,8 +2,8 @@
 
 NestJS does not prescribe a folder structure. This file describes the layered feature layout
 the repo targets: one feature (bounded context) per folder or Nx library, with DDD layers
-inside. The target architecture spec (SW-72) fixes the final folder and suffix list for this
-repo; where it differs, the spec wins.
+inside. `docs/architecture/nest-nx-target.md` fixes the final folder and suffix list for this
+repo; where it differs, that document wins.
 
 ## Contents
 
@@ -62,8 +62,8 @@ libs/combat/src/
 
 Two common variants: handlers in a `handlers/` folder (the official CQRS sample uses
 `commands/impl/` plus `commands/handlers/`), and the module inside `application/` (the NestJS
-course puts it at `application/<feature>.module.ts`). Pick one per repo and keep it; the spec
-decides.
+course puts it at `application/<feature>.module.ts`). This repo keeps handlers next to their
+command or query and the module at the library root (target spec, sections 1.1 and 7.1).
 
 ## What goes where
 
@@ -153,7 +153,8 @@ export class DrizzleCombatPersistenceModule {}
 
 The app module then imports `CombatModule.withInfrastructure(CombatInfrastructureModule.use('drizzle'))`,
 and a test imports the in-memory variant. A simpler alternative is a plain `@Module` that lists
-the `{ provide: Port, useClass: Impl }` binding directly; the spec decides which this repo uses.
+the `{ provide: Port, useClass: Impl }` binding directly. This repo uses the plain module, because
+each port has one persistence and specs override providers (target spec, section 4.1).
 
 ## Request flow
 

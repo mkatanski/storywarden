@@ -27,16 +27,16 @@ Decided by the owner:
 - **Tests** colocated as `*.spec.ts`, no top-level `tests/` folder at the end, e2e tests in Nx
   e2e projects.
 
-Proposed target layout (the target architecture spec, SW-72, confirms or changes it): apps
-`tui` (the ink terminal app), `mcp-server` (the MCP stdio server for one session) and
-`module-check` (a `nest-commander` CLI), none of them HTTP; one library per bounded context,
-plus `core` (config, database, AI runtime), `shared` (domain bases, utilities) and
-`plugins/dnd5e-srd-v1`. The spec also fixes tags, library names, the import scope, whether
-layers get their own libraries, and how much of `eslint/boundaries.mjs` and
-`tests/architecture/` the Nx rule replaces (layer rules inside a library may still need a rule
-of their own). The toolchain spike (SW-73) picks the bundler, ESM or CommonJS, SWC or `tsc`, and
-with them the TypeScript setup. Present options where a choice depends on them, and do not
-pick one. Until the move lands, `CLAUDE.md` describes the code as it is.
+The target layout is decided in `docs/architecture/nest-nx-target.md` (section 1): apps `tui`
+(the ink terminal app), `mcp-server` (the MCP stdio server for one session) and `module-check`
+(a `nest-commander` CLI), none of them HTTP, plus the e2e project `mcp-server-e2e`; one library
+per bounded context, plus `core` (config, database, AI runtime, MCP plumbing), `shared` (shared
+kernel, domain bases, utilities) and `plugins/dnd5e-srd-v1`. That document fixes the project
+names, the `@storywarden/...` import paths, the tags and `depConstraints`, the layer rule inside
+each library (`eslint/layers.mjs`, not one library per layer), and what replaces
+`eslint/boundaries.mjs` and `tests/architecture/`. The toolchain spike (SW-73) picks the bundler,
+ESM or CommonJS, SWC or `tsc`, and with them the TypeScript setup. Present options where a choice
+depends on it, and do not pick one. Until the move lands, `CLAUDE.md` describes the code as it is.
 
 Today's setup, which the move keeps unless an issue says otherwise: npm with
 `package-lock.json`, Node 26, Prettier, GitHub Actions without Nx Cloud. The regression guards

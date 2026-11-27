@@ -5,8 +5,8 @@ Sources: nx.dev `technologies/typescript/introduction`, `kb/typescript-project-l
 (`packages/js/src/utils/typescript/ts-solution-setup.ts`, the `@nx/js` init templates).
 Checked 2026-11-27.
 
-Which setup this repo uses, and its module format, is for the target architecture spec
-(SW-72) and the toolchain spike (SW-73). This file lays out both setups and their consequences.
+Which setup this repo uses, and its module format, follows the toolchain spike (SW-73); the
+target spec records it in section 14. This file lays out both setups and their consequences.
 
 ## Contents
 

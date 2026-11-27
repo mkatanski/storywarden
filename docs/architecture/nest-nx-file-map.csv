@@ -1,0 +1,602 @@
+old_path,new_path,notes
+src/apps/mcp-server/main.ts,apps/mcp-server/src/main.ts,app code
+src/apps/mcp-server/server.ts,apps/mcp-server/src/server.ts,app code
+src/apps/module-check/main.ts,apps/module-check/src/main.ts,app code
+src/apps/tui/app.tsx,apps/tui/src/app.tsx,ink component
+src/apps/tui/commands/catalog.ts,apps/tui/src/commands/catalog.ts,app code
+src/apps/tui/commands/parse-command.ts,apps/tui/src/commands/parse-command.ts,app code
+src/apps/tui/components/footer.tsx,apps/tui/src/components/footer.tsx,ink component
+src/apps/tui/components/header.tsx,apps/tui/src/components/header.tsx,ink component
+src/apps/tui/components/input-box.tsx,apps/tui/src/components/input-box.tsx,ink component
+src/apps/tui/components/message.tsx,apps/tui/src/components/message.tsx,ink component
+src/apps/tui/components/scrollback-pane.tsx,apps/tui/src/components/scrollback-pane.tsx,ink component
+src/apps/tui/components/scrollback.tsx,apps/tui/src/components/scrollback.tsx,ink component
+src/apps/tui/components/suggestion-popup.tsx,apps/tui/src/components/suggestion-popup.tsx,ink component
+src/apps/tui/controller/character-actions.ts,apps/tui/src/controller/character-actions.ts,app code
+src/apps/tui/controller/create-controller.ts,apps/tui/src/controller/create-controller.ts,app code
+src/apps/tui/controller/routes-campaign.ts,apps/tui/src/controller/routes-campaign.ts,app code
+src/apps/tui/controller/routes-dialog.ts,apps/tui/src/controller/routes-dialog.ts,app code
+src/apps/tui/controller/routes-idle.ts,apps/tui/src/controller/routes-idle.ts,app code
+src/apps/tui/controller/routes-onboarding.ts,apps/tui/src/controller/routes-onboarding.ts,app code
+src/apps/tui/controller/routes-session.ts,apps/tui/src/controller/routes-session.ts,app code
+src/apps/tui/controller/state.ts,apps/tui/src/controller/state.ts,app code
+src/apps/tui/controller/view.ts,apps/tui/src/controller/view.ts,app code
+src/apps/tui/hooks/use-ctrl-c-exit.ts,apps/tui/src/hooks/use-ctrl-c-exit.ts,app code
+src/apps/tui/hooks/use-line-submit.ts,apps/tui/src/hooks/use-line-submit.ts,app code
+src/apps/tui/hooks/use-messages.ts,apps/tui/src/hooks/use-messages.ts,app code
+src/apps/tui/hooks/use-mouse.ts,apps/tui/src/hooks/use-mouse.ts,app code
+src/apps/tui/hooks/use-scrollback-mouse.ts,apps/tui/src/hooks/use-scrollback-mouse.ts,app code
+src/apps/tui/hooks/use-scrollback-viewport.ts,apps/tui/src/hooks/use-scrollback-viewport.ts,app code
+src/apps/tui/hooks/use-selection-tracking.ts,apps/tui/src/hooks/use-selection-tracking.ts,app code
+src/apps/tui/hooks/use-selection.ts,apps/tui/src/hooks/use-selection.ts,app code
+src/apps/tui/hooks/use-slash-popup.ts,apps/tui/src/hooks/use-slash-popup.ts,app code
+src/apps/tui/hooks/use-submit.ts,apps/tui/src/hooks/use-submit.ts,app code
+src/apps/tui/main.tsx,apps/tui/src/main.tsx,ink component
+src/apps/tui/markdown/index.ts,apps/tui/src/markdown/index.ts,public API (re-exports)
+src/apps/tui/markdown/marked-terminal.d.ts,apps/tui/src/markdown/marked-terminal.d.ts,type declarations
+src/apps/tui/markdown/render.ts,apps/tui/src/markdown/render.ts,app code
+src/apps/tui/mouse/extract-selection.ts,apps/tui/src/mouse/extract-selection.ts,app code
+src/apps/tui/mouse/osc52.ts,apps/tui/src/mouse/osc52.ts,app code
+src/apps/tui/mouse/parse.ts,apps/tui/src/mouse/parse.ts,app code
+src/apps/tui/mouse/strip-fragments.ts,apps/tui/src/mouse/strip-fragments.ts,app code
+src/apps/tui/presenters/audit.ts,apps/tui/src/presenters/audit.ts,app code
+src/apps/tui/presenters/campaigns.ts,apps/tui/src/presenters/campaigns.ts,app code
+src/apps/tui/presenters/characters.ts,apps/tui/src/presenters/characters.ts,app code
+src/apps/tui/presenters/errors.ts,apps/tui/src/presenters/errors.ts,app code
+src/apps/tui/presenters/messages.ts,apps/tui/src/presenters/messages.ts,app code
+src/apps/tui/presenters/session.ts,apps/tui/src/presenters/session.ts,app code
+src/apps/tui/terminal-size.ts,apps/tui/src/terminal-size.ts,app code
+src/apps/tui/text.ts,apps/tui/src/text.ts,app code
+src/domains/actors/actors-campaign-module.ts,libs/characters/src/characters-campaign.module.ts,module; merged into characters.module.ts and deleted in SW-80
+src/domains/actors/actors-module.ts,libs/characters/src/characters.module.ts,module; hand-written module class; the Nest module replaces it in SW-80
+src/domains/actors/actors-session-module.ts,libs/characters/src/characters-session.module.ts,module; merged into characters.module.ts and deleted in SW-80
+src/domains/actors/advancement/character-derived-state-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-character-derived-state.repository.ts,repository; SW-80 moves its interface to application/ports/character-derived-state.repository.ts as the abstract class CharacterDerivedStateRepository
+src/domains/actors/advancement/provider-registry.ts,libs/characters/src/application/advancement/provider-registry.ts,functions: provider registry mechanics
+src/domains/actors/advancement/runtime-repair.ts,libs/characters/src/application/advancement/runtime-repair.ts,functions
+src/domains/actors/advancement/service.ts,libs/characters/src/application/advancement/advancement-derived-state.service.ts,service
+src/domains/actors/advancement/types.ts,libs/characters/src/domain/advancement.types.ts,types and schemas
+src/domains/actors/characters/character-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-character.repository.ts,repository; SW-80 moves its interface to application/ports/character.repository.ts as the abstract class CharacterRepository
+src/domains/actors/characters/character-repository/commands.ts,libs/characters/src/infrastructure/persistence/sqlite-character-repository/commands.ts,class
+src/domains/actors/characters/character-repository/queries.ts,libs/characters/src/infrastructure/persistence/sqlite-character-repository/queries.ts,class
+src/domains/actors/characters/character-repository/rows.ts,libs/characters/src/infrastructure/persistence/sqlite-character-repository/rows.ts,functions
+src/domains/actors/characters/character-scope.ts,libs/characters/src/application/characters/character-scope.ts,rule class
+src/domains/actors/characters/creation-errors.ts,libs/characters/src/domain/creation-step-has-no-options.error.ts,domain error
+src/domains/actors/characters/creation-service.ts,libs/characters/src/application/characters/character-creation.service.ts,service
+src/domains/actors/characters/creation-types.ts,libs/characters/src/domain/character-creation.types.ts,types and schemas
+src/domains/actors/characters/files.ts,libs/characters/src/infrastructure/character-files.ts,functions
+src/domains/actors/characters/schema-validator.ts,libs/characters/src/infrastructure/character-schema-validator.ts,class built from a schema file
+src/domains/actors/characters/scope.ts,libs/characters/src/domain/scope-coordinates.ts,functions
+src/domains/actors/characters/service.ts,libs/characters/src/application/characters/character.service.ts,service
+src/domains/actors/characters/service/campaign-sheet-file.ts,libs/characters/src/application/characters/character-service/campaign-sheet-file.ts,class
+src/domains/actors/characters/service/derived-state.ts,libs/characters/src/application/characters/character-service/derived-state.ts,class
+src/domains/actors/characters/service/new-character.ts,libs/characters/src/application/characters/character-service/new-character.ts,class
+src/domains/actors/characters/service/runtime-collection-seeds.ts,libs/characters/src/application/characters/character-service/runtime-collection-seeds.ts,class
+src/domains/actors/characters/service/types.ts,libs/characters/src/application/characters/character-service/types.ts,types and constants
+src/domains/actors/characters/summary.ts,libs/characters/src/domain/character-summary.ts,functions
+src/domains/actors/characters/types.ts,libs/characters/src/domain/character.types.ts,types and schemas
+src/domains/actors/encounter-entities/compendium-blueprints.ts,libs/characters/src/application/encounter-entities/compendium-blueprints.ts,rule class
+src/domains/actors/encounter-entities/encounter-entity-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-encounter-entity.repository.ts,repository; SW-80 moves its interface to application/ports/encounter-entity.repository.ts as the abstract class EncounterEntityRepository
+src/domains/actors/encounter-entities/service.ts,libs/characters/src/application/encounter-entities/entity-instantiation.service.ts,service
+src/domains/actors/encounter-entities/types.ts,libs/characters/src/domain/encounter-entity.types.ts,types and schemas
+src/domains/actors/index.ts,libs/characters/src/index.ts,public API (re-exports)
+src/domains/actors/owned-collections/collection-legality.ts,libs/characters/src/application/owned-collections/owned-collection-legality.ts,rule class
+src/domains/actors/owned-collections/granted-powers.ts,libs/characters/src/application/owned-collections/advancement-granted-powers.ts,rule class
+src/domains/actors/owned-collections/owned-item-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-owned-item.repository.ts,repository; SW-80 moves its interface to application/ports/owned-item.repository.ts as the abstract class OwnedItemRepository
+src/domains/actors/owned-collections/prepared-power-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-prepared-power.repository.ts,repository; SW-80 moves its interface to application/ports/prepared-power.repository.ts as the abstract class PreparedPowerRepository
+src/domains/actors/owned-collections/service.ts,libs/characters/src/application/owned-collections/owned-runtime-collections.service.ts,service
+src/domains/actors/owned-collections/types.ts,libs/characters/src/domain/owned-collection.types.ts,types and schemas
+src/domains/actors/ports.ts,libs/characters/src/application/ports/characters.ports.ts,"ports; SW-80 splits it: one abstract class per port, each in application/ports/<name>.port.ts"
+src/domains/actors/runtime-subject-sheets.ts,libs/characters/src/application/runtime-subject-sheets.ts,rule class
+src/domains/actors/runtime-subject.ts,libs/shared/src/domain/runtime-subject.ts,"types and constants; moves to the shared kernel: RuntimeSubjectRef is the reference combat, checks and characters share"
+src/domains/actors/state/character-effect-expiry.ts,libs/characters/src/application/state/character-effect-expiry.ts,rule class
+src/domains/actors/state/character-reconciliation-recorder.ts,libs/characters/src/application/state/character-reconciliation-recorder.ts,rule class
+src/domains/actors/state/definition-loader.ts,libs/characters/src/infrastructure/character-state-definitions.loader.ts,loader
+src/domains/actors/state/effect-state-service.ts,libs/characters/src/application/state/effect-state.service.ts,service
+src/domains/actors/state/effect-state-service/definitions.ts,libs/characters/src/application/state/effect-state-service/definitions.ts,functions
+src/domains/actors/state/effect-state-service/effect-rows.ts,libs/characters/src/application/state/effect-state-service/effect-rows.ts,functions
+src/domains/actors/state/effect-state-service/expiry.ts,libs/characters/src/application/state/effect-state-service/expiry.ts,functions
+src/domains/actors/state/effect-state-service/schemas.ts,libs/characters/src/application/state/effect-state-service/schemas.ts,functions
+src/domains/actors/state/effect-state-service/types.ts,libs/characters/src/application/state/effect-state-service/types.ts,types and constants
+src/domains/actors/state/projection-service.ts,libs/characters/src/application/state/character-state-projection.service.ts,service
+src/domains/actors/state/recovery-service.ts,libs/characters/src/application/state/recovery-state.service.ts,service
+src/domains/actors/state/resource-state-service.ts,libs/characters/src/application/state/resource-state.service.ts,service
+src/domains/actors/state/runtime-subject-effect-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-runtime-subject-effect.repository.ts,repository; SW-80 moves its interface to application/ports/runtime-subject-effect.repository.ts as the abstract class RuntimeSubjectEffectRepository
+src/domains/actors/state/runtime-subject-resource-repository.ts,libs/characters/src/infrastructure/persistence/sqlite-runtime-subject-resource.repository.ts,repository; SW-80 moves its interface to application/ports/runtime-subject-resource.repository.ts as the abstract class RuntimeSubjectResourceRepository
+src/domains/actors/state/types.ts,libs/characters/src/domain/character-state.types.ts,types and schemas
+src/domains/audit/audit-module.ts,libs/audit/src/audit.module.ts,module; hand-written module class; the Nest module replaces it in SW-78
+src/domains/audit/event-log.ts,libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts,repository; SW-78 moves its interface to application/ports/event-log.repository.ts as the abstract class EventLogRepository; class SqliteEventLog → SqliteEventLogRepository in SW-78
+src/domains/audit/explain-turn.ts,libs/audit/src/domain/turn-explanation-dossier.ts,functions
+src/domains/audit/explanation-repository.ts,libs/audit/src/infrastructure/persistence/sqlite-explanation.repository.ts,repository; SW-78 moves its interface to application/ports/explanation.repository.ts as the abstract class ExplanationRepository
+src/domains/audit/explanation-repository/commands.ts,libs/audit/src/infrastructure/persistence/sqlite-explanation-repository/commands.ts,class
+src/domains/audit/explanation-repository/queries.ts,libs/audit/src/infrastructure/persistence/sqlite-explanation-repository/queries.ts,class
+src/domains/audit/explanation-repository/rows.ts,libs/audit/src/infrastructure/persistence/sqlite-explanation-repository/rows.ts,functions
+src/domains/audit/index.ts,libs/audit/src/index.ts,public API (re-exports)
+src/domains/audit/turn-audit.ts,libs/audit/src/domain/owner-audit.ts,functions
+src/domains/audit/turn-repository.ts,libs/audit/src/infrastructure/persistence/sqlite-turn.repository.ts,repository; SW-78 moves its interface to application/ports/turn.repository.ts as the abstract class TurnRepository
+src/domains/audit/turn-repository/commands.ts,libs/audit/src/infrastructure/persistence/sqlite-turn-repository/commands.ts,class
+src/domains/audit/turn-repository/queries.ts,libs/audit/src/infrastructure/persistence/sqlite-turn-repository/queries.ts,class
+src/domains/audit/turn-repository/rows.ts,libs/audit/src/infrastructure/persistence/sqlite-turn-repository/rows.ts,types and constants
+src/domains/audit/types.ts,libs/audit/src/domain/audit.types.ts,types and schemas
+src/domains/cadence/cadence-module.ts,libs/combat/src/combat.module.ts,module; hand-written module class; the Nest module replaces it in SW-81
+src/domains/cadence/cadence-session-module.ts,libs/combat/src/combat-session.module.ts,module; merged into combat.module.ts and deleted in SW-81
+src/domains/cadence/cadence-state-repository.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state.repository.ts,repository; SW-81 moves its interface to application/ports/combat-state.repository.ts as the abstract class CombatStateRepository; class SqliteCadenceStateRepository → SqliteCombatStateRepository in SW-81
+src/domains/cadence/cadence-state-repository/combatant-slot-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/combatant-slot-state.ts,class
+src/domains/cadence/cadence-state-repository/combatant-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/combatant-state.ts,class
+src/domains/cadence/cadence-state-repository/counter-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/counter-state.ts,class
+src/domains/cadence/cadence-state-repository/elapsed-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/elapsed-state.ts,class
+src/domains/cadence/cadence-state-repository/encounter-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/encounter-state.ts,class
+src/domains/cadence/cadence-state-repository/rest-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/rest-state.ts,class
+src/domains/cadence/cadence-state-repository/session-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/session-state.ts,class
+src/domains/cadence/cadence-state-repository/travel-state.ts,libs/combat/src/infrastructure/persistence/sqlite-combat-state-repository/travel-state.ts,class
+src/domains/cadence/combatant-remover.ts,libs/combat/src/application/combatant-remover.ts,rule class: implements the CombatantRemoval port of characters
+src/domains/cadence/definition-loader.ts,libs/combat/src/infrastructure/combat-definitions.loader.ts,loader
+src/domains/cadence/definitions.ts,libs/combat/src/domain/combat-definitions.ts,functions
+src/domains/cadence/index.ts,libs/combat/src/index.ts,public API (re-exports)
+src/domains/cadence/ports.ts,libs/combat/src/application/ports/combat-system-source.port.ts,port
+src/domains/cadence/progression-records.ts,libs/combat/src/domain/progression-record.types.ts,types and schemas
+src/domains/cadence/progression-repository.ts,libs/combat/src/infrastructure/persistence/sqlite-progression.repository.ts,repository; SW-81 moves its interface to application/ports/progression.repository.ts as the abstract class ProgressionRepository
+src/domains/cadence/projector.ts,libs/combat/src/application/combat-projector.ts,class: rebuilds combat state from progression records; class CadenceProjector → CombatProjector in SW-81
+src/domains/cadence/projector/apply-record.ts,libs/combat/src/application/combat-projector/apply-record.ts,functions
+src/domains/cadence/projector/record-appliers/combat.ts,libs/combat/src/application/combat-projector/record-appliers/combat.ts,functions
+src/domains/cadence/projector/record-appliers/rest.ts,libs/combat/src/application/combat-projector/record-appliers/rest.ts,functions
+src/domains/cadence/projector/record-appliers/time-and-travel.ts,libs/combat/src/application/combat-projector/record-appliers/time-and-travel.ts,functions
+src/domains/cadence/projector/session-state.ts,libs/combat/src/application/combat-projector/session-state.ts,functions
+src/domains/cadence/projector/snapshot.ts,libs/combat/src/application/combat-projector/snapshot.ts,functions
+src/domains/cadence/service.ts,libs/combat/src/application/combat.service.ts,service; class CadenceService → CombatService in SW-81
+src/domains/cadence/service/command-dispatch.ts,libs/combat/src/application/combat-service/command-dispatch.ts,functions
+src/domains/cadence/service/command-handlers/combat.ts,libs/combat/src/application/combat-service/command-handlers/combat.ts,class
+src/domains/cadence/service/command-handlers/rest.ts,libs/combat/src/application/combat-service/command-handlers/rest.ts,class
+src/domains/cadence/service/command-handlers/time-and-travel.ts,libs/combat/src/application/combat-service/command-handlers/time-and-travel.ts,class
+src/domains/cadence/service/commit.ts,libs/combat/src/application/combat-service/commit.ts,class
+src/domains/cadence/service/guards.ts,libs/combat/src/application/combat-service/guards.ts,functions
+src/domains/cadence/service/rest-subjects.ts,libs/combat/src/application/combat-service/rest-subjects.ts,functions
+src/domains/cadence/service/side-effects.ts,libs/combat/src/application/combat-service/side-effects.ts,class
+src/domains/cadence/service/types.ts,libs/combat/src/application/combat-service/types.ts,types and constants
+src/domains/cadence/types.ts,libs/combat/src/domain/combat.types.ts,types and schemas
+src/domains/campaign/campaign-files.ts,libs/campaigns/src/infrastructure/campaign-files.ts,functions
+src/domains/campaign/campaign-module.ts,libs/campaigns/src/campaigns.module.ts,module; hand-written module class; the Nest module replaces it in SW-82
+src/domains/campaign/campaign-repository.ts,libs/campaigns/src/infrastructure/persistence/sqlite-campaign.repository.ts,repository; SW-82 moves its interface to application/ports/campaign.repository.ts as the abstract class CampaignRepository
+src/domains/campaign/campaign-repository/active-policy.ts,libs/campaigns/src/infrastructure/persistence/sqlite-campaign-repository/active-policy.ts,class
+src/domains/campaign/campaign-repository/commands.ts,libs/campaigns/src/infrastructure/persistence/sqlite-campaign-repository/commands.ts,class
+src/domains/campaign/campaign-repository/queries.ts,libs/campaigns/src/infrastructure/persistence/sqlite-campaign-repository/queries.ts,class
+src/domains/campaign/campaign-repository/rows.ts,libs/campaigns/src/infrastructure/persistence/sqlite-campaign-repository/rows.ts,types and constants
+src/domains/campaign/campaign-session-module.ts,libs/campaigns/src/campaigns-session.module.ts,module; merged into campaigns.module.ts and deleted in SW-82
+src/domains/campaign/campaign-studio-module.ts,libs/campaigns/src/campaign-studio.module.ts,module; merged into campaigns.module.ts and deleted in SW-82
+src/domains/campaign/canon-repository.ts,libs/campaigns/src/infrastructure/persistence/sqlite-canon.repository.ts,repository; SW-82 moves its interface to application/ports/canon.repository.ts as the abstract class CanonRepository
+src/domains/campaign/checkpoints.ts,libs/campaigns/src/infrastructure/persistence/sqlite-checkpoint.repository.ts,repository; SW-82 moves its interface to application/ports/checkpoint.repository.ts as the abstract class CheckpointRepository; class SqliteCheckpointService → SqliteCheckpointRepository in SW-82
+src/domains/campaign/drafts/studio-service.ts,libs/campaigns/src/application/studio.service.ts,service
+src/domains/campaign/index.ts,libs/campaigns/src/index.ts,public API (re-exports)
+src/domains/campaign/policy/default-policy.ts,libs/campaigns/src/domain/policy/default-policy.ts,functions
+src/domains/campaign/policy/policy-diff.ts,libs/campaigns/src/domain/policy/policy-diff.ts,functions
+src/domains/campaign/policy/policy-loader.ts,libs/campaigns/src/infrastructure/campaign-policy.loader.ts,loader
+src/domains/campaign/policy/policy-service.ts,libs/campaigns/src/application/policy.service.ts,service
+src/domains/campaign/policy/policy-summary.ts,libs/campaigns/src/domain/policy/policy-summary.ts,functions
+src/domains/campaign/policy/policy-version-repository.ts,libs/campaigns/src/infrastructure/persistence/sqlite-policy-version.repository.ts,repository; SW-82 moves its interface to application/ports/policy-version.repository.ts as the abstract class PolicyVersionRepository
+src/domains/campaign/policy/policy-version-repository/commands.ts,libs/campaigns/src/infrastructure/persistence/sqlite-policy-version-repository/commands.ts,class
+src/domains/campaign/policy/policy-version-repository/queries.ts,libs/campaigns/src/infrastructure/persistence/sqlite-policy-version-repository/queries.ts,class
+src/domains/campaign/policy/policy-version-repository/rows.ts,libs/campaigns/src/infrastructure/persistence/sqlite-policy-version-repository/rows.ts,types and constants
+src/domains/campaign/policy/types.ts,libs/campaigns/src/domain/policy/policy.types.ts,types and schemas
+src/domains/campaign/sessions/session-repository.ts,libs/campaigns/src/infrastructure/persistence/sqlite-session.repository.ts,repository; SW-82 moves its interface to application/ports/session.repository.ts as the abstract class SessionRepository
+src/domains/campaign/sessions/support.ts,libs/campaigns/src/application/session-records.ts,"functions: scene state, recap and checkpoint snapshots"
+src/domains/campaign/sessions/types.ts,libs/campaigns/src/domain/scene.types.ts,types and schemas
+src/domains/campaign/types.ts,libs/campaigns/src/domain/play-mode.types.ts,types and schemas
+src/domains/game-system/capabilities.ts,libs/game-systems/src/domain/capability.types.ts,types and schemas
+src/domains/game-system/diagnostics.ts,libs/game-systems/src/domain/module-diagnostics.ts,"types, functions and the ModuleDiagnosticsSink class"
+src/domains/game-system/discovery.ts,libs/game-systems/src/infrastructure/module-discovery.ts,functions
+src/domains/game-system/index.ts,libs/game-systems/src/index.ts,public API (re-exports)
+src/domains/game-system/module-loader.ts,libs/game-systems/src/infrastructure/system-module.loader.ts,loader
+src/domains/game-system/module-root.ts,libs/game-systems/src/infrastructure/module-root.ts,functions; phase 1 rewrites its relative import.meta.url path
+src/domains/game-system/types.ts,libs/game-systems/src/application/system-module.types.ts,"types and schemas; application, not domain: it value-imports the definition schemas of other contexts"
+src/domains/game-system/validation.ts,libs/game-systems/src/infrastructure/system-module-inspection.ts,functions: reads and validates a module directory
+src/domains/game-system/validation/advancement-derived-state-config.ts,libs/game-systems/src/infrastructure/system-module-inspection/advancement-derived-state-config.ts,functions
+src/domains/game-system/validation/advancement-derived-state-section.ts,libs/game-systems/src/infrastructure/system-module-inspection/advancement-derived-state-section.ts,functions
+src/domains/game-system/validation/character-sections.ts,libs/game-systems/src/infrastructure/system-module-inspection/character-sections.ts,functions
+src/domains/game-system/validation/compendium-index.ts,libs/game-systems/src/infrastructure/system-module-inspection/compendium-index.ts,functions
+src/domains/game-system/validation/compendium-integrity.ts,libs/game-systems/src/infrastructure/system-module-inspection/compendium-integrity.ts,functions
+src/domains/game-system/validation/compendium-record-integrity.ts,libs/game-systems/src/infrastructure/system-module-inspection/compendium-record-integrity.ts,functions
+src/domains/game-system/validation/compendium-section.ts,libs/game-systems/src/infrastructure/system-module-inspection/compendium-section.ts,functions
+src/domains/game-system/validation/definition-sections.ts,libs/game-systems/src/infrastructure/system-module-inspection/definition-sections.ts,functions
+src/domains/game-system/validation/directory-sections.ts,libs/game-systems/src/infrastructure/system-module-inspection/directory-sections.ts,functions
+src/domains/game-system/validation/linked-rule-checks.ts,libs/game-systems/src/infrastructure/system-module-inspection/linked-rule-checks.ts,functions
+src/domains/game-system/validation/manifest.ts,libs/game-systems/src/infrastructure/system-module-inspection/manifest.ts,functions
+src/domains/game-system/validation/module-integrity.ts,libs/game-systems/src/infrastructure/system-module-inspection/module-integrity.ts,functions
+src/domains/game-system/validation/module-paths.ts,libs/game-systems/src/infrastructure/system-module-inspection/module-paths.ts,functions
+src/domains/game-system/validation/relationship-checks.ts,libs/game-systems/src/infrastructure/system-module-inspection/relationship-checks.ts,functions
+src/domains/game-system/validation/rule-documents.ts,libs/game-systems/src/infrastructure/system-module-inspection/rule-documents.ts,functions
+src/domains/game-system/validation/rule-integrity.ts,libs/game-systems/src/infrastructure/system-module-inspection/rule-integrity.ts,functions
+src/domains/game-system/validation/types.ts,libs/game-systems/src/infrastructure/system-module-inspection/types.ts,types and constants
+src/domains/game-system/validation/yaml-documents.ts,libs/game-systems/src/infrastructure/system-module-inspection/yaml-documents.ts,functions
+src/domains/narrative/context-service.ts,libs/narrative/src/application/narrative-context.service.ts,service
+src/domains/narrative/definition-loader.ts,libs/narrative/src/infrastructure/narrative-definitions.loader.ts,loader
+src/domains/narrative/index.ts,libs/narrative/src/index.ts,public API (re-exports)
+src/domains/narrative/narrative-campaign-module.ts,libs/narrative/src/narrative-campaign.module.ts,module; merged into narrative.module.ts and deleted in SW-82
+src/domains/narrative/narrative-consequence-repository.ts,libs/narrative/src/infrastructure/persistence/sqlite-narrative-consequence.repository.ts,repository; SW-82 moves its interface to application/ports/narrative-consequence.repository.ts as the abstract class NarrativeConsequenceRepository
+src/domains/narrative/narrative-influence-service.ts,libs/narrative/src/application/narrative-influence.service.ts,service
+src/domains/narrative/narrative-module.ts,libs/narrative/src/narrative.module.ts,module; hand-written module class; the Nest module replaces it in SW-82
+src/domains/narrative/narrative-ref-repository.ts,libs/narrative/src/infrastructure/persistence/sqlite-narrative-ref.repository.ts,repository; SW-82 moves its interface to application/ports/narrative-ref.repository.ts as the abstract class NarrativeRefRepository
+src/domains/narrative/narrative-session-module.ts,libs/narrative/src/narrative-session.module.ts,module; merged into narrative.module.ts and deleted in SW-82
+src/domains/narrative/narrative-thread-repository.ts,libs/narrative/src/infrastructure/persistence/sqlite-narrative-thread.repository.ts,repository; SW-82 moves its interface to application/ports/narrative-thread.repository.ts as the abstract class NarrativeThreadRepository
+src/domains/narrative/pending-narrative-influence-repository.ts,libs/narrative/src/infrastructure/persistence/sqlite-pending-narrative-influence.repository.ts,repository; SW-82 moves its interface to application/ports/pending-narrative-influence.repository.ts as the abstract class PendingNarrativeInfluenceRepository
+src/domains/narrative/ports.ts,libs/narrative/src/application/ports/narrative-system-source.port.ts,port
+src/domains/narrative/ref-resolver.ts,libs/narrative/src/application/narrative-ref-resolver.ts,rule class
+src/domains/narrative/relationship-state-repository.ts,libs/narrative/src/infrastructure/persistence/sqlite-relationship-state.repository.ts,repository; SW-82 moves its interface to application/ports/relationship-state.repository.ts as the abstract class RelationshipStateRepository
+src/domains/narrative/relationship-state-repository/commands.ts,libs/narrative/src/infrastructure/persistence/sqlite-relationship-state-repository/commands.ts,class
+src/domains/narrative/relationship-state-repository/queries.ts,libs/narrative/src/infrastructure/persistence/sqlite-relationship-state-repository/queries.ts,class
+src/domains/narrative/relationship-state-repository/rows.ts,libs/narrative/src/infrastructure/persistence/sqlite-relationship-state-repository/rows.ts,types and constants
+src/domains/narrative/service.ts,libs/narrative/src/application/narrative-state.service.ts,service
+src/domains/narrative/service/consequences.ts,libs/narrative/src/application/narrative-state-service/consequences.ts,class
+src/domains/narrative/service/kind-constraints.ts,libs/narrative/src/application/narrative-state-service/kind-constraints.ts,functions
+src/domains/narrative/service/kind-definitions.ts,libs/narrative/src/application/narrative-state-service/kind-definitions.ts,class
+src/domains/narrative/service/lifecycle.ts,libs/narrative/src/application/narrative-state-service/lifecycle.ts,class
+src/domains/narrative/service/refs.ts,libs/narrative/src/application/narrative-state-service/refs.ts,class
+src/domains/narrative/service/relationships.ts,libs/narrative/src/application/narrative-state-service/relationships.ts,class
+src/domains/narrative/service/state-records.ts,libs/narrative/src/application/narrative-state-service/state-records.ts,class
+src/domains/narrative/service/threads.ts,libs/narrative/src/application/narrative-state-service/threads.ts,class
+src/domains/narrative/service/types.ts,libs/narrative/src/application/narrative-state-service/types.ts,types and constants
+src/domains/narrative/types.ts,libs/narrative/src/domain/narrative.types.ts,types and schemas
+src/domains/resolution/dice.ts,libs/checks/src/domain/dice.ts,functions
+src/domains/resolution/evaluator.ts,libs/checks/src/domain/summed-value-evaluator.ts,functions
+src/domains/resolution/index.ts,libs/checks/src/index.ts,public API (re-exports)
+src/domains/resolution/ports.ts,libs/checks/src/application/ports/checks-system-source.port.ts,port
+src/domains/resolution/profile-loader.ts,libs/checks/src/infrastructure/check-profiles.loader.ts,loader
+src/domains/resolution/random.ts,libs/checks/src/domain/seeded-random.ts,functions
+src/domains/resolution/resolution-campaign-module.ts,libs/checks/src/checks.module.ts,module; becomes the Nest ChecksModule in SW-81
+src/domains/resolution/service.ts,libs/checks/src/application/checks.service.ts,service; class ResolutionService → ChecksService in SW-81
+src/domains/resolution/service/classification.ts,libs/checks/src/application/checks-service/classification.ts,functions
+src/domains/resolution/service/lookup.ts,libs/checks/src/application/checks-service/lookup.ts,class; class ResolutionLookup → CheckLookup in SW-81
+src/domains/resolution/service/participant.ts,libs/checks/src/application/checks-service/participant.ts,functions
+src/domains/resolution/service/rolls.ts,libs/checks/src/application/checks-service/rolls.ts,functions
+src/domains/resolution/types.ts,libs/checks/src/domain/check.types.ts,types and schemas
+src/domains/rules/definition-loader.ts,libs/rules/src/infrastructure/compendium.loader.ts,loader
+src/domains/rules/index.ts,libs/rules/src/index.ts,public API (re-exports)
+src/domains/rules/ports.ts,libs/rules/src/application/ports/rules-system-source.port.ts,"port; RulesPackSource → RulesSystem in SW-78, like the other system ports (5.3)"
+src/domains/rules/rules-module.ts,libs/rules/src/rules.module.ts,module; hand-written module class; the Nest module replaces it in SW-78
+src/domains/rules/rules-pack.ts,libs/rules/src/application/rules-pack.ts,functions
+src/domains/rules/rules-service.ts,libs/rules/src/infrastructure/persistence/sqlite-rules.repository.ts,repository; SW-78 moves its interface to application/ports/rules.repository.ts as the abstract class RulesRepository; class SqliteRulesService → SqliteRulesRepository in SW-78
+src/domains/rules/rules-service/compendium-lookup.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/compendium-lookup.ts,class
+src/domains/rules/rules-service/compendium-search.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/compendium-search.ts,class
+src/domains/rules/rules-service/fts-query.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/fts-query.ts,functions
+src/domains/rules/rules-service/pack-indexing.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/pack-indexing.ts,class
+src/domains/rules/rules-service/play-bundle.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/play-bundle.ts,class
+src/domains/rules/rules-service/related-records.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/related-records.ts,class
+src/domains/rules/rules-service/rows.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/rows.ts,functions
+src/domains/rules/rules-service/rules-sections.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/rules-sections.ts,class
+src/domains/rules/rules-service/types.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/types.ts,types and constants
+src/domains/rules/types.ts,libs/rules/src/domain/rules.types.ts,types and schemas; SW-76 moves packScopedRefSchema and PackScopedRef to libs/shared/src/domain/pack-scoped-ref.ts (shared kernel)
+src/infra/ai/adapters/codex/codex-client.ts,libs/core/src/ai/adapters/codex/codex-client.ts,functions
+src/infra/ai/adapters/codex/codex-runtime.ts,libs/core/src/ai/adapters/codex/codex-runtime.ts,functions
+src/infra/ai/adapters/codex/config.ts,libs/core/src/ai/adapters/codex/config.ts,functions
+src/infra/ai/adapters/codex/output-schema.ts,libs/core/src/ai/adapters/codex/output-schema.ts,functions
+src/infra/ai/adapters/codex/preamble.ts,libs/core/src/ai/adapters/codex/preamble.ts,types and constants
+src/infra/ai/config.ts,libs/core/src/ai/ai-config.ts,functions
+src/infra/ai/create-agent-runtime.ts,libs/core/src/ai/create-agent-runtime.ts,functions
+src/infra/ai/runtime.ts,libs/core/src/ai/agent-runtime.port.ts,port: AgentRuntime and its types
+src/infra/config/env-input.ts,libs/core/src/config/env-input.ts,types and constants
+src/infra/config/env.ts,libs/core/src/config/env.ts,functions
+src/infra/config/types.ts,libs/core/src/config/app-config.types.ts,types and schemas
+src/infra/db/database.ts,libs/core/src/database/database.ts,functions; TransactionRunner and runInTransaction change in SW-86 (see Transactions)
+src/infra/db/migrations/0001_baseline.sql,libs/core/src/database/migrations/0001_baseline.sql,SQL migration
+src/infra/db/row-query.ts,libs/core/src/database/row-query.ts,functions
+src/infra/filesystem/contained-path.ts,libs/core/src/filesystem/contained-path.ts,class
+src/infra/filesystem/path-segment.ts,libs/core/src/filesystem/path-segment.ts,functions
+src/plugins/dnd5e-srd-v1/derived-values.ts,libs/plugins/dnd5e-srd-v1/src/derived-values.ts,functions
+src/plugins/dnd5e-srd-v1/granted-access.ts,libs/plugins/dnd5e-srd-v1/src/granted-access.ts,functions
+src/plugins/dnd5e-srd-v1/index.ts,libs/plugins/dnd5e-srd-v1/src/index.ts,public API (re-exports)
+src/plugins/dnd5e-srd-v1/lookup.ts,libs/plugins/dnd5e-srd-v1/src/lookup.ts,functions
+src/plugins/dnd5e-srd-v1/provider.ts,libs/plugins/dnd5e-srd-v1/src/provider.ts,types and constants
+src/plugins/dnd5e-srd-v1/sheet-readers.ts,libs/plugins/dnd5e-srd-v1/src/sheet-readers.ts,functions
+src/shared/error-message.ts,libs/shared/src/util/error-message.ts,functions
+src/shared/json-pointer.ts,libs/shared/src/util/json-pointer.ts,functions
+src/shared/json-schema.ts,libs/shared/src/util/json-schema.ts,functions
+src/shared/promise-try.ts,libs/shared/src/util/promise-try.ts,functions
+src/shared/visibility.ts,libs/shared/src/domain/visibility.ts,functions
+src/tools/cadence.ts,libs/combat/src/presenters/mcp/combat.tools.ts,MCP tools; class CadenceTools → CombatTools in SW-81
+src/tools/character-projection.ts,libs/characters/src/presenters/mcp/character-projection.ts,functions
+src/tools/characters.ts,libs/characters/src/presenters/mcp/character.tools.ts,MCP tools
+src/tools/dice.ts,libs/checks/src/presenters/mcp/dice.tools.ts,MCP tools
+src/tools/effects.ts,libs/characters/src/presenters/mcp/effect.tools.ts,MCP tools
+src/tools/encounter-entities.ts,libs/characters/src/presenters/mcp/encounter-entity.tools.ts,MCP tools
+src/tools/index.ts,,"deleted in phase 1: only re-exports, and nothing imports it"
+src/tools/narrative.ts,,deleted in phase 1: only re-exports the two narrative tool classes; importers import their files
+src/tools/narrative/influence.ts,libs/narrative/src/presenters/mcp/narrative-influence.tools.ts,MCP tools
+src/tools/narrative/schemas.ts,libs/narrative/src/presenters/mcp/dto/narrative.dto.ts,tool DTO schemas
+src/tools/narrative/state.ts,libs/narrative/src/presenters/mcp/narrative-state.tools.ts,MCP tools
+src/tools/owned-items.ts,libs/characters/src/presenters/mcp/owned-item.tools.ts,MCP tools
+src/tools/parse-error-message.ts,libs/core/src/mcp/parse-error-message.ts,functions; stays with the tool contract until SW-85 decides its fate (see MCP)
+src/tools/powers.ts,libs/characters/src/presenters/mcp/power.tools.ts,MCP tools
+src/tools/recovery.ts,libs/characters/src/presenters/mcp/recovery.tools.ts,MCP tools
+src/tools/registry.ts,libs/core/src/mcp/tool-registry.ts,functions; replaced by @nestjs/mcp discovery in SW-85
+src/tools/resolution.ts,libs/checks/src/presenters/mcp/checks.tools.ts,MCP tools; class ResolutionTools → ChecksTools in SW-81
+src/tools/rules.ts,libs/rules/src/presenters/mcp/rules.tools.ts,MCP tools
+src/tools/runtime-state-events.ts,libs/characters/src/presenters/mcp/runtime-state-events.ts,functions
+src/tools/runtime-state.ts,libs/characters/src/presenters/mcp/runtime-state.tools.ts,MCP tools
+src/tools/runtime-subjects.ts,libs/characters/src/presenters/mcp/runtime-subjects.ts,functions
+src/tools/scene.ts,libs/campaigns/src/presenters/mcp/scene.tools.ts,MCP tools
+src/tools/schemas.ts,libs/core/src/mcp/common.dto.ts,tool DTO schemas shared by every presenters/mcp folder
+src/tools/tool-contract.ts,libs/core/src/mcp/tool-contract.ts,functions; replaced by @nestjs/mcp in SW-85; a thin adapter may stay (see MCP)
+src/tools/tool-decorator.ts,libs/core/src/mcp/tool.decorator.ts,decorator; rewritten for legacy decorators in SW-74; replaced by @nestjs/mcp @Tool in SW-85
+src/tools/tools-module.ts,libs/play/src/application/tool-server/tools.module.ts,module; deleted in SW-85: the tool order moves to TOOL_ORDER (see MCP)
+src/use-cases/api/domain-types.ts,,deleted in phase 1: only re-exports; its lines move to libs/play/src/index.ts
+src/use-cases/api/handles.ts,libs/play/src/application/api/handles.types.ts,types and schemas
+src/use-cases/api/play-modes.ts,libs/play/src/application/api/play-modes.ts,functions
+src/use-cases/api/results.ts,libs/play/src/application/api/results.types.ts,types and schemas
+src/use-cases/api/views.ts,libs/play/src/application/api/views.types.ts,types and schemas
+src/use-cases/authoring/checker.ts,libs/game-systems/src/application/authoring/module-check.ts,functions
+src/use-cases/authoring/examples.ts,,deleted in phase 1: only re-exports; its lines move to libs/game-systems/src/index.ts
+src/use-cases/authoring/examples/cadence-references.ts,libs/game-systems/src/application/authoring/examples/combat-references.ts,functions
+src/use-cases/authoring/examples/example-diagnostics.ts,libs/game-systems/src/application/authoring/examples/example-diagnostics.ts,functions
+src/use-cases/authoring/examples/loading.ts,libs/game-systems/src/application/authoring/examples/loading.ts,functions
+src/use-cases/authoring/examples/module-examples.ts,libs/game-systems/src/application/authoring/examples/module-examples.ts,functions
+src/use-cases/authoring/examples/reference-context.ts,libs/game-systems/src/application/authoring/examples/reference-context.ts,functions
+src/use-cases/authoring/examples/references.ts,libs/game-systems/src/application/authoring/examples/references.ts,functions
+src/use-cases/authoring/examples/run-handlers.ts,libs/play/src/application/module-examples/run-handlers.ts,"functions; example harness: runs module examples through the runtime, which play composes; only specs import it"
+src/use-cases/authoring/examples/runner.ts,libs/play/src/application/module-examples/runner.ts,"functions; example harness: runs module examples through the runtime, which play composes; only specs import it"
+src/use-cases/authoring/examples/runtime.ts,libs/play/src/application/module-examples/runtime.ts,functions; example harness: builds the runtime an example runs on; SW-83 builds it from the Nest modules
+src/use-cases/authoring/examples/schemas.ts,libs/game-systems/src/application/authoring/examples/schemas.ts,types and constants
+src/use-cases/authoring/examples/types.ts,libs/game-systems/src/application/authoring/examples/types.ts,types and constants
+src/use-cases/authoring/examples/validation.ts,libs/game-systems/src/application/authoring/examples/validation.ts,functions
+src/use-cases/authoring/module-diagnostics.ts,,deleted in phase 1: only re-exports game-system diagnostics; module-check imports @storywarden/game-systems
+src/use-cases/bootstrap.ts,libs/play/src/application/bootstrap.ts,functions
+src/use-cases/campaign-info.ts,libs/play/src/application/campaign-info.ts,functions
+src/use-cases/characters/campaign-characters.ts,libs/play/src/application/characters/campaign-characters.ts,functions
+src/use-cases/characters/character-persistence.ts,libs/play/src/application/characters/character-persistence.ts,functions
+src/use-cases/index.ts,libs/play/src/index.ts,public API (re-exports)
+src/use-cases/live-session/checkpoint-saving.ts,libs/play/src/application/live-session/checkpoint-saving.ts,functions; moves to libs/campaigns/src/application/ in SW-82: it needs no live-session state
+src/use-cases/live-session/defaults.ts,libs/play/src/application/live-session/defaults.ts,types and constants
+src/use-cases/live-session/gm-turn.ts,libs/play/src/application/live-session/gm-turn.ts,functions
+src/use-cases/live-session/gm/context-packet.ts,libs/play/src/application/live-session/gm/context-packet.ts,functions
+src/use-cases/live-session/gm/gm-input.ts,libs/play/src/application/live-session/gm/gm-input.ts,functions
+src/use-cases/live-session/gm/gm-session.ts,libs/play/src/application/live-session/gm/gm-session.ts,functions
+src/use-cases/live-session/gm/instructions.ts,libs/play/src/application/live-session/gm/instructions.ts,functions
+src/use-cases/live-session/gm/paths.ts,libs/play/src/application/live-session/gm/paths.ts,functions
+src/use-cases/live-session/gm/prompt-resolver.ts,libs/play/src/infrastructure/prompt-bundle.loader.ts,loader
+src/use-cases/live-session/gm/types.ts,libs/play/src/application/live-session/gm/gm.types.ts,types and schemas
+src/use-cases/live-session/narration-context.ts,libs/play/src/application/live-session/narration-context.ts,functions
+src/use-cases/live-session/narration.ts,libs/play/src/application/live-session/narration.ts,functions
+src/use-cases/live-session/runtime-resources.ts,libs/play/src/application/live-session/runtime-resources.ts,functions
+src/use-cases/live-session/session-audit.ts,libs/play/src/application/live-session/session-audit.ts,functions
+src/use-cases/live-session/session-handle.ts,libs/play/src/application/live-session/session-handle.ts,functions
+src/use-cases/live-session/session-lifecycle.ts,libs/play/src/application/live-session/session-lifecycle.ts,functions
+src/use-cases/live-session/session-policy.ts,libs/play/src/application/live-session/session-policy.ts,functions
+src/use-cases/live-session/session-setup.ts,libs/play/src/application/live-session/session-setup.ts,functions
+src/use-cases/live-session/session-startup.ts,libs/play/src/application/live-session/session-startup.ts,functions
+src/use-cases/live-session/types.ts,libs/play/src/application/live-session/live-session.types.ts,types and schemas
+src/use-cases/scopes/advancement-providers.ts,libs/game-systems/src/infrastructure/built-in-advancement-providers.ts,types and constants; the one place that registers built-in plugins; becomes a GameSystemsModule provider in SW-79
+src/use-cases/scopes/app-scope.ts,libs/play/src/application/scopes/app.scope.ts,"scope class, removed in SW-83"
+src/use-cases/scopes/campaign-scope.ts,libs/play/src/application/scopes/campaign.scope.ts,"scope class, removed in SW-83"
+src/use-cases/scopes/index.ts,libs/play/src/application/scopes/index.ts,public API (re-exports); deleted with the scope classes in SW-83
+src/use-cases/scopes/session-scope.ts,libs/play/src/application/scopes/session.scope.ts,"scope class, removed in SW-83"
+src/use-cases/storywarden.ts,libs/play/src/application/storywarden.ts,functions
+src/use-cases/storywarden/campaign-records.ts,libs/play/src/application/storywarden/campaign-records.ts,functions
+src/use-cases/storywarden/campaigns.ts,libs/play/src/application/storywarden/campaigns.ts,functions
+src/use-cases/storywarden/onboarding.ts,libs/play/src/application/storywarden/onboarding.ts,functions
+src/use-cases/storywarden/session-opening.ts,libs/play/src/application/storywarden/session-opening.ts,functions
+src/use-cases/storywarden/systems.ts,libs/play/src/application/storywarden/systems.ts,functions
+src/use-cases/storywarden/types.ts,libs/play/src/application/storywarden/storywarden.types.ts,types and schemas
+src/use-cases/studio.ts,libs/play/src/application/studio.ts,functions
+src/use-cases/studio/draft-agent.ts,libs/play/src/application/studio/draft-agent.ts,functions
+src/use-cases/tool-server/launch.ts,libs/play/src/application/tool-server/launch.ts,functions; phase 1 rewrites its relative import.meta.url path; the launch command follows the spike (build output instead of tsx) in SW-74
+src/use-cases/tool-server/persistent-tool-registry.ts,libs/play/src/application/tool-server/persistent-tool-registry.ts,functions
+src/use-cases/tool-server/session-tool-registry.ts,libs/play/src/application/tool-server/session-tool-registry.ts,functions
+src/use-cases/tool-server/turn-context-file.ts,libs/play/src/infrastructure/turn-context-file.ts,functions
+tests/apps/mcp-server/__snapshots__/tools-list.json,apps/mcp-server-e2e/src/__snapshots__/tools-list.json,fixture; regression guard: the tools/list snapshot; .prettierignore follows it
+tests/apps/mcp-server/server-stdio.test.ts,apps/mcp-server-e2e/src/mcp-stdio.spec.ts,spec; regression guard: MCP stdio and the tools/list snapshot
+tests/apps/mcp-server/server.test.ts,apps/mcp-server/src/server.spec.ts,spec
+tests/apps/module-check/main.test.ts,apps/module-check/src/main.spec.ts,spec
+tests/apps/tui/app.test.tsx,apps/tui/src/app.spec.tsx,spec
+tests/apps/tui/commands/catalog.test.ts,apps/tui/src/commands/catalog.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/apps/tui/commands/parse-command.test.ts,apps/tui/src/commands/parse-command.spec.ts,spec
+tests/apps/tui/controller/campaign-commands.test.ts,apps/tui/src/controller/create-controller.campaign-commands.spec.ts,spec
+tests/apps/tui/controller/campaign-onboarding.test.ts,apps/tui/src/controller/create-controller.campaign-onboarding.spec.ts,spec
+tests/apps/tui/controller/fake-storywarden.ts,apps/tui/src/testing/fake-storywarden.ts,test support
+tests/apps/tui/controller/real-facade.test.ts,apps/tui/src/controller/create-controller.real-facade.spec.ts,"spec; imports createScriptedAgentRuntime from @storywarden/play/testing, which re-exports it from core"
+tests/apps/tui/controller/session-commands.test.ts,apps/tui/src/controller/create-controller.session-commands.spec.ts,spec
+tests/apps/tui/controller/view.test.ts,apps/tui/src/controller/view.spec.ts,spec
+tests/apps/tui/extract-selection.test.ts,apps/tui/src/mouse/extract-selection.spec.ts,spec
+tests/apps/tui/footer.test.tsx,apps/tui/src/components/footer.spec.tsx,spec
+tests/apps/tui/header.test.tsx,apps/tui/src/components/header.spec.tsx,spec
+tests/apps/tui/input-box.test.tsx,apps/tui/src/components/input-box.spec.tsx,spec
+tests/apps/tui/markdown-render.test.ts,apps/tui/src/markdown/render.spec.ts,spec
+tests/apps/tui/message.test.tsx,apps/tui/src/components/message.spec.tsx,spec
+tests/apps/tui/osc52.test.ts,apps/tui/src/mouse/osc52.spec.ts,spec
+tests/apps/tui/parse-mouse.test.ts,apps/tui/src/mouse/parse.spec.ts,spec
+tests/apps/tui/presenters/audit.test.ts,apps/tui/src/presenters/audit.spec.ts,spec
+tests/apps/tui/presenters/campaigns.test.ts,apps/tui/src/presenters/campaigns.spec.ts,spec
+tests/apps/tui/presenters/characters.test.ts,apps/tui/src/presenters/characters.spec.ts,spec
+tests/apps/tui/presenters/errors.test.ts,apps/tui/src/presenters/errors.spec.ts,spec
+tests/apps/tui/presenters/messages.test.ts,apps/tui/src/presenters/messages.spec.ts,spec
+tests/apps/tui/presenters/session.test.ts,apps/tui/src/presenters/session.spec.ts,spec
+tests/apps/tui/scrollback.test.tsx,apps/tui/src/components/scrollback.spec.tsx,spec
+tests/apps/tui/selection-reducer.test.ts,apps/tui/src/hooks/use-selection.spec.ts,spec
+tests/apps/tui/strip-mouse-fragments.test.ts,apps/tui/src/mouse/strip-fragments.spec.ts,spec
+tests/apps/tui/suggestion-popup.test.tsx,apps/tui/src/components/suggestion-popup.spec.tsx,spec
+tests/apps/tui/use-messages.test.ts,apps/tui/src/hooks/use-messages.spec.ts,spec
+tests/apps/tui/use-mouse.test.tsx,apps/tui/src/hooks/use-mouse.spec.tsx,spec
+tests/apps/tui/use-submit.test.tsx,apps/tui/src/hooks/use-submit.spec.tsx,spec
+tests/architecture/boundaries.test.ts,,"deleted in phase 1; pins eslint/boundaries.mjs, which the move retires; SW-76 adds tools/architecture specs"
+tests/architecture/import-graph.test.ts,,deleted in phase 1; the Nx project graph and the layer rule replace it (SW-76)
+tests/architecture/import-graph.ts,,deleted in phase 1; helper of import-graph.test.ts
+tests/architecture/layout.test.ts,,"deleted in phase 1; checks the src/ layout, which the move retires; SW-76 adds tools/architecture specs"
+tests/domains/actors/actors-campaign-module.test.ts,libs/game-systems/src/bundled-systems/characters/characters-campaign-module.spec.ts,"spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository; loads real system modules, so it lives in game-systems; SW-80 rewrites it as characters.module.spec.ts"
+tests/domains/actors/advancement/character-derived-state-repository.test.ts,libs/characters/src/infrastructure/persistence/sqlite-character-derived-state.repository.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/advancement/provider-registry.test.ts,libs/characters/src/application/advancement/provider-registry.spec.ts,spec
+tests/domains/actors/advancement/runtime-repair.test.ts,libs/characters/src/application/advancement/runtime-repair.spec.ts,spec
+tests/domains/actors/advancement/service.test.ts,libs/characters/src/application/advancement/advancement-derived-state.service.spec.ts,spec
+tests/domains/actors/characters/character-scope.test.ts,libs/characters/src/application/characters/character-scope.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/characters/creation-service.test.ts,libs/game-systems/src/bundled-systems/characters/character-creation.spec.ts,"spec; phase 1 rewrites its relative import.meta.url paths; loads real system modules, so it lives in game-systems"
+tests/domains/actors/characters/schema-validator.test.ts,libs/game-systems/src/bundled-systems/characters/character-schema-validator.spec.ts,"spec; phase 1 rewrites its relative import.meta.url paths; loads real system modules, so it lives in game-systems"
+tests/domains/actors/characters/scope.test.ts,libs/characters/src/domain/scope-coordinates.spec.ts,spec
+tests/domains/actors/characters/service.test.ts,libs/game-systems/src/bundled-systems/characters/character-service.spec.ts,"spec; phase 1 rewrites its relative import.meta.url paths; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository; loads real system modules, so it lives in game-systems"
+tests/domains/actors/encounter-entities/compendium-blueprints.test.ts,libs/characters/src/application/encounter-entities/compendium-blueprints.spec.ts,spec
+tests/domains/actors/encounter-entities/service.test.ts,libs/characters/src/application/encounter-entities/entity-instantiation.service.spec.ts,spec
+tests/domains/actors/owned-collections/collection-legality.test.ts,libs/characters/src/application/owned-collections/owned-collection-legality.spec.ts,spec
+tests/domains/actors/owned-collections/granted-powers.test.ts,libs/characters/src/application/owned-collections/advancement-granted-powers.spec.ts,spec
+tests/domains/actors/owned-collections/service.test.ts,libs/characters/src/application/owned-collections/owned-runtime-collections.service.spec.ts,spec
+tests/domains/actors/runtime-subject-sheets.test.ts,libs/characters/src/application/runtime-subject-sheets.spec.ts,spec
+tests/domains/actors/runtime-subject.test.ts,libs/shared/src/domain/runtime-subject.spec.ts,spec
+tests/domains/actors/state/character-effect-expiry.test.ts,libs/characters/src/application/state/character-effect-expiry.spec.ts,spec
+tests/domains/actors/state/character-reconciliation-recorder.test.ts,libs/characters/src/application/state/character-reconciliation-recorder.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/state/character-state-repositories.test.ts,libs/characters/src/infrastructure/persistence/sqlite-runtime-subject-resource.repository.with-effects.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/state/definition-loader.test.ts,libs/characters/src/infrastructure/character-state-definitions.loader.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/domains/actors/state/effect-state-service.test.ts,libs/characters/src/application/state/effect-state.service.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/state/projection-service.test.ts,libs/characters/src/application/state/character-state-projection.service.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/state/recovery-service.test.ts,libs/characters/src/application/state/recovery-state.service.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/actors/state/resource-state-service.test.ts,libs/characters/src/application/state/resource-state.service.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/audit/audit-module.test.ts,libs/audit/src/audit.module.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/audit/event-log.test.ts,libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/audit/turn-audit.test.ts,libs/audit/src/domain/owner-audit.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/combatant-remover.test.ts,libs/combat/src/application/combatant-remover.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/command-schema.test.ts,libs/combat/src/domain/combat.types.command-schema.spec.ts,spec
+tests/domains/cadence/definition-loader.test.ts,libs/combat/src/infrastructure/combat-definitions.loader.spec.ts,spec
+tests/domains/cadence/progression-records.test.ts,libs/combat/src/domain/progression-record.types.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/progression-repositories.test.ts,libs/combat/src/infrastructure/persistence/sqlite-progression.repository.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/projector.test.ts,libs/combat/src/application/combat-projector.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/service/combat.test.ts,libs/combat/src/application/combat-service/command-handlers/combat.spec.ts,spec
+tests/domains/cadence/service/progression-effects.test.ts,libs/combat/src/application/combat-service/side-effects.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/service/projector-stub.ts,libs/combat/src/testing/projector-stub.ts,test support
+tests/domains/cadence/service/support.ts,libs/combat/src/testing/combat-service-fixture.ts,test support; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/domains/cadence/service/validation.test.ts,libs/combat/src/application/combat-service/guards.spec.ts,spec
+tests/domains/campaign/drafts/studio-service.test.ts,libs/campaigns/src/application/studio.service.spec.ts,spec
+tests/domains/campaign/policy/policy-loader.test.ts,libs/campaigns/src/infrastructure/campaign-policy.loader.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/domains/campaign/policy/policy-service.test.ts,libs/campaigns/src/application/policy.service.spec.ts,spec
+tests/domains/campaign/policy/policy-summary.test.ts,libs/campaigns/src/domain/policy/policy-summary.spec.ts,spec
+tests/domains/game-system/capabilities.test.ts,libs/game-systems/src/domain/capability.types.spec.ts,spec
+tests/domains/game-system/diagnostics.test.ts,libs/game-systems/src/domain/module-diagnostics.spec.ts,spec
+tests/domains/game-system/discovery.test.ts,libs/game-systems/src/infrastructure/module-discovery.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/domains/game-system/module-loader-authoring.test.ts,libs/game-systems/src/infrastructure/system-module.loader.authoring.spec.ts,spec
+tests/domains/game-system/module-loader-capabilities.test.ts,libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts,spec
+tests/domains/game-system/module-loader-compendium.test.ts,libs/game-systems/src/infrastructure/system-module.loader.compendium.spec.ts,spec
+tests/domains/game-system/module-loader-manifest.test.ts,libs/game-systems/src/infrastructure/system-module.loader.manifest.spec.ts,spec
+tests/domains/game-system/module-loader.test.ts,libs/game-systems/src/infrastructure/system-module.loader.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/domains/game-system/module-paths.test.ts,libs/game-systems/src/infrastructure/system-module-inspection/module-paths.spec.ts,spec
+tests/domains/game-system/support/module-loader-fixtures.ts,libs/game-systems/src/testing/module-loader-fixtures.ts,test support
+tests/domains/game-system/validation/advancement-derived-state-config.test.ts,libs/game-systems/src/infrastructure/system-module-inspection/advancement-derived-state-config.spec.ts,spec
+tests/domains/narrative/context-service.test.ts,libs/narrative/src/application/narrative-context.service.spec.ts,spec
+tests/domains/narrative/definition-loader.test.ts,libs/narrative/src/infrastructure/narrative-definitions.loader.spec.ts,spec
+tests/domains/narrative/narrative-influence-service.test.ts,libs/narrative/src/application/narrative-influence.service.spec.ts,spec
+tests/domains/narrative/narrative-state-repositories.test.ts,libs/narrative/src/infrastructure/persistence/sqlite-relationship-state.repository.all-tables.spec.ts,spec
+tests/domains/narrative/ref-resolver.test.ts,libs/narrative/src/application/narrative-ref-resolver.spec.ts,spec
+tests/domains/narrative/service.test.ts,libs/narrative/src/application/narrative-state.service.spec.ts,spec
+tests/domains/resolution/evaluator.test.ts,libs/checks/src/domain/summed-value-evaluator.spec.ts,spec
+tests/domains/resolution/profile-loader.test.ts,libs/checks/src/infrastructure/check-profiles.loader.spec.ts,spec
+tests/domains/resolution/service.test.ts,libs/checks/src/application/checks.service.spec.ts,spec
+tests/domains/resolution/service/lookup.test.ts,libs/checks/src/application/checks-service/lookup.spec.ts,spec
+tests/domains/rules/fts-query.test.ts,libs/rules/src/infrastructure/persistence/sqlite-rules-repository/fts-query.spec.ts,spec
+tests/domains/rules/rules-service.test.ts,libs/rules/src/infrastructure/persistence/sqlite-rules.repository.spec.ts,spec
+tests/domains/rules/types.test.ts,libs/rules/src/domain/rules.types.spec.ts,spec
+tests/e2e/golden-session.test.ts,apps/mcp-server-e2e/src/golden-session.spec.ts,spec; regression guard: the golden session
+tests/fixtures/campaign-alpha/policy/policy.v2.yaml,libs/campaigns/src/testing/fixtures/campaign-alpha/policy/policy.v2.yaml,fixture
+tests/fixtures/campaign-alpha/prompts/pl/gm_contract.md,libs/campaigns/src/testing/fixtures/campaign-alpha/prompts/pl/gm_contract.md,fixture
+tests/fixtures/campaign-invalid/policy/policy.v2.yaml,libs/campaigns/src/testing/fixtures/campaign-invalid/policy/policy.v2.yaml,fixture
+tests/fixtures/campaign-version-mismatch/policy/policy.v2.yaml,libs/campaigns/src/testing/fixtures/campaign-version-mismatch/policy/policy.v2.yaml,fixture
+tests/fixtures/escaped-prompts-system/module.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-prompts-system/schema/character.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-prompts-system/schema/effects.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-prompts-system/schema/resources.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-rules-system/module.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-rules-system/prompts/placeholder.md,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-rules-system/schema/character.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-rules-system/schema/effects.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/escaped-rules-system/schema/resources.yaml,,deleted in phase 1; unused: no test reads it
+tests/fixtures/invalid-plugin-system/module.yaml,,deleted in phase 1; unused: no test reads it
+tests/infra/ai/adapters/codex/codex-client.test.ts,libs/core/src/ai/adapters/codex/codex-client.spec.ts,spec
+tests/infra/ai/adapters/codex/codex-runtime.test.ts,libs/core/src/ai/adapters/codex/codex-runtime.spec.ts,spec
+tests/infra/ai/create-agent-runtime.test.ts,libs/core/src/ai/create-agent-runtime.spec.ts,spec
+tests/infra/config/env.test.ts,libs/core/src/config/env.spec.ts,spec
+tests/infra/db/game-db/campaigns-and-policy.test.ts,libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.spec.ts,spec
+tests/infra/db/game-db/characters.test.ts,libs/campaigns/src/infrastructure/persistence/campaign-characters.spec.ts,spec
+tests/infra/db/game-db/migrations-and-schema.test.ts,libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts,spec; tests the core migrations through the campaigns repository; SW-86 moves the schema checks to libs/core/src/database/
+tests/infra/db/game-db/turns-and-events.test.ts,libs/narrative/src/infrastructure/persistence/turns-and-events.spec.ts,"spec; uses campaigns, audit and narrative tables, so it lives in narrative"
+tests/infra/db/row-parsing.test.ts,libs/campaigns/src/infrastructure/persistence/sqlite-session.repository.row-parsing.spec.ts,spec
+tests/infra/db/row-query.test.ts,libs/core/src/database/row-query.spec.ts,spec
+tests/infra/db/transaction.test.ts,libs/core/src/database/database.transaction.spec.ts,spec
+tests/infra/filesystem/contained-path.test.ts,libs/core/src/filesystem/contained-path.spec.ts,spec
+tests/plugins/dnd5e-srd-v1/provider.test.ts,libs/plugins/dnd5e-srd-v1/src/provider.spec.ts,spec; SW-76 builds its registry with withLookupCheck(dnd5eSrdV1Provider) instead of importing game-systems
+tests/shared/json-pointer.test.ts,libs/shared/src/util/json-pointer.spec.ts,spec
+tests/shared/json-schema.test.ts,libs/shared/src/util/json-schema.spec.ts,spec
+tests/shared/promise-try.test.ts,libs/shared/src/util/promise-try.spec.ts,spec
+tests/shared/visibility.test.ts,libs/shared/src/domain/visibility.spec.ts,spec
+tests/support/defined.ts,libs/shared/src/testing/defined.ts,test support
+tests/support/expect.ts,libs/shared/src/testing/expect.ts,test support
+tests/support/gm-contexts.ts,libs/play/src/testing/gm-contexts.ts,test support
+tests/support/gm-input.test.ts,libs/play/src/testing/gm-input.spec.ts,spec
+tests/support/gm-input.ts,libs/play/src/testing/gm-input.ts,test support
+tests/support/mcp-process-registry.ts,libs/play/src/testing/mcp-process-registry.ts,test support
+tests/support/mcp-stdio.ts,apps/mcp-server-e2e/src/support/mcp-stdio.ts,test support
+tests/support/scripted-agent-runtime.test.ts,libs/core/src/testing/scripted-agent-runtime.spec.ts,spec
+tests/support/scripted-agent-runtime.ts,libs/core/src/testing/scripted-agent-runtime.ts,test support
+tests/support/scripted-codex.ts,apps/mcp-server-e2e/src/support/scripted-codex.ts,test support
+tests/support/session-runtime-fixture.ts,libs/play/src/testing/session-runtime-fixture.ts,test support
+tests/systems/dnd5e-basic/authoring-examples.test.ts,libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts,spec
+tests/systems/dnd5e-basic/character-sheets.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/character-sheets.spec.ts,spec
+tests/systems/dnd5e-basic/compendium-records.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/compendium-records.spec.ts,spec
+tests/systems/dnd5e-basic/module-manifest.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/module-manifest.spec.ts,spec
+tests/systems/dnd5e-basic/runtime-mechanics.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/runtime-mechanics.spec.ts,spec
+tests/systems/dnd5e-basic/support.ts,libs/game-systems/src/testing/dnd5e-basic.ts,test support; phase 1 rewrites its relative import.meta.url paths
+tests/tools/cadence.test.ts,libs/combat/src/presenters/mcp/combat.tools.spec.ts,spec
+tests/tools/characters.test.ts,libs/characters/src/presenters/mcp/character.tools.spec.ts,spec
+tests/tools/dice.test.ts,libs/checks/src/presenters/mcp/dice.tools.spec.ts,spec
+tests/tools/effects.test.ts,libs/characters/src/presenters/mcp/effect.tools.spec.ts,spec
+tests/tools/encounter-entities.test.ts,libs/characters/src/presenters/mcp/encounter-entity.tools.spec.ts,spec
+tests/tools/fixtures/core-tool-fixtures.ts,libs/play/src/testing/tool-fixtures/core-tool-fixtures.ts,test support
+tests/tools/fixtures/narrative-tool-outputs.ts,libs/narrative/src/testing/narrative-tool-outputs.ts,test support; narrative owns its tool outputs; play's tool fixture table imports them from @storywarden/narrative/testing
+tests/tools/fixtures/runtime-tool-inputs.ts,libs/play/src/testing/tool-fixtures/runtime-tool-inputs.ts,test support
+tests/tools/fixtures/runtime-tool-outputs.ts,libs/play/src/testing/tool-fixtures/runtime-tool-outputs.ts,test support
+tests/tools/fixtures/tool-fixture-table.ts,libs/play/src/testing/tool-fixtures/tool-fixture-table.ts,test support
+tests/tools/fixtures/types.ts,libs/play/src/testing/tool-fixtures/types.ts,test support
+tests/tools/narrative.test.ts,libs/narrative/src/presenters/mcp/narrative-state.tools.spec.ts,"spec; imports narrativeToolOutputs from ../../testing/narrative-tool-outputs, not through play's tool-fixtures"
+tests/tools/owned-items.test.ts,libs/characters/src/presenters/mcp/owned-item.tools.spec.ts,spec
+tests/tools/parse-error-message.test.ts,libs/core/src/mcp/parse-error-message.spec.ts,spec
+tests/tools/powers.test.ts,libs/characters/src/presenters/mcp/power.tools.spec.ts,spec
+tests/tools/recovery.test.ts,libs/characters/src/presenters/mcp/recovery.tools.spec.ts,spec
+tests/tools/registry.test.ts,libs/core/src/mcp/tool-registry.spec.ts,spec
+tests/tools/resolution.test.ts,libs/checks/src/presenters/mcp/checks.tools.spec.ts,spec
+tests/tools/rules.test.ts,libs/rules/src/presenters/mcp/rules.tools.spec.ts,spec
+tests/tools/runtime-state-events.test.ts,libs/characters/src/presenters/mcp/runtime-state-events.spec.ts,spec
+tests/tools/runtime-state.test.ts,libs/characters/src/presenters/mcp/runtime-state.tools.spec.ts,spec
+tests/tools/runtime-subjects.test.ts,libs/characters/src/presenters/mcp/runtime-subjects.spec.ts,spec
+tests/tools/scene.test.ts,libs/campaigns/src/presenters/mcp/scene.tools.spec.ts,spec
+tests/tools/support/fakes.ts,libs/shared/src/testing/fakes.ts,"test support; SW-76 splits it: createFakeEventLog → libs/audit/src/testing/, fakeStoredCharacter → libs/characters/src/testing/, notStubbed stays"
+tests/tools/support/seed-narrative-state.ts,libs/narrative/src/testing/seed-narrative-state.ts,test support
+tests/tools/support/seed-runtime-state.ts,libs/characters/src/testing/seed-runtime-state.ts,test support; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
+tests/tools/tool-contract.test.ts,libs/core/src/mcp/tool-contract.spec.ts,spec
+tests/tools/tool-decorator.test.ts,libs/core/src/mcp/tool.decorator.spec.ts,spec
+tests/tools/tool-fixtures.ts,libs/play/src/testing/tool-fixtures.ts,test support
+tests/tools/tool-table.test.ts,libs/play/src/application/tool-server/tools.module.spec.ts,"spec; regression guard: the tool order, 57 tools with a turn context and 56 without"
+tests/use-cases/api/play-modes.test.ts,libs/play/src/application/api/play-modes.spec.ts,spec
+tests/use-cases/authoring/examples.test.ts,libs/play/src/application/module-examples/runner.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/authoring/module-check-compendium.test.ts,libs/game-systems/src/application/authoring/module-check.compendium.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/authoring/module-check-examples.test.ts,libs/game-systems/src/application/authoring/module-check.examples.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/authoring/module-check-linked-rules.test.ts,libs/game-systems/src/application/authoring/module-check.linked-rules.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/authoring/module-check.test.ts,libs/game-systems/src/application/authoring/module-check.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/authoring/support/module-check-fixtures.ts,libs/game-systems/src/testing/module-check-fixtures.ts,test support; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/characters/campaign-characters.test.ts,libs/play/src/application/characters/campaign-characters.spec.ts,spec
+tests/use-cases/live-session/audit-and-explain-turn.test.ts,libs/play/src/application/live-session/audit-and-explain-turn.spec.ts,spec
+tests/use-cases/live-session/campaign-and-policy.test.ts,libs/play/src/application/live-session/campaign-and-policy.spec.ts,spec
+tests/use-cases/live-session/character-commands.test.ts,libs/play/src/application/live-session/character-commands.spec.ts,spec
+tests/use-cases/live-session/checkpoint-saving.test.ts,libs/play/src/application/live-session/checkpoint-saving.spec.ts,spec
+tests/use-cases/live-session/gm/context-packet.test.ts,libs/play/src/application/live-session/gm/context-packet.spec.ts,spec
+tests/use-cases/live-session/gm/gm-input.test.ts,libs/play/src/application/live-session/gm/gm-input.spec.ts,spec
+tests/use-cases/live-session/gm/gm-session.test.ts,libs/play/src/application/live-session/gm/gm-session.spec.ts,spec
+tests/use-cases/live-session/gm/paths.test.ts,libs/play/src/application/live-session/gm/paths.spec.ts,spec
+tests/use-cases/live-session/gm/prompt-resolver.test.ts,libs/play/src/infrastructure/prompt-bundle.loader.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
+tests/use-cases/live-session/lifecycle-and-turns.test.ts,libs/play/src/application/live-session/lifecycle-and-turns.spec.ts,spec
+tests/use-cases/live-session/rules-resolution-cadence.test.ts,libs/play/src/application/live-session/rules-checks-combat.spec.ts,spec
+tests/use-cases/live-session/runtime-state.test.ts,libs/play/src/application/live-session/runtime-state.spec.ts,spec
+tests/use-cases/live-session/session-startup.test.ts,libs/play/src/application/live-session/session-startup.spec.ts,spec
+tests/use-cases/live-session/standalone-storage.test.ts,libs/play/src/application/live-session/standalone-storage.spec.ts,spec
+tests/use-cases/live-session/support.ts,libs/play/src/testing/live-session-fixture.ts,test support
+tests/use-cases/local-studio.test.ts,libs/play/src/application/studio.spec.ts,spec
+tests/use-cases/scopes/advancement-providers.test.ts,libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts,spec
+tests/use-cases/scopes/app-scope.test.ts,libs/play/src/application/scopes/app.scope.spec.ts,spec
+tests/use-cases/scopes/campaign-scope.test.ts,libs/play/src/application/scopes/campaign.scope.spec.ts,spec
+tests/use-cases/scopes/session-scope.test.ts,libs/play/src/application/scopes/session.scope.spec.ts,spec
+tests/use-cases/storywarden.test.ts,libs/play/src/application/storywarden.spec.ts,spec
+tests/use-cases/studio/draft-agent.test.ts,libs/play/src/application/studio/draft-agent.spec.ts,spec
+tests/use-cases/tool-server/mcp-server-process.test.ts,libs/play/src/application/tool-server/launch.spec.ts,spec
+tests/use-cases/tool-server/persistent-tool-registry-paths.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.paths.spec.ts,spec
+tests/use-cases/tool-server/persistent-tool-registry/advancement-derived-state.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.advancement-derived-state.spec.ts,spec
+tests/use-cases/tool-server/persistent-tool-registry/campaign-pin.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.campaign-pin.spec.ts,spec
+tests/use-cases/tool-server/persistent-tool-registry/reconciliation.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.reconciliation.spec.ts,spec
+tests/use-cases/tool-server/persistent-tool-registry/support.ts,libs/play/src/testing/persistent-tool-registry-fixture.ts,test support
+tests/use-cases/tool-server/persistent-tool-registry/turn-context-and-narrative.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.turn-context-and-narrative.spec.ts,spec

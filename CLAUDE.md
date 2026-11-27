@@ -50,7 +50,11 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 ## Planned Move to NestJS and Nx
 
-The repo is about to move to an Nx monorepo of NestJS apps (`apps/`) and bounded-context libraries (`libs/`). Until that work lands, the layout and rules below describe the code as it is. The repo skills below describe the target toolchain.
+The repo is about to move to an Nx monorepo of NestJS apps (`apps/`) and bounded-context libraries (`libs/`). Until that work lands, the layout and rules below describe the code as it is.
+
+- `docs/architecture/nest-nx-target.md` is the agreed design: the Nx layout, tags and the layer rule, the context map, file and class names, Nest modules and ports, how the campaign and session scopes map onto singletons, the MCP tool order, CQRS, transactions and the test layout. Where a later issue's text and this document disagree, the document wins.
+- `docs/architecture/nest-nx-file-map.csv` gives every file under `src/` and `tests/` its new path. `node tools/nest-nx-file-map.mjs` regenerates it and `--check` proves it covers every file; rerun both when you add, move or delete a file before the move lands.
+- The repo skills below describe the target framework and toolchain.
 
 ## Repo Skills
 
