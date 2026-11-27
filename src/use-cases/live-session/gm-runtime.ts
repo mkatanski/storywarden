@@ -35,7 +35,7 @@ export function createNarrationRunners(
   const gmRuntime =
     options.runNarration && options.runLifecycleNarration
       ? null
-      : (options.createGmRuntime ?? createCodexGmRuntime)(config, {
+      : (options.createGmRuntime ?? createCodexGmRuntime)(config.ai, {
           campaignId,
           dataDir,
           sessionId,

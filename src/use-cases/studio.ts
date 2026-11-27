@@ -7,7 +7,7 @@ import {
   createCampaignRepository
 } from '#domains/campaign/index.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCodexClient } from '#gm/adapters/codex/codex-sdk.js';
+import { createCodexClient } from '#infra/ai/adapters/codex/codex-client.js';
 import { promiseTry } from '#shared/promise-try.js';
 import {
   DEFAULT_CAMPAIGN_ID,
@@ -64,7 +64,7 @@ Respond with JSON matching the requested schema.
 
 function createCodexDraftGenerator(env: EnvInput) {
   const config = loadConfig(env);
-  const codex = createCodexClient(config);
+  const codex = createCodexClient(config.ai);
 
   return async (input: { theme: string; playMode: PlayMode }) => {
     const thread = codex.startThread({

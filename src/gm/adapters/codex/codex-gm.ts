@@ -3,9 +3,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CodexOptions } from '@openai/codex-sdk';
-import type { AppConfig } from '#infra/config/types.js';
+import type { CodexAiConfig } from '#infra/ai/adapters/codex/config.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
-import { createCodexClient } from './codex-sdk.js';
+import { createCodexClient } from '#infra/ai/adapters/codex/codex-client.js';
 import {
   buildGmContract,
   buildGmInstructions,
@@ -22,7 +22,7 @@ type GmRuntimeOptions = {
 };
 
 type CreateCodexClient = (
-  config: AppConfig,
+  config: CodexAiConfig,
   overrides?: Partial<CodexOptions>
 ) => {
   startThread: (options?: Record<string, unknown>) => {
@@ -139,7 +139,7 @@ async function ensureWorkspace(workspaceDir: string) {
 }
 
 export function createCodexGmRuntime(
-  config: AppConfig,
+  config: CodexAiConfig,
   options: GmRuntimeOptions,
   createClient: CreateCodexClient = createCodexClient
 ): GmRuntime {

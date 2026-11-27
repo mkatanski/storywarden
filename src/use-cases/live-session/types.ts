@@ -1,4 +1,4 @@
-import type { AppConfig } from '#infra/config/types.js';
+import type { CodexAiConfig } from '#infra/ai/adapters/codex/config.js';
 import type { PlayMode } from '#domains/campaign/index.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
 import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
@@ -50,7 +50,7 @@ export type LiveSessionOptions = {
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;
   createGmRuntime?: (
-    config: AppConfig,
+    config: CodexAiConfig,
     options: {
       campaignId: string;
       dataDir: string;

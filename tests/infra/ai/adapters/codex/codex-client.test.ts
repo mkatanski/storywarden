@@ -1,20 +1,22 @@
 import type { ModelReasoningEffort as SdkModelReasoningEffort } from '@openai/codex-sdk';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { createCodexClient, buildCodexClientOptions } from '#gm/adapters/codex/codex-sdk.js';
-import type { AppConfig, ModelReasoningEffort } from '#infra/config/types.js';
+import {
+  createCodexClient,
+  buildCodexClientOptions
+} from '#infra/ai/adapters/codex/codex-client.js';
+import type { CodexAiConfig, CodexReasoningEffort } from '#infra/ai/adapters/codex/config.js';
 
-const subscriptionConfig: AppConfig = {
-  provider: 'codex_subscription',
-  openAiApiKey: undefined,
+const subscriptionConfig: CodexAiConfig = {
+  provider: 'codex',
+  auth: { kind: 'subscription' },
   model: 'gpt-6.2-sol',
-  modelReasoningEffort: 'medium',
-  dataDir: '.codex-dm-data'
+  reasoningEffort: 'medium'
 };
 
-describe('ModelReasoningEffort', () => {
+describe('CodexReasoningEffort', () => {
   it('matches the reasoning efforts of the pinned Codex SDK', () => {
     // Fails `npm run check` when an SDK update adds or removes an effort level.
-    expectTypeOf<ModelReasoningEffort>().toEqualTypeOf<SdkModelReasoningEffort>();
+    expectTypeOf<CodexReasoningEffort>().toEqualTypeOf<SdkModelReasoningEffort>();
   });
 });
 
@@ -51,8 +53,7 @@ describe('buildCodexClientOptions', () => {
     expect(
       buildCodexClientOptions({
         ...subscriptionConfig,
-        provider: 'openai_api',
-        openAiApiKey: 'test-key'
+        auth: { kind: 'api_key', apiKey: 'test-key' }
       })
     ).toEqual({ apiKey: 'test-key' });
   });

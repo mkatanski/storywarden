@@ -18,7 +18,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
   return {
     ...createSessionHandle(setup, narration),
     dataFile,
-    model: config.model,
+    model: config.ai.model,
     runOpening: narration.runOpening,
     listEvents(limit = 50) {
       return storage.eventLog.listRecent(sessionId, limit).reverse();

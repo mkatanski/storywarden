@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '../../../support/expect.js';
-import type { AppConfig } from '#infra/config/types.js';
+import type { CodexAiConfig } from '#infra/ai/adapters/codex/config.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
@@ -12,12 +12,11 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 
 const tempDirs: string[] = [];
 
-const subscriptionConfig: AppConfig = {
-  provider: 'codex_subscription',
-  openAiApiKey: undefined,
+const subscriptionConfig: CodexAiConfig = {
+  provider: 'codex',
+  auth: { kind: 'subscription' },
   model: 'gpt-6.2-sol',
-  modelReasoningEffort: 'medium',
-  dataDir: '.codex-dm-data'
+  reasoningEffort: 'medium'
 };
 
 const baseContext: GmRunContext = {

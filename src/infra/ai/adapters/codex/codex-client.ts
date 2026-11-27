@@ -1,5 +1,5 @@
 import { Codex, type CodexOptions, type Thread, type ThreadOptions } from '@openai/codex-sdk';
-import type { AppConfig } from '#infra/config/types.js';
+import type { CodexAiConfig } from './config.js';
 
 type CodexLike = {
   resumeThread: (id: string, options?: ThreadOptions) => Thread;
@@ -28,11 +28,10 @@ function mergeConfig(
 }
 
 export function buildCodexClientOptions(
-  config: AppConfig,
+  config: CodexAiConfig,
   overrides: Partial<CodexOptions> = {}
 ): CodexOptions {
-  const base: CodexOptions =
-    config.provider === 'openai_api' && config.openAiApiKey ? { apiKey: config.openAiApiKey } : {};
+  const base: CodexOptions = config.auth.kind === 'api_key' ? { apiKey: config.auth.apiKey } : {};
 
   return {
     ...base,
@@ -42,19 +41,19 @@ export function buildCodexClientOptions(
 }
 
 export function buildCodexThreadOptions(
-  config: AppConfig,
+  config: CodexAiConfig,
   options: Partial<ThreadOptions> = {}
 ): ThreadOptions {
   return {
     approvalPolicy: 'never',
     model: config.model,
-    modelReasoningEffort: config.modelReasoningEffort,
+    modelReasoningEffort: config.reasoningEffort,
     ...options
   };
 }
 
 export function createCodexClient(
-  config: AppConfig,
+  config: CodexAiConfig,
   overridesOrFactory: Partial<CodexOptions> | CodexFactory = {},
   maybeFactory: CodexFactory = (options) => new Codex(options)
 ) {
