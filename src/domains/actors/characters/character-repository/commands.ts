@@ -12,9 +12,15 @@ export type UpsertRuntimeCharacterInput = {
   derivedCache?: Record<string, unknown>;
 };
 
-export function upsertRuntimeCharacter(db: GameDb, input: UpsertRuntimeCharacterInput) {
-  db.prepare(
-    `
+/** Runtime character writes. They open no transaction of their own. */
+export class CharacterCommands {
+  constructor(private readonly db: GameDb) {}
+
+  /** Inserts the character, or replaces every column of the existing one with the same id. */
+  upsert(input: UpsertRuntimeCharacterInput): void {
+    this.db
+      .prepare(
+        `
           INSERT INTO runtime_characters (
             id,
             campaign_id,
@@ -47,10 +53,12 @@ export function upsertRuntimeCharacter(db: GameDb, input: UpsertRuntimeCharacter
             derived_cache_json = excluded.derived_cache_json,
             updated_at = CURRENT_TIMESTAMP
         `
-  ).run({
-    ...input,
-    sourceLibraryId: input.sourceLibraryId ?? null,
-    moduleSheetJson: JSON.stringify(input.moduleSheet),
-    derivedCacheJson: JSON.stringify(input.derivedCache ?? {})
-  });
+      )
+      .run({
+        ...input,
+        sourceLibraryId: input.sourceLibraryId ?? null,
+        moduleSheetJson: JSON.stringify(input.moduleSheet),
+        derivedCacheJson: JSON.stringify(input.derivedCache ?? {})
+      });
+  }
 }

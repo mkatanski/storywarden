@@ -34,16 +34,25 @@ export type {
   RegisteredAdvancementDerivedStateProvider
 } from './advancement/types.js';
 export { createCharacterRepository } from './characters/character-repository.js';
+export type {
+  CharacterRepository,
+  StoredRuntimeCharacter,
+  UpsertRuntimeCharacterInput
+} from './characters/character-repository.js';
 export { CreationStepHasNoOptionsError } from './characters/creation-errors.js';
 export {
   createCharacterCreationService,
-  creationConfigSchema
+  creationConfigSchema,
+  loadCharacterCreationConfig
 } from './characters/creation-service.js';
+export type { CharacterCreationService } from './characters/creation-service.js';
 export type { CharacterCreationDraft } from './characters/creation-types.js';
 export { createCharacterSchemaValidator } from './characters/schema-validator.js';
+export type { CharacterSchemaValidator } from './characters/schema-validator.js';
 export { isCharacterInScope } from './characters/scope.js';
 export type { ScopeCoordinates } from './characters/scope.js';
 export { createCharacterService } from './characters/service.js';
+export type { CharacterService, CharacterServiceDeps } from './characters/service.js';
 export type { CharacterSummary } from './characters/types.js';
 export { createEncounterEntityRepository } from './encounter-entities/encounter-entity-repository.js';
 export type {

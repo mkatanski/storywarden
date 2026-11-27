@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import type { ErrorObject } from 'ajv';
 import YAML from 'yaml';
 import { z } from 'zod';
-import { compileJsonSchema, formatJsonSchemaErrors } from '#shared/json-schema.js';
 import { safeJsonPointerPathSchema, setPointer } from '#shared/json-pointer.js';
 import type { CharacterCreationDraft } from './creation-types.js';
 import { CreationStepHasNoOptionsError } from './creation-errors.js';
+import {
+  createCharacterSchemaValidator,
+  type CharacterSchemaValidator
+} from './schema-validator.js';
 
 export const creationOperationSchema = z
   .object({
@@ -40,13 +42,19 @@ export const creationConfigSchema = z
   })
   .strict();
 
-type CreationConfig = z.infer<typeof creationConfigSchema>;
+/** A system module's prompt-assisted creation steps, as `creation/character.yaml` declares them. */
+export type CreationConfig = z.infer<typeof creationConfigSchema>;
 
 type CharacterCreationSuggestion = {
   narrative?: Record<string, unknown>;
   stepPrompt?: string;
   suggestedStepId?: string;
 };
+
+/** Asks for the opening narrative and step of a new draft, from the player's seed prompt. */
+type SuggestCharacterCreation = (input: {
+  seedPrompt: string;
+}) => Promise<CharacterCreationSuggestion>;
 
 type CharacterCreationServiceInput = {
   system: {
@@ -55,10 +63,11 @@ type CharacterCreationServiceInput = {
       schemaPath: string;
     };
   };
-  suggest: (input: { seedPrompt: string }) => Promise<CharacterCreationSuggestion>;
+  suggest: SuggestCharacterCreation;
 };
 
-function readCreationConfig(creationPath: string): CreationConfig {
+/** Reads the creation config at `creationPath` and checks it against `creationConfigSchema`. */
+export function loadCharacterCreationConfig(creationPath: string): CreationConfig {
   return creationConfigSchema.parse(YAML.parse(fs.readFileSync(creationPath, 'utf8')));
 }
 
@@ -102,14 +111,6 @@ function getNextStep(config: CreationConfig, stepId: string) {
   return config.steps.at(currentIndex + 1) ?? null;
 }
 
-function pointerRelation(left: string, right: string) {
-  if (!left || !right) {
-    return left === right;
-  }
-
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
-}
-
 function buildPendingTargets(config: CreationConfig, currentStepId: string | null) {
   if (!currentStepId) {
     return [] as string[];
@@ -124,141 +125,128 @@ function buildPendingTargets(config: CreationConfig, currentStepId: string | nul
   return config.steps.slice(startIndex).flatMap((step) => (step.target ? [step.target] : []));
 }
 
-function isPendingError(error: ErrorObject, pendingTargets: string[]) {
-  const errorPaths =
-    error.keyword === 'required'
-      ? [
-          `${error.instancePath || ''}/${
-            (error.params as { missingProperty: string }).missingProperty
-          }`.replace(/\/+/g, '/')
-        ]
-      : [error.instancePath || ''];
+/**
+ * Runs a system module's prompt-assisted character creation: starts a draft from a suggestion,
+ * then applies one step's option or freeform value at a time. Each sheet is checked against the
+ * character schema, except for the parts that later steps still fill.
+ */
+export class CharacterCreationService {
+  constructor(
+    private readonly config: CreationConfig,
+    private readonly validator: CharacterSchemaValidator,
+    private readonly suggest: SuggestCharacterCreation
+  ) {}
 
-  return errorPaths.some((errorPath) =>
-    pendingTargets.some((pendingTarget) => pointerRelation(errorPath, pendingTarget))
-  );
-}
-
-function createDraftValidator(schemaPath: string) {
-  const validate = compileJsonSchema(YAML.parse(fs.readFileSync(schemaPath, 'utf8')));
-
-  return (sheet: unknown, pendingTargets: string[]) => {
-    if (validate(sheet)) {
-      return sheet as Record<string, unknown>;
-    }
-
-    const errors = (validate.errors ?? []).filter(
-      (error) => !isPendingError(error, pendingTargets)
+  async startDraft(input: { seedPrompt: string }): Promise<CharacterCreationDraft> {
+    const suggestion = await this.suggest({ seedPrompt: input.seedPrompt });
+    const firstStep = this.config.steps.at(0) ?? null;
+    const suggestedStep = suggestion.suggestedStepId
+      ? (this.config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
+      : null;
+    const activeStep = suggestedStep ?? firstStep;
+    const sheet = this.validator.validateDraft(
+      createBaseSheet(suggestion.narrative),
+      buildPendingTargets(this.config, activeStep?.id ?? null)
     );
 
-    if (errors.length === 0) {
-      return sheet as Record<string, unknown>;
+    return {
+      draftId: randomUUID(),
+      sheet,
+      currentStepId: activeStep?.id ?? null,
+      completedStepIds: [],
+      nextPrompt: suggestion.stepPrompt ?? activeStep?.prompt ?? null
+    };
+  }
+
+  applyChoice(input: {
+    draft: CharacterCreationDraft;
+    stepId: string;
+    optionId: string;
+  }): CharacterCreationDraft {
+    if (input.draft.currentStepId !== input.stepId) {
+      throw new Error(`Creation draft is not at step "${input.stepId}"`);
     }
 
-    throw new Error(`Character sheet validation failed: ${formatJsonSchemaErrors(errors)}`);
-  };
+    const step = this.config.steps.find((entry) => entry.id === input.stepId);
+
+    if (!step) {
+      throw new Error(`Unknown creation step: ${input.stepId}`);
+    }
+
+    if (step.options.length === 0) {
+      throw new CreationStepHasNoOptionsError(input.stepId);
+    }
+
+    const option = step.options.find((entry) => entry.id === input.optionId);
+
+    if (!option) {
+      throw new Error(`Unknown option "${input.optionId}" for step "${input.stepId}"`);
+    }
+
+    const nextStep = getNextStep(this.config, step.id);
+    const nextSheet = this.validator.validateDraft(
+      applyChoiceOperations(input.draft.sheet, option),
+      buildPendingTargets(this.config, nextStep?.id ?? null)
+    );
+
+    return {
+      ...input.draft,
+      sheet: nextSheet,
+      currentStepId: nextStep?.id ?? null,
+      completedStepIds: [...input.draft.completedStepIds, step.id],
+      nextPrompt: nextStep?.prompt ?? null
+    };
+  }
+
+  applyValue(input: {
+    draft: CharacterCreationDraft;
+    stepId: string;
+    value: unknown;
+  }): CharacterCreationDraft {
+    if (input.draft.currentStepId !== input.stepId) {
+      throw new Error(`Creation draft is not at step "${input.stepId}"`);
+    }
+
+    const step = this.config.steps.find((entry) => entry.id === input.stepId);
+
+    if (!step) {
+      throw new Error(`Unknown creation step: ${input.stepId}`);
+    }
+
+    if (step.options.length > 0) {
+      throw new Error(`Creation step does not accept freeform values: ${input.stepId}`);
+    }
+
+    if (!step.target) {
+      throw new Error(`Creation step is missing a target: ${input.stepId}`);
+    }
+
+    const nextStep = getNextStep(this.config, step.id);
+    const nextSheet = this.validator.validateDraft(
+      setPointer(input.draft.sheet, step.target, input.value),
+      buildPendingTargets(this.config, nextStep?.id ?? null)
+    );
+
+    return {
+      ...input.draft,
+      sheet: nextSheet,
+      currentStepId: nextStep?.id ?? null,
+      completedStepIds: [...input.draft.completedStepIds, step.id],
+      nextPrompt: nextStep?.prompt ?? null
+    };
+  }
 }
 
-export function createCharacterCreationService(input: CharacterCreationServiceInput) {
-  const config = readCreationConfig(input.system.character.creationPath);
-  const validateDraft = createDraftValidator(input.system.character.schemaPath);
-
-  return {
-    async startDraft(inputValue: { seedPrompt: string }): Promise<CharacterCreationDraft> {
-      const suggestion = await input.suggest({ seedPrompt: inputValue.seedPrompt });
-      const firstStep = config.steps.at(0) ?? null;
-      const suggestedStep = suggestion.suggestedStepId
-        ? (config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
-        : null;
-      const activeStep = suggestedStep ?? firstStep;
-      const sheet = validateDraft(
-        createBaseSheet(suggestion.narrative),
-        buildPendingTargets(config, activeStep?.id ?? null)
-      );
-
-      return {
-        draftId: randomUUID(),
-        sheet,
-        currentStepId: activeStep?.id ?? null,
-        completedStepIds: [],
-        nextPrompt: suggestion.stepPrompt ?? activeStep?.prompt ?? null
-      };
-    },
-    applyChoice(inputValue: {
-      draft: CharacterCreationDraft;
-      stepId: string;
-      optionId: string;
-    }): CharacterCreationDraft {
-      if (inputValue.draft.currentStepId !== inputValue.stepId) {
-        throw new Error(`Creation draft is not at step "${inputValue.stepId}"`);
-      }
-
-      const step = config.steps.find((entry) => entry.id === inputValue.stepId);
-
-      if (!step) {
-        throw new Error(`Unknown creation step: ${inputValue.stepId}`);
-      }
-
-      if (step.options.length === 0) {
-        throw new CreationStepHasNoOptionsError(inputValue.stepId);
-      }
-
-      const option = step.options.find((entry) => entry.id === inputValue.optionId);
-
-      if (!option) {
-        throw new Error(`Unknown option "${inputValue.optionId}" for step "${inputValue.stepId}"`);
-      }
-
-      const nextStep = getNextStep(config, step.id);
-      const nextSheet = validateDraft(
-        applyChoiceOperations(inputValue.draft.sheet, option),
-        buildPendingTargets(config, nextStep?.id ?? null)
-      );
-
-      return {
-        ...inputValue.draft,
-        sheet: nextSheet,
-        currentStepId: nextStep?.id ?? null,
-        completedStepIds: [...inputValue.draft.completedStepIds, step.id],
-        nextPrompt: nextStep?.prompt ?? null
-      };
-    },
-    applyValue(inputValue: {
-      draft: CharacterCreationDraft;
-      stepId: string;
-      value: unknown;
-    }): CharacterCreationDraft {
-      if (inputValue.draft.currentStepId !== inputValue.stepId) {
-        throw new Error(`Creation draft is not at step "${inputValue.stepId}"`);
-      }
-
-      const step = config.steps.find((entry) => entry.id === inputValue.stepId);
-
-      if (!step) {
-        throw new Error(`Unknown creation step: ${inputValue.stepId}`);
-      }
-
-      if (step.options.length > 0) {
-        throw new Error(`Creation step does not accept freeform values: ${inputValue.stepId}`);
-      }
-
-      if (!step.target) {
-        throw new Error(`Creation step is missing a target: ${inputValue.stepId}`);
-      }
-
-      const nextStep = getNextStep(config, step.id);
-      const nextSheet = validateDraft(
-        setPointer(inputValue.draft.sheet, step.target, inputValue.value),
-        buildPendingTargets(config, nextStep?.id ?? null)
-      );
-
-      return {
-        ...inputValue.draft,
-        sheet: nextSheet,
-        currentStepId: nextStep?.id ?? null,
-        completedStepIds: [...inputValue.draft.completedStepIds, step.id],
-        nextPrompt: nextStep?.prompt ?? null
-      };
-    }
-  };
+/**
+ * Migration wrapper for SW-65: composition and tests still call it. It reads the creation config
+ * and the character schema, which the constructor may not. Removed with the other `createX` wrappers.
+ */
+export function createCharacterCreationService(
+  input: CharacterCreationServiceInput
+): CharacterCreationService {
+  return new CharacterCreationService(
+    loadCharacterCreationConfig(input.system.character.creationPath),
+    createCharacterSchemaValidator(input.system.character.schemaPath),
+    input.suggest
+  );
 }

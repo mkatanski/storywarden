@@ -1,5 +1,5 @@
 import { getPointer } from '#shared/json-pointer.js';
-import type { CharacterServiceOptions, RuntimeCharacterRecord } from './types.js';
+import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types.js';
 
 function readSeedStringValues(input: unknown) {
   if (typeof input === 'string' && input.trim().length > 0) {
@@ -16,51 +16,54 @@ function readSeedStringValues(input: unknown) {
 }
 
 /** Grants the items and prepares the powers the system's seed paths name on the sheet. */
-export function seedOwnedRuntimeCollectionsFromSheet(input: {
-  character: RuntimeCharacterRecord;
-  options: Pick<CharacterServiceOptions, 'ownedRuntimeCollections' | 'system'>;
-}) {
-  const ownedRuntimeCollections = input.options.ownedRuntimeCollections;
-  const seedConfig = input.options.system.character.runtimeCollections;
+export class RuntimeCollectionSeeder {
+  constructor(
+    private readonly ownedRuntimeCollections: CharacterServiceDeps['ownedRuntimeCollections'],
+    private readonly system: CharacterServiceDeps['system']
+  ) {}
 
-  if (!ownedRuntimeCollections || !seedConfig) {
-    return false;
-  }
+  /** Whether anything was seeded. */
+  seedFromSheet(character: RuntimeCharacterRecord): boolean {
+    const ownedRuntimeCollections = this.ownedRuntimeCollections;
+    const seedConfig = this.system.character.runtimeCollections;
 
-  let seeded = false;
-  const owner = { kind: 'character' as const, id: input.character.id };
+    if (!ownedRuntimeCollections || !seedConfig) {
+      return false;
+    }
 
-  for (const seed of seedConfig.itemSeeds) {
-    for (const itemId of readSeedStringValues(getPointer(input.character.moduleSheet, seed.path))) {
-      const granted = ownedRuntimeCollections.grantItem({
-        owner,
-        itemRef: { kind: seed.kind, id: itemId },
-        quantity: 1
-      });
+    let seeded = false;
+    const owner = { kind: 'character' as const, id: character.id };
 
-      if (seed.location !== 'carried') {
-        ownedRuntimeCollections.setItemLocation({
-          itemInstanceId: granted.id,
-          location: seed.location,
-          ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
+    for (const seed of seedConfig.itemSeeds) {
+      for (const itemId of readSeedStringValues(getPointer(character.moduleSheet, seed.path))) {
+        const granted = ownedRuntimeCollections.grantItem({
+          owner,
+          itemRef: { kind: seed.kind, id: itemId },
+          quantity: 1
         });
+
+        if (seed.location !== 'carried') {
+          ownedRuntimeCollections.setItemLocation({
+            itemInstanceId: granted.id,
+            location: seed.location,
+            ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
+          });
+        }
+
+        seeded = true;
       }
-
-      seeded = true;
     }
-  }
 
-  for (const seed of seedConfig.preparedPowerSeeds) {
-    for (const powerId of readSeedStringValues(
-      getPointer(input.character.moduleSheet, seed.path)
-    )) {
-      ownedRuntimeCollections.preparePower({
-        owner,
-        powerRef: { kind: seed.kind, id: powerId }
-      });
-      seeded = true;
+    for (const seed of seedConfig.preparedPowerSeeds) {
+      for (const powerId of readSeedStringValues(getPointer(character.moduleSheet, seed.path))) {
+        ownedRuntimeCollections.preparePower({
+          owner,
+          powerRef: { kind: seed.kind, id: powerId }
+        });
+        seeded = true;
+      }
     }
-  }
 
-  return seeded;
+    return seeded;
+  }
 }
