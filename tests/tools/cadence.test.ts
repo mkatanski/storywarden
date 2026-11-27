@@ -5,9 +5,9 @@ import type {
   CadenceCommand,
   CadenceMutationResult,
   CadenceSnapshot
-} from '../../src/cadence/types.js';
-import { cadenceTools } from '../../src/tools/cadence.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+} from '#domains/cadence/types.js';
+import { cadenceTools } from '#tools/cadence.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 
 const emptySnapshot: CadenceSnapshot = {

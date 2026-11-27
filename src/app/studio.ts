@@ -1,12 +1,14 @@
 import path from 'node:path';
-import { loadConfig, type EnvInput } from '../config/env.js';
-import type { PlayMode } from '../core/types.js';
-import { createStudioService } from '../content/studio-service.js';
-import { createDatabase, runMigrations } from '../db/database.js';
-import { createCanonRepository } from '../db/repositories/canon-repository.js';
-import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
-import { createCodexClient } from '../providers/codex-sdk.js';
-import { promiseTry } from '../core/promise-try.js';
+import { loadConfig, type EnvInput } from '#infra/config/env.js';
+import {
+  type PlayMode,
+  createStudioService,
+  createCanonRepository,
+  createCampaignRepository
+} from '#domains/campaign/index.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCodexClient } from '#gm/adapters/codex/codex-sdk.js';
+import { promiseTry } from '#shared/promise-try.js';
 import {
   DEFAULT_CAMPAIGN_ID,
   DEFAULT_CAMPAIGN_NAME,

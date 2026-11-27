@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import type { RegisteredTool } from '../../src/tools/registry.js';
+import type { RegisteredTool } from '#tools/registry.js';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
 
@@ -49,21 +49,21 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: mcpHarness.StdioServerTransport
 }));
 
-vi.mock('../../src/engine/persistent-tool-registry.js', () => ({
+vi.mock('#composition/persistent-tool-registry.js', () => ({
   createPersistentToolRegistry: vi.fn(() => ({
     tools: mcpHarness.tableTools,
     execute: mcpHarness.execute
   }))
 }));
 
-import { createPersistentToolRegistry } from '../../src/engine/persistent-tool-registry.js';
+import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import {
   resolutionResultSchema,
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema,
   startMcpServer
-} from '../../src/mcp/server.js';
+} from '#mcp/server.js';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {

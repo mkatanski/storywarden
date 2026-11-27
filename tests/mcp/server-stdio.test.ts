@@ -6,6 +6,7 @@ import {
   callTool,
   connectMcpClient,
   createCampaignDataDir,
+  createTempDir,
   FIGHTER_TEMPLATE_ID,
   importCharacter,
   parseMcpLaunchConfig,
@@ -14,9 +15,9 @@ import {
   STDIO_CAMPAIGN_ID,
   stdioAdvancementDerivedStateLookup
 } from '../support/mcp-stdio.js';
-import { createLiveSession } from '../../src/app/bootstrap.js';
-import { createCodexGmRuntime } from '../../src/gm/codex-gm.js';
-import { runtimeStateEnvelopeSchema } from '../../src/mcp/server.js';
+import { createLiveSession } from '#app/bootstrap.js';
+import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
+import { runtimeStateEnvelopeSchema } from '#mcp/server.js';
 
 /**
  * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data
@@ -48,7 +49,7 @@ afterEach(releaseStdioResources);
  * Starts a live session for a dnd5e campaign and connects an MCP client to the server that the
  * session's GM runtime would hand to Codex.
  */
-async function startLiveSessionWithMcpClient() {
+async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   const dataDir = await createCampaignDataDir('MCP stdio integration');
   let launchConfig: unknown;
 
@@ -73,7 +74,7 @@ async function startLiveSessionWithMcpClient() {
         })
     }
   );
-  const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig));
+  const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig), options);
 
   return { session, client };
 }
@@ -115,6 +116,18 @@ describe('MCP server over stdio', () => {
 
   it('rolls dice deterministically', async () => {
     const { client } = await startLiveSessionWithMcpClient();
+
+    await expect(callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
+      notation: '2d6+1',
+      rolls: [3, 5],
+      modifier: 1,
+      total: 9
+    });
+  });
+
+  it('serves tools when launched from a working directory outside the repository', async () => {
+    const cwd = await createTempDir('codex-dm-mcp-cwd-');
+    const { client } = await startLiveSessionWithMcpClient({ cwd });
 
     await expect(callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
       notation: '2d6+1',

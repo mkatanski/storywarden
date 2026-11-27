@@ -1,5 +1,5 @@
-import type { Visibility } from '../../../src/audit/types.js';
-import type { ToolContext } from '../../../src/tools/context.js';
+import type { Visibility } from '#shared/visibility.js';
+import type { ToolContext } from '#tools/context.js';
 
 export type FakeEvent = {
   sessionId: string;

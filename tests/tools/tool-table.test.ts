@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { toolTable } from '../../src/tools/tool-table.js';
+import { toolTable } from '#tools/tool-table.js';
 import { toolFixtures } from './tool-fixtures.js';
 
 function fixtureFor(name: string) {

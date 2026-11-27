@@ -2,9 +2,9 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { defineTool } from '../../src/tools/define-tool.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
-import { nonEmptyStringInputSchema } from '../../src/tools/schemas.js';
+import { defineTool } from '#tools/define-tool.js';
+import { createToolRegistry } from '#tools/registry.js';
+import { nonEmptyStringInputSchema } from '#tools/schemas.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 
 const textInput = z.object({ text: nonEmptyStringInputSchema });

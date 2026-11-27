@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { characterTools } from '../../src/tools/characters.js';
-import type { ToolContext, ToolTransactionRunner } from '../../src/tools/context.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+import { characterTools } from '#tools/characters.js';
+import type { ToolContext, ToolTransactionRunner } from '#tools/context.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
 
 const scopedCharacter = {

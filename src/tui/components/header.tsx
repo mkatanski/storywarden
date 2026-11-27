@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import type { ShellViewState } from '../../app/shell.js';
+import type { ShellViewState } from '#app/shell.js';
 
 type Props = {
   state: ShellViewState;

@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import type { ToolContext } from '../../src/tools/context.js';
-import { encounterEntityTools } from '../../src/tools/encounter-entities.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+import type { ToolContext } from '#tools/context.js';
+import { encounterEntityTools } from '#tools/encounter-entities.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 type InstantiateInput = Parameters<ToolContext['entityInstantiation']['instantiate']>[0];

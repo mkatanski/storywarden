@@ -16,13 +16,16 @@ High-level loop:
 
 ## Major Subsystems
 
+The folder layout and the import rules between folders and domains are in `docs/architecture/invariants.md` ("Code Layout And Import Boundaries").
+
 ### Live App
 
 - `src/app/bootstrap.ts` and `src/app/live-session/`
-- `src/app/shell.ts` and `src/app/cli-shell/`
+- `src/app/shell.ts` and `src/app/shell/`
 - `src/app/studio.ts`
+- `src/app/parse-command.ts`
 - `src/tui/` (the ink terminal UI)
-- `src/terminal/commands.ts`
+- `src/entrypoints/cli.tsx` (process entry point)
 
 Responsibilities:
 
@@ -35,9 +38,10 @@ Responsibilities:
 
 ### GM Runtime
 
-- `src/gm/codex-gm.ts`
+- `src/gm/adapters/codex/` (Codex SDK client and GM runtime)
 - `src/gm/instructions.ts`
 - `src/gm/types.ts`
+- `src/gm/prompts/` and `src/gm/context/`
 
 Responsibilities:
 
@@ -48,16 +52,15 @@ Responsibilities:
 
 ### Deterministic Engine
 
-- `src/characters/`
-- `src/resolution/`
-- `src/character-state/`
-- `src/cadence/`
+- `src/domains/actors/` (characters, resources, effects, recovery, advancement, owned collections, encounter entities)
+- `src/domains/resolution/` (including dice)
+- `src/domains/cadence/`
+- `src/domains/narrative/`
+- `src/domains/rules/`
+- `src/domains/campaign/checkpoints.ts`
 - `src/tools/`
-- `src/runtime/`
-- `src/engine/persistent-tool-registry.ts`
-- `src/engine/checkpoints.ts`
-- `src/engine/dice.ts`
-- `src/narrative-state/`
+- `src/composition/` (including `persistent-tool-registry.ts` for the MCP server process)
+- `src/mcp/server.ts` and `src/entrypoints/mcp-server.ts`
 
 Responsibilities:
 
@@ -74,10 +77,11 @@ Responsibilities:
 
 ### Module System
 
-- `src/modules/discovery.ts`
-- `src/modules/module-loader.ts`
-- `src/modules/module-root.ts`
-- `src/modules/types.ts`
+- `src/system-modules/discovery.ts`
+- `src/system-modules/module-loader.ts`
+- `src/system-modules/module-root.ts`
+- `src/system-modules/types.ts`
+- `src/module-authoring/` (`module:check` and the example runner)
 
 Responsibilities:
 
@@ -88,8 +92,8 @@ Responsibilities:
 
 ### Policy And Prompts
 
-- `src/policy/`
-- `src/prompts/`
+- `src/domains/campaign/policy/`
+- `src/gm/prompts/`
 
 Responsibilities:
 
@@ -99,9 +103,10 @@ Responsibilities:
 
 ### Persistence And Audit
 
-- `src/db/`
-- `src/memory/`
-- `src/audit/`
+- `src/infra/db/` (connection, row parsing, migrations)
+- repositories, each in the domain that owns it
+- `src/domains/audit/` (event log, turns, explanations, owner audit)
+- `src/gm/context/` (context packet)
 
 Responsibilities:
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { PlayMode } from '../../../core/types.js';
-import type { Storage } from '../../../runtime/index.js';
+import type { PlayMode } from '#domains/campaign/index.js';
+import type { Storage } from '#composition/index.js';
 import type { createLocalStudio } from '../../studio.js';
 import type { LiveCommandHandler } from '../types.js';
 

@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { expect } from '../support/expect.js';
-import { defineTool } from '../../src/tools/define-tool.js';
-import { nonEmptyStringInputSchema } from '../../src/tools/schemas.js';
+import { defineTool } from '#tools/define-tool.js';
+import { nonEmptyStringInputSchema } from '#tools/schemas.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 
 const echoInput = z.object({ text: nonEmptyStringInputSchema });

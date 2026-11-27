@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { powerTools } from '../../src/tools/powers.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+import { powerTools } from '#tools/powers.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 describe('power tools', () => {

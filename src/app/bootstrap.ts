@@ -1,4 +1,4 @@
-import type { EnvInput } from '../config/env.js';
+import type { EnvInput } from '#infra/config/env.js';
 import { createLiveCommandHandlers, findCommandHandler } from './live-session/command-maps.js';
 import { createLiveNarration } from './live-session/narration.js';
 import { setUpLiveSession } from './live-session/session-setup.js';

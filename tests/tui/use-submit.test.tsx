@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
-import { useSubmit } from '../../src/tui/hooks/use-submit.js';
-import type { Message } from '../../src/tui/hooks/use-messages.js';
-import { promiseTry } from '../../src/core/promise-try.js';
+import { useSubmit } from '#tui/hooks/use-submit.js';
+import type { Message } from '#tui/hooks/use-messages.js';
+import { promiseTry } from '#shared/promise-try.js';
 
 type ShellStub = {
   handleInput: (line: string) => Promise<{ output: string }>;

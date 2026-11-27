@@ -1,5 +1,5 @@
-import { CreationStepHasNoOptionsError } from '../../../characters/creation-errors.js';
-import type { CampaignRuntime } from '../../../runtime/index.js';
+import { CreationStepHasNoOptionsError } from '#domains/actors/index.js';
+import type { CampaignRuntime } from '#composition/index.js';
 import type { LiveSessionState, SessionInputResult } from '../types.js';
 import {
   persistCompletedCharacterDraft,

@@ -60,7 +60,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ### Local database
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`src/db/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`src/infra/db/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 
 ### Default model
 

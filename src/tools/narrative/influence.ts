@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
-import { promiseTry } from '../../core/promise-try.js';
-import type { NarrativeConsequenceRow } from '../../db/repositories/narrative-consequence-repository.js';
-import type { NarrativeThreadRow } from '../../db/repositories/narrative-thread-repository.js';
-import type { RelationshipStateRow } from '../../db/repositories/relationship-state-repository.js';
+import { promiseTry } from '#shared/promise-try.js';
+import type {
+  NarrativeConsequenceRow,
+  NarrativeThreadRow,
+  RelationshipStateRow
+} from '#domains/narrative/index.js';
 import type { ToolContext } from '../context.js';
 import { defineTool } from '../define-tool.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';

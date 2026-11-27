@@ -16,6 +16,10 @@ Run these before claiming a change is complete. CI runs them on pull requests to
 - `tests/support/mcp-stdio.ts`: seeds a temporary dnd5e campaign, launches the real MCP server from a GM runtime's launch config and connects the real MCP SDK client over stdio. Call `releaseStdioResources` in `afterEach`.
 - `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model.
 
+## Test Layout
+
+`tests/` mirrors `src/`: a test sits in the folder that matches the source it mainly exercises, for example `tests/domains/actors/state/` for `src/domains/actors/state/`. Tests import source code through the `#` aliases from `package.json` (`#domains/actors/index.js`), never with `../../src/` paths; ESLint enforces this. Content tests for a bundled system module live under `tests/systems/<module>/`. `tests/architecture/` checks the import boundary patterns and the import graph of `src/`.
+
 If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
 
 - `./node_modules/.bin/vitest run --exclude '.worktrees/**'`
@@ -24,32 +28,37 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Bootstrap / Session Flow
 
-- `npm test -- tests/app/live-session tests/gm/codex-gm.test.ts`
+- `npm test -- tests/app/live-session tests/gm/adapters/codex/codex-gm.test.ts`
+
+### Layout / Import Rules
+
+- `npm test -- tests/architecture`
+- `npm run lint`
 
 ### System Modules
 
-- `npm test -- tests/modules/discovery.test.ts tests/modules/module-loader`
+- `npm test -- tests/system-modules/discovery.test.ts tests/system-modules/module-loader`
 - `npm run module:check -- reference-adventure@0.1.0`
 
 ### Policy / Prompts
 
-- `npm test -- tests/policy/policy-loader.test.ts tests/prompts/prompt-resolver.test.ts tests/gm/codex-gm.test.ts`
+- `npm test -- tests/domains/campaign/policy/policy-loader.test.ts tests/gm/prompts/prompt-resolver.test.ts tests/gm/adapters/codex/codex-gm.test.ts`
 
 ### Rules Lookup
 
-- `npm test -- tests/rules/rules-service.test.ts`
+- `npm test -- tests/domains/rules/rules-service.test.ts`
 
 ### Event Log / Audit
 
-- `npm test -- tests/memory/event-log.test.ts tests/audit/turn-audit.test.ts tests/app/live-session`
+- `npm test -- tests/domains/audit/event-log.test.ts tests/domains/audit/turn-audit.test.ts tests/app/live-session`
 
 ### Narrative State
 
-- `npm test -- tests/narrative-state/*.test.ts tests/tools/narrative.test.ts tests/tools/support/narrative-influence.test.ts tests/app/live-session`
+- `npm test -- tests/domains/narrative/*.test.ts tests/tools/narrative.test.ts tests/tools/support/narrative-influence.test.ts tests/app/live-session`
 
 ### MCP Tools / Codex SDK
 
-- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/providers/codex-sdk.test.ts tests/gm/codex-gm.test.ts`
+- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/gm/adapters/codex`
 - `tests/mcp/server-stdio.test.ts` runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
 - `tests/e2e/golden-session.test.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
 - `tests/mcp/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies

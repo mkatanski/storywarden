@@ -1,4 +1,4 @@
-import type { Storage } from '../../../runtime/index.js';
+import type { Storage } from '#composition/index.js';
 import type { SessionInputResult } from '../types.js';
 
 export type RulesCommandDeps = {

@@ -3,13 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
-import { createCliShell } from '../../src/app/shell.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCampaignRepository } from '../../src/db/repositories/campaign-repository.js';
-import { createCharacterRepository } from '../../src/db/repositories/character-repository.js';
-import { createSessionRepository } from '../../src/db/repositories/session-repository.js';
-import { buildDefaultCampaignPolicyFileContents } from '../../src/policy/default-policy.js';
-import { promiseTry } from '../../src/core/promise-try.js';
+import { createCliShell } from '#app/shell.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
+import { promiseTry } from '#shared/promise-try.js';
 
 const tempDirs: string[] = [];
 

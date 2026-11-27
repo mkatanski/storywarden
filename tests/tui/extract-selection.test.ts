@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractSelection } from '../../src/tui/mouse/extract-selection.js';
+import { extractSelection } from '#tui/mouse/extract-selection.js';
 
 const LINES = ['alpha', 'bravo', 'charlie', 'delta'];
 

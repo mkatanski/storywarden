@@ -1,0 +1,63 @@
+import path from 'node:path';
+import { Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { describe, it } from 'vitest';
+import { buildBoundaryConfigs } from '../../eslint/boundaries.mjs';
+import { expect } from '../support/expect.js';
+
+/**
+ * Pins the import boundary patterns in `eslint/boundaries.mjs`: a pattern with a typo would match
+ * nothing and let every violation through silently.
+ */
+
+const linter = new Linter();
+const configs: Linter.Config[] = [
+  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser } },
+  ...buildBoundaryConfigs({ severity: 'error', requireDomainIndex: true })
+];
+
+function boundaryErrors(file: string, code: string) {
+  return linter
+    .verify(code, configs, { filename: path.join(process.cwd(), file) })
+    .filter((message) => message.ruleId === 'no-restricted-imports');
+}
+
+describe('import boundaries', () => {
+  it.each([
+    ['src/domains/rules/x.ts', '#app/bootstrap.js'],
+    ['src/domains/rules/x.ts', '#domains/actors/index.js'],
+    ['src/domains/cadence/x.ts', '#domains/actors/characters/types.js'],
+    ['src/tui/x.ts', '#domains/audit/index.js'],
+    ['src/tools/x.ts', '#composition/index.js'],
+    ['src/system-modules/x.ts', '#module-authoring/examples.js'],
+    ['src/shared/x.ts', '#infra/db/database.js'],
+    ['src/domains/narrative/x.ts', '../cadence/types.js'],
+    ['src/app/x.ts', '../tools/registry.js'],
+    ['src/app/x.ts', '#app/bootstrap.js'],
+    ['src/domains/cadence/x.ts', '#domains/cadence/types.js'],
+    ['tests/x.test.ts', '../src/tools/registry.js']
+  ])('forbids %s importing %s', (file, specifier) => {
+    expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
+      1
+    );
+  });
+
+  it('forbids type-only imports across a boundary too', () => {
+    expect(
+      boundaryErrors('src/domains/rules/x.ts', "import type { X } from '#app/bootstrap.js';\n")
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ['src/domains/cadence/x.ts', '#domains/actors/index.js'],
+    ['src/domains/cadence/x.ts', './types.js'],
+    ['src/domains/actors/state/x.ts', '../characters/types.js'],
+    ['src/app/x.ts', '#domains/campaign/index.js'],
+    ['src/entrypoints/x.ts', '#app/bootstrap.js'],
+    ['src/tools/x.ts', './support/scope.js'],
+    ['src/tools/support/x.ts', '../narrative/schemas.js'],
+    ['tests/x.test.ts', '#domains/actors/characters/types.js']
+  ])('allows %s importing %s', (file, specifier) => {
+    expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toEqual([]);
+  });
+});

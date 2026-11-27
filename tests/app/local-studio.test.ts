@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createLocalStudio } from '../../src/app/studio.js';
-import { createDatabase, runMigrations } from '../../src/db/database.js';
-import { createCanonRepository } from '../../src/db/repositories/canon-repository.js';
+import { createLocalStudio } from '#app/studio.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCanonRepository } from '#domains/campaign/canon-repository.js';
 
 const tempDirs: string[] = [];
 

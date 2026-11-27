@@ -1,6 +1,6 @@
 import * as z from 'zod';
-import { promiseTry } from '../core/promise-try.js';
-import { LINKED_RULE_KIND } from '../rules/types.js';
+import { promiseTry } from '#shared/promise-try.js';
+import { LINKED_RULE_KIND } from '#domains/rules/index.js';
 import { defineTool, type Tool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,

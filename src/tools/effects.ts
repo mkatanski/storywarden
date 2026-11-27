@@ -1,13 +1,13 @@
 import * as z from 'zod';
-import { visibilitySchema } from '../audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 import type {
   ApplyEffectResult,
   EffectExpiryContext,
   EffectExpiryEvaluation,
-  RuntimeDuration
-} from '../character-state/effect-state-service.js';
-import { promiseTry } from '../core/promise-try.js';
-import type { RuntimeSubjectRef } from '../runtime-subjects/types.js';
+  RuntimeDuration,
+  RuntimeSubjectRef
+} from '#domains/actors/index.js';
+import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from './context.js';
 import { defineTool, type Tool } from './define-tool.js';
 import {

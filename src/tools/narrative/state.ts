@@ -1,6 +1,6 @@
 import * as z from 'zod';
-import { visibilitySchema } from '../../audit/types.js';
-import { promiseTry } from '../../core/promise-try.js';
+import { visibilitySchema } from '#shared/visibility.js';
+import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from '../context.js';
 import { assertToolOutput, defineTool } from '../define-tool.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';

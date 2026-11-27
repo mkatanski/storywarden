@@ -1,18 +1,18 @@
-import { createDatabase, runMigrations } from '../../../src/db/database.js';
-import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
-import { createCharacterRepository } from '../../../src/db/repositories/character-repository.js';
-import { createExplanationRepository } from '../../../src/db/repositories/explanation-repository.js';
-import { createNarrativeConsequenceRepository } from '../../../src/db/repositories/narrative-consequence-repository.js';
-import { createNarrativeRefRepository } from '../../../src/db/repositories/narrative-ref-repository.js';
-import { createNarrativeThreadRepository } from '../../../src/db/repositories/narrative-thread-repository.js';
-import { createPendingNarrativeInfluenceRepository } from '../../../src/db/repositories/pending-narrative-influence-repository.js';
-import { createRelationshipStateRepository } from '../../../src/db/repositories/relationship-state-repository.js';
-import { createSessionRepository } from '../../../src/db/repositories/session-repository.js';
-import { createTurnRepository } from '../../../src/db/repositories/turn-repository.js';
-import { createEventLog } from '../../../src/memory/event-log.js';
-import { createNarrativeRefResolver } from '../../../src/narrative-state/ref-resolver.js';
-import { createNarrativeStateService } from '../../../src/narrative-state/service.js';
-import type { ToolContext } from '../../../src/tools/context.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
+import { createNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
+import { createNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
+import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
+import { createPendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
+import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { createEventLog } from '#domains/audit/event-log.js';
+import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
+import { createNarrativeStateService } from '#domains/narrative/service.js';
+import type { ToolContext } from '#tools/context.js';
 import { createFakeToolContext } from './fake-tool-context.js';
 
 /**

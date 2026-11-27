@@ -39,7 +39,7 @@ These are the constraints that should not be broken casually.
 - Event-log visibility must be durable.
 - `/audit` must not depend on a short recent-event window.
 - Turn explanations must remain linked to the recorded turn and policy version.
-- Each progression record kind has one zod payload schema (`src/cadence/progression-records.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
+- Each progression record kind has one zod payload schema (`src/domains/cadence/progression-records.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
 
 ## Filesystem Safety
 
@@ -54,3 +54,38 @@ These are the constraints that should not be broken casually.
 - Audit/event-log changes require durability coverage, not only happy-path parsing.
 - Narrative-state changes require packet projection, audit-linkage, and campaign-scoping coverage.
 - Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths.
+
+## Code Layout And Import Boundaries
+
+`src/` is split by kind of code at the top level, and the game logic is grouped by domain under `src/domains/`. ESLint enforces the rules below with `no-restricted-imports` blocks generated in `eslint/boundaries.mjs`; `tests/architecture/boundaries.test.ts` pins the patterns, and `tests/architecture/import-graph.test.ts` fails on any import cycle between top-level folders and domains.
+
+- Imports inside one top-level folder, or inside one domain, are relative. Everything else uses a `#` alias from `package.json` `imports` (`#domains/cadence/index.js`, `#infra/db/database.js`). Tests import source code only through aliases.
+- Code outside a domain imports it only through the domain's `index.ts`, which only re-exports.
+- Type-only imports follow the same rules.
+- Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.
+- The rule checks static `import` and `export … from` declarations. Dynamic `import()` and `import('…')` type queries are not checked; none are used in `src/`.
+
+| Folder              | May import from                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `entrypoints/`      | anything in `src/`                                                                  |
+| `tui/`              | `app/`, `shared/`                                                                   |
+| `app/`              | `gm/`, `tools/`, `composition/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
+| `mcp/`              | `composition/`, `tools/`, `system-modules/`, `infra/`, `shared/`                    |
+| `module-authoring/` | `composition/`, `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`        |
+| `composition/`      | `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`                        |
+| `gm/`               | `tools/`, `domains/`, `infra/`, `shared/`                                           |
+| `tools/`            | `domains/`, `infra/`, `shared/`                                                     |
+| `system-modules/`   | `domains/`, `infra/`, `shared/`                                                     |
+| `domains/<d>/`      | the domains in its allowlist (below), `infra/`, `shared/`                           |
+| `infra/`            | `shared/`                                                                           |
+| `shared/`           | nothing in `src/`                                                                   |
+
+Domains may import only the domains in their allowlist (`DOMAIN_ALLOWLIST` in `eslint/boundaries.mjs`). Adding an edge is a one-line change there and must keep the domain graph acyclic:
+
+| Domain                        | May import domains |
+| ----------------------------- | ------------------ |
+| `actors`                      | `rules`            |
+| `cadence`                     | `actors`           |
+| `campaign`                    | `actors`, `audit`  |
+| `resolution`                  | `actors`           |
+| `narrative`, `rules`, `audit` | none               |

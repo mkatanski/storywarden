@@ -2,16 +2,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createLiveSession } from '../../../src/app/bootstrap.js';
-import { createDatabase, runMigrations } from '../../../src/db/database.js';
-import { buildDefaultCampaignPolicyFileContents } from '../../../src/policy/default-policy.js';
-import { createCadenceStateRepository } from '../../../src/db/repositories/cadence-state-repository.js';
-import { createCampaignRepository } from '../../../src/db/repositories/campaign-repository.js';
-import { createCharacterDerivedStateRepository } from '../../../src/db/repositories/character-derived-state-repository.js';
-import { createCharacterRepository } from '../../../src/db/repositories/character-repository.js';
-import { createEncounterEntityRepository } from '../../../src/db/repositories/encounter-entity-repository.js';
-import { createRuntimeSubjectEffectRepository } from '../../../src/db/repositories/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '../../../src/db/repositories/runtime-subject-resource-repository.js';
+import { createLiveSession } from '#app/bootstrap.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
+import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { createCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
+import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { createEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
+import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import {
   cleanupTempDirs,
   createTempDir,

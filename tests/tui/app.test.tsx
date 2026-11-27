@@ -1,10 +1,10 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
-import { App } from '../../src/tui/app.js';
-import { COMMAND_CATALOG } from '../../src/app/command-catalog.js';
-import type { CliShell } from '../../src/app/shell.js';
-import { promiseTry } from '../../src/core/promise-try.js';
-import { FORCE_EXIT_HINT, THINKING_LABEL } from '../../src/tui/text.js';
+import { App } from '#tui/app.js';
+import { COMMAND_CATALOG } from '#app/command-catalog.js';
+import type { CliShell } from '#app/shell.js';
+import { promiseTry } from '#shared/promise-try.js';
+import { FORCE_EXIT_HINT, THINKING_LABEL } from '#tui/text.js';
 
 type StubShell = Pick<
   CliShell,

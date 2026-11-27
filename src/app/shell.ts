@@ -1,28 +1,22 @@
 import path from 'node:path';
-import { handleCampaignCommand } from './cli-shell/campaign-commands.js';
-import { handleOnboardingInput, type CampaignWizardDeps } from './cli-shell/campaign-wizard.js';
+import { handleCampaignCommand } from './shell/campaign-commands.js';
+import { handleOnboardingInput, type CampaignWizardDeps } from './shell/campaign-wizard.js';
 import {
   finishOnboardingIfReady,
   handleOnboardingCharacterCommand,
   type CharacterCommandDeps
-} from './cli-shell/character-onboarding.js';
-import { listSystems } from './cli-shell/installed-systems.js';
-import { getWelcomeMessage, NO_ACTIVE_SESSION_MESSAGE } from './cli-shell/messages.js';
-import type {
-  ShellContext,
-  ShellOptions,
-  ShellResponse,
-  ShellViewState
-} from './cli-shell/types.js';
-import { buildShellViewState, listAvailableCommands } from './cli-shell/view-state.js';
+} from './shell/character-onboarding.js';
+import { listSystems } from './shell/installed-systems.js';
+import { getWelcomeMessage, NO_ACTIVE_SESSION_MESSAGE } from './shell/messages.js';
+import type { ShellContext, ShellOptions, ShellResponse, ShellViewState } from './shell/types.js';
+import { buildShellViewState, listAvailableCommands } from './shell/view-state.js';
 import type { CommandSuggestion } from './command-catalog.js';
-import { loadConfig, type EnvInput } from '../config/env.js';
-import { createDatabase, runMigrations } from '../db/database.js';
-import { createCampaignRepository } from '../db/repositories/campaign-repository.js';
-import { createSessionRepository } from '../db/repositories/session-repository.js';
-import { parseCommand } from '../terminal/commands.js';
+import { loadConfig, type EnvInput } from '#infra/config/env.js';
+import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createCampaignRepository, createSessionRepository } from '#domains/campaign/index.js';
+import { parseCommand } from './parse-command.js';
 
-export type { Phase, ShellViewState } from './cli-shell/types.js';
+export type { Phase, ShellViewState } from './shell/types.js';
 
 export type CliShell = ReturnType<typeof createCliShell>;
 

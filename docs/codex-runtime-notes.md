@@ -30,7 +30,7 @@ The current GM runtime does all of the following:
 Relevant files:
 
 - `src/gm/instructions.ts`
-- `src/gm/codex-gm.ts`
+- `src/gm/adapters/codex/codex-gm.ts`
 
 This is enough to make the runtime behave much more like a GM than a coding assistant in practice.
 
@@ -86,14 +86,14 @@ When updating the SDK again:
 
 - diff `node_modules/@openai/codex-sdk/dist/index.d.ts` and `index.js` against the previous version
 - check the config keys above with `codex debug prompt-input -c ...` and `codex mcp list -c ...`
-- run `npx codex debug models` to confirm the default model in `src/config/env.ts` is still in the catalog
-- `tests/providers/codex-sdk.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
+- run `npx codex debug models` to confirm the default model in `src/infra/config/env.ts` is still in the catalog
+- `tests/gm/adapters/codex/codex-sdk.test.ts` fails type checking when the SDK adds or removes a reasoning effort level
 
 ## MCP Tool Registration
 
-Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`). `createSessionRuntime` in `src/runtime/session-runtime.ts` builds the one `ToolContext`; `src/engine/persistent-tool-registry.ts` calls it for the MCP server process and `src/app/live-session/session-setup.ts` for the live session.
+Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`). `createSessionRuntime` in `src/composition/session-runtime.ts` builds the one `ToolContext`; `src/composition/persistent-tool-registry.ts` calls it for the MCP server process and `src/app/live-session/session-setup.ts` for the live session.
 
-`createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/mcp/server.ts` registers every tool of that registry in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
+`createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/mcp/server.ts` (started as a process by `src/entrypoints/mcp-server.ts`) registers every tool of that registry in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
 
 The SDK parses the arguments with the input schema before calling the tool, and `Tool.invoke` parses them again, so input transforms must be idempotent: trimming, and turning numeric ids into strings. `invoke` also validates the handler's result against the output schema, so in-process callers get the same value and the same errors as MCP callers.
 

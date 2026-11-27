@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
-import { diceTools } from '../../src/tools/dice.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
+import { diceTools } from '#tools/dice.js';
+import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 
 describe('dice tools', () => {

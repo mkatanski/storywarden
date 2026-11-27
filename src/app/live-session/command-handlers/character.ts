@@ -1,5 +1,5 @@
-import type { CampaignRuntime } from '../../../runtime/index.js';
-import { appendCharacterStateReconciledEvent } from '../../../tools/support/runtime-events.js';
+import type { CampaignRuntime } from '#composition/index.js';
+import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 import type { LiveCommandHandler, SessionInputResult } from '../types.js';
 import {
   chooseCharacterDraftOption,

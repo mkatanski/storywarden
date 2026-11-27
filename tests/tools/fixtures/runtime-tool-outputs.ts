@@ -1,4 +1,4 @@
-import type { CadenceSnapshot } from '../../../src/cadence/types.js';
+import type { CadenceSnapshot } from '#domains/cadence/types.js';
 
 function createCadenceSnapshot(): CadenceSnapshot {
   return {

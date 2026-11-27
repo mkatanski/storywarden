@@ -1,19 +1,17 @@
-import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createSystemRuntimeSupport } from '../app/system-runtime-support.js';
-import { createPersistentToolRegistry } from '../engine/persistent-tool-registry.js';
-import { loadPinnedSystemModule } from '../modules/module-loader.js';
-import { toErrorMessage } from '../core/error-message.js';
+import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 
-export { resolutionResultSchema } from '../tools/resolution.js';
+export { resolutionResultSchema } from '#tools/resolution.js';
 export {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema
-} from '../tools/runtime-state.js';
+} from '#tools/runtime-state.js';
 
-type CliOptions = {
+export type McpServerOptions = {
   campaignId: string;
   dataFile: string;
   systemsRoot: string;
@@ -30,80 +28,7 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
   };
 }
 
-function parseArgs(argv: string[]): CliOptions {
-  let campaignId = '';
-  let dataFile = '';
-  let systemsRoot = '';
-  let systemId = '';
-  let systemVersion = '';
-  let sessionId = '';
-  let turnContextFile = '';
-
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index];
-
-    if (argument === '--stdio') {
-      continue;
-    }
-
-    const value = argv[index + 1];
-
-    if (!value) {
-      throw new Error(`Missing value for argument: ${argument}`);
-    }
-
-    switch (argument) {
-      case '--data-file':
-        dataFile = value;
-        index += 1;
-        break;
-      case '--campaign-id':
-        campaignId = value;
-        index += 1;
-        break;
-      case '--systems-root':
-        systemsRoot = value;
-        index += 1;
-        break;
-      case '--system-id':
-        systemId = value;
-        index += 1;
-        break;
-      case '--system-version':
-        systemVersion = value;
-        index += 1;
-        break;
-      case '--session-id':
-        sessionId = value;
-        index += 1;
-        break;
-      case '--turn-context-file':
-        turnContextFile = value;
-        index += 1;
-        break;
-      default:
-        throw new Error(`Unknown argument: ${argument}`);
-    }
-  }
-
-  if (!campaignId || !dataFile || !systemsRoot || !systemId || !systemVersion || !sessionId) {
-    throw new Error(
-      'Expected --campaign-id, --data-file, --systems-root, --system-id, --system-version, and --session-id'
-    );
-  }
-
-  return {
-    campaignId,
-    dataFile,
-    systemsRoot,
-    systemId,
-    systemVersion,
-    sessionId,
-    ...(turnContextFile ? { turnContextFile } : {})
-  };
-}
-
-export async function startMcpServer(options: CliOptions) {
+export async function startMcpServer(options: McpServerOptions) {
   const system = loadPinnedSystemModule(
     options.systemsRoot,
     options.systemId,
@@ -128,13 +53,4 @@ export async function startMcpServer(options: CliOptions) {
 
   await server.connect(new StdioServerTransport());
   console.error('codex-dm MCP server running on stdio');
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  startMcpServer(parseArgs(process.argv.slice(2))).catch((error: unknown) => {
-    const message = toErrorMessage(error);
-
-    console.error(message);
-    process.exitCode = 1;
-  });
 }

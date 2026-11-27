@@ -5,10 +5,10 @@ import type {
   CheckResolutionResult,
   ContestResolutionResult,
   SaveResolutionResult
-} from '../../src/resolution/types.js';
-import type { ToolContext } from '../../src/tools/context.js';
-import { createToolRegistry } from '../../src/tools/registry.js';
-import { resolutionTools } from '../../src/tools/resolution.js';
+} from '#domains/resolution/types.js';
+import type { ToolContext } from '#tools/context.js';
+import { createToolRegistry } from '#tools/registry.js';
+import { resolutionTools } from '#tools/resolution.js';
 import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
 
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };

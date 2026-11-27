@@ -1,5 +1,4 @@
-import { isCharacterInScope } from '../../characters/scope.js';
-import type { RuntimeSubjectRef } from '../../runtime-subjects/types.js';
+import { isCharacterInScope, type RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { CharacterRecord, ToolContext } from '../context.js';
 
 type ScopeContext = Pick<

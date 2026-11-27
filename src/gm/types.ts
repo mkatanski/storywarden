@@ -1,33 +1,5 @@
-import type { ContextPacket } from '../memory/context-packet.js';
-import type { PlayMode } from '../core/types.js';
-import type {
-  FailForwardMode,
-  InformationGenerosity,
-  KidSafetyLevel,
-  NarrationDensity,
-  NpcWarmth,
-  RetreatSafetyValve,
-  RewardCadence,
-  RollDisposition
-} from '../policy/types.js';
-
-export type GmPolicySummary = {
-  version: number;
-  rollDisposition: RollDisposition;
-  failForward: FailForwardMode;
-  informationGenerosity: InformationGenerosity;
-  retreatSafetyValve: RetreatSafetyValve;
-  rewardCadence: RewardCadence;
-  narrationDensity: NarrationDensity;
-  npcWarmth: NpcWarmth;
-  kidSafetyLevel: KidSafetyLevel;
-};
-
-export type GmEnginePolicy = {
-  locale: string;
-  showDcs: boolean;
-  allowHiddenRolls: boolean;
-};
+import type { ContextPacket } from './context/context-packet.js';
+import type { PlayMode, GmEnginePolicy, GmPolicySummary } from '#domains/campaign/index.js';
 
 type BaseGmContext = {
   sessionId: string;

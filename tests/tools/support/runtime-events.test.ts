@@ -3,7 +3,7 @@ import { expect } from '../../support/expect.js';
 import {
   aggregateRuntimeEventVisibility,
   appendCharacterStateReconciledEvent
-} from '../../../src/tools/support/runtime-events.js';
+} from '#tools/support/runtime-events.js';
 import { seedToolContext } from './seed-tool-context.js';
 
 describe('aggregateRuntimeEventVisibility', () => {

@@ -4,7 +4,7 @@ import {
   assertScopedCharacter,
   assertScopedCollectionOwner,
   assertScopedSubject
-} from '../../../src/tools/support/scope.js';
+} from '#tools/support/scope.js';
 import { createFakeToolContext } from './fake-tool-context.js';
 
 const scopedCharacter = {

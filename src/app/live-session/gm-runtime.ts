@@ -1,7 +1,7 @@
-import type { AppConfig } from '../../core/types.js';
-import { createCodexGmRuntime } from '../../gm/codex-gm.js';
-import type { GmLifecycleContext, GmRunContext } from '../../gm/types.js';
-import type { Storage } from '../../runtime/index.js';
+import type { AppConfig } from '#infra/config/types.js';
+import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
+import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
+import type { Storage } from '#composition/index.js';
 import type {
   LifecycleNarrationRunner,
   LiveSessionOptions,

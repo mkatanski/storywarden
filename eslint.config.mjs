@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { buildBoundaryConfigs } from './eslint/boundaries.mjs';
 
 export default defineConfig(
   {
@@ -39,6 +40,8 @@ export default defineConfig(
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }]
     }
   },
+  // Import boundaries between top-level folders of src/ and between domains.
+  ...buildBoundaryConfigs({ severity: 'error', requireDomainIndex: true }),
   {
     files: ['**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended]

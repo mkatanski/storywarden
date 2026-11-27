@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { promiseTry } from '../../core/promise-try.js';
+import { promiseTry } from '#shared/promise-try.js';
 import { defineTool } from '../define-tool.js';
 import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
 import { narrativeRefRowSchema, narrativeRegisterRefKindSchema } from './schemas.js';

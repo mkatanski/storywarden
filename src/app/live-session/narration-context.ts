@@ -1,14 +1,14 @@
-import type { PlayMode } from '../../core/types.js';
-import type { GmLifecycleContext, GmRunContext } from '../../gm/types.js';
-import { buildContextPacket } from '../../memory/context-packet.js';
-import { resolvePromptBundle } from '../../prompts/prompt-resolver.js';
-import type { CampaignRuntime, SessionRuntime, Storage } from '../../runtime/index.js';
 import {
+  type PlayMode,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
-  listRecentDialogue
-} from '../../session/support.js';
-import { toDirectoryUrl } from '../campaign-files.js';
+  listRecentDialogue,
+  toDirectoryUrl
+} from '#domains/campaign/index.js';
+import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
+import { buildContextPacket } from '#gm/context/context-packet.js';
+import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';
+import type { CampaignRuntime, SessionRuntime, Storage } from '#composition/index.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
 
