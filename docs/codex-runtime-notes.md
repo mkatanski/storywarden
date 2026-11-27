@@ -98,7 +98,7 @@ Every deterministic tool is defined once in `src/tools/`: its name, description,
 
 The SDK parses the arguments with the input schema before calling the tool, and each tool's `invoke` (`invokeTool` in `src/tools/tool-contract.ts`) parses them again, so input transforms must be idempotent: trimming, and turning numeric ids into strings. `invoke` also validates the handler's result against the output schema, so in-process callers get the same value and the same errors as MCP callers.
 
-`tests/apps/mcp-server/server-stdio.test.ts` compares the full `tools/list` reply (name, description, input and output JSON Schema of every tool) with `tests/apps/mcp-server/__snapshots__/tools-list.json`. That snapshot is the guard for what Codex sees: a change to it must be intended, and the diff shows exactly what changed. Update it with `npx vitest run tests/apps/mcp-server/server-stdio.test.ts -u` and review the diff.
+`tests/apps/mcp-server/server-stdio.test.ts` compares the full `tools/list` reply (name, description, input and output JSON Schema of every tool) with `tests/apps/mcp-server/__snapshots__/tools-list.json`. That snapshot is the guard for what Codex sees: a change to it must be intended, and the diff shows exactly what changed. It sorts the tools by name, so it does not pin their order; `tests/tools/tool-table.test.ts` pins the registration order, with and without a turn context. Update it with `npx vitest run tests/apps/mcp-server/server-stdio.test.ts -u` and review the diff.
 
 ## MCP Tool Schemas
 

@@ -40,13 +40,15 @@ const toolsByInstance = new WeakMap<object, BoundTool[]>();
  *
  * The types make the method match the schemas: it takes `z.output<typeof input>` and returns
  * `Promise<z.output<typeof output>>`, and TypeScript rejects the decorator on any other method.
+ * They also reject a `static` method, whose initializer would register on the class instead of on
+ * each instance, so `toolsOf(instance)` would never list it.
  */
 export function Tool<I extends z.ZodObject, O extends z.ZodObject, This extends object = object>(
   options: ToolOptions<I, O, This>
 ) {
   return function <T extends This>(
     method: ToolMethod<I, O, T>,
-    context: ClassMethodDecoratorContext<T, ToolMethod<I, O, T>>
+    context: ClassMethodDecoratorContext<T, ToolMethod<I, O, T>> & { static: false }
   ): void {
     context.addInitializer(function (this: T) {
       const tools = toolsByInstance.get(this) ?? [];

@@ -132,13 +132,21 @@ describe('@Tool', () => {
       notAPromise(): z.output<typeof totalOutput> {
         return { total: 1 };
       }
+
+      // @ts-expect-error -- a static method would register on the class, not on each instance
+      @Tool({ name: 'static_tool', description: 'x', input: emptyInput, output: totalOutput })
+      static staticTool(): Promise<z.output<typeof totalOutput>> {
+        return Promise.resolve({ total: 1 });
+      }
     }
 
+    // A static method's initializer runs on the class, so no instance lists it.
     expect(toolsOf(new MismatchedTools()).map((tool) => tool.name)).toEqual([
       'wrong_result',
       'wrong_input',
       'extra_input',
       'not_a_promise'
     ]);
+    expect(toolsOf(MismatchedTools).map((tool) => tool.name)).toEqual(['static_tool']);
   });
 });

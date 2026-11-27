@@ -24,19 +24,6 @@ describe('createSessionRuntime', () => {
     expect(saveCheckpoint).toHaveBeenCalledWith('camp');
   });
 
-  it('lists record_narrative_influence only with a turn context', async () => {
-    const { campaignRuntime } = await createSessionFixture();
-    const toolNames = (turnContextAvailable: boolean) =>
-      createSessionRuntime(
-        campaignRuntime,
-        sessionInput({ turnContextAvailable })
-      ).tools.registry.tools.map((tool) => tool.name);
-
-    expect(toolNames(true)).toContain('record_narrative_influence');
-    expect(toolNames(false)).not.toContain('record_narrative_influence');
-    expect(toolNames(false)).toHaveLength(toolNames(true).length - 1);
-  });
-
   it('expires elapsed-time effects only on scoped characters when time advances', async () => {
     // reference-adventure@0.1.0 defines signal_mark, an effect that lasts 30 elapsed minutes.
     const { storage, campaignId, turn, campaignRuntime } = await createSessionFixture(

@@ -95,9 +95,10 @@ function buildToolContext(deps: ToolsModuleDeps): ToolContext {
 
 /**
  * The tools at session scope. It builds each tool class with only the services its tools use,
- * and the registry over every tool in registration order, which `tools/list` and its snapshot
- * (`tests/apps/mcp-server/__snapshots__/tools-list.json`) pin. Every caller of the registry, the
- * live session and the MCP server process alike, gets it from here.
+ * and the registry over every tool in registration order, which is the order `tools/list` returns.
+ * `tests/tools/tool-table.test.ts` pins that order; the `tools/list` snapshot sorts by name and
+ * pins only the contracts. Every caller of the registry, the live session and the MCP server
+ * process alike, gets it from here.
  *
  * Each area has one entry in the table, under a comment naming its file. The comments separate
  * the entries, so converting two neighboring areas in parallel never changes adjacent lines.
