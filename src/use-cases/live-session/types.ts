@@ -27,6 +27,13 @@ export type LiveSessionOptions = {
   campaignId?: string;
   campaignName?: string;
   dataDir?: string;
+  /**
+   * The folder of installed system modules the campaign's pinned module is loaded from, here and
+   * in the MCP server process; defaults to the bundled `systems/` folder. Only `createLiveSession`
+   * callers set it: `openStorywarden` does not forward it, and lists and loads modules from the
+   * bundled folder only.
+   */
+  systemsRoot?: string;
   generateCharacterSuggestion?: (input: { seedPrompt: string }) => Promise<{
     narrative?: Record<string, unknown>;
     stepPrompt?: string;

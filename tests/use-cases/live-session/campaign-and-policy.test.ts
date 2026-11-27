@@ -12,7 +12,8 @@ import {
   createScriptedAgentRuntime,
   type ScriptedGenerateRequest
 } from '../../support/scripted-agent-runtime.js';
-import { cleanupTempDirs, createTempDir, createCapabilityEnabledRepoSystem } from './support.js';
+import { createCapabilityEnabledSystem } from '../../support/capability-enabled-system.js';
+import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
 
@@ -219,7 +220,8 @@ tone:
 
     const campaigns = new SqliteCampaignRepository(db);
     const campaignId = 'campaign-derived-state';
-    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
 
     campaigns.ensure({
       id: campaignId,
@@ -249,7 +251,8 @@ tone:
           CODEX_DM_DATA_DIR: dataDir
         },
         {
-          campaignId
+          campaignId,
+          systemsRoot
         }
       )
     ).toThrowError(/advancementDerivedStateLookup is required/);

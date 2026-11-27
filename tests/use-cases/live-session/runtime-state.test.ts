@@ -4,6 +4,8 @@ import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
+import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
+import { openSessionToolRegistry } from '#use-cases/tool-server/session-tool-registry.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
@@ -15,11 +17,10 @@ import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runt
 import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import {
-  cleanupTempDirs,
-  createTempDir,
-  createCapabilityEnabledRepoSystem,
+  createCapabilityEnabledSystem,
   createSpellGrantLookup
-} from './support.js';
+} from '../../support/capability-enabled-system.js';
+import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
 
@@ -251,7 +252,8 @@ describe('createLiveSession', () => {
     const campaigns = new SqliteCampaignRepository(db);
     const characters = new SqliteCharacterRepository(db);
     const campaignId = 'campaign-derived-state';
-    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const characterId = 'pc_cleric_1';
 
     campaigns.ensure({
@@ -314,6 +316,7 @@ describe('createLiveSession', () => {
       },
       {
         campaignId,
+        systemsRoot,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
         agentRuntime: scripted.runtime
       }
@@ -343,6 +346,14 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
       text: 'prepared'
     });
+    // The MCP server process, the GM's other way to the tools, serves the temporary module too.
+    const mcpArgs = scripted.sessions[0]?.toolAccess.mcpStdio?.args ?? [];
+    const mcpRegistry = openSessionToolRegistry(
+      parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))
+    );
+    await expect(
+      mcpRegistry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
+    ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
     expect(scripted.toolCalls.map((call) => call.result)).toEqual([
       {
         granted: [
@@ -548,7 +559,8 @@ describe('createLiveSession', () => {
     const resources = new SqliteRuntimeSubjectResourceRepository(db);
     const effects = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = 'campaign-derived-state';
-    const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const characterId = 'pc_cleric_1';
     let entityId = '';
 
@@ -627,6 +639,7 @@ describe('createLiveSession', () => {
       },
       {
         campaignId,
+        systemsRoot,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
         agentRuntime: scripted.runtime
       }

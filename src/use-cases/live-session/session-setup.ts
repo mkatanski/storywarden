@@ -10,6 +10,7 @@ import {
   buildCampaignDir,
   ensureCampaignPolicyFile
 } from '#domains/campaign/index.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
 import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
@@ -153,6 +154,7 @@ export function setUpLiveSession(
   const { campaigns, sessions } = appScope.campaign;
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
+  const systemsRoot = options.systemsRoot ?? DEFAULT_SYSTEMS_ROOT;
   const existingCampaign = campaigns.get(campaignId);
   const studio = createLocalStudio(appScope, env, {
     campaignId,
@@ -171,6 +173,7 @@ export function setUpLiveSession(
     campaign: activeCampaign,
     campaignId,
     dataDir,
+    systemsRoot,
     advancementProviders
   });
   assertAdvancementDerivedStateLookupConfigured({
@@ -213,6 +216,7 @@ export function setUpLiveSession(
     mcpStdio: buildMcpServerLaunch({
       campaignId,
       dataFile,
+      systemsRoot,
       systemId: activeCampaign.systemModuleId,
       systemVersion: activeCampaign.systemModuleVersion,
       sessionId,
@@ -230,6 +234,7 @@ export function setUpLiveSession(
     activeCampaign,
     playMode,
     sessionId,
+    systemsRoot,
     advancementProviders,
     studio,
     campaignScope,

@@ -37,6 +37,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
       campaigns,
       campaignId,
       dataDir,
+      systemsRoot: setup.systemsRoot,
       advancementProviders: setup.advancementProviders
     });
   const contextDeps: NarrationContextDeps = {
