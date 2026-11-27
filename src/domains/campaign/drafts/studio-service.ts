@@ -13,6 +13,15 @@ type Draft = {
   synopsis: string;
 };
 
+/**
+ * What `StudioService` needs: the draft generator, and optionally a way to promote a written
+ * draft to canon, which returns the canon entry id.
+ */
+export type StudioServiceDeps = {
+  generateDraft: (input: { theme: string; playMode: PlayMode }) => Promise<Draft>;
+  promoteDraft?: (input: { draft: Draft; markdown: string }) => Promise<string> | string;
+};
+
 const CAMPAIGN_PATH_ESCAPE_MESSAGE = 'Generated campaign path must stay under rootDir';
 
 function assertValidSlug(slug: string): string {
@@ -23,66 +32,72 @@ function assertValidSlug(slug: string): string {
   return slug;
 }
 
-export function createStudioService(deps: {
-  generateDraft: (input: { theme: string; playMode: PlayMode }) => Promise<Draft>;
-  promoteDraft?: (input: { draft: Draft; markdown: string }) => Promise<string> | string;
-}) {
-  return {
-    async generateCampaign(input: { rootDir: string; theme: string; playMode: PlayMode }) {
-      const draft = await deps.generateDraft(input);
-      const rootDir = path.resolve(input.rootDir);
-      const slug = assertValidSlug(draft.slug);
-      const dir = path.resolve(rootDir, slug);
-      const file = path.join(dir, 'campaign.md');
+/**
+ * Writes a generated campaign draft to `<rootDir>/<slug>/campaign.md`, then promotes it to canon
+ * when a promoter is configured. A failed promotion removes the written draft again.
+ */
+export class StudioService {
+  constructor(private readonly deps: StudioServiceDeps) {}
 
-      if (dir === rootDir || !isPathInside(rootDir, dir)) {
-        throw new PathEscapeError(CAMPAIGN_PATH_ESCAPE_MESSAGE);
-      }
+  async generateCampaign(input: { rootDir: string; theme: string; playMode: PlayMode }) {
+    const draft = await this.deps.generateDraft(input);
+    const rootDir = path.resolve(input.rootDir);
+    const slug = assertValidSlug(draft.slug);
+    const dir = path.resolve(rootDir, slug);
+    const file = path.join(dir, 'campaign.md');
 
-      await fs.mkdir(dir, { recursive: true });
-      // The draft directory may already exist as a symlink; refuse one that leads outside rootDir.
-      resolveContainedRealPath({
-        rootDir,
-        segments: [slug],
-        escapeMessage: CAMPAIGN_PATH_ESCAPE_MESSAGE
-      });
-      const markdown = `# ${draft.title}\n\n${draft.synopsis}\n`;
-
-      try {
-        await fs.writeFile(file, markdown, {
-          encoding: 'utf8',
-          flag: 'wx'
-        });
-      } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-          throw new Error(`Campaign draft already exists for slug: ${slug}`, { cause: error });
-        }
-
-        throw error;
-      }
-
-      let canonEntryId: string | undefined;
-
-      try {
-        canonEntryId = deps.promoteDraft
-          ? await deps.promoteDraft({
-              draft,
-              markdown
-            })
-          : undefined;
-      } catch (error) {
-        await fs.rm(file, { force: true });
-        await fs.rmdir(dir).catch(() => undefined);
-        throw error;
-      }
-
-      return {
-        files: [file],
-        slug,
-        title: draft.title,
-        canonEntryId,
-        canonPromoted: canonEntryId !== undefined
-      };
+    if (dir === rootDir || !isPathInside(rootDir, dir)) {
+      throw new PathEscapeError(CAMPAIGN_PATH_ESCAPE_MESSAGE);
     }
-  };
+
+    await fs.mkdir(dir, { recursive: true });
+    // The draft directory may already exist as a symlink; refuse one that leads outside rootDir.
+    resolveContainedRealPath({
+      rootDir,
+      segments: [slug],
+      escapeMessage: CAMPAIGN_PATH_ESCAPE_MESSAGE
+    });
+    const markdown = `# ${draft.title}\n\n${draft.synopsis}\n`;
+
+    try {
+      await fs.writeFile(file, markdown, {
+        encoding: 'utf8',
+        flag: 'wx'
+      });
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+        throw new Error(`Campaign draft already exists for slug: ${slug}`, { cause: error });
+      }
+
+      throw error;
+    }
+
+    let canonEntryId: string | undefined;
+
+    try {
+      canonEntryId = this.deps.promoteDraft
+        ? await this.deps.promoteDraft({
+            draft,
+            markdown
+          })
+        : undefined;
+    } catch (error) {
+      await fs.rm(file, { force: true });
+      await fs.rmdir(dir).catch(() => undefined);
+      throw error;
+    }
+
+    return {
+      files: [file],
+      slug,
+      title: draft.title,
+      canonEntryId,
+      canonPromoted: canonEntryId !== undefined
+    };
+  }
+}
+
+/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
+export function createStudioService(deps: StudioServiceDeps): StudioService {
+  return new StudioService(deps);
 }

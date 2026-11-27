@@ -1,13 +1,17 @@
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 import { campaignRecordSchema, type CampaignRecord } from './rows.js';
 
-/** Campaign reads, prepared once when the repository is created. */
-export function prepareCampaignQueries(db: GameDb) {
-  const selectById = prepareRowQuery(db, {
-    label: 'campaign',
-    row: campaignRecordSchema,
-    sql: `SELECT
+/** Campaign reads, prepared once. */
+export class CampaignQueries {
+  private readonly selectById: RowQuery<CampaignRecord>;
+  private readonly selectAll: RowQuery<CampaignRecord>;
+
+  constructor(db: GameDb) {
+    this.selectById = prepareRowQuery(db, {
+      label: 'campaign',
+      row: campaignRecordSchema,
+      sql: `SELECT
              id,
              name,
              play_mode AS playMode,
@@ -16,11 +20,11 @@ export function prepareCampaignQueries(db: GameDb) {
              locale,
              active_policy_version AS activePolicyVersion
            FROM campaigns WHERE id = ?`
-  });
-  const selectAll = prepareRowQuery(db, {
-    label: 'campaign',
-    row: campaignRecordSchema,
-    sql: `SELECT
+    });
+    this.selectAll = prepareRowQuery(db, {
+      label: 'campaign',
+      row: campaignRecordSchema,
+      sql: `SELECT
              id,
              name,
              play_mode AS playMode,
@@ -30,14 +34,14 @@ export function prepareCampaignQueries(db: GameDb) {
              active_policy_version AS activePolicyVersion
            FROM campaigns
            ORDER BY created_at DESC, id DESC`
-  });
+    });
+  }
 
-  return {
-    getCampaign(id: string): CampaignRecord | null {
-      return selectById.get(id) ?? null;
-    },
-    listCampaigns(): CampaignRecord[] {
-      return selectAll.all();
-    }
-  };
+  get(id: string): CampaignRecord | null {
+    return this.selectById.get(id) ?? null;
+  }
+
+  list(): CampaignRecord[] {
+    return this.selectAll.all();
+  }
 }
