@@ -43,7 +43,7 @@ describe('MCP server process helpers', () => {
 
     expect(launch.command).toBe(process.execPath);
     expect(launch.args[0]).toBe('--import');
-    expect(launch.args[2]?.endsWith(path.join('src', 'entrypoints', 'mcp-server.ts'))).toBe(true);
+    expect(launch.args[2]?.endsWith(path.join('src', 'apps', 'mcp-server', 'main.ts'))).toBe(true);
     expect(existsSync(launch.args[2] ?? '')).toBe(true);
     expect(launch.name).toBe('codex_dm');
   });

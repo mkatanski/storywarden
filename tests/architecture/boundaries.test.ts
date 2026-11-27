@@ -28,7 +28,9 @@ describe('import boundaries', () => {
     ['src/domains/rules/x.ts', '#domains/actors/index.js'],
     ['src/domains/cadence/x.ts', '#domains/actors/characters/types.js'],
     ['src/tools/x.ts', '#composition/index.js'],
-    ['src/system-modules/x.ts', '#module-authoring/examples.js'],
+    ['src/domains/game-system/x.ts', '#use-cases/authoring/examples.js'],
+    ['src/domains/rules/x.ts', '#domains/game-system/index.js'],
+    ['src/composition/x.ts', '#domains/game-system/module-loader.js'],
     ['src/shared/x.ts', '#infra/db/database.js'],
     ['src/domains/narrative/x.ts', '../cadence/types.js'],
     ['src/use-cases/x.ts', '../tools/registry.js'],
@@ -38,7 +40,11 @@ describe('import boundaries', () => {
     ['src/apps/tui/x.ts', '#apps/other/x.js'],
     ['src/apps/tui/x.ts', '../../tools/registry.js'],
     ['src/apps/tui/x.ts', '#domains/audit/index.js'],
-    ['src/apps/tui/x.ts', '#use-cases/storywarden.js']
+    ['src/apps/tui/x.ts', '#use-cases/storywarden.js'],
+    ['src/apps/mcp-server/x.ts', '#composition/index.js'],
+    ['src/apps/mcp-server/x.ts', '#use-cases/tool-server/launch.js'],
+    ['src/apps/mcp-server/x.ts', '../tui/app.js'],
+    ['src/apps/module-check/x.ts', '#domains/game-system/index.js']
   ])('forbids %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
       1
@@ -59,12 +65,17 @@ describe('import boundaries', () => {
     ['src/domains/cadence/x.ts', './types.js'],
     ['src/domains/actors/state/x.ts', '../characters/types.js'],
     ['src/use-cases/x.ts', '#domains/campaign/index.js'],
-    ['src/entrypoints/x.ts', '#use-cases/bootstrap.js'],
+    ['src/domains/game-system/x.ts', '#domains/rules/index.js'],
+    ['src/domains/game-system/examples/x.ts', '../diagnostics.js'],
+    ['src/use-cases/x.ts', '#domains/game-system/index.js'],
     ['src/tools/x.ts', './support/scope.js'],
     ['src/tools/support/x.ts', '../narrative/schemas.js'],
     ['src/apps/tui/x.ts', '#use-cases/index.js'],
     ['src/apps/tui/x.ts', '#shared/errors.js'],
     ['src/apps/tui/x.ts', './components/footer.js'],
+    ['src/apps/mcp-server/x.ts', '#use-cases/index.js'],
+    ['src/apps/mcp-server/x.ts', './server.js'],
+    ['src/apps/module-check/x.ts', '#shared/promise-try.js'],
     ['tests/x.test.ts', '#use-cases/storywarden.js'],
     ['tests/x.test.ts', '#domains/actors/characters/types.js']
   ])('allows %s importing %s', (file, specifier) => {
