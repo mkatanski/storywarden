@@ -54,9 +54,8 @@ The repo is about to move to an Nx monorepo of NestJS apps (`apps/`) and bounded
 
 - `docs/architecture/nest-nx-target.md` is the agreed design: the Nx layout, tags and the layer rule, the context map, file and class names, Nest modules and ports, how the campaign and session scopes map onto singletons, the MCP tool order, CQRS, transactions and the test layout. Where a later issue's text and this document disagree, the document wins.
 - `docs/architecture/nest-nx-file-map.csv` gives every file under `src/` and `tests/` its new path. `node tools/nest-nx-file-map.mjs` regenerates it and `--check` proves it covers every file; rerun both when you add, move or delete a file before the move lands.
+- `docs/architecture/nest-nx-spike.md` records the toolchain spike: the build, the tests, the MCP launch, decorators, Drizzle, ESLint and CI, with measurements and the configuration to use. Section 14 of the design takes its decisions.
 - The repo skills below describe the target framework and toolchain.
-
-`docs/architecture/nest-nx-spike.md` records the toolchain spike: the build, the tests, the MCP launch, decorators, Drizzle, ESLint and CI, with measurements and the configuration to use.
 
 ## Repo Skills
 

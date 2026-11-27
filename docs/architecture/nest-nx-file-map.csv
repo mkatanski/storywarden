@@ -361,7 +361,7 @@ src/use-cases/live-session/session-policy.ts,libs/play/src/application/live-sess
 src/use-cases/live-session/session-setup.ts,libs/play/src/application/live-session/session-setup.ts,functions
 src/use-cases/live-session/session-startup.ts,libs/play/src/application/live-session/session-startup.ts,functions
 src/use-cases/live-session/types.ts,libs/play/src/application/live-session/live-session.types.ts,types and schemas
-src/use-cases/scopes/advancement-providers.ts,libs/game-systems/src/infrastructure/built-in-advancement-providers.ts,types and constants; the one place that registers built-in plugins; becomes a GameSystemsModule provider in SW-79
+src/use-cases/scopes/advancement-providers.ts,libs/game-systems/src/infrastructure/built-in-advancement-providers.ts,"types and constants; the one place that registers built-in plugins; becomes BuiltInAdvancementProviders, a GameSystemsModule provider, in SW-79 (2.4)"
 src/use-cases/scopes/app-scope.ts,libs/play/src/application/scopes/app.scope.ts,"scope class, removed in SW-83"
 src/use-cases/scopes/campaign-scope.ts,libs/play/src/application/scopes/campaign.scope.ts,"scope class, removed in SW-83"
 src/use-cases/scopes/index.ts,libs/play/src/application/scopes/index.ts,public API (re-exports); deleted with the scope classes in SW-83
@@ -381,7 +381,7 @@ src/use-cases/tool-server/session-tool-registry.ts,libs/play/src/application/too
 src/use-cases/tool-server/turn-context-file.ts,libs/play/src/infrastructure/turn-context-file.ts,functions
 tests/apps/mcp-server/__snapshots__/tools-list.json,apps/mcp-server-e2e/src/__snapshots__/tools-list.json,fixture; regression guard: the tools/list snapshot; .prettierignore follows it
 tests/apps/mcp-server/server-stdio.test.ts,apps/mcp-server-e2e/src/mcp-stdio.spec.ts,spec; regression guard: MCP stdio and the tools/list snapshot
-tests/apps/mcp-server/server.test.ts,apps/mcp-server/src/server.spec.ts,spec; SW-74 turns its McpServer and StdioServerTransport mock implementations into function expressions (Vitest 5 calls them with new)
+tests/apps/mcp-server/server.test.ts,apps/mcp-server/src/server.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder; SW-74 turns its McpServer and StdioServerTransport mock implementations into function expressions (Vitest 5 calls them with new)"
 tests/apps/module-check/main.test.ts,apps/module-check/src/main.spec.ts,spec
 tests/apps/tui/app.test.tsx,apps/tui/src/app.spec.tsx,spec
 tests/apps/tui/commands/catalog.test.ts,apps/tui/src/commands/catalog.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
@@ -452,8 +452,8 @@ tests/domains/cadence/progression-records.test.ts,libs/combat/src/domain/progres
 tests/domains/cadence/progression-repositories.test.ts,libs/combat/src/infrastructure/persistence/sqlite-progression.repository.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
 tests/domains/cadence/projector.test.ts,libs/combat/src/application/combat-projector.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
 tests/domains/cadence/service/combat.test.ts,libs/combat/src/application/combat-service/command-handlers/combat.spec.ts,spec
+tests/domains/cadence/service/encounter-roster.test.ts,libs/combat/src/application/combat-service/command-handlers/combat.encounter-roster.spec.ts,spec
 tests/domains/cadence/service/progression-effects.test.ts,libs/combat/src/application/combat-service/side-effects.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
-tests/domains/cadence/service/projector-stub.ts,libs/combat/src/testing/projector-stub.ts,test support
 tests/domains/cadence/service/support.ts,libs/combat/src/testing/combat-service-fixture.ts,test support; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
 tests/domains/cadence/service/validation.test.ts,libs/combat/src/application/combat-service/guards.spec.ts,spec
 tests/domains/campaign/drafts/studio-service.test.ts,libs/campaigns/src/application/studio.service.spec.ts,spec
@@ -516,12 +516,13 @@ tests/shared/json-pointer.test.ts,libs/shared/src/util/json-pointer.spec.ts,spec
 tests/shared/json-schema.test.ts,libs/shared/src/util/json-schema.spec.ts,spec
 tests/shared/promise-try.test.ts,libs/shared/src/util/promise-try.spec.ts,spec
 tests/shared/visibility.test.ts,libs/shared/src/domain/visibility.spec.ts,spec
+tests/support/capability-enabled-system.ts,libs/play/src/testing/capability-enabled-system.ts,"test support; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder"
 tests/support/defined.ts,libs/shared/src/testing/defined.ts,test support
 tests/support/expect.ts,libs/shared/src/testing/expect.ts,test support
 tests/support/gm-contexts.ts,libs/play/src/testing/gm-contexts.ts,test support
 tests/support/gm-input.test.ts,libs/play/src/testing/gm-input.spec.ts,spec
 tests/support/gm-input.ts,libs/play/src/testing/gm-input.ts,test support
-tests/support/mcp-process-registry.ts,libs/play/src/testing/mcp-process-registry.ts,test support
+tests/support/mcp-process-registry.ts,libs/play/src/testing/mcp-process-registry.ts,test support; SW-85 moves it to apps/mcp-server/src/testing/ (6.3)
 tests/support/mcp-stdio.ts,apps/mcp-server-e2e/src/support/mcp-stdio.ts,test support
 tests/support/scripted-agent-runtime.test.ts,libs/core/src/testing/scripted-agent-runtime.spec.ts,spec
 tests/support/scripted-agent-runtime.ts,libs/core/src/testing/scripted-agent-runtime.ts,test support
@@ -593,10 +594,10 @@ tests/use-cases/scopes/campaign-scope.test.ts,libs/play/src/application/scopes/c
 tests/use-cases/scopes/session-scope.test.ts,libs/play/src/application/scopes/session.scope.spec.ts,spec
 tests/use-cases/storywarden.test.ts,libs/play/src/application/storywarden.spec.ts,spec
 tests/use-cases/studio/draft-agent.test.ts,libs/play/src/application/studio/draft-agent.spec.ts,spec
-tests/use-cases/tool-server/mcp-server-process.test.ts,libs/play/src/application/tool-server/launch.spec.ts,spec
-tests/use-cases/tool-server/persistent-tool-registry-paths.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.paths.spec.ts,spec
-tests/use-cases/tool-server/persistent-tool-registry/advancement-derived-state.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.advancement-derived-state.spec.ts,spec
-tests/use-cases/tool-server/persistent-tool-registry/campaign-pin.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.campaign-pin.spec.ts,spec
-tests/use-cases/tool-server/persistent-tool-registry/reconciliation.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.reconciliation.spec.ts,spec
-tests/use-cases/tool-server/persistent-tool-registry/support.ts,libs/play/src/testing/persistent-tool-registry-fixture.ts,test support
-tests/use-cases/tool-server/persistent-tool-registry/turn-context-and-narrative.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.turn-context-and-narrative.spec.ts,spec
+tests/use-cases/tool-server/mcp-server-process.test.ts,libs/play/src/application/tool-server/launch.spec.ts,"spec; keeps its check that the launch entry exists, against the built bundle, so play's test target depends on @storywarden/mcp-server:build (9.3)"
+tests/use-cases/tool-server/persistent-tool-registry-paths.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.paths.spec.ts,spec; SW-85 moves it next to the MCP server's session provider in apps/mcp-server/src/ (6.3)
+tests/use-cases/tool-server/persistent-tool-registry/advancement-derived-state.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.advancement-derived-state.spec.ts,spec; SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)
+tests/use-cases/tool-server/persistent-tool-registry/campaign-pin.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.campaign-pin.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder; SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)"
+tests/use-cases/tool-server/persistent-tool-registry/reconciliation.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.reconciliation.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder; SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)"
+tests/use-cases/tool-server/persistent-tool-registry/support.ts,libs/play/src/testing/persistent-tool-registry-fixture.ts,test support; fixture of the persistent registry specs; SW-85 moves it with them to apps/mcp-server/src/testing/ (6.3)
+tests/use-cases/tool-server/persistent-tool-registry/turn-context-and-narrative.test.ts,libs/play/src/application/tool-server/persistent-tool-registry.turn-context-and-narrative.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder; SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)"

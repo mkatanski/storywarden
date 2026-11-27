@@ -375,6 +375,8 @@ const TEST_SUBJECTS = {
     'src/domains/cadence/progression-repository.ts',
   'tests/domains/cadence/service/combat.test.ts':
     'src/domains/cadence/service/command-handlers/combat.ts',
+  'tests/domains/cadence/service/encounter-roster.test.ts':
+    'src/domains/cadence/service/command-handlers/combat.ts',
   'tests/domains/cadence/service/progression-effects.test.ts':
     'src/domains/cadence/service/side-effects.ts',
   'tests/domains/cadence/service/validation.test.ts': 'src/domains/cadence/service/guards.ts',
@@ -420,6 +422,7 @@ const TEST_SUBJECTS = {
 
 // Aspects the default rule cannot derive: the spec is `<subject>.<aspect>.spec.ts`.
 const TEST_ASPECTS = {
+  'tests/domains/cadence/service/encounter-roster.test.ts': 'encounter-roster',
   'tests/apps/tui/parse-mouse.test.ts': '',
   'tests/apps/tui/controller/campaign-commands.test.ts': 'campaign-commands',
   'tests/apps/tui/controller/campaign-onboarding.test.ts': 'campaign-onboarding',
@@ -512,7 +515,6 @@ const TEST_SUPPORT = {
   'tests/apps/mcp-server/__snapshots__/': 'apps/mcp-server-e2e/src/__snapshots__/',
   'tests/apps/tui/controller/fake-storywarden.ts': 'apps/tui/src/testing/fake-storywarden.ts',
 
-  'tests/domains/cadence/service/projector-stub.ts': 'libs/combat/src/testing/projector-stub.ts',
   'tests/domains/cadence/service/support.ts': 'libs/combat/src/testing/combat-service-fixture.ts',
   'tests/domains/game-system/support/module-loader-fixtures.ts':
     'libs/game-systems/src/testing/module-loader-fixtures.ts',
@@ -527,6 +529,8 @@ const TEST_SUPPORT = {
   'tests/fixtures/escaped-rules-system/': null,
   'tests/fixtures/invalid-plugin-system/': null,
 
+  'tests/support/capability-enabled-system.ts':
+    'libs/play/src/testing/capability-enabled-system.ts',
   'tests/support/defined.ts': 'libs/shared/src/testing/defined.ts',
   'tests/support/expect.ts': 'libs/shared/src/testing/expect.ts',
   'tests/support/gm-contexts.ts': 'libs/play/src/testing/gm-contexts.ts',
@@ -602,6 +606,15 @@ const KINDS = {
 };
 
 const NOTES = {
+  'tests/use-cases/tool-server/persistent-tool-registry/support.ts':
+    'fixture of the persistent registry specs; SW-85 moves it with them to apps/mcp-server/src/testing/ (6.3)',
+  'tests/use-cases/tool-server/persistent-tool-registry-paths.test.ts':
+    "SW-85 moves it next to the MCP server's session provider in apps/mcp-server/src/ (6.3)",
+  'tests/use-cases/tool-server/mcp-server-process.test.ts':
+    "keeps its check that the launch entry exists, against the built bundle, so play's test target depends on @storywarden/mcp-server:build (9.3)",
+  'tests/support/mcp-process-registry.ts': 'SW-85 moves it to apps/mcp-server/src/testing/ (6.3)',
+  'tests/use-cases/tool-server/persistent-tool-registry/':
+    "SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)",
   'src/apps/module-check/main.ts':
     'SW-84 runs it on a Nest application context and parses its arguments with parseArgs (section 14)',
   'tests/apps/mcp-server/server.test.ts':
@@ -663,7 +676,7 @@ const NOTES = {
   'src/use-cases/live-session/checkpoint-saving.ts':
     'moves to libs/campaigns/src/application/ in SW-82: it needs no live-session state',
   'src/use-cases/scopes/advancement-providers.ts':
-    'the one place that registers built-in plugins; becomes a GameSystemsModule provider in SW-79',
+    'the one place that registers built-in plugins; becomes BuiltInAdvancementProviders, a GameSystemsModule provider, in SW-79 (2.4)',
   'src/use-cases/scopes/index.ts': 'deleted with the scope classes in SW-83',
   'src/use-cases/tool-server/launch.ts':
     'SW-74 launches the built MCP server instead of tsx, with the entry path from the app (section 14)',
@@ -952,8 +965,17 @@ function testNote(file, newPath, map) {
   else if (/\.(ya?ml|md|json)$/.test(file)) notes.push('fixture');
   else notes.push('test support');
 
-  if (newPath !== null && /new URL\('\.\.\//.test(fs.readFileSync(file, 'utf8'))) {
+  const content = fs.readFileSync(file, 'utf8');
+  if (newPath !== null && /new URL\('\.\.\//.test(content)) {
     notes.push('phase 1 rewrites its relative import.meta.url paths');
+  }
+  if (
+    newPath !== null &&
+    /process\.cwd\(\)[^\n]*systems|path\.join\(process\.cwd\(\), 'systems'/.test(content)
+  ) {
+    notes.push(
+      "phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder"
+    );
   }
   if (needsGameDbSeeds(file, newPath, map)) {
     notes.push(
@@ -1181,19 +1203,32 @@ function reExportSources(indexFile) {
   return sources;
 }
 
-/** Resolves an import to the files it really reaches, looking through index files. */
+/** Whether a file declares an export of this name itself. */
+function declaresExport(file, name) {
+  const content = fs.readFileSync(file, 'utf8');
+  const declaration = new RegExp(
+    `^export (?:declare )?(?:abstract )?(?:async )?(?:const|let|function|class|type|interface|enum) ${name}\\b`,
+    'm'
+  );
+  return declaration.test(content);
+}
+
+/**
+ * Resolves an import to the files that define the imported names, looking through barrels: an
+ * index file's named re-exports and its `export *` lines. The move rewrites each import the same
+ * way, to the entry point of the project that defines the name.
+ */
 function reachedFiles(file, specifier, names) {
   const resolved = resolveImport(file, specifier);
   if (!resolved) return [];
   if (!resolved.endsWith('/index.ts')) return [resolved];
   const sources = reExportSources(resolved);
+  const wildcards = [...sources].filter(([key]) => key.startsWith('*')).map(([, value]) => value);
   const reached = new Set();
   for (const name of names) {
-    const source = sources.get(name);
+    const source =
+      sources.get(name) ?? wildcards.find((candidate) => declaresExport(candidate, name));
     if (source) reached.add(source);
-    else {
-      for (const [key, value] of sources) if (key.startsWith('*')) reached.add(value);
-    }
   }
   return reached.size > 0 ? [...reached] : [resolved];
 }
@@ -1239,7 +1274,8 @@ function report(map) {
           if (!ALLOWED[TAGS[from]]?.includes(TAGS[to])) {
             forbidden.push(`${key}${isSpec ? ' (test)' : ''}: ${file} imports ${resolved}`);
           }
-          if (layerOf(newPath) === 'domain' && !isSpec && TAGS[to] !== 'shared' && !typeOnly) {
+          const sharedKernel = /^libs\/shared\/src\/(?:domain|util)\//.test(targetPath);
+          if (layerOf(newPath) === 'domain' && !isSpec && !sharedKernel && !typeOnly) {
             crossDomain.push(`${newPath} value-imports ${targetPath}`);
           }
         } else if (from.startsWith('libs/') && !isSpec) {
