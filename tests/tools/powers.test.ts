@@ -2,6 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { powerTools } from '#tools/powers.js';
 import { createToolRegistry } from '#tools/registry.js';
+import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 describe('power tools', () => {
@@ -60,7 +61,8 @@ describe('power tools', () => {
 
   it('rejects a whitespace-only power ref id before calling the collection service', async () => {
     const preparePower = vi.fn();
-    const { ctx } = seedToolContext();
+    // A plain fake: spreading the seeded context's service, a class instance, would drop its methods.
+    const ctx = createFakeToolContext();
     const registry = createToolRegistry(
       { ...ctx, ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower } },
       powerTools
