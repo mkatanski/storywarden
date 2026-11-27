@@ -24,8 +24,9 @@ type SeedCampaignRow = z.infer<typeof seedCampaignRowSchema>;
 
 /**
  * Keeps `campaigns.active_policy_version` and the `campaign_policy_versions` lifecycle rows in
- * step. The sync opens its own transaction, so it nests as a savepoint under the seed and under
- * `setActivePolicy`, which `SqliteCampaignRepository` each wrap in a transaction.
+ * step. The sync opens its own transaction, so it nests as a savepoint under the seed, which
+ * `SqliteCampaignRepository` runs in the transaction of the campaign insert, and under
+ * `setActivePolicy`, which it wraps in a transaction.
  */
 export class ActivePolicyCommands {
   private readonly campaign: ExistsQuery;
@@ -69,7 +70,8 @@ export class ActivePolicyCommands {
 
   /**
    * Creates the lifecycle row for the campaign's current active policy version when it is
-   * missing, then syncs it. Runs inside the seed transaction, so the sync nests as a savepoint.
+   * missing, then syncs it. Runs inside the transaction of the campaign insert, so the sync nests
+   * as a savepoint.
    */
   seedPolicyVersion(campaignId: string): void {
     const campaign = this.seedCampaign.get(campaignId);

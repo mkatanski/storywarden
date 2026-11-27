@@ -127,7 +127,7 @@ export class SqliteTurnRepository implements TurnRepository {
 
 ## Transactions
 
-- Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository inserts a campaign outside the seed transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
+- Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository runs a campaign insert and the seed of its policy version in one transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
 - A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `#infra/db/database.js`. A nested call becomes a savepoint. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
 - A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` (`<T>(work: () => T) => T`, in `src/infra/db/database.ts`). The app scope builds one runner next to `GameDb` (`AppScope.transaction`), and the campaign and session scopes pass it to each module that needs it, as a constructor parameter next to its other scope inputs.
 - In SW-65, `TransactionRunner` replaced `RecoveryTransactionRunner`, `CadenceServiceInput.transaction`, the characters service's `options.transaction` and the tool context's `ToolTransactionRunner`.
