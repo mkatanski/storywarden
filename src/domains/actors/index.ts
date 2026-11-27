@@ -1,5 +1,9 @@
 // Public API of the actors domain. Code outside src/domains/actors/ imports only from here.
 export { createCharacterDerivedStateRepository } from './advancement/character-derived-state-repository.js';
+export type {
+  CharacterDerivedStateRecord,
+  CharacterDerivedStateRepository
+} from './advancement/character-derived-state-repository.js';
 export {
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
@@ -9,6 +13,11 @@ export { rebuildCharacterDerivedStateIfStale } from './advancement/runtime-repai
 export {
   assertAdvancementDerivedStateLookupConfigured,
   createAdvancementDerivedStateService
+} from './advancement/service.js';
+export type {
+  AdvancementDerivedStateService,
+  AdvancementDerivedStateServiceDeps,
+  CompileCharacterDerivedStateInput
 } from './advancement/service.js';
 export {
   advancementDerivedActorStateConfigSchema,
@@ -37,13 +46,41 @@ export type { ScopeCoordinates } from './characters/scope.js';
 export { createCharacterService } from './characters/service.js';
 export type { CharacterSummary } from './characters/types.js';
 export { createEncounterEntityRepository } from './encounter-entities/encounter-entity-repository.js';
+export type {
+  CreateEncounterEntityInput,
+  EncounterEntityRepository
+} from './encounter-entities/encounter-entity-repository.js';
 export { createEntityInstantiationService } from './encounter-entities/service.js';
-export type { EntityInstantiationService } from './encounter-entities/service.js';
+export type {
+  EntityInstantiationService,
+  EntityInstantiationServiceDeps,
+  InstantiateEncounterEntityInput,
+  RemoveEncounterEntityInput
+} from './encounter-entities/service.js';
 export { createOwnedItemRepository } from './owned-collections/owned-item-repository.js';
+export type {
+  CreateOwnedItemInput,
+  OwnedItemRepository,
+  UpdateOwnedItemLocationInput
+} from './owned-collections/owned-item-repository.js';
 export { createPreparedPowerRepository } from './owned-collections/prepared-power-repository.js';
+export type {
+  CreatePreparedPowerInput,
+  PreparedPowerRepository
+} from './owned-collections/prepared-power-repository.js';
 export { createOwnedRuntimeCollectionsService } from './owned-collections/service.js';
-export type { OwnedRuntimeCollectionsService } from './owned-collections/service.js';
+export type {
+  CharacterCollectionsReconciliation,
+  IllegalItemAssignment,
+  OwnedRuntimeCollectionsService,
+  OwnedRuntimeCollectionsServiceDeps,
+  ReconcileCharacterCollectionsInput
+} from './owned-collections/service.js';
 export type { OwnedItemInstance } from './owned-collections/types.js';
+export type {
+  AdvancementDerivedActorStateContract,
+  AdvancementDerivedStateSystem
+} from './ports.js';
 export { runtimeSubjectKindSchema, runtimeSubjectRefSchema } from './runtime-subject.js';
 export type { RuntimeSubjectRef } from './runtime-subject.js';
 export { loadCharacterStateDefinitions } from './state/definition-loader.js';

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { EntityBlueprintRef } from './types.js';
 import type { GameDb } from '#infra/db/database.js';
 import type { InstantiatedEncounterEntity } from './types.js';
-import { parseJsonColumn, prepareRowQuery } from '#infra/db/row-query.js';
+import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const encounterEntityRowSchema = z.object({
   id: z.string(),
@@ -25,21 +25,27 @@ const storedSummarySchema = z.array(z.string());
 // Module state belongs to the system module, so only "a JSON object" is checked here.
 const storedModuleStateSchema = z.record(z.string(), z.unknown());
 
-export type EncounterEntityRepository = {
-  create(input: {
-    id?: string;
-    encounterId: string;
-    blueprintRef: EntityBlueprintRef;
-    displayName: string;
-    summary: string[];
-    sideKey?: string;
-    moduleState?: Record<string, unknown>;
-    status: InstantiatedEncounterEntity['status'];
-  }): InstantiatedEncounterEntity;
-  get(id: string): InstantiatedEncounterEntity | null;
-  listByEncounter(encounterId: string): InstantiatedEncounterEntity[];
-  markRemoved(id: string): InstantiatedEncounterEntity | null;
+export type CreateEncounterEntityInput = {
+  id?: string;
+  encounterId: string;
+  blueprintRef: EntityBlueprintRef;
+  displayName: string;
+  summary: string[];
+  sideKey?: string;
+  moduleState?: Record<string, unknown>;
+  status: InstantiatedEncounterEntity['status'];
 };
+
+/** The entities instantiated into encounters from compendium blueprints, active or removed. */
+export interface EncounterEntityRepository {
+  /** Inserts the entity under `id`, or a new id, and returns the stored row. */
+  create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity;
+  get(id: string): InstantiatedEncounterEntity | null;
+  /** Oldest first, removed entities included. */
+  listByEncounter(encounterId: string): InstantiatedEncounterEntity[];
+  /** Marks the entity removed and returns it, or `null` for an unknown id. */
+  markRemoved(id: string): InstantiatedEncounterEntity | null;
+}
 
 function hydrateEncounterEntity(row: EncounterEntitySqlRow): InstantiatedEncounterEntity {
   const owner = `encounter entity ${row.id}`;
@@ -67,11 +73,15 @@ function hydrateEncounterEntity(row: EncounterEntitySqlRow): InstantiatedEncount
   };
 }
 
-export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepository {
-  const selectById = prepareRowQuery(db, {
-    label: 'encounter entity',
-    row: encounterEntityRowSchema,
-    sql: `SELECT
+export class SqliteEncounterEntityRepository implements EncounterEntityRepository {
+  private readonly selectById: RowQuery<EncounterEntitySqlRow>;
+  private readonly selectByEncounter: RowQuery<EncounterEntitySqlRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectById = prepareRowQuery(db, {
+      label: 'encounter entity',
+      row: encounterEntityRowSchema,
+      sql: `SELECT
              id,
              encounter_id AS encounterId,
              blueprint_ref_kind AS blueprintRefKind,
@@ -85,11 +95,11 @@ export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepo
              updated_at AS updatedAt
            FROM instantiated_encounter_entities
            WHERE id = ?`
-  });
-  const selectByEncounter = prepareRowQuery(db, {
-    label: 'encounter entity',
-    row: encounterEntityRowSchema,
-    sql: `SELECT
+    });
+    this.selectByEncounter = prepareRowQuery(db, {
+      label: 'encounter entity',
+      row: encounterEntityRowSchema,
+      sql: `SELECT
              id,
              encounter_id AS encounterId,
              blueprint_ref_kind AS blueprintRefKind,
@@ -104,12 +114,13 @@ export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepo
            FROM instantiated_encounter_entities
            WHERE encounter_id = ?
            ORDER BY created_at, id`
-  });
+    });
+  }
 
-  return {
-    create(input) {
-      const id = input.id ?? randomUUID();
-      db.prepare(
+  create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity {
+    const id = input.id ?? randomUUID();
+    this.db
+      .prepare(
         `INSERT INTO instantiated_encounter_entities (
            id,
            encounter_id,
@@ -121,7 +132,8 @@ export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepo
            module_state_json,
            status
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      )
+      .run(
         id,
         input.encounterId,
         input.blueprintRef.kind,
@@ -133,31 +145,40 @@ export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepo
         input.status
       );
 
-      const entity = this.get(id);
+    const entity = this.get(id);
 
-      if (!entity) {
-        throw new Error(`Encounter entity not found after create: ${id}`);
-      }
+    if (!entity) {
+      throw new Error(`Encounter entity not found after create: ${id}`);
+    }
 
-      return entity;
-    },
-    get(id) {
-      const row = selectById.get(id);
+    return entity;
+  }
 
-      return row ? hydrateEncounterEntity(row) : null;
-    },
-    listByEncounter(encounterId) {
-      return selectByEncounter.all(encounterId).map(hydrateEncounterEntity);
-    },
-    markRemoved(id) {
-      db.prepare(
+  get(id: string): InstantiatedEncounterEntity | null {
+    const row = this.selectById.get(id);
+
+    return row ? hydrateEncounterEntity(row) : null;
+  }
+
+  listByEncounter(encounterId: string): InstantiatedEncounterEntity[] {
+    return this.selectByEncounter.all(encounterId).map(hydrateEncounterEntity);
+  }
+
+  markRemoved(id: string): InstantiatedEncounterEntity | null {
+    this.db
+      .prepare(
         `UPDATE instantiated_encounter_entities
          SET status = 'removed',
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(id);
+      )
+      .run(id);
 
-      return this.get(id);
-    }
-  };
+    return this.get(id);
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepository {
+  return new SqliteEncounterEntityRepository(db);
 }
