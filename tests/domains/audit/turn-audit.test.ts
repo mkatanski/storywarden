@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectOwnerAuditEntries, serializeOwnerAudit } from '#domains/audit/turn-audit.js';
+import { collectOwnerAuditEntries } from '#domains/audit/turn-audit.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
@@ -80,7 +80,6 @@ describe('collectOwnerAuditEntries', () => {
     ]);
 
     expect(entries.map((entry) => entry.explanationRef)).toEqual(['exp-2', 'exp-1']);
-    expect(serializeOwnerAudit(entries)).toBe(`Audit: ${JSON.stringify(entries, null, 2)}`);
   });
 
   it('breaks owner-audit timestamp ties by event id descending', () => {
@@ -271,36 +270,6 @@ describe('createExplanationRepository', () => {
 
     expect(() => explanations.listByTurn(turn.id)).toThrow(
       /Malformed turn_explanations\.state_ids_json: expected JSON array of strings/
-    );
-  });
-});
-
-describe('serializeOwnerAudit', () => {
-  it('reduces event-log entries to kind, payload, and visibility', () => {
-    expect(
-      serializeOwnerAudit([
-        {
-          eventId: 2,
-          kind: 'dc_assigned',
-          payload: { dc: 15, label: 'Survival' },
-          visibility: 'owner_audit',
-          turnId: 'turn-1',
-          policyVersionId: 3,
-          stateIds: ['state-1']
-        }
-      ])
-    ).toBe(
-      `Audit: ${JSON.stringify(
-        [
-          {
-            kind: 'dc_assigned',
-            payload: { dc: 15, label: 'Survival' },
-            visibility: 'owner_audit'
-          }
-        ],
-        null,
-        2
-      )}`
     );
   });
 });

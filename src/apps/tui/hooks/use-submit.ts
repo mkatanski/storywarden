@@ -1,15 +1,15 @@
 import { useCallback, useState } from 'react';
 import type { Message } from './use-messages.js';
+import type { TuiController } from '../controller/create-controller.js';
 import { toErrorMessage } from '#shared/error-message.js';
-
-type ShellLike = {
-  handleInput(line: string): Promise<{ output: string }>;
-  getState(): { phase: string };
-};
 
 type Dispatch = (action: { type: 'append'; message: Message }) => void;
 
-export function useSubmit(shell: ShellLike, dispatch: Dispatch) {
+/**
+ * Submits one input line to the controller and appends the user's line, then every reply with the
+ * role the controller gave it. A rejected submit still shows as an `Error: <message>` reply.
+ */
+export function useSubmit(controller: Pick<TuiController, 'submit'>, dispatch: Dispatch) {
   const [pending, setPending] = useState(false);
 
   const submit = useCallback(
@@ -21,12 +21,13 @@ export function useSubmit(shell: ShellLike, dispatch: Dispatch) {
       dispatch({ type: 'append', message: user });
       setPending(true);
       try {
-        const { output } = await shell.handleInput(text);
-        const role: Message['role'] = shell.getState().phase === 'session' ? 'gm' : 'system';
-        dispatch({
-          type: 'append',
-          message: { id: crypto.randomUUID(), role, text: output }
-        });
+        const replies = await controller.submit(text);
+        for (const reply of replies) {
+          dispatch({
+            type: 'append',
+            message: { id: crypto.randomUUID(), role: reply.role, text: reply.text }
+          });
+        }
       } catch (error) {
         const message = toErrorMessage(error);
         dispatch({
@@ -41,7 +42,7 @@ export function useSubmit(shell: ShellLike, dispatch: Dispatch) {
         setPending(false);
       }
     },
-    [shell, dispatch, pending]
+    [controller, dispatch, pending]
   );
 
   return { submit, pending };

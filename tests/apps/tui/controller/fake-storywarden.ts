@@ -236,8 +236,8 @@ export function createFakeOnboarding(
 }
 
 /**
- * A facade over in-memory handles. `createCampaign` validates like the real one and returns
- * `onboarding` (or a fresh onboarding for the new campaign); `resumeCampaign` answers from
+ * A facade over in-memory handles. `createCampaign` validates and trims the name like the real one
+ * and returns `onboarding` (or a fresh onboarding for the new campaign); `resumeCampaign` answers from
  * `resumable` and reports every other id as not found.
  */
 export function createFakeStorywarden(
@@ -269,7 +269,9 @@ export function createFakeStorywarden(
         };
       }
 
-      if (!input.name.trim()) {
+      const name = input.name.trim();
+
+      if (!name) {
         return { ok: false, error: { kind: 'empty_campaign_name' } };
       }
 
@@ -279,7 +281,7 @@ export function createFakeStorywarden(
           options.onboarding ??
           createFakeOnboarding({
             campaign: fakeCampaign({
-              name: input.name,
+              name,
               playMode: input.playMode,
               systemModuleId: system.id,
               systemModuleVersion: system.version

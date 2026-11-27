@@ -1,12 +1,12 @@
 import { Box, Text } from 'ink';
-import type { ShellViewState } from '#use-cases/index.js';
+import type { HeaderView } from '../controller/view.js';
 
 type Props = {
-  state: ShellViewState;
+  view: HeaderView;
 };
 
-export function Header({ state }: Props) {
-  const { activeCampaign, activeSession, systemModule, playMode, phase } = state;
+export function Header({ view }: Props) {
+  const { activeCampaign, activeSession, systemModule, playMode, phase } = view;
   return (
     <Box flexDirection="column">
       <Box flexDirection="row">

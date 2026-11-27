@@ -177,7 +177,7 @@ describe('MCP server over stdio', () => {
     });
   });
 
-  it('shows a hidden check in /audit but keeps public mechanics out of it', async () => {
+  it('records a hidden check in the owner audit but keeps public mechanics out of it', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
     const characterId = importFighter(session);
 

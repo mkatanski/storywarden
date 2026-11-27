@@ -13,7 +13,7 @@ type LineSubmitDeps = {
 
 /**
  * Handles a submitted input line. `/quit` runs inside the TUI; any other non-empty line goes to the
- * shell.
+ * controller.
  */
 export function useLineSubmit({
   submit,

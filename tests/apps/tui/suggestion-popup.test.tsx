@@ -1,6 +1,6 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
-import { COMMAND_CATALOG } from '#use-cases/command-catalog.js';
+import { COMMAND_CATALOG } from '#apps/tui/commands/catalog.js';
 import { SuggestionPopup } from '#apps/tui/components/suggestion-popup.js';
 
 describe('SuggestionPopup', () => {

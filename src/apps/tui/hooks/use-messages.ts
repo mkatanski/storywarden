@@ -1,4 +1,5 @@
 import { useEffect, useReducer, type Dispatch } from 'react';
+import type { TuiController } from '../controller/create-controller.js';
 
 export type MessageRole = 'user' | 'gm' | 'system';
 
@@ -31,19 +32,21 @@ export function useMessages() {
   return useReducer(messagesReducer, [] as Message[]);
 }
 
-/** Appends the shell's welcome message as a system message when mounted. */
+/** Appends the controller's welcome reply, with its role, when mounted. */
 export function useWelcomeMessage(
-  shell: { getWelcomeMessage(): string },
+  controller: Pick<TuiController, 'welcome'>,
   dispatch: Dispatch<MessagesAction>
 ): void {
   useEffect(() => {
+    const welcome = controller.welcome();
+
     dispatch({
       type: 'append',
       message: {
         id: crypto.randomUUID(),
-        role: 'system',
-        text: shell.getWelcomeMessage()
+        role: welcome.role,
+        text: welcome.text
       }
     });
-  }, [dispatch, shell]);
+  }, [dispatch, controller]);
 }

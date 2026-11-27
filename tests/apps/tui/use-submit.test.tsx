@@ -1,24 +1,34 @@
 import { useEffect, useRef } from 'react';
 import { render } from 'ink-testing-library';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
+import { expect } from '../../support/expect.js';
 import { useSubmit } from '#apps/tui/hooks/use-submit.js';
 import type { Message } from '#apps/tui/hooks/use-messages.js';
+import type { TuiController } from '#apps/tui/controller/create-controller.js';
+import type { Reply } from '#apps/tui/controller/state.js';
+import type { HeaderView } from '#apps/tui/controller/view.js';
 import { promiseTry } from '#shared/promise-try.js';
 
-type ShellStub = {
-  handleInput: (line: string) => Promise<{ output: string }>;
-  getState: () => { phase: string };
-};
+type ControllerStub = Pick<TuiController, 'submit'>;
 
 type DispatchAction = { type: 'append'; message: Message };
 
 type HarnessProps = {
-  shell: ShellStub;
+  controller: ControllerStub;
   dispatch: (action: DispatchAction) => void;
 };
 
-function Harness({ shell, dispatch }: HarnessProps) {
-  const { submit } = useSubmit(shell, dispatch);
+const SESSION_VIEW: HeaderView = {
+  phase: 'session',
+  activeCampaign: { id: 'c1', name: 'Camp' },
+  activeSession: { id: 's1', title: 'Session 1' },
+  systemModule: { id: 'example-fantasy', version: '0.2.0' },
+  playMode: 'solo',
+  onboardingStep: undefined
+};
+
+function Harness({ controller, dispatch }: HarnessProps) {
+  const { submit } = useSubmit(controller, dispatch);
   const fired = useRef(false);
   useEffect(() => {
     if (fired.current) {
@@ -35,16 +45,20 @@ const flush = async (): Promise<void> => {
   await new Promise((resolve) => setImmediate(resolve));
 };
 
+function replying(replies: Reply[]) {
+  const submit = vi.fn<TuiController['submit']>(() => Promise.resolve(replies));
+
+  return { submit, controller: { submit } satisfies ControllerStub };
+}
+
 describe('useSubmit', () => {
-  it('dispatches a user message then a gm reply in the session phase', async () => {
-    const shell: ShellStub = {
-      getState: () => ({ phase: 'session' }),
-      handleInput: vi.fn(() => Promise.resolve({ output: 'ok' }))
-    };
+  it('dispatches a user message then a gm reply', async () => {
+    const { submit, controller } = replying([{ role: 'gm', text: 'ok' }]);
     const dispatch = vi.fn<(action: DispatchAction) => void>();
-    render(<Harness shell={shell} dispatch={dispatch} />);
+    render(<Harness controller={controller} dispatch={dispatch} />);
     await flush();
 
+    expect(submit).toHaveBeenCalledWith('hi');
     expect(dispatch).toHaveBeenCalledTimes(2);
     const first = dispatch.mock.calls[0]?.[0];
     const second = dispatch.mock.calls[1]?.[0];
@@ -60,34 +74,48 @@ describe('useSubmit', () => {
     expect(second.message.id).toEqual(expect.any(String));
   });
 
-  it('emits a system reply when the shell is outside session phase', async () => {
-    const shell: ShellStub = {
-      getState: () => ({ phase: 'idle' }),
-      handleInput: vi.fn(() => Promise.resolve({ output: 'no session' }))
+  it('keeps a system reply as system while a session is active', async () => {
+    const controller: Pick<TuiController, 'submit' | 'getView'> = {
+      ...replying([{ role: 'system', text: 'Rule: Grappling (grapple)' }]).controller,
+      getView: () => SESSION_VIEW
     };
     const dispatch = vi.fn<(action: DispatchAction) => void>();
-    render(<Harness shell={shell} dispatch={dispatch} />);
+    render(<Harness controller={controller} dispatch={dispatch} />);
     await flush();
 
     expect(dispatch).toHaveBeenCalledTimes(2);
-    const second = dispatch.mock.calls[1]?.[0];
-    expect(second).toMatchObject({
+    expect(dispatch.mock.calls[1]?.[0]).toMatchObject({
       type: 'append',
-      message: { role: 'system', text: 'no session' }
+      message: { role: 'system', text: 'Rule: Grappling (grapple)' }
     });
   });
 
-  it('dispatches a system error message when handleInput rejects', async () => {
-    const shell: ShellStub = {
-      getState: () => ({ phase: 'session' }),
-      handleInput: vi.fn(() =>
+  it('dispatches every reply in order, each with its own role', async () => {
+    const { controller } = replying([
+      { role: 'system', text: 'Character imported: char-1' },
+      { role: 'gm', text: 'GM opening.' }
+    ]);
+    const dispatch = vi.fn<(action: DispatchAction) => void>();
+    render(<Harness controller={controller} dispatch={dispatch} />);
+    await flush();
+
+    expect(dispatch.mock.calls.map(([action]) => action.message)).toEqual([
+      { id: expect.any(String), role: 'user', text: 'hi' },
+      { id: expect.any(String), role: 'system', text: 'Character imported: char-1' },
+      { id: expect.any(String), role: 'gm', text: 'GM opening.' }
+    ]);
+  });
+
+  it('dispatches a system error message when submit rejects', async () => {
+    const controller: ControllerStub = {
+      submit: vi.fn<TuiController['submit']>(() =>
         promiseTry(() => {
           throw new Error('boom');
         })
       )
     };
     const dispatch = vi.fn<(action: DispatchAction) => void>();
-    render(<Harness shell={shell} dispatch={dispatch} />);
+    render(<Harness controller={controller} dispatch={dispatch} />);
     await flush();
 
     expect(dispatch).toHaveBeenCalledTimes(2);

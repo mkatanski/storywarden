@@ -6,12 +6,6 @@ import type { ToolRegistry } from '#tools/registry.js';
 import type { SessionHandle } from '../api/handles.js';
 import type { Narration } from '../api/views.js';
 
-/** The text answer of the transitional `handleInput`; removed with it. */
-export type SessionInputResult = {
-  output: string;
-  checkpoint?: { id: string; label: string };
-};
-
 export type TurnHelpers = {
   registry: ToolRegistry;
 };
@@ -30,14 +24,12 @@ export type LifecycleNarrationRunner = (
 
 export type OpeningKind = 'new_session' | 'resume';
 
-/** What `createLiveSession` returns: the session handle plus what tests and the shell still use. */
+/** What `createLiveSession` returns: the session handle plus what the facade and tests use. */
 export type LiveSession = SessionHandle & {
   readonly dataFile: string;
   readonly model: string;
   runOpening(kind: OpeningKind): Promise<Narration>;
   listEvents(limit?: number): ReturnType<Storage['eventLog']['listRecent']>;
-  /** Transitional: routes slash commands to their text adapters, anything else to a GM turn. */
-  handleInput(input: string): Promise<SessionInputResult>;
 };
 
 export type LiveSessionOptions = {
@@ -80,8 +72,3 @@ export type LiveSessionState = {
   /** Set while a GM turn runs, so tool events carry that turn's metadata. */
   activeRuntimeTurnMetadata: RuntimeTurnMetadata | null;
 };
-
-/** Handles one live-session slash command; receives the arguments after the command name. */
-export type LiveCommandHandler = (
-  args: string[]
-) => SessionInputResult | Promise<SessionInputResult>;

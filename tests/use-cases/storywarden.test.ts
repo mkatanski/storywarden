@@ -289,6 +289,71 @@ describe('openStorywarden', () => {
     ).toContain('session_opening_completed');
   });
 
+  it('starts the first session after a character draft completes during onboarding', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, {
+      runNarration: () => Promise.resolve('GM opening: The campfire gutters in the rain.'),
+      generateCharacterSuggestion: () =>
+        Promise.resolve({
+          narrative: { origin: 'Road warden' },
+          stepPrompt: 'Scout or Hedge Mage?',
+          suggestedStepId: 'archetype'
+        })
+    });
+    const onboarding = createExampleCampaign(facade, 'Misty Vale');
+    const campaignId = onboarding.campaign.id;
+    const { characters } = onboarding;
+
+    const started = await characters.startDraft('sharp-eyed traveler');
+
+    expect(started).toEqual({
+      draftId: expect.any(String),
+      currentStepId: 'archetype',
+      nextPrompt: 'Scout or Hedge Mage?'
+    });
+    expect(characters.activeDraft()).toEqual(started);
+
+    const continued = unwrap(await characters.choose('scout'));
+
+    expect(continued).toEqual({
+      status: 'continued',
+      draft: {
+        draftId: started.draftId,
+        currentStepId: 'origin',
+        nextPrompt: expect.stringContaining('learned their craft')
+      }
+    });
+    expect(characters.hasPlayableCharacter()).toBe(false);
+    await expect(onboarding.startSession()).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_playable_character', campaignId }
+    });
+
+    const completed = unwrap(await characters.choose('Moss-road caravan child'));
+
+    if (completed.status !== 'completed') {
+      throw new Error('Expected the draft to complete');
+    }
+
+    expect(characters.activeDraft()).toBeNull();
+    expect(characters.hasPlayableCharacter()).toBe(true);
+    expect(storage.repos.characters.listSummaries(campaignId)).toEqual([
+      expect.objectContaining({ id: completed.characterId })
+    ]);
+    expect(countEvents(storage)).toBe(0);
+    expect(sessionStatuses(storage, campaignId)).toEqual([]);
+
+    const { session, opening } = unwrap(await onboarding.startSession());
+
+    expect(opening).toEqual({ text: 'GM opening: The campfire gutters in the rain.' });
+    expect(session.session).toEqual({ id: expect.any(String), title: 'Session 1' });
+    expect(session.characters.list()).toEqual([
+      expect.objectContaining({ id: completed.characterId })
+    ]);
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
+  });
+
   it('returns campaign_not_found for an unknown id', async () => {
     const facade = open(await createTempDir());
 
@@ -433,6 +498,31 @@ describe('openStorywarden', () => {
 
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
     expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed', 'closed']);
+  });
+
+  it('closes a session it created when the session setup fails, and rethrows', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, { runNarration: () => Promise.resolve('unused') });
+    const onboarding = createExampleCampaign(facade);
+    const campaignId = onboarding.campaign.id;
+
+    onboarding.characters.importTemplate('apprentice-scout');
+    // A campaign whose pinned policy file is missing cannot set up a live session.
+    await fsPromises.rm(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'));
+
+    await expect(onboarding.startSession()).rejects.toThrow('policy.v1.yaml');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+
+    // The next attempt carries over from the closed session before the setup fails again.
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('policy.v1.yaml');
+    // Two closed rows created within one second have no fixed order, so compare them sorted.
+    expect(
+      storage.repos.sessions
+        .listByCampaign(campaignId)
+        .map((row) => `${row.title}: ${row.status}`)
+        .sort()
+    ).toEqual(['Session 1: closed', 'Session 2: closed']);
   });
 
   it('closes the session on end() even when the wrap-up fails', async () => {

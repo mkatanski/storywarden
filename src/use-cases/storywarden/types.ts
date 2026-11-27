@@ -2,7 +2,7 @@ import type { EnvInput } from '#infra/config/env.js';
 import type { Storage } from '#composition/index.js';
 import type { LiveSessionOptions } from '../live-session/types.js';
 
-/** What tests inject into the facade (and the shell): narration, drafting and system lookups. */
+/** What tests inject into the facade: narration, drafting and system lookups. */
 export type StorywardenOptions = Pick<
   LiveSessionOptions,
   | 'advancementDerivedStateLookup'

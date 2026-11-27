@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, useInput } from 'ink';
 
 type CtrlCExitOptions = {
-  /** True while the shell handles a line, for example while the GM is thinking. */
+  /** True while the controller handles a line, for example while the GM is thinking. */
   pending: boolean;
-  /** Ends the process without waiting for the shell call that is still running. */
+  /** Ends the process without waiting for the controller call that is still running. */
   onForceExit: () => void;
 };
 

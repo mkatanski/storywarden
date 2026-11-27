@@ -14,12 +14,12 @@ import { useScrollbackViewport, useScrollKeys } from './hooks/use-scrollback-vie
 import { useSelectionResets, useSelectionTracking } from './hooks/use-selection-tracking.js';
 import { usePopupKeys, useSlashPopup } from './hooks/use-slash-popup.js';
 import { useSubmit } from './hooks/use-submit.js';
-import type { CliShell } from '#use-cases/index.js';
+import type { TuiController } from './controller/create-controller.js';
 
 type Props = {
-  shell: Pick<
-    CliShell,
-    'getWelcomeMessage' | 'getState' | 'getAvailableCommands' | 'handleInput' | 'dispose'
+  controller: Pick<
+    TuiController,
+    'welcome' | 'getView' | 'getAvailableCommands' | 'submit' | 'dispose'
   >;
   /** Called on the second Ctrl+C while the GM is thinking; must end the process. */
   onForceExit: () => void;
@@ -31,17 +31,17 @@ function formatCopiedStatus(copiedCharCount: number | null): string | null {
     : null;
 }
 
-export function App({ shell, onForceExit }: Props) {
+export function App({ controller, onForceExit }: Props) {
   const [messages, dispatch] = useMessages();
-  const { submit, pending } = useSubmit(shell, dispatch);
+  const { submit, pending } = useSubmit(controller, dispatch);
   const { forceExitArmed } = useCtrlCExit({ pending, onForceExit });
   const [input, setInput] = useState('');
   const selection = useSelectionTracking();
   useMouseReporting();
-  useWelcomeMessage(shell, dispatch);
+  useWelcomeMessage(controller, dispatch);
 
-  const state = shell.getState();
-  const allCommands = shell.getAvailableCommands();
+  const view = controller.getView();
+  const allCommands = controller.getAvailableCommands();
   const popup = useSlashPopup(input, allCommands);
   const { showPopup } = popup;
   const viewport = useScrollbackViewport({
@@ -70,7 +70,7 @@ export function App({ shell, onForceExit }: Props) {
 
   return (
     <Box flexDirection="column" height={viewport.totalRows}>
-      <Header state={state} />
+      <Header view={view} />
       <ScrollbackPane
         messages={messages}
         pending={pending}

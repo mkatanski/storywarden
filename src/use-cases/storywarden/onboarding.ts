@@ -12,13 +12,13 @@ import type { CampaignRecord, StorywardenContext, StorywardenOptions } from './t
  * The campaign level of the shared runtime, for character work before the campaign has a session.
  * The advancement lookup defaults to the one of the campaign's pinned system.
  */
-export function createOnboardingRuntime(
+function createOnboardingRuntime(
   storage: Storage,
   campaign: CampaignRecord,
   options: Pick<StorywardenOptions, 'advancementDerivedStateLookup' | 'generateCharacterSuggestion'>
 ) {
-  // Resolved before the module loads, so a campaign pinned to a missing system reports
-  // `Installed system not found`, as the shell did.
+  // Resolved before the module loads, so a campaign pinned to a missing system fails with
+  // `Installed system not found: <id>@<version>`.
   const advancementDerivedStateLookup = resolveAdvancementLookup(
     options.advancementDerivedStateLookup,
     campaign

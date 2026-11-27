@@ -39,7 +39,7 @@ describe('import boundaries', () => {
     ['src/apps/tui/x.ts', '#apps/other/x.js'],
     ['src/apps/tui/x.ts', '../../tools/registry.js'],
     ['src/apps/tui/x.ts', '#domains/audit/index.js'],
-    ['src/apps/tui/x.ts', '#use-cases/shell.js']
+    ['src/apps/tui/x.ts', '#use-cases/storywarden.js']
   ])('forbids %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
       1
@@ -66,7 +66,7 @@ describe('import boundaries', () => {
     ['src/apps/tui/x.ts', '#use-cases/index.js'],
     ['src/apps/tui/x.ts', '#shared/errors.js'],
     ['src/apps/tui/x.ts', './components/footer.js'],
-    ['tests/x.test.ts', '#use-cases/shell.js'],
+    ['tests/x.test.ts', '#use-cases/storywarden.js'],
     ['tests/x.test.ts', '#domains/actors/characters/types.js']
   ])('allows %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toEqual([]);

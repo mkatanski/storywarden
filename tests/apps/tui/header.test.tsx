@@ -1,11 +1,11 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
 import { Header } from '#apps/tui/components/header.js';
-import type { ShellViewState } from '#use-cases/shell.js';
+import type { HeaderView } from '#apps/tui/controller/view.js';
 
 describe('Header', () => {
   it('renders app name, campaign, session, system, play mode and phase when all extras are present', () => {
-    const state: ShellViewState = {
+    const view: HeaderView = {
       phase: 'session',
       activeCampaign: { id: 'camp-1', name: 'Moonshadow Keep' },
       activeSession: { id: 'sess-3', title: 'Session 3' },
@@ -13,7 +13,7 @@ describe('Header', () => {
       playMode: 'mixed',
       onboardingStep: undefined
     };
-    const { lastFrame } = render(<Header state={state} />);
+    const { lastFrame } = render(<Header view={view} />);
     const frame = lastFrame() ?? '';
     expect(frame).toContain('codex-dm');
     expect(frame).toContain('Moonshadow Keep');
@@ -24,7 +24,7 @@ describe('Header', () => {
   });
 
   it('renders only phase in idle mode without any extras', () => {
-    const state: ShellViewState = {
+    const view: HeaderView = {
       phase: 'idle',
       activeCampaign: undefined,
       activeSession: undefined,
@@ -32,7 +32,7 @@ describe('Header', () => {
       playMode: undefined,
       onboardingStep: undefined
     };
-    const { lastFrame } = render(<Header state={state} />);
+    const { lastFrame } = render(<Header view={view} />);
     const frame = lastFrame() ?? '';
     expect(frame).toContain('codex-dm');
     expect(frame).toContain('phase=idle');
