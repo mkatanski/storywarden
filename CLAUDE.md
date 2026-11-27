@@ -56,6 +56,8 @@ The repo is about to move to an Nx monorepo of NestJS apps (`apps/`) and bounded
 - `docs/architecture/nest-nx-file-map.csv` gives every file under `src/` and `tests/` its new path. `node tools/nest-nx-file-map.mjs` regenerates it and `--check` proves it covers every file; rerun both when you add, move or delete a file before the move lands.
 - The repo skills below describe the target framework and toolchain.
 
+`docs/architecture/nest-nx-spike.md` records the toolchain spike: the build, the tests, the MCP launch, decorators, Drizzle, ESLint and CI, with measurements and the configuration to use.
+
 ## Repo Skills
 
 Skills live in `.claude/skills/<name>/`. Each has a lean `SKILL.md` and its depth in `references/`.

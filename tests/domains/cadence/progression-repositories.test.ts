@@ -126,6 +126,109 @@ describe('progression and cadence repositories', () => {
     });
   });
 
+  it('replaces a roster by deleting only the combatants that leave, with their action slots', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaignId = new SqliteCampaignRepository(db).create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
+    });
+    const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatant = (combatantId: string) => ({
+      combatantId,
+      subject: { kind: 'encounter_entity' as const, id: combatantId },
+      displayName: combatantId,
+      sideKey: null,
+      participationStatus: 'active' as const,
+      initiativeRank: null,
+      initiativeScore: null,
+      tieBreaker: null
+    });
+    const encounter = {
+      encounterId: 'enc_1',
+      sessionId,
+      status: 'active' as const,
+      activeCombatantId: null,
+      activeTurnNumber: 1,
+      initiativeOrderVersion: null
+    };
+
+    cadenceState.upsertEncounter(encounter);
+    cadenceState.replaceCombatants('enc_1', [combatant('hero'), combatant('wolf')]);
+    cadenceState.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'consumed' }]);
+    cadenceState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
+    cadenceState.upsertEncounter({ ...encounter, activeCombatantId: 'hero' });
+
+    // Outside a transaction, so the active combatant's deferred key is checked at each statement.
+    cadenceState.replaceCombatants('enc_1', [{ ...combatant('hero'), initiativeRank: 1 }]);
+
+    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+      { ...combatant('hero'), encounterId: 'enc_1', initiativeRank: 1 }
+    ]);
+    expect(cadenceState.listCombatantSlots('enc_1', 'hero')).toEqual([
+      { slotKey: 'main', state: 'consumed' }
+    ]);
+    expect(cadenceState.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
+  });
+
+  it('refuses a roster that names a combatant id twice, and leaves the roster as it was', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaignId = new SqliteCampaignRepository(db).create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
+    });
+    const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatant = (combatantId: string, participationStatus: 'active' | 'removed') => ({
+      combatantId,
+      subject: { kind: 'encounter_entity' as const, id: combatantId },
+      displayName: combatantId,
+      sideKey: null,
+      participationStatus,
+      initiativeRank: null,
+      initiativeScore: null,
+      tieBreaker: null
+    });
+
+    cadenceState.upsertEncounter({
+      encounterId: 'enc_1',
+      sessionId,
+      status: 'active',
+      activeCombatantId: null,
+      activeTurnNumber: 1,
+      initiativeOrderVersion: null
+    });
+    cadenceState.replaceCombatants('enc_1', [
+      combatant('hero', 'removed'),
+      combatant('wolf', 'active')
+    ]);
+    cadenceState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
+
+    // Appending a second `hero`, as a combatant_added record that bypassed the guards would.
+    expect(() => {
+      cadenceState.replaceCombatants('enc_1', [
+        combatant('hero', 'removed'),
+        combatant('wolf', 'active'),
+        combatant('hero', 'active')
+      ]);
+    }).toThrow('Encounter enc_1 roster repeats the combatant id hero');
+    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+      { ...combatant('hero', 'removed'), encounterId: 'enc_1' },
+      { ...combatant('wolf', 'active'), encounterId: 'enc_1' }
+    ]);
+    expect(cadenceState.listCombatantSlots('enc_1', 'wolf')).toEqual([
+      { slotKey: 'main', state: 'open' }
+    ]);
+  });
+
   it('enforces encounter roster membership for active combatants and slot rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

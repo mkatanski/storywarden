@@ -70,6 +70,7 @@ describe('CombatantRemover', () => {
       'hero'
     ]);
     expect(state.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
+    expect(state.listCombatantSlots('enc_1', 'hero')).toEqual([{ slotKey: 'main', state: 'open' }]);
     expect(state.getEncounter('enc_1')?.activeCombatantId).toBe('hero');
   });
 
