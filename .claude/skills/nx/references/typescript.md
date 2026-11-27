@@ -154,8 +154,9 @@ Consequences for this repo (imports without `.js` is an owner decision):
 - `@nx/node:application` (non-webpack) generates ESM with `.ts` imports and
   `rewriteRelativeImportExtensions`.
 - Remove `module`/`moduleResolution` overrides from spec and e2e tsconfigs to avoid TS5095.
-- Common errors: TS6305 (output file not built from source) → run `nx sync`; TS2307 (cannot
-  find module) → `moduleResolution: node`, or `npm install` was not run after linking.
+- Common errors: TS6305 (output file not built from source) means the references are stale:
+  run `nx sync`. TS2307 (cannot find module) is caused by `moduleResolution: node`, which
+  cannot read `exports`, or by a missing `npm install` after linking a library.
 
 ## `nx sync`
 

@@ -168,8 +168,9 @@ export class Encounter extends AggregateRoot {
     this.apply(new RoundAdvancedEvent(this.id, this.round + 1)); // record the fact
   }
 
-  // called by apply(): `on` + the event's class name
-  private onRoundAdvancedEvent(event: RoundAdvancedEvent): void {
+  // Called by apply(), which looks it up by name (`on` + the event's class name). Protected,
+  // not private: nothing calls it directly, so a private method fails noUnusedLocals (TS6133).
+  protected onRoundAdvancedEvent(event: RoundAdvancedEvent): void {
     this.round = event.round;
   }
 }

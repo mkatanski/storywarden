@@ -14,19 +14,17 @@ decisions (they discourage barrel files and CQRS in small apps), this repo's dec
 
 ## This repo
 
-The repo is moving to an Nx monorepo of NestJS apps and bounded-context libraries. The owner
-decided:
+The repo is moving to an Nx monorepo of NestJS apps and bounded-context libraries.
+
+Decided by the owner:
 
 - **Real NestJS with its full toolbox**: modules, DI, `@nestjs/cqrs`, aggregates, entities,
-  value objects and domain events.
-- **Apps** (`apps/`): `tui` (the ink terminal app on a Nest application context or
-  `nest-commander`), `mcp-server` (the MCP stdio server for one session), `module-check`
-  (`nest-commander` CLI).
-- **Bounded contexts** (`libs/`): `campaigns`, `characters`, `combat` (today `cadence`),
-  `checks` (today `resolution`), `narrative`, `rules`, `audit`, `game-systems`, `play` (the
-  live session), plus `core`, `shared` and `plugins`. Each context is one Nest module with
-  `application/`, `domain/`, `infrastructure/` and `presenters/mcp/` (the GM's MCP tools are
-  its controllers).
+  value objects and domain events. The terminal app runs on a Nest application context or
+  `nest-commander`.
+- **Nx**: runnable programs in `apps/`, bounded contexts in `libs/`, boundaries enforced by
+  tags and `@nx/enforce-module-boundaries`.
+- **Context names**: `campaigns`, `characters`, `combat` (today `cadence`), `checks` (today
+  `resolution`), `narrative`, `rules`, `audit`, `game-systems`, `play` (the live session).
 - **NestJS file suffixes**: `*.module.ts`, `*.service.ts`, `*.repository.ts`, `*.command.ts`,
   `*.query.ts`, `*.handler.ts`, `*.event.ts`, `*.tools.ts`, `*.dto.ts` and so on.
 - **Imports without the `.js` suffix.**
@@ -37,11 +35,16 @@ decided:
 - **Tests colocated** as `*.spec.ts`; no top-level `tests/` folder at the end; e2e tests in Nx
   e2e projects.
 
-Not decided yet: the target architecture spec (SW-72) fixes the folder and suffix list and
-how the campaign and session scopes map onto Nest; the toolchain spike (SW-73) picks the
-bundler, ESM or CommonJS, and SWC or `tsc`. Where a choice depends on them, present the
-options and do not pick one. Until those land, `CLAUDE.md` and `docs/architecture/` describe
-the code as it is today.
+Proposed target layout (the target architecture spec, SW-72, confirms or changes it): apps
+`tui`, `mcp-server` (the MCP stdio server for one session) and `module-check`; one library per
+context, each one Nest module with `application/`, `domain/`, `infrastructure/` and
+`presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`, `shared` and
+`plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
+
+Not decided yet: the spec also fixes the full suffix list and how the campaign and session
+scopes map onto Nest; the toolchain spike (SW-73) picks the bundler, ESM or CommonJS, and SWC
+or `tsc`. Where a choice depends on them, present the options and do not pick one. Until
+those land, `CLAUDE.md` and `docs/architecture/` describe the code as it is today.
 
 Traps in today's code that the move must handle:
 
@@ -66,8 +69,9 @@ Traps in today's code that the move must handle:
 5. **No Nest log lines on stdout** in the TUI or the MCP server; the default logger writes
    there. Pass `logger: false`, a stderr logger, or `@nestjs/mcp`'s `McpStdioLogger`.
    → `references/application-context.md`
-6. **Aggregates change state only through `apply(event)` and `on<EventName>` methods.** Merge
-   the event publisher, save, then `commit()`. → `references/cqrs.md`
+6. **Aggregates change state only through `apply(event)` and `on<EventName>` methods.** Make
+   those methods `protected`: `apply` calls them by name, so `private` ones fail
+   `noUnusedLocals`. Merge the event publisher, save, then `commit()`. → `references/cqrs.md`
 7. **Keep class names** in any bundle (`keepNames` / `keepClassNames`); CQRS finds
    `on<EventName>` by class name.
 8. **The domain layer does no I/O** and knows nothing about Drizzle, files or MCP.

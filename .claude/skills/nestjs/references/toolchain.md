@@ -155,18 +155,10 @@ Vite 8's Oxc transform read them from there.
 
 TypeScript 7.0 (the Go port) is out and installs as `typescript`. It turns the options
 deprecated in 6.0 into errors (for example `baseUrl`, `moduleResolution: classic`,
-`target: es5`), keeps the 6.0 defaults (`strict: true`, `types: []`), and ships no JS API yet.
-Tools that import the compiler API (typescript-eslint, `@nx/js/typescript`, Vite) need the 6.0
-API. Nx documents this alias setup for workspaces that want TS 7's `tsc`:
-
-```json
-{
-  "devDependencies": {
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
-  }
-}
-```
+`target: es5`), keeps the 6.0 defaults (`strict: true`, `types: []`), and ships no JS API yet,
+which typescript-eslint, `@nx/js/typescript` and Vite need. The `nx` skill
+(`references/typescript.md`, "TypeScript 7") has the alias setup Nx documents for using TS 7's
+`tsc` next to the 6.0 API.
 
 The Nest CLI and schematics require TypeScript 6. Whether TS 7's `tsc` emits legacy decorator
 metadata exactly like 5.x and 6.x was not verified; the spike checks it before the repo moves

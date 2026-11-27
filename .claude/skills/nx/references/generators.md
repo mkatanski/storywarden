@@ -23,8 +23,9 @@ Sources: generator `schema.json` files and sources in nrwl/nx 24.1.0 (`packages/
   `--formatter prettier|oxfmt|none`, `--unitTestRunner`, `--useProjectJson`,
   `--enableTypedLinting`, `--skipFormat`, `--no-interactive`.
 - **Pass every option explicitly.** When Nx detects an AI agent it runs non-interactively and
-  falls back to defaults that differ by setup; for example `@nx/js:lib` defaults
-  `--unitTestRunner` to `none` in a TS solution setup and to `jest` in a legacy one.
+  falls back to defaults that differ by generator and setup: `@nx/nest:app` and `:lib` default
+  `--unitTestRunner` to `none`, and `@nx/js:lib` to `none` in a TS solution setup and `jest` in
+  a legacy one.
 - Generators register their inference plugin in `nx.json` automatically.
 - Generated code follows Nx's defaults, not this repo's rules: check import suffixes (the
   repo imports without `.js`), file names, `strict` settings and the test runner, and fix them
@@ -39,13 +40,16 @@ installs NestJS 12 by default.
 
 ### `nx g @nx/nest:app apps/mcp-server`
 
-| Option                        | Values                   | Default                             |
-| ----------------------------- | ------------------------ | ----------------------------------- |
-| `--unitTestRunner`            | `jest`, `vitest`, `none` | `vitest` on NestJS 12, `jest` on 11 |
-| `--e2eTestRunner`             | `jest`, `none`           | `jest`                              |
-| `--strict`                    | boolean                  | **false** for apps                  |
-| `--tags`, `--frontendProject` |                          |                                     |
+| Option                        | Values                   | Default                              |
+| ----------------------------- | ------------------------ | ------------------------------------ |
+| `--unitTestRunner`            | `jest`, `vitest`, `none` | `none` from the CLI (schema default) |
+| `--e2eTestRunner`             | `jest`, `none`           | `jest`                               |
+| `--strict`                    | boolean                  | **false** for apps                   |
+| `--tags`, `--frontendProject` |                          |                                      |
 
+- **Always pass `--unitTestRunner`.** From the CLI an omitted option takes the schema default,
+  `none`, in agent mode too. Only when another generator calls this one in code without the
+  option does it fall back to `vitest` on NestJS 12 and `jest` on 11.
 - No `--bundler` option: the app is built with webpack (`webpack.config.js` using
   `NxAppWebpackPlugin({ target: 'node', compiler: 'tsc', ... })`, inferred by
   `@nx/webpack/plugin`). The plugin's `compiler` also accepts `swc` and `babel`; whether `swc`
@@ -71,7 +75,7 @@ to keep.
 | --------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
 | `--buildable` / `--publishable`         | false                    | not buildable means it is compiled as part of the app that imports it |
 | `--importPath`                          | from the workspace scope | e.g. `@storywarden/combat`                                            |
-| `--unitTestRunner`                      | as for apps              |                                                                       |
+| `--unitTestRunner`                      | `none` from the CLI      | always pass it, as for apps                                           |
 | `--testEnvironment`                     | `node`                   |                                                                       |
 | `--strict`                              | **true**                 |                                                                       |
 | `--global`, `--service`, `--controller` | false                    | add `@Global()`, a service, a controller                              |
@@ -96,7 +100,7 @@ skill.
 
 ## `@nx/js:library`
 
-`nx g @nx/js:lib libs/shared/util --bundler none --unitTestRunner vitest --tags "scope:shared,type:util"`
+`nx g @nx/js:lib libs/shared --bundler none --unitTestRunner vitest --tags "scope:shared,type:shared"`
 
 - `--bundler swc|tsc|rollup|vite|esbuild|none`, default `tsc` (buildable). `none` = not buildable.
 - `--unitTestRunner none|jest|vitest` (pass it; see the default trap above).

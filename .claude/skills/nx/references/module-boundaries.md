@@ -23,7 +23,9 @@ Tags are free-form strings on a project: `project.json` `"tags": [...]` or `pack
 dimensions so constraints stay short:
 
 - `scope:<context>`: which bounded context owns the project (`scope:combat`, `scope:shared`).
-- `type:<kind>`: what kind of project it is (`type:app`, `type:feature`, `type:util`, ...).
+- `type:<kind>`: what kind of project it is. The target architecture spec (SW-72) uses
+  `type:app`, `type:feature`, `type:core`, `type:shared` and `type:plugin`; the examples here
+  follow it, and the spec fixes the real tags and constraints.
 
 A project whose tags match no constraint cannot depend on any library ("A project without tags
 matching at least one constraint cannot depend on any libraries"). A constraint with
@@ -50,13 +52,27 @@ export default [
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
           depConstraints: [
-            { sourceTag: 'type:app', onlyDependOnLibsWithTags: ['type:feature', 'type:util'] },
-            { sourceTag: 'type:feature', onlyDependOnLibsWithTags: ['type:feature', 'type:util'] },
-            { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:util'] },
-            { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
+            // An illustration, not the repo's rules: the spec fixes those.
+            {
+              sourceTag: 'type:app',
+              onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared', 'type:plugin']
+            },
+            {
+              sourceTag: 'type:feature',
+              onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared']
+            },
+            { sourceTag: 'type:plugin', onlyDependOnLibsWithTags: ['type:feature', 'type:shared'] },
+            { sourceTag: 'type:core', onlyDependOnLibsWithTags: ['type:core', 'type:shared'] },
+            { sourceTag: 'type:shared', onlyDependOnLibsWithTags: ['type:shared'] },
+            // core, shared and plugin libraries carry scope:shared in this example
             {
               sourceTag: 'scope:combat',
-              onlyDependOnLibsWithTags: ['scope:combat', 'scope:checks', 'scope:shared']
+              onlyDependOnLibsWithTags: [
+                'scope:combat',
+                'scope:characters',
+                'scope:audit',
+                'scope:shared'
+              ]
             }
           ]
         }
@@ -80,7 +96,7 @@ a `no-restricted-imports` pattern.
 
 ## Rule options
 
-All default to `false` or `[]`.
+All default to `false` or `[]`, except `buildTargets`, which defaults to `['build']`.
 
 | Option                               | Effect                                                      |
 | ------------------------------------ | ----------------------------------------------------------- |
@@ -173,8 +189,9 @@ Not needed while every library is non-buildable and nothing is published.
 
 Today `eslint/boundaries.mjs` (`LAYER_RULES`, `DOMAIN_ALLOWLIST`, `APPS`, `PLUGINS`) and
 `tests/architecture/` enforce the import rules, documented in `docs/architecture/invariants.md`.
-After the move, each allowlist entry becomes a `depConstraints` entry on `scope:` tags (a
-domain-to-domain dependency is one tag in `onlyDependOnLibsWithTags`), apps get `type:app`, and
-the plugin library gets its own tag that only the wiring library may depend on. The rule's
-built-in cycle check replaces the import-graph cycle test between projects. Change the
+With one library per context (the proposed layout; the spec decides), each allowlist entry
+maps to a `depConstraints` entry on `scope:` tags (a domain-to-domain dependency is one tag in
+`onlyDependOnLibsWithTags`), apps get `type:app`, and the plugin library gets `type:plugin`,
+which only the wiring library may depend on. The rule's built-in cycle check covers cycles
+between projects; rules inside one library (layers) still need their own rule. Change the
 constraints and `docs/architecture/invariants.md` together.

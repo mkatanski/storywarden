@@ -136,7 +136,8 @@ export class CombatTools {
     outputSchema: z.object({ encounterId: z.string() }),
     annotations: { readOnlyHint: false }
   })
-  async startEncounter({ combatantIds }: { combatantIds: string[] }, ctx: McpContext) {
+  async startEncounter({ combatantIds }: { combatantIds: string[] }) {
+    // A second parameter, `ctx: McpContext`, carries the call context when a tool needs it.
     return this.combat.startEncounter(combatantIds);
   }
 }
