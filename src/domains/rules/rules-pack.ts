@@ -1,12 +1,11 @@
 import fs from 'node:fs';
+import type { RulesPackSource } from './ports.js';
 import {
-  type compendiumDefinitionsDocumentSchema,
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
   linkedRuleRefSchema,
   playBundleRecipeSchema,
-  relationshipKindDefinitionSchema,
-  type rulesSectionSchema
+  relationshipKindDefinitionSchema
 } from './types.js';
 import { z } from 'zod';
 
@@ -71,21 +70,6 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
 
   return result.data;
 }
-
-/**
- * The parts of a loaded system module that `createRulesPackFromModule` reads. A loaded module is
- * assignable to it, so the rules domain does not depend on the module loader's types.
- */
-export type RulesPackSource = {
-  id: string;
-  version: string;
-  rules: z.infer<typeof rulesSectionSchema>[];
-  compendium?: {
-    definitions: z.infer<typeof compendiumDefinitionsDocumentSchema>;
-    records: z.infer<typeof compendiumRecordSchema>[];
-    recipes: z.infer<typeof playBundleRecipeSchema>[];
-  };
-};
 
 export function createRulesPackFromModule(input: RulesPackSource): RulesPack {
   return {
