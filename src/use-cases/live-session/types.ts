@@ -1,4 +1,3 @@
-import type { CharacterCreationDraft } from '#domains/actors/index.js';
 import type { AppConfig } from '#infra/config/types.js';
 import type { PlayMode } from '#domains/campaign/index.js';
 import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
@@ -67,7 +66,6 @@ export type RuntimeTurnMetadata = { turnId: string; policyVersionId: number };
 export type LiveSessionState = {
   /** Set while a GM turn runs, so tool events carry that turn's metadata. */
   activeRuntimeTurnMetadata: RuntimeTurnMetadata | null;
-  activeCharacterDraft: CharacterCreationDraft | null;
 };
 
 /** Handles one live-session slash command; receives the arguments after the command name. */

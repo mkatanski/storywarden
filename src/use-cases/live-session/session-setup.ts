@@ -171,7 +171,7 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     policyVersions,
     eventLog: storage.eventLog
   });
-  const state: LiveSessionState = { activeRuntimeTurnMetadata: null, activeCharacterDraft: null };
+  const state: LiveSessionState = { activeRuntimeTurnMetadata: null };
 
   ensureLiveSessionRecord(sessions, {
     sessionId,

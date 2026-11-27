@@ -1,3 +1,4 @@
+import { createCampaignCharacters } from '../characters/campaign-characters.js';
 import { parseCommand } from '../parse-command.js';
 import {
   createAuditCommandHandler,
@@ -39,15 +40,12 @@ export function createLiveCommandHandlers(
     [
       'character',
       createCharacterCommandHandler({
-        campaignId,
-        sessionId,
-        eventLog,
-        transaction: storage.transaction,
-        toolContext: sessionRuntime.toolContext,
-        characterScope: campaignRuntime.characterScope,
-        characterService: campaignRuntime.characterService,
-        creationService: campaignRuntime.creationService,
-        state: setup.state
+        characters: createCampaignCharacters({
+          campaignId,
+          transaction: storage.transaction,
+          runtime: campaignRuntime,
+          session: { sessionId, eventLog, toolContext: sessionRuntime.toolContext }
+        })
       })
     ],
     [
