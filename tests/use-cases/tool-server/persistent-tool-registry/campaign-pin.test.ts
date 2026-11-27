@@ -7,12 +7,72 @@ import { createCampaignRepository } from '#domains/campaign/campaign-repository.
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
+import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
 
+function loadBundledSystem(systemId: string, systemVersion: string) {
+  return loadPinnedSystemModule(
+    DEFAULT_SYSTEMS_ROOT,
+    systemId,
+    systemVersion,
+    builtInAdvancementProviders
+  );
+}
+
 describe('createPersistentToolRegistry', () => {
+  it('uses the module the caller already loaded instead of loading it again', async () => {
+    const dataDir = await createTempDir();
+    const emptySystemsRoot = await createTempDir();
+    const session = createLiveSession(
+      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+      { agentRuntime: createScriptedAgentRuntime().runtime }
+    );
+    const options = {
+      campaignId: 'default-campaign',
+      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      // Holds no modules, so the registry can only work with the module it is given.
+      systemsRoot: emptySystemsRoot,
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      sessionId: session.session.id
+    };
+
+    expect(() => createPersistentToolRegistry(options)).toThrow(/ENOENT/);
+
+    const registry = createPersistentToolRegistry({
+      ...options,
+      system: loadBundledSystem('example-fantasy', '0.2.0')
+    });
+
+    await expect(registry.execute('list_characters', {})).resolves.toEqual({ characters: [] });
+  });
+
+  it('refuses a passed module whose id or version differs from the requested pin', async () => {
+    const dataDir = await createTempDir();
+    const session = createLiveSession(
+      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+      { agentRuntime: createScriptedAgentRuntime().runtime }
+    );
+
+    expect(() =>
+      createPersistentToolRegistry({
+        campaignId: 'default-campaign',
+        dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+        systemsRoot: DEFAULT_SYSTEMS_ROOT,
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        sessionId: session.session.id,
+        system: loadBundledSystem('dnd5e-basic', '1.0.0')
+      })
+    ).toThrow(
+      'createPersistentToolRegistry was given the module dnd5e-basic@1.0.0, but registry requested example-fantasy@0.2.0'
+    );
+  });
+
   it('skips startup backfill for campaign characters outside the pinned module coordinates', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
