@@ -11,33 +11,11 @@ import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-v
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
-import { parseMcpServerArgs } from '#composition/mcp-server-process.js';
-import type { AgentSessionSpec } from '#infra/ai/runtime.js';
+import { openMcpProcessRegistry } from '../../support/mcp-process-registry.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
-
-/**
- * The registry the MCP server process builds from the launch the GM session hands the runtime, so
- * a scripted run reads the same turn context file the MCP process would.
- */
-function openMcpProcessRegistry(spec: AgentSessionSpec) {
-  const launch = spec.toolAccess.mcpStdio;
-
-  if (!launch) {
-    throw new Error('Expected the GM session to hand the runtime an MCP server launch');
-  }
-
-  const options = parseMcpServerArgs(launch.args.slice(3));
-  const { turnContextFile } = options;
-
-  if (!turnContextFile) {
-    throw new Error('Expected the MCP server launch to name a turn context file');
-  }
-
-  return { registry: createPersistentToolRegistry(options), turnContextFile };
-}
 
 describe('createPersistentToolRegistry', () => {
   it('attributes runtime mutations using the session turn-context file', async () => {

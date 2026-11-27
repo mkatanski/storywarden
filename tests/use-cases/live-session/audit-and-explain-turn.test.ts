@@ -4,6 +4,7 @@ import { afterEach, describe, it } from 'vitest';
 import * as z from 'zod';
 import { expect } from '../../support/expect.js';
 import { parseGmInput } from '../../support/gm-input.js';
+import { openMcpProcessRegistry } from '../../support/mcp-process-registry.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
@@ -14,8 +15,6 @@ import { createPendingNarrativeInfluenceRepository } from '#domains/narrative/pe
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { createEventLog } from '#domains/audit/event-log.js';
-import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
-import { parseMcpServerArgs } from '#composition/mcp-server-process.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -254,18 +253,9 @@ describe('createLiveSession', () => {
     let relationshipStateId = '';
     const scripted = createScriptedAgentRuntime();
     scripted.queueRuns(async ({ spec }) => {
-      // The tools as the MCP server process serves them: started with the launch arguments the
-      // session hands out, it attributes tool events to the turn in the turn context file the GM
-      // session wrote before this run.
-      const launch = spec.toolAccess.mcpStdio;
-
-      if (!launch) {
-        throw new Error('Expected the session to hand out an MCP server launch');
-      }
-
-      const registry = createPersistentToolRegistry(
-        parseMcpServerArgs(launch.args.slice(launch.args.indexOf('--stdio')))
-      );
+      // The tools as the MCP server process serves them: it attributes tool events to the turn in
+      // the turn context file the GM session wrote before this run.
+      const { registry } = openMcpProcessRegistry(spec);
 
       await registry.execute('register_narrative_ref', {
         refKind: 'npc',
