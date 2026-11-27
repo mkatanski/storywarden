@@ -160,7 +160,9 @@ What a module may contain besides `new`:
 
 - One-expression adapter arrows, such as `listCharacterIds: () => scope.listSummaries().map((s) => s.id)`.
 - A ternary for an optional provider: `system.advancementDerivedActorState ? new AdvancementDerivedStateService(…) : undefined`. No null-object classes.
-- Nothing else. A branch, a loop, a `throw` or more than one expression is a rule; it goes into a named class owned by a domain or a use case.
+- A `??` default for an optional input: `system.resolution?.profiles ?? []`, `scope.system.cadence?.definitions ?? emptyCadenceDefinitions()`, `scope.generateCharacterSuggestion ?? (() => Promise.resolve({}))`.
+- A call to a pure loader or factory whose result goes straight to a constructor or into a local that a constructor receives: `loadCharacterCreationConfig(system.character.creationPath)`, `createCharacterSchemaValidator(system.character.schemaPath)`, `buildCampaignDir(scope.dataDir, scope.campaignId)`. The function does its own checks (a loader reads and parses its file, `buildCampaignDir` checks the id); the module only passes the result on.
+- Nothing else. A branch, a loop, a `throw` or more than one expression is a rule, and so is any of the above that grows logic of its own; it goes into a named class owned by a domain or a use case.
 
 Because a module has instance fields, `no-extraneous-class` accepts it; the rule only rejects classes that have nothing but a constructor, or only static members.
 
