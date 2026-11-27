@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { progressionScopeTypeSchema } from '../progression-records.js';
-import type { ProgressionScopeType } from '../types.js';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const elapsedRowSchema = z.object({
   scopeType: progressionScopeTypeSchema,
@@ -11,23 +10,35 @@ const elapsedRowSchema = z.object({
   totalAmount: z.number().int()
 });
 
-// Elapsed-time totals per scope and unit.
-export function createElapsedStateRepository(db: GameDb) {
-  const selectElapsed = prepareRowQuery(db, {
-    label: 'elapsed time',
-    row: elapsedRowSchema,
-    sql: `SELECT
+export type ElapsedState = z.infer<typeof elapsedRowSchema>;
+
+/** One scope's elapsed-time total for one unit. */
+export type ElapsedKey = Omit<ElapsedState, 'totalAmount'>;
+
+/** Adds `amount` to the scope's total for the unit. */
+export type ElapsedIncrement = ElapsedKey & { amount: number };
+
+/** Elapsed-time totals per scope and unit. */
+export class ElapsedStateTable {
+  private readonly selectElapsed: RowQuery<ElapsedState>;
+  private readonly selectElapsedBySession: RowQuery<ElapsedState>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectElapsed = prepareRowQuery(db, {
+      label: 'elapsed time',
+      row: elapsedRowSchema,
+      sql: `SELECT
             scope_type AS scopeType,
             scope_id AS scopeId,
             unit,
             total_amount AS totalAmount
           FROM progression_elapsed_state
           WHERE scope_type = ? AND scope_id = ? AND unit = ?`
-  });
-  const selectElapsedBySession = prepareRowQuery(db, {
-    label: 'elapsed time',
-    row: elapsedRowSchema,
-    sql: `SELECT
+    });
+    this.selectElapsedBySession = prepareRowQuery(db, {
+      label: 'elapsed time',
+      row: elapsedRowSchema,
+      sql: `SELECT
             scope_type AS scopeType,
             scope_id AS scopeId,
             unit,
@@ -68,16 +79,12 @@ export function createElapsedStateRepository(db: GameDb) {
               )
             )
           ORDER BY scope_type, scope_id, unit`
-  });
+    });
+  }
 
-  return {
-    addElapsed(input: {
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      unit: string;
-      amount: number;
-    }) {
-      db.prepare(
+  add(input: ElapsedIncrement): void {
+    this.db
+      .prepare(
         `INSERT INTO progression_elapsed_state (
            scope_type,
            scope_id,
@@ -86,13 +93,15 @@ export function createElapsedStateRepository(db: GameDb) {
          ) VALUES (?, ?, ?, ?)
          ON CONFLICT(scope_type, scope_id, unit) DO UPDATE SET
            total_amount = progression_elapsed_state.total_amount + excluded.total_amount`
-      ).run(input.scopeType, input.scopeId, input.unit, input.amount);
-    },
-    getElapsed(input: { scopeType: ProgressionScopeType; scopeId: string; unit: string }) {
-      return selectElapsed.get(input.scopeType, input.scopeId, input.unit) ?? null;
-    },
-    listElapsedBySession(sessionId: string) {
-      return selectElapsedBySession.all(sessionId, sessionId, sessionId, sessionId);
-    }
-  };
+      )
+      .run(input.scopeType, input.scopeId, input.unit, input.amount);
+  }
+
+  get(input: ElapsedKey): ElapsedState | null {
+    return this.selectElapsed.get(input.scopeType, input.scopeId, input.unit) ?? null;
+  }
+
+  listBySession(sessionId: string): ElapsedState[] {
+    return this.selectElapsedBySession.all(sessionId, sessionId, sessionId, sessionId);
+  }
 }
