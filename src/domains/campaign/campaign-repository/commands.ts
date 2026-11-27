@@ -15,19 +15,20 @@ export type CampaignInput = {
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
 
-// `seedPolicyVersionForCampaign` is the repository's transactional seed. The campaign insert
-// itself runs outside it, as before.
+/**
+ * The campaign inserts. Each runs outside any transaction; `SqliteCampaignRepository` seeds the
+ * campaign's active policy version in its own transaction afterwards.
+ */
+export class CampaignCommands {
+  constructor(private readonly db: GameDb) {}
 
-/** Inserts the campaign unless its id already exists, then seeds its active policy version. */
-export function ensureCampaign(
-  db: GameDb,
-  input: CampaignInput,
-  seedPolicyVersionForCampaign: (campaignId: string) => void
-) {
-  const id = input.id ?? randomUUID();
+  /** Inserts the campaign unless its id already exists, and returns the id. */
+  ensureCampaign(input: CampaignInput): string {
+    const id = input.id ?? randomUUID();
 
-  db.prepare(
-    `INSERT INTO campaigns (
+    this.db
+      .prepare(
+        `INSERT INTO campaigns (
            id,
            name,
            play_mode,
@@ -38,31 +39,27 @@ export function ensureCampaign(
          )
          VALUES (@id, @name, @playMode, @systemModuleId, @systemModuleVersion, @locale, @activePolicyVersion)
          ON CONFLICT(id) DO NOTHING`
-  ).run({
-    id,
-    name: input.name,
-    playMode: input.playMode,
-    systemModuleId: input.systemModuleId,
-    systemModuleVersion: input.systemModuleVersion,
-    locale: input.locale ?? DEFAULT_LOCALE,
-    activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
-  });
+      )
+      .run({
+        id,
+        name: input.name,
+        playMode: input.playMode,
+        systemModuleId: input.systemModuleId,
+        systemModuleVersion: input.systemModuleVersion,
+        locale: input.locale ?? DEFAULT_LOCALE,
+        activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
+      });
 
-  seedPolicyVersionForCampaign(id);
+    return id;
+  }
 
-  return id;
-}
+  /** Inserts a campaign under a new id, and returns the id. */
+  createCampaign(input: CampaignInput): string {
+    const id = randomUUID();
 
-/** Inserts a campaign under a new id, then seeds its active policy version. */
-export function createCampaign(
-  db: GameDb,
-  input: CampaignInput,
-  seedPolicyVersionForCampaign: (campaignId: string) => void
-) {
-  const id = randomUUID();
-
-  db.prepare(
-    `INSERT INTO campaigns (
+    this.db
+      .prepare(
+        `INSERT INTO campaigns (
            id,
            name,
            play_mode,
@@ -71,17 +68,17 @@ export function createCampaign(
            locale,
            active_policy_version
          ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    input.name,
-    input.playMode,
-    input.systemModuleId,
-    input.systemModuleVersion,
-    input.locale ?? DEFAULT_LOCALE,
-    input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
-  );
+      )
+      .run(
+        id,
+        input.name,
+        input.playMode,
+        input.systemModuleId,
+        input.systemModuleVersion,
+        input.locale ?? DEFAULT_LOCALE,
+        input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
+      );
 
-  seedPolicyVersionForCampaign(id);
-
-  return id;
+    return id;
+  }
 }

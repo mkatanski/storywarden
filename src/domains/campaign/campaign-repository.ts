@@ -1,52 +1,85 @@
-import type { GameDb } from '#infra/db/database.js';
+import { runInTransaction, type GameDb } from '#infra/db/database.js';
 import {
-  prepareActivePolicyLookups,
-  seedPolicyVersionForCampaign,
-  syncActivePolicyVersion,
-  type SetActivePolicyInput,
-  type SyncActivePolicyVersionInput
+  ActivePolicyCommands,
+  type SetActivePolicyInput
 } from './campaign-repository/active-policy.js';
-import {
-  createCampaign,
-  ensureCampaign,
-  type CampaignInput
-} from './campaign-repository/commands.js';
-import { prepareCampaignQueries } from './campaign-repository/queries.js';
+import { CampaignCommands, type CampaignInput } from './campaign-repository/commands.js';
+import { CampaignQueries } from './campaign-repository/queries.js';
 import type { CampaignRecord } from './campaign-repository/rows.js';
 
-export function createCampaignRepository(db: GameDb) {
-  const queries = prepareCampaignQueries(db);
-  const policyLookups = prepareActivePolicyLookups(db);
-  const syncActivePolicyVersionTransaction = db.transaction(
-    (input: SyncActivePolicyVersionInput) => {
-      syncActivePolicyVersion(db, policyLookups, input);
-    }
-  );
+export type { SetActivePolicyInput } from './campaign-repository/active-policy.js';
+export type { CampaignInput } from './campaign-repository/commands.js';
+export type { CampaignRecord } from './campaign-repository/rows.js';
 
-  // Seeding calls the sync transaction, which nests as a savepoint.
-  const seedPolicyVersionTransaction = db.transaction((campaignId: string) => {
-    seedPolicyVersionForCampaign(db, policyLookups, campaignId, syncActivePolicyVersionTransaction);
-  });
+/**
+ * The campaigns, each pinned to one system module version, with the policy version that is
+ * active for it. Adding a campaign also seeds the lifecycle row of its active policy version.
+ */
+export interface CampaignRepository {
+  /** Adds the campaign unless its id already exists, and returns the id. */
+  ensure(input: CampaignInput): string;
+  /** Adds a campaign under a new id, and returns the id. */
+  create(input: CampaignInput): string;
+  get(id: string): CampaignRecord | null;
+  /** Newest first. */
+  list(): CampaignRecord[];
+  /** Makes an existing policy version the active one and sets the campaign's locale. */
+  setActivePolicy(input: SetActivePolicyInput): void;
+}
 
-  const setActivePolicyTransaction = db.transaction((input: SetActivePolicyInput) => {
-    syncActivePolicyVersionTransaction(input);
-  });
+export class SqliteCampaignRepository implements CampaignRepository {
+  private readonly queries: CampaignQueries;
+  private readonly activePolicy: ActivePolicyCommands;
+  private readonly commands: CampaignCommands;
 
-  return {
-    ensure(input: CampaignInput) {
-      return ensureCampaign(db, input, seedPolicyVersionTransaction);
-    },
-    create(input: CampaignInput) {
-      return createCampaign(db, input, seedPolicyVersionTransaction);
-    },
-    get(id: string): CampaignRecord | null {
-      return queries.getCampaign(id);
-    },
-    list(): CampaignRecord[] {
-      return queries.listCampaigns();
-    },
-    setActivePolicy(input: SetActivePolicyInput) {
-      setActivePolicyTransaction(input);
-    }
-  };
+  constructor(private readonly db: GameDb) {
+    this.queries = new CampaignQueries(db);
+    this.activePolicy = new ActivePolicyCommands(db);
+    this.commands = new CampaignCommands(db);
+  }
+
+  ensure(input: CampaignInput): string {
+    const id = this.commands.ensureCampaign(input);
+
+    this.seedPolicyVersion(id);
+
+    return id;
+  }
+
+  create(input: CampaignInput): string {
+    const id = this.commands.createCampaign(input);
+
+    this.seedPolicyVersion(id);
+
+    return id;
+  }
+
+  get(id: string): CampaignRecord | null {
+    return this.queries.get(id);
+  }
+
+  list(): CampaignRecord[] {
+    return this.queries.list();
+  }
+
+  setActivePolicy(input: SetActivePolicyInput): void {
+    runInTransaction(this.db, () => {
+      this.activePolicy.syncActivePolicyVersion(input);
+    });
+  }
+
+  /**
+   * The insert runs outside this transaction. The seed's sync opens its own transaction, which
+   * nests as a savepoint.
+   */
+  private seedPolicyVersion(campaignId: string): void {
+    runInTransaction(this.db, () => {
+      this.activePolicy.seedPolicyVersion(campaignId);
+    });
+  }
+}
+
+/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
+export function createCampaignRepository(db: GameDb): CampaignRepository {
+  return new SqliteCampaignRepository(db);
 }
