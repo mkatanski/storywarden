@@ -43,9 +43,11 @@ wins. In short: apps `tui`, `mcp-server` (the MCP stdio server for one session) 
 `infrastructure/` and `presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`,
 `shared` and `plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
 
-Not decided yet: the toolchain spike (SW-73) picks the bundler, ESM or CommonJS, and SWC or
-`tsc`. Where a choice depends on it, present the options and do not pick one. Until the move
-lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as it is today.
+The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`) and is
+recorded in the target document's section 14: ESM, rolldown with Oxc per app, legacy decorators,
+Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`, and `parseArgs` instead of
+`nest-commander`. Where a reference file here still lists options, the document wins. Until the
+move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as it is.
 
 Traps in today's code that the move must handle:
 

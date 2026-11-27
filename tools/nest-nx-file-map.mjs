@@ -602,6 +602,10 @@ const KINDS = {
 };
 
 const NOTES = {
+  'src/apps/module-check/main.ts':
+    'SW-84 runs it on a Nest application context and parses its arguments with parseArgs (section 14)',
+  'tests/apps/mcp-server/server.test.ts':
+    'SW-74 turns its McpServer and StdioServerTransport mock implementations into function expressions (Vitest 5 calls them with new)',
   'src/use-cases/tool-server/session-tool-registry.ts':
     'SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)',
   'src/use-cases/tool-server/persistent-tool-registry.ts':
