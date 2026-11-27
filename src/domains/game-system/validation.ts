@@ -1,5 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import { createCharacterSchemaValidator } from '#domains/actors/index.js';
 import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/index.js';
 import {
   createModuleDiagnostic,
@@ -23,7 +22,6 @@ import {
   resolveNarrativeDefinitionsPath
 } from './validation/definition-sections.js';
 import { loadTemplatesSection, resolvePromptsRoot } from './validation/directory-sections.js';
-import { validateExamplesSection } from './validation/examples-section.js';
 import { validateModuleManifest } from './validation/manifest.js';
 import { validateLoadedModuleIntegrity } from './validation/module-integrity.js';
 import { loadRuleDocuments } from './validation/rule-documents.js';
@@ -166,10 +164,7 @@ function buildLoadedModule(
   };
 }
 
-export function inspectSystemModule(
-  root: URL,
-  options: { includeExamples?: boolean } = {}
-): SystemModuleInspection {
+export function inspectSystemModule(root: URL): SystemModuleInspection {
   const rootDir = fileURLToPath(root);
   const diagnostics: ModuleDiagnostic[] = [];
   const manifest = validateModuleManifest(rootDir, diagnostics);
@@ -187,20 +182,6 @@ export function inspectSystemModule(
   validateSectionIntegrity(manifest, sections, sink);
 
   const { characterSchemaPath, characterCreationPath, stateDefinitions, promptsRoot } = sections;
-
-  if (options.includeExamples) {
-    validateExamplesSection(sink, {
-      rules: sections.rules,
-      stateDefinitions,
-      resolution: sections.resolution,
-      cadence: sections.cadence,
-      characterSchemaValidator:
-        characterSchemaPath &&
-        !diagnostics.some((diagnostic) => diagnostic.code === 'module_character_schema_invalid')
-          ? createCharacterSchemaValidator(characterSchemaPath)
-          : undefined
-    });
-  }
 
   if (hasModuleErrors(diagnostics)) {
     return {

@@ -1,4 +1,4 @@
-import type { ModuleDiagnostic } from '../diagnostics.js';
+import type { ModuleDiagnostic } from '#domains/game-system/index.js';
 import { checkCadenceReferences } from './cadence-references.js';
 import { addExampleDiagnostic } from './example-diagnostics.js';
 import {

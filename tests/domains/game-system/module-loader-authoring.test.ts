@@ -1,9 +1,10 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
+import { inspectSystemModule } from '#domains/game-system/validation.js';
 import {
   createModuleRoot,
   createRuleFileLines,
@@ -12,6 +13,22 @@ import {
 } from './support/module-loader-fixtures.js';
 
 describe('loadSystemModule', () => {
+  it('never reads the authoring-only examples/ directory', () => {
+    const moduleRoot = createModuleRoot({ effectsDocumentLines: ['effects: []'] });
+
+    mkdirSync(path.join(moduleRoot, 'examples'));
+    writeFileSync(
+      path.join(moduleRoot, 'examples', 'malformed.yaml'),
+      ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
+    );
+
+    const inspection = inspectSystemModule(pathToFileURL(moduleRoot + path.sep));
+
+    expect(inspection.diagnostics).toEqual([]);
+    expect(inspection.module).toBeDefined();
+    expect(inspection.module).not.toHaveProperty('examples');
+  });
+
   it('rejects malformed character schema documents', () => {
     const moduleRoot = createModuleRoot({
       characterSchemaLines: ['type: prompt_assisted']

@@ -26,7 +26,7 @@ function createModuleRootWithBrokenStateDefinitionsAndExamples(
 }
 
 describe('module diagnostics', () => {
-  it('still reports malformed example documents when state definitions fail to load', () => {
+  it('skips examples and reports the failing sections when the module does not load', () => {
     const rootDir = createBrokenModuleRoot();
     mkdirSync(path.join(rootDir, 'examples'), { recursive: true });
     writeFileSync(
@@ -36,17 +36,21 @@ describe('module diagnostics', () => {
 
     const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
 
+    expect(result.module).toBeUndefined();
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          code: 'module_example_invalid',
-          file: 'examples/malformed.yaml'
+          code: 'module_file_invalid',
+          file: 'schema/missing-character.yaml'
         })
       ])
     );
+    expect(result.diagnostics).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'module_example_invalid' })])
+    );
   });
 
-  it('still validates rule and resolution references when state definitions fail to load', () => {
+  it('skips example references when state definitions fail to load', () => {
     const rootDir = createModuleRootWithBrokenStateDefinitionsAndExamples({
       'partial_reference.yaml': [
         'id: partial_reference',
@@ -86,19 +90,17 @@ describe('module diagnostics', () => {
 
     const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
 
+    expect(result.module).toBeUndefined();
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          code: 'module_example_invalid',
-          file: 'examples/partial_reference.yaml',
-          message: expect.stringContaining('Unknown rule id "missing_rule"')
-        }),
-        expect.objectContaining({
-          code: 'module_example_invalid',
-          file: 'examples/partial_reference.yaml',
-          message: expect.stringContaining('Unknown resolution profile id "missing_profile"')
+          code: 'module_character_state_invalid',
+          file: 'schema/resources.yaml'
         })
       ])
+    );
+    expect(result.diagnostics).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'module_example_invalid' })])
     );
   });
 
@@ -194,6 +196,7 @@ describe('module diagnostics', () => {
       ])
     );
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
+    expect(result.module).toBeUndefined();
   });
 
   it('validates bundled example character sheets through the shared module-check path', () => {

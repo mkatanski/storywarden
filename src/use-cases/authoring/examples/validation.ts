@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { createCharacterSchemaValidator } from '#domains/actors/index.js';
 import { toErrorMessage } from '#shared/error-message.js';
-import type { ModuleDiagnostic } from '../diagnostics.js';
+import type { ModuleDiagnostic } from '#domains/game-system/index.js';
 import { addExampleDiagnostic } from './example-diagnostics.js';
 import { loadModuleExampleEntries } from './loading.js';
 import { validateExampleReferences } from './references.js';

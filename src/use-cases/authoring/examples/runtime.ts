@@ -8,7 +8,8 @@ import {
   type SessionRuntime,
   type Storage
 } from '#composition/index.js';
-import type { LoadedSystemModule, ModuleExample } from '#domains/game-system/index.js';
+import type { LoadedSystemModule } from '#domains/game-system/index.js';
+import type { ModuleExample } from './schemas.js';
 
 export type ExampleRuntime = {
   db: GameDb;

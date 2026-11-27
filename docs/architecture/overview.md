@@ -26,7 +26,7 @@ The folder layout and the import rules between folders and domains are in `docs/
 - `src/use-cases/studio.ts`
 - `src/use-cases/api/` (contract types)
 - `src/use-cases/tool-server/` (the MCP server process launch, the turn context file, and the persistent tool registry of one session)
-- `src/use-cases/authoring/` (`module:check` and the example runner)
+- `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner)
 
 Responsibilities:
 
@@ -96,15 +96,15 @@ Responsibilities:
 
 ### Module System
 
-- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`, `examples/`, and the built-in `advancement-providers/`
-- `src/use-cases/authoring/` (`module:check` and the example runner)
+- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`, and the built-in `advancement-providers/`
+- `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner in `examples/`)
 - `src/apps/module-check/` (the `npm run module:check` process)
 
 Responsibilities:
 
 - discover installed systems
 - validate module manifests and rule files
-- validate authoring-only examples
+- validate authoring-only examples, in `use-cases/authoring/` only, after the module has loaded
 - contain module roots inside `systems/`
 
 ### Policy And Prompts

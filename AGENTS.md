@@ -56,13 +56,13 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Hidden mechanics must be persisted with visibility metadata and remain available to `/audit`.
 - `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in Epic 7 tables.
 - Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.
-- Module `examples/` are authoring-only and must not affect runtime boot.
+- Module `examples/` are authoring-only and must not affect runtime boot. The code structure guarantees this: example loading, validation and running live in `src/use-cases/authoring/`, and the module loader has no examples section or flag.
 
 ## Key Paths
 
 `src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
 
-- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the turn context file, and the persistent tool registry (`openSessionToolRegistry`). `authoring/` holds the `module:check` checker and the example runner. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
+- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the turn context file, and the persistent tool registry (`openSessionToolRegistry`). `authoring/` holds the `module:check` checker and the module examples (loading, validation, and the runner); the checker inspects a module first, then validates its examples. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
 - `src/apps/`: one folder per app, each a thin client of `use-cases/` with its process entry point in `main.ts(x)`. `apps/tui/` is the ink terminal app (`npm run dev`): `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. `apps/mcp-server/` is the MCP stdio server process that Codex launches; `server.ts` registers every tool from the session's registry in a loop. `apps/module-check/` is `npm run module:check`. A future web app would be `apps/web/`
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
 - `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples
@@ -73,7 +73,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
 - `src/domains/rules/`: rules packs, compendium, and rules search
 - `src/domains/audit/`: event log, turns, turn explanations, and owner audit
-- `src/domains/game-system/`: system module discovery, loading, containment, validation, the capability contract, the authoring examples, and the built-in advancement providers
+- `src/domains/game-system/`: system module discovery, loading, containment, validation, the capability contract, and the built-in advancement providers
 - `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), env config (`config/`), and the AI runtime (`ai/`): the provider-neutral `AgentRuntime` port (`runtime.ts`), the `AiConfig` union (`config.ts`), `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`. `docs/architecture/ai-adapters.md` explains how to add a provider
 - `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
 - `systems/`: versioned game systems
@@ -132,6 +132,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/use-cases/authoring/module-check*.test.ts` and `tests/apps/module-check/main.test.ts`
   - `tests/domains/game-system/module-loader*.test.ts`
   - `tests/use-cases/authoring/examples.test.ts`
+  - `tests/systems/dnd5e-basic/authoring-examples.test.ts`
 - If you change the layout or the import rules, inspect:
   - `eslint/boundaries.mjs`
   - `tests/architecture/*.test.ts`
