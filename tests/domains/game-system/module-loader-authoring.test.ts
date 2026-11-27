@@ -1,15 +1,57 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
+import { inspectSystemModule } from '#domains/game-system/validation.js';
+import { checkSystemModuleRoot } from '#use-cases/authoring/checker.js';
 import {
   createModuleRoot,
   createRuleFileLines,
   writeCadenceDefinitions,
   writeResolutionProfiles
 } from './support/module-loader-fixtures.js';
+
+/** Makes `examples` something the authoring checker rejects, so any read of it would surface. */
+const unreadableExamples = {
+  'an escaping symlink': (moduleRoot: string) => {
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'module-loader-outside-'));
+
+    writeFileSync(
+      path.join(outsideDir, 'malformed.yaml'),
+      ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
+    );
+    symlinkSync(outsideDir, path.join(moduleRoot, 'examples'));
+  },
+  'a plain file': (moduleRoot: string) => {
+    writeFileSync(path.join(moduleRoot, 'examples'), 'not a directory');
+  }
+};
+
+describe('inspectSystemModule and loadSystemModule', () => {
+  it.each(Object.entries(unreadableExamples))(
+    'never read the authoring-only examples path, even when it is %s',
+    (_label, makeExamples) => {
+      const moduleRoot = createModuleRoot({ effectsDocumentLines: ['effects: []'] });
+      const root = pathToFileURL(moduleRoot + path.sep);
+
+      makeExamples(moduleRoot);
+
+      expect(checkSystemModuleRoot(root).diagnostics).toEqual([
+        expect.objectContaining({ code: 'module_directory_invalid', file: 'examples' })
+      ]);
+
+      const inspection = inspectSystemModule(root);
+
+      expect(inspection.diagnostics).toEqual([]);
+      expect(inspection.module).toBeDefined();
+      expect(inspection.module).not.toHaveProperty('examples');
+      expect(loadSystemModule(root)).toMatchObject({ id: inspection.module?.id });
+    }
+  );
+});
 
 describe('loadSystemModule', () => {
   it('rejects malformed character schema documents', () => {

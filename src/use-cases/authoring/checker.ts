@@ -10,6 +10,7 @@ import {
   type SystemModuleInspection
 } from '#domains/game-system/index.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { validateLoadedModuleExamples } from './examples/module-examples.js';
 
 export type ModuleTarget = {
   id: string;
@@ -38,8 +39,24 @@ export function parseModuleTarget(input: string): ModuleTarget {
   };
 }
 
+/**
+ * Inspects a module the way runtime boot loads it, then validates its authoring-only examples.
+ * Examples are checked only for a module that loaded: when a section fails, the check reports that
+ * failure and skips the examples. Example errors withhold the module, as section errors do.
+ */
 export function checkSystemModuleRoot(root: URL): SystemModuleInspection {
-  return inspectSystemModule(root, { includeExamples: true });
+  const inspection = inspectSystemModule(root);
+
+  if (!inspection.module) {
+    return inspection;
+  }
+
+  const exampleDiagnostics = validateLoadedModuleExamples(inspection.module);
+  const diagnostics = [...inspection.diagnostics, ...exampleDiagnostics];
+
+  return hasModuleErrors(exampleDiagnostics)
+    ? { rootDir: inspection.rootDir, diagnostics }
+    : { ...inspection, diagnostics };
 }
 
 export type CheckedInstalledModule = SystemModuleInspection & {
@@ -80,9 +97,7 @@ export function checkInstalledModules(input: {
     moduleMatchesTarget(module, input.target)
   );
   const modules = discoveredModules.map((module) => {
-    const result = inspectSystemModule(pathToFileURL(`${module.rootDir}${path.sep}`), {
-      includeExamples: true
-    });
+    const result = checkSystemModuleRoot(pathToFileURL(`${module.rootDir}${path.sep}`));
 
     return {
       ...result,

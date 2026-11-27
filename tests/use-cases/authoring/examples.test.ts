@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { loadModuleExampleEntries, loadModuleExamples } from '#domains/game-system/examples.js';
-import { runModuleExamples } from '#use-cases/authoring/examples.js';
+import {
+  loadModuleExampleEntries,
+  loadModuleExamples,
+  runModuleExamples
+} from '#use-cases/authoring/examples.js';
 
 function createExamplesDir() {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-examples-'));

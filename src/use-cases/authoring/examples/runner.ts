@@ -1,12 +1,10 @@
 import { toErrorMessage } from '#shared/error-message.js';
-import {
-  type LoadedSystemModule,
-  loadModuleExamples,
-  type ModuleExample,
-  type ModuleExampleRunResult
-} from '#domains/game-system/index.js';
+import type { LoadedSystemModule } from '#domains/game-system/index.js';
+import { loadModuleExamples } from './loading.js';
 import { executeExample } from './run-handlers.js';
 import { closeExampleDatabase, createExampleRuntime, type ExampleRuntime } from './runtime.js';
+import type { ModuleExample } from './schemas.js';
+import type { ModuleExampleRunResult } from './types.js';
 
 function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
   if (expected === null || typeof expected !== 'object') {

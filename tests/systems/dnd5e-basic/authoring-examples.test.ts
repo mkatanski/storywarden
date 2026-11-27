@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadModuleExampleEntries } from '#domains/game-system/examples.js';
-import { runModuleExamples } from '#use-cases/authoring/examples.js';
+import { loadModuleExampleEntries, runModuleExamples } from '#use-cases/authoring/examples.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { examplesRoot, moduleUrl } from './support.js';
 

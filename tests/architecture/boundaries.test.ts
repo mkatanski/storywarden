@@ -66,7 +66,7 @@ describe('import boundaries', () => {
     ['src/domains/actors/state/x.ts', '../characters/types.js'],
     ['src/use-cases/x.ts', '#domains/campaign/index.js'],
     ['src/domains/game-system/x.ts', '#domains/rules/index.js'],
-    ['src/domains/game-system/examples/x.ts', '../diagnostics.js'],
+    ['src/domains/game-system/validation/x.ts', '../diagnostics.js'],
     ['src/use-cases/x.ts', '#domains/game-system/index.js'],
     ['src/tools/x.ts', './support/scope.js'],
     ['src/tools/support/x.ts', '../narrative/schemas.js'],

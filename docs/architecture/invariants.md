@@ -44,7 +44,7 @@ These are the constraints that should not be broken casually.
 ## Filesystem Safety
 
 - `campaignId`, `sessionId`, `systemModuleId`, `systemModuleVersion`, and locale-derived segments must not be used as raw path fragments without validation or containment.
-- Module `examples/` are authoring-only assets and must not affect normal runtime boot.
+- Module `examples/` are authoring-only assets and must not affect normal runtime boot. The code structure keeps them out, not a flag: everything that loads, validates and runs examples lives in `src/use-cases/authoring/`, and the module loader in `src/domains/game-system/` has no examples section and no option to turn one on. A domain may not import `use-cases/`, so the loader cannot reach example code. `module:check` loads the module as runtime boot does, then validates its examples only if the module loaded.
 
 ## Testing Discipline
 
@@ -53,7 +53,7 @@ These are the constraints that should not be broken casually.
 - Prompt/policy changes require loader and runtime assembly coverage.
 - Audit/event-log changes require durability coverage, not only happy-path parsing.
 - Narrative-state changes require packet projection, audit-linkage, and campaign-scoping coverage.
-- Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths.
+- Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths. Example validation is tested through the authoring checker (`tests/use-cases/authoring/module-check-examples.test.ts`), and `tests/domains/game-system/module-loader-authoring.test.ts` checks that the loader never reads `examples/`.
 
 ## Code Layout And Import Boundaries
 

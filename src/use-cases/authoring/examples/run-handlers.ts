@@ -1,10 +1,6 @@
 import type { ExampleRuntime } from './runtime.js';
-import type {
-  ModuleExample,
-  ExampleKind,
-  ExampleOfKind,
-  ModuleExampleRunResult
-} from '#domains/game-system/index.js';
+import type { ModuleExample } from './schemas.js';
+import type { ExampleKind, ExampleOfKind, ModuleExampleRunResult } from './types.js';
 
 type ExampleActual = ModuleExampleRunResult['actual'];
 
