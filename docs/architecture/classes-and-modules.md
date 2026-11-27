@@ -292,14 +292,14 @@ SW-67 moved the logic of `src/tools/support/` that the use cases called, so `src
 - The pending influences are narrative state, and finalizing one turns it into the narrative influence's record. So narrative owns the service, which writes the event and the explanation through audit's interfaces.
 - `character_state_reconciled` records actor state. So actors owns the recorder, as cadence owns its own events.
 - The visibility precedence is a rule about `Visibility` alone, which `shared/` defines; actors and the tools both use it.
-- The tools reach the two services through their constructors, or through the `ToolContext` until their area is converted. `tools/support/` keeps only helpers that only tools use (`scope.ts`, `character-subject.ts`, the effect and resource events, `refreshCharacterProjection`), typed without `ToolContext`.
+- The tools reach the two services through their constructors. The helpers that only tools use stayed in `src/tools/`, next to the tool classes (see "Shared Helpers" under "Tools"), and `src/tools/support/` is gone.
 
 ## Methods Passed As Callbacks
 
 `@typescript-eslint/unbound-method` reports a method passed around without its object: class methods, interface methods and object-literal methods alike.
 
 - Pass the object, typed as its interface or a `Pick` of its class, rather than one of its methods.
-- Where a function is required, wrap the call in an arrow at the call site: `listScopedCharacterSummaries: () => characterScope.listSummaries()`. Function-typed scope inputs and dispatch tables of arrows that call methods are fine.
+- Where a function is required, wrap the call in an arrow at the call site: `list: () => characterScope.listSummaries()`. Function-typed scope inputs and dispatch tables of arrows that call methods are fine.
 - No arrow-function fields as methods, and no `.bind`. One kind of member keeps classes uniform, and only real methods can take method decorators.
 
 ## Test Fakes
@@ -319,14 +319,36 @@ const eventLog: Pick<EventLog, 'append'> = {
 
 ## Tools
 
-The deterministic tools are grouped into classes by area, all in `src/tools/`, one area per file: `SceneTools` in `scene.ts`, and after SW-67 `DiceTools`, `RulesTools`, `EffectTools` and the others. A tool class is our version of a tool provider in `@nestjs/mcp`: a service whose methods are tools. Domains never import the decorator or the tool schemas.
+The deterministic tools are grouped into classes by area, all in `src/tools/`, one area per file. A tool class is our version of a tool provider in `@nestjs/mcp`: a service whose methods are tools. Domains never import the decorator or the tool schemas.
+
+The classes, in registration order:
+
+| Class                     | File                     | Tools |
+| ------------------------- | ------------------------ | ----- |
+| `DiceTools`               | `dice.ts`                | 1     |
+| `RulesTools`              | `rules.ts`               | 5     |
+| `CharacterTools`          | `characters.ts`          | 3     |
+| `SceneTools`              | `scene.ts`               | 4     |
+| `OwnedItemTools`          | `owned-items.ts`         | 3     |
+| `PowerTools`              | `powers.ts`              | 3     |
+| `EncounterEntityTools`    | `encounter-entities.ts`  | 2     |
+| `RuntimeStateTools`       | `runtime-state.ts`       | 4     |
+| `EffectTools`             | `effects.ts`             | 4     |
+| `RecoveryTools`           | `recovery.ts`            | 1     |
+| `NarrativeStateTools`     | `narrative/state.ts`     | 7     |
+| `NarrativeInfluenceTools` | `narrative/influence.ts` | 1     |
+| `CadenceTools`            | `cadence.ts`             | 15    |
+| `ResolutionTools`         | `resolution.ts`          | 4     |
+
+`narrative.ts` re-exports the two narrative classes, which are split by responsibility so each file stays under 400 lines.
 
 ### The Class
 
 - A tool class is a service class, and "Constructors" applies: it receives only the services its tools use, typed as a `Pick` of an interface or class, plus its scope values (`sessionId`, `campaignId`, `rulesPackId`, …) and function-typed scope inputs (`transaction`, `getEventMetadata`, `saveCheckpoint`). More than 3 dependencies take one `<Class>Deps` object, which the file exports for the tests.
 - Each tool is one method with `@Tool({ name, description, input, output })`, plus `isAvailable` when the tool is gated. The class's tools register in the order its methods are declared, and that order is part of the registration order.
 - The schemas are module-level constants (`updateSceneStateInput`, `updateSceneStateOutput`), because the method's types name them: its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`, written out. A method may leave the parameter out when the tool reads no input.
-- The body is the old handler with `ctx.x` replaced by `this.deps.x` (or the positional field). Keep `promiseTry` around synchronous work, every `transaction(…)` boundary, every event (kind, payload, visibility, metadata) and every error text exactly as they were.
+- A method that does synchronous work wraps it in `promiseTry` (`src/shared/promise-try.ts`), so a thrown error becomes a rejected promise. A tool that writes several rows runs them in one `transaction(…)`.
+- A tool checks every character it names against the campaign's `CharacterScope` from actors (`characterScope.require(id)`, which throws `Character not found: <id>`), never against the repository and its own copy of the campaign coordinates.
 - A method without `@Tool` is not a tool. Use `private` methods for helpers that read the deps, and module-level functions for helpers that do not.
 
 From `src/tools/scene.ts`:
@@ -368,15 +390,29 @@ export class SceneTools {
 }
 ```
 
+### Shared Helpers
+
+A helper that one class uses is a private method or a module-level function in that class's file. A helper that several areas share sits in its own file next to the classes, named for what it does. There is no `support/` folder.
+
+| File                      | Holds                                                                                                                   | Used by                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `schemas.ts`              | the shared input and output schemas: non-empty strings, ids, runtime subjects, pack-scoped refs and character summaries | almost every area                                     |
+| `runtime-subjects.ts`     | `characterSubject`, and the scope checks `assertScopedSubject` and `assertScopedCollectionOwner` over `CharacterScope`  | runtime state, effects, recovery, owned items, powers |
+| `runtime-state-events.ts` | the `resource_state_changed` and `effect_state_changed` events                                                          | runtime state, effects, recovery                      |
+| `character-projection.ts` | `refreshCharacterProjection`: refresh a character's projection and record the reconciliation it made                    | owned items, powers                                   |
+| `narrative/schemas.ts`    | the narrative row, ref and explanation schemas                                                                          | `NarrativeStateTools`, `NarrativeInfluenceTools`      |
+
+A schema that another area reuses stays exported from the area that owns it: `recovery.ts` imports `resourceMutationSchema` from `runtime-state.ts` and `removeEffectResultSchema` from `effects.ts`.
+
 ### The Decorator
 
 - `@Tool` (`src/tools/tool-decorator.ts`) collects the method with `context.addInitializer` (see "Decorators"). Each instance registers its methods, bound to itself, when it is constructed, and `toolsOf(instance)` lists them.
-- A tool's `invoke` is `invokeTool` (`src/tools/tool-contract.ts`), the same contract as `defineTool`: it parses the input, calls the method, and validates the result against the output schema, with the same error texts.
+- A tool's `invoke` is `invokeTool` (`src/tools/tool-contract.ts`): it parses the input, calls the method, and validates the result against the output schema. The error texts match what the MCP SDK reports for the same failures, so in-process callers and MCP callers see the same errors.
 - `Tool<I, O>(options)` returns a decorator generic in the class, and it accepts only a method of type `(input: z.output<I>) => Promise<z.output<O>>`. On any other method, and on a `static` method (whose initializer would register on the class, not on each instance), `tsc` reports TS1241 at the `@Tool` line. `tests/tools/tool-decorator.test.ts` pins this with `// @ts-expect-error` lines, which `npm run check` verifies.
 
 ### Availability
 
-A gated tool passes `isAvailable`, a predicate over the instance, which the registry asks once, when it is built. The flag comes in through the constructor, from the tools module's scope (`ToolsScope.turnContextAvailable`). The predicate sits inside the class body, so it may read a private field. Target for `record_narrative_influence`:
+A gated tool passes `isAvailable`, a predicate over the instance, which the registry asks once, when it is built. The flag comes in through the constructor, from the tools module's scope (`ToolsScope.turnContextAvailable`). The predicate sits inside the class body, so it may read a private field. From `src/tools/narrative/influence.ts`:
 
 ```ts
 @Tool({
@@ -384,60 +420,54 @@ A gated tool passes `isAvailable`, a predicate over the instance, which the regi
   description: 'Record a narrative influence explanation linked to the current turn.',
   input: recordNarrativeInfluenceInput,
   output: narrativeInfluenceExplanationSchema,
-  isAvailable: (tools: NarrativeTools) => tools.deps.turnContextAvailable
+  isAvailable: (tools: NarrativeInfluenceTools) => tools.deps.turnContextAvailable
 })
 ```
 
-### Where Tool Classes Are Built
+### The Tools Module
 
 - `ToolsModule` (`src/tools/tools-module.ts`) is the tools' module at session scope. `createSessionRuntime` builds it last, after every session-scope module, and every caller takes its registry: the live session (`sessionRuntime.tools.registry`) and the MCP server process (`createPersistentToolRegistry`).
-- It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the pinned module, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) and every module a tool takes services from: `audit`, `rules`, `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope). A tool class picks its services from these, so a converted area never changes the deps type.
-- Its constructor holds the ordered table: one entry per area, in registration order, each under a comment naming its file. The registration order is the order `tools/list` returns, and `tests/tools/tool-table.test.ts` pins it, with and without a turn context. The `tools/list` snapshot sorts the tools by name, so it pins only their contracts. An entry builds the area's tool class with `new`, or spreads the area's `defineTool` tools until the area is converted. The table goes to `createToolRegistry(table, ctx)`, and the module exports the result as `registry`.
-- `createToolRegistry` accepts tool-class instances and `defineTool` tools in one list. It checks that names are unique across the whole table, then keeps the tools that are available. `ctx` is the `ToolContext` that only `defineTool` tools need; `buildToolContext` in the same file builds it, and a table of tool classes alone needs none: `createToolRegistry([new SceneTools(…)])`.
-- The module imports every area through `src/tools/areas.ts`, which re-exports each area file (`import * as areas from './areas.js'`). Converting an area changes no import line in the module.
+- It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) and every module a tool takes services from: `audit`, `rules`, `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope).
+- Deps that several classes share are built once, as constructor locals: `sessionEvents` (the session id, the runner, the event log and `getEventMetadata`), which every class that writes events spreads into its deps; the campaign's `characterScope`; and `ownedCollections`, which `OwnedItemTools` and `PowerTools` both take whole, with the one `refreshCharacterProjection` adapter arrow.
+- The constructor then lists the tool classes in registration order and passes them to `createToolRegistry`. The registration order is the order `tools/list` returns, and `tests/tools/tool-table.test.ts` pins it, with and without a turn context. The `tools/list` snapshot sorts the tools by name, so it pins only their contracts.
+- `createToolRegistry(providers)` (`src/tools/registry.ts`) takes tool-class instances only. It refuses an object without `@Tool` methods, checks that names are unique across all the tools, available or not, then keeps the tools that are available.
 
 ```ts
-this.registry = createToolRegistry(
-  [
-    // dice.ts
-    ...areas.diceTools,
-    // rules.ts
-    ...areas.rulesTools,
-    // characters.ts
-    ...areas.characterTools,
-    // scene.ts
-    new areas.SceneTools({
-      sessionId: deps.scope.sessionId,
-      sessions: deps.campaign.sessions,
-      eventLog: deps.audit.eventLog,
-      checkpoints: deps.campaign.checkpoints,
-      saveCheckpoint: deps.scope.saveCheckpoint
-    }),
-    // owned-items.ts
-    ...areas.ownedItemTools
-    // …
-  ],
-  buildToolContext(deps)
-);
+this.registry = createToolRegistry([
+  new DiceTools(),
+  new RulesTools({
+    sessionId: scope.sessionId,
+    rulesPackId: scope.rulesPackId,
+    rules: deps.rules.rules,
+    eventLog: audit.eventLog
+  }),
+  // …
+  new OwnedItemTools(ownedCollections),
+  new PowerTools(ownedCollections),
+  new EncounterEntityTools({
+    ...sessionEvents,
+    entityInstantiation: actorsCampaign.entityInstantiation
+  }),
+  new RuntimeStateTools({
+    ...sessionEvents,
+    characterScope,
+    resourceStateService: actorsCampaign.resourceStateService,
+    effectStateService: actorsCampaign.effectStateService
+  })
+  // …
+]);
 ```
 
-### Converting An Area (SW-67)
+### Testing A Tool Class
 
-SW-67 converts the areas in parallel, one pull request per group. Each group touches only the lines listed here, so the pull requests merge without conflicts.
+- `tests/tools/<area>.test.ts` builds its class with only the deps that class takes, and runs the tools through `createToolRegistry([tools])`. It either fakes them, with `notStubbed(path)` for every method the test does not call and `createFakeEventLog()` (both in `tests/tools/support/fakes.ts`), or takes them from a seed: `seedRuntimeState()` returns the real actor repositories and services over an in-memory database, and `seedNarrativeState()` the deps of both narrative classes. `tests/tools/scene.test.ts` is the plain fake case and `tests/tools/effects.test.ts` uses both.
+- A test that needs to reach a private helper tests the layer that owns the behavior instead: the domain service, or the shared helper file (`tests/tools/runtime-subjects.test.ts`, `tests/tools/runtime-state-events.test.ts`).
 
-1. **The area file.** Turn `src/tools/<area>.ts` into `export class <Area>Tools` as in "The Class", and export its deps type. Keep the file's other exports that other files or tests import (`resolutionResultSchema`, `runtimeStateEnvelopeSchema`, `removeEffectResultSchema`, …) under their names. Prefix every new export with the area's name (`DiceTools`, `DiceToolsDeps`, `diceRollInput`), and keep schemas and helpers that nothing else imports unexported: `areas.ts` re-exports every area with `export *`, so two areas exporting the same name fail with TS2308, and only once both pull requests have merged. If one class would pass 400 lines, split the area into several classes by responsibility, export them all from the area file (`areas.ts` re-exports only that file), and list them in the area's entry in their tools' order. `narrative.ts` may keep its `narrative/` folder this way.
-2. **Its entry in the table.** In `tools-module.ts`, change only the lines between your area's `// <area>.ts` comment and the next comment: replace `...areas.<area>Tools,` with `new areas.<Area>Tools({ … }),`, taking each service from `deps` (`deps.audit.eventLog`, `deps.actorsCampaign.effectStateService`, `deps.scope.sessionId`, …). Never edit the comments: they keep your lines apart from your neighbor's.
-3. **Its tests.** `tests/tools/<area>.test.ts` constructs the class with fakes, or with the real services of a seed (`seedToolContext()` and `seedNarrativeToolContext()` in `tests/tools/support/` return them as fields of their `ctx`), and calls `createToolRegistry([tools])`, as `tests/tools/scene.test.ts` does. Keep every expectation; change only how the test builds the tools.
-4. **Hands off.** Do not edit `context.ts`, `buildToolContext`, `ToolsModuleDeps`, `ToolsScope`, `areas.ts`, `registry.ts`, `tool-decorator.ts`, `tool-contract.ts`, `src/tools/support/`, `src/composition/`, `tests/tools/support/fake-tool-context.ts` and the seeds, `tests/tools/tool-table.test.ts`, `AGENTS.md`, or anything in `docs/`. Every group would edit the same doc lines (the ones that name `scene.ts` as the converted area, and the group table below), so the cleanup step rewrites the docs once. A `ToolContext` field your area no longer uses stays; the cleanup step removes `ToolContext`, `defineTool` and `buildToolContext` at once. `src/tools/support/` helpers take a plain type (`ScopeContext`, `CharacterProjectionRefresh`), so pass an object with those fields, such as your deps.
-5. **Check.** `tests/tools/tool-table.test.ts` must pass unchanged: it pins the registration order of all 57 tools, and the 56 without a turn context. `tests/apps/mcp-server/__snapshots__/tools-list.json` must not change: it pins each tool's name, description and schemas.
+### Adding A Tool
 
-| Group                | Area files and their entries in `tools-module.ts`                       |
-| -------------------- | ----------------------------------------------------------------------- |
-| pilot (step 1, done) | `scene.ts`                                                              |
-| A                    | `dice.ts`, `rules.ts`, `characters.ts`                                  |
-| B                    | `runtime-state.ts`, `effects.ts`, `recovery.ts`                         |
-| C                    | `owned-items.ts`, `powers.ts`, `encounter-entities.ts`, `resolution.ts` |
-| D                    | `narrative.ts` (and `narrative/`), `cadence.ts`                         |
+1. Add a method with `@Tool` to the class of its area, with module-level input and output schemas, at the place in the class where its tool should register. A new area is a new file with its class, and one line in the `ToolsModule` list at its place in the registration order.
+2. If the tool needs a service its class does not take yet, add it to the class's deps type as a `Pick`, and pass it in `ToolsModule`.
+3. Add the tool's name to the registration order in `tests/tools/tool-table.test.ts` and its input and output fixture to `tests/tools/fixtures/`, test it in `tests/tools/<area>.test.ts`, and update the `tools/list` snapshot (see `docs/codex-runtime-notes.md`).
 
 ## Migrating A Domain (SW-65)
 

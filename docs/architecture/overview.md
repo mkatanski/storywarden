@@ -76,7 +76,7 @@ Responsibilities:
 - `src/domains/narrative/`
 - `src/domains/rules/`
 - `src/domains/campaign/checkpoints.ts`
-- `src/tools/`
+- `src/tools/` (one tool class per area, whose `@Tool` methods are the MCP tools; `ToolsModule` builds them at session scope, with the registry over every tool)
 - `src/composition/`
 - `src/use-cases/tool-server/` (`openSessionToolRegistry` and the persistent tool registry for the MCP server process)
 - `src/apps/mcp-server/` (`server.ts` and the `main.ts` process entry point)
