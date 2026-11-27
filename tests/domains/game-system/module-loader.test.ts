@@ -7,7 +7,8 @@ import { describe, it } from 'vitest';
 import { defined } from '../../support/defined.js';
 import { expect } from '../../support/expect.js';
 import { loadPinnedSystemModule, loadSystemModule } from '#domains/game-system/module-loader.js';
-import { assertContainedSegments, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { assertContainedSegments } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
 import { createModuleRoot, writeCadenceDefinitions } from './support/module-loader-fixtures.js';
 import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
@@ -188,7 +189,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Only one visibility override mechanism may be declared/);
+    ).toThrow(/Only one visibility override mechanism may be declared/);
   });
 
   it('loads modules with empty runtime resource and effect definition collections', () => {
@@ -298,16 +299,16 @@ describe('loadSystemModule', () => {
 describe('pinned system module helpers', () => {
   it('rejects escaping segments lexically without resolving the target', () => {
     expect(() => {
-      assertContainedSegments(DEFAULT_SYSTEMS_ROOT, '..', 'x');
-    }).toThrowError(/escapes systems root/);
+      assertContainedSegments(REPO_SYSTEMS_ROOT, '..', 'x');
+    }).toThrow(/escapes systems root/);
     expect(() => {
-      assertContainedSegments(DEFAULT_SYSTEMS_ROOT, 'missing-system', '1.0.0');
+      assertContainedSegments(REPO_SYSTEMS_ROOT, 'missing-system', '1.0.0');
     }).not.toThrow();
   });
 
   it('loads a pinned module by id and version', () => {
     const system = loadPinnedSystemModule(
-      DEFAULT_SYSTEMS_ROOT,
+      REPO_SYSTEMS_ROOT,
       'example-fantasy',
       '0.2.0',
       builtInAdvancementProviders
@@ -319,7 +320,7 @@ describe('pinned system module helpers', () => {
 
   it('refuses a pinned module outside the systems root', () => {
     expect(() =>
-      loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, '..', 'src', builtInAdvancementProviders)
-    ).toThrowError(/escapes systems root/);
+      loadPinnedSystemModule(REPO_SYSTEMS_ROOT, '..', 'src', builtInAdvancementProviders)
+    ).toThrow(/escapes systems root/);
   });
 });

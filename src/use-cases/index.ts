@@ -1,5 +1,6 @@
 export { openStorywarden } from './storywarden.js';
 export type { StorywardenOptions } from './storywarden.js';
+export type { AppPaths } from './api/app-paths.js';
 export { PLAY_MODES, parsePlayMode } from './api/play-modes.js';
 export type {
   CampaignCharacters,

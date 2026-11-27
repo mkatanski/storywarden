@@ -14,6 +14,7 @@ import { createScriptedCodexClient, type ScriptedGmRun } from '../support/script
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
 import { loadConfig } from '#infra/config/env.js';
+import { testAppPaths } from '../support/app-paths.js';
 
 /**
  * A short solo session played end to end. Only the model is scripted: a stand-in for the Codex SDK
@@ -81,6 +82,7 @@ async function startGoldenSession() {
   const codex = createScriptedCodexClient();
   const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
   const session = createLiveSession(env, {
+    ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
     advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,

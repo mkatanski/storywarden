@@ -87,6 +87,6 @@ describe('evaluateSummedValue', () => {
           opponent: null
         }
       )
-    ).toThrowError('Resolution term "Null value" did not resolve to a number');
+    ).toThrow('Resolution term "Null value" did not resolve to a number');
   });
 });

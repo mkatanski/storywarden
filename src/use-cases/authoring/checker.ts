@@ -2,7 +2,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 import {
-  DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
   formatModuleDiagnostics,
   hasModuleErrors,
@@ -95,15 +94,15 @@ function moduleMatchesTarget(module: { id: string; version: string }, target?: M
 }
 
 /**
- * Checks the installed modules under `systemsRoot`, by default the bundled `systems/` directory,
- * against one provider registry, by default the built-in one.
+ * Checks the installed modules under `systemsRoot` against one provider registry, by default the
+ * built-in one.
  */
 export function checkInstalledModules(input: {
-  systemsRoot?: URL;
+  systemsRoot: URL;
   target?: ModuleTarget;
   advancementProviders?: AdvancementDerivedStateProviderRegistry;
 }): ModuleCheckRun {
-  const systemsRoot = input.systemsRoot ?? pathToFileURL(DEFAULT_SYSTEMS_ROOT);
+  const { systemsRoot } = input;
   const advancementProviders = input.advancementProviders ?? builtInAdvancementProviders;
   const discoveredModules = discoverInstalledModules(systemsRoot).filter((module) =>
     moduleMatchesTarget(module, input.target)

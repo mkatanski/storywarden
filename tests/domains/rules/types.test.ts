@@ -68,7 +68,7 @@ describe('rules and compendium schemas', () => {
         type: 'ref',
         value: { kind: 'class', id: 'wizard' }
       })
-    ).toThrowError(/Invalid discriminator value|type/i);
+    ).toThrow(/Invalid discriminator value|type/i);
   });
 
   it('accepts enriched rules sections with linked rules and provenance', () => {

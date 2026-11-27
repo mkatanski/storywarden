@@ -7,6 +7,7 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { parseGmInput } from '../../support/gm-input.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -19,6 +20,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         generateCharacterSuggestion: () =>
           Promise.resolve({
             narrative: { origin: 'Moss-road caravan child' },
@@ -134,9 +136,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const { characterId: mismatchedCharacterId } =
@@ -222,9 +222,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -272,6 +270,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         generateCharacterSuggestion: () =>
           Promise.resolve({
             narrative: { origin: 'Moss-road caravan child' },
@@ -342,9 +341,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -363,9 +360,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: restartScripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: restartScripted.runtime }
     );
 
     const startupEventsAfterFirstRestart = restartedSession
@@ -417,9 +412,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     expect(
@@ -440,9 +433,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -465,9 +456,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     expect(

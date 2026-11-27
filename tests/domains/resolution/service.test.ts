@@ -690,7 +690,7 @@ describe('ResolutionService', () => {
           seed: 7
         }
       })
-    ).toThrowError(/auto.*contest/i);
+    ).toThrow(/auto.*contest/i);
   });
 
   it('rejects auto contests before evaluating invalid contest modifiers', () => {
@@ -746,7 +746,7 @@ describe('ResolutionService', () => {
           seed: 7
         }
       })
-    ).toThrowError('Auto resolution is not supported for contests');
+    ).toThrow('Auto resolution is not supported for contests');
 
     expect(() =>
       service.resolveContest({
@@ -762,7 +762,7 @@ describe('ResolutionService', () => {
           reasonCode: 'not_supported'
         }
       })
-    ).toThrowError('Auto resolution is not supported for contests');
+    ).toThrow('Auto resolution is not supported for contests');
   });
 
   it('rejects success_with_cost when the roll fails', () => {
@@ -780,7 +780,7 @@ describe('ResolutionService', () => {
         },
         requestedClassification: 'success_with_cost'
       })
-    ).toThrowError('success_with_cost is only valid on a successful resolution');
+    ).toThrow('success_with_cost is only valid on a successful resolution');
   });
 
   it('records nat_1 and nat_20 flags on rolled outcomes', () => {

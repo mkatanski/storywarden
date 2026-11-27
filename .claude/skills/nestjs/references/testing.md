@@ -127,16 +127,16 @@ the transform:
 
 - **Vite 8 and later** transform TypeScript with Oxc, which emits decorator metadata when the
   tsconfig that governs the spec files sets `experimentalDecorators` and
-  `emitDecoratorMetadata`. Vite's docs call this support partial: without the type checker,
-  Oxc cannot compute every type and falls back to `Object`. Class-typed constructor
-  parameters (what DI needs) work. Nx's `@nx/nest` generators and the `nest new` ESM scaffold
+  `emitDecoratorMetadata`. Without the type checker, Oxc falls back to `Object` for types it
+  cannot compute, exactly where SWC does (the spike compared them case by case): a class
+  imported as a value works, which is what DI needs. The repo's tests run on it. Nx's `@nx/nest` generators and the `nest new` ESM scaffold
   both rely on it: Nx refuses Vitest with Vite below 8
   (`packages/nest/src/utils/assert-vitest-supported.ts` in nrwl/nx 24.1), and the scaffold's
   `vitest.config.ts` has no SWC plugin, only `resolve: { tsconfigPaths: true }`.
 - **Vite 7 and earlier** transform with esbuild, which drops the metadata. Dependencies are then
-  silently `undefined`. The repo is on Vitest 3 today, so this applies until it upgrades.
-- **`unplugin-swc`** (the Nest docs' SWC recipe) replaces the transform with SWC (it sets
-  `esbuild: false, oxc: false`) and works on any Vite version, with full metadata:
+  silently `undefined`.
+- **`unplugin-swc`** (the Nest docs' SWC recipe, and this repo's fallback) replaces the
+  transform with SWC (it sets `esbuild: false, oxc: false`) and works on any Vite version:
 
 ```ts
 // vitest.config.mts

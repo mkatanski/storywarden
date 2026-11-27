@@ -61,6 +61,8 @@ export async function openCampaignSession(
     }
 
     const session = openLiveSession(appScope, env, {
+      systemsRoot: options.systemsRoot,
+      mcpServerEntry: options.mcpServerEntry,
       campaignId: campaign.id,
       campaignName: campaign.name,
       playMode: campaign.playMode,
@@ -70,7 +72,7 @@ export async function openCampaignSession(
       advancementProviders,
       advancementDerivedStateLookup: resolveAdvancementLookup(
         options.advancementDerivedStateLookup,
-        () => loadInstalledSystem(campaign, advancementProviders),
+        () => loadInstalledSystem(options.systemsRoot, campaign, advancementProviders),
         advancementProviders
       ),
       generateCharacterSuggestion: options.generateCharacterSuggestion

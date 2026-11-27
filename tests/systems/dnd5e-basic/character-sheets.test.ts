@@ -88,7 +88,7 @@ describe('dnd5e-basic module', () => {
             className
           }
         })
-      ).toThrowError(/character sheet validation failed/i);
+      ).toThrow(/character sheet validation failed/i);
     }
   });
 
@@ -110,7 +110,7 @@ describe('dnd5e-basic module', () => {
           subclassSelectionId: 'life_domain'
         })
       )
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
     expect(() =>
       validator.validate(
         templateWith({
@@ -120,7 +120,7 @@ describe('dnd5e-basic module', () => {
           subclassSelectionId: 'champion'
         })
       )
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
     expect(() =>
       validator.validate(
         templateWith({
@@ -130,7 +130,7 @@ describe('dnd5e-basic module', () => {
           subclassSelectionId: 'life_domain'
         })
       )
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
     expect(() =>
       validator.validate(
         templateWith({
@@ -138,13 +138,13 @@ describe('dnd5e-basic module', () => {
           level: 3
         })
       )
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
     expect(() =>
       validator.validate({
         ...mismatchedLevel,
         mechanics: mismatchedMechanics
       })
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
   });
 
   it('rejects level 1-2 prepared level 2 Cleric spells', () => {
@@ -176,7 +176,7 @@ describe('dnd5e-basic module', () => {
           preparedSpells: ['bless', 'aid']
         }
       })
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
   });
 
   it('starts a prompt-assisted character draft', async () => {

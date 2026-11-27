@@ -154,7 +154,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Unknown advancement-derived-state provider: unknown_provider/);
+    ).toThrow(/Unknown advancement-derived-state provider: unknown_provider/);
   });
 
   it('knows only the advancement providers of the registry it is given', () => {
@@ -192,7 +192,7 @@ describe('loadSystemModule', () => {
     ).toBe('custom_provider');
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Unknown advancement-derived-state provider: custom_provider/);
+    ).toThrow(/Unknown advancement-derived-state provider: custom_provider/);
   });
 
   it('rejects duplicate capability family declarations in the module manifest', () => {
@@ -207,6 +207,6 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Duplicate capability family id: rules_compendium_access/);
+    ).toThrow(/Duplicate capability family id: rules_compendium_access/);
   });
 });

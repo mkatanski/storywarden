@@ -31,11 +31,12 @@ function facadeAgentRuntime(
 }
 
 /**
- * Opens the use-cases facade on the configured data directory. The facade opens the process's one
- * app scope, and every onboarding handle, session handle and studio it opens shares it.
- * `dispose()` closes it, after which none of them can be used.
+ * Opens the use-cases facade on the configured data directory, with the system modules and the
+ * built MCP server at the paths the app passes in. The facade opens the process's one app scope,
+ * and every onboarding handle, session handle and studio it opens shares it. `dispose()` closes
+ * it, after which none of them can be used.
  */
-export function openStorywarden(env: EnvInput, options: StorywardenOptions = {}): Storywarden {
+export function openStorywarden(env: EnvInput, options: StorywardenOptions): Storywarden {
   const config = loadConfig(env);
   const dataDir = path.resolve(config.dataDir);
   const appScope = AppScope.open(databaseFileIn(dataDir));
@@ -50,7 +51,7 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions = {})
   };
 
   return {
-    listSystems: () => listSystemSummaries(context.advancementProviders),
+    listSystems: () => listSystemSummaries(options.systemsRoot, context.advancementProviders),
     listCampaigns: () => listCampaignSummaries(appScope.campaign),
     createCampaign: (input) => createCampaign(context, input),
     resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),

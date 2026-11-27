@@ -112,18 +112,23 @@ skill.
 
 - `--framework express|fastify|koa|nest|none` (default `none`).
 - `--bundler tsc|rolldown|esbuild|webpack`: default `tsc` in a TS solution setup, `rolldown`
-  otherwise. esbuild and rolldown drop decorator metadata (Nest needs it), so for Nest code use
-  `@nx/nest:application` or a `tsc`/SWC build.
+  otherwise. rolldown 1.3 emits decorator metadata: Oxc reads `experimentalDecorators` and
+  `emitDecoratorMetadata` from the tsconfig (or `transform.decorator`) and agrees with SWC on
+  every case the spike tried. It needs `output.keepNames: true` for Nest and CQRS, and its Oxc
+  helpers (`@oxc-project/runtime`) must be bundled, not external. esbuild drops the metadata.
+  `--framework nest` ignores `--bundler` and writes the webpack app of `@nx/nest:application`.
 - `--unitTestRunner jest|vitest|none`, `--e2eTestRunner jest|vitest|none`, `--port`, `--docker`.
-- Non-webpack apps get `serve` inferred from a header in `src/main.ts` and run with
-  `node --watch` (Node 22.18+):
+- Non-webpack apps get `serve` inferred by `@nx/js/node` from a header in `src/main.ts`, and it
+  runs `node --watch src/main.ts` (Node 22.18+):
 
   ```ts
   #!/usr/bin/env node
   // @nx-target-name: serve
   ```
 
-  Those apps are ESM and import `./x.ts` with `rewriteRelativeImportExtensions`.
+  Those apps are ESM and import `./x.ts` with `rewriteRelativeImportExtensions`. Node's type
+  stripping cannot run this repo's code (decorators and parameter properties), so the repo's
+  apps run from their bundles; `@nx/rolldown/plugin` itself infers only `build`.
 
 ## After generating
 

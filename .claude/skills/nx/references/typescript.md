@@ -182,4 +182,4 @@ documented setup for workspaces that want TS 7's `tsc`:
 ```
 
 `@nx/js/typescript` can then use `compiler: 'tsgo'`. The Nest CLI and schematics need
-TypeScript 6. The repo is on 5.9 today; the spike picks the version.
+TypeScript 6. The repo pins `typescript` to `~6.0.3` (spike, section 2).

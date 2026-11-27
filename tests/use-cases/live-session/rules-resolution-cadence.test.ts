@@ -9,6 +9,7 @@ import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.
 import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -21,9 +22,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     scripted.queueRuns({
       toolCalls: [
@@ -116,9 +115,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -171,6 +168,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: async ({ input, callTool }) => {
             const actorCharacterId =
@@ -255,14 +253,14 @@ describe('createLiveSession', () => {
     );
 
     // A tool that fails inside the run fails the turn and marks it failed.
-    await expect(session.runGmTurn('wrong campaign')).rejects.toThrowError(
+    await expect(session.runGmTurn('wrong campaign')).rejects.toThrow(
       'Resolution character not found: pc-other-campaign'
     );
     expect(turns.getLatestForSession(session.session.id)).toMatchObject({
       status: 'failed',
       gmResponseEventId: null
     });
-    await expect(session.runGmTurn('wrong version')).rejects.toThrowError(
+    await expect(session.runGmTurn('wrong version')).rejects.toThrow(
       'Resolution character not found: pc-other-version'
     );
     expect(turns.getLatestForSession(session.session.id)).toMatchObject({
@@ -317,9 +315,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     characterId = session.characters.importTemplate('apprentice-scout').characterId;
@@ -350,6 +346,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: ({ input }) => {
             packets.push(parseGmInput(input).packet);
@@ -384,9 +381,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     expect(session.searchRules('initiative')).toEqual({ title: 'Initiative' });

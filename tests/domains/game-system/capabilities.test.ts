@@ -40,7 +40,7 @@ describe('capability foundation types', () => {
       capabilityDeclarationSchema.parse({
         families: ['rules_compendium_access', 'rules_compendium_access']
       })
-    ).toThrowError(/Duplicate capability family id: rules_compendium_access/);
+    ).toThrow(/Duplicate capability family id: rules_compendium_access/);
   });
 
   it('keeps canonical advancement state separate from derived outputs', () => {
@@ -102,7 +102,7 @@ describe('capability foundation types', () => {
   });
 
   it('requires explicit kind and id for pack-scoped refs', () => {
-    expect(() => packScopedRefSchema.parse({ id: 'magic_missile' })).toThrowError(/kind/i);
+    expect(() => packScopedRefSchema.parse({ id: 'magic_missile' })).toThrow(/kind/i);
   });
 
   it('requires advancement-derived-state config when the family is declared', () => {
@@ -129,7 +129,7 @@ describe('capability foundation types', () => {
           config: 'capabilities/advancement-derived-state.yaml'
         }
       })
-    ).toThrowError(/advancement_derived_actor_state/i);
+    ).toThrow(/advancement_derived_actor_state/i);
   });
 
   it('requires derived-output metadata and rejects duplicate non-access ids', () => {
@@ -174,7 +174,7 @@ describe('capability foundation types', () => {
           { kind: 'numeric_value', id: 'granted_feature', value: 1 }
         ]
       })
-    ).toThrowError(/Duplicate derived output id: granted_feature/);
+    ).toThrow(/Duplicate derived output id: granted_feature/);
 
     expect(() =>
       derivedOutputDocumentSchema.parse({
@@ -187,6 +187,6 @@ describe('capability foundation types', () => {
           { kind: 'numeric_value', id: 'proficiency_bonus', value: 3 }
         ]
       })
-    ).toThrowError(/Duplicate derived output id: proficiency_bonus/);
+    ).toThrow(/Duplicate derived output id: proficiency_bonus/);
   });
 });

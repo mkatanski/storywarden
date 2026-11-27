@@ -4,7 +4,6 @@ import {
 } from '#domains/actors/index.js';
 import { toDirectoryUrl } from '#domains/campaign/index.js';
 import {
-  DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
   loadPinnedSystemModule,
   loadSystemModule,
@@ -14,32 +13,37 @@ import type { SystemSummary } from '../api/views.js';
 
 type PinnedSystem = { systemModuleId: string; systemModuleVersion: string };
 
-function getInstalledSystems(advancementProviders: AdvancementDerivedStateProviderRegistry) {
-  return discoverInstalledModules(toDirectoryUrl(DEFAULT_SYSTEMS_ROOT)).map((entry) =>
+function getInstalledSystems(
+  systemsRoot: string,
+  advancementProviders: AdvancementDerivedStateProviderRegistry
+) {
+  return discoverInstalledModules(toDirectoryUrl(systemsRoot)).map((entry) =>
     loadSystemModule(toDirectoryUrl(entry.rootDir), advancementProviders)
   );
 }
 
 export function findInstalledSystem(
+  systemsRoot: string,
   systemModuleId: string,
   systemModuleVersion: string,
   advancementProviders: AdvancementDerivedStateProviderRegistry
 ) {
-  return getInstalledSystems(advancementProviders).find(
+  return getInstalledSystems(systemsRoot, advancementProviders).find(
     (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
   );
 }
 
 /**
- * Loads only the installed module a campaign is pinned to. Fails with `Installed system not
- * found: <id>@<version>` when no installed module directory matches the pin.
+ * Loads only the installed module under `systemsRoot` that a campaign is pinned to. Fails with
+ * `Installed system not found: <id>@<version>` when no installed module directory matches the pin.
  */
 export function loadInstalledSystem(
+  systemsRoot: string,
   campaign: PinnedSystem,
   advancementProviders: AdvancementDerivedStateProviderRegistry
 ): LoadedSystemModule {
   const { systemModuleId, systemModuleVersion } = campaign;
-  const installed = discoverInstalledModules(toDirectoryUrl(DEFAULT_SYSTEMS_ROOT)).some(
+  const installed = discoverInstalledModules(toDirectoryUrl(systemsRoot)).some(
     (entry) => entry.id === systemModuleId && entry.version === systemModuleVersion
   );
 
@@ -48,7 +52,7 @@ export function loadInstalledSystem(
   }
 
   return loadPinnedSystemModule(
-    DEFAULT_SYSTEMS_ROOT,
+    systemsRoot,
     systemModuleId,
     systemModuleVersion,
     advancementProviders
@@ -56,9 +60,10 @@ export function loadInstalledSystem(
 }
 
 export function listSystemSummaries(
+  systemsRoot: string,
   advancementProviders: AdvancementDerivedStateProviderRegistry
 ): SystemSummary[] {
-  return getInstalledSystems(advancementProviders).map((system) => ({
+  return getInstalledSystems(systemsRoot, advancementProviders).map((system) => ({
     id: system.id,
     version: system.version,
     displayName: system.displayName,

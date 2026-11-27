@@ -4,6 +4,12 @@ Sources: docs.nestjs.com "Recipes > nest-commander" and "MCP" (overview, primiti
 transports, testing, migration); nest-commander.jaymcdoniel.dev; the published packages.
 Checked 2026-11-27: `nest-commander` 3.21.0, `nest-commander-testing` 3.6.0, `@nestjs/mcp` 0.0.5.
 
+What this repo uses (spike sections 4 and 5, target spec section 14): `module-check` runs on a
+plain Nest application context and parses its arguments with `node:util` `parseArgs`, not
+`nest-commander` (70 ms faster to start, no CommonJS dependency, no override); the MCP server
+is an own thin wrapper over the MCP SDK, not `@nestjs/mcp`, because of the registration, order
+and error points below. The rest of this file describes both libraries for when that changes.
+
 ## Contents
 
 - `nest-commander`: commands, options, bootstrapping
@@ -88,12 +94,12 @@ Jest spies; with Vitest use `vi.spyOn`.
 - Third-party, maintained by Jay McDoniel; active (3.21.0 on 2026-08-31 moved to NestJS 12),
   about a million downloads a week.
 - **CommonJS package.** It `require`s the ESM-only Nest 12 packages through `require(esm)`
-  (Node 20.19+ / 22.12+). Importing it from an ESM app relies on Node's CommonJS named-export
-  detection; verify in the toolchain spike.
+  (Node 20.19+ / 22.12+). The spike ran 3.21 from an ESM build on Nest 12: named imports,
+  `--help` and injection by type work.
 - **Peer-dependency warning.** It pins `@golevelup/nestjs-discovery@7.0.3`, whose peers allow
   only Nest 11, so `npm install` with Nest 12 prints `ERESOLVE overriding peer dependency`
-  (upstream issue #1259). Discovery 7.1.0 accepts Nest 12; an npm `overrides` entry is the usual
-  fix. Check that it runs before relying on it.
+  (upstream issue #1259). Discovery 7.1.0 accepts Nest 12, and an npm `overrides` entry that
+  pins it silences the warning.
 
 ## MCP on Nest: what exists
 
@@ -175,7 +181,12 @@ await app.close();
 | a `CallToolResult`                    | passed through unchanged                               |
 
 - An `HttpException` (`NotFoundException`, `BadRequestException`, ...) becomes an `isError: true`
-  result with its message. Any other error becomes "Internal server error" and is logged.
+  result with its message. Any other error becomes "Internal server error" and is logged, so
+  this repo's domain errors ("Character not found: nope") would no longer reach Codex verbatim.
+- `tools/list` follows the module structure: root providers first, then imported modules, then
+  the `providers` order, then method order. It is deterministic but implied, while this repo
+  pins an explicit order (the tool-table test). Registration happens once, by scanning at module
+  init; imperative registration (`McpRegistry.register()`) is an open pull request.
 - Tests: `connectMcpClient(moduleRef, { token? })` from `@nestjs/mcp/testing` connects an
   in-memory `@modelcontextprotocol/client` that goes through the whole pipeline.
 
@@ -187,7 +198,7 @@ a turn context). Before switching libraries, check:
 
 - the order in which tools are listed (discovery order versus today's registry order);
 - the JSON Schema each library produces from the same Zod schema;
-- the protocol revision and handshake Codex uses (the `stdio.legacy` option);
+- the protocol revision and handshake Codex uses (the `stdio.legacy` option; Codex 0.172 opens
+  with `2025-06-18`, which SDK v2 supports);
 - that the name `@Tool` does not clash with the repo's own `@Tool` decorator in
-  `src/tools/tool-decorator.ts` (a TC39 decorator, which cannot coexist with
-  `experimentalDecorators`; see `toolchain.md`).
+  `src/tools/tool-decorator.ts` (a legacy method decorator; see `toolchain.md`).

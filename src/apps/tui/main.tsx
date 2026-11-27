@@ -1,13 +1,23 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { render, type Instance } from 'ink';
-import { openStorywarden, type Storywarden } from '#use-cases/index.js';
+import { openStorywarden, type AppPaths, type Storywarden } from '#use-cases/index.js';
 import { App } from './app.js';
 import { createTuiController } from './controller/create-controller.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
 /** The exit code of a process ended by Ctrl+C (128 + SIGINT). */
 const FORCED_EXIT_CODE = 130;
+
+// The bundle, `apps/tui/dist/main.js`, sits three folders below the workspace root, as this file
+// does in the source tree.
+const workspaceRoot = new URL('../../../', import.meta.url);
+
+/** The workspace's system modules, and the MCP server bundle that the TUI's build builds first. */
+const appPaths: AppPaths = {
+  systemsRoot: fileURLToPath(new URL('systems/', workspaceRoot)),
+  mcpServerEntry: fileURLToPath(new URL('apps/mcp-server/dist/main.js', workspaceRoot))
+};
 
 /**
  * Leaves the TUI while a GM turn is still running. The Codex SDK call cannot be cancelled and would
@@ -31,7 +41,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     return;
   }
 
-  const storywarden = openStorywarden(env);
+  const storywarden = openStorywarden(env, appPaths);
   const instance: Instance = render(
     <App
       controller={createTuiController(storywarden)}

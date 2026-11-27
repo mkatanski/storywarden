@@ -17,6 +17,7 @@ import { gmSessionPaths } from '#use-cases/live-session/gm/paths.js';
 import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -51,9 +52,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     expect(session.campaign).toEqual({
@@ -77,6 +76,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: ({ input }) => {
             const gmInput = parseGmInput(input);
@@ -125,9 +125,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     const { turnContextFile } = gmSessionPaths(dataDir, session.campaign.id, session.session.id);
     const turnContexts: string[] = [];
@@ -166,9 +164,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     scripted.queueRuns({
       inputIncludes: ['Lifecycle kind: session_wrap_up'],
@@ -203,9 +199,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     scripted.queueRuns(() => {
       throw new Error('wrap-up failed');
@@ -245,9 +239,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -286,9 +278,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const secondTurn = await restartedSession.runGmTurn('Continue deeper.');
@@ -340,6 +330,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: async ({ input, callTool }) => {
             await callTool('update_scene_state', {
@@ -433,6 +424,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: ({ input }) => {
             packets.push(parseGmInput(input).packet);
@@ -498,6 +490,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: () => {
             throw new Error('Narration failed');
@@ -534,6 +527,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId: 'campaign-a',
         agentRuntime: createScriptedAgentRuntime({
           respond: async ({ input, callTool }) => {
@@ -561,6 +555,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId: 'campaign-b',
         agentRuntime: createScriptedAgentRuntime({
           respond: ({ input }) => {
@@ -596,9 +591,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     scripted.queueRuns({
       toolCalls: [
@@ -629,9 +622,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
     scripted.queueRuns({
       inputIncludes: ['Player input:\nScout the bridge.', '"Player: Scout the bridge."'],

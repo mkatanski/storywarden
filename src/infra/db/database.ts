@@ -65,6 +65,8 @@ export function runInTransaction<T>(db: GameDb, work: () => T): T {
   return db.transaction(work)();
 }
 
+// The migrations sit next to this file in the source tree, and next to each app bundle, whose
+// build copies them into `dist/migrations/`.
 function listMigrationFiles() {
   return fs
     .readdirSync(new URL('./migrations/', import.meta.url))

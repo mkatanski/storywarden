@@ -1,7 +1,7 @@
 old_path,new_path,notes
 src/apps/mcp-server/main.ts,apps/mcp-server/src/main.ts,app code
 src/apps/mcp-server/server.ts,apps/mcp-server/src/server.ts,app code; SW-85 replaces it with the thin wrapper over the MCP SDK (6.3)
-src/apps/module-check/main.ts,apps/module-check/src/main.ts,app code; SW-84 runs it on a Nest application context and parses its arguments with parseArgs (section 14)
+src/apps/module-check/main.ts,apps/module-check/src/main.ts,app code; phase 1 rewrites its relative import.meta.url path; SW-84 runs it on a Nest application context and parses its arguments with parseArgs (section 14)
 src/apps/tui/app.tsx,apps/tui/src/app.tsx,ink component
 src/apps/tui/commands/catalog.ts,apps/tui/src/commands/catalog.ts,app code
 src/apps/tui/commands/parse-command.ts,apps/tui/src/commands/parse-command.ts,app code
@@ -31,7 +31,7 @@ src/apps/tui/hooks/use-selection-tracking.ts,apps/tui/src/hooks/use-selection-tr
 src/apps/tui/hooks/use-selection.ts,apps/tui/src/hooks/use-selection.ts,app code
 src/apps/tui/hooks/use-slash-popup.ts,apps/tui/src/hooks/use-slash-popup.ts,app code
 src/apps/tui/hooks/use-submit.ts,apps/tui/src/hooks/use-submit.ts,app code
-src/apps/tui/main.tsx,apps/tui/src/main.tsx,ink component
+src/apps/tui/main.tsx,apps/tui/src/main.tsx,ink component; phase 1 rewrites its relative import.meta.url path
 src/apps/tui/markdown/index.ts,apps/tui/src/markdown/index.ts,public API (re-exports)
 src/apps/tui/markdown/marked-terminal.d.ts,apps/tui/src/markdown/marked-terminal.d.ts,type declarations
 src/apps/tui/markdown/render.ts,apps/tui/src/markdown/render.ts,app code
@@ -185,7 +185,7 @@ src/domains/game-system/diagnostics.ts,libs/game-systems/src/domain/module-diagn
 src/domains/game-system/discovery.ts,libs/game-systems/src/infrastructure/module-discovery.ts,functions
 src/domains/game-system/index.ts,libs/game-systems/src/index.ts,public API (re-exports)
 src/domains/game-system/module-loader.ts,libs/game-systems/src/infrastructure/system-module.loader.ts,loader
-src/domains/game-system/module-root.ts,libs/game-systems/src/infrastructure/module-root.ts,"functions; phase 1 rewrites its relative import.meta.url path; SW-74 resolves the systems root from the workspace or configuration, not from this file (section 14)"
+src/domains/game-system/module-root.ts,libs/game-systems/src/infrastructure/module-root.ts,functions; path containment only: each app passes the systems root in (section 14)
 src/domains/game-system/types.ts,libs/game-systems/src/application/system-module.types.ts,"types and schemas; application, not domain: it value-imports the definition schemas of other contexts"
 src/domains/game-system/validation.ts,libs/game-systems/src/infrastructure/system-module-inspection.ts,functions: reads and validates a module directory
 src/domains/game-system/validation/advancement-derived-state-config.ts,libs/game-systems/src/infrastructure/system-module-inspection/advancement-derived-state-config.ts,functions
@@ -274,7 +274,7 @@ src/infra/ai/runtime.ts,libs/core/src/ai/agent-runtime.port.ts,port: AgentRuntim
 src/infra/config/env-input.ts,libs/core/src/config/env-input.ts,types and constants
 src/infra/config/env.ts,libs/core/src/config/env.ts,functions
 src/infra/config/types.ts,libs/core/src/config/app-config.types.ts,types and schemas
-src/infra/db/database.ts,libs/core/src/database/database.ts,functions; SW-74 ships the migrations next to the bundle; SW-77 turns TransactionRunner into an abstract class (section 8)
+src/infra/db/database.ts,libs/core/src/database/database.ts,functions; each app build copies the migrations next to its bundle; SW-77 turns TransactionRunner into an abstract class (section 8)
 src/infra/db/migrations/0001_baseline.sql,libs/core/src/database/migrations/0001_baseline.sql,SQL migration
 src/infra/db/row-query.ts,libs/core/src/database/row-query.ts,functions
 src/infra/filesystem/contained-path.ts,libs/core/src/filesystem/contained-path.ts,class
@@ -314,8 +314,9 @@ src/tools/runtime-subjects.ts,libs/characters/src/presenters/mcp/runtime-subject
 src/tools/scene.ts,libs/campaigns/src/presenters/mcp/scene.tools.ts,MCP tools
 src/tools/schemas.ts,libs/core/src/mcp/common.dto.ts,tool DTO schemas shared by every presenters/mcp folder
 src/tools/tool-contract.ts,libs/core/src/mcp/tool-contract.ts,"functions; stays: input parsing, output validation and error texts of every tool (section 6)"
-src/tools/tool-decorator.ts,libs/core/src/mcp/tool.decorator.ts,"decorator; SW-74 rewrites it as a legacy decorator with the same API (spike, section 6); it stays"
+src/tools/tool-decorator.ts,libs/core/src/mcp/tool.decorator.ts,"decorator; a legacy decorator with the same API (spike, section 6); it stays"
 src/tools/tools-module.ts,libs/play/src/application/tool-server/tools.module.ts,module; SW-83 replaces it with TOOL_PROVIDERS (section 6.2)
+src/use-cases/api/app-paths.ts,libs/play/src/application/api/app-paths.types.ts,types and schemas
 src/use-cases/api/domain-types.ts,,deleted in phase 1: only re-exports; its lines move to libs/play/src/index.ts
 src/use-cases/api/handles.ts,libs/play/src/application/api/handles.types.ts,types and schemas
 src/use-cases/api/play-modes.ts,libs/play/src/application/api/play-modes.ts,functions
@@ -375,13 +376,13 @@ src/use-cases/storywarden/systems.ts,libs/play/src/application/storywarden/syste
 src/use-cases/storywarden/types.ts,libs/play/src/application/storywarden/storywarden.types.ts,types and schemas
 src/use-cases/studio.ts,libs/play/src/application/studio.ts,functions
 src/use-cases/studio/draft-agent.ts,libs/play/src/application/studio/draft-agent.ts,functions
-src/use-cases/tool-server/launch.ts,libs/play/src/application/tool-server/launch.ts,"functions; phase 1 rewrites its relative import.meta.url path; SW-74 launches the built MCP server instead of tsx, with the entry path from the app (section 14)"
+src/use-cases/tool-server/launch.ts,libs/play/src/application/tool-server/launch.ts,"functions; launches the built MCP server, with the entry path from the app; an injection token from SW-83 (section 14)"
 src/use-cases/tool-server/persistent-tool-registry.ts,libs/play/src/application/tool-server/persistent-tool-registry.ts,functions; SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)
 src/use-cases/tool-server/session-tool-registry.ts,libs/play/src/application/tool-server/session-tool-registry.ts,functions; SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)
 src/use-cases/tool-server/turn-context-file.ts,libs/play/src/infrastructure/turn-context-file.ts,functions
 tests/apps/mcp-server/__snapshots__/tools-list.json,apps/mcp-server-e2e/src/__snapshots__/tools-list.json,fixture; regression guard: the tools/list snapshot; .prettierignore follows it
 tests/apps/mcp-server/server-stdio.test.ts,apps/mcp-server-e2e/src/mcp-stdio.spec.ts,spec; regression guard: MCP stdio and the tools/list snapshot
-tests/apps/mcp-server/server.test.ts,apps/mcp-server/src/server.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder; SW-74 turns its McpServer and StdioServerTransport mock implementations into function expressions (Vitest 5 calls them with new)"
+tests/apps/mcp-server/server.test.ts,apps/mcp-server/src/server.spec.ts,"spec; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder"
 tests/apps/module-check/main.test.ts,apps/module-check/src/main.spec.ts,spec
 tests/apps/tui/app.test.tsx,apps/tui/src/app.spec.tsx,spec
 tests/apps/tui/commands/catalog.test.ts,apps/tui/src/commands/catalog.spec.ts,spec; phase 1 rewrites its relative import.meta.url paths
@@ -417,6 +418,7 @@ tests/architecture/boundaries.test.ts,,"deleted in phase 1; pins eslint/boundari
 tests/architecture/import-graph.test.ts,,deleted in phase 1; the Nx project graph and the layer rule replace it (SW-76)
 tests/architecture/import-graph.ts,,deleted in phase 1; helper of import-graph.test.ts
 tests/architecture/layout.test.ts,,"deleted in phase 1; checks the src/ layout, which the move retires; SW-76 adds tools/architecture specs"
+tests/architecture/no-type-import-injection.test.ts,tools/architecture/src/no-type-import-injection.spec.ts,"spec; pins eslint/no-type-import-injection.mjs, which stays; runs in the tools/architecture project that SW-76 adds"
 tests/domains/actors/actors-campaign-module.test.ts,libs/game-systems/src/bundled-systems/characters/characters-campaign-module.spec.ts,"spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository; loads real system modules, so it lives in game-systems; SW-80 rewrites it as characters.module.spec.ts"
 tests/domains/actors/advancement/character-derived-state-repository.test.ts,libs/characters/src/infrastructure/persistence/sqlite-character-derived-state.repository.spec.ts,spec; SW-76 seeds its campaign and session rows with @storywarden/core/testing instead of the campaigns repository
 tests/domains/actors/advancement/provider-registry.test.ts,libs/characters/src/application/advancement/provider-registry.spec.ts,spec
@@ -516,6 +518,7 @@ tests/shared/json-pointer.test.ts,libs/shared/src/util/json-pointer.spec.ts,spec
 tests/shared/json-schema.test.ts,libs/shared/src/util/json-schema.spec.ts,spec
 tests/shared/promise-try.test.ts,libs/shared/src/util/promise-try.spec.ts,spec
 tests/shared/visibility.test.ts,libs/shared/src/domain/visibility.spec.ts,spec
+tests/support/app-paths.ts,libs/play/src/testing/app-paths.ts,test support; phase 1 rewrites its relative import.meta.url paths
 tests/support/capability-enabled-system.ts,libs/play/src/testing/capability-enabled-system.ts,"test support; phase 1 takes the systems root from @storywarden/game-systems/testing instead of process.cwd(), because Nx runs each project's tests in its own folder"
 tests/support/defined.ts,libs/shared/src/testing/defined.ts,test support
 tests/support/expect.ts,libs/shared/src/testing/expect.ts,test support
@@ -528,6 +531,7 @@ tests/support/scripted-agent-runtime.test.ts,libs/core/src/testing/scripted-agen
 tests/support/scripted-agent-runtime.ts,libs/core/src/testing/scripted-agent-runtime.ts,test support
 tests/support/scripted-codex.ts,apps/mcp-server-e2e/src/support/scripted-codex.ts,test support
 tests/support/session-runtime-fixture.ts,libs/play/src/testing/session-runtime-fixture.ts,test support
+tests/support/systems-root.ts,libs/game-systems/src/testing/systems-root.ts,test support; phase 1 rewrites its relative import.meta.url paths
 tests/systems/dnd5e-basic/authoring-examples.test.ts,libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts,spec
 tests/systems/dnd5e-basic/character-sheets.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/character-sheets.spec.ts,spec
 tests/systems/dnd5e-basic/compendium-records.test.ts,libs/game-systems/src/bundled-systems/dnd5e-basic/compendium-records.spec.ts,spec

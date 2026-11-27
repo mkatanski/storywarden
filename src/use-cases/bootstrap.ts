@@ -45,7 +45,7 @@ function buildLiveSession(
 export function openLiveSession(
   appScope: AppScope,
   env: EnvInput,
-  options: Omit<LiveSessionOptions, 'dataDir'> = {}
+  options: Omit<LiveSessionOptions, 'dataDir'>
 ): LiveSession {
   const target = resolveLiveSessionTarget(env, { ...options, dataDir: appScope.dataDir });
 
@@ -60,7 +60,7 @@ export function openLiveSession(
  */
 export function createLiveSession(
   env: EnvInput,
-  options: LiveSessionOptions = {}
+  options: LiveSessionOptions
 ): StandaloneLiveSession {
   const target = resolveLiveSessionTarget(env, options);
   const appScope = AppScope.open(databaseFileIn(target.dataDir));

@@ -24,11 +24,13 @@ const mcpHarness = vi.hoisted(() => {
     }
   );
   const connect = vi.fn().mockResolvedValue(undefined);
-  const McpServer = vi.fn().mockImplementation(() => ({
-    registerTool: registerTool,
-    connect
-  }));
-  const StdioServerTransport = vi.fn().mockImplementation(() => ({}));
+  // `startMcpServer` calls both with `new`, which an arrow function cannot serve.
+  const McpServer = vi.fn().mockImplementation(function () {
+    return { registerTool, connect };
+  });
+  const StdioServerTransport = vi.fn().mockImplementation(function () {
+    return {};
+  });
 
   return {
     connect,

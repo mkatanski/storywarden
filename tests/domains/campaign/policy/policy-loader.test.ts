@@ -35,7 +35,7 @@ describe('loadCampaignPolicy', () => {
         campaignDir: new URL('../../../fixtures/campaign-invalid/', import.meta.url),
         version: 2
       })
-    ).toThrowError(/unrecognized_keys|unexpected|Zod/i);
+    ).toThrow(/unrecognized_keys|unexpected|Zod/i);
   });
 
   it('rejects a policy file when the YAML version does not match the requested version', () => {
@@ -44,6 +44,6 @@ describe('loadCampaignPolicy', () => {
         campaignDir: new URL('../../../fixtures/campaign-version-mismatch/', import.meta.url),
         version: 2
       })
-    ).toThrowError(/Policy version mismatch/i);
+    ).toThrow(/Policy version mismatch/i);
   });
 });

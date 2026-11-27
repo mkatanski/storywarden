@@ -246,7 +246,7 @@ describe('NarrativeStateService', () => {
         target: { kind: 'npc', id: 'missing_npc' },
         summary: 'This should fail before persistence.'
       })
-    ).toThrowError('Narrative ref not found: npc:missing_npc');
+    ).toThrow('Narrative ref not found: npc:missing_npc');
 
     expect(() =>
       service.upsertRelationshipState({
@@ -255,7 +255,7 @@ describe('NarrativeStateService', () => {
         target: { kind: 'location', id: 'broken_watchtower' },
         summary: 'Locations are not a valid trust target in this module.'
       })
-    ).toThrowError(/target ref kind .*trust/i);
+    ).toThrow(/target ref kind .*trust/i);
 
     expect(() =>
       service.upsertRelationshipState({
@@ -264,7 +264,7 @@ describe('NarrativeStateService', () => {
         target: { kind: 'location', id: 'broken_watchtower' },
         summary: 'Undeclared kinds must not be accepted.'
       })
-    ).toThrowError(/unknown relationship kind/i);
+    ).toThrow(/unknown relationship kind/i);
 
     expect(relationships.listByCampaign(campaignId)).toEqual([]);
   });
@@ -321,7 +321,7 @@ describe('NarrativeStateService', () => {
         detail: { debt: 'untracked' },
         visibility: 'gm_hidden'
       })
-    ).toThrowError(/invalid visibility override/i);
+    ).toThrow(/invalid visibility override/i);
   });
 
   it('treats non-directional relationships as one durable edge regardless of input order', () => {
@@ -422,7 +422,7 @@ describe('NarrativeStateService', () => {
         summary: 'Nim trusts Elsa.',
         rankKey: 'trusted'
       })
-    ).toThrowError(/does not allow rankKey/i);
+    ).toThrow(/does not allow rankKey/i);
 
     expect(() =>
       service.upsertRelationshipState({
@@ -432,7 +432,7 @@ describe('NarrativeStateService', () => {
         summary: 'Nim has standing with Elsa.',
         strengthValue: 2
       })
-    ).toThrowError(/does not allow strengthValue/i);
+    ).toThrow(/does not allow strengthValue/i);
 
     expect(() =>
       service.upsertRelationshipState({
@@ -442,7 +442,7 @@ describe('NarrativeStateService', () => {
         summary: 'Nim and Elsa are bound by oath.',
         strengthValue: 1
       })
-    ).toThrowError(/does not allow numeric or ranked values/i);
+    ).toThrow(/does not allow numeric or ranked values/i);
 
     expect(relationships.listByCampaign(campaignId)).toEqual([]);
   });
@@ -465,7 +465,7 @@ describe('NarrativeStateService', () => {
         summary: 'Missing the required debt field.',
         detail: {}
       })
-    ).toThrowError(/detail validation failed/i);
+    ).toThrow(/detail validation failed/i);
 
     expect(() =>
       service.recordNarrativeConsequence({
@@ -479,7 +479,7 @@ describe('NarrativeStateService', () => {
           clue: 'smoke in the water'
         }
       })
-    ).toThrowError(/detail validation failed/i);
+    ).toThrow(/detail validation failed/i);
 
     expect(consequences.listByCampaign(campaignId)).toEqual([]);
   });
@@ -567,7 +567,7 @@ describe('NarrativeStateService', () => {
         target: { kind: 'location', id: 'broken_watchtower' },
         summary: 'This should be rejected.'
       })
-    ).toThrowError(/cannot change thread kind/i);
+    ).toThrow(/cannot change thread kind/i);
 
     expect(() =>
       service.advanceNarrativeThread({
@@ -579,7 +579,7 @@ describe('NarrativeStateService', () => {
         summary: 'This should be rejected.',
         visibility: 'gm_hidden'
       })
-    ).toThrowError(/cannot change thread visibility/i);
+    ).toThrow(/cannot change thread visibility/i);
 
     expect(() =>
       service.advanceNarrativeThread({
@@ -590,7 +590,7 @@ describe('NarrativeStateService', () => {
         target: { kind: 'location', id: 'old_quarry' },
         summary: 'This should be rejected.'
       })
-    ).toThrowError(/cannot change thread target/i);
+    ).toThrow(/cannot change thread target/i);
 
     service.promoteNarrativeState({
       stateType: 'thread',
@@ -608,7 +608,7 @@ describe('NarrativeStateService', () => {
         summary: 'This should be rejected.',
         promotion: 'none'
       })
-    ).toThrowError(/cannot change thread promotion/i);
+    ).toThrow(/cannot change thread promotion/i);
   });
 
   it('requires explicit terminal resolution inputs and enforces per-record-type transitions', () => {
@@ -654,7 +654,7 @@ describe('NarrativeStateService', () => {
         terminalStatus: 'retired',
         reasonCode: 'invalid_for_threads'
       })
-    ).toThrowError(/invalid terminal transition for thread/i);
+    ).toThrow(/invalid terminal transition for thread/i);
 
     expect(() =>
       service.resolveNarrativeState({
@@ -663,7 +663,7 @@ describe('NarrativeStateService', () => {
         terminalStatus: 'retired',
         reasonCode: ''
       })
-    ).toThrowError(/reasonCode/i);
+    ).toThrow(/reasonCode/i);
 
     expect(() =>
       service.resolveNarrativeState({
@@ -673,7 +673,7 @@ describe('NarrativeStateService', () => {
         reasonCode: 'bad_replacement',
         replacementStateId: 'missing_state'
       })
-    ).toThrowError(/replacement narrative state not found/i);
+    ).toThrow(/replacement narrative state not found/i);
 
     const resolved = service.resolveNarrativeState({
       stateType: 'consequence',

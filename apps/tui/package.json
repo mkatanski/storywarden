@@ -1,0 +1,33 @@
+{
+  "name": "@storywarden/tui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@inkjs/ui": "^2.0.0",
+    "@openai/codex-sdk": "^0.172.0",
+    "ajv": "^8.17.1",
+    "better-sqlite3": "^13.2.0",
+    "chalk": "^5.6.2",
+    "ink": "^7.0.1",
+    "marked": "^15.0.12",
+    "marked-terminal": "^7.3.0",
+    "react": "^19.2.5",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.0"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "codex-dm",
+      "@storywarden/mcp-server"
+    ],
+    "targets": {
+      "serve": {
+        "command": "node apps/tui/dist/main.js",
+        "dependsOn": [
+          "build"
+        ]
+      }
+    }
+  }
+}

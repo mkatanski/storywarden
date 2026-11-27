@@ -7,20 +7,22 @@ Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex 
 Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use` picks it up.
 
 - `npm install`
-- `npm run dev`
+- `npm run dev` (builds the TUI and the MCP server, then starts the TUI)
 - `npm run module:check -- reference-adventure@0.1.0`
 - `npm test`
 - `npm run check`
 - `npm run lint`
 - `npm run format` (or `npm run format:check`)
 
-CI runs `format:check`, `lint`, `check`, `test` and `module:check` on pull requests to `main` and on pushes to `main`.
+The repo is an [Nx](https://nx.dev) workspace, and the scripts above run Nx targets: each app in `apps/` is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test build check-modules` runs every check at once.
+
+CI runs Prettier and those Nx targets on pull requests to `main` (the tasks a change affects) and on pushes to `main` (all of them).
 
 `main` only changes through squash-merged pull requests. After cloning, run `git config core.hooksPath .githooks` once to enable the `pre-push` hook that blocks pushes to `main`.
 
 If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
 
-- `./node_modules/.bin/vitest run --exclude '.worktrees/**'`
+- `npm test -- --exclude '.worktrees/**'`
 
 In the live REPL:
 

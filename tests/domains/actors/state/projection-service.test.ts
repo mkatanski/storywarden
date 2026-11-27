@@ -287,7 +287,7 @@ describe('CharacterStateProjectionService', () => {
         character,
         trigger: 'reloaded'
       })
-    ).toThrowError(/Cannot reconcile runtime resources without definitions: orphaned/);
+    ).toThrow(/Cannot reconcile runtime resources without definitions: orphaned/);
   });
 
   it('fails when active effects are orphaned from module definitions', () => {
@@ -309,6 +309,6 @@ describe('CharacterStateProjectionService', () => {
         character,
         trigger: 'reloaded'
       })
-    ).toThrowError(/Cannot reconcile active effects without definitions: orphaned_effect/);
+    ).toThrow(/Cannot reconcile active effects without definitions: orphaned_effect/);
   });
 });

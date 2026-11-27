@@ -6,7 +6,13 @@ import { expect } from '../../../support/expect.js';
 import { createTuiController, type TuiController } from '#apps/tui/controller/create-controller.js';
 import type { Reply } from '#apps/tui/controller/state.js';
 import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { openStorywarden, type Storywarden, type StorywardenOptions } from '#use-cases/index.js';
+import {
+  openStorywarden,
+  type AppPaths,
+  type Storywarden,
+  type StorywardenOptions
+} from '#use-cases/index.js';
+import { testAppPaths } from '../../../support/app-paths.js';
 import { parseGmInput } from '../../../support/gm-input.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 
@@ -28,10 +34,11 @@ async function createTempDir() {
   return dir;
 }
 
-function open(dataDir: string, options: StorywardenOptions) {
+/** The facade on the repository's systems and MCP server bundle, with the test's injections. */
+function open(dataDir: string, injected: Omit<StorywardenOptions, keyof AppPaths>) {
   const storywarden = openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
-    options
+    { ...testAppPaths, ...injected }
   );
   openFacades.push(storywarden);
   return { storywarden, controller: createTuiController(storywarden) };

@@ -141,34 +141,34 @@ describe('NarrativeRefResolver', () => {
         kind: 'campaign',
         id: otherCampaignId
       })
-    ).toThrowError(`Narrative ref not found: campaign:${otherCampaignId}`);
+    ).toThrow(`Narrative ref not found: campaign:${otherCampaignId}`);
 
     expect(() =>
       resolver.assertResolvable({
         kind: 'character',
         id: 'pc_2'
       })
-    ).toThrowError('Narrative ref not found: character:pc_2');
+    ).toThrow('Narrative ref not found: character:pc_2');
 
     expect(() =>
       resolver.assertResolvable({
         kind: 'npc',
         id: 'retired_scout'
       })
-    ).toThrowError('Narrative ref not found: npc:retired_scout');
+    ).toThrow('Narrative ref not found: npc:retired_scout');
 
     expect(() =>
       resolver.assertResolvable({
         kind: 'location',
         id: 'missing_location'
       })
-    ).toThrowError('Narrative ref not found: location:missing_location');
+    ).toThrow('Narrative ref not found: location:missing_location');
 
     expect(() =>
       resolver.assertResolvable({
         kind: 'campaign',
         id: campaignId + '_missing'
       })
-    ).toThrowError(`Narrative ref not found: campaign:${campaignId}_missing`);
+    ).toThrow(`Narrative ref not found: campaign:${campaignId}_missing`);
   });
 });

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { defined } from './defined.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from './systems-root.js';
 import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
 import type { SessionScopeInput } from '#use-cases/scopes/session-scope.js';
@@ -42,7 +42,7 @@ export async function createSessionFixture(
   const campaignScope = new CampaignScope(storage, {
     campaign: { id: campaignId, systemModuleId, systemModuleVersion },
     system: loadPinnedSystemModule(
-      DEFAULT_SYSTEMS_ROOT,
+      REPO_SYSTEMS_ROOT,
       systemModuleId,
       systemModuleVersion,
       builtInAdvancementProviders

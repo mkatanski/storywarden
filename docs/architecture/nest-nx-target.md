@@ -1457,6 +1457,33 @@ The spike's order, with the layout each step leaves behind:
    into the projects of 1.2, each with its own Vitest config.
 3. **SW-100** fixes the flaky TUI frame wait before tests run in parallel.
 
+### How SW-74 applied it
+
+Where the interim layout forced a choice the items above leave open:
+
+- **The root project** is the root `package.json`, so its Nx name is the package name,
+  `codex-dm`. It declares its targets in that file's `nx` key: `test` (inferred by `@nx/vitest`)
+  depends on `@storywarden/mcp-server:build`; `typecheck` runs `tsc` (no emit); `lint` runs
+  `eslint . --ignore-pattern 'apps/**'`, because the app shells lint their own files.
+- **TypeScript** is not yet the solution setup: `tsconfig.json` extends `tsconfig.base.json` and
+  includes `src/`, `tests/`, `tools/build/` and the rolldown configs. `@nx/js/typescript` is not
+  registered, because it infers no target for the workspace root. SW-75 adds both with the
+  libraries.
+- **The bundles** come from one helper, `tools/build/app-bundle.ts` (`defineAppBundle`), which
+  also copies the migrations. Only the TUI has a `serve` target: the MCP server needs a session's
+  arguments, and `check-modules` runs module-check.
+- **The paths** an app resolves from its bundle reach the use cases as `AppPaths`
+  (`systemsRoot`, `mcpServerEntry`) in the options of `openStorywarden` and the live session;
+  `checkInstalledModules` takes `systemsRoot`. Both app entries and their bundles sit three
+  folders below the workspace root, so one relative URL serves the sources and the bundle. Specs
+  take the paths from `tests/support/systems-root.ts` and `tests/support/app-paths.ts`, which the
+  file map sends to game-systems' and play's `testing/`.
+- **The local ESLint rule's spec** is `tests/architecture/no-type-import-injection.test.ts` until
+  the move; the file map sends it to `tools/architecture/`, which SW-76 makes a project.
+- **Tests** keep running one file at a time (`fileParallelism: false`) until SW-100.
+- **CI** runs `lint typecheck test build check-modules`; SW-75 adds `e2e` with
+  `apps/mcp-server-e2e`.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

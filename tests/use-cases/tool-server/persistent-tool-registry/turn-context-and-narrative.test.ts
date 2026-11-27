@@ -14,6 +14,7 @@ import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-
 import { openMcpProcessRegistry } from '../../../support/mcp-process-registry.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -26,7 +27,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: scripted.runtime }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -78,7 +79,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: scripted.runtime }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -279,7 +280,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const registry = createPersistentToolRegistry({

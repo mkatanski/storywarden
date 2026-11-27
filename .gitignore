@@ -5,6 +5,8 @@ dist
 !.env.example
 .codex-dm-data
 coverage
+.nx/cache
+.nx/workspace-data
 
 # Claude Code reads CLAUDE.md and the skills in .claude/skills/ from the repo. Keep them
 # tracked even when a global gitignore excludes them, but keep local session files out.

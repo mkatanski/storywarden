@@ -6,17 +6,18 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from '../../../support/systems-root.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
 import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
 function loadBundledSystem(systemId: string, systemVersion: string) {
   return loadPinnedSystemModule(
-    DEFAULT_SYSTEMS_ROOT,
+    REPO_SYSTEMS_ROOT,
     systemId,
     systemVersion,
     builtInAdvancementProviders
@@ -29,7 +30,7 @@ describe('createPersistentToolRegistry', () => {
     const emptySystemsRoot = await createTempDir();
     const session = createLiveSession(
       { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
     const options = {
       campaignId: 'default-campaign',
@@ -55,14 +56,14 @@ describe('createPersistentToolRegistry', () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(
       { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     expect(() =>
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-        systemsRoot: DEFAULT_SYSTEMS_ROOT,
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         sessionId: session.session.id,
@@ -80,7 +81,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -135,7 +136,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const mismatchedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
@@ -207,7 +208,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -237,12 +238,12 @@ describe('createPersistentToolRegistry', () => {
       createPersistentToolRegistry({
         campaignId: 'campaign-1',
         dataFile,
-        systemsRoot: DEFAULT_SYSTEMS_ROOT,
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '../../outside',
         sessionId: 'session-1'
       })
-    ).toThrowError(/escapes systems root/);
+    ).toThrow(/escapes systems root/);
   });
 
   it('fails fast when the requested campaign does not exist', async () => {
@@ -252,7 +253,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -276,7 +277,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -319,7 +320,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -343,7 +344,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      { agentRuntime: createScriptedAgentRuntime().runtime }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const registry = createPersistentToolRegistry({

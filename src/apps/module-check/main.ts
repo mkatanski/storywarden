@@ -9,6 +9,10 @@ import {
 import { promiseTry } from '#shared/promise-try.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
+// The bundle, `apps/module-check/dist/main.js`, sits three folders below the workspace root, as
+// this file does in the source tree.
+const SYSTEMS_ROOT = new URL('../../../systems/', import.meta.url);
+
 export function main(argv = process.argv.slice(2)) {
   return promiseTry(() => {
     const targetArg = argv.find((argument) => argument !== '--');
@@ -33,7 +37,7 @@ export function main(argv = process.argv.slice(2)) {
       }
     }
 
-    const result = checkInstalledModules({ target });
+    const result = checkInstalledModules({ systemsRoot: SYSTEMS_ROOT, target });
 
     if (result.hasErrors) {
       console.error(formatModuleDiagnostics(result.diagnostics));

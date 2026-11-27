@@ -167,8 +167,10 @@ jobs:
 - `nx format:check` runs the formatter Nx detects (oxfmt or Prettier). Plain
   `prettier --check .` is fine and checks every file, not only affected ones.
 - For full runs (`push` to `main`, a nightly), use `nx run-many -t ...` instead of `affected`.
-  Repo checks that are not tied to one project (this repo's `module:check` over `systems/`) need a
-  target on some project, or stay a plain npm script step.
+  Repo checks that are not tied to one project need a target on some project: this repo's
+  module check over `systems/` is the `check-modules` target of `@storywarden/module-check`,
+  with `{workspaceRoot}/systems/**/*` as an input. `.github/workflows/ci.yml` is the repo's
+  version of this workflow, with Nx's local cache carried by `actions/cache` (`~/.nx`).
 - `nx g @nx/workspace:ci-workflow --ci=github` generates a workflow, with Nx Cloud steps to strip.
 - Nx Cloud (`nxCloudId`, `npx nx-cloud start-ci-run`, `start-workers`) adds remote cache and
   distribution; not used here.

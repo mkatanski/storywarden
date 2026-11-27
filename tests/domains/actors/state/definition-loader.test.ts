@@ -137,7 +137,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/duplicate resource id/i);
+    ).toThrow(/duplicate resource id/i);
   });
 
   it('rejects definition ids that are blank after trimming', () => {
@@ -169,7 +169,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/"effects",\s*0,\s*"id"/i);
+    ).toThrow(/"effects",\s*0,\s*"id"/i);
   });
 
   it('rejects duplicate recovery ids', () => {
@@ -213,7 +213,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/duplicate recovery id/i);
+    ).toThrow(/duplicate recovery id/i);
   });
 
   it('rejects duplicate effect ids', () => {
@@ -250,7 +250,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/duplicate effect id/i);
+    ).toThrow(/duplicate effect id/i);
   });
 
   it('rejects invalid character_pointer.path values', () => {
@@ -283,7 +283,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/invalid json pointer/i);
+    ).toThrow(/invalid json pointer/i);
   });
 
   it('rejects unresolved recovery resource references', () => {
@@ -324,7 +324,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/resourceChanges.*missing_resource/i);
+    ).toThrow(/resourceChanges.*missing_resource/i);
   });
 
   it('rejects unresolved recovery effect references', () => {
@@ -365,7 +365,7 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/effectChanges.*missing_effect/i);
+    ).toThrow(/effectChanges.*missing_effect/i);
   });
 
   it('rejects unresolved until_recovery references', () => {
@@ -404,6 +404,6 @@ describe('loadCharacterStateDefinitions', () => {
         resourcesPath,
         effectsPath
       })
-    ).toThrowError(/until_recovery.*missing_recovery/i);
+    ).toThrow(/until_recovery.*missing_recovery/i);
   });
 });

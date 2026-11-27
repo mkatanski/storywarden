@@ -133,7 +133,7 @@ describe('loadNarrativeDefinitions', () => {
       'utf8'
     );
 
-    expect(() => loadNarrativeDefinitions(filePath)).toThrowError(
+    expect(() => loadNarrativeDefinitions(filePath)).toThrow(
       /Only one visibility override mechanism may be declared/
     );
   });
@@ -166,7 +166,7 @@ describe('loadNarrativeDefinitions', () => {
       'utf8'
     );
 
-    expect(() => loadNarrativeDefinitions(filePath)).toThrowError(/duplicate consequenceKind id/i);
+    expect(() => loadNarrativeDefinitions(filePath)).toThrow(/duplicate consequenceKind id/i);
   });
 
   it('rejects consequence kinds that reference missing detail schema ids', () => {
@@ -191,6 +191,6 @@ describe('loadNarrativeDefinitions', () => {
       'utf8'
     );
 
-    expect(() => loadNarrativeDefinitions(filePath)).toThrowError(/missing detail schema/i);
+    expect(() => loadNarrativeDefinitions(filePath)).toThrow(/missing detail schema/i);
   });
 });
