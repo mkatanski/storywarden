@@ -20,6 +20,10 @@ export type CadenceStateReader = Pick<
  * Applies a completed rest's recoveries to one resting subject. It takes the input of
  * `RecoveryStateService.applyRecovery`, but may return `undefined`: composition skips subjects
  * that are not characters. Cadence ignores the result.
+ *
+ * Migration wrapper for SW-65: the final step replaces this with
+ * `Pick<RecoveryStateService, 'applyRecovery'>` and passes the recovery service directly.
+ * `rest_completed` subjects are always characters, so the adapter's other branch never runs.
  */
 export interface RecoveryApplier {
   applyRecovery(
