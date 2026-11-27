@@ -3,70 +3,80 @@ import type {
   DerivedRuntimeCollectionsView
 } from '../../advancement/types.js';
 import { mergeCharacterSummaryIntoDerivedCache, summarizeModuleSheet } from '../summary.js';
-import type { CharacterServiceOptions, RuntimeCharacterRecord } from './types.js';
+import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types.js';
 
-export function compileDerivedStateIfEnabled(input: {
-  characterId: string;
-  sheetVersion: number;
-  moduleSheet: Record<string, unknown>;
-  runtimeCollections?: DerivedRuntimeCollectionsView;
-  options: Pick<
-    CharacterServiceOptions,
-    'advancementDerivedStateService' | 'advancementDerivedStateLookup'
-  >;
-}) {
-  if (!input.options.advancementDerivedStateService) {
-    return null;
+export type DerivedStateCompilerDeps = Pick<
+  CharacterServiceDeps,
+  | 'advancementDerivedStateService'
+  | 'advancementDerivedStateLookup'
+  | 'ownedRuntimeCollections'
+  | 'system'
+>;
+
+/**
+ * Compiles a character's advancement-derived state when the system enables it, and builds the
+ * derived cache from it and the sheet summary.
+ */
+export class DerivedStateCompiler {
+  constructor(private readonly deps: DerivedStateCompilerDeps) {}
+
+  /** `null` when the system has no advancement-derived state. */
+  compileIfEnabled(input: {
+    characterId: string;
+    sheetVersion: number;
+    moduleSheet: Record<string, unknown>;
+    runtimeCollections?: DerivedRuntimeCollectionsView;
+  }): CompiledCharacterDerivedState | null {
+    if (!this.deps.advancementDerivedStateService) {
+      return null;
+    }
+
+    if (!this.deps.advancementDerivedStateLookup) {
+      throw new Error(
+        'advancementDerivedStateLookup is required when advancementDerivedStateService is configured'
+      );
+    }
+
+    return this.deps.advancementDerivedStateService.compile({
+      characterId: input.characterId,
+      sheetVersion: input.sheetVersion,
+      moduleSheet: input.moduleSheet,
+      runtimeCollections: input.runtimeCollections,
+      lookup: this.deps.advancementDerivedStateLookup
+    });
   }
 
-  if (!input.options.advancementDerivedStateLookup) {
-    throw new Error(
-      'advancementDerivedStateLookup is required when advancementDerivedStateService is configured'
-    );
+  /** The character's owned items and prepared powers; `undefined` without runtime collections. */
+  buildRuntimeCollectionsView(characterId: string): DerivedRuntimeCollectionsView | undefined {
+    const ownedRuntimeCollections = this.deps.ownedRuntimeCollections;
+
+    if (!ownedRuntimeCollections) {
+      return undefined;
+    }
+
+    const owner = { kind: 'character' as const, id: characterId };
+
+    return {
+      ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
+        itemRef: item.itemRef,
+        location: item.location,
+        ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
+      })),
+      preparedPowerRefs: ownedRuntimeCollections
+        .listPowerState(owner)
+        .prepared.map((prepared) => prepared.powerRef)
+    };
   }
 
-  return input.options.advancementDerivedStateService.compile({
-    characterId: input.characterId,
-    sheetVersion: input.sheetVersion,
-    moduleSheet: input.moduleSheet,
-    runtimeCollections: input.runtimeCollections,
-    lookup: input.options.advancementDerivedStateLookup
-  });
-}
+  mergeCompiledDerivedCache(
+    record: RuntimeCharacterRecord,
+    compiled?: CompiledCharacterDerivedState | null
+  ) {
+    const summary = summarizeModuleSheet(record, this.deps.system.character.mappings);
 
-export function buildRuntimeCollectionsView(input: {
-  characterId: string;
-  options: Pick<CharacterServiceOptions, 'ownedRuntimeCollections'>;
-}): DerivedRuntimeCollectionsView | undefined {
-  const ownedRuntimeCollections = input.options.ownedRuntimeCollections;
-
-  if (!ownedRuntimeCollections) {
-    return undefined;
+    return mergeCharacterSummaryIntoDerivedCache({
+      derivedCache: compiled?.derivedCacheView ?? {},
+      summary
+    });
   }
-
-  const owner = { kind: 'character' as const, id: input.characterId };
-
-  return {
-    ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
-      itemRef: item.itemRef,
-      location: item.location,
-      ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
-    })),
-    preparedPowerRefs: ownedRuntimeCollections
-      .listPowerState(owner)
-      .prepared.map((prepared) => prepared.powerRef)
-  };
-}
-
-export function mergeCompiledDerivedCache(input: {
-  record: RuntimeCharacterRecord;
-  compiled?: CompiledCharacterDerivedState | null;
-  options: Pick<CharacterServiceOptions, 'system'>;
-}) {
-  const summary = summarizeModuleSheet(input.record, input.options.system.character.mappings);
-
-  return mergeCharacterSummaryIntoDerivedCache({
-    derivedCache: input.compiled?.derivedCacheView ?? {},
-    summary
-  });
 }

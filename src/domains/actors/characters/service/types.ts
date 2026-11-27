@@ -1,4 +1,5 @@
-import type { CharacterSummary } from '../types.js';
+import type { CharacterRepository } from '../character-repository.js';
+import type { CharacterSchemaValidator } from '../schema-validator.js';
 import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
@@ -8,9 +9,9 @@ import type {
   DerivedRuntimeCollectionsView
 } from '../../advancement/types.js';
 import type { PackScopedRef } from '#domains/rules/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import type { OwnedItemInstance, OwnedItemLocation } from '../../owned-collections/types.js';
 import type { OwnedRuntimeCollectionsService } from '../../owned-collections/service.js';
-import type { createCharacterSchemaValidator } from '../schema-validator.js';
 
 export type RuntimeCharacterRecord = {
   id: string;
@@ -24,17 +25,11 @@ export type RuntimeCharacterRecord = {
   derivedCache?: Record<string, unknown>;
 };
 
-type CharacterRepositoryLike = {
-  get(id: string): RuntimeCharacterRecord | null;
-  upsert(input: RuntimeCharacterRecord): void;
-  listByCampaign(campaignId: string): Array<{ id: string }>;
-  listSummaries(campaignId: string): CharacterSummary[];
-};
-
-export type CharacterServiceOptions = {
+/** What `CharacterService` works with: its stores, the other actor services, and the system. */
+export type CharacterServiceDeps = {
   dataDir: string;
-  repo: CharacterRepositoryLike;
-  transaction: <T>(work: () => T) => T;
+  repo: Pick<CharacterRepository, 'get' | 'upsert' | 'listByCampaign' | 'listSummaries'>;
+  transaction: TransactionRunner;
   projectionService: Pick<CharacterStateProjectionService, 'reconcileCharacterState'>;
   advancementDerivedStateService?: {
     compile(input: {
@@ -93,21 +88,9 @@ export type CharacterServiceOptions = {
       charactersRoot: string;
     };
   };
+  /** Checks sheets against the system's character schema (`system.character.schemaPath`). */
+  validator: Pick<CharacterSchemaValidator, 'validate'>;
 };
-
-export type CharacterSchemaValidator = ReturnType<typeof createCharacterSchemaValidator>;
-
-/** What writing a character record and reconciling its runtime state go through. */
-export type CharacterPersistenceDeps = Pick<
-  CharacterServiceOptions,
-  | 'repo'
-  | 'transaction'
-  | 'projectionService'
-  | 'advancementDerivedStateService'
-  | 'advancementDerivedStateLookup'
-  | 'ownedRuntimeCollections'
-  | 'system'
->;
 
 export type NewCharacterResult = {
   characterId: string;
@@ -117,6 +100,6 @@ export type NewCharacterResult = {
 export type ReloadCharacterResult = {
   reconciliation: CharacterStateReconciliation;
   collectionReconciliation?: ReturnType<
-    NonNullable<CharacterServiceOptions['ownedRuntimeCollections']>['reconcileCharacterCollections']
+    NonNullable<CharacterServiceDeps['ownedRuntimeCollections']>['reconcileCharacterCollections']
   >;
 };
