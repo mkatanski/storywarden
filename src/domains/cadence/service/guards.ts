@@ -46,6 +46,42 @@ export function assertInitiativeOrderReferencesRoster(
   }
 }
 
+/** An encounter id names one encounter for good: an active or ended encounter never restarts. */
+export function assertNewEncounter(cadenceState: CadenceStateReader, encounterId: string) {
+  if (cadenceState.getEncounter(encounterId)) {
+    throw new Error(`Encounter already exists: ${encounterId}`);
+  }
+}
+
+/** A `start_combat` roster names each combatant id once. */
+export function assertUniqueCombatantIds(combatants: Array<{ combatantId: string }>) {
+  const seen = new Set<string>();
+
+  for (const { combatantId } of combatants) {
+    if (seen.has(combatantId)) {
+      throw new Error(`Duplicate combatant id in the start_combat roster: ${combatantId}`);
+    }
+
+    seen.add(combatantId);
+  }
+}
+
+/**
+ * A combatant id names one combatant of an encounter: a new combatant cannot take the id of one in
+ * the roster, whether that one is active, defeated or removed.
+ */
+export function assertNewCombatant(
+  cadenceState: CadenceStateReader,
+  encounterId: string,
+  combatantId: string
+) {
+  const roster = cadenceState.listEncounterCombatants(encounterId);
+
+  if (roster.some((combatant) => combatant.combatantId === combatantId)) {
+    throw new Error(`Encounter ${encounterId} already has a combatant with id ${combatantId}`);
+  }
+}
+
 export function assertKnownCounter(
   cadenceDefinitions: CadenceDefinitionsDocument,
   counterKey: string

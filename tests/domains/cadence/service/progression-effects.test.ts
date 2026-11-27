@@ -7,7 +7,6 @@ import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
 import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
 import { CadenceService } from '#domains/cadence/service.js';
-import type { CadenceStateStub } from './projector-stub.js';
 import { seedCadenceService } from './support.js';
 
 describe('CadenceService', () => {
@@ -171,7 +170,7 @@ describe('CadenceService', () => {
     const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const progression = new SqliteProgressionRepository(db);
-    const cadenceState = new SqliteCadenceStateRepository(db) as CadenceStateStub;
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',

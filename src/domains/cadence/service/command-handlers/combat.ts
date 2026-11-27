@@ -11,8 +11,11 @@ import {
   assertEncounterCombatant,
   assertInitiativeOrderReferencesRoster,
   assertKnownCounter,
+  assertNewCombatant,
+  assertNewEncounter,
   assertOpenSlot,
-  assertRosterContainsCombatant
+  assertRosterContainsCombatant,
+  assertUniqueCombatantIds
 } from '../guards.js';
 import type { CadenceStateReader } from '../types.js';
 
@@ -90,9 +93,11 @@ export class CombatCommands {
 
   private startCombat(command: CadenceCommandByKind['start_combat']): CadenceMutationResult {
     assertKnownCounter(this.cadenceDefinitions, command.counterKey);
+    assertUniqueCombatantIds(command.combatants);
     assertRosterContainsCombatant(command.combatants, command.activeCombatantId);
     assertInitiativeOrderReferencesRoster(command.initiativeOrder, command.combatants);
     const encounterId = command.encounterId ?? randomUUID();
+    assertNewEncounter(this.cadenceState, encounterId);
 
     return this.committer.commit([
       {
@@ -159,6 +164,7 @@ export class CombatCommands {
 
   private addCombatant(command: CadenceCommandByKind['add_combatant']): CadenceMutationResult {
     assertEncounter(this.cadenceState, command.encounterId);
+    assertNewCombatant(this.cadenceState, command.encounterId, command.combatantId);
     return this.committer.commit([getCombatantAddedRecord(command.encounterId, command)]);
   }
 

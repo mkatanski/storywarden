@@ -8,7 +8,7 @@ import { SqliteProgressionRepository } from '#domains/cadence/progression-reposi
 import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
 import { CadenceService } from '#domains/cadence/service.js';
 import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
-import { createProjectorStub, type CadenceStateStub } from './projector-stub.js';
+import { CadenceProjector } from '#domains/cadence/projector.js';
 
 export function createCadenceDefinitions(
   overrides: Partial<CadenceDefinitionsDocument> = {}
@@ -42,9 +42,9 @@ export function seedCadenceService(
   const turns = new SqliteTurnRepository(db);
   const eventLog = new SqliteEventLog(db);
   const progression = new SqliteProgressionRepository(db);
-  const cadenceState = new SqliteCadenceStateRepository(db) as CadenceStateStub;
+  const cadenceState = new SqliteCadenceStateRepository(db);
   const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();
-  const projector = createProjectorStub({ cadenceState, cadenceDefinitions });
+  const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
