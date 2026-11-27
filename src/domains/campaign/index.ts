@@ -4,6 +4,7 @@ export { createCampaignRepository } from './campaign-repository.js';
 export { createCanonRepository } from './canon-repository.js';
 export { createCheckpointService } from './checkpoints.js';
 export { createStudioService } from './drafts/studio-service.js';
+export type { PolicyDiffEntry } from './policy/policy-diff.js';
 export { loadCampaignPolicy } from './policy/policy-loader.js';
 export { createPolicyService } from './policy/policy-service.js';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './policy/policy-summary.js';

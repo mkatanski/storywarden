@@ -4,4 +4,4 @@ export { buildTurnExplanationDossier, serializeTurnExplanation } from './explain
 export { createExplanationRepository } from './explanation-repository.js';
 export { collectOwnerAuditEntries, serializeOwnerAudit } from './turn-audit.js';
 export { createTurnRepository } from './turn-repository.js';
-export type { AuditEventEntry, OwnerAuditEntry } from './types.js';
+export type { AuditEventEntry, OwnerAuditEntry, TurnExplanationDossier } from './types.js';
