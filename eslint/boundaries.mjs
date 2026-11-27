@@ -3,14 +3,10 @@
 
 /** Top-level folders of src/ and the folders each one may import from. `*` means any. */
 export const LAYER_RULES = {
-  entrypoints: ['*'],
   apps: ['use-cases', 'shared'],
-  'use-cases': ['tools', 'composition', 'system-modules', 'domains', 'infra', 'shared'],
-  mcp: ['composition', 'tools', 'system-modules', 'infra', 'shared'],
-  'module-authoring': ['composition', 'tools', 'system-modules', 'domains', 'infra', 'shared'],
-  composition: ['tools', 'system-modules', 'domains', 'infra', 'shared'],
+  'use-cases': ['tools', 'composition', 'domains', 'infra', 'shared'],
+  composition: ['tools', 'domains', 'infra', 'shared'],
   tools: ['domains', 'infra', 'shared'],
-  'system-modules': ['domains', 'infra', 'shared'],
   domains: ['infra', 'shared'],
   infra: ['shared'],
   shared: []
@@ -22,13 +18,14 @@ export const DOMAIN_ALLOWLIST = {
   audit: [],
   cadence: ['actors'],
   campaign: ['actors', 'audit'],
+  'game-system': ['actors', 'cadence', 'narrative', 'resolution', 'rules'],
   narrative: [],
   resolution: ['actors'],
   rules: []
 };
 
 /** Apps under src/apps/. Each may import only #use-cases/index.js and shared, never another app. */
-export const APPS = ['tui'];
+export const APPS = ['tui', 'mcp-server', 'module-check'];
 
 const LAYERS = Object.keys(LAYER_RULES);
 const DOMAINS = Object.keys(DOMAIN_ALLOWLIST);
