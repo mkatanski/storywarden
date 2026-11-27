@@ -1,14 +1,20 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
+import type { OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import {
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
   runtimeSubjectRefInputSchema,
   runtimeSubjectRefOutputSchema
 } from './schemas.js';
-import { refreshCharacterProjection } from './support/runtime-events.js';
-import { assertScopedCollectionOwner } from './support/scope.js';
+import {
+  refreshCharacterProjection,
+  type CharacterProjectionRefresh
+} from './support/runtime-events.js';
+import { assertScopedCollectionOwner, type ScopeContext } from './support/scope.js';
+import { Tool } from './tool-decorator.js';
 
 const grantedPowerStateSchema = z.object({
   owner: runtimeSubjectRefOutputSchema,
@@ -27,80 +33,121 @@ const powerInputSchema = z.object({
   powerRef: packScopedRefInputSchema
 });
 
-export const powerTools: readonly DefinedTool[] = [
-  defineTool({
+const listPowerStateInput = z.object({
+  owner: runtimeSubjectRefInputSchema
+});
+
+const listPowerStateOutput = z.object({
+  granted: z.array(grantedPowerStateSchema),
+  prepared: z.array(preparedPowerStateSchema)
+});
+
+const unpreparePowerOutput = z.object({
+  ok: z.literal(true)
+});
+
+/**
+ * What the power tools use: the campaign scope an owner must be in, the session's event log and
+ * turn metadata, the owned runtime collections, and the character projection refresh that runs
+ * after each mutation.
+ */
+export type PowerToolsDeps = ScopeContext &
+  CharacterProjectionRefresh & {
+    sessionId: string;
+    transaction: TransactionRunner;
+    eventLog: Pick<EventLog, 'append'>;
+    getEventMetadata: () => EventMetadata | undefined;
+    ownedRuntimeCollections: Pick<
+      OwnedRuntimeCollectionsService,
+      'listPowerState' | 'preparePower' | 'unpreparePower'
+    >;
+  };
+
+/** The tools for the granted and prepared powers of a character in the campaign. */
+export class PowerTools {
+  constructor(private readonly deps: PowerToolsDeps) {}
+
+  @Tool({
     name: 'list_power_state',
     description: 'List granted and prepared power state for one runtime subject.',
-    input: z.object({
-      owner: runtimeSubjectRefInputSchema
-    }),
-    output: z.object({
-      granted: z.array(grantedPowerStateSchema),
-      prepared: z.array(preparedPowerStateSchema)
-    }),
-    handler: ({ owner }, ctx) =>
-      promiseTry(() =>
-        ctx.ownedRuntimeCollections.listPowerState(assertScopedCollectionOwner(ctx, owner))
+    input: listPowerStateInput,
+    output: listPowerStateOutput
+  })
+  listPowerState({
+    owner
+  }: z.output<typeof listPowerStateInput>): Promise<z.output<typeof listPowerStateOutput>> {
+    return promiseTry(() =>
+      this.deps.ownedRuntimeCollections.listPowerState(
+        assertScopedCollectionOwner(this.deps, owner)
       )
-  }),
-  defineTool({
+    );
+  }
+
+  @Tool({
     name: 'prepare_power',
     description: 'Persist prepared runtime power state for one runtime subject.',
     input: powerInputSchema,
-    output: preparedPowerStateSchema,
-    handler: ({ owner, powerRef }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const prepared = ctx.ownedRuntimeCollections.preparePower({
-            owner: assertScopedCollectionOwner(ctx, owner),
-            powerRef
-          });
+    output: preparedPowerStateSchema
+  })
+  preparePower({
+    owner,
+    powerRef
+  }: z.output<typeof powerInputSchema>): Promise<z.output<typeof preparedPowerStateSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const prepared = this.deps.ownedRuntimeCollections.preparePower({
+          owner: assertScopedCollectionOwner(this.deps, owner),
+          powerRef
+        });
 
-          ctx.eventLog.append(
-            ctx.sessionId,
-            'power_prepared',
-            {
-              owner: prepared.owner,
-              powerRef: prepared.powerRef
-            },
-            'public',
-            metadata
-          );
-          refreshCharacterProjection(ctx, prepared.owner.id, 'power_prepared');
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'power_prepared',
+          {
+            owner: prepared.owner,
+            powerRef: prepared.powerRef
+          },
+          'public',
+          metadata
+        );
+        refreshCharacterProjection(this.deps, prepared.owner.id, 'power_prepared');
 
-          return prepared;
-        })
-      )
-  }),
-  defineTool({
+        return prepared;
+      })
+    );
+  }
+
+  @Tool({
     name: 'unprepare_power',
     description: 'Remove prepared runtime power state for one runtime subject.',
     input: powerInputSchema,
-    output: z.object({
-      ok: z.literal(true)
-    }),
-    handler: ({ owner, powerRef }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const scopedOwner = assertScopedCollectionOwner(ctx, owner);
-
-          ctx.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
-          ctx.eventLog.append(
-            ctx.sessionId,
-            'power_unprepared',
-            {
-              owner: scopedOwner,
-              powerRef
-            },
-            'public',
-            metadata
-          );
-          refreshCharacterProjection(ctx, scopedOwner.id, 'power_unprepared');
-
-          return { ok: true as const };
-        })
-      )
+    output: unpreparePowerOutput
   })
-];
+  unpreparePower({
+    owner,
+    powerRef
+  }: z.output<typeof powerInputSchema>): Promise<z.output<typeof unpreparePowerOutput>> {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const scopedOwner = assertScopedCollectionOwner(this.deps, owner);
+
+        this.deps.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'power_unprepared',
+          {
+            owner: scopedOwner,
+            powerRef
+          },
+          'public',
+          metadata
+        );
+        refreshCharacterProjection(this.deps, scopedOwner.id, 'power_unprepared');
+
+        return { ok: true as const };
+      })
+    );
+  }
+}

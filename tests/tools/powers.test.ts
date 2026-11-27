@@ -1,11 +1,21 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { powerTools } from '#tools/powers.js';
+import { PowerTools } from '#tools/powers.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
 describe('power tools', () => {
+  it('registers its tools in declaration order', () => {
+    const registry = createToolRegistry([new PowerTools(createFakeToolContext())]);
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual([
+      'list_power_state',
+      'prepare_power',
+      'unprepare_power'
+    ]);
+  });
+
   it('prepares, lists, and unprepares powers with audit events and projection refreshes', async () => {
     const refreshCharacterProjection = vi.fn(() => null);
     const owner = { kind: 'character', id: 'pc_1' };
@@ -14,7 +24,7 @@ describe('power tools', () => {
       { refreshCharacterProjection },
       { grantedPowerRefs: [powerRef] }
     );
-    const registry = createToolRegistry(powerTools, ctx);
+    const registry = createToolRegistry([new PowerTools(ctx)]);
 
     await expect(registry.execute('prepare_power', { owner, powerRef })).resolves.toMatchObject({
       owner,
@@ -52,7 +62,7 @@ describe('power tools', () => {
 
   it('rejects encounter-entity owners', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(powerTools, ctx);
+    const registry = createToolRegistry([new PowerTools(ctx)]);
 
     await expect(
       registry.execute('list_power_state', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -63,10 +73,12 @@ describe('power tools', () => {
     const preparePower = vi.fn();
     // A plain fake: spreading the seeded context's service, a class instance, would drop its methods.
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(powerTools, {
-      ...ctx,
-      ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower }
-    });
+    const registry = createToolRegistry([
+      new PowerTools({
+        ...ctx,
+        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower }
+      })
+    ]);
 
     await expect(
       registry.execute('prepare_power', {

@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import { ownedItemTools } from '#tools/owned-items.js';
+import { OwnedItemTools } from '#tools/owned-items.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
@@ -18,10 +18,20 @@ const reconciliation = {
 };
 
 describe('owned item tools', () => {
+  it('registers its tools in declaration order', () => {
+    const registry = createToolRegistry([new OwnedItemTools(createFakeToolContext())]);
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual([
+      'list_owned_items',
+      'grant_owned_item',
+      'set_owned_item_location'
+    ]);
+  });
+
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
     const refreshCharacterProjection = vi.fn(() => reconciliation);
     const { ctx, eventLog, sessionId } = seedToolContext({ refreshCharacterProjection });
-    const registry = createToolRegistry(ownedItemTools, ctx);
+    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
 
     const item = await registry.execute('grant_owned_item', {
       owner: { kind: 'character', id: ' pc_1 ' },
@@ -83,7 +93,7 @@ describe('owned item tools', () => {
 
   it('rejects an unknown owned item instance', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ownedItemTools, ctx);
+    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
 
     await expect(
       registry.execute('set_owned_item_location', {
@@ -96,10 +106,12 @@ describe('owned item tools', () => {
   it('rejects a non-positive quantity before calling the collection service', async () => {
     const grantItem = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(ownedItemTools, {
-      ...ctx,
-      ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, grantItem }
-    });
+    const registry = createToolRegistry([
+      new OwnedItemTools({
+        ...ctx,
+        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, grantItem }
+      })
+    ]);
 
     await expect(
       registry.execute('grant_owned_item', {
@@ -114,10 +126,12 @@ describe('owned item tools', () => {
   it('rejects unknown owner kinds before calling the collection service', async () => {
     const listOwnedItems = vi.fn(() => []);
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(ownedItemTools, {
-      ...ctx,
-      ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, listOwnedItems }
-    });
+    const registry = createToolRegistry([
+      new OwnedItemTools({
+        ...ctx,
+        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, listOwnedItems }
+      })
+    ]);
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'npc', id: 'pc_1' } })
@@ -127,7 +141,7 @@ describe('owned item tools', () => {
 
   it('rejects encounter-entity owners for collections', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ownedItemTools, ctx);
+    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -136,7 +150,7 @@ describe('owned item tools', () => {
 
   it('rejects characters outside the campaign scope', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(ownedItemTools, ctx);
+    const registry = createToolRegistry([new OwnedItemTools(ctx)]);
 
     await expect(
       registry.execute('grant_owned_item', {
