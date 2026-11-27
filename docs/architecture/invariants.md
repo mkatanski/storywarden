@@ -62,14 +62,15 @@ These are the constraints that should not be broken casually.
 - Imports inside one top-level folder, or inside one domain, are relative. Everything else uses a `#` alias from `package.json` `imports` (`#domains/cadence/index.js`, `#infra/db/database.js`). Tests import source code only through aliases.
 - Code outside a domain imports it only through the domain's `index.ts`, which only re-exports.
 - Type-only imports follow the same rules.
+- Each folder under `src/apps/` is one app and is listed in `APPS` in `eslint/boundaries.mjs`; `tests/architecture/layout.test.ts` checks this. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js` (plus `#shared/*`), and never a domain or another app.
 - Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.
 - The rule checks static `import` and `export … from` declarations. Dynamic `import()` and `import('…')` type queries are not checked; none are used in `src/`.
 
 | Folder              | May import from                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `entrypoints/`      | anything in `src/`                                                                  |
-| `tui/`              | `app/`, `shared/`                                                                   |
-| `app/`              | `gm/`, `tools/`, `composition/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
+| `apps/<app>/`       | `use-cases/` (only through `#use-cases/index.js`), `shared/`                        |
+| `use-cases/`        | `gm/`, `tools/`, `composition/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
 | `mcp/`              | `composition/`, `tools/`, `system-modules/`, `infra/`, `shared/`                    |
 | `module-authoring/` | `composition/`, `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`        |
 | `composition/`      | `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`                        |

@@ -28,7 +28,11 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Bootstrap / Session Flow
 
-- `npm test -- tests/app/live-session tests/gm/adapters/codex/codex-gm.test.ts`
+- `npm test -- tests/use-cases/live-session tests/gm/adapters/codex/codex-gm.test.ts`
+
+### TUI
+
+- `npm test -- tests/apps/tui tests/use-cases/storywarden.test.ts`
 
 ### Layout / Import Rules
 
@@ -50,11 +54,11 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Event Log / Audit
 
-- `npm test -- tests/domains/audit/event-log.test.ts tests/domains/audit/turn-audit.test.ts tests/app/live-session`
+- `npm test -- tests/domains/audit/event-log.test.ts tests/domains/audit/turn-audit.test.ts tests/use-cases/live-session`
 
 ### Narrative State
 
-- `npm test -- tests/domains/narrative/*.test.ts tests/tools/narrative.test.ts tests/tools/support/narrative-influence.test.ts tests/app/live-session`
+- `npm test -- tests/domains/narrative/*.test.ts tests/tools/narrative.test.ts tests/tools/support/narrative-influence.test.ts tests/use-cases/live-session`
 
 ### MCP Tools / Codex SDK
 

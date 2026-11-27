@@ -71,7 +71,7 @@ Yes.
 Today the live GM runtime and studio generation path both go through the Codex SDK:
 
 - `src/gm/adapters/codex/codex-gm.ts`
-- `src/app/studio.ts`
+- `src/use-cases/studio.ts`
 - `src/gm/adapters/codex/codex-sdk.ts`
 
 That means:

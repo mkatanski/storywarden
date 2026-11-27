@@ -63,10 +63,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 `src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
 
 - `src/entrypoints/`: process entry points: `cli.tsx` (the TUI), `module-check.ts` (`npm run module:check`), `mcp-server.ts` (the MCP server process that Codex launches)
-- `src/tui/`: the ink terminal UI
-- `src/app/bootstrap.ts`: public entry for the live session (`createLiveSession`)
-- `src/app/live-session/`: session setup, GM narration and lifecycle, and the slash-command handler map (`command-maps.ts`, one handler per command in `command-handlers/`)
-- `src/app/shell.ts`: the campaign shell used before a session is attached; `src/app/shell/` holds its campaign wizard, campaign commands, and character onboarding
+- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
+- `src/apps/`: one folder per app, each a thin client of `use-cases/`. `apps/tui/` is the ink terminal app: `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. A future web app would be `apps/web/`
 - `src/gm/`: GM runtime types and instruction assembly; `gm/adapters/codex/` is the Codex SDK adapter, `gm/prompts/` resolves prompt fragments, `gm/context/` builds the context packet
 - `src/mcp/server.ts`: the MCP stdio server; registers every tool from the registry in a loop
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
@@ -91,6 +89,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Each domain's `index.ts` is its public API and only re-exports. Code outside a domain imports it through that file.
 - Which folders may import which, and which domains may import which, is listed in `docs/architecture/invariants.md` and enforced by `eslint/boundaries.mjs`. A new domain-to-domain dependency is a one-line change to `DOMAIN_ALLOWLIST` there, and it must keep the domain graph acyclic.
 - A new top-level folder of `src/` needs an entry in `LAYER_RULES` and a `#<folder>/*` alias in `package.json`; a new domain needs an entry in `DOMAIN_ALLOWLIST`. Without one the folder gets no boundary rules, and `tests/architecture/layout.test.ts` fails.
+- Each folder under `src/apps/` is one app and must be listed in `APPS` in `eslint/boundaries.mjs`. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js`, plus `#shared/*`; it never imports a domain or another app.
 - `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders and domains.
 
 ## How To Work Safely
@@ -98,13 +97,15 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Never push to `main`. Work on a branch and open a pull request; the repo allows squash merges only, and the pull request title becomes the commit subject on `main`. `.githooks/pre-push` blocks pushes to `main` once `git config core.hooksPath .githooks` is set.
 - Preserve the separation between storytelling and mechanics.
 - Keep system-specific behavior in system modules, not in core runtime code.
-- If you change bootstrap, also inspect:
-  - `tests/app/live-session/*.test.ts`
+- If you change bootstrap or the use-cases facade, also inspect:
+  - `tests/use-cases/live-session/*.test.ts`
+  - `tests/use-cases/storywarden.test.ts`
+  - `tests/apps/tui/controller/*.test.ts`
   - `tests/gm/adapters/codex/codex-gm.test.ts`
   - `tests/e2e/golden-session.test.ts`
 - If you change rules lookup behavior, inspect:
   - `tests/domains/rules/rules-service.test.ts`
-  - `tests/app/live-session/*.test.ts`
+  - `tests/use-cases/live-session/*.test.ts`
 - If you change prompt or policy loading, inspect:
   - `tests/domains/campaign/policy/policy-loader.test.ts`
   - `tests/gm/prompts/prompt-resolver.test.ts`
@@ -112,11 +113,11 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - If you change event-log or audit behavior, inspect:
   - `tests/domains/audit/event-log.test.ts`
   - `tests/domains/audit/turn-audit.test.ts`
-  - `tests/app/live-session/*.test.ts`
+  - `tests/use-cases/live-session/*.test.ts`
 - If you change narrative-state behavior, inspect:
   - `tests/domains/narrative/*.test.ts`
   - `tests/tools/narrative.test.ts`
-  - `tests/app/live-session/*.test.ts`
+  - `tests/use-cases/live-session/*.test.ts`
 - If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
   - `tests/mcp/server.test.ts`
   - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
