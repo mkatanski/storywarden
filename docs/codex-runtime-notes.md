@@ -78,7 +78,7 @@ Avoid saying:
 The GM runtime depends on these Codex config keys:
 
 - `developer_instructions` (the Codex preamble, then the GM session instructions)
-- `mcp_servers.codex_dm.command` and `mcp_servers.codex_dm.args` (the local MCP server, from `buildMcpServerLaunch` in `src/composition/mcp-server-process.ts`)
+- `mcp_servers.codex_dm.command` and `mcp_servers.codex_dm.args` (the local MCP server, from `buildMcpServerLaunch` in `src/use-cases/tool-server/launch.ts`)
 - `model_reasoning_effort`, `approval_policy` and `sandbox_workspace_write.network_access`, set by the SDK from `ThreadOptions`
 
 Checked against SDK and CLI 0.172.0 on 2026-11-25: `codex debug prompt-input` shows the developer instructions in the model input, and `codex mcp list` shows the `codex_dm` server built from the overrides.
@@ -94,17 +94,17 @@ When updating the SDK again:
 
 Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`). `createSessionRuntime` in `src/composition/session-runtime.ts` builds the one `ToolContext`; `src/composition/persistent-tool-registry.ts` calls it for the MCP server process and `src/use-cases/live-session/session-setup.ts` for the live session.
 
-`createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/mcp/server.ts` (started as a process by `src/entrypoints/mcp-server.ts`) registers every tool of that registry in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
+`createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/apps/mcp-server/server.ts` (started as a process by `src/apps/mcp-server/main.ts`) opens that registry for the session with `openSessionToolRegistry` and registers every tool of it in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
 
 The SDK parses the arguments with the input schema before calling the tool, and `Tool.invoke` parses them again, so input transforms must be idempotent: trimming, and turning numeric ids into strings. `invoke` also validates the handler's result against the output schema, so in-process callers get the same value and the same errors as MCP callers.
 
-`tests/mcp/server-stdio.test.ts` compares the full `tools/list` reply (name, description, input and output JSON Schema of every tool) with `tests/mcp/__snapshots__/tools-list.json`. That snapshot is the guard for what Codex sees: a change to it must be intended, and the diff shows exactly what changed. Update it with `npx vitest run tests/mcp/server-stdio.test.ts -u` and review the diff.
+`tests/apps/mcp-server/server-stdio.test.ts` compares the full `tools/list` reply (name, description, input and output JSON Schema of every tool) with `tests/apps/mcp-server/__snapshots__/tools-list.json`. That snapshot is the guard for what Codex sees: a change to it must be intended, and the diff shows exactly what changed. Update it with `npx vitest run tests/apps/mcp-server/server-stdio.test.ts -u` and review the diff.
 
 ## MCP Tool Schemas
 
 The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas in `src/mcp/server.ts` accepted `z.bigint()`. `tests/tools/tool-table.test.ts` converts every tool's schemas with `z.toJSONSchema` to catch this early.
 
-`tests/mcp/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/mcp/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory opens its GM session on the Codex adapter, the test launches the MCP server with the exact command that adapter gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
+`tests/apps/mcp-server/server.test.ts` mocks the MCP SDK and the persistent registry, so it cannot catch this. `tests/apps/mcp-server/server-stdio.test.ts` mocks nothing: a live session over a temporary data directory opens its GM session on the Codex adapter, the test launches the MCP server with the exact command that adapter gives Codex, and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 
 `tests/e2e/golden-session.test.ts` plays a short session through the same path. Only the model is scripted: `tests/support/scripted-codex.ts` replaces the Codex SDK client that `createCodexAgentRuntime` takes as its second argument. Each scripted run launches the MCP server from the launch config the adapter passed to the client, calls the scripted tools over stdio and returns a fixed reply, so the live session, the turn context file, the MCP server process and SQLite all run as in production.
 

@@ -62,14 +62,10 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 `src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
 
-- `src/entrypoints/`: process entry points: `cli.tsx` (the TUI), `module-check.ts` (`npm run module:check`), `mcp-server.ts` (the MCP server process that Codex launches)
-- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
-- `src/apps/`: one folder per app, each a thin client of `use-cases/`. `apps/tui/` is the ink terminal app: `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. A future web app would be `apps/web/`
-- `src/mcp/server.ts`: the MCP stdio server; registers every tool from the registry in a loop
+- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the turn context file, and the persistent tool registry (`openSessionToolRegistry`). `authoring/` holds the `module:check` checker and the example runner. `bootstrap.ts` exports `createLiveSession`, which opens a session handle directly (tests use it)
+- `src/apps/`: one folder per app, each a thin client of `use-cases/` with its process entry point in `main.ts(x)`. `apps/tui/` is the ink terminal app (`npm run dev`): `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. `apps/mcp-server/` is the MCP stdio server process that Codex launches; `server.ts` registers every tool from the session's registry in a loop. `apps/module-check/` is `npm run module:check`. A future web app would be `apps/web/`
 - `src/tools/`: every deterministic tool, defined once (name, description, zod input and output schemas, handler) over a shared `ToolContext`
-- `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples. `persistent-tool-registry.ts` opens it for the MCP server process
-- `src/system-modules/`: system module discovery, loading, containment, validation, the capability contract, and the built-in advancement providers
-- `src/module-authoring/`: the `module:check` checker and the example runner
+- `src/composition/`: storage, character scope, and the campaign and session runtime; builds every repository, runtime service, and the one `ToolContext`, shared by the live session, the MCP server, onboarding, and module examples
 - `src/domains/campaign/`: campaigns, canon, checkpoints, campaign files, `policy/` (campaign policy schema, loader, versions), `sessions/` (sessions, scene, recap), `drafts/` (campaign drafts)
 - `src/domains/actors/`: runtime subjects: `characters/` (schema, creation, import/export, reconciliation), `state/` (resources, effects, recovery, runtime projection), `advancement/`, `owned-collections/` (items, prepared powers), `encounter-entities/`
 - `src/domains/resolution/`: generic mechanical resolution contracts and evaluators, and dice
@@ -77,6 +73,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
 - `src/domains/rules/`: rules packs, compendium, and rules search
 - `src/domains/audit/`: event log, turns, turn explanations, and owner audit
+- `src/domains/game-system/`: system module discovery, loading, containment, validation, the capability contract, the authoring examples, and the built-in advancement providers
 - `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), env config (`config/`), and the AI runtime (`ai/`): the provider-neutral `AgentRuntime` port (`runtime.ts`), the `AiConfig` union (`config.ts`), `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`. `docs/architecture/ai-adapters.md` explains how to add a provider
 - `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
 - `systems/`: versioned game systems
@@ -119,8 +116,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/tools/narrative.test.ts`
   - `tests/use-cases/live-session/*.test.ts`
 - If you change MCP tool schemas or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
-  - `tests/mcp/server.test.ts`
-  - `tests/mcp/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/mcp/__snapshots__/tools-list.json`)
+  - `tests/apps/mcp-server/server.test.ts`
+  - `tests/apps/mcp-server/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/apps/mcp-server/__snapshots__/tools-list.json`)
   - `tests/tools/tool-table.test.ts`
   - `tests/infra/ai/adapters/codex/*.test.ts`
   - `docs/codex-runtime-notes.md`
@@ -128,12 +125,12 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/infra/ai/**/*.test.ts`
   - `tests/use-cases/live-session/gm/*.test.ts`
   - `tests/use-cases/studio/draft-agent.test.ts`
-  - `tests/e2e/golden-session.test.ts` and `tests/mcp/server-stdio.test.ts`
+  - `tests/e2e/golden-session.test.ts` and `tests/apps/mcp-server/server-stdio.test.ts`
   - `docs/architecture/ai-adapters.md`
 - If you change module authoring contracts, inspect:
-  - `tests/module-authoring/module-check*.test.ts`
-  - `tests/system-modules/module-loader*.test.ts`
-  - `tests/module-authoring/examples.test.ts`
+  - `tests/use-cases/authoring/module-check*.test.ts`
+  - `tests/domains/game-system/module-loader*.test.ts`
+  - `tests/use-cases/authoring/examples.test.ts`
 - If you change the layout or the import rules, inspect:
   - `eslint/boundaries.mjs`
   - `tests/architecture/*.test.ts`

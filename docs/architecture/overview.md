@@ -25,6 +25,8 @@ The folder layout and the import rules between folders and domains are in `docs/
 - `src/use-cases/characters/` (`CampaignCharacters`)
 - `src/use-cases/studio.ts`
 - `src/use-cases/api/` (contract types)
+- `src/use-cases/tool-server/` (the MCP server process launch, the turn context file, and the persistent tool registry of one session)
+- `src/use-cases/authoring/` (`module:check` and the example runner)
 
 Responsibilities:
 
@@ -38,10 +40,11 @@ Use cases are typed operations. They format no player text and know no slash syn
 
 ### Apps
 
-- `src/apps/tui/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks)
-- `src/entrypoints/cli.tsx` (process entry point)
+- `src/apps/tui/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks; `main.tsx` is the process entry point of `npm run dev`)
+- `src/apps/mcp-server/` (the MCP stdio server process that Codex launches: `main.ts` and `server.ts`)
+- `src/apps/module-check/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client of `use-cases/`. A web app is not built yet; it would live in `src/apps/web/`.
+Each app is a thin client of `use-cases/`, and its process entry point is its `main.ts` (`main.tsx` for the TUI). A web app is not built yet; it would live in `src/apps/web/`.
 
 Responsibilities:
 
@@ -56,7 +59,7 @@ Responsibilities:
 - `src/infra/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
 - `src/use-cases/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, prompt resolver, GM session)
 - `src/use-cases/studio/draft-agent.ts` (the campaign draft agent)
-- `src/composition/mcp-server-process.ts` (the MCP server launch and the turn context file)
+- `src/use-cases/tool-server/launch.ts` and `turn-context-file.ts` (the MCP server launch and the turn context file)
 
 Responsibilities:
 
@@ -74,8 +77,9 @@ Responsibilities:
 - `src/domains/rules/`
 - `src/domains/campaign/checkpoints.ts`
 - `src/tools/`
-- `src/composition/` (including `persistent-tool-registry.ts` for the MCP server process)
-- `src/mcp/server.ts` and `src/entrypoints/mcp-server.ts`
+- `src/composition/`
+- `src/use-cases/tool-server/` (`openSessionToolRegistry` and the persistent tool registry for the MCP server process)
+- `src/apps/mcp-server/` (`server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
 
@@ -92,11 +96,9 @@ Responsibilities:
 
 ### Module System
 
-- `src/system-modules/discovery.ts`
-- `src/system-modules/module-loader.ts`
-- `src/system-modules/module-root.ts`
-- `src/system-modules/types.ts`
-- `src/module-authoring/` (`module:check` and the example runner)
+- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`, `examples/`, and the built-in `advancement-providers/`
+- `src/use-cases/authoring/` (`module:check` and the example runner)
+- `src/apps/module-check/` (the `npm run module:check` process)
 
 Responsibilities:
 

@@ -18,6 +18,7 @@ export type McpServerProcessOptions = {
 export const MCP_SERVER_NAME = 'codex_dm';
 
 const require = createRequire(import.meta.url);
+// A file path for the child process to run, not an import: use cases never import an app.
 const MCP_SERVER_ENTRYPOINT = fileURLToPath(
   new URL('../../apps/mcp-server/main.ts', import.meta.url)
 );

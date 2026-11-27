@@ -17,7 +17,7 @@ Run these before claiming a change is complete. CI runs them on pull requests to
 - `tests/support/gm-input.ts`: `parseGmInput(input)` reads a GM turn or lifecycle input back into its parts (request, lifecycle kind, play mode, locale, engine policy, policy summary, session packet), so a scripted run can assert on what the GM received.
 - `tests/support/gm-contexts.ts`: a fully filled GM turn context and lifecycle context for tests of the GM input and session.
 - `tests/support/mcp-stdio.ts`: seeds a temporary dnd5e campaign, launches the real MCP server from the launch config the Codex adapter hands to Codex, and connects the real MCP SDK client over stdio. Call `releaseStdioResources` in `afterEach`.
-- `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client (`CreateCodexClient`) that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model. Only `tests/e2e/golden-session.test.ts` and `tests/mcp/server-stdio.test.ts` use it, because they test the Codex adapter, the MCP process, the turn context file and SQLite together.
+- `tests/support/scripted-codex.ts`: a stand-in for the Codex SDK client (`CreateCodexClient`) that replays queued GM runs (expected prompt text, MCP tool calls, reply) against the real MCP server instead of calling a model. Only `tests/e2e/golden-session.test.ts` and `tests/apps/mcp-server/server-stdio.test.ts` use it, because they test the Codex adapter, the MCP process, the turn context file and SQLite together.
 
 ## Test Layout
 
@@ -44,7 +44,7 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### System Modules
 
-- `npm test -- tests/system-modules/discovery.test.ts tests/system-modules/module-loader`
+- `npm test -- tests/domains/game-system/discovery.test.ts tests/domains/game-system/module-loader`
 - `npm run module:check -- reference-adventure@0.1.0`
 
 ### Policy / Prompts
@@ -65,10 +65,10 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### MCP Tools / Codex SDK
 
-- `npm test -- tests/tools tests/mcp/server.test.ts tests/mcp/server-stdio.test.ts tests/infra/ai`
-- `tests/mcp/server-stdio.test.ts` runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
+- `npm test -- tests/tools tests/apps/mcp-server tests/use-cases/tool-server tests/infra/ai`
+- `tests/apps/mcp-server/server-stdio.test.ts` runs the MCP server as a child process through the real MCP SDK, against a temporary database; see `docs/codex-runtime-notes.md`
 - `tests/e2e/golden-session.test.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
-- `tests/mcp/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies
+- `tests/apps/mcp-server/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies
 - `tests/tools/tool-table.test.ts` checks every tool in `src/tools/tool-table.ts` against its fixture in `tests/tools/fixtures/` (re-exported from `tests/tools/tool-fixtures.ts`): input and output parse, input parsing is idempotent, and both schemas convert to JSON Schema
 - `tests/tools/<domain>.test.ts` drive each domain's tools through `createToolRegistry` with `createFakeToolContext` or a real-database context
 
