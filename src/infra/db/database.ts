@@ -50,6 +50,12 @@ export function createDatabase(filename: string): GameDb {
 }
 
 /**
+ * Runs `work` in one transaction and returns its result. The composition root builds one at app
+ * scope, `(work) => runInTransaction(db, work)`, for the classes that run no SQL themselves.
+ */
+export type TransactionRunner = <T>(work: () => T) => T;
+
+/**
  * Runs `work` in a transaction on `db` and returns its result. A call inside another transaction
  * becomes a savepoint. Repositories call this instead of `db.transaction(work)`, which only
  * builds the wrapper and does nothing until the wrapper is called.

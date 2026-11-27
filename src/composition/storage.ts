@@ -1,5 +1,10 @@
 import path from 'node:path';
-import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
+import {
+  createDatabase,
+  runInTransaction,
+  runMigrations,
+  type TransactionRunner
+} from '#infra/db/database.js';
 import {
   createCadenceStateRepository,
   createProgressionRepository
@@ -39,11 +44,12 @@ export function openStorage(dataFile: string) {
   runMigrations(db);
 
   const audit = new AuditModule(db);
+  const transaction: TransactionRunner = (work) => runInTransaction(db, work);
 
   return {
     db,
     dataDir: path.dirname(dataFile),
-    transaction: <T>(work: () => T): T => runInTransaction(db, work),
+    transaction,
     repos: {
       campaigns: createCampaignRepository(db),
       characters: createCharacterRepository(db),
