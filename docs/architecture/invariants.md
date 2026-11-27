@@ -62,6 +62,8 @@ These are the constraints that should not be broken casually.
 - Imports inside one top-level folder, or inside one domain, are relative. Everything else uses a `#` alias from `package.json` `imports` (`#domains/cadence/index.js`, `#infra/db/database.js`). Tests import source code only through aliases.
 - Code outside a domain imports it only through the domain's `index.ts`, which only re-exports.
 - Type-only imports follow the same rules.
+- Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.
+- The rule checks static `import` and `export … from` declarations. Dynamic `import()` and `import('…')` type queries are not checked; none are used in `src/`.
 
 | Folder              | May import from                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------- |

@@ -90,6 +90,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Imports inside one top-level folder of `src/`, or inside one domain, are relative. Everything else uses the `#` aliases from `package.json` `imports`, for example `#domains/cadence/index.js`. Tests import source code only through aliases.
 - Each domain's `index.ts` is its public API and only re-exports. Code outside a domain imports it through that file.
 - Which folders may import which, and which domains may import which, is listed in `docs/architecture/invariants.md` and enforced by `eslint/boundaries.mjs`. A new domain-to-domain dependency is a one-line change to `DOMAIN_ALLOWLIST` there, and it must keep the domain graph acyclic.
+- A new top-level folder of `src/` needs an entry in `LAYER_RULES` and a `#<folder>/*` alias in `package.json`; a new domain needs an entry in `DOMAIN_ALLOWLIST`. Without one the folder gets no boundary rules, and `tests/architecture/layout.test.ts` fails.
 - `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders and domains.
 
 ## How To Work Safely
