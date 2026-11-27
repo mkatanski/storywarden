@@ -4,9 +4,8 @@ import type {
   ResourceMutationResult,
   RuntimeSubjectRef
 } from '#domains/actors/index.js';
-import type { CharacterProjectionRefreshReason, EventLogLike, ToolContext } from '../context.js';
-
-type EventMetadata = { turnId?: string; policyVersionId?: number };
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { CharacterProjectionRefreshReason, ToolContext } from '../context.js';
 
 const visibilityPrecedence: Record<Visibility, number> = {
   public: 0,
@@ -53,7 +52,7 @@ function reconciliationVisibilities(
 }
 
 export function appendResourceStateChangedEvent(input: {
-  eventLog: EventLogLike;
+  eventLog: Pick<EventLog, 'append'>;
   metadata?: EventMetadata;
   result: ResourceMutationResult;
   sessionId: string;
@@ -77,7 +76,7 @@ export function appendResourceStateChangedEvent(input: {
 }
 
 export function appendEffectStateChangedEvent(input: {
-  eventLog: EventLogLike;
+  eventLog: Pick<EventLog, 'append'>;
   metadata?: EventMetadata;
   sessionId: string;
   effectStateId: string;

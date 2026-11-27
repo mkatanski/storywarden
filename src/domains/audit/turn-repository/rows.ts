@@ -16,3 +16,8 @@ export const turnRecordSchema = z.object({
 });
 
 export type TurnRecord = z.infer<typeof turnRecordSchema>;
+
+/** What `start` returns: the new turn, still in progress. */
+export type StartedTurn = Pick<TurnRecord, 'id' | 'sessionId' | 'sequence' | 'policyVersionId'> & {
+  status: 'in_progress';
+};

@@ -1,4 +1,4 @@
-import type { OwnerAuditEntry } from '#domains/audit/index.js';
+import type { EventLog, ExplanationRepository } from '#domains/audit/index.js';
 import type { Visibility } from '#shared/visibility.js';
 import type { createCadenceService } from '#domains/cadence/index.js';
 import type {
@@ -25,16 +25,6 @@ import type { createRulesService } from '#domains/rules/index.js';
 
 export type ToolEventMetadata = { turnId: string; policyVersionId: number };
 
-export type EventLogLike = {
-  append(
-    sessionId: string,
-    kind: string,
-    payload: unknown,
-    visibility?: Visibility,
-    metadata?: { turnId?: string; policyVersionId?: number }
-  ): number;
-};
-
 export type CharacterRecord = {
   id: string;
   campaignId: string;
@@ -58,20 +48,6 @@ export type ToolTransactionRunner = <T>(work: () => T) => T;
 
 export type CharacterProjectionRefreshReason =
   'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
-
-export type ExplanationRepositoryLike = {
-  create(input: {
-    explanationRef: string;
-    eventId: number;
-    turnId: string;
-    policyVersionId: number;
-    stateIds: string[];
-    visibility: Visibility;
-    decisionKind: string;
-    summary: string;
-    outcomeEventId?: number | null;
-  }): OwnerAuditEntry;
-};
 
 export type PendingNarrativeInfluenceRepositoryLike = {
   enqueue(input: {
@@ -109,7 +85,7 @@ export type ToolContext = {
   /** Whether a turn context is configured; gates `record_narrative_influence`. */
   turnContextAvailable: boolean;
   transaction: ToolTransactionRunner;
-  eventLog: EventLogLike;
+  eventLog: Pick<EventLog, 'append'>;
   getEventMetadata: () => ToolEventMetadata | undefined;
   characters: CharacterRepoLike;
   resourceRepo: ResourceRepoLike;
@@ -138,7 +114,7 @@ export type ToolContext = {
     characterId: string;
     reason: CharacterProjectionRefreshReason;
   }) => CharacterStateReconciliation | null;
-  explanations: ExplanationRepositoryLike;
+  explanations: Pick<ExplanationRepository, 'create'>;
   pendingNarrativeInfluences: PendingNarrativeInfluenceRepositoryLike;
   narrativeStateService: Pick<
     NarrativeStateService,

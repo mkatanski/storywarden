@@ -3,8 +3,6 @@ export type {
   CharacterRecord,
   CharacterRepoLike,
   EffectRepoLike,
-  EventLogLike,
-  ExplanationRepositoryLike,
   PendingNarrativeInfluenceRepositoryLike,
   ResourceRepoLike,
   ToolContext,

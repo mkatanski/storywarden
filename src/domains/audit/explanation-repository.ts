@@ -1,28 +1,45 @@
-import type { GameDb } from '#infra/db/database.js';
+import { runInTransaction, type GameDb } from '#infra/db/database.js';
 import type { OwnerAuditEntry } from './types.js';
 import {
-  createExplanation,
-  prepareCreateExplanationLookups,
+  ExplanationCommands,
   type CreateExplanationInput
 } from './explanation-repository/commands.js';
-import { prepareExplanationQueries } from './explanation-repository/queries.js';
+import { ExplanationQueries } from './explanation-repository/queries.js';
 
-export function createExplanationRepository(db: GameDb) {
-  const queries = prepareExplanationQueries(db);
-  const lookups = prepareCreateExplanationLookups(db);
-  const createExplanationTransaction = db.transaction((input: CreateExplanationInput) =>
-    createExplanation(db, lookups, input)
-  );
+export type { CreateExplanationInput } from './explanation-repository/commands.js';
 
-  return {
-    create(input: CreateExplanationInput): OwnerAuditEntry {
-      return createExplanationTransaction(input);
-    },
-    listBySession(sessionId: string): OwnerAuditEntry[] {
-      return queries.listExplanationsBySession(sessionId);
-    },
-    listByTurn(turnId: string): OwnerAuditEntry[] {
-      return queries.listExplanationsByTurn(turnId);
-    }
-  };
+/** Structured explanations of hidden mechanics, each linked to one event of a recorded turn. */
+export interface ExplanationRepository {
+  create(input: CreateExplanationInput): OwnerAuditEntry;
+  /** Newest first. */
+  listBySession(sessionId: string): OwnerAuditEntry[];
+  /** Oldest first. */
+  listByTurn(turnId: string): OwnerAuditEntry[];
+}
+
+export class SqliteExplanationRepository implements ExplanationRepository {
+  private readonly queries: ExplanationQueries;
+  private readonly commands: ExplanationCommands;
+
+  constructor(private readonly db: GameDb) {
+    this.queries = new ExplanationQueries(db);
+    this.commands = new ExplanationCommands(db);
+  }
+
+  create(input: CreateExplanationInput): OwnerAuditEntry {
+    return runInTransaction(this.db, () => this.commands.create(input));
+  }
+
+  listBySession(sessionId: string): OwnerAuditEntry[] {
+    return this.queries.listBySession(sessionId);
+  }
+
+  listByTurn(turnId: string): OwnerAuditEntry[] {
+    return this.queries.listByTurn(turnId);
+  }
+}
+
+/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
+export function createExplanationRepository(db: GameDb): ExplanationRepository {
+  return new SqliteExplanationRepository(db);
 }

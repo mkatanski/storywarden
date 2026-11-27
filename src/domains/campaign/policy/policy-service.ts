@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import YAML from 'yaml';
 import type { createCampaignRepository } from '../campaign-repository.js';
-import type { createEventLog } from '#domains/audit/index.js';
+import type { EventLog } from '#domains/audit/index.js';
 import type { createPolicyVersionRepository } from './policy-version-repository.js';
 import { diffPolicies } from './policy-diff.js';
 import { loadCampaignPolicy } from './policy-loader.js';
@@ -15,7 +15,7 @@ type PolicyServiceInput = {
   sessionId: string;
   campaigns: ReturnType<typeof createCampaignRepository>;
   policyVersions: ReturnType<typeof createPolicyVersionRepository>;
-  eventLog: ReturnType<typeof createEventLog>;
+  eventLog: EventLog;
 };
 
 function loadPolicyVersion(campaignDir: string, version: number) {

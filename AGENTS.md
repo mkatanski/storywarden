@@ -87,6 +87,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - A new top-level folder of `src/` needs an entry in `LAYER_RULES` and a `#<folder>/*` alias in `package.json`; a new domain needs an entry in `DOMAIN_ALLOWLIST`. Without one the folder gets no boundary rules, and `tests/architecture/layout.test.ts` fails.
 - Each folder under `src/apps/` is one app and must be listed in `APPS` in `eslint/boundaries.mjs`. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js`, plus `#shared/*`; it never imports a domain or another app.
 - `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders and domains.
+- Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them. `docs/architecture/classes-and-modules.md` has the conventions; audit is converted, and the other domains follow it.
 
 ## How To Work Safely
 
@@ -159,6 +160,7 @@ If you are verifying `main` while extra git worktrees exist under `.worktrees/`,
 - `docs/current-state.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/invariants.md`
+- `docs/architecture/classes-and-modules.md`
 - `docs/architecture/ai-adapters.md`
 - `docs/testing.md`
 - `docs/billing-and-auth.md`

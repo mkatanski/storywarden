@@ -1,5 +1,8 @@
 import type { Visibility } from '#shared/visibility.js';
 
+/** The turn an appended event belongs to. A policy version needs a turn id. */
+export type EventMetadata = { turnId?: string; policyVersionId?: number };
+
 export type AuditEventEntry = {
   eventId: number;
   kind: string;
