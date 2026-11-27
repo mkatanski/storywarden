@@ -1,13 +1,13 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import type { ResolutionResult } from '#domains/resolution/index.js';
-import type { ToolContext } from './context.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
+import type { EventLog } from '#domains/audit/index.js';
+import type { ResolutionResult, ResolutionService } from '#domains/resolution/index.js';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
   runtimeSubjectRefOutputSchema
 } from './schemas.js';
+import { Tool } from './tool-decorator.js';
 
 const resolutionVisibilitySchema = z.enum(['public', 'hidden']);
 
@@ -96,81 +96,118 @@ export const resolutionResultSchema = z.object({
 
 const requestedClassificationSchema = z.literal('success_with_cost').optional();
 
+const resolveCheckInput = z.object({
+  profileId: nonEmptyStringInputSchema,
+  actorSubject: runtimeSubjectRefInputSchema,
+  actor: participantRequestInputSchema,
+  target: difficultyTargetInputSchema,
+  requestedClassification: requestedClassificationSchema
+});
+
+const resolveSaveInput = z.object({
+  profileId: nonEmptyStringInputSchema,
+  actorSubject: runtimeSubjectRefInputSchema,
+  actor: participantRequestInputSchema,
+  target: difficultyTargetInputSchema,
+  requestedClassification: requestedClassificationSchema
+});
+
+const resolveAttackInput = z.object({
+  profileId: nonEmptyStringInputSchema,
+  actorSubject: runtimeSubjectRefInputSchema,
+  opponentSubject: runtimeSubjectRefInputSchema.optional(),
+  actor: participantRequestInputSchema,
+  targetOverride: attackTargetSchema.optional(),
+  targetVisibility: resolutionVisibilitySchema.optional(),
+  requestedClassification: requestedClassificationSchema
+});
+
+const resolveContestInput = z.object({
+  profileId: nonEmptyStringInputSchema,
+  actorSubject: runtimeSubjectRefInputSchema,
+  opponentSubject: runtimeSubjectRefInputSchema,
+  actor: participantRequestInputSchema,
+  opponent: participantRequestInputSchema,
+  requestedClassification: requestedClassificationSchema
+});
+
 function resolutionEventVisibility(result: ResolutionResult) {
   return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
     ? 'gm_hidden'
     : 'public';
 }
 
-function logResolution<T extends ResolutionResult>(ctx: ToolContext, result: T): T {
-  ctx.eventLog.append(
-    ctx.sessionId,
-    'resolution_resolved',
-    result,
-    resolutionEventVisibility(result)
-  );
+/**
+ * The tools that resolve checks, saves, attacks and contests through the campaign's resolution
+ * service, and log each result in the session's event log, hidden from players when its roll or
+ * its target is hidden.
+ */
+export class ResolutionTools {
+  constructor(
+    private readonly sessionId: string,
+    private readonly resolutionService: Pick<
+      ResolutionService,
+      'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
+    >,
+    private readonly eventLog: Pick<EventLog, 'append'>
+  ) {}
 
-  return result;
-}
-
-export const resolutionTools: readonly DefinedTool[] = [
-  defineTool({
+  @Tool({
     name: 'resolve_check',
     description: 'Resolve a module-defined check deterministically.',
-    input: z.object({
-      profileId: nonEmptyStringInputSchema,
-      actorSubject: runtimeSubjectRefInputSchema,
-      actor: participantRequestInputSchema,
-      target: difficultyTargetInputSchema,
-      requestedClassification: requestedClassificationSchema
-    }),
-    output: resolutionResultSchema,
-    handler: (input, ctx) =>
-      promiseTry(() => logResolution(ctx, ctx.resolutionService.resolveCheck(input)))
-  }),
-  defineTool({
+    input: resolveCheckInput,
+    output: resolutionResultSchema
+  })
+  resolveCheck(
+    input: z.output<typeof resolveCheckInput>
+  ): Promise<z.output<typeof resolutionResultSchema>> {
+    return promiseTry(() => this.logResolution(this.resolutionService.resolveCheck(input)));
+  }
+
+  @Tool({
     name: 'resolve_save',
     description: 'Resolve a module-defined save deterministically.',
-    input: z.object({
-      profileId: nonEmptyStringInputSchema,
-      actorSubject: runtimeSubjectRefInputSchema,
-      actor: participantRequestInputSchema,
-      target: difficultyTargetInputSchema,
-      requestedClassification: requestedClassificationSchema
-    }),
-    output: resolutionResultSchema,
-    handler: (input, ctx) =>
-      promiseTry(() => logResolution(ctx, ctx.resolutionService.resolveSave(input)))
-  }),
-  defineTool({
+    input: resolveSaveInput,
+    output: resolutionResultSchema
+  })
+  resolveSave(
+    input: z.output<typeof resolveSaveInput>
+  ): Promise<z.output<typeof resolutionResultSchema>> {
+    return promiseTry(() => this.logResolution(this.resolutionService.resolveSave(input)));
+  }
+
+  @Tool({
     name: 'resolve_attack',
     description: 'Resolve a module-defined attack deterministically.',
-    input: z.object({
-      profileId: nonEmptyStringInputSchema,
-      actorSubject: runtimeSubjectRefInputSchema,
-      opponentSubject: runtimeSubjectRefInputSchema.optional(),
-      actor: participantRequestInputSchema,
-      targetOverride: attackTargetSchema.optional(),
-      targetVisibility: resolutionVisibilitySchema.optional(),
-      requestedClassification: requestedClassificationSchema
-    }),
-    output: resolutionResultSchema,
-    handler: (input, ctx) =>
-      promiseTry(() => logResolution(ctx, ctx.resolutionService.resolveAttack(input)))
-  }),
-  defineTool({
+    input: resolveAttackInput,
+    output: resolutionResultSchema
+  })
+  resolveAttack(
+    input: z.output<typeof resolveAttackInput>
+  ): Promise<z.output<typeof resolutionResultSchema>> {
+    return promiseTry(() => this.logResolution(this.resolutionService.resolveAttack(input)));
+  }
+
+  @Tool({
     name: 'resolve_contest',
     description: 'Resolve a module-defined contest deterministically.',
-    input: z.object({
-      profileId: nonEmptyStringInputSchema,
-      actorSubject: runtimeSubjectRefInputSchema,
-      opponentSubject: runtimeSubjectRefInputSchema,
-      actor: participantRequestInputSchema,
-      opponent: participantRequestInputSchema,
-      requestedClassification: requestedClassificationSchema
-    }),
-    output: resolutionResultSchema,
-    handler: (input, ctx) =>
-      promiseTry(() => logResolution(ctx, ctx.resolutionService.resolveContest(input)))
+    input: resolveContestInput,
+    output: resolutionResultSchema
   })
-];
+  resolveContest(
+    input: z.output<typeof resolveContestInput>
+  ): Promise<z.output<typeof resolutionResultSchema>> {
+    return promiseTry(() => this.logResolution(this.resolutionService.resolveContest(input)));
+  }
+
+  private logResolution<T extends ResolutionResult>(result: T): T {
+    this.eventLog.append(
+      this.sessionId,
+      'resolution_resolved',
+      result,
+      resolutionEventVisibility(result)
+    );
+
+    return result;
+  }
+}

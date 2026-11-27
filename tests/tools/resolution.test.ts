@@ -1,15 +1,15 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
+import type { ResolutionService } from '#domains/resolution/index.js';
 import type {
   AttackResolutionResult,
   CheckResolutionResult,
   ContestResolutionResult,
   SaveResolutionResult
 } from '#domains/resolution/types.js';
-import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { resolutionTools } from '#tools/resolution.js';
-import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
+import { ResolutionTools } from '#tools/resolution.js';
+import { createFakeEventLog } from './support/fake-tool-context.js';
 
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };
@@ -33,7 +33,12 @@ const baseResult = {
   specialFlags: []
 };
 
-function setup(overrides: Partial<ToolContext['resolutionService']> = {}) {
+type ResolutionServiceFake = Pick<
+  ResolutionService,
+  'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
+>;
+
+function setup(overrides: Partial<ResolutionServiceFake> = {}) {
   const resolutionService = {
     resolveCheck: vi.fn((): CheckResolutionResult => ({
       ...baseResult,
@@ -64,14 +69,24 @@ function setup(overrides: Partial<ToolContext['resolutionService']> = {}) {
     })),
     ...overrides
   };
-  const ctx = createFakeToolContext({ resolutionService });
+  const eventLog = createFakeEventLog();
+  const tools = new ResolutionTools('session-1', resolutionService, eventLog);
 
-  return { ctx, resolutionService, registry: createToolRegistry(resolutionTools, ctx) };
+  return { eventLog, resolutionService, registry: createToolRegistry([tools]) };
 }
 
 describe('resolution tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+      'resolve_check',
+      'resolve_save',
+      'resolve_attack',
+      'resolve_contest'
+    ]);
+  });
+
   it('routes resolution tools to the resolution service and logs resolution_resolved', async () => {
-    const { ctx, registry, resolutionService } = setup();
+    const { eventLog, registry, resolutionService } = setup();
 
     await expect(
       registry.execute('resolve_check', {
@@ -128,7 +143,7 @@ describe('resolution tools', () => {
       actor: { source: 'rolled', seed: 10 },
       opponent: { source: 'passive', reasonCode: 'prone' }
     });
-    expect(fakeEvents(ctx).map((event) => [event.kind, event.visibility])).toEqual([
+    expect(eventLog.events.map((event) => [event.kind, event.visibility])).toEqual([
       ['resolution_resolved', 'public'],
       ['resolution_resolved', 'public'],
       ['resolution_resolved', 'public'],
@@ -169,7 +184,7 @@ describe('resolution tools', () => {
       rollVisibility: 'hidden',
       target: { kind: 'dc', value: 12, visibility: 'public' }
     };
-    const { ctx, registry } = setup({ resolveCheck: vi.fn(() => hiddenCheck) });
+    const { eventLog, registry } = setup({ resolveCheck: vi.fn(() => hiddenCheck) });
 
     await registry.execute('resolve_check', {
       profileId: 'stealth',
@@ -178,7 +193,7 @@ describe('resolution tools', () => {
       target: { kind: 'dc', value: 12, visibility: 'public' }
     });
 
-    expect(fakeEvents(ctx)).toEqual([
+    expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
         kind: 'resolution_resolved',
@@ -190,7 +205,7 @@ describe('resolution tools', () => {
   });
 
   it('logs a resolution against a hidden target with hidden visibility', async () => {
-    const { ctx, registry } = setup({
+    const { eventLog, registry } = setup({
       resolveSave: vi.fn((): SaveResolutionResult => ({
         ...baseResult,
         kind: 'save',
@@ -206,7 +221,7 @@ describe('resolution tools', () => {
       target: { kind: 'dc', value: 13, visibility: 'hidden' }
     });
 
-    expect(fakeEvents(ctx).map((event) => event.visibility)).toEqual(['gm_hidden']);
+    expect(eventLog.events.map((event) => event.visibility)).toEqual(['gm_hidden']);
   });
 
   it('rejects an unknown participant source before calling the resolution service', async () => {

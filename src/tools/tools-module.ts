@@ -138,11 +138,51 @@ export class ToolsModule {
           saveCheckpoint: deps.scope.saveCheckpoint
         }),
         // owned-items.ts
-        ...areas.ownedItemTools,
+        new areas.OwnedItemTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          ownedRuntimeCollections: deps.actorsCampaign.ownedRuntimeCollections,
+          refreshCharacterProjection: ({ characterId }) =>
+            deps.actorsCampaign.characterService.refreshCharacterProjection({
+              campaignId: deps.scope.campaignId,
+              characterId,
+              trigger: 'runtime_collection_mutated'
+            }),
+          reconciliationRecorder: deps.actorsSession.reconciliationRecorder
+        }),
         // powers.ts
-        ...areas.powerTools,
+        new areas.PowerTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          ownedRuntimeCollections: deps.actorsCampaign.ownedRuntimeCollections,
+          refreshCharacterProjection: ({ characterId }) =>
+            deps.actorsCampaign.characterService.refreshCharacterProjection({
+              campaignId: deps.scope.campaignId,
+              characterId,
+              trigger: 'runtime_collection_mutated'
+            }),
+          reconciliationRecorder: deps.actorsSession.reconciliationRecorder
+        }),
         // encounter-entities.ts
-        ...areas.encounterEntityTools,
+        new areas.EncounterEntityTools({
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          entityInstantiation: deps.actorsCampaign.entityInstantiation
+        }),
         // runtime-state.ts
         new areas.RuntimeStateTools({
           campaignId: deps.scope.campaignId,
@@ -201,7 +241,11 @@ export class ToolsModule {
         // cadence.ts
         new areas.CadenceTools(deps.cadenceSession.cadenceService),
         // resolution.ts
-        ...areas.resolutionTools
+        new areas.ResolutionTools(
+          deps.scope.sessionId,
+          deps.resolutionCampaign.resolutionService,
+          deps.audit.eventLog
+        )
       ],
       buildToolContext(deps)
     );

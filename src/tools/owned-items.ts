@@ -1,6 +1,8 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
+import type { OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -8,8 +10,12 @@ import {
   runtimeSubjectRefInputSchema,
   runtimeSubjectRefOutputSchema
 } from './schemas.js';
-import { refreshCharacterProjection } from './support/runtime-events.js';
-import { assertScopedCollectionOwner } from './support/scope.js';
+import {
+  refreshCharacterProjection,
+  type CharacterProjectionRefresh
+} from './support/runtime-events.js';
+import { assertScopedCollectionOwner, type ScopeContext } from './support/scope.js';
+import { Tool } from './tool-decorator.js';
 
 const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
 
@@ -25,104 +31,151 @@ const ownedItemInstanceSchema = z.object({
   updatedAt: z.string().min(1)
 });
 
-export const ownedItemTools: readonly DefinedTool[] = [
-  defineTool({
+const listOwnedItemsInput = z.object({
+  owner: runtimeSubjectRefInputSchema
+});
+
+const listOwnedItemsOutput = z.object({
+  items: z.array(ownedItemInstanceSchema)
+});
+
+const grantOwnedItemInput = z.object({
+  owner: runtimeSubjectRefInputSchema,
+  itemRef: packScopedRefInputSchema,
+  quantity: z.number().int().min(1)
+});
+
+const setOwnedItemLocationInput = z.object({
+  itemInstanceId: nonEmptyStringInputSchema,
+  location: ownedItemLocationSchema,
+  assignmentKey: nonEmptyStringInputSchema.optional()
+});
+
+/**
+ * What the owned item tools use: the campaign scope an owner must be in, the session's event log
+ * and turn metadata, the owned runtime collections, and the character projection refresh that
+ * runs after each mutation.
+ */
+export type OwnedItemToolsDeps = ScopeContext &
+  CharacterProjectionRefresh & {
+    sessionId: string;
+    transaction: TransactionRunner;
+    eventLog: Pick<EventLog, 'append'>;
+    getEventMetadata: () => EventMetadata | undefined;
+    ownedRuntimeCollections: Pick<
+      OwnedRuntimeCollectionsService,
+      'listOwnedItems' | 'grantItem' | 'getOwnedItem' | 'setItemLocation'
+    >;
+  };
+
+/** The tools for the owned item instances of a character in the campaign. */
+export class OwnedItemTools {
+  constructor(private readonly deps: OwnedItemToolsDeps) {}
+
+  @Tool({
     name: 'list_owned_items',
     description: 'List canonical owned item instances for one runtime subject.',
-    input: z.object({
-      owner: runtimeSubjectRefInputSchema
-    }),
-    output: z.object({
-      items: z.array(ownedItemInstanceSchema)
-    }),
-    handler: ({ owner }, ctx) =>
-      promiseTry(() => ({
-        items: ctx.ownedRuntimeCollections.listOwnedItems(assertScopedCollectionOwner(ctx, owner))
-      }))
-  }),
-  defineTool({
+    input: listOwnedItemsInput,
+    output: listOwnedItemsOutput
+  })
+  listOwnedItems({
+    owner
+  }: z.output<typeof listOwnedItemsInput>): Promise<z.output<typeof listOwnedItemsOutput>> {
+    return promiseTry(() => ({
+      items: this.deps.ownedRuntimeCollections.listOwnedItems(
+        assertScopedCollectionOwner(this.deps, owner)
+      )
+    }));
+  }
+
+  @Tool({
     name: 'grant_owned_item',
     description: 'Grant a canonical owned item instance to one runtime subject.',
-    input: z.object({
-      owner: runtimeSubjectRefInputSchema,
-      itemRef: packScopedRefInputSchema,
-      quantity: z.number().int().min(1)
-    }),
-    output: ownedItemInstanceSchema,
-    handler: ({ owner, itemRef, quantity }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const item = ctx.ownedRuntimeCollections.grantItem({
-            owner: assertScopedCollectionOwner(ctx, owner),
-            itemRef,
-            quantity
-          });
+    input: grantOwnedItemInput,
+    output: ownedItemInstanceSchema
+  })
+  grantOwnedItem({
+    owner,
+    itemRef,
+    quantity
+  }: z.output<typeof grantOwnedItemInput>): Promise<z.output<typeof ownedItemInstanceSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const item = this.deps.ownedRuntimeCollections.grantItem({
+          owner: assertScopedCollectionOwner(this.deps, owner),
+          itemRef,
+          quantity
+        });
 
-          ctx.eventLog.append(
-            ctx.sessionId,
-            'owned_item_granted',
-            {
-              itemInstanceId: item.id,
-              owner: item.owner,
-              itemRef: item.itemRef,
-              quantity: item.quantity
-            },
-            'public',
-            metadata
-          );
-          refreshCharacterProjection(ctx, item.owner.id, 'owned_item_granted');
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'owned_item_granted',
+          {
+            itemInstanceId: item.id,
+            owner: item.owner,
+            itemRef: item.itemRef,
+            quantity: item.quantity
+          },
+          'public',
+          metadata
+        );
+        refreshCharacterProjection(this.deps, item.owner.id, 'owned_item_granted');
 
-          return item;
-        })
-      )
-  }),
-  defineTool({
+        return item;
+      })
+    );
+  }
+
+  @Tool({
     name: 'set_owned_item_location',
     description: 'Update the canonical location and assignment for one owned item instance.',
-    input: z.object({
-      itemInstanceId: nonEmptyStringInputSchema,
-      location: ownedItemLocationSchema,
-      assignmentKey: nonEmptyStringInputSchema.optional()
-    }),
-    output: ownedItemInstanceSchema,
-    handler: ({ itemInstanceId, location, assignmentKey }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const existing = ctx.ownedRuntimeCollections.getOwnedItem(itemInstanceId);
-
-          if (!existing) {
-            throw new Error(`Owned item not found: ${itemInstanceId}`);
-          }
-
-          assertScopedCollectionOwner(ctx, existing.owner);
-
-          const updated = ctx.ownedRuntimeCollections.setItemLocation({
-            itemInstanceId,
-            location,
-            ...(assignmentKey !== undefined ? { assignmentKey } : {})
-          });
-
-          ctx.eventLog.append(
-            ctx.sessionId,
-            'owned_item_location_changed',
-            {
-              itemInstanceId: updated.id,
-              owner: updated.owner,
-              itemRef: updated.itemRef,
-              fromLocation: existing.location,
-              toLocation: updated.location,
-              ...(existing.assignmentKey ? { fromAssignmentKey: existing.assignmentKey } : {}),
-              ...(updated.assignmentKey ? { toAssignmentKey: updated.assignmentKey } : {})
-            },
-            'public',
-            metadata
-          );
-          refreshCharacterProjection(ctx, updated.owner.id, 'owned_item_location_changed');
-
-          return updated;
-        })
-      )
+    input: setOwnedItemLocationInput,
+    output: ownedItemInstanceSchema
   })
-];
+  setOwnedItemLocation({
+    itemInstanceId,
+    location,
+    assignmentKey
+  }: z.output<typeof setOwnedItemLocationInput>): Promise<
+    z.output<typeof ownedItemInstanceSchema>
+  > {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const existing = this.deps.ownedRuntimeCollections.getOwnedItem(itemInstanceId);
+
+        if (!existing) {
+          throw new Error(`Owned item not found: ${itemInstanceId}`);
+        }
+
+        assertScopedCollectionOwner(this.deps, existing.owner);
+
+        const updated = this.deps.ownedRuntimeCollections.setItemLocation({
+          itemInstanceId,
+          location,
+          ...(assignmentKey !== undefined ? { assignmentKey } : {})
+        });
+
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'owned_item_location_changed',
+          {
+            itemInstanceId: updated.id,
+            owner: updated.owner,
+            itemRef: updated.itemRef,
+            fromLocation: existing.location,
+            toLocation: updated.location,
+            ...(existing.assignmentKey ? { fromAssignmentKey: existing.assignmentKey } : {}),
+            ...(updated.assignmentKey ? { toAssignmentKey: updated.assignmentKey } : {})
+          },
+          'public',
+          metadata
+        );
+        refreshCharacterProjection(this.deps, updated.owner.id, 'owned_item_location_changed');
+
+        return updated;
+      })
+    );
+  }
+}
