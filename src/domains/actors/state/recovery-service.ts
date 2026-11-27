@@ -1,9 +1,15 @@
 import { z } from 'zod';
+import type { TransactionRunner } from '#infra/db/database.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { RemoveEffectResult, EffectStateService } from './effect-state-service.js';
 import type { ResourceMutationResult, ResourceStateService } from './resource-state-service.js';
 import { normalizeReasonCode } from './resource-state-service.js';
-import type { EffectDefinition, RecoveryDefinition, ResourceDefinition } from './types.js';
+import type {
+  EffectDefinition,
+  RecoveryDefinition,
+  RecoveryResourceChange,
+  ResourceDefinition
+} from './types.js';
 
 const nonEmptyStringSchema = z.string().trim().min(1);
 const positiveIntegerSchema = z.number().int().positive();
@@ -40,18 +46,15 @@ export type RecoveryApplicationResult = {
   effectChanges: RemoveEffectResult[];
 };
 
-export type RecoveryStateService = {
-  applyRecovery(input: {
-    subject: RuntimeSubjectRef;
-    recoveryId: string;
-    context: unknown;
-    reasonCode: string;
-  }): RecoveryApplicationResult;
+/** Input of `RecoveryStateService.applyRecovery`. The context is checked when it is applied. */
+export type ApplyRecoveryInput = {
+  subject: RuntimeSubjectRef;
+  recoveryId: string;
+  context: unknown;
+  reasonCode: string;
 };
 
-type RecoveryTransactionRunner = <T>(work: () => T) => T;
-
-type RecoveryServiceDeps = {
+export type RecoveryServiceDeps = {
   recoveries: RecoveryDefinition[];
   resourceDefinitions: Pick<ResourceDefinition, 'id'>[];
   effectDefinitions: Pick<EffectDefinition, 'id'>[];
@@ -60,7 +63,7 @@ type RecoveryServiceDeps = {
     'listResources' | 'restoreResource' | 'setResourceValue'
   >;
   effectService: Pick<EffectStateService, 'listEffects' | 'removeEffect'>;
-  transaction: RecoveryTransactionRunner;
+  transaction: TransactionRunner;
 };
 
 function buildRecoveryDefinitionMap(recoveries: RecoveryDefinition[]) {
@@ -111,24 +114,6 @@ function formatSubject(subject: RuntimeSubjectRef) {
   return `${subject.kind}:${subject.id}`;
 }
 
-function getRuntimeResourceRow(
-  resourceService: Pick<ResourceStateService, 'listResources'>,
-  subject: RuntimeSubjectRef,
-  resourceId: string
-) {
-  const row = resourceService
-    .listResources(subject)
-    .find((entry) => entry.resourceId === resourceId);
-
-  if (!row) {
-    throw new Error(
-      `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
-    );
-  }
-
-  return row;
-}
-
 function buildNoopRestoredResourceResult(input: {
   row: {
     subject: RuntimeSubjectRef;
@@ -156,131 +141,144 @@ function buildNoopRestoredResourceResult(input: {
   };
 }
 
-function applyResourceChange(input: {
-  subject: RuntimeSubjectRef;
-  reasonCode: string;
-  change: RecoveryDefinition['resourceChanges'][number];
-  resourceService: RecoveryServiceDeps['resourceService'];
-}) {
-  const row = getRuntimeResourceRow(input.resourceService, input.subject, input.change.resourceId);
+/**
+ * Applies a recovery from the campaign's definitions to a subject: checks the elapsed time and
+ * interruption against its requirements, then changes its resources and removes its effects in one
+ * transaction.
+ */
+export class RecoveryStateService {
+  private readonly recoveryDefinitions: Map<string, RecoveryDefinition>;
 
-  switch (input.change.mode) {
-    case 'restore_to_max': {
-      const missingAmount = row.maxValue - row.currentValue;
-
-      if (missingAmount <= 0) {
-        return buildNoopRestoredResourceResult({
-          row,
-          reasonCode: input.reasonCode
-        });
-      }
-
-      return input.resourceService.restoreResource({
-        subject: input.subject,
-        resourceId: input.change.resourceId,
-        amount: missingAmount,
-        reasonCode: input.reasonCode
-      });
-    }
-    case 'restore_by_amount': {
-      if (input.change.amount === 0) {
-        return buildNoopRestoredResourceResult({
-          row,
-          reasonCode: input.reasonCode
-        });
-      }
-
-      return input.resourceService.restoreResource({
-        subject: input.subject,
-        resourceId: input.change.resourceId,
-        amount: input.change.amount,
-        reasonCode: input.reasonCode
-      });
-    }
-    case 'set_to_value':
-      return input.resourceService.setResourceValue({
-        subject: input.subject,
-        resourceId: input.change.resourceId,
-        value: input.change.value,
-        reasonCode: input.reasonCode
-      });
-    default:
-      throw new Error('Unknown recovery resource change');
+  constructor(private readonly deps: RecoveryServiceDeps) {
+    assertRecoveryTargetsKnown(deps);
+    this.recoveryDefinitions = buildRecoveryDefinitionMap(deps.recoveries);
   }
-}
 
-function applyEffectChanges(input: {
-  subject: RuntimeSubjectRef;
-  reasonCode: string;
-  effectService: RecoveryServiceDeps['effectService'];
-  recovery: RecoveryDefinition;
-}) {
-  const effectChanges: RemoveEffectResult[] = [];
+  applyRecovery({
+    subject,
+    recoveryId,
+    context,
+    reasonCode
+  }: ApplyRecoveryInput): RecoveryApplicationResult {
+    const normalizedReasonCode = normalizeReasonCode(reasonCode);
+    const normalizedContext = parseRecoveryContext(context);
+    const recovery = getRecoveryDefinition(this.recoveryDefinitions, recoveryId);
 
-  for (const change of input.recovery.effectChanges) {
-    const activeEffects = input.effectService
-      .listEffects(input.subject)
-      .filter((effect) => effect.effectId === change.effectId);
+    if (recovery.requirements.minimumElapsed.unit !== normalizedContext.elapsed.unit) {
+      throw new Error(`Recovery unit mismatch for ${recoveryId}`);
+    }
 
-    for (const effect of activeEffects) {
-      effectChanges.push(
-        input.effectService.removeEffect({
-          effectStateId: effect.id,
-          reasonCode: input.reasonCode
-        })
+    if (normalizedContext.elapsed.amount < recovery.requirements.minimumElapsed.amount) {
+      throw new Error(`Recovery minimum elapsed time not met for ${recoveryId}`);
+    }
+
+    if (recovery.requirements.interruptionsInvalidate && normalizedContext.interrupted) {
+      throw new Error(`Recovery interrupted: ${recoveryId}`);
+    }
+
+    return this.deps.transaction(() => {
+      const resourceChanges = recovery.resourceChanges.map((change) =>
+        this.applyResourceChange(subject, normalizedReasonCode, change)
       );
+      const effectChanges = this.applyEffectChanges(subject, normalizedReasonCode, recovery);
+
+      return {
+        subject,
+        recoveryId,
+        reasonCode: normalizedReasonCode,
+        resourceChanges,
+        effectChanges
+      };
+    });
+  }
+
+  private applyResourceChange(
+    subject: RuntimeSubjectRef,
+    reasonCode: string,
+    change: RecoveryResourceChange
+  ): ResourceMutationResult {
+    const row = this.getRuntimeResourceRow(subject, change.resourceId);
+
+    switch (change.mode) {
+      case 'restore_to_max': {
+        const missingAmount = row.maxValue - row.currentValue;
+
+        if (missingAmount <= 0) {
+          return buildNoopRestoredResourceResult({ row, reasonCode });
+        }
+
+        return this.deps.resourceService.restoreResource({
+          subject,
+          resourceId: change.resourceId,
+          amount: missingAmount,
+          reasonCode
+        });
+      }
+      case 'restore_by_amount': {
+        if (change.amount === 0) {
+          return buildNoopRestoredResourceResult({ row, reasonCode });
+        }
+
+        return this.deps.resourceService.restoreResource({
+          subject,
+          resourceId: change.resourceId,
+          amount: change.amount,
+          reasonCode
+        });
+      }
+      case 'set_to_value':
+        return this.deps.resourceService.setResourceValue({
+          subject,
+          resourceId: change.resourceId,
+          value: change.value,
+          reasonCode
+        });
+      default:
+        throw new Error('Unknown recovery resource change');
     }
   }
 
-  return effectChanges;
-}
+  private applyEffectChanges(
+    subject: RuntimeSubjectRef,
+    reasonCode: string,
+    recovery: RecoveryDefinition
+  ): RemoveEffectResult[] {
+    const effectChanges: RemoveEffectResult[] = [];
 
-export function createRecoveryService(input: RecoveryServiceDeps): RecoveryStateService {
-  assertRecoveryTargetsKnown(input);
-  const recoveryDefinitions = buildRecoveryDefinitionMap(input.recoveries);
+    for (const change of recovery.effectChanges) {
+      const activeEffects = this.deps.effectService
+        .listEffects(subject)
+        .filter((effect) => effect.effectId === change.effectId);
 
-  return {
-    applyRecovery({ subject, recoveryId, context, reasonCode }) {
-      const normalizedReasonCode = normalizeReasonCode(reasonCode);
-      const normalizedContext = parseRecoveryContext(context);
-      const recovery = getRecoveryDefinition(recoveryDefinitions, recoveryId);
-
-      if (recovery.requirements.minimumElapsed.unit !== normalizedContext.elapsed.unit) {
-        throw new Error(`Recovery unit mismatch for ${recoveryId}`);
-      }
-
-      if (normalizedContext.elapsed.amount < recovery.requirements.minimumElapsed.amount) {
-        throw new Error(`Recovery minimum elapsed time not met for ${recoveryId}`);
-      }
-
-      if (recovery.requirements.interruptionsInvalidate && normalizedContext.interrupted) {
-        throw new Error(`Recovery interrupted: ${recoveryId}`);
-      }
-
-      return input.transaction(() => {
-        const resourceChanges = recovery.resourceChanges.map((change) =>
-          applyResourceChange({
-            subject,
-            reasonCode: normalizedReasonCode,
-            change,
-            resourceService: input.resourceService
+      for (const effect of activeEffects) {
+        effectChanges.push(
+          this.deps.effectService.removeEffect({
+            effectStateId: effect.id,
+            reasonCode
           })
         );
-        const effectChanges = applyEffectChanges({
-          subject,
-          reasonCode: normalizedReasonCode,
-          effectService: input.effectService,
-          recovery
-        });
-
-        return {
-          subject,
-          recoveryId,
-          reasonCode: normalizedReasonCode,
-          resourceChanges,
-          effectChanges
-        };
-      });
+      }
     }
-  };
+
+    return effectChanges;
+  }
+
+  private getRuntimeResourceRow(subject: RuntimeSubjectRef, resourceId: string) {
+    const row = this.deps.resourceService
+      .listResources(subject)
+      .find((entry) => entry.resourceId === resourceId);
+
+    if (!row) {
+      throw new Error(
+        `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
+      );
+    }
+
+    return row;
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryStateService {
+  return new RecoveryStateService(deps);
 }

@@ -1,25 +1,12 @@
 import { getPointer } from '#shared/json-pointer.js';
 import type { RuntimeCharacter } from '../characters/types.js';
-import type { RuntimeSubjectEffectStateRow } from './runtime-subject-effect-repository.js';
-import type { RuntimeSubjectResourceStateRow } from './runtime-subject-resource-repository.js';
+import type { RuntimeSubjectEffectRepository } from './runtime-subject-effect-repository.js';
+import type {
+  RuntimeSubjectResourceRepository,
+  RuntimeSubjectResourceStateRow
+} from './runtime-subject-resource-repository.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { EffectsDocument, ResourceNumericSource, ResourcesDocument } from './types.js';
-
-type ResourceRepoLike = {
-  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
-  upsert(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    currentValue: number;
-    maxValue: number;
-    visibility: RuntimeSubjectResourceStateRow['visibility'];
-  }): void;
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
-};
-
-type EffectRepoLike = {
-  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-};
 
 export type CharacterStateReconciliation = {
   trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';
@@ -41,11 +28,17 @@ export type CharacterStateReconciliation = {
   }>;
 };
 
-export type CharacterStateProjectionService = {
-  reconcileCharacterState(input: {
-    character: RuntimeCharacter;
-    trigger: CharacterStateReconciliation['trigger'];
-  }): CharacterStateReconciliation;
+/** Input of `CharacterStateProjectionService.reconcileCharacterState`. */
+export type ReconcileCharacterStateInput = {
+  character: RuntimeCharacter;
+  trigger: CharacterStateReconciliation['trigger'];
+};
+
+export type CharacterStateProjectionServiceDeps = {
+  resourceRepo: Pick<RuntimeSubjectResourceRepository, 'listBySubject' | 'upsert'>;
+  effectRepo: Pick<RuntimeSubjectEffectRepository, 'listActiveBySubject'>;
+  resources: ResourcesDocument;
+  effects: EffectsDocument;
 };
 
 function resolveNumericSource(source: ResourceNumericSource, character: RuntimeCharacter) {
@@ -74,130 +67,129 @@ function buildResourceMap(rows: RuntimeSubjectResourceStateRow[]) {
   return new Map(rows.map((row) => [row.resourceId, row] as const));
 }
 
-function validateLiveRuntimeState(input: {
-  resourceRepo: ResourceRepoLike;
-  effectRepo: EffectRepoLike;
-  subject: RuntimeSubjectRef;
-  resourceIds: Set<string>;
-  effectIds: Set<string>;
-}) {
-  const orphanedResources = input.resourceRepo
-    .listBySubject(input.subject)
-    .filter((entry) => !input.resourceIds.has(entry.resourceId));
+/**
+ * Brings a character's runtime resources in line with the campaign's resource definitions and the
+ * character's sheet: missing resources are initialized, and existing ones take the current maximum
+ * and visibility, with the current value clamped to the maximum.
+ */
+export class CharacterStateProjectionService {
+  private readonly resourceIds: Set<string>;
+  private readonly effectIds: Set<string>;
 
-  if (orphanedResources.length > 0) {
-    throw new Error(
-      `Cannot reconcile runtime resources without definitions: ${orphanedResources
-        .map((entry) => entry.resourceId)
-        .join(', ')}`
-    );
+  constructor(private readonly deps: CharacterStateProjectionServiceDeps) {
+    this.resourceIds = new Set(deps.resources.resources.map((entry) => entry.id));
+    this.effectIds = new Set(deps.effects.effects.map((entry) => entry.id));
   }
 
-  const orphanedEffects = input.effectRepo
-    .listActiveBySubject(input.subject)
-    .filter((entry) => !input.effectIds.has(entry.effectId));
+  reconcileCharacterState(input: ReconcileCharacterStateInput): CharacterStateReconciliation {
+    const subject = buildCharacterSubject(input.character.id);
 
-  if (orphanedEffects.length > 0) {
-    throw new Error(
-      `Cannot reconcile active effects without definitions: ${orphanedEffects
-        .map((entry) => entry.effectId)
-        .join(', ')}`
-    );
+    this.validateLiveRuntimeState(subject);
+
+    const existingResources = buildResourceMap(this.deps.resourceRepo.listBySubject(subject));
+    const initializedResources: string[] = [];
+    const clampedResources: CharacterStateReconciliation['clampedResources'] = [];
+    const maxValueChangedResources: CharacterStateReconciliation['maxValueChangedResources'] = [];
+    const visibilityChangedResources: CharacterStateReconciliation['visibilityChangedResources'] =
+      [];
+
+    for (const definition of this.deps.resources.resources) {
+      const existing = existingResources.get(definition.id);
+      const maxValue = resolveNumericSource(definition.maxValue, input.character);
+
+      if (!existing) {
+        const initialValue = Math.min(
+          resolveNumericSource(definition.initialValue, input.character),
+          maxValue
+        );
+
+        this.deps.resourceRepo.upsert({
+          subject,
+          resourceId: definition.id,
+          currentValue: initialValue,
+          maxValue,
+          visibility: definition.visibility
+        });
+        initializedResources.push(definition.id);
+        continue;
+      }
+
+      const nextCurrentValue = Math.min(existing.currentValue, maxValue);
+      const nextVisibility = definition.visibility;
+
+      this.deps.resourceRepo.upsert({
+        subject: existing.subject,
+        resourceId: existing.resourceId,
+        currentValue: nextCurrentValue,
+        maxValue,
+        visibility: nextVisibility
+      });
+
+      if (nextCurrentValue !== existing.currentValue) {
+        clampedResources.push({
+          resourceId: existing.resourceId,
+          fromCurrentValue: existing.currentValue,
+          toCurrentValue: nextCurrentValue
+        });
+      }
+
+      if (maxValue !== existing.maxValue) {
+        maxValueChangedResources.push({
+          resourceId: existing.resourceId,
+          fromMaxValue: existing.maxValue,
+          toMaxValue: maxValue
+        });
+      }
+
+      if (nextVisibility !== existing.visibility) {
+        visibilityChangedResources.push({
+          resourceId: existing.resourceId,
+          fromVisibility: existing.visibility,
+          toVisibility: nextVisibility
+        });
+      }
+    }
+
+    return {
+      trigger: input.trigger,
+      initializedResources,
+      clampedResources,
+      maxValueChangedResources,
+      visibilityChangedResources
+    };
+  }
+
+  /** Throws when the subject has resource rows or active effects the definitions no longer know. */
+  private validateLiveRuntimeState(subject: RuntimeSubjectRef): void {
+    const orphanedResources = this.deps.resourceRepo
+      .listBySubject(subject)
+      .filter((entry) => !this.resourceIds.has(entry.resourceId));
+
+    if (orphanedResources.length > 0) {
+      throw new Error(
+        `Cannot reconcile runtime resources without definitions: ${orphanedResources
+          .map((entry) => entry.resourceId)
+          .join(', ')}`
+      );
+    }
+
+    const orphanedEffects = this.deps.effectRepo
+      .listActiveBySubject(subject)
+      .filter((entry) => !this.effectIds.has(entry.effectId));
+
+    if (orphanedEffects.length > 0) {
+      throw new Error(
+        `Cannot reconcile active effects without definitions: ${orphanedEffects
+          .map((entry) => entry.effectId)
+          .join(', ')}`
+      );
+    }
   }
 }
 
-export function createCharacterStateProjectionService(input: {
-  resourceRepo: ResourceRepoLike;
-  effectRepo: EffectRepoLike;
-  resources: ResourcesDocument;
-  effects: EffectsDocument;
-}): CharacterStateProjectionService {
-  const resourceIds = new Set(input.resources.resources.map((entry) => entry.id));
-  const effectIds = new Set(input.effects.effects.map((entry) => entry.id));
-
-  return {
-    reconcileCharacterState(inputValue) {
-      const subject = buildCharacterSubject(inputValue.character.id);
-
-      validateLiveRuntimeState({
-        resourceRepo: input.resourceRepo,
-        effectRepo: input.effectRepo,
-        subject,
-        resourceIds,
-        effectIds
-      });
-
-      const existingResources = buildResourceMap(input.resourceRepo.listBySubject(subject));
-      const initializedResources: string[] = [];
-      const clampedResources: CharacterStateReconciliation['clampedResources'] = [];
-      const maxValueChangedResources: CharacterStateReconciliation['maxValueChangedResources'] = [];
-      const visibilityChangedResources: CharacterStateReconciliation['visibilityChangedResources'] =
-        [];
-
-      for (const definition of input.resources.resources) {
-        const existing = existingResources.get(definition.id);
-        const maxValue = resolveNumericSource(definition.maxValue, inputValue.character);
-
-        if (!existing) {
-          const initialValue = Math.min(
-            resolveNumericSource(definition.initialValue, inputValue.character),
-            maxValue
-          );
-
-          input.resourceRepo.upsert({
-            subject,
-            resourceId: definition.id,
-            currentValue: initialValue,
-            maxValue,
-            visibility: definition.visibility
-          });
-          initializedResources.push(definition.id);
-          continue;
-        }
-
-        const nextCurrentValue = Math.min(existing.currentValue, maxValue);
-        const nextVisibility = definition.visibility;
-
-        input.resourceRepo.upsert({
-          subject: existing.subject,
-          resourceId: existing.resourceId,
-          currentValue: nextCurrentValue,
-          maxValue,
-          visibility: nextVisibility
-        });
-
-        if (nextCurrentValue !== existing.currentValue) {
-          clampedResources.push({
-            resourceId: existing.resourceId,
-            fromCurrentValue: existing.currentValue,
-            toCurrentValue: nextCurrentValue
-          });
-        }
-
-        if (maxValue !== existing.maxValue) {
-          maxValueChangedResources.push({
-            resourceId: existing.resourceId,
-            fromMaxValue: existing.maxValue,
-            toMaxValue: maxValue
-          });
-        }
-
-        if (nextVisibility !== existing.visibility) {
-          visibilityChangedResources.push({
-            resourceId: existing.resourceId,
-            fromVisibility: existing.visibility,
-            toVisibility: nextVisibility
-          });
-        }
-      }
-
-      return {
-        trigger: inputValue.trigger,
-        initializedResources,
-        clampedResources,
-        maxValueChangedResources,
-        visibilityChangedResources
-      };
-    }
-  };
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createCharacterStateProjectionService(
+  deps: CharacterStateProjectionServiceDeps
+): CharacterStateProjectionService {
+  return new CharacterStateProjectionService(deps);
 }

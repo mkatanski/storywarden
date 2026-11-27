@@ -1,4 +1,3 @@
-import type { RuntimeSubjectEffectStateRow } from '../runtime-subject-effect-repository.js';
 import type { RuntimeSubjectRef } from '../../runtime-subject.js';
 import type { EffectDefinition } from '../types.js';
 
@@ -7,35 +6,6 @@ export type RuntimeDuration =
   | { kind: 'elapsed_time'; unit: string; remaining: number }
   | { kind: 'step_count'; counter: string; remaining: number }
   | { kind: 'until_recovery'; recoveryId: string };
-
-export type EffectRepoLike = {
-  create(input: {
-    id: string;
-    subject: RuntimeSubjectRef;
-    effectId: string;
-    status: 'active' | 'expired' | 'removed' | 'superseded';
-    visibility: EffectDefinition['visibility'];
-    exclusiveSlotKey?: string;
-    durationJson: string;
-    stateJson: string;
-    appliedAt: string;
-    endedAt?: string | null;
-  }): void;
-  get(id: string): RuntimeSubjectEffectStateRow | null;
-  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-  updateStatus(input: {
-    id: string;
-    status: 'active' | 'expired' | 'removed' | 'superseded';
-    endedAt?: string | null;
-  }): void;
-  updateDuration(input: { id: string; durationJson: string }): void;
-};
-
-/** What the effect operations read and write through, built once by the service factory. */
-export type EffectStateDeps = {
-  effectRepo: EffectRepoLike;
-  definitions: Map<string, EffectDefinition>;
-};
 
 export type ApplyEffectResult = {
   effectStateId: string;
@@ -73,22 +43,26 @@ export type ExpireEffectsResult = {
   reasonCode: string;
 };
 
-export type EffectStateService = {
-  listEffects(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-  applyEffect(input: {
-    subject: RuntimeSubjectRef;
-    effectId: string;
-    reasonCode: string;
-    state?: Record<string, unknown>;
-  }): ApplyEffectResult;
-  removeEffect(input: { effectStateId: string; reasonCode: string }): RemoveEffectResult;
-  evaluateEffectExpiry(input: {
-    subject: RuntimeSubjectRef;
-    context: EffectExpiryContext;
-  }): EffectExpiryEvaluation;
-  expireEffects(input: {
-    effectStateIds: string[];
-    durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
-    reasonCode: string;
-  }): ExpireEffectsResult;
+/** Input of `EffectStateService.applyEffect`. */
+export type ApplyEffectInput = {
+  subject: RuntimeSubjectRef;
+  effectId: string;
+  reasonCode: string;
+  state?: Record<string, unknown>;
+};
+
+/** Input of `EffectStateService.removeEffect`. */
+export type RemoveEffectInput = { effectStateId: string; reasonCode: string };
+
+/** Input of `EffectStateService.evaluateEffectExpiry`. */
+export type EvaluateEffectExpiryInput = {
+  subject: RuntimeSubjectRef;
+  context: EffectExpiryContext;
+};
+
+/** Input of `EffectStateService.expireEffects`. */
+export type ExpireEffectsInput = {
+  effectStateIds: string[];
+  durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
+  reasonCode: string;
 };
