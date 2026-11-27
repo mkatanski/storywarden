@@ -128,7 +128,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
   - `tests/e2e/golden-session.test.ts` and `tests/apps/mcp-server/server-stdio.test.ts`
   - `docs/architecture/ai-adapters.md`
 - If you change module authoring contracts, inspect:
-  - `tests/use-cases/authoring/module-check*.test.ts`
+  - `tests/use-cases/authoring/module-check*.test.ts` and `tests/apps/module-check/main.test.ts`
   - `tests/domains/game-system/module-loader*.test.ts`
   - `tests/use-cases/authoring/examples.test.ts`
 - If you change the layout or the import rules, inspect:
