@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
+import { openSessionToolRegistry } from '#use-cases/tool-server/session-tool-registry.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
@@ -345,11 +346,14 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
       text: 'prepared'
     });
-    // The MCP server process, the GM's other way to the tools, loads the module from the same root.
+    // The MCP server process, the GM's other way to the tools, serves the temporary module too.
     const mcpArgs = scripted.sessions[0]?.toolAccess.mcpStdio?.args ?? [];
-    expect(parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio'))).systemsRoot).toBe(
-      systemsRoot
+    const mcpRegistry = openSessionToolRegistry(
+      parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))
     );
+    await expect(
+      mcpRegistry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
+    ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
     expect(scripted.toolCalls.map((call) => call.result)).toEqual([
       {
         granted: [
