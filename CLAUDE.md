@@ -188,14 +188,16 @@ Use the matching skill before you write NestJS or Nx code or configuration. Add 
 The npm scripts run Nx targets, which Nx caches; add `--skip-nx-cache` to a target to run it again.
 
 - `npm run dev`: `nx run @storywarden/tui:build --tui=false && node apps/tui/dist/main.js`. Nx builds the TUI and the MCP server bundles, then `node` runs the TUI as npm's direct child, so ink owns the terminal. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without `--tui=false`, Nx's terminal UI takes the keystrokes
-- `npm test`: `nx run codex-dm:test`, Vitest over `tests/`, after building the MCP server bundle that the stdio, golden-session and launch tests start. Arguments after `--` go to Vitest: `npm test -- tests/apps/tui`
+- `npm test`: `nx run codex-dm:test`, Vitest over `tests/` (never `.worktrees/`), after building the MCP server bundle that the stdio, golden-session and launch tests start. Paths after `--` go to Vitest: `npm test -- tests/apps/tui`. Nx keeps the flags it has itself (`-t`, `-p`, `--exclude`, `--verbose`), so pass those after a second `--`, with everything Vitest should get: `npm test -- -- tests/tools -t 'binds each tool'`
 - `npm run check`: `nx run codex-dm:typecheck`, `tsc` without emitting
 - `npm run lint`: `nx run-many -t lint`, ESLint for every project; the root project's target skips `apps/`, whose projects lint their own files
 - `npm run module:check`: `nx run @storywarden/module-check:check-modules`, which builds the checker and runs it over `systems/`; `npm run module:check -- reference-adventure@0.1.0` checks one module
 - `npm run format` and `npm run format:check`: Prettier over every file
-- `npm run test:watch`: builds the MCP server bundle, then runs Vitest in watch mode
+- `npm run test:watch`: builds the MCP server bundle once, then runs Vitest in watch mode. The tests that start the MCP server keep using that bundle, so after changing code the server runs, rebuild it (`npx nx run @storywarden/mcp-server:build`) or restart the watch
 
 When an agent runs Nx, Nx prints only a summary and the path of each failed task's log; add `--output-style=stream` to see the output inline.
+
+Nx loads the root `.env` into the environment of every task it runs, tests and `module:check` included. Code reads its configuration from the env object it is given, and only the TUI's entry passes `process.env`, so no test may read `process.env`: a developer's `.env` must not change a test.
 
 ## Verification
 
@@ -210,10 +212,6 @@ Run these before claiming completion. CI runs Prettier, `nx sync:check` and the 
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or per-file config; fix the type or the code instead.
 
 ESLint also caps code in `src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `src/domains/rules/rules-service.ts` does with `src/domains/rules/rules-service/`.
-
-If you are verifying `main` while extra git worktrees exist under `.worktrees/`, prefer:
-
-- `npm test -- --exclude '.worktrees/**'`
 
 ## Important Docs
 

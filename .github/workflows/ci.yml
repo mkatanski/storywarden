@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # `nx affected` compares against the last green commit on main, so it needs the history.
+          # `nx affected` compares against a commit on main (on a pull request, its merge base with
+          # main), so it needs the history.
           fetch-depth: 0
           filter: tree:0
 

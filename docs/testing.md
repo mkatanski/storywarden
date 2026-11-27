@@ -10,7 +10,7 @@ Run these before claiming a change is complete. Each npm script runs an Nx targe
 - `npm test`
 - `npm run module:check` (every module in `systems/`)
 
-`npm test` runs `nx run codex-dm:test`: Vitest over `tests/`, with the test files in parallel on two workers. Its target depends on `@storywarden/mcp-server:build`, because the stdio test, the golden session and the launch test start the built MCP server, `apps/mcp-server/dist/main.js`, as Codex does. Vitest compiles the code with Vite's Oxc transform, the same compiler and decorator options as the rolldown bundles. Nx forces colours in its tasks, so `vitest.config.ts` sets `FORCE_COLOR` to `0` for the tests that compare plain terminal text. Nx caches a passing run; `npm test -- --skip-nx-cache` runs it again.
+`npm test` runs `nx run codex-dm:test`: Vitest over `tests/`, with the test files in parallel on two workers. Its target depends on `@storywarden/mcp-server:build`, because the stdio test, the golden session and the launch test start the built MCP server, `apps/mcp-server/dist/main.js`, as Codex does. Vitest compiles the code with Vite's Oxc transform, the same compiler and decorator options as the rolldown bundles. Nx forces colours in its tasks, so `vitest.config.ts` sets `FORCE_COLOR` to `0` for the tests that compare plain terminal text. Nx caches a passing run; `npm test -- --skip-nx-cache` runs it again. Vitest's flags that Nx has too (`-t`, `--exclude`) go after a second `--`: `npm test -- -- tests/tools -t 'binds each tool'`. Nx loads the root `.env` into the test task's environment, so a test passes its env to the use cases as an object and never reads `process.env`. `npm run test:watch` builds the MCP server bundle once; after changing code the server runs, rebuild it (`npx nx run @storywarden/mcp-server:build`) or restart the watch, or the stdio tests run the old server.
 
 ## Test Helpers
 
@@ -28,10 +28,6 @@ Run these before claiming a change is complete. Each npm script runs an Nx targe
 ## Test Layout
 
 `tests/` mirrors `src/`: a test sits in the folder that matches the source it mainly exercises, for example `tests/domains/actors/state/` for `src/domains/actors/state/`. Tests import source code through the `#` aliases from `package.json` (`#domains/actors/index.js`), never with `../../src/` paths; ESLint enforces this. Content tests for a bundled system module live under `tests/systems/<module>/`. `tests/architecture/` checks the import boundary patterns and the import graph of `src/`.
-
-If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
-
-- `npm test -- --exclude '.worktrees/**'`
 
 ## Fast Targeted Verification
 

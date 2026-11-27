@@ -14,15 +14,11 @@ Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use
 - `npm run lint`
 - `npm run format` (or `npm run format:check`)
 
-The repo is an [Nx](https://nx.dev) workspace, and the scripts above run Nx targets: each app in `apps/` is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test build check-modules` runs every check at once.
+The repo is an [Nx](https://nx.dev) workspace, and the scripts above run Nx targets: each app in `apps/` is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test build check-modules` runs every check at once. Vitest flags that Nx has too, such as `-t`, go after a second `--`: `npm test -- -- tests/tools -t 'binds each tool'`.
 
 CI runs Prettier and those Nx targets on pull requests to `main` (the tasks a change affects) and on pushes to `main` (all of them).
 
 `main` only changes through squash-merged pull requests. After cloning, run `git config core.hooksPath .githooks` once to enable the `pre-push` hook that blocks pushes to `main`.
-
-If you are running verification from repo root while extra git worktrees exist under `.worktrees/`, prefer:
-
-- `npm test -- --exclude '.worktrees/**'`
 
 In the live REPL:
 

@@ -58,6 +58,32 @@ describe('local/no-type-import-injection', () => {
     ).toEqual(['typeImport']);
   });
 
+  it('reports a type imported under another name', () => {
+    expect(
+      messages(`
+        import type { Clock as Time } from './clock';
+        @Injectable()
+        export class Greeter {
+          constructor(time: Time) {}
+        }
+      `)
+    ).toEqual([
+      "'Time' is imported as a type, so Nest cannot inject it by class. Import it as a value, or inject it with @Inject(token)."
+    ]);
+  });
+
+  it('reports a type imported after the class', () => {
+    expect(
+      messageIds(`
+        @Injectable()
+        export class Greeter {
+          constructor(clock: Clock) {}
+        }
+        import type { Clock } from './clock';
+      `)
+    ).toEqual(['typeImport']);
+  });
+
   it('accepts a class imported as a value', () => {
     expect(
       messageIds(`

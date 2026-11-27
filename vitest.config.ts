@@ -1,8 +1,10 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
     environment: 'node',
+    // A worktree under .worktrees/ holds a second copy of every test.
+    exclude: [...configDefaults.exclude, '.worktrees/**'],
     testTimeout: 20000,
     pool: 'forks',
     maxWorkers: 2,

@@ -71,6 +71,8 @@
         "inputs": [
           "default",
           "^default",
+          "{workspaceRoot}/apps/*/rolldown.config.ts",
+          "{workspaceRoot}/apps/*/package.json",
           {
             "externalDependencies": [
               "typescript"
