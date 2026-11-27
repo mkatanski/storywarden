@@ -11,7 +11,7 @@ import {
   stdioAdvancementDerivedStateLookup
 } from '../support/mcp-stdio.js';
 import { createScriptedCodexClient, type ScriptedGmRun } from '../support/scripted-codex.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 
 /**

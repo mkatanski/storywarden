@@ -8,8 +8,8 @@
   },
   "imports": {
     "#entrypoints/*": "./src/entrypoints/*",
-    "#tui/*": "./src/tui/*",
-    "#app/*": "./src/app/*",
+    "#apps/*": "./src/apps/*",
+    "#use-cases/*": "./src/use-cases/*",
     "#gm/*": "./src/gm/*",
     "#mcp/*": "./src/mcp/*",
     "#tools/*": "./src/tools/*",

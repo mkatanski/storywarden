@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { z } from 'zod';
-import { DOMAIN_ALLOWLIST, LAYER_RULES } from '../../eslint/boundaries.mjs';
+import { APPS, DOMAIN_ALLOWLIST, LAYER_RULES } from '../../eslint/boundaries.mjs';
 import { expect } from '../support/expect.js';
 
 /**
@@ -40,6 +40,10 @@ describe('src/ layout', () => {
     expect(entries(new URL('domains/', srcDir), 'directories')).toEqual(
       Object.keys(DOMAIN_ALLOWLIST).sort()
     );
+  });
+
+  it('lists every app under src/apps/ in APPS', () => {
+    expect(entries(new URL('apps/', srcDir), 'directories')).toEqual([...APPS].sort());
   });
 
   it('keeps no files directly in src/', () => {

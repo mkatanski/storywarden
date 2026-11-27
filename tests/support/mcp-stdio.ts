@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
 import { expect } from './expect.js';
-import type { createLiveSession } from '#app/bootstrap.js';
+import type { createLiveSession } from '#use-cases/bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { visibilitySchema } from '#shared/visibility.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';

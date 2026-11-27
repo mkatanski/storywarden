@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { render, type Instance } from 'ink';
-import { createCliShell, type CliShell } from '#app/shell.js';
-import { App } from '#tui/app.js';
+import { createCliShell, type CliShell } from '#use-cases/index.js';
+import { App } from '#apps/tui/app.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
 /** The exit code of a process ended by Ctrl+C (128 + SIGINT). */

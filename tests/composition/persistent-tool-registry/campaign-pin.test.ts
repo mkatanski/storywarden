@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';

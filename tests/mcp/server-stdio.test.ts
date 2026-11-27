@@ -15,7 +15,7 @@ import {
   STDIO_CAMPAIGN_ID,
   stdioAdvancementDerivedStateLookup
 } from '../support/mcp-stdio.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 import { runtimeStateEnvelopeSchema } from '#mcp/server.js';
 
