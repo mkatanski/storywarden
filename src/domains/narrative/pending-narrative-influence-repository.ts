@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '#shared/visibility.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import type { GameDb, RunResult } from '#infra/db/database.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 export type PendingNarrativeInfluenceRow = {
   explanationRef: string;
@@ -17,6 +17,32 @@ export type PendingNarrativeInfluenceRow = {
 export type FinalizablePendingNarrativeInfluenceRow = PendingNarrativeInfluenceRow & {
   outcomeEventId: number;
 };
+
+export type EnqueuePendingNarrativeInfluenceInput = {
+  explanationRef: string;
+  turnId: string;
+  policyVersionId: number;
+  stateIds: string[];
+  visibility: Visibility;
+  summary: string;
+};
+
+/**
+ * Narrative influences recorded during a turn, waiting for the turn's GM response before they
+ * are finalized into explanations. Each one is keyed by its explanation ref.
+ */
+export interface PendingNarrativeInfluenceRepository {
+  /** Stores the influence and returns it as read back. */
+  enqueue(input: EnqueuePendingNarrativeInfluenceInput): PendingNarrativeInfluenceRow;
+  /** Oldest first, then by explanation ref. */
+  listByTurn(turnId: string): PendingNarrativeInfluenceRow[];
+  /**
+   * The influences of the session's turns that have a GM response event, with that event's id,
+   * in turn order.
+   */
+  listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[];
+  deleteByTurn(turnId: string): RunResult;
+}
 
 function parseStateIdsJson(stateIdsJson: string): string[] {
   let parsed: unknown;
@@ -72,7 +98,10 @@ const finalizablePendingRowSchema = pendingRowSchema.extend({
   outcomeEventId: z.number().int()
 });
 
-function hydratePendingRow(row: z.infer<typeof pendingRowSchema>): PendingNarrativeInfluenceRow {
+type PendingRow = z.infer<typeof pendingRowSchema>;
+type FinalizablePendingRow = z.infer<typeof finalizablePendingRowSchema>;
+
+function hydratePendingRow(row: PendingRow): PendingNarrativeInfluenceRow {
   return {
     explanationRef: row.explanationRef,
     turnId: row.turnId,
@@ -85,17 +114,21 @@ function hydratePendingRow(row: z.infer<typeof pendingRowSchema>): PendingNarrat
   };
 }
 
-function preparePendingQueries(db: GameDb) {
-  return {
-    selectByRef: prepareRowQuery(db, {
+export class SqlitePendingNarrativeInfluenceRepository implements PendingNarrativeInfluenceRepository {
+  private readonly selectByRef: RowQuery<PendingRow>;
+  private readonly selectByTurn: RowQuery<PendingRow>;
+  private readonly selectFinalizableBySession: RowQuery<FinalizablePendingRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectByRef = prepareRowQuery(db, {
       label: 'pending narrative influence',
       row: pendingRowSchema,
       sql: `SELECT
              ${PENDING_COLUMNS}
            FROM pending_narrative_influences
            WHERE explanation_ref = ?`
-    }),
-    selectByTurn: prepareRowQuery(db, {
+    });
+    this.selectByTurn = prepareRowQuery(db, {
       label: 'pending narrative influence',
       row: pendingRowSchema,
       sql: `SELECT
@@ -104,8 +137,8 @@ function preparePendingQueries(db: GameDb) {
            WHERE turn_id = ?
            ORDER BY created_at ASC,
              explanation_ref ASC`
-    }),
-    selectFinalizableBySession: prepareRowQuery(db, {
+    });
+    this.selectFinalizableBySession = prepareRowQuery(db, {
       label: 'finalizable pending narrative influence',
       row: finalizablePendingRowSchema,
       sql: `SELECT
@@ -125,23 +158,12 @@ function preparePendingQueries(db: GameDb) {
            ORDER BY turns.sequence ASC,
              pending_narrative_influences.created_at ASC,
              pending_narrative_influences.explanation_ref ASC`
-    })
-  };
-}
+    });
+  }
 
-export function createPendingNarrativeInfluenceRepository(db: GameDb) {
-  const queries = preparePendingQueries(db);
-
-  return {
-    enqueue(input: {
-      explanationRef: string;
-      turnId: string;
-      policyVersionId: number;
-      stateIds: string[];
-      visibility: Visibility;
-      summary: string;
-    }): PendingNarrativeInfluenceRow {
-      db.prepare(
+  enqueue(input: EnqueuePendingNarrativeInfluenceInput): PendingNarrativeInfluenceRow {
+    this.db
+      .prepare(
         `INSERT INTO pending_narrative_influences (
            explanation_ref,
            turn_id,
@@ -151,7 +173,8 @@ export function createPendingNarrativeInfluenceRepository(db: GameDb) {
            decision_kind,
            summary
          ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      )
+      .run(
         input.explanationRef,
         input.turnId,
         input.policyVersionId,
@@ -161,29 +184,40 @@ export function createPendingNarrativeInfluenceRepository(db: GameDb) {
         input.summary
       );
 
-      const row = queries.selectByRef.get(input.explanationRef);
+    const row = this.selectByRef.get(input.explanationRef);
 
-      if (!row) {
-        throw new Error(
-          `Failed to load pending narrative influence for explanation ${input.explanationRef}`
-        );
-      }
-
-      return hydratePendingRow(row);
-    },
-    listByTurn(turnId: string): PendingNarrativeInfluenceRow[] {
-      return queries.selectByTurn.all(turnId).map(hydratePendingRow);
-    },
-    listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[] {
-      const rows = queries.selectFinalizableBySession.all(sessionId);
-
-      return rows.map((row) => ({
-        ...hydratePendingRow(row),
-        outcomeEventId: row.outcomeEventId
-      }));
-    },
-    deleteByTurn(turnId: string) {
-      return db.prepare('DELETE FROM pending_narrative_influences WHERE turn_id = ?').run(turnId);
+    if (!row) {
+      throw new Error(
+        `Failed to load pending narrative influence for explanation ${input.explanationRef}`
+      );
     }
-  };
+
+    return hydratePendingRow(row);
+  }
+
+  listByTurn(turnId: string): PendingNarrativeInfluenceRow[] {
+    return this.selectByTurn.all(turnId).map(hydratePendingRow);
+  }
+
+  listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[] {
+    const rows = this.selectFinalizableBySession.all(sessionId);
+
+    return rows.map((row) => ({
+      ...hydratePendingRow(row),
+      outcomeEventId: row.outcomeEventId
+    }));
+  }
+
+  deleteByTurn(turnId: string): RunResult {
+    return this.db
+      .prepare('DELETE FROM pending_narrative_influences WHERE turn_id = ?')
+      .run(turnId);
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createPendingNarrativeInfluenceRepository(
+  db: GameDb
+): PendingNarrativeInfluenceRepository {
+  return new SqlitePendingNarrativeInfluenceRepository(db);
 }

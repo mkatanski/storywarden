@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '#shared/visibility.js';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 import type { NarrativePromotion } from './relationship-state-repository.js';
 import { narrativePromotionSchema } from './relationship-state-repository/rows.js';
 
@@ -25,11 +25,41 @@ const narrativeConsequenceRowSchema = z.object({
 
 export type NarrativeConsequenceRow = z.infer<typeof narrativeConsequenceRowSchema>;
 
-export function createNarrativeConsequenceRepository(db: GameDb) {
-  const selectById = prepareRowQuery(db, {
-    label: 'narrative consequence',
-    row: narrativeConsequenceRowSchema,
-    sql: `SELECT
+export type CreateNarrativeConsequenceInput = {
+  id: string;
+  campaignId: string;
+  kind: string;
+  subjectRefKind?: string | null;
+  subjectRefId?: string | null;
+  targetRefKind?: string | null;
+  targetRefId?: string | null;
+  scope: 'scene' | 'session' | 'campaign';
+  summary: string;
+  detailJson: string;
+  visibility: Visibility;
+  promotion: NarrativePromotion;
+  status: 'active' | 'resolved' | 'superseded' | 'retired';
+};
+
+/** The consequences recorded in every campaign, each with its subject, target and scope. */
+export interface NarrativeConsequenceRepository {
+  create(input: CreateNarrativeConsequenceInput): void;
+  get(id: string): NarrativeConsequenceRow | null;
+  /** Most recently updated first, then by id, descending. */
+  listByCampaign(campaignId: string): NarrativeConsequenceRow[];
+  updatePromotion(id: string, promotion: NarrativePromotion): void;
+  updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired'): void;
+}
+
+export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenceRepository {
+  private readonly selectById: RowQuery<NarrativeConsequenceRow>;
+  private readonly selectByCampaign: RowQuery<NarrativeConsequenceRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectById = prepareRowQuery(db, {
+      label: 'narrative consequence',
+      row: narrativeConsequenceRowSchema,
+      sql: `SELECT
              id,
              campaign_id AS campaignId,
              kind,
@@ -47,11 +77,11 @@ export function createNarrativeConsequenceRepository(db: GameDb) {
              updated_at AS updatedAt
            FROM narrative_consequences
            WHERE id = ?`
-  });
-  const selectByCampaign = prepareRowQuery(db, {
-    label: 'narrative consequence',
-    row: narrativeConsequenceRowSchema,
-    sql: `SELECT
+    });
+    this.selectByCampaign = prepareRowQuery(db, {
+      label: 'narrative consequence',
+      row: narrativeConsequenceRowSchema,
+      sql: `SELECT
              id,
              campaign_id AS campaignId,
              kind,
@@ -70,25 +100,12 @@ export function createNarrativeConsequenceRepository(db: GameDb) {
            FROM narrative_consequences
            WHERE campaign_id = ?
            ORDER BY updated_at DESC, id DESC`
-  });
+    });
+  }
 
-  return {
-    create(input: {
-      id: string;
-      campaignId: string;
-      kind: string;
-      subjectRefKind?: string | null;
-      subjectRefId?: string | null;
-      targetRefKind?: string | null;
-      targetRefId?: string | null;
-      scope: 'scene' | 'session' | 'campaign';
-      summary: string;
-      detailJson: string;
-      visibility: Visibility;
-      promotion: NarrativePromotion;
-      status: 'active' | 'resolved' | 'superseded' | 'retired';
-    }) {
-      db.prepare(
+  create(input: CreateNarrativeConsequenceInput): void {
+    this.db
+      .prepare(
         `INSERT INTO narrative_consequences (
            id,
            campaign_id,
@@ -104,7 +121,8 @@ export function createNarrativeConsequenceRepository(db: GameDb) {
            promotion,
            status
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      )
+      .run(
         input.id,
         input.campaignId,
         input.kind,
@@ -119,28 +137,40 @@ export function createNarrativeConsequenceRepository(db: GameDb) {
         input.promotion,
         input.status
       );
-    },
-    get(id: string) {
-      return selectById.get(id) ?? null;
-    },
-    listByCampaign(campaignId: string) {
-      return selectByCampaign.all(campaignId);
-    },
-    updatePromotion(id: string, promotion: NarrativePromotion) {
-      db.prepare(
+  }
+
+  get(id: string): NarrativeConsequenceRow | null {
+    return this.selectById.get(id) ?? null;
+  }
+
+  listByCampaign(campaignId: string): NarrativeConsequenceRow[] {
+    return this.selectByCampaign.all(campaignId);
+  }
+
+  updatePromotion(id: string, promotion: NarrativePromotion): void {
+    this.db
+      .prepare(
         `UPDATE narrative_consequences
          SET promotion = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(promotion, id);
-    },
-    updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired') {
-      db.prepare(
+      )
+      .run(promotion, id);
+  }
+
+  updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired'): void {
+    this.db
+      .prepare(
         `UPDATE narrative_consequences
          SET status = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(status, id);
-    }
-  };
+      )
+      .run(status, id);
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createNarrativeConsequenceRepository(db: GameDb): NarrativeConsequenceRepository {
+  return new SqliteNarrativeConsequenceRepository(db);
 }

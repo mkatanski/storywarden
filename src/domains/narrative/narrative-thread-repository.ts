@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { visibilitySchema, type Visibility } from '#shared/visibility.js';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 import type { NarrativePromotion } from './relationship-state-repository.js';
 import { narrativePromotionSchema } from './relationship-state-repository/rows.js';
 
@@ -24,11 +24,52 @@ const narrativeThreadRowSchema = z.object({
 
 export type NarrativeThreadRow = z.infer<typeof narrativeThreadRowSchema>;
 
-export function createNarrativeThreadRepository(db: GameDb) {
-  const selectById = prepareRowQuery(db, {
-    label: 'narrative thread',
-    row: narrativeThreadRowSchema,
-    sql: `SELECT
+export type CreateNarrativeThreadInput = {
+  id: string;
+  campaignId: string;
+  kind: string;
+  title: string;
+  subjectRefKind?: string | null;
+  subjectRefId?: string | null;
+  targetRefKind?: string | null;
+  targetRefId?: string | null;
+  summary: string;
+  visibility: Visibility;
+  promotion: NarrativePromotion;
+  status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
+};
+
+export type UpdateNarrativeThreadInput = {
+  id: string;
+  title: string;
+  summary: string;
+  status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
+};
+
+/** The story threads of every campaign, each with its subject and target refs. */
+export interface NarrativeThreadRepository {
+  create(input: CreateNarrativeThreadInput): void;
+  get(id: string): NarrativeThreadRow | null;
+  /** Most recently updated first, then by id, descending. */
+  listByCampaign(campaignId: string): NarrativeThreadRow[];
+  /** Sets the thread's title, summary and status. */
+  update(input: UpdateNarrativeThreadInput): void;
+  updatePromotion(id: string, promotion: NarrativePromotion): void;
+  updateStatus(
+    id: string,
+    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
+  ): void;
+}
+
+export class SqliteNarrativeThreadRepository implements NarrativeThreadRepository {
+  private readonly selectById: RowQuery<NarrativeThreadRow>;
+  private readonly selectByCampaign: RowQuery<NarrativeThreadRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectById = prepareRowQuery(db, {
+      label: 'narrative thread',
+      row: narrativeThreadRowSchema,
+      sql: `SELECT
              id,
              campaign_id AS campaignId,
              kind,
@@ -45,11 +86,11 @@ export function createNarrativeThreadRepository(db: GameDb) {
              updated_at AS updatedAt
            FROM narrative_threads
            WHERE id = ?`
-  });
-  const selectByCampaign = prepareRowQuery(db, {
-    label: 'narrative thread',
-    row: narrativeThreadRowSchema,
-    sql: `SELECT
+    });
+    this.selectByCampaign = prepareRowQuery(db, {
+      label: 'narrative thread',
+      row: narrativeThreadRowSchema,
+      sql: `SELECT
              id,
              campaign_id AS campaignId,
              kind,
@@ -67,24 +108,12 @@ export function createNarrativeThreadRepository(db: GameDb) {
            FROM narrative_threads
            WHERE campaign_id = ?
            ORDER BY updated_at DESC, id DESC`
-  });
+    });
+  }
 
-  return {
-    create(input: {
-      id: string;
-      campaignId: string;
-      kind: string;
-      title: string;
-      subjectRefKind?: string | null;
-      subjectRefId?: string | null;
-      targetRefKind?: string | null;
-      targetRefId?: string | null;
-      summary: string;
-      visibility: Visibility;
-      promotion: NarrativePromotion;
-      status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-    }) {
-      db.prepare(
+  create(input: CreateNarrativeThreadInput): void {
+    this.db
+      .prepare(
         `INSERT INTO narrative_threads (
            id,
            campaign_id,
@@ -99,7 +128,8 @@ export function createNarrativeThreadRepository(db: GameDb) {
            promotion,
            status
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      )
+      .run(
         input.id,
         input.campaignId,
         input.kind,
@@ -113,43 +143,56 @@ export function createNarrativeThreadRepository(db: GameDb) {
         input.promotion,
         input.status
       );
-    },
-    get(id: string) {
-      return selectById.get(id) ?? null;
-    },
-    listByCampaign(campaignId: string) {
-      return selectByCampaign.all(campaignId);
-    },
-    update(input: {
-      id: string;
-      title: string;
-      summary: string;
-      status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-    }) {
-      db.prepare(
+  }
+
+  get(id: string): NarrativeThreadRow | null {
+    return this.selectById.get(id) ?? null;
+  }
+
+  listByCampaign(campaignId: string): NarrativeThreadRow[] {
+    return this.selectByCampaign.all(campaignId);
+  }
+
+  update(input: UpdateNarrativeThreadInput): void {
+    this.db
+      .prepare(
         `UPDATE narrative_threads
          SET title = ?,
              summary = ?,
              status = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(input.title, input.summary, input.status, input.id);
-    },
-    updatePromotion(id: string, promotion: NarrativePromotion) {
-      db.prepare(
+      )
+      .run(input.title, input.summary, input.status, input.id);
+  }
+
+  updatePromotion(id: string, promotion: NarrativePromotion): void {
+    this.db
+      .prepare(
         `UPDATE narrative_threads
          SET promotion = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(promotion, id);
-    },
-    updateStatus(id: string, status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded') {
-      db.prepare(
+      )
+      .run(promotion, id);
+  }
+
+  updateStatus(
+    id: string,
+    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
+  ): void {
+    this.db
+      .prepare(
         `UPDATE narrative_threads
          SET status = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(status, id);
-    }
-  };
+      )
+      .run(status, id);
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createNarrativeThreadRepository(db: GameDb): NarrativeThreadRepository {
+  return new SqliteNarrativeThreadRepository(db);
 }
