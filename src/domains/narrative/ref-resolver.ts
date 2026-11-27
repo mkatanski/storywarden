@@ -1,48 +1,55 @@
-import type { NarrativeRef } from './service.js';
+import type { CharacterRepository } from '#domains/actors/index.js';
+import type { CampaignRepository } from '#domains/campaign/index.js';
+import type { NarrativeRefRepository } from './narrative-ref-repository.js';
+import type { NarrativeRef } from './service/types.js';
 
-export function createNarrativeRefResolver(input: {
+export type NarrativeRefResolverDeps = {
   campaignId: string;
-  campaigns: {
-    get(id: string): { id: string } | null;
-  };
-  characters: {
-    get(id: string): { id: string; campaignId: string } | null;
-  };
-  narrativeRefs: {
-    get(
-      campaignId: string,
-      refKind: 'npc' | 'location',
-      refId: string
-    ): { status: 'active' | 'retired' } | null;
-  };
-}) {
-  return {
-    assertResolvable(ref: NarrativeRef) {
-      if (ref.kind === 'campaign') {
-        if (ref.id !== input.campaignId || !input.campaigns.get(ref.id)) {
-          throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
-        }
+  campaigns: Pick<CampaignRepository, 'get'>;
+  characters: Pick<CharacterRepository, 'get'>;
+  narrativeRefs: Pick<NarrativeRefRepository, 'get'>;
+};
 
-        return ref;
-      }
+/**
+ * Checks that a typed narrative ref points at something in one campaign: the campaign itself, one
+ * of its characters, or one of its active NPC or location refs.
+ */
+export class NarrativeRefResolver {
+  constructor(private readonly deps: NarrativeRefResolverDeps) {}
 
-      if (ref.kind === 'character') {
-        const character = input.characters.get(ref.id);
+  /** Returns the ref unchanged, or throws if it does not resolve in the campaign. */
+  assertResolvable(ref: NarrativeRef): NarrativeRef {
+    const { campaignId } = this.deps;
 
-        if (!character || character.campaignId !== input.campaignId) {
-          throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
-        }
-
-        return ref;
-      }
-
-      const narrativeRef = input.narrativeRefs.get(input.campaignId, ref.kind, ref.id);
-
-      if (!narrativeRef || narrativeRef.status !== 'active') {
+    if (ref.kind === 'campaign') {
+      if (ref.id !== campaignId || !this.deps.campaigns.get(ref.id)) {
         throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
       }
 
       return ref;
     }
-  };
+
+    if (ref.kind === 'character') {
+      const character = this.deps.characters.get(ref.id);
+
+      if (!character || character.campaignId !== campaignId) {
+        throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
+      }
+
+      return ref;
+    }
+
+    const narrativeRef = this.deps.narrativeRefs.get(campaignId, ref.kind, ref.id);
+
+    if (!narrativeRef || narrativeRef.status !== 'active') {
+      throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
+    }
+
+    return ref;
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createNarrativeRefResolver(deps: NarrativeRefResolverDeps): NarrativeRefResolver {
+  return new NarrativeRefResolver(deps);
 }

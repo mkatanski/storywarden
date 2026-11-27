@@ -22,25 +22,35 @@ function compileDetailSchemaValidators(definitions: NarrativeDefinitionsDocument
  * Looks up the relationship, consequence and thread kinds a system module defines. Without a
  * definitions document every kind is accepted and every lookup returns `null`.
  */
-export function createNarrativeKindCatalog(definitions: NarrativeDefinitionsDocument | undefined) {
-  const relationshipKinds = new Map(
-    (definitions?.relationshipKinds ?? []).map((definition) => [definition.id, definition] as const)
-  );
-  const consequenceKinds = new Map(
-    (definitions?.consequenceKinds ?? []).map((definition) => [definition.id, definition] as const)
-  );
-  const detailSchemaValidators: ReadonlyMap<string, DetailSchemaValidator> =
-    compileDetailSchemaValidators(definitions);
-  const threadKinds = new Map(
-    (definitions?.threadKinds ?? []).map((definition) => [definition.id, definition] as const)
-  );
+export class NarrativeKindCatalog {
+  private readonly relationshipKinds: ReadonlyMap<string, RelationshipKindDefinition>;
+  private readonly consequenceKinds: ReadonlyMap<string, ConsequenceKindDefinition>;
+  private readonly detailSchemaValidators: ReadonlyMap<string, DetailSchemaValidator>;
+  private readonly threadKinds: ReadonlyMap<string, ThreadKindDefinition>;
 
-  function relationshipDefinition(kind: string) {
-    if (!definitions) {
+  constructor(private readonly definitions: NarrativeDefinitionsDocument | undefined) {
+    this.relationshipKinds = new Map(
+      (definitions?.relationshipKinds ?? []).map(
+        (definition) => [definition.id, definition] as const
+      )
+    );
+    this.consequenceKinds = new Map(
+      (definitions?.consequenceKinds ?? []).map(
+        (definition) => [definition.id, definition] as const
+      )
+    );
+    this.detailSchemaValidators = compileDetailSchemaValidators(definitions);
+    this.threadKinds = new Map(
+      (definitions?.threadKinds ?? []).map((definition) => [definition.id, definition] as const)
+    );
+  }
+
+  relationshipDefinition(kind: string): RelationshipKindDefinition | null {
+    if (!this.definitions) {
       return null;
     }
 
-    const definition = relationshipKinds.get(kind);
+    const definition = this.relationshipKinds.get(kind);
 
     if (!definition) {
       throw new Error(`Unknown relationship kind: ${kind}`);
@@ -49,12 +59,12 @@ export function createNarrativeKindCatalog(definitions: NarrativeDefinitionsDocu
     return definition;
   }
 
-  function consequenceDefinition(kind: string) {
-    if (!definitions) {
+  consequenceDefinition(kind: string): ConsequenceKindDefinition | null {
+    if (!this.definitions) {
       return null;
     }
 
-    const definition = consequenceKinds.get(kind);
+    const definition = this.consequenceKinds.get(kind);
 
     if (!definition) {
       throw new Error(`Unknown consequence kind: ${kind}`);
@@ -63,12 +73,12 @@ export function createNarrativeKindCatalog(definitions: NarrativeDefinitionsDocu
     return definition;
   }
 
-  function threadDefinition(kind: string) {
-    if (!definitions) {
+  threadDefinition(kind: string): ThreadKindDefinition | null {
+    if (!this.definitions) {
       return null;
     }
 
-    const definition = threadKinds.get(kind);
+    const definition = this.threadKinds.get(kind);
 
     if (!definition) {
       throw new Error(`Unknown thread kind: ${kind}`);
@@ -77,10 +87,8 @@ export function createNarrativeKindCatalog(definitions: NarrativeDefinitionsDocu
     return definition;
   }
 
-  return {
-    relationshipDefinition,
-    consequenceDefinition,
-    threadDefinition,
-    detailSchemaValidators
-  };
+  /** The compiled validator of a detail schema, or `undefined` if the document has none by that id. */
+  detailSchemaValidator(schemaId: string): DetailSchemaValidator | undefined {
+    return this.detailSchemaValidators.get(schemaId);
+  }
 }

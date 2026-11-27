@@ -1,8 +1,17 @@
-import type { Visibility } from '#shared/visibility.js';
-import type { NarrativeConsequenceRow } from '../narrative-consequence-repository.js';
-import type { NarrativeRefRow } from '../narrative-ref-repository.js';
-import type { NarrativeThreadRow } from '../narrative-thread-repository.js';
-import type { NarrativePromotion, RelationshipStateRow } from '../relationship-state-repository.js';
+import type {
+  NarrativeConsequenceRepository,
+  NarrativeConsequenceRow
+} from '../narrative-consequence-repository.js';
+import type { NarrativeRefRepository } from '../narrative-ref-repository.js';
+import type {
+  NarrativeThreadRepository,
+  NarrativeThreadRow
+} from '../narrative-thread-repository.js';
+import type { NarrativeRefResolver } from '../ref-resolver.js';
+import type {
+  RelationshipStateRepository,
+  RelationshipStateRow
+} from '../relationship-state-repository.js';
 import type { NarrativeDefinitionsDocument } from '../types.js';
 
 export type NarrativeRef =
@@ -16,102 +25,28 @@ export type NarrativeTerminalStatus = 'resolved' | 'superseded' | 'retired' | 'c
 
 export type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
 
-export type NarrativeRefResolver = {
-  assertResolvable(ref: NarrativeRef): NarrativeRef;
+/** The campaign's relationship, consequence and thread rows, as `listNarrativeState` returns them. */
+export type NarrativeStateSnapshot = {
+  relationships: RelationshipStateRow[];
+  consequences: NarrativeConsequenceRow[];
+  threads: NarrativeThreadRow[];
 };
 
-export type NarrativeRefStore = {
-  upsert(input: {
-    campaignId: string;
-    refKind: 'npc' | 'location';
-    refId: string;
-    displayName: string;
-    status: 'active' | 'retired';
-    metadataJson: string;
-  }): void;
-  get(campaignId: string, refKind: 'npc' | 'location', refId: string): NarrativeRefRow | null;
-};
-
-export type RelationshipStateStore = {
-  upsert(input: {
-    id: string;
-    campaignId: string;
-    kind: string;
-    sourceRefKind: string;
-    sourceRefId: string;
-    targetRefKind: string;
-    targetRefId: string;
-    summary: string;
-    visibility: Visibility;
-    promotion: NarrativePromotion;
-    status: 'active' | 'retired' | 'superseded';
-    strengthValue?: number | null;
-    rankKey?: string | null;
-  }): RelationshipStateRow;
-  get(id: string): RelationshipStateRow | null;
-  listByCampaign(campaignId: string): RelationshipStateRow[];
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void;
-};
-
-export type NarrativeConsequenceStore = {
-  create(input: {
-    id: string;
-    campaignId: string;
-    kind: string;
-    subjectRefKind?: string | null;
-    subjectRefId?: string | null;
-    targetRefKind?: string | null;
-    targetRefId?: string | null;
-    scope: 'scene' | 'session' | 'campaign';
-    summary: string;
-    detailJson: string;
-    visibility: Visibility;
-    promotion: NarrativePromotion;
-    status: 'active' | 'resolved' | 'superseded' | 'retired';
-  }): void;
-  get(id: string): NarrativeConsequenceRow | null;
-  listByCampaign(campaignId: string): NarrativeConsequenceRow[];
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired'): void;
-};
-
-export type NarrativeThreadStore = {
-  create(input: {
-    id: string;
-    campaignId: string;
-    kind: string;
-    title: string;
-    subjectRefKind?: string | null;
-    subjectRefId?: string | null;
-    targetRefKind?: string | null;
-    targetRefId?: string | null;
-    summary: string;
-    visibility: Visibility;
-    promotion: NarrativePromotion;
-    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-  }): void;
-  get(id: string): NarrativeThreadRow | null;
-  listByCampaign(campaignId: string): NarrativeThreadRow[];
-  update(input: {
-    id: string;
-    title: string;
-    summary: string;
-    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-  }): void;
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(
-    id: string,
-    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
-  ): void;
-};
-
-export type NarrativeStateServiceInput = {
+export type NarrativeStateServiceDeps = {
   campaignId: string;
   definitions?: NarrativeDefinitionsDocument;
-  resolver: NarrativeRefResolver;
-  refs: NarrativeRefStore;
-  relationships: RelationshipStateStore;
-  consequences: NarrativeConsequenceStore;
-  threads: NarrativeThreadStore;
+  resolver: Pick<NarrativeRefResolver, 'assertResolvable'>;
+  refs: Pick<NarrativeRefRepository, 'upsert' | 'get'>;
+  relationships: Pick<
+    RelationshipStateRepository,
+    'upsert' | 'get' | 'listByCampaign' | 'updatePromotion' | 'updateStatus'
+  >;
+  consequences: Pick<
+    NarrativeConsequenceRepository,
+    'create' | 'get' | 'listByCampaign' | 'updatePromotion' | 'updateStatus'
+  >;
+  threads: Pick<
+    NarrativeThreadRepository,
+    'create' | 'get' | 'listByCampaign' | 'update' | 'updatePromotion' | 'updateStatus'
+  >;
 };

@@ -3,15 +3,18 @@ import type { Visibility } from '#shared/visibility.js';
 import type { NarrativeThreadRow } from '../narrative-thread-repository.js';
 import type { NarrativePromotion } from '../relationship-state-repository.js';
 import { assertRoleRefKind, resolveVisibility } from './kind-constraints.js';
-import type { ThreadKindDefinition } from './kind-definitions.js';
+import type { NarrativeKindCatalog } from './kind-definitions.js';
 import { resolveRef } from './refs.js';
-import { getStateRecord, type StateRecordDeps } from './state-records.js';
-import type { NarrativeRef, NarrativeRefResolver } from './types.js';
+import type { NarrativeStateRecords } from './state-records.js';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
 
 /** Thread updates look the existing thread up through the shared state-record lookup. */
-export type ThreadDeps = StateRecordDeps & {
-  resolver: NarrativeRefResolver;
-  threadDefinition: (kind: string) => ThreadKindDefinition | null;
+export type NarrativeThreadsDeps = Pick<
+  NarrativeStateServiceDeps,
+  'campaignId' | 'resolver' | 'threads'
+> & {
+  kinds: NarrativeKindCatalog;
+  records: NarrativeStateRecords;
 };
 
 export type NarrativeThreadInput = {
@@ -65,65 +68,75 @@ function assertThreadIdentityMatches(
   }
 }
 
-/** Updates the thread `threadId` names, keeping its identity, or creates a new thread. */
-export function advanceNarrativeThread(deps: ThreadDeps, thread: NarrativeThreadInput) {
-  const subject = resolveRef(deps.resolver, thread.subject);
-  const target = resolveRef(deps.resolver, thread.target);
+/** Opens and advances the campaign's threads. */
+export class NarrativeThreads {
+  constructor(private readonly deps: NarrativeThreadsDeps) {}
 
-  if (thread.threadId) {
-    const existing = getStateRecord(deps, 'thread', thread.threadId) as NarrativeThreadRow;
-    assertThreadIdentityMatches(existing, {
-      kind: thread.kind,
-      subject,
-      target,
-      visibility: thread.visibility,
-      promotion: thread.promotion
-    });
+  /** Updates the thread `threadId` names, keeping its identity, or creates a new thread. */
+  advance(thread: NarrativeThreadInput): NarrativeThreadRow {
+    const subject = resolveRef(this.deps.resolver, thread.subject);
+    const target = resolveRef(this.deps.resolver, thread.target);
 
-    deps.threads.update({
-      id: thread.threadId,
-      title: thread.title,
-      summary: thread.summary,
-      status: thread.nextStatus ?? existing.status
-    });
+    if (thread.threadId) {
+      const existing = this.deps.records.get('thread', thread.threadId) as NarrativeThreadRow;
+      assertThreadIdentityMatches(existing, {
+        kind: thread.kind,
+        subject,
+        target,
+        visibility: thread.visibility,
+        promotion: thread.promotion
+      });
 
-    const updated = deps.threads.get(thread.threadId);
+      this.deps.threads.update({
+        id: thread.threadId,
+        title: thread.title,
+        summary: thread.summary,
+        status: thread.nextStatus ?? existing.status
+      });
 
-    if (!updated) {
-      throw new Error(`Narrative thread not found: ${thread.threadId}`);
+      const updated = this.deps.threads.get(thread.threadId);
+
+      if (!updated) {
+        throw new Error(`Narrative thread not found: ${thread.threadId}`);
+      }
+
+      return updated;
     }
 
-    return updated;
+    const definition = this.deps.kinds.threadDefinition(thread.kind);
+
+    if (definition) {
+      assertRoleRefKind(
+        'subject',
+        `thread kind "${thread.kind}"`,
+        definition.subjectKinds,
+        subject
+      );
+      assertRoleRefKind('target', `thread kind "${thread.kind}"`, definition.targetKinds, target);
+    }
+
+    const id = randomUUID();
+    this.deps.threads.create({
+      id,
+      campaignId: this.deps.campaignId,
+      kind: thread.kind,
+      title: thread.title,
+      subjectRefKind: subject?.kind ?? null,
+      subjectRefId: subject?.id ?? null,
+      targetRefKind: target?.kind ?? null,
+      targetRefId: target?.id ?? null,
+      summary: thread.summary,
+      visibility: resolveVisibility(thread.visibility, definition),
+      promotion: thread.promotion ?? 'none',
+      status: thread.nextStatus ?? 'open'
+    });
+
+    const row = this.deps.threads.get(id);
+
+    if (!row) {
+      throw new Error(`Narrative thread not found: ${id}`);
+    }
+
+    return row;
   }
-
-  const definition = deps.threadDefinition(thread.kind);
-
-  if (definition) {
-    assertRoleRefKind('subject', `thread kind "${thread.kind}"`, definition.subjectKinds, subject);
-    assertRoleRefKind('target', `thread kind "${thread.kind}"`, definition.targetKinds, target);
-  }
-
-  const id = randomUUID();
-  deps.threads.create({
-    id,
-    campaignId: deps.campaignId,
-    kind: thread.kind,
-    title: thread.title,
-    subjectRefKind: subject?.kind ?? null,
-    subjectRefId: subject?.id ?? null,
-    targetRefKind: target?.kind ?? null,
-    targetRefId: target?.id ?? null,
-    summary: thread.summary,
-    visibility: resolveVisibility(thread.visibility, definition),
-    promotion: thread.promotion ?? 'none',
-    status: thread.nextStatus ?? 'open'
-  });
-
-  const row = deps.threads.get(id);
-
-  if (!row) {
-    throw new Error(`Narrative thread not found: ${id}`);
-  }
-
-  return row;
 }
