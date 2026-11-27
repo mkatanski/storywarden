@@ -38,3 +38,13 @@ export type {
   SessionInfo,
   SystemSummary
 } from './api/views.js';
+export type {
+  AuditEventEntry,
+  CharacterSummary,
+  GmEnginePolicy,
+  GmPolicySummary,
+  OwnerAuditEntry,
+  PlayMode,
+  PolicyDiffEntry,
+  TurnExplanationDossier
+} from './api/domain-types.js';
