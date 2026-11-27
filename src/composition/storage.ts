@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
 import {
   createCadenceStateRepository,
   createProgressionRepository
@@ -19,11 +19,7 @@ import {
   createRuntimeSubjectEffectRepository,
   createRuntimeSubjectResourceRepository
 } from '#domains/actors/index.js';
-import {
-  createExplanationRepository,
-  createTurnRepository,
-  createEventLog
-} from '#domains/audit/index.js';
+import { AuditModule } from '#domains/audit/index.js';
 import {
   createNarrativeConsequenceRepository,
   createNarrativeRefRepository,
@@ -42,10 +38,12 @@ export function openStorage(dataFile: string) {
 
   runMigrations(db);
 
+  const audit = new AuditModule(db);
+
   return {
     db,
     dataDir: path.dirname(dataFile),
-    transaction: <T>(work: () => T): T => db.transaction(work)(),
+    transaction: <T>(work: () => T): T => runInTransaction(db, work),
     repos: {
       campaigns: createCampaignRepository(db),
       characters: createCharacterRepository(db),
@@ -58,8 +56,8 @@ export function openStorage(dataFile: string) {
       progression: createProgressionRepository(db),
       cadenceState: createCadenceStateRepository(db),
       sessions: createSessionRepository(db),
-      turns: createTurnRepository(db),
-      explanations: createExplanationRepository(db),
+      turns: audit.turns,
+      explanations: audit.explanations,
       narrativeRefs: createNarrativeRefRepository(db),
       pendingNarrativeInfluences: createPendingNarrativeInfluenceRepository(db),
       relationships: createRelationshipStateRepository(db),
@@ -68,7 +66,7 @@ export function openStorage(dataFile: string) {
       policyVersions: createPolicyVersionRepository(db)
     },
     rules: createRulesService(db),
-    eventLog: createEventLog(db),
+    eventLog: audit.eventLog,
     checkpoints: createCheckpointService(db)
   };
 }

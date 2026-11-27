@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const turnRowSchema = z.object({
   id: z.string(),
@@ -20,37 +20,41 @@ const eventRowSchema = z.object({
 type EventRecord = z.infer<typeof eventRowSchema>;
 
 /** The turn and event reads an explanation is checked against, prepared once. */
-export function prepareExplanationEventLinks(db: GameDb) {
-  const selectTurn = prepareRowQuery(db, {
-    label: 'explanation turn',
-    row: turnRowSchema,
-    sql: `SELECT
-           id,
-           session_id AS sessionId,
-           policy_version_id AS policyVersionId
-         FROM turns
-         WHERE id = ?`
-  });
-  const selectEvent = prepareRowQuery(db, {
-    label: 'explanation event',
-    row: eventRowSchema,
-    sql: `SELECT
-           id,
-           session_id AS sessionId,
-           turn_id AS turnId,
-           policy_version_id AS policyVersionId
-         FROM event_log
-         WHERE id = ?`
-  });
+export class ExplanationEventLinks {
+  private readonly selectTurn: RowQuery<TurnRecord>;
+  private readonly selectEvent: RowQuery<EventRecord>;
 
-  return {
-    getTurn(turnId: string): TurnRecord | undefined {
-      return selectTurn.get(turnId);
-    },
-    getEvent(eventId: number): EventRecord | undefined {
-      return selectEvent.get(eventId);
-    }
-  };
+  constructor(db: GameDb) {
+    this.selectTurn = prepareRowQuery(db, {
+      label: 'explanation turn',
+      row: turnRowSchema,
+      sql: `SELECT
+             id,
+             session_id AS sessionId,
+             policy_version_id AS policyVersionId
+           FROM turns
+           WHERE id = ?`
+    });
+    this.selectEvent = prepareRowQuery(db, {
+      label: 'explanation event',
+      row: eventRowSchema,
+      sql: `SELECT
+             id,
+             session_id AS sessionId,
+             turn_id AS turnId,
+             policy_version_id AS policyVersionId
+           FROM event_log
+           WHERE id = ?`
+    });
+  }
+
+  getTurn(turnId: string): TurnRecord | undefined {
+    return this.selectTurn.get(turnId);
+  }
+
+  getEvent(eventId: number): EventRecord | undefined {
+    return this.selectEvent.get(eventId);
+  }
 }
 
 /** Throws unless the event belongs to the turn's session, the turn itself and its policy version. */

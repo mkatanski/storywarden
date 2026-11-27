@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 import { turnStatusSchema } from './rows.js';
 
 const turnStateRowSchema = z.object({
@@ -11,7 +11,7 @@ const turnStateRowSchema = z.object({
   gmResponseEventId: z.number().int().nullable()
 });
 
-type TurnStateRecord = z.infer<typeof turnStateRowSchema>;
+export type TurnStateRecord = z.infer<typeof turnStateRowSchema>;
 
 const turnEventRowSchema = z.object({
   id: z.number().int(),
@@ -20,42 +20,46 @@ const turnEventRowSchema = z.object({
   policyVersionId: z.number().int().nullable()
 });
 
-type TurnEventRecord = z.infer<typeof turnEventRowSchema>;
+export type TurnEventRecord = z.infer<typeof turnEventRowSchema>;
 
 /** The turn and event reads the turn commands check links with, prepared once. */
-export function prepareTurnEventLinks(db: GameDb) {
-  const selectTurnState = prepareRowQuery(db, {
-    label: 'turn state',
-    row: turnStateRowSchema,
-    sql: `SELECT
-           id,
-           session_id AS sessionId,
-           policy_version_id AS policyVersionId,
-           status,
-           gm_response_event_id AS gmResponseEventId
-         FROM turns
-         WHERE id = ?`
-  });
-  const selectTurnEvent = prepareRowQuery(db, {
-    label: 'turn event',
-    row: turnEventRowSchema,
-    sql: `SELECT
-           id,
-           session_id AS sessionId,
-           turn_id AS turnId,
-           policy_version_id AS policyVersionId
-         FROM event_log
-         WHERE id = ?`
-  });
+export class TurnEventLinks {
+  private readonly selectTurnState: RowQuery<TurnStateRecord>;
+  private readonly selectTurnEvent: RowQuery<TurnEventRecord>;
 
-  return {
-    getTurnState(id: string): TurnStateRecord | undefined {
-      return selectTurnState.get(id);
-    },
-    getTurnEvent(eventId: number): TurnEventRecord | undefined {
-      return selectTurnEvent.get(eventId);
-    }
-  };
+  constructor(db: GameDb) {
+    this.selectTurnState = prepareRowQuery(db, {
+      label: 'turn state',
+      row: turnStateRowSchema,
+      sql: `SELECT
+             id,
+             session_id AS sessionId,
+             policy_version_id AS policyVersionId,
+             status,
+             gm_response_event_id AS gmResponseEventId
+           FROM turns
+           WHERE id = ?`
+    });
+    this.selectTurnEvent = prepareRowQuery(db, {
+      label: 'turn event',
+      row: turnEventRowSchema,
+      sql: `SELECT
+             id,
+             session_id AS sessionId,
+             turn_id AS turnId,
+             policy_version_id AS policyVersionId
+           FROM event_log
+           WHERE id = ?`
+    });
+  }
+
+  getTurnState(id: string): TurnStateRecord | undefined {
+    return this.selectTurnState.get(id);
+  }
+
+  getTurnEvent(eventId: number): TurnEventRecord | undefined {
+    return this.selectTurnEvent.get(eventId);
+  }
 }
 
 /** Throws unless the event belongs to the turn's session, the turn itself and its policy version. */

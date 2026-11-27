@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { collectOwnerAuditEntries } from '#domains/audit/turn-audit.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
+import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 
 describe('collectOwnerAuditEntries', () => {
   it('returns owner-visible hidden mechanics while excluding public chatter', () => {
@@ -114,16 +114,16 @@ describe('collectOwnerAuditEntries', () => {
   });
 });
 
-describe('createExplanationRepository', () => {
+describe('SqliteExplanationRepository', () => {
   it('stores explanation envelopes linked to turns and events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
     const campaigns = createCampaignRepository(db);
     const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const events = createEventLog(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const events = new SqliteEventLog(db);
+    const explanations = new SqliteExplanationRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -217,9 +217,9 @@ describe('createExplanationRepository', () => {
 
     const campaigns = createCampaignRepository(db);
     const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const events = createEventLog(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const events = new SqliteEventLog(db);
+    const explanations = new SqliteExplanationRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

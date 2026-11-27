@@ -3,14 +3,14 @@ import { expect } from '../../support/expect.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
 
-describe('createEventLog', () => {
+describe('SqliteEventLog', () => {
   it('returns parsed recent events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = createEventLog(db);
+    const events = new SqliteEventLog(db);
 
     events.append('session_1', 'scene:update', {
       locationId: 'hall',
@@ -43,7 +43,7 @@ describe('createEventLog', () => {
   it('returns owner audit entries in chronological order for audit rendering', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = createEventLog(db);
+    const events = new SqliteEventLog(db);
 
     events.append('session_1', 'gm_response', { text: 'Visible narration' });
     events.append('session_1', 'dc_assigned', { dc: 15 }, 'owner_audit');
@@ -68,8 +68,8 @@ describe('createEventLog', () => {
     runMigrations(db);
     const campaigns = createCampaignRepository(db);
     const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const events = createEventLog(db);
+    const turns = new SqliteTurnRepository(db);
+    const events = new SqliteEventLog(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -109,7 +109,7 @@ describe('createEventLog', () => {
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = createEventLog(db);
+    const events = new SqliteEventLog(db);
 
     events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
     db.prepare(`UPDATE event_log SET visibility = 'secret' WHERE id = 1`).run();
@@ -125,7 +125,7 @@ describe('createEventLog', () => {
   it('names the event when its stored payload is not valid JSON', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = createEventLog(db);
+    const events = new SqliteEventLog(db);
 
     events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
     db.prepare(`UPDATE event_log SET payload_json = '{not json' WHERE id = 1`).run();

@@ -1,9 +1,6 @@
 import type { CharacterSummary } from '#domains/actors/index.js';
+import type { EventLog } from '#domains/audit/index.js';
 import type { SceneState } from './types.js';
-
-type EventLogLike = {
-  listRecent: (sessionId: string, limit?: number) => Array<{ kind: string; payload: unknown }>;
-};
 
 type CharacterSummarySource = {
   listCharacterSummaries: (campaignId: string) => CharacterSummary[];
@@ -65,7 +62,7 @@ export function coerceSceneState(input: Record<string, unknown>, current: SceneS
   return next;
 }
 
-export function listRecentDialogue(eventLog: EventLogLike, sessionId: string, limit: number) {
+export function listRecentDialogue(eventLog: EventLog, sessionId: string, limit: number) {
   return eventLog
     .listRecent(sessionId, limit)
     .reverse()
@@ -88,7 +85,7 @@ export function listRecentDialogue(eventLog: EventLogLike, sessionId: string, li
     });
 }
 
-export function listCheckpointLabels(eventLog: EventLogLike, sessionId: string, limit: number) {
+export function listCheckpointLabels(eventLog: EventLog, sessionId: string, limit: number) {
   const labels = new Set<string>();
 
   for (const event of eventLog.listRecent(sessionId, limit).reverse()) {
@@ -112,7 +109,7 @@ export function buildCheckpointSnapshot(input: {
   scene: SceneState;
   sessionId: string;
   sessions: CharacterSummarySource;
-  events: EventLogLike;
+  events: EventLog;
 }) {
   return {
     party: input.sessions.listCharacterSummaries(input.campaignId),

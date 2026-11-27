@@ -1,5 +1,6 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
+import type { EventLog } from '#domains/audit/index.js';
 import { recoveryTools } from '#tools/recovery.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
@@ -55,7 +56,7 @@ describe('recovery tools', () => {
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {
     let appendCount = 0;
-    const eventLog = {
+    const eventLog: Pick<EventLog, 'append'> = {
       append() {
         appendCount += 1;
 

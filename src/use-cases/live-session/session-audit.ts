@@ -1,5 +1,10 @@
 import { buildTurnExplanationDossier, collectOwnerAuditEntries } from '#domains/audit/index.js';
-import type { TurnExplanationDossier } from '#domains/audit/index.js';
+import type {
+  EventLog,
+  ExplanationRepository,
+  TurnExplanationDossier,
+  TurnRepository
+} from '#domains/audit/index.js';
 import type { Storage } from '#composition/index.js';
 import type { AuditEntry } from '../api/views.js';
 
@@ -7,9 +12,9 @@ export type SessionAuditDeps = {
   campaignId: string;
   sessionId: string;
   campaigns: Storage['repos']['campaigns'];
-  turns: Storage['repos']['turns'];
-  explanations: Storage['repos']['explanations'];
-  eventLog: Storage['eventLog'];
+  turns: TurnRepository;
+  explanations: ExplanationRepository;
+  eventLog: EventLog;
 };
 
 /** The owner audit of one session: its hidden mechanics and the explanation of a turn. */
