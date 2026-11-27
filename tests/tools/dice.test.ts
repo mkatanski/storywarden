@@ -1,12 +1,19 @@
 import { describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
-import { diceTools } from '#tools/dice.js';
+import { DiceTools } from '#tools/dice.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
+
+function setup() {
+  return { registry: createToolRegistry([new DiceTools()]) };
+}
 
 describe('dice tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual(['roll_dice']);
+  });
+
   it('rolls deterministically', async () => {
-    const registry = createToolRegistry(diceTools, createFakeToolContext());
+    const { registry } = setup();
 
     await expect(registry.execute('roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
       notation: '2d6+1',
@@ -17,7 +24,7 @@ describe('dice tools', () => {
   });
 
   it('rejects a fractional seed', async () => {
-    const registry = createToolRegistry(diceTools, createFakeToolContext());
+    const { registry } = setup();
 
     await expect(registry.execute('roll_dice', { notation: '1d20', seed: 1.5 })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool roll_dice: /

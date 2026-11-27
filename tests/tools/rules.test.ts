@@ -1,11 +1,10 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { rulesTools } from '#tools/rules.js';
-import type { ToolContext } from '#tools/context.js';
-import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
+import { RulesTools, type RulesToolsDeps } from '#tools/rules.js';
+import { createFakeEventLog } from './support/fake-tool-context.js';
 
-type RulesStubs = ToolContext['rules'];
+type RulesStubs = RulesToolsDeps['rules'];
 
 const emberDart = {
   kind: 'spell',
@@ -50,12 +49,23 @@ function createRulesStubs(overrides: Partial<RulesStubs> = {}): RulesStubs {
 
 function setup(overrides: Partial<RulesStubs> = {}) {
   const rules = createRulesStubs(overrides);
-  const ctx = createFakeToolContext({ rules });
+  const eventLog = createFakeEventLog();
+  const tools = new RulesTools({ sessionId: 'session-1', rulesPackId: 'pack-1', rules, eventLog });
 
-  return { ctx, rules, registry: createToolRegistry(rulesTools, ctx) };
+  return { eventLog, rules, registry: createToolRegistry([tools]) };
 }
 
 describe('rules tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+      'lookup_rules',
+      'get_compendium_entry',
+      'search_compendium',
+      'get_related_compendium',
+      'build_play_rules_bundle'
+    ]);
+  });
+
   it('scopes lookups to the pinned pack and logs rules_lookup', async () => {
     const hits = Array.from({ length: 7 }, (_, index) => ({
       packId: 'pack-1',
@@ -64,13 +74,13 @@ describe('rules tools', () => {
       text: 'Rules text.'
     }));
     const search = vi.fn(() => hits);
-    const { ctx, registry } = setup({ search });
+    const { eventLog, registry } = setup({ search });
 
     await expect(registry.execute('lookup_rules', { query: ' grapple ' })).resolves.toEqual({
       hits: hits.slice(0, 5)
     });
     expect(search).toHaveBeenCalledWith('grapple', { packId: 'pack-1' });
-    expect(fakeEvents(ctx)).toEqual([
+    expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
         kind: 'rules_lookup',
