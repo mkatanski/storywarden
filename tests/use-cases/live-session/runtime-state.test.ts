@@ -6,13 +6,13 @@ import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import {
   cleanupTempDirs,
@@ -248,8 +248,8 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const characters = createCharacterRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const characters = new SqliteCharacterRepository(db);
     const campaignId = 'campaign-derived-state';
     const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
     const characterId = 'pc_cleric_1';
@@ -395,9 +395,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const characters = createCharacterRepository(db);
-    const derivedState = createCharacterDerivedStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const derivedState = new SqliteCharacterDerivedStateRepository(db);
     const campaignId = 'campaign-dnd-owned-refresh';
     const characterId = 'pc_cleric_1';
 
@@ -540,13 +540,13 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
-    const characters = createCharacterRepository(db);
-    const derivedState = createCharacterDerivedStateRepository(db);
-    const entities = createEncounterEntityRepository(db);
-    const resources = createRuntimeSubjectResourceRepository(db);
-    const effects = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const derivedState = new SqliteCharacterDerivedStateRepository(db);
+    const entities = new SqliteEncounterEntityRepository(db);
+    const resources = new SqliteRuntimeSubjectResourceRepository(db);
+    const effects = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = 'campaign-derived-state';
     const { systemId, systemVersion } = await createCapabilityEnabledRepoSystem();
     const characterId = 'pc_cleric_1';

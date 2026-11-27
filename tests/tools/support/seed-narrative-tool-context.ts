@@ -1,17 +1,17 @@
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { createNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { createNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { createPendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
-import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createNarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
-import { createNarrativeStateService } from '#domains/narrative/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
+import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
+import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
+import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
+import { SqlitePendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
+import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
+import { NarrativeStateService } from '#domains/narrative/service.js';
 import type { ToolContext } from '#tools/context.js';
 import { createFakeToolContext } from './fake-tool-context.js';
 
@@ -24,14 +24,14 @@ export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const narrativeRefs = createNarrativeRefRepository(db);
-  const sessions = createSessionRepository(db);
-  const turns = createTurnRepository(db);
-  const explanations = createExplanationRepository(db);
-  const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
-  const eventLog = createEventLog(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const narrativeRefs = new SqliteNarrativeRefRepository(db);
+  const sessions = new SqliteSessionRepository(db);
+  const turns = new SqliteTurnRepository(db);
+  const explanations = new SqliteExplanationRepository(db);
+  const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
+  const eventLog = new SqliteEventLog(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -41,7 +41,7 @@ export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
   });
   const sessionId = sessions.create({ campaignId, title: 'Session 1' });
   const turn = turns.start({ sessionId, policyVersionId: 1 });
-  const narrativeStateService = createNarrativeStateService({
+  const narrativeStateService = new NarrativeStateService({
     campaignId,
     definitions: {
       relationshipKinds: [
@@ -84,11 +84,11 @@ export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
         }
       ]
     },
-    resolver: createNarrativeRefResolver({ campaignId, campaigns, characters, narrativeRefs }),
+    resolver: new NarrativeRefResolver({ campaignId, campaigns, characters, narrativeRefs }),
     refs: narrativeRefs,
-    relationships: createRelationshipStateRepository(db),
-    consequences: createNarrativeConsequenceRepository(db),
-    threads: createNarrativeThreadRepository(db)
+    relationships: new SqliteRelationshipStateRepository(db),
+    consequences: new SqliteNarrativeConsequenceRepository(db),
+    threads: new SqliteNarrativeThreadRepository(db)
   });
   const ctx = createFakeToolContext({
     campaignId,

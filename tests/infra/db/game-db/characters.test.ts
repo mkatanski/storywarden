@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 
 describe('game repositories', () => {
   it('stores runtime characters with module-owned sheets and derived cache', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const characters = createCharacterRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const characters = new SqliteCharacterRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -86,8 +86,8 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const sessions = createSessionRepository(db);
-    const characters = createCharacterRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const characters = new SqliteCharacterRepository(db);
 
     expect(() =>
       sessions.create({

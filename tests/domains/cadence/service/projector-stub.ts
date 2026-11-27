@@ -1,9 +1,9 @@
-import type { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import type { CadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
 import type { ProgressionRecord } from '#domains/cadence/progression-records.js';
 import type { CadenceDefinitionsDocument, CadenceSnapshot } from '#domains/cadence/types.js';
 
 export type CadenceStateStub = Omit<
-  ReturnType<typeof createCadenceStateRepository>,
+  CadenceStateRepository,
   'listElapsedBySession' | 'listCountersBySession' | 'getActiveTravelState' | 'getActiveRestState'
 > & {
   listElapsedBySession(sessionId: string): CadenceSnapshot['elapsed'];

@@ -64,8 +64,3 @@ export class SqlitePolicyVersionRepository implements PolicyVersionRepository {
     return this.queries.listByCampaign(campaignId);
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createPolicyVersionRepository(db: GameDb): PolicyVersionRepository {
-  return new SqlitePolicyVersionRepository(db);
-}

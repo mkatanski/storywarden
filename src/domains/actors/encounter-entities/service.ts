@@ -105,10 +105,3 @@ export class EntityInstantiationService {
     };
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createEntityInstantiationService(
-  deps: EntityInstantiationServiceDeps
-): EntityInstantiationService {
-  return new EntityInstantiationService(deps);
-}

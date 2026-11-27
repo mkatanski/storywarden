@@ -177,8 +177,3 @@ export class SqliteEncounterEntityRepository implements EncounterEntityRepositor
     return this.get(id);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createEncounterEntityRepository(db: GameDb): EncounterEntityRepository {
-  return new SqliteEncounterEntityRepository(db);
-}

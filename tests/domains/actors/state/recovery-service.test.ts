@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
-import { createRecoveryService } from '#domains/actors/state/recovery-service.js';
-import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
+import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
+import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
 
@@ -18,10 +18,10 @@ function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const resourceRepo = createRuntimeSubjectResourceRepository(db);
-  const effectRepo = createRuntimeSubjectEffectRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -106,7 +106,7 @@ function seedService() {
     appliedAt: '2026-04-19T10:02:00.000Z'
   });
 
-  const service = createRecoveryService({
+  const service = new RecoveryStateService({
     recoveries: [
       {
         id: 'breather',
@@ -183,53 +183,47 @@ function seedService() {
         id: 'watchful_focus'
       }
     ],
-    resourceService: createResourceStateService({
-      resourceRepo,
-      resources: [
-        {
-          id: 'stamina',
-          visibility: 'public',
-          initialValue: { kind: 'fixed', value: 6 },
-          maxValue: { kind: 'fixed', value: 6 }
-        },
-        {
-          id: 'focus',
-          visibility: 'owner_audit',
-          initialValue: { kind: 'fixed', value: 1 },
-          maxValue: { kind: 'fixed', value: 3 }
-        },
-        {
-          id: 'resolve',
-          visibility: 'public',
-          initialValue: { kind: 'fixed', value: 4 },
-          maxValue: { kind: 'fixed', value: 5 }
+    resourceService: new ResourceStateService(resourceRepo, [
+      {
+        id: 'stamina',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 6 },
+        maxValue: { kind: 'fixed', value: 6 }
+      },
+      {
+        id: 'focus',
+        visibility: 'owner_audit',
+        initialValue: { kind: 'fixed', value: 1 },
+        maxValue: { kind: 'fixed', value: 3 }
+      },
+      {
+        id: 'resolve',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 4 },
+        maxValue: { kind: 'fixed', value: 5 }
+      }
+    ]),
+    effectService: new EffectStateService(effectRepo, [
+      {
+        id: 'lingering_silence',
+        visibility: 'gm_hidden',
+        exclusiveBehavior: 'reject',
+        duration: {
+          kind: 'indefinite'
         }
-      ]
-    }),
-    effectService: createEffectStateService({
-      effectRepo,
-      effectDefinitions: [
-        {
-          id: 'lingering_silence',
-          visibility: 'gm_hidden',
-          exclusiveBehavior: 'reject',
-          duration: {
-            kind: 'indefinite'
-          }
-        },
-        {
-          id: 'watchful_focus',
-          visibility: 'public',
-          exclusiveSlotKey: 'focus',
-          exclusiveBehavior: 'supersede',
-          duration: {
-            kind: 'step_count',
-            counter: 'round',
-            amount: 10
-          }
+      },
+      {
+        id: 'watchful_focus',
+        visibility: 'public',
+        exclusiveSlotKey: 'focus',
+        exclusiveBehavior: 'supersede',
+        duration: {
+          kind: 'step_count',
+          counter: 'round',
+          amount: 10
         }
-      ]
-    }),
+      }
+    ]),
     transaction: createTransactionRunner(db)
   });
 
@@ -240,7 +234,7 @@ function seedService() {
   };
 }
 
-describe('createRecoveryService', () => {
+describe('RecoveryStateService', () => {
   it('applies a valid recovery and removes matching active effects', () => {
     const { service, resourceRepo, effectRepo } = seedService();
 
@@ -342,114 +336,116 @@ describe('createRecoveryService', () => {
   });
 
   it('rejects recovery definitions that reference unknown module resources', () => {
-    expect(() =>
-      createRecoveryService({
-        recoveries: [
-          {
-            id: 'breather',
-            requirements: {
-              minimumElapsed: {
-                unit: 'minute',
-                amount: 10
+    expect(
+      () =>
+        new RecoveryStateService({
+          recoveries: [
+            {
+              id: 'breather',
+              requirements: {
+                minimumElapsed: {
+                  unit: 'minute',
+                  amount: 10
+                },
+                interruptionsInvalidate: true
               },
-              interruptionsInvalidate: true
+              resourceChanges: [
+                {
+                  resourceId: 'missing_resource',
+                  mode: 'restore_to_max'
+                }
+              ],
+              effectChanges: []
+            }
+          ],
+          resourceDefinitions: [
+            {
+              id: 'stamina'
+            }
+          ],
+          effectDefinitions: [
+            {
+              id: 'lingering_silence'
+            }
+          ],
+          resourceService: {
+            listResources() {
+              return [];
             },
-            resourceChanges: [
-              {
-                resourceId: 'missing_resource',
-                mode: 'restore_to_max'
-              }
-            ],
-            effectChanges: []
-          }
-        ],
-        resourceDefinitions: [
-          {
-            id: 'stamina'
-          }
-        ],
-        effectDefinitions: [
-          {
-            id: 'lingering_silence'
-          }
-        ],
-        resourceService: {
-          listResources() {
-            return [];
+            restoreResource() {
+              throw new Error('not used');
+            },
+            setResourceValue() {
+              throw new Error('not used');
+            }
           },
-          restoreResource() {
-            throw new Error('not used');
+          effectService: {
+            listEffects() {
+              return [];
+            },
+            removeEffect() {
+              throw new Error('not used');
+            }
           },
-          setResourceValue() {
-            throw new Error('not used');
-          }
-        },
-        effectService: {
-          listEffects() {
-            return [];
-          },
-          removeEffect() {
-            throw new Error('not used');
-          }
-        },
-        transaction: (work) => work()
-      })
+          transaction: (work) => work()
+        })
     ).toThrow(/Unknown resource definition: missing_resource/);
   });
 
   it('rejects recovery definitions that reference unknown module effects', () => {
-    expect(() =>
-      createRecoveryService({
-        recoveries: [
-          {
-            id: 'breather',
-            requirements: {
-              minimumElapsed: {
-                unit: 'minute',
-                amount: 10
+    expect(
+      () =>
+        new RecoveryStateService({
+          recoveries: [
+            {
+              id: 'breather',
+              requirements: {
+                minimumElapsed: {
+                  unit: 'minute',
+                  amount: 10
+                },
+                interruptionsInvalidate: true
               },
-              interruptionsInvalidate: true
+              resourceChanges: [],
+              effectChanges: [
+                {
+                  effectId: 'missing_effect',
+                  mode: 'remove_active'
+                }
+              ]
+            }
+          ],
+          resourceDefinitions: [
+            {
+              id: 'stamina'
+            }
+          ],
+          effectDefinitions: [
+            {
+              id: 'lingering_silence'
+            }
+          ],
+          resourceService: {
+            listResources() {
+              return [];
             },
-            resourceChanges: [],
-            effectChanges: [
-              {
-                effectId: 'missing_effect',
-                mode: 'remove_active'
-              }
-            ]
-          }
-        ],
-        resourceDefinitions: [
-          {
-            id: 'stamina'
-          }
-        ],
-        effectDefinitions: [
-          {
-            id: 'lingering_silence'
-          }
-        ],
-        resourceService: {
-          listResources() {
-            return [];
+            restoreResource() {
+              throw new Error('not used');
+            },
+            setResourceValue() {
+              throw new Error('not used');
+            }
           },
-          restoreResource() {
-            throw new Error('not used');
+          effectService: {
+            listEffects() {
+              return [];
+            },
+            removeEffect() {
+              throw new Error('not used');
+            }
           },
-          setResourceValue() {
-            throw new Error('not used');
-          }
-        },
-        effectService: {
-          listEffects() {
-            return [];
-          },
-          removeEffect() {
-            throw new Error('not used');
-          }
-        },
-        transaction: (work) => work()
-      })
+          transaction: (work) => work()
+        })
     ).toThrow(/Unknown effect definition: missing_effect/);
   });
 
@@ -567,10 +563,10 @@ describe('createRecoveryService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const characters = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -612,7 +608,7 @@ describe('createRecoveryService', () => {
       appliedAt: '2026-04-19T10:00:00.000Z'
     });
 
-    const service = createRecoveryService({
+    const service = new RecoveryStateService({
       recoveries: [
         {
           id: 'breather',
@@ -647,17 +643,14 @@ describe('createRecoveryService', () => {
           id: 'lingering_silence'
         }
       ],
-      resourceService: createResourceStateService({
-        resourceRepo,
-        resources: [
-          {
-            id: 'stamina',
-            visibility: 'public',
-            initialValue: { kind: 'fixed', value: 6 },
-            maxValue: { kind: 'fixed', value: 6 }
-          }
-        ]
-      }),
+      resourceService: new ResourceStateService(resourceRepo, [
+        {
+          id: 'stamina',
+          visibility: 'public',
+          initialValue: { kind: 'fixed', value: 6 },
+          maxValue: { kind: 'fixed', value: 6 }
+        }
+      ]),
       effectService: {
         listEffects(subject) {
           return effectRepo.listActiveBySubject(subject);

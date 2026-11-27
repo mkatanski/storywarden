@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { createCadenceProjector } from '#domains/cadence/projector.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { CadenceProjector } from '#domains/cadence/projector.js';
 import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
 
 const cadenceDefinitions: CadenceDefinitionsDocument = {
@@ -20,14 +20,14 @@ const cadenceDefinitions: CadenceDefinitionsDocument = {
   restKinds: [{ id: 'breather', completionRecoveries: ['breather'] }]
 };
 
-describe('createCadenceProjector', () => {
+describe('CadenceProjector', () => {
   it('projects combat, elapsed, counter, travel, and rest state from progression records', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -39,10 +39,7 @@ describe('createCadenceProjector', () => {
       title: 'Session 1'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions
-    });
+    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
 
     projector.applyRecords(sessionId, [
       {
@@ -249,9 +246,9 @@ describe('createCadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -263,12 +260,9 @@ describe('createCadenceProjector', () => {
       title: 'Session 2'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions: {
-        ...cadenceDefinitions,
-        counters: [{ id: 'exchange' }]
-      }
+    const projector = new CadenceProjector(cadenceState, {
+      ...cadenceDefinitions,
+      counters: [{ id: 'exchange' }]
     });
 
     projector.applyRecords(sessionId, [
@@ -335,9 +329,9 @@ describe('createCadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -349,10 +343,7 @@ describe('createCadenceProjector', () => {
       title: 'Session Subject Seam'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions
-    });
+    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
 
     projector.applyRecords(sessionId, [
       {
@@ -421,9 +412,9 @@ describe('createCadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -471,15 +462,12 @@ describe('createCadenceProjector', () => {
       metadataJson: '{}'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions: {
-        ...cadenceDefinitions,
-        restKinds: [
-          { id: 'breather', completionRecoveries: ['breather'] },
-          { id: 'camp', completionRecoveries: [] }
-        ]
-      }
+    const projector = new CadenceProjector(cadenceState, {
+      ...cadenceDefinitions,
+      restKinds: [
+        { id: 'breather', completionRecoveries: ['breather'] },
+        { id: 'camp', completionRecoveries: [] }
+      ]
     });
 
     expect(projector.buildSnapshot(sessionId)).toMatchObject({
@@ -497,9 +485,9 @@ describe('createCadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -511,15 +499,12 @@ describe('createCadenceProjector', () => {
       title: 'Session 4'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions: {
-        ...cadenceDefinitions,
-        restKinds: [
-          { id: 'breather', completionRecoveries: ['breather'] },
-          { id: 'camp', completionRecoveries: [] }
-        ]
-      }
+    const projector = new CadenceProjector(cadenceState, {
+      ...cadenceDefinitions,
+      restKinds: [
+        { id: 'breather', completionRecoveries: ['breather'] },
+        { id: 'camp', completionRecoveries: [] }
+      ]
     });
 
     projector.applyRecords(sessionId, [
@@ -620,9 +605,9 @@ describe('createCadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -634,10 +619,7 @@ describe('createCadenceProjector', () => {
       title: 'Session 5'
     });
 
-    const projector = createCadenceProjector({
-      state: cadenceState,
-      cadenceDefinitions
-    });
+    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
 
     projector.applyRecords(sessionId, [
       {

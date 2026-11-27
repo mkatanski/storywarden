@@ -9,7 +9,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createModuleDiagnosticsSink } from '#domains/game-system/diagnostics.js';
+import { ModuleDiagnosticsSink } from '#domains/game-system/diagnostics.js';
 import { resolveReadableModulePath } from '#domains/game-system/validation/module-paths.js';
 
 function createModuleTree() {
@@ -32,7 +32,7 @@ function resolve(
   kind: 'file' | 'directory',
   failureCode?: string
 ) {
-  const sink = createModuleDiagnosticsSink({ rootDir, moduleId: 'demo', moduleVersion: '1.0.0' });
+  const sink = new ModuleDiagnosticsSink({ rootDir, moduleId: 'demo', moduleVersion: '1.0.0' });
   const resolved = resolveReadableModulePath(
     sink,
     relativePath,

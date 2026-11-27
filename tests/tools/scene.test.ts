@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import type { SceneState } from '#domains/campaign/sessions/types.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCheckpointService } from '#domains/campaign/checkpoints.js';
+import { SqliteCheckpointService } from '#domains/campaign/checkpoints.js';
 import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { sceneTools } from '#tools/scene.js';
@@ -88,7 +88,7 @@ describe('scene tools', () => {
   it('round-trips checkpoints through the database', async () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const checkpoints = createCheckpointService(db);
+    const checkpoints = new SqliteCheckpointService(db);
     const { registry } = setup({ checkpoints });
     const snapshot = {
       party: [],

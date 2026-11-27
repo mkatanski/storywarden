@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getPointer } from '#shared/json-pointer.js';
-import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
+import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { createResolutionService } from '#domains/resolution/service.js';
+import { ResolutionService } from '#domains/resolution/service.js';
 import {
   compileStarterDerivedCache,
   createMemoryResourceRepo,
@@ -168,7 +168,7 @@ describe('dnd5e-basic module', () => {
     ] as const) {
       const resourceRepo = createMemoryResourceRepo();
       const compiled = compileStarterDerivedCache(fileName);
-      const projection = createCharacterStateProjectionService({
+      const projection = new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: system.resources,
@@ -205,19 +205,16 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
-    const service = createResolutionService({
-      profiles: system.resolution?.profiles ?? [],
-      getSubject(subject) {
-        if (subject.id === 'cleric') {
-          return cleric;
-        }
-
-        if (subject.id === 'fighter') {
-          return fighter;
-        }
-
-        return null;
+    const service = new ResolutionService(system.resolution?.profiles ?? [], (subject) => {
+      if (subject.id === 'cleric') {
+        return cleric;
       }
+
+      if (subject.id === 'fighter') {
+        return fighter;
+      }
+
+      return null;
     });
 
     const result = service.resolveContest({

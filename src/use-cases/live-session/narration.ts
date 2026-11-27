@@ -9,12 +9,20 @@ import { loadCurrentCampaignRuntimeResources } from './runtime-resources.js';
 import { endSession, runSessionOpening, type SessionLifecycleDeps } from './session-lifecycle.js';
 import type { LiveSessionSetup } from './session-setup.js';
 import type { OpeningKind } from './types.js';
+import type { Narration, SessionEndResult } from '../api/views.js';
+
+/** The GM side of a live session: the session opening, the end of the session, and a GM turn. */
+export type LiveNarration = {
+  runOpening: (openingKind: OpeningKind) => Promise<Narration>;
+  end: () => Promise<SessionEndResult>;
+  runGmTurn: (input: string) => Promise<Narration>;
+};
 
 /**
  * Wires the GM side of a live session: the GM session, the context builders, the session
  * opening, the end of the session (wrap-up and close), and the free-text GM turn.
  */
-export function createLiveNarration(setup: LiveSessionSetup) {
+export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
   const { storage, campaignRuntime, sessionRuntime } = setup;
   const { campaignId, dataDir, sessionId } = setup;
   const { eventLog } = storage;
@@ -69,5 +77,3 @@ export function createLiveNarration(setup: LiveSessionSetup) {
     runGmTurn: (input: string) => runGmTurn(gmTurnDeps, input)
   };
 }
-
-export type LiveNarration = ReturnType<typeof createLiveNarration>;

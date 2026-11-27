@@ -25,7 +25,7 @@ export type RuntimeCharacterRecord = {
 /** What `CharacterService` works with: its stores, the other actor services, and the system. */
 export type CharacterServiceDeps = {
   dataDir: string;
-  repo: Pick<CharacterRepository, 'get' | 'upsert' | 'listByCampaign' | 'listSummaries'>;
+  repo: CharacterRepository;
   transaction: TransactionRunner;
   projectionService: Pick<CharacterStateProjectionService, 'reconcileCharacterState'>;
   advancementDerivedStateService?: Pick<AdvancementDerivedStateService, 'compile' | 'upsert'>;

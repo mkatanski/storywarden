@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { createCadenceService } from '#domains/cadence/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { CadenceService } from '#domains/cadence/service.js';
 import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
 import { createProjectorStub, type CadenceStateStub } from './projector-stub.js';
 
@@ -37,12 +37,12 @@ export function seedCadenceService(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const sessions = createSessionRepository(db);
-  const turns = createTurnRepository(db);
-  const eventLog = createEventLog(db);
-  const progression = createProgressionRepository(db);
-  const cadenceState = createCadenceStateRepository(db) as CadenceStateStub;
+  const campaigns = new SqliteCampaignRepository(db);
+  const sessions = new SqliteSessionRepository(db);
+  const turns = new SqliteTurnRepository(db);
+  const eventLog = new SqliteEventLog(db);
+  const progression = new SqliteProgressionRepository(db);
+  const cadenceState = new SqliteCadenceStateRepository(db) as CadenceStateStub;
   const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();
   const projector = createProjectorStub({ cadenceState, cadenceDefinitions });
   const campaignId = campaigns.create({
@@ -80,7 +80,7 @@ export function seedCadenceService(
       effectChanges: []
     }))
   };
-  const service = createCadenceService({
+  const service = new CadenceService({
     sessionId,
     progression,
     cadenceState,

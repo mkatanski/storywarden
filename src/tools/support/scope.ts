@@ -1,12 +1,19 @@
-import { isCharacterInScope, type RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { CharacterRecord, ToolContext } from '../context.js';
+import {
+  isCharacterInScope,
+  type RuntimeSubjectRef,
+  type StoredRuntimeCharacter
+} from '#domains/actors/index.js';
+import type { ToolContext } from '../context.js';
 
 type ScopeContext = Pick<
   ToolContext,
   'characters' | 'campaignId' | 'systemModuleId' | 'systemModuleVersion'
 >;
 
-export function assertScopedCharacter(ctx: ScopeContext, characterId: string): CharacterRecord {
+export function assertScopedCharacter(
+  ctx: ScopeContext,
+  characterId: string
+): StoredRuntimeCharacter {
   const character = ctx.characters.get(characterId);
 
   if (!isCharacterInScope(character, ctx)) {

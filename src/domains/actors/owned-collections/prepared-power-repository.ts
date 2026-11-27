@@ -116,8 +116,3 @@ export class SqlitePreparedPowerRepository implements PreparedPowerRepository {
       .run(owner.kind, owner.id, powerRef.kind, powerRef.id);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createPreparedPowerRepository(db: GameDb): PreparedPowerRepository {
-  return new SqlitePreparedPowerRepository(db);
-}

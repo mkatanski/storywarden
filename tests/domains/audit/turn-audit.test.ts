@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { collectOwnerAuditEntries } from '#domains/audit/turn-audit.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
 import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 
 describe('collectOwnerAuditEntries', () => {
@@ -119,8 +119,8 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
     const explanations = new SqliteExplanationRepository(db);
@@ -215,8 +215,8 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
     const explanations = new SqliteExplanationRepository(db);

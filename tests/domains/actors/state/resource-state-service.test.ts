@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 
 const characterSubject: RuntimeSubjectRef = {
@@ -15,9 +15,9 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = createCampaignRepository(db);
-  const characters = createCharacterRepository(db);
-  const resources = createRuntimeSubjectResourceRepository(db);
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const resources = new SqliteRuntimeSubjectResourceRepository(db);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -54,27 +54,24 @@ function createContext() {
 
   return {
     resourceRepo: resources,
-    service: createResourceStateService({
-      resourceRepo: resources,
-      resources: [
-        {
-          id: 'stamina',
-          visibility: 'public',
-          initialValue: { kind: 'fixed', value: 6 },
-          maxValue: { kind: 'fixed', value: 6 }
-        },
-        {
-          id: 'focus',
-          visibility: 'owner_audit',
-          initialValue: { kind: 'fixed', value: 1 },
-          maxValue: { kind: 'fixed', value: 3 }
-        }
-      ]
-    })
+    service: new ResourceStateService(resources, [
+      {
+        id: 'stamina',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 6 },
+        maxValue: { kind: 'fixed', value: 6 }
+      },
+      {
+        id: 'focus',
+        visibility: 'owner_audit',
+        initialValue: { kind: 'fixed', value: 1 },
+        maxValue: { kind: 'fixed', value: 3 }
+      }
+    ])
   };
 }
 
-describe('createResourceStateService', () => {
+describe('ResourceStateService', () => {
   it('lists runtime resources for an explicit subject', () => {
     const { service } = createContext();
 
@@ -154,18 +151,15 @@ describe('createResourceStateService', () => {
   it('stores runtime resource state by encounter-entity subject ref', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const service = createResourceStateService({
-      resourceRepo,
-      resources: [
-        {
-          id: 'hit_points',
-          visibility: 'public',
-          initialValue: { kind: 'fixed', value: 11 },
-          maxValue: { kind: 'fixed', value: 11 }
-        }
-      ]
-    });
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const service = new ResourceStateService(resourceRepo, [
+      {
+        id: 'hit_points',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 11 },
+        maxValue: { kind: 'fixed', value: 11 }
+      }
+    ]);
     const subject: RuntimeSubjectRef = {
       kind: 'encounter_entity',
       id: 'wolf_1'

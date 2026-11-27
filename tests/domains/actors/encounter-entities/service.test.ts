@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createEntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
+import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { EntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
 
-describe('createEntityInstantiationService', () => {
+describe('EntityInstantiationService', () => {
   it('instantiates a creature blueprint into an encounter entity with stable source linkage', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const entities = createEncounterEntityRepository(db);
-    const resources = createRuntimeSubjectResourceRepository(db);
+    const entities = new SqliteEncounterEntityRepository(db);
+    const resources = new SqliteRuntimeSubjectResourceRepository(db);
     const seedSubjectState = vi.fn(
       (subject: { kind: 'character' | 'encounter_entity'; id: string }) => {
         if (subject.kind !== 'encounter_entity') {
@@ -26,7 +26,7 @@ describe('createEntityInstantiationService', () => {
         });
       }
     );
-    const service = createEntityInstantiationService({
+    const service = new EntityInstantiationService({
       entities,
       resolveBlueprint: () => ({
         name: 'Wolf',
@@ -79,9 +79,9 @@ describe('createEntityInstantiationService', () => {
   it('removes encounter membership and subject-scoped state on despawn', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const entities = createEncounterEntityRepository(db);
-    const resources = createRuntimeSubjectResourceRepository(db);
-    const effects = createRuntimeSubjectEffectRepository(db);
+    const entities = new SqliteEncounterEntityRepository(db);
+    const resources = new SqliteRuntimeSubjectResourceRepository(db);
+    const effects = new SqliteRuntimeSubjectEffectRepository(db);
     const entity = entities.create({
       id: 'wolf_1',
       encounterId: 'enc_1',
@@ -111,7 +111,7 @@ describe('createEntityInstantiationService', () => {
     });
 
     const removeCombatantsForSubject = vi.fn(() => ['wolf_1']);
-    const service = createEntityInstantiationService({
+    const service = new EntityInstantiationService({
       entities,
       resolveBlueprint: () => ({
         name: 'Wolf',

@@ -115,10 +115,3 @@ export class NarrativeStateService {
     return this.records.list();
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createNarrativeStateService(
-  deps: NarrativeStateServiceDeps
-): NarrativeStateService {
-  return new NarrativeStateService(deps);
-}

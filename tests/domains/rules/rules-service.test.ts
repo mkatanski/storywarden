@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import type { RulesPack } from '#domains/rules/rules-pack.js';
 import { loadRulesPack } from '#domains/rules/rules-pack.js';
-import { createRulesService } from '#domains/rules/rules-service.js';
+import { SqliteRulesService } from '#domains/rules/rules-service.js';
 import type { LinkedRuleRef } from '#domains/rules/types.js';
 
 type CompendiumRulesPack = RulesPack & {
@@ -199,7 +199,7 @@ describe('rules service', () => {
     runMigrations(db);
 
     const pack = loadRulesPack(file);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     service.indexPack(pack);
 
     expect(service.search('stealth')).toEqual([
@@ -210,7 +210,7 @@ describe('rules service', () => {
   it('replaces removed sections when re-indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'demo',
@@ -241,7 +241,7 @@ describe('rules service', () => {
   it('scopes search results to a specific indexed pack when requested', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'demo@0.1.0',
@@ -271,7 +271,7 @@ describe('rules service', () => {
   it('indexes enriched rules metadata and exact compendium lookup by id, name, and alias', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
 
@@ -317,7 +317,7 @@ describe('rules service', () => {
   it('searches rules sections across title, summary, and text', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
 
@@ -333,7 +333,7 @@ describe('rules service', () => {
   it('filters compendium records by scalar facets and traverses relationships separately', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
 
@@ -381,7 +381,7 @@ describe('rules service', () => {
   it('builds a bounded play bundle from a recipe and seed refs', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
 
@@ -418,7 +418,7 @@ describe('rules service', () => {
   it('returns null when a play bundle recipe is missing', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
 
@@ -434,7 +434,7 @@ describe('rules service', () => {
   it('includes linked rules from records added by relationship traversal', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -480,7 +480,7 @@ describe('rules service', () => {
   it('includes linked rules from relationship-added records even when direct seed linked rules are disabled', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -520,7 +520,7 @@ describe('rules service', () => {
   it('does not follow a second relationship hop when the recipe disables it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -594,7 +594,7 @@ describe('rules service', () => {
   it('follows one additional bounded hop when the recipe allows it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -726,7 +726,7 @@ describe('rules service', () => {
   it('treats search terms as literal phrases', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'demo',
@@ -755,7 +755,7 @@ describe('rules service', () => {
   it('does not match pack ids or section ids unless they appear in content', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'pack-demo',
@@ -784,7 +784,7 @@ describe('rules service', () => {
   it('returns no results for blank search terms', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'demo',
@@ -800,7 +800,7 @@ describe('rules service', () => {
   it('returns no results for punctuation-only search terms', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack({
       id: 'demo',
@@ -816,7 +816,7 @@ describe('rules service', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const service = createRulesService({
+    const service = new SqliteRulesService({
       exec: db.exec.bind(db),
       prepare(sql: string) {
         const statement = db.prepare(sql);
@@ -855,7 +855,7 @@ describe('rules service', () => {
       END;
     `);
 
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = {
       id: 'demo',
       system: 'demo20',
@@ -880,7 +880,7 @@ describe('rules service', () => {
   it('rejects duplicate compendium record ids while indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
 
@@ -897,7 +897,7 @@ describe('rules service', () => {
   it('rejects duplicate play bundle recipe ids while indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
 
@@ -914,7 +914,7 @@ describe('rules service', () => {
   it('rejects a pack built in code whose linkedRules hold another kind, before indexing it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const sectionPack = structuredClone(createCompendiumPack());
     const recordPack = structuredClone(createCompendiumPack());
     const featureRef = { kind: 'feature', id: 'power_strike' };
@@ -944,7 +944,7 @@ describe('rules service', () => {
   it('returns every JSON column of a stored record exactly as it was indexed', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const pack = createCompendiumPack();
 
     service.indexPack(pack);
@@ -957,7 +957,7 @@ describe('rules service', () => {
   it('rejects malformed JSON read back from the database', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
     db.prepare(
@@ -978,7 +978,7 @@ describe('rules service', () => {
   it('rejects rows whose columns do not have the types the queries expect', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
     // A blob is not text, and text that is not a number keeps its type in an INTEGER column.
@@ -1007,7 +1007,7 @@ describe('rules service', () => {
   it('rejects malformed rules section and recipe JSON read back from the database', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
 
     service.indexPack(createCompendiumPack());
     db.prepare(`UPDATE rules_sections SET source_json = ? WHERE pack_id = ?`).run(
@@ -1040,7 +1040,7 @@ describe('rules service', () => {
   it('rejects a stored linkedRules entry that is not a rules_section ref', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = createRulesService(db);
+    const service = new SqliteRulesService(db);
     const featureRefs = JSON.stringify([{ kind: 'feature', id: 'power_strike' }]);
 
     service.indexPack(createCompendiumPack());

@@ -10,7 +10,7 @@ We do not use NestJS itself, because:
 
 ## Repositories, Ports, Services And Functions
 
-**Repositories** are everything that runs SQL: the repositories, the event log, and the SQL-backed "services" (`createRulesService`, `createCheckpointService`, `createRecapService`). Each is a named interface plus a `Sqlite` class:
+**Repositories** are everything that runs SQL: the repositories, the event log, and the SQL-backed "services" (`SqliteRulesService`, `SqliteCheckpointService`). Each is a named interface plus a `Sqlite` class:
 
 - The interface has the plain role name (`EventLog`, `RulesService`), is an `interface`, and declares methods with method syntax (`get(id: string): TurnRecord | null;`), so `unbound-method` also checks calls made through it.
 - It sits at the top of the class's file, with a doc comment. `index.ts` exports it with `export type`.
@@ -20,7 +20,7 @@ We do not use NestJS itself, because:
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `ResolutionService`), with no interface and no prefix:
 
 - Where a named type for the service exists (`EffectStateService`, `RecoveryStateService`, `ResourceStateService`, `CharacterStateProjectionService`, `EntityInstantiationService`, `OwnedRuntimeCollectionsService`, cadence's `CadenceProjector`), the class takes that name and the type goes away.
-- `index.ts` exports it with `export type { NarrativeStateService }`. Code outside the domain can name it but not construct it (TS1362); the domain module constructs it.
+- `index.ts` exports it with `export type { NarrativeStateService }`. Code outside the domain can name it but not construct it (TS1362); the domain module constructs it. Until SW-66 adds the domain modules, `index.ts` exports as values the services that `src/composition/` and `src/use-cases/` construct (see "Domain Modules").
 
 **Things built once from configuration** are a class when they hold state and behavior (`NarrativeKindCatalog`, `ResolutionLookup`, `CharacterSchemaValidator`, game-system's `ModuleDiagnosticsSink`), and a function when they are pure.
 
@@ -59,21 +59,21 @@ export class SqliteEventLog implements EventLog {
 ## Constructors
 
 - Up to 3 dependencies: positional `private readonly` parameter properties. A parameter used only inside the constructor is a plain parameter.
-- More than 3, or two of the same type: one named deps object, `<Class>Deps`, passed as the one parameter and stored as `private readonly deps` or copied into fields. An existing input type is renamed to it. `RecoveryServiceDeps` has two `{ id: string }[]` fields, and `CadenceServiceInput` has 11. Because a factory that takes one object keeps that object, removing its wrapper stays a rename from `createX(` to `new X(`.
+- More than 3, or two of the same type: one named deps object, `<Class>Deps`, passed as the one parameter and stored as `private readonly deps` or copied into fields. An existing input type is renamed to it. `RecoveryServiceDeps` has two `{ id: string }[]` fields, and `CadenceServiceDeps` has 11.
 - Fields are assigned in the constructor body. A field initializer cannot read a parameter property: with `useDefineForClassFields` (our ES2023 target) it runs first, and `tsc` reports TS2729.
 - A constructor may validate and build lookup maps (pure computation, no I/O), such as `assertRecoveryTargetsKnown` and `buildRecoveryDefinitionMap`.
 - Function-typed parameters are allowed for scope inputs (`getEventMetadata`, the `TransactionRunner`) and for values a module adapts in one expression (`listCharacterIds`). Every other dependency is an object.
 - Helpers that do not use `this` are module-level functions (`toAuditEventEntry`), not methods.
 
-Target for SW-65, not yet in the code:
+From `src/domains/actors/state/recovery-service.ts`:
 
 ```ts
 export class RecoveryStateService {
-  private readonly definitions: Map<string, RecoveryDefinition>;
+  private readonly recoveryDefinitions: Map<string, RecoveryDefinition>;
 
   constructor(private readonly deps: RecoveryServiceDeps) {
     assertRecoveryTargetsKnown(deps);
-    this.definitions = buildRecoveryDefinitionMap(deps.recoveries);
+    this.recoveryDefinitions = buildRecoveryDefinitionMap(deps.recoveries);
   }
   // …
 }
@@ -88,7 +88,7 @@ export class RecoveryStateService {
 ## Splitting A Large Class
 
 - Split a class only when it would pass the 400-line limit; a small repository stays one class. Split it by responsibility into collaborator classes, not into one class plus free functions that take a `*Deps` object.
-- Two levels at most: the class and its collaborators. A collaborator keeps its own prepared statements as fields and does not delegate further.
+- Two levels at most: the class and its collaborators. A collaborator keeps its own prepared statements as fields and does not delegate further: it never constructs collaborators of its own. The main class may still hand one collaborator to another (`SqliteRulesService` hands its `CompendiumLookup` to `RelatedRecords` and `PlayBundleBuilder`), so a call may run three deep.
 - The main class builds its private collaborators itself and may hand one to another (`NarrativeKindCatalog` to the narrative concerns). Private collaborators need no interface. A collaborator that two classes of the module share, or that a test must replace, is built by the module and injected.
 - Never spread a class instance: its methods live on the prototype, so the spread drops them. Spread only plain objects, such as dispatch tables of arrows.
 
@@ -129,7 +129,7 @@ export class SqliteTurnRepository implements TurnRepository {
 - Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository inserts a campaign outside the seed transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
 - A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `#infra/db/database.js`. A nested call becomes a savepoint. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
 - A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` (`<T>(work: () => T) => T`, in `src/infra/db/database.ts`). The app scope builds one runner next to `GameDb` (`storage.transaction` today), and the composition root passes it to each campaign-scope module that needs it, as a constructor parameter next to its other scope inputs.
-- `TransactionRunner` replaces `RecoveryTransactionRunner`, `CadenceServiceInput.transaction` and the characters service's `options.transaction` in SW-65, and `ToolTransactionRunner` in SW-65's final serial step.
+- In SW-65, `TransactionRunner` replaced `RecoveryTransactionRunner`, `CadenceServiceInput.transaction`, the characters service's `options.transaction` and the tool context's `ToolTransactionRunner`.
 
 ## Decorators
 
@@ -178,7 +178,7 @@ export class AuditModule {
 }
 ```
 
-`index.ts` exports the module classes, the interfaces and data types, the service classes with `export type`, and pure functions; never a `Sqlite` class. Until SW-66 adds a domain's modules, it also exports as values the classes that `src/composition/` constructs. Tests construct a class through its file path (`#domains/audit/event-log.js`), which the test import rules allow.
+`index.ts` exports the module classes, the interfaces and data types, the service classes with `export type`, and pure functions; never a `Sqlite` class. Until SW-66 adds a domain's modules, it also exports as values the classes that `src/composition/` and `src/use-cases/` construct, the `Sqlite*` repositories included. Tests construct a class through its file path (`#domains/audit/event-log.js`), which the test import rules allow.
 
 ## Scopes
 
@@ -205,9 +205,9 @@ return { …, repos: { …, turns: audit.turns, explanations: audit.explanations
 - **The consumer owns a port, only against a cycle.** If the provider already depends on the consumer, directly or through other domains, the consumer defines an `interface` in `<consumer>/ports.ts`, named for its need, with only the methods or fields it reads. The provider's class says `implements` when its domain may import the consumer's, and otherwise matches by shape. System-specific code (the advancement providers in `src/plugins/`) only ever implements ports.
 - A repository writes only its own domain's tables. It may read other domains' tables in SQL, for joins and reference checks, without an edge: `TurnCommands` reads `sessions` and `campaigns`.
 
-What the rule implies today:
+What the rule changed in SW-65:
 
-| Today                                                                                                                                                                          | Becomes                                                                            | Edge                      |
+| Before                                                                                                                                                                         | After                                                                              | Edge                      |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------- |
 | cadence `EventLogLike`                                                                                                                                                         | `Pick<EventLog, 'append'>`                                                         | new: cadence → audit      |
 | narrative `createNarrativeRefResolver`'s inline `characters` type                                                                                                              | `Pick<CharacterRepository, 'get'>`                                                 | new: narrative → actors   |
@@ -250,21 +250,15 @@ const eventLog: Pick<EventLog, 'append'> = {
 
 ## Migrating A Domain (SW-65)
 
+SW-65 converted the domains in these steps. It is done: no migration wrapper is left.
+
 1. **Edges first.** One serial step adds the three new edges to `DOMAIN_ALLOWLIST` and to the table in `invariants.md`, before any domain is converted.
 2. **Waves.** A domain is converted after the domains whose new interfaces it types against. Wave 1, in parallel: rules, actors, resolution, cadence, campaign, game-system. Wave 2: narrative, which needs actors' `CharacterRepository` and campaign's `CampaignRepository`. Within a wave, type only against names that exist on the base branch; actors' existing service types keep their names when they become classes, so cadence can use them in wave 1.
-3. **Per domain.** Convert each factory to a class (and an interface for a repository). Keep the factory as a one-line wrapper that returns the interface or the class and takes the constructor's argument, a deps object included: `createRecoveryService(deps)` returns `new RecoveryStateService(deps)`. Replace the domain's `ReturnType<typeof create…>` and `*Like`, `*Store` and `*Source` types as above, and its `*Deps` plus free functions with collaborator classes. Export the new names from `index.ts`, next to the wrappers.
-4. **Hands off.** A converting agent does not edit `src/tools/`, `src/composition/`, `eslint/boundaries.mjs` or `docs/architecture/invariants.md`. The wrappers keep them compiling.
+3. **Per domain.** Convert each factory to a class (and an interface for a repository). Keep the factory as a one-line migration wrapper around `new X(…)` until the final step. Replace the domain's `ReturnType<typeof create…>` and `*Like`, `*Store` and `*Source` types as above, and its `*Deps` plus free functions with collaborator classes. Export the new names from `index.ts`.
+4. **Hands off.** A converting agent does not edit `src/tools/`, `src/composition/`, `eslint/boundaries.mjs` or `docs/architecture/invariants.md`. The wrappers kept them compiling.
+5. **Final serial step.** It removes the wrappers: each `createX(…)` in `src/composition/`, `src/use-cases/` and `tests/` becomes `new X(…)`, and `index.ts` exports the classes those construct as values until SW-66's modules take that over. It also replaces the `ReturnType<typeof create…>` uses outside the domain folders (`src/composition/`, `src/tools/context.ts`, `src/use-cases/`, and the two in `src/use-cases/authoring/examples/` that name actors' schema validator), the `*Like` types in `src/tools/context.ts`, `ToolTransactionRunner`, and campaign's `CharacterSummarySource`, whose replacement changes what composition passes.
 
-```ts
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createEventLog(db: GameDb): EventLog {
-  return new SqliteEventLog(db);
-}
-```
-
-5. **Final serial step.** It removes the wrappers: each `createX(…)` in `src/composition/` and `tests/` becomes `new X(…)`, and `index.ts` exports the classes composition constructs as values until SW-66's modules take that over. It also replaces the `ReturnType<typeof create…>` uses outside the domain folders (`src/composition/`, `src/tools/context.ts`, `src/use-cases/`, `src/use-cases/authoring/`, and the two in `src/domains/game-system/` that name actors' schema validator), the `*Like` types in `src/tools/context.ts`, `ToolTransactionRunner`, and campaign's `CharacterSummarySource`, whose replacement changes what composition passes.
-
-Function-typed dependencies that composition fills with a rule today (`removeCombatantsForSubject`, `resolveBlueprint`, the item and power validators) stay until SW-66 turns them into ports or classes. Done means these return nothing, and every injected dependency is typed as an interface, a class, a `Pick` of one, a port, a data type or a function, never an inline object type:
+Function-typed dependencies that composition fills with a rule today (`removeCombatantsForSubject`, `resolveBlueprint`, `seedSubjectState`, `clearResources` and `clearEffects`, resolution's `getSubject`, `listGrantedPowerRefs`, the item and power validators) stay until SW-66 turns them into ports or classes. Done means these return nothing, and every injected dependency is typed as an interface, a class, a `Pick` of one, a port, a data type or a function, never an inline object type:
 
 - `git grep -n "ReturnType<typeof create" src`
 - `git grep -nE "type [A-Za-z]+(Like|Store|Source) = \{" -- src ':!src/domains/*/ports.ts' ':!src/infra/ai/adapters/codex/codex-client.ts'`

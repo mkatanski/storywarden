@@ -27,11 +27,3 @@ export class CadenceProjector {
     return buildCadenceSnapshot(this.state, this.cadenceDefinitions, sessionId);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createCadenceProjector(input: {
-  state: CadenceStateRepository;
-  cadenceDefinitions: CadenceDefinitionsDocument;
-}): CadenceProjector {
-  return new CadenceProjector(input.state, input.cadenceDefinitions);
-}

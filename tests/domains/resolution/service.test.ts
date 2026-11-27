@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createResolutionService } from '#domains/resolution/service.js';
+import { ResolutionService } from '#domains/resolution/service.js';
 import type {
   AttackResolutionRequest,
   CheckResolutionRequest,
@@ -76,8 +76,8 @@ const opponent = {
 };
 
 function createService() {
-  return createResolutionService({
-    profiles: [
+  return new ResolutionService(
+    [
       {
         id: 'stealth',
         kind: 'check',
@@ -183,16 +183,16 @@ function createService() {
         ties: 'opponent_wins'
       }
     ],
-    getSubject: (subject) =>
+    (subject) =>
       subject.kind === 'character' && subject.id === 'pc-1'
         ? actor
         : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
           ? opponent
           : null
-  });
+  );
 }
 
-describe('createResolutionService', () => {
+describe('ResolutionService', () => {
   it('resolves a public check and returns success_with_cost only on success', () => {
     const service = createService();
 
@@ -492,8 +492,8 @@ describe('createResolutionService', () => {
   });
 
   it('supports passive checks when the rolled modifier path is invalid but the passive path is valid', () => {
-    const service = createResolutionService({
-      profiles: [
+    const service = new ResolutionService(
+      [
         {
           id: 'stealth',
           kind: 'check',
@@ -519,9 +519,8 @@ describe('createResolutionService', () => {
           }
         }
       ],
-      getSubject: (subject) =>
-        subject.kind === 'character' && subject.id === 'pc-1' ? actor : null
-    });
+      (subject) => (subject.kind === 'character' && subject.id === 'pc-1' ? actor : null)
+    );
 
     expect(
       service.resolveCheck({
@@ -693,8 +692,8 @@ describe('createResolutionService', () => {
   });
 
   it('rejects auto contests before evaluating invalid contest modifiers', () => {
-    const service = createResolutionService({
-      profiles: [
+    const service = new ResolutionService(
+      [
         {
           id: 'broken_contest',
           kind: 'contest',
@@ -721,13 +720,13 @@ describe('createResolutionService', () => {
           ties: 'opponent_wins'
         }
       ],
-      getSubject: (subject) =>
+      (subject) =>
         subject.kind === 'character' && subject.id === 'pc-1'
           ? actor
           : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
             ? opponent
             : null
-    });
+    );
 
     expect(() =>
       service.resolveContest({

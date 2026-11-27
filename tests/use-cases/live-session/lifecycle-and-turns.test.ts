@@ -4,15 +4,15 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { createRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { createNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
+import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { listCheckpointLabels } from '#domains/campaign/index.js';
-import { createEventLog } from '#domains/audit/event-log.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { gmSessionPaths } from '#use-cases/live-session/gm/paths.js';
 import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
@@ -26,7 +26,7 @@ function readCheckpointLabels(dataDir: string, sessionId: string) {
   runMigrations(db);
 
   try {
-    return listCheckpointLabels(createEventLog(db), sessionId, 20);
+    return listCheckpointLabels(new SqliteEventLog(db), sessionId, 20);
   } finally {
     db.close();
   }
@@ -37,7 +37,7 @@ function readSessionStatus(dataDir: string, sessionId: string) {
   runMigrations(db);
 
   try {
-    return createSessionRepository(db).get(sessionId)?.status;
+    return new SqliteSessionRepository(db).get(sessionId)?.status;
   } finally {
     db.close();
   }
@@ -251,7 +251,7 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = createCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
 
     expect(campaigns.get('default-campaign')).toEqual(
       expect.objectContaining({
@@ -360,10 +360,10 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const characters = createCharacterRepository(db);
-    const relationships = createRelationshipStateRepository(db);
-    const consequences = createNarrativeConsequenceRepository(db);
-    const threads = createNarrativeThreadRepository(db);
+    const characters = new SqliteCharacterRepository(db);
+    const relationships = new SqliteRelationshipStateRepository(db);
+    const consequences = new SqliteNarrativeConsequenceRepository(db);
+    const threads = new SqliteNarrativeThreadRepository(db);
 
     characters.upsert({
       id: 'pc_1',
@@ -510,7 +510,7 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
+    const turns = new SqliteTurnRepository(db);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {

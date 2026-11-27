@@ -59,8 +59,3 @@ export class SqliteCanonRepository implements CanonRepository {
     return this.selectByCampaign.all(campaignId);
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createCanonRepository(db: GameDb): CanonRepository {
-  return new SqliteCanonRepository(db);
-}

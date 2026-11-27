@@ -187,8 +187,3 @@ export class PolicyService {
     fs.writeFileSync(policyFile, YAML.stringify(policy), 'utf8');
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createPolicyService(deps: PolicyServiceDeps): PolicyService {
-  return new PolicyService(deps);
-}

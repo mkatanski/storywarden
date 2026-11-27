@@ -5,19 +5,20 @@ import YAML from 'yaml';
 import { describe, it, vi } from 'vitest';
 import { defined } from '../../../support/defined.js';
 import { expect } from '../../../support/expect.js';
-import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
+import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { createCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { createCharacterService } from '#domains/actors/characters/service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
+import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
+import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
+import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
+import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
+import { CharacterService } from '#domains/actors/characters/service.js';
+import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
-import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
+import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
 import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
@@ -87,16 +88,16 @@ function createDnd5eBasicLookup() {
   };
 }
 
-describe('createCharacterService', () => {
+describe('CharacterService', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -115,18 +116,19 @@ describe('createCharacterService', () => {
     const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
       advancementDerivedStateLookup: advancementLookup,
-      projectionService: createCharacterStateProjectionService({
+      projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: system.resources,
         effects: system.effects
       }),
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
 
     const imported = service.importLibraryCharacter({
@@ -235,10 +237,10 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -255,13 +257,13 @@ describe('createCharacterService', () => {
         focusMax: 8
       }
     });
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
       advancementDerivedStateLookup: advancementLookup,
       advancementDerivedStateService: advancementDerivedState.service,
-      projectionService: createCharacterStateProjectionService({
+      projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: {
@@ -289,7 +291,8 @@ describe('createCharacterService', () => {
           effects: []
         }
       }),
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
 
     const imported = service.importLibraryCharacter({
@@ -393,10 +396,10 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -460,13 +463,13 @@ describe('createCharacterService', () => {
       'utf8'
     );
 
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
       advancementDerivedStateLookup: advancementLookup,
       advancementDerivedStateService: advancementDerivedState.service,
-      projectionService: createCharacterStateProjectionService({
+      projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: {
@@ -483,7 +486,8 @@ describe('createCharacterService', () => {
           ...system.character,
           schemaPath
         }
-      }
+      },
+      validator: createCharacterSchemaValidator(schemaPath)
     });
 
     const persisted = service.persistCompletedDraft({
@@ -530,8 +534,8 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -543,9 +547,9 @@ describe('createCharacterService', () => {
       builtInAdvancementProviders
     );
     let grantedPowerRefs = [{ kind: 'spell' as const, id: 'bless' }];
-    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
-      ownedItems: createOwnedItemRepository(db),
-      preparedPowers: createPreparedPowerRepository(db),
+    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
+      ownedItems: new SqliteOwnedItemRepository(db),
+      preparedPowers: new SqlitePreparedPowerRepository(db),
       listGrantedPowerRefs: () => grantedPowerRefs
     });
     const projectionService = {
@@ -575,7 +579,7 @@ describe('createCharacterService', () => {
         };
       })
     };
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
@@ -595,7 +599,8 @@ describe('createCharacterService', () => {
               ?.core?.blessAllowed
           )
       },
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
 
     const persisted = service.persistCompletedDraft({
@@ -700,11 +705,11 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const derivedRepo = createCharacterDerivedStateRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
       playMode: 'solo',
@@ -715,9 +720,9 @@ describe('createCharacterService', () => {
       new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
-      ownedItems: createOwnedItemRepository(db),
-      preparedPowers: createPreparedPowerRepository(db),
+    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
+      ownedItems: new SqliteOwnedItemRepository(db),
+      preparedPowers: new SqlitePreparedPowerRepository(db),
       listGrantedPowerRefs: (owner) =>
         derivedRepo
           .get(owner.id)
@@ -725,17 +730,17 @@ describe('createCharacterService', () => {
             output.kind === 'access_ref' ? [output.ref] : []
           ) ?? []
     });
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
-      projectionService: createCharacterStateProjectionService({
+      projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: system.resources,
         effects: system.effects
       }),
-      advancementDerivedStateService: createAdvancementDerivedStateService({
+      advancementDerivedStateService: new AdvancementDerivedStateService({
         system,
         repo: derivedRepo,
         providers: builtInAdvancementProviders,
@@ -743,7 +748,8 @@ describe('createCharacterService', () => {
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),
       ownedRuntimeCollections,
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
 
     const imported = service.importLibraryCharacter({
@@ -800,11 +806,11 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const derivedRepo = createCharacterDerivedStateRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
-    const effectRepo = createRuntimeSubjectEffectRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
     const campaignId = campaigns.create({
       name: 'Briarbridge',
       playMode: 'solo',
@@ -815,9 +821,9 @@ describe('createCharacterService', () => {
       new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const ownedRuntimeCollections = createOwnedRuntimeCollectionsService({
-      ownedItems: createOwnedItemRepository(db),
-      preparedPowers: createPreparedPowerRepository(db),
+    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
+      ownedItems: new SqliteOwnedItemRepository(db),
+      preparedPowers: new SqlitePreparedPowerRepository(db),
       listGrantedPowerRefs: (owner) =>
         derivedRepo
           .get(owner.id)
@@ -825,17 +831,17 @@ describe('createCharacterService', () => {
             output.kind === 'access_ref' ? [output.ref] : []
           ) ?? []
     });
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
-      projectionService: createCharacterStateProjectionService({
+      projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
         resources: system.resources,
         effects: system.effects
       }),
-      advancementDerivedStateService: createAdvancementDerivedStateService({
+      advancementDerivedStateService: new AdvancementDerivedStateService({
         system,
         repo: derivedRepo,
         providers: builtInAdvancementProviders,
@@ -843,7 +849,8 @@ describe('createCharacterService', () => {
       }),
       advancementDerivedStateLookup: createDnd5eBasicLookup(),
       ownedRuntimeCollections,
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
     const imported = service.importLibraryCharacter({
       campaignId,
@@ -890,9 +897,9 @@ describe('createCharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const repo = createCharacterRepository(db);
-    const resourceRepo = createRuntimeSubjectResourceRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const repo = new SqliteCharacterRepository(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -903,7 +910,7 @@ describe('createCharacterService', () => {
       new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const service = createCharacterService({
+    const service = new CharacterService({
       dataDir,
       repo,
       transaction: createTransactionRunner(db),
@@ -920,7 +927,8 @@ describe('createCharacterService', () => {
           throw new Error('reconciliation failed');
         }
       },
-      system
+      system,
+      validator: createCharacterSchemaValidator(system.character.schemaPath)
     });
 
     expect(() =>

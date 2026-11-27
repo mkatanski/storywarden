@@ -1,11 +1,9 @@
 import {
-  type createPolicyService,
+  type PolicyService,
   buildGmEnginePolicy,
   buildGmPolicySummary
 } from '#domains/campaign/index.js';
 import type { SessionPolicy } from '../api/handles.js';
-
-type PolicyService = ReturnType<typeof createPolicyService>;
 
 /**
  * The campaign policy as a live session sees it. `set` and `activate` record their

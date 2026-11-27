@@ -5,14 +5,14 @@ import {
   assertScopedCollectionOwner,
   assertScopedSubject
 } from '#tools/support/scope.js';
-import { createFakeToolContext } from './fake-tool-context.js';
+import { createFakeToolContext, fakeStoredCharacter } from './fake-tool-context.js';
 
-const scopedCharacter = {
+const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
   campaignId: 'campaign-1',
   systemModuleId: 'example-fantasy',
   systemModuleVersion: '0.2.0'
-};
+});
 
 const characterRecords = new Map([
   [scopedCharacter.id, scopedCharacter],

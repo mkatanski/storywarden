@@ -214,10 +214,3 @@ export class SqlitePendingNarrativeInfluenceRepository implements PendingNarrati
       .run(turnId);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createPendingNarrativeInfluenceRepository(
-  db: GameDb
-): PendingNarrativeInfluenceRepository {
-  return new SqlitePendingNarrativeInfluenceRepository(db);
-}

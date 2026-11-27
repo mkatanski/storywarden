@@ -4,10 +4,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
-import { createPolicyService } from '#domains/campaign/policy/policy-service.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { PolicyService } from '#domains/campaign/policy/policy-service.js';
 import { loadCampaignPolicy } from '#domains/campaign/policy/policy-loader.js';
 
 const tempDirs: string[] = [];
@@ -22,15 +22,15 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-describe('createPolicyService', () => {
+describe('PolicyService', () => {
   it('writes a draft version, diffs it, and activates it', async () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const policyVersions = createPolicyVersionRepository(db);
-    const eventLog = createEventLog(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const eventLog = new SqliteEventLog(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -71,7 +71,7 @@ tone:
       activatedAt: '2026-04-19T10:00:00.000Z'
     });
 
-    const service = createPolicyService({
+    const service = new PolicyService({
       campaignDir,
       campaignId,
       sessionId: 'session-1',

@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createCadenceDefinitions, seedCadenceService } from './support.js';
 
-describe('createCadenceService', () => {
+describe('CadenceService', () => {
   it('starts combat, opens slots, and mirrors progression events', async () => {
     const { service, progression, eventLog, sessionId } = seedCadenceService();
 

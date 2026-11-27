@@ -1,16 +1,21 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { characterTools } from '#tools/characters.js';
-import type { ToolContext, ToolTransactionRunner } from '#tools/context.js';
+import type { TransactionRunner } from '#infra/db/database.js';
+import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext, fakeEvents } from './support/fake-tool-context.js';
+import {
+  createFakeToolContext,
+  fakeEvents,
+  fakeStoredCharacter
+} from './support/fake-tool-context.js';
 
-const scopedCharacter = {
+const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
   campaignId: 'campaign-1',
   systemModuleId: 'example-fantasy',
   systemModuleVersion: '0.2.0'
-};
+});
 
 const characterRecords = new Map([
   [scopedCharacter.id, scopedCharacter],
@@ -89,7 +94,7 @@ describe('character tools', () => {
 
   it('appends character_state_reconciled when reload changes runtime state', async () => {
     let transactions = 0;
-    const transaction: ToolTransactionRunner = (work) => {
+    const transaction: TransactionRunner = (work) => {
       transactions += 1;
       return work();
     };

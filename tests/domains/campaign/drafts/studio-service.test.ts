@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
-import { createStudioService } from '#domains/campaign/drafts/studio-service.js';
+import { StudioService } from '#domains/campaign/drafts/studio-service.js';
 import { promiseTry } from '#shared/promise-try.js';
 
 const rootDir = '.tmp-campaigns';
@@ -14,7 +14,7 @@ afterEach(async () => {
 
 describe('studio service', () => {
   it('writes a generated campaign draft to local files before canon promotion', async () => {
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: 'bell-of-tides',
@@ -37,7 +37,7 @@ describe('studio service', () => {
   });
 
   it('rejects generated campaign slugs that attempt path traversal', async () => {
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: '../../outside',
@@ -57,7 +57,7 @@ describe('studio service', () => {
 
   it('refuses a draft directory that is a symlink leading outside the campaign root', async () => {
     const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-outside-'));
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: 'linked-draft',
@@ -80,7 +80,7 @@ describe('studio service', () => {
   });
 
   it('removes generated files if canon promotion fails', async () => {
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: 'broken-promotion',
@@ -105,7 +105,7 @@ describe('studio service', () => {
   });
 
   it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: 'shared-slug',
@@ -134,7 +134,7 @@ describe('studio service', () => {
   });
 
   it('allows only one concurrent draft creation for the same slug', async () => {
-    const service = createStudioService({
+    const service = new StudioService({
       generateDraft: () =>
         Promise.resolve({
           slug: 'shared-slug',

@@ -23,7 +23,7 @@ import type {
 /** The database to prepare the recipe query on, and the collaborators a bundle reads through. */
 export type PlayBundleBuilderDeps = {
   db: GameDb;
-  compendium: CompendiumLookup;
+  lookup: CompendiumLookup;
   sections: RulesSections;
   related: RelatedRecords;
 };
@@ -46,7 +46,7 @@ type PlayBundleState = {
  */
 export class PlayBundleBuilder {
   private readonly selectRecipe: RowQuery<PlayBundleRecipeRow>;
-  private readonly compendium: CompendiumLookup;
+  private readonly lookup: CompendiumLookup;
   private readonly sections: RulesSections;
   private readonly related: RelatedRecords;
 
@@ -65,7 +65,7 @@ export class PlayBundleBuilder {
             FROM play_bundle_recipes
             WHERE pack_id = ? AND recipe_id = ?`
     });
-    this.compendium = deps.compendium;
+    this.lookup = deps.lookup;
     this.sections = deps.sections;
     this.related = deps.related;
   }
@@ -131,7 +131,7 @@ export class PlayBundleBuilder {
         continue;
       }
 
-      const row = this.compendium.getRowById(state.packId, ref.kind, ref.id);
+      const row = this.lookup.getRowById(state.packId, ref.kind, ref.id);
 
       if (!row) {
         continue;

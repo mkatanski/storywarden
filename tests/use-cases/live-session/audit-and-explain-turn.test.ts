@@ -9,12 +9,12 @@ import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { createPendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createEventLog } from '#domains/audit/event-log.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
+import { SqlitePendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -58,8 +58,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -105,8 +105,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -156,9 +156,9 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const explanations = createExplanationRepository(db);
-    const eventLog = createEventLog(db);
+    const turns = new SqliteTurnRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
+    const eventLog = new SqliteEventLog(db);
 
     await session.runGmTurn('Inspect the hidden chamber.');
 
@@ -212,8 +212,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -318,8 +318,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const explanations = createExplanationRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const explanations = new SqliteExplanationRepository(db);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -351,12 +351,12 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const eventLog = createEventLog(db);
-    const explanations = createExplanationRepository(db);
-    const pendingNarrativeInfluences = createPendingNarrativeInfluenceRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const eventLog = new SqliteEventLog(db);
+    const explanations = new SqliteExplanationRepository(db);
+    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
 
     campaigns.ensure({
       id: 'default-campaign',
@@ -508,7 +508,7 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
+    const turns = new SqliteTurnRepository(db);
     const foreignTurn = turns.getLatestForSession(firstSession.session.id);
 
     if (!foreignTurn) {

@@ -2,6 +2,7 @@ import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../characters/summary.js';
+import type { CharacterRepository } from '../characters/character-repository.js';
 import type { RuntimeCharacter } from '../characters/types.js';
 import type { AdvancementDerivedStateService } from './service.js';
 import type { AdvancementDerivedStateLookup, DerivedRuntimeCollectionsView } from './types.js';
@@ -21,9 +22,7 @@ export function rebuildCharacterDerivedStateIfStale(input: {
   advancementDerivedStateService?: DerivedStateRebuildService;
   advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   runtimeCollections?: DerivedRuntimeCollectionsView;
-  characterRepo: {
-    upsert(input: RuntimeCharacter): void;
-  };
+  characterRepo: Pick<CharacterRepository, 'upsert'>;
   mappings: {
     displayName: string;
     summary: string[];

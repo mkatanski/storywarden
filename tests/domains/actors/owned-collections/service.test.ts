@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PackScopedRef } from '#domains/rules/types.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
+import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
+import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import type { OwnedItemInstance } from '#domains/actors/owned-collections/types.js';
 
 const characterOwner = {
@@ -45,16 +45,16 @@ function createService(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  return createOwnedRuntimeCollectionsService({
-    ownedItems: createOwnedItemRepository(db),
-    preparedPowers: createPreparedPowerRepository(db),
+  return new OwnedRuntimeCollectionsService({
+    ownedItems: new SqliteOwnedItemRepository(db),
+    preparedPowers: new SqlitePreparedPowerRepository(db),
     listGrantedPowerRefs: options.listGrantedPowerRefs ?? (() => []),
     validateItemLocation: options.validateItemLocation,
     validatePreparedPower: options.validatePreparedPower
   });
 }
 
-describe('createOwnedRuntimeCollectionsService', () => {
+describe('OwnedRuntimeCollectionsService', () => {
   it('stores equip state on the canonical item instance row', () => {
     const service = createService();
     const item = service.grantItem({

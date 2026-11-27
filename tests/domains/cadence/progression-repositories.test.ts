@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { createCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
+import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
 
 describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const turns = createTurnRepository(db);
-    const progression = createProgressionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const progression = new SqliteProgressionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -130,9 +130,9 @@ describe('progression and cadence repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = createCampaignRepository(db);
-    const sessions = createSessionRepository(db);
-    const cadenceState = createCadenceStateRepository(db);
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',

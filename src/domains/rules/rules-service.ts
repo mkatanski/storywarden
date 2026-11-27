@@ -63,7 +63,7 @@ export class SqliteRulesService implements RulesService {
     this.related = new RelatedRecords(db, this.lookup);
     this.playBundles = new PlayBundleBuilder({
       db,
-      compendium: this.lookup,
+      lookup: this.lookup,
       sections: this.sections,
       related: this.related
     });
@@ -96,9 +96,4 @@ export class SqliteRulesService implements RulesService {
   buildPlayBundle(input: BuildPlayBundleInput): PlayBundle | null {
     return this.playBundles.build(input);
   }
-}
-
-/** Migration wrapper for SW-65: storage and tests still call it. Removed with the other wrappers. */
-export function createRulesService(db: GameDb): RulesService {
-  return new SqliteRulesService(db);
 }

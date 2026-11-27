@@ -89,7 +89,7 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 - Each folder under `src/apps/` is one app and must be listed in `APPS` in `eslint/boundaries.mjs`. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js`, plus `#shared/*`; it never imports a domain or another app.
 - Each folder under `src/plugins/` is one plugin and must be listed in `PLUGINS` in `eslint/boundaries.mjs`. Only `composition/` imports `plugins/`, through each plugin's `index.ts`. Inside a plugin, imports are relative; a plugin imports only domain indexes (`#domains/<domain>/index.js`) and `#shared/*`, and never another plugin.
 - `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders, domains and plugins.
-- Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them. `docs/architecture/classes-and-modules.md` has the conventions; audit is converted, and the other domains follow it.
+- Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them. `docs/architecture/classes-and-modules.md` has the conventions. Every domain is converted (SW-65). Until SW-66 adds the domain modules, `src/composition/` and `src/use-cases/` construct the classes; only audit has its module (`AuditModule`).
 
 ## How To Work Safely
 

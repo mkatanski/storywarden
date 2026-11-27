@@ -5,10 +5,7 @@ import { z } from 'zod';
 import { safeJsonPointerPathSchema, setPointer } from '#shared/json-pointer.js';
 import type { CharacterCreationDraft } from './creation-types.js';
 import { CreationStepHasNoOptionsError } from './creation-errors.js';
-import {
-  createCharacterSchemaValidator,
-  type CharacterSchemaValidator
-} from './schema-validator.js';
+import type { CharacterSchemaValidator } from './schema-validator.js';
 
 export const creationOperationSchema = z
   .object({
@@ -55,16 +52,6 @@ type CharacterCreationSuggestion = {
 type SuggestCharacterCreation = (input: {
   seedPrompt: string;
 }) => Promise<CharacterCreationSuggestion>;
-
-type CharacterCreationServiceInput = {
-  system: {
-    character: {
-      creationPath: string;
-      schemaPath: string;
-    };
-  };
-  suggest: SuggestCharacterCreation;
-};
 
 /** Reads the creation config at `creationPath` and checks it against `creationConfigSchema`. */
 export function loadCharacterCreationConfig(creationPath: string): CreationConfig {
@@ -133,7 +120,7 @@ function buildPendingTargets(config: CreationConfig, currentStepId: string | nul
 export class CharacterCreationService {
   constructor(
     private readonly config: CreationConfig,
-    private readonly validator: CharacterSchemaValidator,
+    private readonly validator: Pick<CharacterSchemaValidator, 'validateDraft'>,
     private readonly suggest: SuggestCharacterCreation
   ) {}
 
@@ -235,18 +222,4 @@ export class CharacterCreationService {
       nextPrompt: nextStep?.prompt ?? null
     };
   }
-}
-
-/**
- * Migration wrapper for SW-65: composition and tests still call it. It reads the creation config
- * and the character schema, which the constructor may not. Removed with the other `createX` wrappers.
- */
-export function createCharacterCreationService(
-  input: CharacterCreationServiceInput
-): CharacterCreationService {
-  return new CharacterCreationService(
-    loadCharacterCreationConfig(input.system.character.creationPath),
-    createCharacterSchemaValidator(input.system.character.schemaPath),
-    input.suggest
-  );
 }

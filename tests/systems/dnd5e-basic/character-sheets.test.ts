@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createCharacterCreationService } from '#domains/actors/characters/creation-service.js';
+import {
+  CharacterCreationService,
+  loadCharacterCreationConfig
+} from '#domains/actors/characters/creation-service.js';
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { defined } from '../../support/defined.js';
@@ -178,10 +181,11 @@ describe('dnd5e-basic module', () => {
 
   it('starts a prompt-assisted character draft', async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-    const service = createCharacterCreationService({
-      system,
-      suggest: () => Promise.resolve({})
-    });
+    const service = new CharacterCreationService(
+      loadCharacterCreationConfig(system.character.creationPath),
+      createCharacterSchemaValidator(system.character.schemaPath),
+      () => Promise.resolve({})
+    );
 
     const draft = await service.startDraft({ seedPrompt: 'test' });
 
@@ -241,10 +245,11 @@ describe('dnd5e-basic module', () => {
 
   it('creates level 1 Cleric drafts without level 2 prepared spells', async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-    const service = createCharacterCreationService({
-      system,
-      suggest: () => Promise.resolve({})
-    });
+    const service = new CharacterCreationService(
+      loadCharacterCreationConfig(system.character.creationPath),
+      createCharacterSchemaValidator(system.character.schemaPath),
+      () => Promise.resolve({})
+    );
 
     const draft = await service.startDraft({ seedPrompt: 'test' });
     const afterClass = service.applyChoice({

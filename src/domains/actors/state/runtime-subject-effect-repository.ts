@@ -253,8 +253,3 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
       .run(subject.kind, subject.id);
   }
 }
-
-/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
-export function createRuntimeSubjectEffectRepository(db: GameDb): RuntimeSubjectEffectRepository {
-  return new SqliteRuntimeSubjectEffectRepository(db);
-}

@@ -38,8 +38,3 @@ export class SqliteExplanationRepository implements ExplanationRepository {
     return this.queries.listByTurn(turnId);
   }
 }
-
-/** Migration wrapper for SW-65: tests still call it. Removed with the other `createX` wrappers. */
-export function createExplanationRepository(db: GameDb): ExplanationRepository {
-  return new SqliteExplanationRepository(db);
-}

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createTurnRepository } from '#domains/audit/turn-repository.js';
-import { createProgressionRepository } from '#domains/cadence/progression-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
 import {
   parseActiveRestMetadata,
   parseProgressionRecordDrafts,
@@ -140,18 +140,18 @@ function seedProgression() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaignId = createCampaignRepository(db).create({
+  const campaignId = new SqliteCampaignRepository(db).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = createSessionRepository(db).create({
+  const sessionId = new SqliteSessionRepository(db).create({
     campaignId,
     title: 'Session 1'
   });
-  const turn = createTurnRepository(db).start({
+  const turn = new SqliteTurnRepository(db).start({
     sessionId,
     policyVersionId: 1
   });
@@ -159,9 +159,9 @@ function seedProgression() {
   return {
     db,
     sessionId,
-    progression: createProgressionRepository(db),
+    progression: new SqliteProgressionRepository(db),
     append: (records: ProgressionRecordDraft[]) =>
-      createProgressionRepository(db).appendBatch({
+      new SqliteProgressionRepository(db).appendBatch({
         sessionId,
         originTurnId: turn.id,
         originPolicyVersionId: 1,

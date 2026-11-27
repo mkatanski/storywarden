@@ -1,6 +1,7 @@
 import type { GameDb } from '#infra/db/database.js';
 import {
   type AdvancementDerivedStateProviderRegistry,
+  type CharacterSchemaValidator,
   createCharacterSchemaValidator
 } from '#domains/actors/index.js';
 import {
@@ -16,7 +17,7 @@ import type { ModuleExample } from './schemas.js';
 
 export type ExampleRuntime = {
   db: GameDb;
-  characterSchemaValidator: ReturnType<typeof createCharacterSchemaValidator>;
+  characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: Storage['repos']['characters'];
   resolutionService: CampaignRuntime['resolutionService'];
   resourceService: CampaignRuntime['resourceStateService'];

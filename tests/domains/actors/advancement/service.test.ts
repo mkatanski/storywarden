@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
+import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
 import { defined } from '../../../support/defined.js';
 
-describe('createAdvancementDerivedStateService', () => {
+describe('AdvancementDerivedStateService', () => {
   it('marks missing or mismatched persisted projections as stale and upserts compiled documents', () => {
     const repo = {
       get: vi.fn().mockReturnValue({
@@ -40,7 +40,7 @@ describe('createAdvancementDerivedStateService', () => {
       })
     };
 
-    const service = createAdvancementDerivedStateService({
+    const service = new AdvancementDerivedStateService({
       system: {
         advancementDerivedActorState: {
           provider: 'dnd5e_srd_v1',

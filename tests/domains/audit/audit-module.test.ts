@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { AuditModule } from '#domains/audit/index.js';
-import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
+import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 
 describe('AuditModule', () => {
@@ -10,13 +10,13 @@ describe('AuditModule', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const audit = new AuditModule(db);
-    const campaignId = createCampaignRepository(db).create({
+    const campaignId = new SqliteCampaignRepository(db).create({
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = createSessionRepository(db).create({ campaignId, title: 'Session 1' });
+    const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
 
     const turn = audit.turns.start({ sessionId, policyVersionId: 1 });
     const eventId = audit.eventLog.append(sessionId, 'dc_assigned', { dc: 15 }, 'owner_audit', {
