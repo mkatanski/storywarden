@@ -3,10 +3,9 @@ import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/in
 import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/index.js';
 import {
   createModuleDiagnostic,
-  createModuleDiagnosticsSink,
   hasModuleErrors,
-  type ModuleDiagnostic,
-  type ModuleDiagnosticsSink
+  ModuleDiagnosticsSink,
+  type ModuleDiagnostic
 } from './diagnostics.js';
 import type { LoadedSystemModule, ModuleManifest } from './types.js';
 import { loadAdvancementDerivedActorStateSection } from './validation/advancement-derived-state-section.js';
@@ -189,7 +188,7 @@ export function inspectSystemModule(
     return { rootDir, diagnostics };
   }
 
-  const sink = createModuleDiagnosticsSink(
+  const sink = new ModuleDiagnosticsSink(
     { rootDir, moduleId: manifest.id, moduleVersion: manifest.version },
     diagnostics
   );

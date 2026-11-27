@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { toErrorMessage } from '#shared/error-message.js';
-import { createModuleDiagnosticsSink, type ModuleDiagnostic } from '../diagnostics.js';
+import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../diagnostics.js';
 import { moduleManifestSchema, type ModuleManifest } from '../types.js';
 import { parseYamlDocument } from './yaml-documents.js';
 
@@ -26,7 +26,7 @@ export function validateModuleManifest(
 
   try {
     const manifest = moduleManifestSchema.parse(parseYamlDocument(manifestPath));
-    const sink = createModuleDiagnosticsSink(
+    const sink = new ModuleDiagnosticsSink(
       { rootDir, moduleId: manifest.id, moduleVersion: manifest.version },
       diagnostics
     );
@@ -51,7 +51,7 @@ export function validateModuleManifest(
 
     return manifest;
   } catch (error) {
-    createModuleDiagnosticsSink({ rootDir }, diagnostics).fileError(
+    new ModuleDiagnosticsSink({ rootDir }, diagnostics).fileError(
       'module_manifest_invalid',
       `Invalid module manifest at ${manifestPath}: ${error instanceof z.ZodError ? formatZodIssues(error) : toErrorMessage(error)}`,
       'module.yaml'
