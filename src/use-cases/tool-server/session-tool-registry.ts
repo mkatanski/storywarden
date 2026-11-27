@@ -1,7 +1,7 @@
-import { builtInAdvancementProviders } from '#composition/index.js';
 import { createDefaultAdvancementLookup } from '#domains/actors/index.js';
 import { loadPinnedSystemModule } from '#domains/game-system/index.js';
 import type { ToolRegistry } from '#tools/registry.js';
+import { builtInAdvancementProviders } from '../scopes/index.js';
 import type { McpServerProcessOptions } from './launch.js';
 import { createPersistentToolRegistry } from './persistent-tool-registry.js';
 

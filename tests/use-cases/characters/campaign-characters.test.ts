@@ -5,24 +5,24 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
-import { createCampaignRuntime } from '#composition/campaign-runtime.js';
-import { createSessionRuntime } from '#composition/session-runtime.js';
-import { openStorage, type Storage } from '#composition/storage.js';
+import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
+import { SessionScope } from '#use-cases/scopes/session-scope.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { createCampaignCharacters } from '#use-cases/characters/campaign-characters.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
 const SESSION_ID = 'session-1';
 
 const tempDirs: string[] = [];
-const openStorages: Storage[] = [];
+const openStorages: AppScope[] = [];
 
 async function createFixture(options: { withSession: boolean }) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-characters-'));
   tempDirs.push(dir);
 
-  const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
+  const storage = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({
@@ -31,7 +31,7 @@ async function createFixture(options: { withSession: boolean }) {
     systemModuleId: SYSTEM_MODULE_ID,
     systemModuleVersion: SYSTEM_MODULE_VERSION
   });
-  const campaignRuntime = createCampaignRuntime(storage, {
+  const campaignScope = new CampaignScope(storage, {
     campaign: {
       id: campaignId,
       systemModuleId: SYSTEM_MODULE_ID,
@@ -55,7 +55,7 @@ async function createFixture(options: { withSession: boolean }) {
 
   if (options.withSession) {
     storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-    const sessionRuntime = createSessionRuntime(campaignRuntime, {
+    const sessionScope = new SessionScope(campaignScope, {
       sessionId: SESSION_ID,
       getEventMetadata: () => undefined,
       turnContextAvailable: true,
@@ -64,14 +64,14 @@ async function createFixture(options: { withSession: boolean }) {
     session = {
       sessionId: SESSION_ID,
       eventLog: storage.audit.eventLog,
-      reconciliationRecorder: sessionRuntime.actors.reconciliationRecorder
+      reconciliationRecorder: sessionScope.actors.reconciliationRecorder
     };
   }
 
   const characters = createCampaignCharacters({
     campaignId,
     transaction: storage.transaction,
-    runtime: campaignRuntime.actors,
+    runtime: campaignScope.actors,
     session
   });
   const eventKinds = () =>

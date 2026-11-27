@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
-import { expect } from '../support/expect.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { expect } from '../../support/expect.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { dnd5eSrdV1Provider } from '#plugins/dnd5e-srd-v1/index.js';
 
 describe('builtInAdvancementProviders', () => {

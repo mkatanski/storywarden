@@ -8,7 +8,7 @@ import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repo
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 

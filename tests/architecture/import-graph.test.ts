@@ -36,7 +36,7 @@ describe('import graph of src/', () => {
   it('treats each plugin as its own unit', () => {
     const graph = buildUnitGraph('src');
 
-    expect(graph.get('composition')).toContain('plugins/dnd5e-srd-v1');
+    expect(graph.get('use-cases')).toContain('plugins/dnd5e-srd-v1');
     expect([...(graph.get('plugins/dnd5e-srd-v1') ?? [])].sort()).toEqual([
       'domains/actors',
       'domains/rules',

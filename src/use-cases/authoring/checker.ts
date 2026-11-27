@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import { builtInAdvancementProviders } from '#composition/index.js';
 import {
   DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
@@ -12,6 +11,7 @@ import {
   type SystemModuleInspection
 } from '#domains/game-system/index.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { builtInAdvancementProviders } from '../scopes/index.js';
 import { validateLoadedModuleExamples } from './examples/module-examples.js';
 
 export type ModuleTarget = {

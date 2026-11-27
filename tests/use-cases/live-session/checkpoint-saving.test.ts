@@ -12,9 +12,9 @@ afterEach(closeSessionFixtures);
 
 describe('saveSessionCheckpoint', () => {
   it('saves a checkpoint for the session', async () => {
-    const { storage, campaignRuntime } = await createSessionFixture();
+    const { storage, campaignScope } = await createSessionFixture();
 
-    const checkpointId = await saveSessionCheckpoint(campaignRuntime, SESSION_ID, 'camp');
+    const checkpointId = await saveSessionCheckpoint(campaignScope, SESSION_ID, 'camp');
     const latest = defined(storage.audit.eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
 
     expect(checkpointId).toEqual(expect.any(String));
@@ -23,9 +23,9 @@ describe('saveSessionCheckpoint', () => {
   });
 
   it('refuses a checkpoint when the session row is missing', async () => {
-    const { campaignRuntime } = await createSessionFixture();
+    const { campaignScope } = await createSessionFixture();
 
-    await expect(saveSessionCheckpoint(campaignRuntime, 'missing-session', 'camp')).rejects.toThrow(
+    await expect(saveSessionCheckpoint(campaignScope, 'missing-session', 'camp')).rejects.toThrow(
       'Missing session: missing-session'
     );
   });

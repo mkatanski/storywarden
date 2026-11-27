@@ -11,7 +11,7 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a

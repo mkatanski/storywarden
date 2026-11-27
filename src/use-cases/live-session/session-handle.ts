@@ -10,7 +10,7 @@ import type { LiveSessionSetup } from './session-setup.js';
 
 /** The persisted title of the session, read once when the handle is built. */
 function readSessionTitle(setup: LiveSessionSetup) {
-  const session = setup.storage.campaign.sessions.get(setup.sessionId);
+  const session = setup.appScope.campaign.sessions.get(setup.sessionId);
 
   if (!session) {
     throw new Error(`Missing session: ${setup.sessionId}`);
@@ -28,7 +28,7 @@ async function draftCampaign(setup: LiveSessionSetup, theme: string): Promise<Ca
     playMode
   });
 
-  setup.storage.audit.eventLog.append(sessionId, 'campaign_drafted', {
+  setup.appScope.audit.eventLog.append(sessionId, 'campaign_drafted', {
     canonEntryId: result.canonEntryId,
     canonPromoted: result.canonPromoted,
     files: result.files,
@@ -54,10 +54,10 @@ export function createSessionHandle(
   setup: LiveSessionSetup,
   narration: LiveNarration
 ): SessionHandle {
-  const { storage, campaignRuntime, sessionRuntime, activeCampaign, campaignId, sessionId } = setup;
-  const { eventLog, turns, explanations } = storage.audit;
-  const { campaigns } = storage.campaign;
-  const { rules } = storage.rules;
+  const { appScope, campaignScope, sessionScope, activeCampaign, campaignId, sessionId } = setup;
+  const { eventLog, turns, explanations } = appScope.audit;
+  const { campaigns } = appScope.campaign;
+  const { rules } = appScope.rules;
   const audit = createSessionAudit({
     campaignId,
     sessionId,
@@ -72,18 +72,18 @@ export function createSessionHandle(
     session: { id: sessionId, title: readSessionTitle(setup) },
     characters: createCampaignCharacters({
       campaignId,
-      transaction: storage.transaction,
-      runtime: campaignRuntime.actors,
+      transaction: appScope.transaction,
+      runtime: campaignScope.actors,
       session: {
         sessionId,
         eventLog,
-        reconciliationRecorder: sessionRuntime.actors.reconciliationRecorder
+        reconciliationRecorder: sessionScope.actors.reconciliationRecorder
       }
     }),
     policy: createSessionPolicy(setup.policyService),
     runGmTurn: narration.runGmTurn,
     searchRules(query) {
-      const hit = rules.search(query, { packId: campaignRuntime.rulesPack.id }).at(0);
+      const hit = rules.search(query, { packId: campaignScope.rulesPack.id }).at(0);
       eventLog.append(sessionId, 'rules_lookup', { query });
 
       return hit ? { title: hit.title } : null;

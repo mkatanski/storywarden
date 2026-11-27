@@ -104,7 +104,7 @@ export function buildCheckpointSnapshot(input: {
   recap: string;
   scene: SceneState;
   sessionId: string;
-  /** The party: composition passes the campaign's character scope. */
+  /** The party: checkpoint saving passes the campaign's character scope. */
   characters: Pick<CharacterRepository, 'listSummaries'>;
   events: EventLog;
 }) {

@@ -7,15 +7,15 @@ import {
   createSessionFixture,
   sessionInput
 } from '../support/session-runtime-fixture.js';
-import { createSessionRuntime } from '#composition/session-runtime.js';
+import { SessionScope } from '#use-cases/scopes/session-scope.js';
 import { toolFixtures } from './tool-fixtures.js';
 
 // Every tool of a session with a turn context, in registration order, as the tools module lists
 // them. The table holds tool-class instances, so it needs a session to be built.
-const { campaignRuntime } = await createSessionFixture();
-const toolTable = createSessionRuntime(campaignRuntime, sessionInput()).tools.registry.tools;
-const toolTableWithoutTurnContext = createSessionRuntime(
-  campaignRuntime,
+const { campaignScope } = await createSessionFixture();
+const toolTable = new SessionScope(campaignScope, sessionInput()).tools.registry.tools;
+const toolTableWithoutTurnContext = new SessionScope(
+  campaignScope,
   sessionInput({ turnContextAvailable: false })
 ).tools.registry.tools;
 

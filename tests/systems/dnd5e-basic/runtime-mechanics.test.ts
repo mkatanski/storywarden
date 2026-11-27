@@ -9,7 +9,7 @@ import {
   moduleUrl,
   pointerTerms
 } from './support.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('declares dnd5e-basic runtime mechanics definitions', () => {

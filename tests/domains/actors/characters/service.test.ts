@@ -20,7 +20,7 @@ import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import { AdvancementGrantedPowers } from '#domains/actors/owned-collections/granted-powers.js';
 import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();

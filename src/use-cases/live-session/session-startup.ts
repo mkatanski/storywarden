@@ -3,7 +3,7 @@ import {
   type CharacterStateReconciliation,
   type OwnedRuntimeCollectionsService
 } from '#domains/actors/index.js';
-import type { SessionRuntime } from '#composition/index.js';
+import type { SessionScope } from '../scopes/index.js';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
   return (
@@ -39,26 +39,26 @@ function buildRuntimeCollectionsView(
  * The explicit startup step: indexes the pinned rules pack, then repairs stale derived state and
  * reconciles every scoped character. It never touches pending narrative influences; only the live
  * session drains them. The live session and the MCP server process run it once, after building the
- * session runtime.
+ * session scope.
  */
-export function runSessionStartup(runtime: SessionRuntime): void {
-  const { campaignRuntime } = runtime;
-  const { storage, system, actors } = campaignRuntime;
-  const { reconciliationRecorder } = runtime.actors;
+export function runSessionStartup(sessionScope: SessionScope): void {
+  const { campaignScope } = sessionScope;
+  const { appScope, system, actors } = campaignScope;
+  const { reconciliationRecorder } = sessionScope.actors;
 
-  storage.rules.rules.indexPack(campaignRuntime.rulesPack);
+  appScope.rules.rules.indexPack(campaignScope.rulesPack);
 
-  storage.transaction(() => {
+  appScope.transaction(() => {
     for (const character of actors.characterScope.list()) {
       const repaired = rebuildCharacterDerivedStateIfStale({
         character,
         advancementDerivedStateService: actors.advancementDerivedStateService,
-        advancementDerivedStateLookup: campaignRuntime.advancementDerivedStateLookup,
+        advancementDerivedStateLookup: campaignScope.advancementDerivedStateLookup,
         runtimeCollections: buildRuntimeCollectionsView(
           actors.ownedRuntimeCollections,
           character.id
         ),
-        characterRepo: storage.actors.characters,
+        characterRepo: appScope.actors.characters,
         mappings: system.character.mappings
       });
       const reconciliation = actors.projectionService.reconcileCharacterState({

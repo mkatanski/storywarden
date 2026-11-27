@@ -4,8 +4,7 @@
 /** Top-level folders of src/ and the folders each one may import from. `*` means any. */
 export const LAYER_RULES = {
   apps: ['use-cases', 'shared'],
-  'use-cases': ['tools', 'composition', 'domains', 'infra', 'shared'],
-  composition: ['tools', 'plugins', 'domains', 'infra', 'shared'],
+  'use-cases': ['tools', 'plugins', 'domains', 'infra', 'shared'],
   tools: ['domains', 'infra', 'shared'],
   plugins: ['domains', 'shared'],
   domains: ['infra', 'shared'],
@@ -30,7 +29,7 @@ export const APPS = ['tui', 'mcp-server', 'module-check'];
 
 /**
  * Plugins under src/plugins/. Each may import only domain indexes and shared, never another plugin,
- * and only composition imports a plugin, through its index.ts.
+ * and only use-cases imports a plugin, through its index.ts.
  */
 export const PLUGINS = ['dnd5e-srd-v1'];
 

@@ -7,7 +7,7 @@ import type { RuntimeSubjectResourceStateRow } from '#domains/actors/state/runti
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import { defined } from '../../support/defined.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 // Shared fixtures for the dnd5e-basic module tests: module paths, starter templates,
 // derived-cache compilation, and compendium lookups.

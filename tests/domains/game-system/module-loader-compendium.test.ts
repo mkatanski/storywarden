@@ -9,7 +9,7 @@ import {
   createRuleFileLines,
   writeCompendiumBundle
 } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('loadSystemModule', () => {
   it('loads a module with enriched rules metadata, compendium records, and bundle recipes', () => {

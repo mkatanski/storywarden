@@ -5,7 +5,7 @@ import { describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { createModuleRoot, writeCompendiumBundle } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
 
 describe('loadSystemModule', () => {

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { ActorsCampaignModule } from '#domains/actors/actors-campaign-module.js';
 import { ActorsModule } from '#domains/actors/actors-module.js';
 import type { OwnedRuntimeCollectionsLookup } from '#domains/actors/ports.js';

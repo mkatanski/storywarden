@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { defined } from '../../support/defined.js';
-import { createSessionRuntime } from '#composition/session-runtime.js';
+import { SessionScope } from '#use-cases/scopes/session-scope.js';
 import type { EventMetadata } from '#domains/audit/index.js';
 import { runSessionStartup } from '#use-cases/live-session/session-startup.js';
 import {
@@ -18,16 +18,16 @@ afterEach(closeSessionFixtures);
 describe('runSessionStartup', () => {
   it('indexes rules and reconciles only scoped characters at startup', async () => {
     const fixture = await createSessionFixture();
-    const { storage, campaignRuntime } = fixture;
+    const { storage, campaignScope } = fixture;
     const characterId = seedCharactersNeedingReconciliation(fixture);
-    const runtime = createSessionRuntime(campaignRuntime, sessionInput());
+    const runtime = new SessionScope(campaignScope, sessionInput());
 
     runSessionStartup(runtime);
 
     const reconciled = listEvents(storage, 'character_state_reconciled');
 
     expect(
-      storage.rules.rules.search('initiative', { packId: campaignRuntime.rulesPack.id })
+      storage.rules.rules.search('initiative', { packId: campaignScope.rulesPack.id })
     ).not.toEqual([]);
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
@@ -39,10 +39,10 @@ describe('runSessionStartup', () => {
 
   it('stamps startup events with the metadata current at append time', async () => {
     const fixture = await createSessionFixture();
-    const { storage, turn, campaignRuntime } = fixture;
+    const { storage, turn, campaignScope } = fixture;
     let current: Required<EventMetadata> | undefined = undefined;
-    const runtime = createSessionRuntime(
-      campaignRuntime,
+    const runtime = new SessionScope(
+      campaignScope,
       sessionInput({ getEventMetadata: () => current })
     );
 
@@ -59,8 +59,8 @@ describe('runSessionStartup', () => {
   });
 
   it('leaves pending narrative influences alone', async () => {
-    const { storage, turn, campaignRuntime } = await createSessionFixture();
-    const runtime = createSessionRuntime(campaignRuntime, sessionInput());
+    const { storage, turn, campaignScope } = await createSessionFixture();
+    const runtime = new SessionScope(campaignScope, sessionInput());
     // A GM response makes the influence finalizable, so a drain at startup would remove it.
     const gmResponseEventId = storage.audit.eventLog.append(
       SESSION_ID,

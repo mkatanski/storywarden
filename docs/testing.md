@@ -31,7 +31,7 @@ If you are running verification from repo root while extra git worktrees exist u
 
 ### Bootstrap / Session Flow
 
-- `npm test -- tests/use-cases/live-session tests/infra/ai`
+- `npm test -- tests/use-cases/live-session tests/use-cases/scopes tests/infra/ai`
 
 ### TUI
 

@@ -22,6 +22,7 @@ The folder layout and the import rules between folders and domains are in `docs/
 
 - `src/use-cases/index.ts` (public API) and `src/use-cases/storywarden.ts` (`openStorywarden`, the `Storywarden` facade)
 - `src/use-cases/bootstrap.ts` and `src/use-cases/live-session/`
+- `src/use-cases/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they open the database and build the domain modules of each scope, and the session scope builds the `ToolsModule`)
 - `src/use-cases/characters/` (`CampaignCharacters`)
 - `src/use-cases/studio.ts`
 - `src/use-cases/api/` (contract types)
@@ -77,7 +78,6 @@ Responsibilities:
 - `src/domains/rules/`
 - `src/domains/campaign/checkpoints.ts`
 - `src/tools/` (one tool class per area, whose `@Tool` methods are the MCP tools; `ToolsModule` builds them at session scope, with the registry over every tool)
-- `src/composition/`
 - `src/use-cases/tool-server/` (`openSessionToolRegistry` and the persistent tool registry for the MCP server process)
 - `src/apps/mcp-server/` (`server.ts` and the `main.ts` process entry point)
 
@@ -99,7 +99,7 @@ Responsibilities:
 - `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`
 - `src/domains/actors/ports.ts` (the advancement-derived-state provider contract) and `src/domains/actors/advancement/` (`withLookupCheck`, resolving a provider in a registry, and a provider's default lookup)
 - `src/plugins/` (system-specific code, one folder per plugin: `dnd5e-srd-v1/` is the advancement provider of the D&D 5e SRD modules)
-- `src/composition/advancement-providers.ts` (the built-in advancement provider registry)
+- `src/use-cases/scopes/advancement-providers.ts` (the built-in advancement provider registry)
 - `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner in `examples/`)
 - `src/apps/module-check/` (the `npm run module:check` process)
 
@@ -109,7 +109,7 @@ Responsibilities:
 - validate module manifests and rule files
 - validate authoring-only examples, in `use-cases/authoring/` only, after the module has loaded
 - contain module roots inside `systems/`
-- keep system-specific code out of the core: it lives in `src/plugins/` and is registered at wiring time. Composition assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
+- keep system-specific code out of the core: it lives in `src/plugins/` and is registered at wiring time. `src/use-cases/scopes/advancement-providers.ts` assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
 
 ### Policy And Prompts
 

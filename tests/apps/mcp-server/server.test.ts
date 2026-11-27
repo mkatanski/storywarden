@@ -57,7 +57,7 @@ vi.mock('#use-cases/tool-server/persistent-tool-registry.js', () => ({
 }));
 
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { startMcpServer } from '#apps/mcp-server/server.js';
 import { resolutionResultSchema } from '#tools/resolution.js';
 import {
