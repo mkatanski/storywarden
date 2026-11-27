@@ -6,37 +6,50 @@ import {
   type ProgressionRecord,
   type ProgressionRecordDraft
 } from './progression-records.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { runInTransaction, type GameDb } from '#infra/db/database.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
-type AppendBatchInput = {
+export type AppendBatchInput = {
   sessionId: string;
   originTurnId: string;
   originPolicyVersionId: number;
   records: Array<ProgressionRecordDraft>;
 };
 
-// Payloads are checked against their record kind on append and again on read.
-export type ProgressionRepository = {
+/**
+ * The ordered progression records of every session. Payloads are checked against their record
+ * kind on append and again on read.
+ */
+export interface ProgressionRepository {
+  /** Appends the records in one transaction, numbered after the session's last sequence. */
   appendBatch(input: AppendBatchInput): ProgressionRecord[];
+  /** In sequence order. */
   listBySession(sessionId: string): ProgressionRecord[];
-};
+}
 
 const currentSequenceRowSchema = z.object({ currentSequence: z.number().int() });
 const insertedRecordRowSchema = z.object({ createdAt: z.string() });
 
-export function createProgressionRepository(db: GameDb): ProgressionRepository {
-  const selectCurrentSequence = prepareRowQuery(db, {
-    label: 'progression sequence',
-    row: currentSequenceRowSchema,
-    sql: `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
+type CurrentSequenceRow = z.infer<typeof currentSequenceRowSchema>;
+type InsertedRecordRow = z.infer<typeof insertedRecordRowSchema>;
+
+export class SqliteProgressionRepository implements ProgressionRepository {
+  private readonly selectCurrentSequence: RowQuery<CurrentSequenceRow>;
+  private readonly insertRecord: RowQuery<InsertedRecordRow>;
+  private readonly selectBySession: RowQuery<unknown>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectCurrentSequence = prepareRowQuery(db, {
+      label: 'progression sequence',
+      row: currentSequenceRowSchema,
+      sql: `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
           FROM progression_records
           WHERE session_id = ?`
-  });
-  const insertRecord = prepareRowQuery(db, {
-    label: 'inserted progression record',
-    row: insertedRecordRowSchema,
-    sql: `INSERT INTO progression_records (
+    });
+    this.insertRecord = prepareRowQuery(db, {
+      label: 'inserted progression record',
+      row: insertedRecordRowSchema,
+      sql: `INSERT INTO progression_records (
             id,
             session_id,
             sequence,
@@ -48,12 +61,12 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
             origin_policy_version_id
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           RETURNING created_at AS createdAt`
-  });
-  // `parseStoredProgressionRecord` checks each row's columns and its payload against its kind.
-  const selectBySession = prepareRowQuery(db, {
-    label: 'progression record',
-    row: z.unknown(),
-    sql: `SELECT
+    });
+    // `parseStoredProgressionRecord` checks each row's columns and its payload against its kind.
+    this.selectBySession = prepareRowQuery(db, {
+      label: 'progression record',
+      row: z.unknown(),
+      sql: `SELECT
             id,
             session_id AS sessionId,
             sequence,
@@ -67,16 +80,26 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
           FROM progression_records
           WHERE session_id = ?
           ORDER BY sequence ASC`
-  });
-  const appendBatchTx = db.transaction((input: AppendBatchInput): ProgressionRecord[] => {
+    });
+  }
+
+  appendBatch(input: AppendBatchInput): ProgressionRecord[] {
+    return runInTransaction(this.db, () => this.insertBatch(input));
+  }
+
+  listBySession(sessionId: string): ProgressionRecord[] {
+    return this.selectBySession.all(sessionId).map((row) => parseStoredProgressionRecord(row));
+  }
+
+  private insertBatch(input: AppendBatchInput): ProgressionRecord[] {
     const records = parseProgressionRecordDrafts(input.records);
-    const currentSequence = selectCurrentSequence.get(input.sessionId)?.currentSequence ?? 0;
+    const currentSequence = this.selectCurrentSequence.get(input.sessionId)?.currentSequence ?? 0;
 
     return records.map((record, index) => {
       const id = randomUUID();
       const sequence = currentSequence + index + 1;
       // RETURNING hands back the row SQLite stored, so `createdAt` is its own timestamp.
-      const inserted = insertRecord.get(
+      const inserted = this.insertRecord.get(
         id,
         input.sessionId,
         sequence,
@@ -102,14 +125,10 @@ export function createProgressionRepository(db: GameDb): ProgressionRepository {
         ...record
       };
     });
-  });
+  }
+}
 
-  return {
-    appendBatch(input) {
-      return appendBatchTx(input);
-    },
-    listBySession(sessionId: string) {
-      return selectBySession.all(sessionId).map((row) => parseStoredProgressionRecord(row));
-    }
-  };
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createProgressionRepository(db: GameDb): ProgressionRepository {
+  return new SqliteProgressionRepository(db);
 }

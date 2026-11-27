@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const encounterStatusSchema = z.enum(['active', 'ended']);
 
@@ -13,12 +13,17 @@ const encounterRowSchema = z.object({
   initiativeOrderVersion: z.number().int().nullable()
 });
 
-// Encounter rows: status, the active combatant and turn, and the initiative order version.
-export function createEncounterStateRepository(db: GameDb) {
-  const selectEncounter = prepareRowQuery(db, {
-    label: 'encounter state',
-    row: encounterRowSchema,
-    sql: `SELECT
+export type EncounterState = z.infer<typeof encounterRowSchema>;
+
+/** Encounter rows: status, the active combatant and turn, and the initiative order version. */
+export class EncounterStateTable {
+  private readonly selectEncounter: RowQuery<EncounterState>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectEncounter = prepareRowQuery(db, {
+      label: 'encounter state',
+      row: encounterRowSchema,
+      sql: `SELECT
                encounter_id AS encounterId,
                session_id AS sessionId,
                status,
@@ -27,18 +32,12 @@ export function createEncounterStateRepository(db: GameDb) {
                initiative_order_version AS initiativeOrderVersion
              FROM encounter_states
              WHERE encounter_id = ?`
-  });
+    });
+  }
 
-  return {
-    upsertEncounter(input: {
-      encounterId: string;
-      sessionId: string;
-      status: z.infer<typeof encounterStatusSchema>;
-      activeCombatantId: string | null;
-      activeTurnNumber: number;
-      initiativeOrderVersion: number | null;
-    }) {
-      db.prepare(
+  upsert(input: EncounterState): void {
+    this.db
+      .prepare(
         `INSERT INTO encounter_states (
            encounter_id,
            session_id,
@@ -52,7 +51,8 @@ export function createEncounterStateRepository(db: GameDb) {
            active_combatant_id = excluded.active_combatant_id,
            active_turn_number = excluded.active_turn_number,
            initiative_order_version = excluded.initiative_order_version`
-      ).run(
+      )
+      .run(
         input.encounterId,
         input.sessionId,
         input.status,
@@ -60,9 +60,9 @@ export function createEncounterStateRepository(db: GameDb) {
         input.activeTurnNumber,
         input.initiativeOrderVersion
       );
-    },
-    getEncounter(encounterId: string) {
-      return selectEncounter.get(encounterId) ?? null;
-    }
-  };
+  }
+
+  get(encounterId: string): EncounterState | null {
+    return this.selectEncounter.get(encounterId) ?? null;
+  }
 }

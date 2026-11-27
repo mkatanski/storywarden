@@ -1,82 +1,94 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CadenceCommandByKind,
-  CadenceCommandDeps,
-  CadenceCommandHandlers
-} from '../command-dispatch.js';
+import type { CadenceDefinitionsDocument, CadenceMutationResult } from '../../types.js';
+import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch.js';
+import type { ProgressionCommitter } from '../commit.js';
 import { parseActiveRestMetadata } from '../../progression-records.js';
 import { getActiveRestState, getKnownRestKind } from '../guards.js';
 import { uniqueCharacterSubjects } from '../rest-subjects.js';
+import type { CadenceStateReader } from '../types.js';
 
-type RestCommandDeps = Pick<
-  CadenceCommandDeps,
-  'sessionId' | 'cadenceState' | 'cadenceDefinitions' | 'commit'
->;
+export type RestCommandsDeps = {
+  sessionId: string;
+  cadenceState: CadenceStateReader;
+  cadenceDefinitions: CadenceDefinitionsDocument;
+  committer: ProgressionCommitter;
+};
 
-function startRest(deps: RestCommandDeps, command: CadenceCommandByKind['start_rest']) {
-  getKnownRestKind(deps.cadenceDefinitions, command.restKindId);
-  return deps.commit([
-    {
-      scopeType: 'session',
-      scopeId: deps.sessionId,
-      kind: 'rest_started',
-      payload: {
-        restStateId: command.restStateId ?? randomUUID(),
-        restKindId: command.restKindId,
-        subjects: command.subjects
+/** The session's rest commands: start, complete and interrupt a rest. */
+export class RestCommands {
+  constructor(private readonly deps: RestCommandsDeps) {}
+
+  handlers(): Pick<CadenceCommandHandlers, 'start_rest' | 'complete_rest' | 'interrupt_rest'> {
+    return {
+      start_rest: (command) => this.startRest(command),
+      complete_rest: (command) => this.completeRest(command),
+      interrupt_rest: (command) => this.interruptRest(command)
+    };
+  }
+
+  private startRest(command: CadenceCommandByKind['start_rest']): CadenceMutationResult {
+    getKnownRestKind(this.deps.cadenceDefinitions, command.restKindId);
+    return this.deps.committer.commit([
+      {
+        scopeType: 'session',
+        scopeId: this.deps.sessionId,
+        kind: 'rest_started',
+        payload: {
+          restStateId: command.restStateId ?? randomUUID(),
+          restKindId: command.restKindId,
+          subjects: command.subjects
+        }
       }
-    }
-  ]);
-}
+    ]);
+  }
 
-function completeRest(deps: RestCommandDeps, command: CadenceCommandByKind['complete_rest']) {
-  const activeRest = getActiveRestState(deps.cadenceState, deps.sessionId, command.restStateId);
-  const restKind = getKnownRestKind(deps.cadenceDefinitions, activeRest.restKindId);
-  const activeRestMetadata = parseActiveRestMetadata(
-    activeRest.restStateId,
-    activeRest.metadataJson
-  );
+  private completeRest(command: CadenceCommandByKind['complete_rest']): CadenceMutationResult {
+    const activeRest = getActiveRestState(
+      this.deps.cadenceState,
+      this.deps.sessionId,
+      command.restStateId
+    );
+    const restKind = getKnownRestKind(this.deps.cadenceDefinitions, activeRest.restKindId);
+    const activeRestMetadata = parseActiveRestMetadata(
+      activeRest.restStateId,
+      activeRest.metadataJson
+    );
 
-  return deps.commit([
-    {
-      scopeType: 'session',
-      scopeId: deps.sessionId,
-      kind: 'rest_completed',
-      payload: {
-        restStateId: command.restStateId,
-        restKindId: activeRest.restKindId,
-        elapsedUnit: command.elapsed.unit,
-        elapsedAmount: command.elapsed.amount,
-        interrupted: command.interrupted,
-        subjects: uniqueCharacterSubjects(activeRestMetadata.subjects),
-        completionRecoveries: restKind.completionRecoveries
+    return this.deps.committer.commit([
+      {
+        scopeType: 'session',
+        scopeId: this.deps.sessionId,
+        kind: 'rest_completed',
+        payload: {
+          restStateId: command.restStateId,
+          restKindId: activeRest.restKindId,
+          elapsedUnit: command.elapsed.unit,
+          elapsedAmount: command.elapsed.amount,
+          interrupted: command.interrupted,
+          subjects: uniqueCharacterSubjects(activeRestMetadata.subjects),
+          completionRecoveries: restKind.completionRecoveries
+        }
       }
-    }
-  ]);
-}
+    ]);
+  }
 
-function interruptRest(deps: RestCommandDeps, command: CadenceCommandByKind['interrupt_rest']) {
-  const activeRest = getActiveRestState(deps.cadenceState, deps.sessionId, command.restStateId);
+  private interruptRest(command: CadenceCommandByKind['interrupt_rest']): CadenceMutationResult {
+    const activeRest = getActiveRestState(
+      this.deps.cadenceState,
+      this.deps.sessionId,
+      command.restStateId
+    );
 
-  return deps.commit([
-    {
-      scopeType: 'session',
-      scopeId: deps.sessionId,
-      kind: 'rest_interrupted',
-      payload: {
-        restStateId: command.restStateId,
-        restKindId: activeRest.restKindId
+    return this.deps.committer.commit([
+      {
+        scopeType: 'session',
+        scopeId: this.deps.sessionId,
+        kind: 'rest_interrupted',
+        payload: {
+          restStateId: command.restStateId,
+          restKindId: activeRest.restKindId
+        }
       }
-    }
-  ]);
-}
-
-export function createRestCommandHandlers(
-  deps: RestCommandDeps
-): Pick<CadenceCommandHandlers, 'start_rest' | 'complete_rest' | 'interrupt_rest'> {
-  return {
-    start_rest: (command) => startRest(deps, command),
-    complete_rest: (command) => completeRest(deps, command),
-    interrupt_rest: (command) => interruptRest(deps, command)
-  };
+    ]);
+  }
 }

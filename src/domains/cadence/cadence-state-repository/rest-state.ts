@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const restStatusSchema = z.enum(['in_progress', 'completed', 'interrupted']);
 
@@ -12,12 +12,17 @@ const restStateRowSchema = z.object({
   metadataJson: z.string()
 });
 
-// Rest states and the session's active rest.
-export function createRestStateRepository(db: GameDb) {
-  const selectActiveRest = prepareRowQuery(db, {
-    label: 'rest state',
-    row: restStateRowSchema,
-    sql: `SELECT
+export type RestState = z.infer<typeof restStateRowSchema>;
+
+/** Rest states and the session's active rest. */
+export class RestStateTable {
+  private readonly selectActiveRest: RowQuery<RestState>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectActiveRest = prepareRowQuery(db, {
+      label: 'rest state',
+      row: restStateRowSchema,
+      sql: `SELECT
                rest_state_id AS restStateId,
                session_id AS sessionId,
                rest_kind_id AS restKindId,
@@ -31,17 +36,12 @@ export function createRestStateRepository(db: GameDb) {
                  WHERE session_id = ?
                )
                AND status = 'in_progress'`
-  });
+    });
+  }
 
-  return {
-    upsertRestState(input: {
-      restStateId: string;
-      sessionId: string;
-      restKindId: string;
-      status: z.infer<typeof restStatusSchema>;
-      metadataJson: string;
-    }) {
-      db.prepare(
+  upsert(input: RestState): void {
+    this.db
+      .prepare(
         `INSERT INTO rest_states (
            rest_state_id,
            session_id,
@@ -53,10 +53,11 @@ export function createRestStateRepository(db: GameDb) {
            rest_kind_id = excluded.rest_kind_id,
            status = excluded.status,
            metadata_json = excluded.metadata_json`
-      ).run(input.restStateId, input.sessionId, input.restKindId, input.status, input.metadataJson);
-    },
-    getActiveRestState(sessionId: string) {
-      return selectActiveRest.get(sessionId) ?? null;
-    }
-  };
+      )
+      .run(input.restStateId, input.sessionId, input.restKindId, input.status, input.metadataJson);
+  }
+
+  getActive(sessionId: string): RestState | null {
+    return this.selectActiveRest.get(sessionId) ?? null;
+  }
 }

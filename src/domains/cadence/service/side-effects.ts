@@ -1,10 +1,10 @@
 import type { ProgressionRecordDraft } from '../progression-records.js';
 import type { CadenceDerivedContext } from '../types.js';
 import type { RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { CadenceServiceInput } from './types.js';
+import type { CadenceServiceDeps } from './types.js';
 
-export type CadenceSideEffectDeps = Pick<
-  CadenceServiceInput,
+export type ProgressionSideEffectsDeps = Pick<
+  CadenceServiceDeps,
   'cadenceState' | 'listCharacterIds' | 'effectService' | 'recoveryService'
 >;
 
@@ -14,83 +14,84 @@ function normalizeNonEmptyStrings(values: readonly unknown[]) {
     .filter((value): value is string => value.length > 0);
 }
 
-function applyEffectExpiry(
-  deps: CadenceSideEffectDeps,
-  subjects: RuntimeSubjectRef[],
-  context: Extract<CadenceDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
-) {
-  for (const subject of subjects) {
-    const evaluation = deps.effectService.evaluateEffectExpiry({
-      subject,
-      context
-    });
+/**
+ * What committed progression does to actors: time and rounds passing expire effects; a completed
+ * rest applies its kind's recoveries to each resting character.
+ */
+export class ProgressionSideEffects {
+  constructor(private readonly deps: ProgressionSideEffectsDeps) {}
 
-    deps.effectService.expireEffects({
-      effectStateIds: evaluation.expiringEffectIds,
-      durationUpdates: evaluation.durationUpdates,
-      reasonCode: 'cadence_progressed'
-    });
-  }
-}
-
-// Time and rounds passing expire effects; a completed rest applies its kind's recoveries to each
-// resting character.
-export function expireEffectsAndApplyRecoveries(
-  deps: CadenceSideEffectDeps,
-  records: Array<ProgressionRecordDraft>
-) {
-  for (const record of records) {
-    if (record.kind === 'time_advanced') {
-      applyEffectExpiry(
-        deps,
-        normalizeNonEmptyStrings(deps.listCharacterIds()).map((characterId) => ({
-          kind: 'character' as const,
-          id: characterId
-        })),
-        {
-          kind: 'elapsed_time',
-          unit: record.payload.unit,
-          amount: record.payload.amount
-        }
-      );
-      continue;
-    }
-
-    if (record.kind === 'round_advanced') {
-      const subjects = deps.cadenceState
-        .listEncounterCombatants(record.scopeId)
-        .map((combatant) => combatant.subject);
-
-      applyEffectExpiry(deps, subjects, {
-        kind: 'step_advanced',
-        counter: record.payload.counterKey,
-        amount: record.payload.amount
-      });
-      continue;
-    }
-
-    if (record.kind !== 'rest_completed') {
-      continue;
-    }
-
-    const { subjects, completionRecoveries, elapsedUnit, elapsedAmount, interrupted } =
-      record.payload;
-
-    for (const subject of subjects) {
-      for (const recoveryId of completionRecoveries) {
-        deps.recoveryService.applyRecovery({
-          subject,
-          recoveryId,
-          context: {
-            elapsed: {
-              unit: elapsedUnit,
-              amount: elapsedAmount
-            },
-            interrupted
-          },
-          reasonCode: 'rest_completed'
-        });
+  expireEffectsAndApplyRecoveries(records: Array<ProgressionRecordDraft>): void {
+    for (const record of records) {
+      if (record.kind === 'time_advanced') {
+        this.applyEffectExpiry(
+          normalizeNonEmptyStrings(this.deps.listCharacterIds()).map((characterId) => ({
+            kind: 'character' as const,
+            id: characterId
+          })),
+          {
+            kind: 'elapsed_time',
+            unit: record.payload.unit,
+            amount: record.payload.amount
+          }
+        );
+        continue;
       }
+
+      if (record.kind === 'round_advanced') {
+        const subjects = this.deps.cadenceState
+          .listEncounterCombatants(record.scopeId)
+          .map((combatant) => combatant.subject);
+
+        this.applyEffectExpiry(subjects, {
+          kind: 'step_advanced',
+          counter: record.payload.counterKey,
+          amount: record.payload.amount
+        });
+        continue;
+      }
+
+      if (record.kind !== 'rest_completed') {
+        continue;
+      }
+
+      const { subjects, completionRecoveries, elapsedUnit, elapsedAmount, interrupted } =
+        record.payload;
+
+      for (const subject of subjects) {
+        for (const recoveryId of completionRecoveries) {
+          this.deps.recoveryService.applyRecovery({
+            subject,
+            recoveryId,
+            context: {
+              elapsed: {
+                unit: elapsedUnit,
+                amount: elapsedAmount
+              },
+              interrupted
+            },
+            reasonCode: 'rest_completed'
+          });
+        }
+      }
+    }
+  }
+
+  private applyEffectExpiry(
+    subjects: RuntimeSubjectRef[],
+    context: Extract<CadenceDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
+  ): void {
+    for (const subject of subjects) {
+      const evaluation = this.deps.effectService.evaluateEffectExpiry({
+        subject,
+        context
+      });
+
+      this.deps.effectService.expireEffects({
+        effectStateIds: evaluation.expiringEffectIds,
+        durationUpdates: evaluation.durationUpdates,
+        reasonCode: 'cadence_progressed'
+      });
     }
   }
 }

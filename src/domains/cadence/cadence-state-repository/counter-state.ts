@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { progressionScopeTypeSchema } from '../progression-records.js';
-import type { ProgressionScopeType } from '../types.js';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const counterRowSchema = z.object({
   scopeType: progressionScopeTypeSchema,
@@ -11,23 +10,32 @@ const counterRowSchema = z.object({
   value: z.number().int()
 });
 
-// Cadence counter values (rounds and other steps) per scope.
-export function createCounterStateRepository(db: GameDb) {
-  const selectCounter = prepareRowQuery(db, {
-    label: 'cadence counter',
-    row: counterRowSchema,
-    sql: `SELECT
+export type CounterState = z.infer<typeof counterRowSchema>;
+
+/** One scope's value of one counter. */
+export type CounterKey = Omit<CounterState, 'value'>;
+
+/** Cadence counter values (rounds and other steps) per scope. */
+export class CounterStateTable {
+  private readonly selectCounter: RowQuery<CounterState>;
+  private readonly selectCountersBySession: RowQuery<CounterState>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectCounter = prepareRowQuery(db, {
+      label: 'cadence counter',
+      row: counterRowSchema,
+      sql: `SELECT
             scope_type AS scopeType,
             scope_id AS scopeId,
             counter_key AS counterKey,
             value
           FROM progression_counter_state
           WHERE scope_type = ? AND scope_id = ? AND counter_key = ?`
-  });
-  const selectCountersBySession = prepareRowQuery(db, {
-    label: 'cadence counter',
-    row: counterRowSchema,
-    sql: `SELECT
+    });
+    this.selectCountersBySession = prepareRowQuery(db, {
+      label: 'cadence counter',
+      row: counterRowSchema,
+      sql: `SELECT
             scope_type AS scopeType,
             scope_id AS scopeId,
             counter_key AS counterKey,
@@ -68,16 +76,12 @@ export function createCounterStateRepository(db: GameDb) {
               )
             )
           ORDER BY scope_type, scope_id, counter_key`
-  });
+    });
+  }
 
-  return {
-    setCounter(input: {
-      scopeType: ProgressionScopeType;
-      scopeId: string;
-      counterKey: string;
-      value: number;
-    }) {
-      db.prepare(
+  set(input: CounterState): void {
+    this.db
+      .prepare(
         `INSERT INTO progression_counter_state (
            scope_type,
            scope_id,
@@ -86,13 +90,15 @@ export function createCounterStateRepository(db: GameDb) {
          ) VALUES (?, ?, ?, ?)
          ON CONFLICT(scope_type, scope_id, counter_key) DO UPDATE SET
            value = excluded.value`
-      ).run(input.scopeType, input.scopeId, input.counterKey, input.value);
-    },
-    getCounter(input: { scopeType: ProgressionScopeType; scopeId: string; counterKey: string }) {
-      return selectCounter.get(input.scopeType, input.scopeId, input.counterKey) ?? null;
-    },
-    listCountersBySession(sessionId: string) {
-      return selectCountersBySession.all(sessionId, sessionId, sessionId, sessionId);
-    }
-  };
+      )
+      .run(input.scopeType, input.scopeId, input.counterKey, input.value);
+  }
+
+  get(input: CounterKey): CounterState | null {
+    return this.selectCounter.get(input.scopeType, input.scopeId, input.counterKey) ?? null;
+  }
+
+  listBySession(sessionId: string): CounterState[] {
+    return this.selectCountersBySession.all(sessionId, sessionId, sessionId, sessionId);
+  }
 }

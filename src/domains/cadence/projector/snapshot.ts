@@ -50,20 +50,18 @@ function toPrimaryEncounterCounter(input: {
 }
 
 export function buildCadenceSnapshot(
-  input: {
-    state: CadenceStateRepository;
-    cadenceDefinitions: CadenceDefinitionsDocument;
-  },
+  state: CadenceStateRepository,
+  cadenceDefinitions: CadenceDefinitionsDocument,
   sessionId: string
 ): CadenceSnapshot {
-  const session = input.state.getSession(sessionId);
+  const session = state.getSession(sessionId);
   const activeEncounter = session?.activeEncounterId
-    ? input.state.getEncounter(session.activeEncounterId)
+    ? state.getEncounter(session.activeEncounterId)
     : null;
   const primaryCounter = activeEncounter
     ? toPrimaryEncounterCounter({
-        cadenceDefinitions: input.cadenceDefinitions,
-        state: input.state,
+        cadenceDefinitions,
+        state,
         encounterId: activeEncounter.encounterId
       })
     : null;
@@ -75,7 +73,7 @@ export function buildCadenceSnapshot(
           activeCombatantId: activeEncounter.activeCombatantId,
           activeTurnNumber: activeEncounter.activeTurnNumber,
           primaryCounter,
-          combatants: input.state
+          combatants: state
             .listEncounterCombatants(activeEncounter.encounterId)
             .map((combatant) => ({
               combatantId: combatant.combatantId,
@@ -91,16 +89,16 @@ export function buildCadenceSnapshot(
               participationStatus: combatant.participationStatus
             })),
           activeCombatantSlots: activeEncounter.activeCombatantId
-            ? input.state.listCombatantSlots(
+            ? state.listCombatantSlots(
                 activeEncounter.encounterId,
                 activeEncounter.activeCombatantId
               )
             : []
         }
       : null,
-    activeTravel: toSnapshotTravelState(input.state.getActiveTravelState(sessionId)),
-    activeRest: toSnapshotRestState(input.state.getActiveRestState(sessionId)),
-    elapsed: input.state.listElapsedBySession(sessionId),
-    counters: input.state.listCountersBySession(sessionId)
+    activeTravel: toSnapshotTravelState(state.getActiveTravelState(sessionId)),
+    activeRest: toSnapshotRestState(state.getActiveRestState(sessionId)),
+    elapsed: state.listElapsedBySession(sessionId),
+    counters: state.listCountersBySession(sessionId)
   };
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery } from '#infra/db/row-query.js';
+import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const participationStatusSchema = z.enum(['active', 'removed', 'defeated']);
 
@@ -18,6 +18,8 @@ const combatantRowSchema = z.object({
   tieBreaker: z.number().int().nullable()
 });
 
+type CombatantRow = z.infer<typeof combatantRowSchema>;
+
 export type EncounterCombatantState = {
   combatantId: string;
   encounterId: string;
@@ -30,12 +32,15 @@ export type EncounterCombatantState = {
   tieBreaker: number | null;
 };
 
-// Encounter combatant rosters, including initiative placement.
-export function createCombatantStateRepository(db: GameDb) {
-  const selectCombatants = prepareRowQuery(db, {
-    label: 'encounter combatant',
-    row: combatantRowSchema,
-    sql: `SELECT
+/** Encounter combatant rosters, including initiative placement. */
+export class CombatantStateTable {
+  private readonly selectCombatants: RowQuery<CombatantRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectCombatants = prepareRowQuery(db, {
+      label: 'encounter combatant',
+      row: combatantRowSchema,
+      sql: `SELECT
             combatant_id AS combatantId,
             encounter_id AS encounterId,
             subject_kind AS subjectKind,
@@ -49,17 +54,20 @@ export function createCombatantStateRepository(db: GameDb) {
           FROM encounter_combatant_states
           WHERE encounter_id = ?
           ORDER BY initiative_rank, display_name, combatant_id`
-  });
+    });
+  }
 
-  return {
-    replaceCombatants(
-      encounterId: string,
-      combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
-    ) {
-      db.prepare('DELETE FROM encounter_combatant_states WHERE encounter_id = ?').run(encounterId);
+  replace(
+    encounterId: string,
+    combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
+  ): void {
+    this.db
+      .prepare('DELETE FROM encounter_combatant_states WHERE encounter_id = ?')
+      .run(encounterId);
 
-      for (const combatant of combatants) {
-        db.prepare(
+    for (const combatant of combatants) {
+      this.db
+        .prepare(
           `INSERT INTO encounter_combatant_states (
              encounter_id,
              combatant_id,
@@ -72,7 +80,8 @@ export function createCombatantStateRepository(db: GameDb) {
              initiative_score,
              tie_breaker
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
+        )
+        .run(
           encounterId,
           combatant.combatantId,
           combatant.subject.kind,
@@ -84,15 +93,15 @@ export function createCombatantStateRepository(db: GameDb) {
           combatant.initiativeScore,
           combatant.tieBreaker
         );
-      }
-    },
-    listEncounterCombatants(encounterId: string): EncounterCombatantState[] {
-      const rows = selectCombatants.all(encounterId);
-
-      return rows.map(({ subjectKind, subjectId, ...combatant }) => ({
-        ...combatant,
-        subject: { kind: subjectKind, id: subjectId }
-      }));
     }
-  };
+  }
+
+  list(encounterId: string): EncounterCombatantState[] {
+    const rows = this.selectCombatants.all(encounterId);
+
+    return rows.map(({ subjectKind, subjectId, ...combatant }) => ({
+      ...combatant,
+      subject: { kind: subjectKind, id: subjectId }
+    }));
+  }
 }
