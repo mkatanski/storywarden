@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { OwnerAuditEntry, Visibility } from '../types.js';
+import type { OwnerAuditEntry } from '../types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { GameDb } from '#infra/db/database.js';
 import { prepareRowQuery } from '#infra/db/row-query.js';
 import { prepareExplanationEventLinks, validateEventLink } from './event-links.js';

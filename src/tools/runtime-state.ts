@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 import type { ResourceMutationResult } from '#domains/actors/state/resource-state-service.js';
 import { promiseTry } from '#shared/promise-try.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';

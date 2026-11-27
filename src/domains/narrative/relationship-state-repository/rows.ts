@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 
 export const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
 

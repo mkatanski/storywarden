@@ -1,4 +1,5 @@
-import type { CharacterSummary, SceneState } from '#shared/core-types.js';
+import type { CharacterSummary } from '#domains/actors/characters/types.js';
+import type { SceneState } from './types.js';
 
 type EventLogLike = {
   listRecent: (sessionId: string, limit?: number) => Array<{ kind: string; payload: unknown }>;

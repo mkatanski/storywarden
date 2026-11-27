@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/advancement/service.js';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import type { AppConfig, PlayMode } from '#shared/core-types.js';
+import type { AppConfig } from '#infra/config/types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
 import { createPolicyService } from '#domains/campaign/policy/policy-service.js';
 import {

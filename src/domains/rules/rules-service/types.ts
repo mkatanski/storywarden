@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '../types.js';
 import type {
   compendiumRecordSchema,
   facetValueSchema,

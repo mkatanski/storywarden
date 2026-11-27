@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 import { promiseTry } from '#shared/promise-try.js';
 import type { ToolContext } from '../context.js';
 import { assertToolOutput, defineTool } from '../define-tool.js';

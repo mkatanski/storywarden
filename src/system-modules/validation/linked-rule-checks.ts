@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '../capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { LINKED_RULE_KIND } from '#domains/rules/types.js';
 import type { ModuleDiagnosticsSink, ModuleScopedRelatedLocation } from '../diagnostics.js';
 

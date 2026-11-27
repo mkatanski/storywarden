@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { ProgressionRecord, ProgressionRecordDraft } from '../progression-records.js';
 import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../types.js';
 import type {

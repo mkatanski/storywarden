@@ -1,4 +1,4 @@
-import { appConfigSchema, appProviderSchema, type AppConfig } from '#shared/core-types.js';
+import { appConfigSchema, appProviderSchema, type AppConfig } from './types.js';
 
 export type EnvInput = Record<string, string | undefined>;
 

@@ -1,4 +1,4 @@
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
 import { buildContextPacket } from '#gm/context/context-packet.js';
 import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';

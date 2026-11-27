@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '../../capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { backgroundIdFromSheet, speciesIdFromSheet } from './sheet-readers.js';
 
 export function originGrantedAccess(moduleSheet: Record<string, unknown>): PackScopedRef[] {

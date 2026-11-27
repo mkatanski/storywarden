@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
 import type { ResourceMutationResult } from '#domains/actors/state/resource-state-service.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';

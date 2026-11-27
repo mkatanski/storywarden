@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../runtime-subject.js';
 import type { GameDb } from '#infra/db/database.js';
 import {

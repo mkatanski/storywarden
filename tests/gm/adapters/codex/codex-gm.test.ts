@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '../../../support/expect.js';
-import type { AppConfig } from '#shared/core-types.js';
+import type { AppConfig } from '#infra/config/types.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';

@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { RuntimeSubjectResourceStateRow } from './runtime-subject-resource-repository.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { ResourceDefinition } from './types.js';

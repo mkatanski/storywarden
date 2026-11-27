@@ -13,3 +13,11 @@ export const runtimeCharacterSchema = z.object({
 });
 
 export type RuntimeCharacter = z.infer<typeof runtimeCharacterSchema>;
+
+export type CharacterSummary = {
+  id: string;
+  kind: string;
+  displayName: string;
+  summary: string[];
+  sourceLibraryId?: string;
+};

@@ -1,6 +1,6 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import type { SceneState } from '#shared/core-types.js';
+import type { SceneState } from '#domains/campaign/sessions/types.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCheckpointService } from '#domains/campaign/checkpoints.js';
 import type { ToolContext } from '#tools/context.js';

@@ -1,4 +1,4 @@
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from './types.js';
 import { getPointer } from '#shared/json-pointer.js';
 
 export type ModuleSheetSummaryInput = {

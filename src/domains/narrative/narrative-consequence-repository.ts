@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '#domains/audit/types.js';
+import { visibilitySchema, type Visibility } from '#shared/visibility.js';
 import type { GameDb } from '#infra/db/database.js';
 import { prepareRowQuery } from '#infra/db/row-query.js';
 import type { NarrativePromotion } from './relationship-state-repository.js';

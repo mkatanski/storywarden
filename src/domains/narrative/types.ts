@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 
 const narrativeDefinitionIdSchema = z.string().trim().min(1);
 const detailSchemaDocumentSchema = z.union([z.boolean(), z.record(z.string(), z.unknown())]);

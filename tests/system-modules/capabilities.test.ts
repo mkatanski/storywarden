@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { capabilityDeclarationSchema } from '#system-modules/capabilities.js';
 import {
   advancementStateSchema,
-  capabilityDeclarationSchema,
-  derivedOutputDocumentSchema,
-  packScopedRefSchema
-} from '#system-modules/capabilities.js';
+  derivedOutputDocumentSchema
+} from '#domains/actors/advancement/types.js';
+import { packScopedRefSchema } from '#domains/rules/types.js';
 
 describe('capability foundation types', () => {
   it('accepts each approved capability family once', () => {

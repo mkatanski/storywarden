@@ -1,5 +1,5 @@
 import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
 import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
 import { createRecoveryService } from '#domains/actors/state/recovery-service.js';

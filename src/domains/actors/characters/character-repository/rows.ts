@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from '../types.js';
 import { parseJsonColumn } from '#infra/db/row-query.js';
 
 /** A `runtime_characters` row with its JSON columns still serialized. */

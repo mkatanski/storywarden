@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 import { narrativeRefKindSchema } from '#domains/narrative/types.js';
 import { stringOrNumberIdInputSchema } from '../schemas.js';
 

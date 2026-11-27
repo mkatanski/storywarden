@@ -1,5 +1,5 @@
 import { getPointer } from '#shared/json-pointer.js';
-import { advancementStateSchema } from '../capabilities.js';
+import { advancementStateSchema } from '#domains/actors/advancement/types.js';
 import type {
   AdvancementDerivedStateProvider,
   ProviderAdvancementView

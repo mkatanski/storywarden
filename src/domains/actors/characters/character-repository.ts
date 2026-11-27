@@ -1,5 +1,5 @@
 import type { GameDb } from '#infra/db/database.js';
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from './types.js';
 import {
   upsertRuntimeCharacter,
   type UpsertRuntimeCharacterInput

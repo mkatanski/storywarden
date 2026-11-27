@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '../types.js';
 import type { GameDb } from '#infra/db/database.js';
 
 export type CampaignInput = {

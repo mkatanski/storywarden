@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { GameDb } from '#infra/db/database.js';
 import type { RelationshipStateLookups } from './queries.js';
 import type { NarrativePromotion, RelationshipStateRow } from './rows.js';

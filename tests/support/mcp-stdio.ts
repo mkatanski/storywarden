@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { expect } from './expect.js';
 import type { createLiveSession } from '#app/bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
-import { visibilitySchema } from '#domains/audit/types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadSystemModule } from '#system-modules/module-loader.js';

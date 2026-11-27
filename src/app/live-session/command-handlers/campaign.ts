@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import type { Storage } from '#composition/index.js';
 import type { createLocalStudio } from '../../studio.js';
 import type { LiveCommandHandler } from '../types.js';

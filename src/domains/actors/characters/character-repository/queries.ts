@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from '../types.js';
 import type { GameDb } from '#infra/db/database.js';
 import { prepareRowQuery } from '#infra/db/row-query.js';
 import {

@@ -1,4 +1,4 @@
-import type { AppConfig } from '#shared/core-types.js';
+import type { AppConfig } from '#infra/config/types.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '#domains/audit/types.js';
+import { visibilitySchema, type Visibility } from '#shared/visibility.js';
 import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../runtime-subject.js';
 import type { GameDb } from '#infra/db/database.js';
 import { prepareRowQuery } from '#infra/db/row-query.js';

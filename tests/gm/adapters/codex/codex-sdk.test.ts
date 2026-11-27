@@ -1,7 +1,7 @@
 import type { ModelReasoningEffort as SdkModelReasoningEffort } from '@openai/codex-sdk';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createCodexClient, buildCodexClientOptions } from '#gm/adapters/codex/codex-sdk.js';
-import type { AppConfig, ModelReasoningEffort } from '#shared/core-types.js';
+import type { AppConfig, ModelReasoningEffort } from '#infra/config/types.js';
 
 const subscriptionConfig: AppConfig = {
   provider: 'codex_subscription',

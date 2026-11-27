@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { NarrativeConsequenceRow } from '../narrative-consequence-repository.js';
 import type { NarrativeRefRow } from '../narrative-ref-repository.js';
 import type { NarrativeThreadRow } from '../narrative-thread-repository.js';

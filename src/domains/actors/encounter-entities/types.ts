@@ -1,4 +1,7 @@
-import type { EntityBlueprintRef } from '#system-modules/capabilities.js';
+import { packScopedRefSchema, type PackScopedRef } from '#domains/rules/types.js';
+
+export const entityBlueprintRefSchema = packScopedRefSchema;
+export type EntityBlueprintRef = PackScopedRef;
 
 export type InstantiatedEncounterEntity = {
   id: string;

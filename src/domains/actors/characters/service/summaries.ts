@@ -1,4 +1,4 @@
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from '../types.js';
 import { summarizeModuleSheet } from '../summary.js';
 import type { CharacterServiceOptions } from './types.js';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { playModeSchema } from '#shared/core-types.js';
+import { playModeSchema } from '../types.js';
 
 /** A `campaigns` row, as `get` and `list` return it. */
 export const campaignRecordSchema = z.object({

@@ -1,11 +1,12 @@
-import type { OwnerAuditEntry, Visibility } from '#domains/audit/types.js';
+import type { OwnerAuditEntry } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { createCadenceService } from '#domains/cadence/service.js';
 import type { EffectStateService } from '#domains/actors/state/effect-state-service.js';
 import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
 import type { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
 import type { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
 import type { createCharacterService } from '#domains/actors/characters/service.js';
-import type { CharacterSummary } from '#shared/core-types.js';
+import type { CharacterSummary } from '#domains/actors/characters/types.js';
 import type {
   FinalizablePendingNarrativeInfluenceRow,
   PendingNarrativeInfluenceRow

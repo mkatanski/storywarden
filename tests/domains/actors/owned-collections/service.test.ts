@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
 import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';

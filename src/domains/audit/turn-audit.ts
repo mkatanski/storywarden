@@ -1,4 +1,5 @@
-import type { AuditEventEntry, OwnerAuditEntry, Visibility } from './types.js';
+import type { AuditEventEntry, OwnerAuditEntry } from './types.js';
+import type { Visibility } from '#shared/visibility.js';
 
 function getCreatedAt(entry: { createdAt?: string | null }) {
   return typeof entry.createdAt === 'string' ? entry.createdAt : null;

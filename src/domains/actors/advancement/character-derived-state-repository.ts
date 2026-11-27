@@ -4,7 +4,7 @@ import {
   derivedOutputDocumentSchema,
   type AdvancementState,
   type DerivedOutputDocument
-} from '#system-modules/capabilities.js';
+} from './types.js';
 import type { GameDb } from '#infra/db/database.js';
 import { parseJsonColumn, prepareRowQuery } from '#infra/db/row-query.js';
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { visibilitySchema, type OwnerAuditEntry } from '../types.js';
+import { type OwnerAuditEntry } from '../types.js';
+import { visibilitySchema } from '#shared/visibility.js';
 
 /** A `turn_explanations` row selected with `EXPLANATION_COLUMNS`. */
 export const explanationRowSchema = z.object({

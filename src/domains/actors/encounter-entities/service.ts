@@ -1,4 +1,4 @@
-import type { EntityBlueprintRef } from '#system-modules/capabilities.js';
+import type { EntityBlueprintRef } from './types.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { EncounterEntityRepository } from './encounter-entity-repository.js';
 import type { InstantiatedEncounterEntity } from './types.js';

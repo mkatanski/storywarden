@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { ToolContext } from '#tools/context.js';
 
 export type FakeEvent = {

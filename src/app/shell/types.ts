@@ -1,7 +1,7 @@
 import type { createLiveSession } from '../bootstrap.js';
 import type { CampaignServices } from '../campaign-services.js';
 import type { EnvInput } from '#infra/config/env.js';
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import type { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import type { SessionRepository } from '#domains/campaign/sessions/session-repository.js';
 

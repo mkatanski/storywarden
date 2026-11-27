@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { SceneState } from '#shared/core-types.js';
+import type { SceneState } from './types.js';
 import type { GameDb } from '#infra/db/database.js';
 import { parseJsonColumn, prepareExistsQuery, prepareRowQuery } from '#infra/db/row-query.js';
 

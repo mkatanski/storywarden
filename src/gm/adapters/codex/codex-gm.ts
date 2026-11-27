@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CodexOptions } from '@openai/codex-sdk';
-import type { AppConfig } from '#shared/core-types.js';
+import type { AppConfig } from '#infra/config/types.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
 import { createCodexClient } from './codex-sdk.js';
 import {

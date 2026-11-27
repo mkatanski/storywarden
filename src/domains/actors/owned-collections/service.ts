@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { OwnedItemRepository } from './owned-item-repository.js';
 import type { PreparedPowerRepository } from './prepared-power-repository.js';

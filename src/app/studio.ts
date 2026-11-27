@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import { createStudioService } from '#domains/campaign/drafts/studio-service.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCanonRepository } from '#domains/campaign/canon-repository.js';

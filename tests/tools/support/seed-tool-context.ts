@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '#system-modules/capabilities.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import { createEffectStateService } from '#domains/actors/state/effect-state-service.js';
 import { createRecoveryService } from '#domains/actors/state/recovery-service.js';
 import { createResourceStateService } from '#domains/actors/state/resource-state-service.js';

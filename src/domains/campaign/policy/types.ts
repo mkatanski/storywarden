@@ -49,3 +49,21 @@ export type RewardCadence = z.infer<typeof rewardCadenceSchema>;
 export type NarrationDensity = z.infer<typeof narrationDensitySchema>;
 export type NpcWarmth = z.infer<typeof npcWarmthSchema>;
 export type KidSafetyLevel = z.infer<typeof kidSafetyLevelSchema>;
+
+export type GmPolicySummary = {
+  version: number;
+  rollDisposition: RollDisposition;
+  failForward: FailForwardMode;
+  informationGenerosity: InformationGenerosity;
+  retreatSafetyValve: RetreatSafetyValve;
+  rewardCadence: RewardCadence;
+  narrationDensity: NarrationDensity;
+  npcWarmth: NpcWarmth;
+  kidSafetyLevel: KidSafetyLevel;
+};
+
+export type GmEnginePolicy = {
+  locale: string;
+  showDcs: boolean;
+  allowHiddenRolls: boolean;
+};

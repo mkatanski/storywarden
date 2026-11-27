@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { AdvancementState, PackScopedRef } from '../../capabilities.js';
+import type { AdvancementState } from '#domains/actors/advancement/types.js';
+import type { PackScopedRef } from '#domains/rules/types.js';
 import type { ProviderAdvancementView } from '#domains/actors/advancement/types.js';
 import { classNameFromSheet } from './sheet-readers.js';
 

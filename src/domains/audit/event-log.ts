@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { GameDb } from '#infra/db/database.js';
 import { parseJsonColumn, prepareRowQuery } from '#infra/db/row-query.js';
-import { visibilitySchema, type AuditEventEntry, type Visibility } from './types.js';
+import { type AuditEventEntry } from './types.js';
+import { visibilitySchema, type Visibility } from '#shared/visibility.js';
 
 const turnMetadataRowSchema = z.object({
   id: z.string(),

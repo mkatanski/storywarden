@@ -9,7 +9,7 @@ import type {
   ShellState
 } from './types.js';
 import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
-import type { PlayMode } from '#shared/core-types.js';
+import type { PlayMode } from '#domains/campaign/types.js';
 import type { ParsedCommand } from '../parse-command.js';
 
 export type CharacterCommandDeps = {

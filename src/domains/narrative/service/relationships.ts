@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { NarrativePromotion } from '../relationship-state-repository.js';
 import { assertRoleRefKind, refKindAllowed, resolveVisibility } from './kind-constraints.js';
 import type { RelationshipKindDefinition } from './kind-definitions.js';

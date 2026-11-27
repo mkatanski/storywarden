@@ -10,7 +10,7 @@ import type {
   ShellContext,
   ShellResponse
 } from './types.js';
-import { playModeSchema, type PlayMode } from '#shared/core-types.js';
+import { playModeSchema, type PlayMode } from '#domains/campaign/types.js';
 import type { ParsedCommand } from '../parse-command.js';
 
 export type CampaignWizardDeps = Pick<

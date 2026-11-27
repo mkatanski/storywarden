@@ -1,4 +1,4 @@
-import type { Visibility } from '#domains/audit/types.js';
+import type { Visibility } from '#shared/visibility.js';
 import type { NarrativeRef } from './types.js';
 
 type VisibilityPolicyDefinition = {
