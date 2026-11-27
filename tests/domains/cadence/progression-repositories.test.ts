@@ -126,6 +126,55 @@ describe('progression and cadence repositories', () => {
     });
   });
 
+  it('replaces a roster by deleting only the combatants that leave, with their action slots', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaignId = new SqliteCampaignRepository(db).create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0'
+    });
+    const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatant = (combatantId: string) => ({
+      combatantId,
+      subject: { kind: 'encounter_entity' as const, id: combatantId },
+      displayName: combatantId,
+      sideKey: null,
+      participationStatus: 'active' as const,
+      initiativeRank: null,
+      initiativeScore: null,
+      tieBreaker: null
+    });
+    const encounter = {
+      encounterId: 'enc_1',
+      sessionId,
+      status: 'active' as const,
+      activeCombatantId: null,
+      activeTurnNumber: 1,
+      initiativeOrderVersion: null
+    };
+
+    cadenceState.upsertEncounter(encounter);
+    cadenceState.replaceCombatants('enc_1', [combatant('hero'), combatant('wolf')]);
+    cadenceState.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'consumed' }]);
+    cadenceState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
+    cadenceState.upsertEncounter({ ...encounter, activeCombatantId: 'hero' });
+
+    // Outside a transaction, so the active combatant's deferred key is checked at each statement.
+    cadenceState.replaceCombatants('enc_1', [{ ...combatant('hero'), initiativeRank: 1 }]);
+
+    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+      { ...combatant('hero'), encounterId: 'enc_1', initiativeRank: 1 }
+    ]);
+    expect(cadenceState.listCombatantSlots('enc_1', 'hero')).toEqual([
+      { slotKey: 'main', state: 'consumed' }
+    ]);
+    expect(cadenceState.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
+  });
+
   it('enforces encounter roster membership for active combatants and slot rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

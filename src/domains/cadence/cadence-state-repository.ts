@@ -61,7 +61,10 @@ export interface CadenceStateRepository {
   listCountersBySession(sessionId: string): CounterState[];
   upsertEncounter(input: EncounterState): void;
   getEncounter(encounterId: string): EncounterState | null;
-  /** Replaces the encounter's whole roster. */
+  /**
+   * Makes `combatants` the encounter's whole roster. The combatants that leave are deleted with
+   * their action slots; the ones that stay keep their slots.
+   */
   replaceCombatants(
     encounterId: string,
     combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>

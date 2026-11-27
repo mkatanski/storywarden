@@ -57,13 +57,27 @@ export class CombatantStateTable {
     });
   }
 
+  /**
+   * Makes `combatants` the encounter's roster. Only the combatants that leave are deleted, which
+   * deletes their action slots with them; the others are updated in place. Deleting a combatant
+   * that stays would delete its slots too: the slot table's foreign key is deferred, but SQLite
+   * runs its cascade at once.
+   */
   replace(
     encounterId: string,
     combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
   ): void {
-    this.db
-      .prepare('DELETE FROM encounter_combatant_states WHERE encounter_id = ?')
-      .run(encounterId);
+    const stayingIds = new Set(combatants.map((combatant) => combatant.combatantId));
+
+    for (const { combatantId } of this.selectCombatants.all(encounterId)) {
+      if (!stayingIds.has(combatantId)) {
+        this.db
+          .prepare(
+            'DELETE FROM encounter_combatant_states WHERE encounter_id = ? AND combatant_id = ?'
+          )
+          .run(encounterId, combatantId);
+      }
+    }
 
     for (const combatant of combatants) {
       this.db
@@ -79,7 +93,16 @@ export class CombatantStateTable {
              initiative_rank,
              initiative_score,
              tie_breaker
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(encounter_id, combatant_id) DO UPDATE SET
+             subject_kind = excluded.subject_kind,
+             subject_id = excluded.subject_id,
+             display_name = excluded.display_name,
+             side_key = excluded.side_key,
+             participation_status = excluded.participation_status,
+             initiative_rank = excluded.initiative_rank,
+             initiative_score = excluded.initiative_score,
+             tie_breaker = excluded.tie_breaker`
         )
         .run(
           encounterId,
