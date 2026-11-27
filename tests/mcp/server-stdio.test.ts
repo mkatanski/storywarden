@@ -17,7 +17,7 @@ import {
 } from '../support/mcp-stdio.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
-import { runtimeStateEnvelopeSchema } from '#mcp/server.js';
+import { runtimeStateEnvelopeSchema } from '#tools/runtime-state.js';
 
 /**
  * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data

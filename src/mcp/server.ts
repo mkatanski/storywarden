@@ -4,13 +4,6 @@ import { createSystemRuntimeSupport } from '#composition/system-runtime-support.
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
 
-export { resolutionResultSchema } from '#tools/resolution.js';
-export {
-  runtimeEffectStateSchema,
-  runtimeResourceStateSchema,
-  runtimeStateEnvelopeSchema
-} from '#tools/runtime-state.js';
-
 export type McpServerOptions = {
   campaignId: string;
   dataFile: string;

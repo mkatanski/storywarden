@@ -4,7 +4,10 @@ import { runtimeSubjectKindSchema } from '#domains/actors/index.js';
 /** Every required non-empty input string is trimmed first. */
 export const nonEmptyStringInputSchema = z.string().trim().min(1);
 
-/** Ids that accept numbers over MCP; every number, including `0`, becomes a string. */
+/**
+ * Ids that every caller of the registry may also pass as numbers; every number, including `0`,
+ * becomes a string.
+ */
 export const stringOrNumberIdInputSchema = z
   .union([nonEmptyStringInputSchema, z.number()])
   .transform((value) => String(value));
@@ -53,7 +56,8 @@ export const characterSummaryOutputSchema = z.object({
 
 /**
  * Type guard over `schema.safeParse`: narrows `value` without replacing it with the parsed copy,
- * so keys the schema does not list survive, the way MCP passes `structuredContent` through.
+ * so keys the schema does not list survive: every caller of the registry gets a tool's result as
+ * the handler returned it, the way the MCP server passes `structuredContent` through.
  */
 export function matchesSchema<S extends z.ZodType>(
   schema: S,
