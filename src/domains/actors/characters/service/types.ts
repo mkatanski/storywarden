@@ -35,7 +35,7 @@ export type CharacterServiceOptions = {
   dataDir: string;
   repo: CharacterRepositoryLike;
   transaction: <T>(work: () => T) => T;
-  projectionService: CharacterStateProjectionService;
+  projectionService: Pick<CharacterStateProjectionService, 'reconcileCharacterState'>;
   advancementDerivedStateService?: {
     compile(input: {
       characterId: string;

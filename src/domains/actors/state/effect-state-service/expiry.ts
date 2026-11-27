@@ -1,21 +1,19 @@
 import type { RuntimeSubjectEffectStateRow } from '../runtime-subject-effect-repository.js';
 import type { EffectDefinition } from '../types.js';
-import { normalizeReasonCode } from '../resource-state-service.js';
 import { getEffectDefinition } from './definitions.js';
-import { assertActiveEffect, nowIso } from './effect-rows.js';
-import {
-  parseEffectExpiryContext,
-  parseEffectStateId,
-  parseRuntimeDuration,
-  parseRuntimeDurationJson
-} from './schemas.js';
+import { parseEffectStateId, parseRuntimeDuration, parseRuntimeDurationJson } from './schemas.js';
 import type {
+  EffectExpiryContext,
   EffectExpiryEvaluation,
-  EffectStateDeps,
-  EffectStateService,
-  ExpireEffectsResult,
+  ExpireEffectsInput,
   RuntimeDuration
 } from './types.js';
+
+/** The checked targets of one `expireEffects` call. */
+export type ExpiryTargets = {
+  effectStateIds: string[];
+  durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }>;
+};
 
 function validateAndDedupeEffectStateIds(effectStateIds: string[]) {
   const uniqueEffectStateIds: string[] = [];
@@ -64,7 +62,7 @@ function validateNoExpiryTargetOverlap(input: {
   }
 }
 
-function assertValidDurationUpdate(input: {
+export function assertValidDurationUpdate(input: {
   effect: RuntimeSubjectEffectStateRow;
   duration: RuntimeDuration;
   definitions: Map<string, EffectDefinition>;
@@ -112,16 +110,15 @@ function assertValidDurationUpdate(input: {
   }
 }
 
-/** Works out which active effects expire and which only count down; writes nothing. */
-export function evaluateEffectExpiry(
-  deps: Pick<EffectStateDeps, 'effectRepo'>,
-  { subject, context }: Parameters<EffectStateService['evaluateEffectExpiry']>[0]
+/** Works out which of the active effects expire in `normalizedContext` and which only count down. */
+export function evaluateActiveEffectExpiry(
+  activeEffects: RuntimeSubjectEffectStateRow[],
+  normalizedContext: EffectExpiryContext
 ): EffectExpiryEvaluation {
-  const normalizedContext = parseEffectExpiryContext(context);
   const expiringEffectIds: string[] = [];
   const durationUpdates: Array<{ effectStateId: string; duration: RuntimeDuration }> = [];
 
-  for (const effect of deps.effectRepo.listActiveBySubject(subject)) {
+  for (const effect of activeEffects) {
     const duration = parseRuntimeDurationJson(effect.durationJson);
 
     if (
@@ -180,17 +177,15 @@ export function evaluateEffectExpiry(
   return { expiringEffectIds, durationUpdates };
 }
 
-/** Validates every target first, then writes duration updates and expiries. */
-export function expireEffects(
-  deps: EffectStateDeps,
-  {
-    effectStateIds,
-    durationUpdates,
-    reasonCode
-  }: Parameters<EffectStateService['expireEffects']>[0]
-): ExpireEffectsResult {
-  const normalizedReasonCode = normalizeReasonCode(reasonCode);
-  const endedAt = nowIso();
+/**
+ * Checks and normalizes the targets of an `expireEffects` call before anything is read: ids are
+ * trimmed and deduplicated, duration updates must be unique, must not also expire, and must be
+ * valid runtime durations.
+ */
+export function normalizeExpiryTargets({
+  effectStateIds,
+  durationUpdates
+}: Pick<ExpireEffectsInput, 'effectStateIds' | 'durationUpdates'>): ExpiryTargets {
   const normalizedEffectStateIds = validateAndDedupeEffectStateIds(effectStateIds);
   const normalizedDurationUpdates = validateUniqueDurationUpdates(
     durationUpdates.map((update) => ({
@@ -207,40 +202,8 @@ export function expireEffects(
     duration: parseRuntimeDuration(update.duration)
   }));
 
-  for (const effectStateId of normalizedEffectStateIds) {
-    assertActiveEffect(deps.effectRepo.get(effectStateId), effectStateId);
-  }
-
-  for (const durationUpdate of validatedDurationUpdates) {
-    const effect = assertActiveEffect(
-      deps.effectRepo.get(durationUpdate.effectStateId),
-      durationUpdate.effectStateId
-    );
-    assertValidDurationUpdate({
-      effect,
-      duration: durationUpdate.duration,
-      definitions: deps.definitions
-    });
-  }
-
-  for (const durationUpdate of validatedDurationUpdates) {
-    deps.effectRepo.updateDuration({
-      id: durationUpdate.effectStateId,
-      durationJson: JSON.stringify(durationUpdate.duration)
-    });
-  }
-
-  for (const effectStateId of normalizedEffectStateIds) {
-    deps.effectRepo.updateStatus({
-      id: effectStateId,
-      status: 'expired',
-      endedAt
-    });
-  }
-
   return {
-    expiredEffectIds: normalizedEffectStateIds,
-    durationUpdates: validatedDurationUpdates,
-    reasonCode: normalizedReasonCode
+    effectStateIds: normalizedEffectStateIds,
+    durationUpdates: validatedDurationUpdates
   };
 }

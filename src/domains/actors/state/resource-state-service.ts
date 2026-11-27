@@ -1,19 +1,13 @@
 import type { Visibility } from '#shared/visibility.js';
-import type { RuntimeSubjectResourceStateRow } from './runtime-subject-resource-repository.js';
+import type {
+  RuntimeSubjectResourceRepository,
+  RuntimeSubjectResourceStateRow
+} from './runtime-subject-resource-repository.js';
 import type { RuntimeSubjectRef } from '../runtime-subject.js';
 import type { ResourceDefinition } from './types.js';
 
-type ResourceRepoLike = {
-  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
-  upsert(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    currentValue: number;
-    maxValue: number;
-    visibility: Visibility;
-  }): void;
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
-};
+/** The resource rows `ResourceStateService` reads and writes. */
+type ResourceRows = Pick<RuntimeSubjectResourceRepository, 'get' | 'upsert' | 'listBySubject'>;
 
 export type ResourceMutationResult = {
   subject: RuntimeSubjectRef;
@@ -31,26 +25,28 @@ export type ResourceMutationResult = {
   visibility: Visibility;
 };
 
-export type ResourceStateService = {
-  listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
-  spendResource(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
-  restoreResource(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    amount: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
-  setResourceValue(input: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    value: number;
-    reasonCode: string;
-  }): ResourceMutationResult;
+/** Input of `ResourceStateService.spendResource` and `restoreResource`. */
+export type ResourceAmountChangeInput = {
+  subject: RuntimeSubjectRef;
+  resourceId: string;
+  amount: number;
+  reasonCode: string;
+};
+
+/** Input of `ResourceStateService.setResourceValue`. */
+export type SetResourceValueInput = {
+  subject: RuntimeSubjectRef;
+  resourceId: string;
+  value: number;
+  reasonCode: string;
+};
+
+type ResourceMutation = {
+  subject: RuntimeSubjectRef;
+  resourceId: string;
+  reasonCode: string;
+  nextCurrentValue: (row: RuntimeSubjectResourceStateRow) => number;
+  changeKind: ResourceMutationResult['changeKind'];
 };
 
 export function normalizeReasonCode(reasonCode: unknown) {
@@ -88,22 +84,6 @@ function formatSubject(subject: RuntimeSubjectRef) {
   return `${subject.kind}:${subject.id}`;
 }
 
-function assertRuntimeResourceRow(
-  resourceRepo: ResourceRepoLike,
-  subject: RuntimeSubjectRef,
-  resourceId: string
-) {
-  const row = resourceRepo.get(subject, resourceId);
-
-  if (!row) {
-    throw new Error(
-      `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
-    );
-  }
-
-  return row;
-}
-
 function assertPositiveInteger(amount: number, label: string) {
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new Error(`${label} must be a positive integer`);
@@ -139,25 +119,105 @@ function buildMutationResult(input: {
   };
 }
 
-export function createResourceStateService(input: {
-  resourceRepo: ResourceRepoLike;
-  resources: ResourceDefinition[];
-}): ResourceStateService {
-  const resourceDefinitions = buildResourceDefinitionMap(input.resources);
+/**
+ * Spends, restores and sets the runtime resources of a subject against the campaign's resource
+ * definitions. A restore stops at the maximum; a spend or a set outside the range throws.
+ */
+export class ResourceStateService {
+  private readonly resourceDefinitions: Map<string, ResourceDefinition>;
 
-  function mutateResource(mutator: {
-    subject: RuntimeSubjectRef;
-    resourceId: string;
-    reasonCode: string;
-    nextCurrentValue: (row: RuntimeSubjectResourceStateRow) => number;
-    changeKind: ResourceMutationResult['changeKind'];
-  }) {
-    assertKnownResourceDefinition(resourceDefinitions, mutator.resourceId);
+  constructor(
+    private readonly resourceRepo: ResourceRows,
+    resources: ResourceDefinition[]
+  ) {
+    this.resourceDefinitions = buildResourceDefinitionMap(resources);
+  }
 
-    const row = assertRuntimeResourceRow(input.resourceRepo, mutator.subject, mutator.resourceId);
+  listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[] {
+    return this.resourceRepo.listBySubject(subject);
+  }
+
+  spendResource({
+    subject,
+    resourceId,
+    amount,
+    reasonCode
+  }: ResourceAmountChangeInput): ResourceMutationResult {
+    assertPositiveInteger(amount, 'amount');
+    const normalizedReasonCode = normalizeReasonCode(reasonCode);
+
+    return this.mutateResource({
+      subject,
+      resourceId,
+      reasonCode: normalizedReasonCode,
+      changeKind: 'spent',
+      nextCurrentValue(row) {
+        if (amount > row.currentValue) {
+          throw new Error(
+            `Cannot spend ${amount} from ${resourceId}; current value is ${row.currentValue}`
+          );
+        }
+
+        return row.currentValue - amount;
+      }
+    });
+  }
+
+  restoreResource({
+    subject,
+    resourceId,
+    amount,
+    reasonCode
+  }: ResourceAmountChangeInput): ResourceMutationResult {
+    assertPositiveInteger(amount, 'amount');
+    const normalizedReasonCode = normalizeReasonCode(reasonCode);
+
+    return this.mutateResource({
+      subject,
+      resourceId,
+      reasonCode: normalizedReasonCode,
+      changeKind: 'restored',
+      nextCurrentValue(row) {
+        return Math.min(row.maxValue, row.currentValue + amount);
+      }
+    });
+  }
+
+  setResourceValue({
+    subject,
+    resourceId,
+    value,
+    reasonCode
+  }: SetResourceValueInput): ResourceMutationResult {
+    const normalizedReasonCode = normalizeReasonCode(reasonCode);
+    assertKnownResourceDefinition(this.resourceDefinitions, resourceId);
+
+    const row = this.assertRuntimeResourceRow(subject, resourceId);
+    assertValueWithinRange(value, row.maxValue);
+
+    this.resourceRepo.upsert({
+      subject: row.subject,
+      resourceId: row.resourceId,
+      currentValue: value,
+      maxValue: row.maxValue,
+      visibility: row.visibility
+    });
+
+    return buildMutationResult({
+      row,
+      changeKind: 'set',
+      reasonCode: normalizedReasonCode,
+      afterCurrentValue: value
+    });
+  }
+
+  private mutateResource(mutator: ResourceMutation): ResourceMutationResult {
+    assertKnownResourceDefinition(this.resourceDefinitions, mutator.resourceId);
+
+    const row = this.assertRuntimeResourceRow(mutator.subject, mutator.resourceId);
     const nextCurrentValue = mutator.nextCurrentValue(row);
 
-    input.resourceRepo.upsert({
+    this.resourceRepo.upsert({
       subject: row.subject,
       resourceId: row.resourceId,
       currentValue: nextCurrentValue,
@@ -173,65 +233,26 @@ export function createResourceStateService(input: {
     });
   }
 
-  return {
-    listResources(subject: RuntimeSubjectRef) {
-      return input.resourceRepo.listBySubject(subject);
-    },
-    spendResource({ subject, resourceId, amount, reasonCode }) {
-      assertPositiveInteger(amount, 'amount');
-      const normalizedReasonCode = normalizeReasonCode(reasonCode);
+  private assertRuntimeResourceRow(
+    subject: RuntimeSubjectRef,
+    resourceId: string
+  ): RuntimeSubjectResourceStateRow {
+    const row = this.resourceRepo.get(subject, resourceId);
 
-      return mutateResource({
-        subject,
-        resourceId,
-        reasonCode: normalizedReasonCode,
-        changeKind: 'spent',
-        nextCurrentValue(row) {
-          if (amount > row.currentValue) {
-            throw new Error(
-              `Cannot spend ${amount} from ${resourceId}; current value is ${row.currentValue}`
-            );
-          }
-
-          return row.currentValue - amount;
-        }
-      });
-    },
-    restoreResource({ subject, resourceId, amount, reasonCode }) {
-      assertPositiveInteger(amount, 'amount');
-      const normalizedReasonCode = normalizeReasonCode(reasonCode);
-
-      return mutateResource({
-        subject,
-        resourceId,
-        reasonCode: normalizedReasonCode,
-        changeKind: 'restored',
-        nextCurrentValue(row) {
-          return Math.min(row.maxValue, row.currentValue + amount);
-        }
-      });
-    },
-    setResourceValue({ subject, resourceId, value, reasonCode }) {
-      const normalizedReasonCode = normalizeReasonCode(reasonCode);
-      assertKnownResourceDefinition(resourceDefinitions, resourceId);
-
-      const row = assertRuntimeResourceRow(input.resourceRepo, subject, resourceId);
-      assertValueWithinRange(value, row.maxValue);
-
-      input.resourceRepo.upsert({
-        subject: row.subject,
-        resourceId: row.resourceId,
-        currentValue: value,
-        maxValue: row.maxValue,
-        visibility: row.visibility
-      });
-
-      return buildMutationResult({
-        row,
-        changeKind: 'set',
-        reasonCode: normalizedReasonCode,
-        afterCurrentValue: value
-      });
+    if (!row) {
+      throw new Error(
+        `Missing runtime resource row for subject ${formatSubject(subject)} and resource ${resourceId}`
+      );
     }
-  };
+
+    return row;
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createResourceStateService(input: {
+  resourceRepo: ResourceRows;
+  resources: ResourceDefinition[];
+}): ResourceStateService {
+  return new ResourceStateService(input.resourceRepo, input.resources);
 }

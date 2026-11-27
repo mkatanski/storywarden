@@ -49,27 +49,51 @@ export type { RuntimeSubjectRef } from './runtime-subject.js';
 export { loadCharacterStateDefinitions } from './state/definition-loader.js';
 export { createEffectStateService } from './state/effect-state-service.js';
 export type {
+  ApplyEffectInput,
   ApplyEffectResult,
   EffectExpiryContext,
   EffectExpiryEvaluation,
   EffectStateService,
+  EvaluateEffectExpiryInput,
+  ExpireEffectsInput,
+  RemoveEffectInput,
   RuntimeDuration
 } from './state/effect-state-service.js';
 export { createCharacterStateProjectionService } from './state/projection-service.js';
-export type { CharacterStateReconciliation } from './state/projection-service.js';
+export type {
+  CharacterStateProjectionService,
+  CharacterStateProjectionServiceDeps,
+  CharacterStateReconciliation,
+  ReconcileCharacterStateInput
+} from './state/projection-service.js';
 export { createRecoveryService } from './state/recovery-service.js';
 export type {
+  ApplyRecoveryInput,
   RecoveryApplicationResult,
   RecoveryContext,
+  RecoveryServiceDeps,
   RecoveryStateService
 } from './state/recovery-service.js';
 export { createResourceStateService } from './state/resource-state-service.js';
 export type {
+  ResourceAmountChangeInput,
   ResourceMutationResult,
-  ResourceStateService
+  ResourceStateService,
+  SetResourceValueInput
 } from './state/resource-state-service.js';
 export { createRuntimeSubjectEffectRepository } from './state/runtime-subject-effect-repository.js';
-export type { RuntimeSubjectEffectStateRow } from './state/runtime-subject-effect-repository.js';
+export type {
+  CreateRuntimeSubjectEffectInput,
+  RuntimeSubjectEffectRepository,
+  RuntimeSubjectEffectStateRow,
+  RuntimeSubjectEffectStatus,
+  UpdateRuntimeSubjectEffectDurationInput,
+  UpdateRuntimeSubjectEffectStatusInput
+} from './state/runtime-subject-effect-repository.js';
 export { createRuntimeSubjectResourceRepository } from './state/runtime-subject-resource-repository.js';
-export type { RuntimeSubjectResourceStateRow } from './state/runtime-subject-resource-repository.js';
+export type {
+  RuntimeSubjectResourceRepository,
+  RuntimeSubjectResourceStateRow,
+  UpsertRuntimeSubjectResourceInput
+} from './state/runtime-subject-resource-repository.js';
 export type { EffectsDocument, ResourcesDocument } from './state/types.js';
