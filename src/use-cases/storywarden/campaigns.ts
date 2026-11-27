@@ -30,7 +30,7 @@ export function createCampaign(
   }
 
   const campaign = createCampaignWithPolicy(
-    { dataDir: context.dataDir, campaigns: context.storage.repos.campaigns },
+    { dataDir: context.dataDir, campaigns: context.storage.campaign.campaigns },
     { name, playMode, systemModuleId: systemId, systemModuleVersion: systemVersion }
   );
 
@@ -45,7 +45,7 @@ export async function resumeCampaign(
   context: StorywardenContext,
   campaignId: string
 ): Promise<UseCaseResult<ResumeOutcome, CampaignNotFound>> {
-  const campaign = context.storage.repos.campaigns.get(campaignId);
+  const campaign = context.storage.campaign.campaigns.get(campaignId);
 
   if (!campaign) {
     return { ok: false, error: { kind: 'campaign_not_found', campaignId } };

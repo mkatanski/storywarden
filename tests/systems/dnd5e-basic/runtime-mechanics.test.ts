@@ -205,16 +205,18 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
-    const service = new ResolutionService(system.resolution?.profiles ?? [], (subject) => {
-      if (subject.id === 'cleric') {
-        return cleric;
-      }
+    const service = new ResolutionService(system.resolution?.profiles ?? [], {
+      find(subject) {
+        if (subject.id === 'cleric') {
+          return cleric;
+        }
 
-      if (subject.id === 'fighter') {
-        return fighter;
-      }
+        if (subject.id === 'fighter') {
+          return fighter;
+        }
 
-      return null;
+        return null;
+      }
     });
 
     const result = service.resolveContest({

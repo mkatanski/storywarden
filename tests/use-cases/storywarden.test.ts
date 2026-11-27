@@ -98,7 +98,7 @@ function countEvents(storage: Storage) {
 }
 
 function sessionStatuses(storage: Storage, campaignId: string) {
-  return storage.repos.sessions.listByCampaign(campaignId).map((session) => session.status);
+  return storage.campaign.sessions.listByCampaign(campaignId).map((session) => session.status);
 }
 
 /** A runtime that answers every GM run with the same text. */
@@ -147,7 +147,7 @@ describe('openStorywarden', () => {
   it('lists campaigns with their latest session or null', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const { campaigns, sessions } = storage.repos;
+    const { campaigns, sessions } = storage.campaign;
     const played = campaigns.create({
       name: 'Ashfall',
       playMode: 'kids',
@@ -310,10 +310,10 @@ describe('openStorywarden', () => {
     ]);
     expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['open']);
     expect(
-      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+      storage.audit.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
     ).not.toContain('character_imported');
     expect(
-      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+      storage.audit.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
     ).toContain('session_opening_completed');
   });
 
@@ -366,7 +366,7 @@ describe('openStorywarden', () => {
 
     expect(characters.activeDraft()).toBeNull();
     expect(characters.hasPlayableCharacter()).toBe(true);
-    expect(storage.repos.characters.listSummaries(campaignId)).toEqual([
+    expect(storage.actors.characters.listSummaries(campaignId)).toEqual([
       expect.objectContaining({ id: completed.characterId })
     ]);
     expect(countEvents(storage)).toBe(0);
@@ -393,7 +393,7 @@ describe('openStorywarden', () => {
 
   it('fails to resume a campaign pinned to a system that is not installed', async () => {
     const dataDir = await createTempDir();
-    const campaignId = inspect(dataDir).repos.campaigns.create({
+    const campaignId = inspect(dataDir).campaign.campaigns.create({
       name: 'Lost Pin',
       playMode: 'solo',
       systemModuleId: 'missing-system',
@@ -408,7 +408,7 @@ describe('openStorywarden', () => {
 
   it('fails with the same error when an advancement lookup is injected', async () => {
     const dataDir = await createTempDir();
-    const campaignId = inspect(dataDir).repos.campaigns.create({
+    const campaignId = inspect(dataDir).campaign.campaigns.create({
       name: 'Lost Pin',
       playMode: 'solo',
       systemModuleId: 'missing-system',
@@ -426,7 +426,7 @@ describe('openStorywarden', () => {
   it('resumes into onboarding when the campaign has no playable character', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const campaignId = storage.repos.campaigns.create({
+    const campaignId = storage.campaign.campaigns.create({
       name: 'Empty Road',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -504,8 +504,8 @@ describe('openStorywarden', () => {
     expect(reused.opening.text).toContain('Opening: resume');
     expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
 
-    storage.repos.sessions.setSceneState(first.session.session.id, SHRINE_SCENE);
-    storage.repos.sessions.updateRecap(first.session.session.id, 'The shrine doors cracked open.');
+    storage.campaign.sessions.setSceneState(first.session.session.id, SHRINE_SCENE);
+    storage.campaign.sessions.updateRecap(first.session.session.id, 'The shrine doors cracked open.');
     await expect(reused.session.end()).resolves.toEqual({
       kind: 'wrapped_up',
       wrapUp: { text: 'Wrap-up: The party pauses at the shrine threshold.' }
@@ -519,10 +519,10 @@ describe('openStorywarden', () => {
       text: 'Opening: new_session | scene=Shrine Threshold | recap=The shrine doors cracked open. | play=mixed'
     });
     expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed']);
-    expect(storage.repos.sessions.get(next.session.session.id)?.recap).toBe(
+    expect(storage.campaign.sessions.get(next.session.session.id)?.recap).toBe(
       'The shrine doors cracked open.'
     );
-    expect(storage.repos.sessions.getSceneState(next.session.session.id)).toEqual(SHRINE_SCENE);
+    expect(storage.campaign.sessions.getSceneState(next.session.session.id)).toEqual(SHRINE_SCENE);
     expect(next.session.campaign.playMode).toBe('mixed');
 
     await next.session.draftCampaign('storm frontier');
@@ -552,7 +552,7 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(storage, campaignId)).toEqual(['closed', 'closed']);
 
     // A session that was already open is reused, not created, so a failed opening keeps it open.
-    storage.repos.sessions.create({ campaignId, title: 'Session 3' });
+    storage.campaign.sessions.create({ campaignId, title: 'Session 3' });
 
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
     expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed', 'closed']);
@@ -576,7 +576,7 @@ describe('openStorywarden', () => {
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('policy.v1.yaml');
     // Two closed rows created within one second have no fixed order, so compare them sorted.
     expect(
-      storage.repos.sessions
+      storage.campaign.sessions
         .listByCampaign(campaignId)
         .map((row) => `${row.title}: ${row.status}`)
         .sort()

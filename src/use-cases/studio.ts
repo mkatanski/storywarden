@@ -1,12 +1,7 @@
 import path from 'node:path';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import {
-  type PlayMode,
-  StudioService,
-  SqliteCanonRepository,
-  SqliteCampaignRepository
-} from '#domains/campaign/index.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { openStorage } from '#composition/index.js';
+import { type PlayMode, StudioService } from '#domains/campaign/index.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { AgentRuntime } from '#infra/ai/runtime.js';
 import { promiseTry } from '#shared/promise-try.js';
@@ -31,12 +26,8 @@ type LocalStudioOptions = {
 export function createLocalStudio(env: EnvInput, options: LocalStudioOptions) {
   const config = loadConfig(env);
   const dataDir = path.resolve(options.dataDir ?? config.dataDir);
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
-
-  runMigrations(db);
-
-  const campaigns = new SqliteCampaignRepository(db);
-  const canon = new SqliteCanonRepository(db);
+  // The studio opens storage of its own; it shares the process's storage in SW-66 part 2.
+  const { campaigns, canon } = openStorage(path.join(dataDir, 'codex-dm.sqlite')).campaign;
   const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
 
   // An existing campaign keeps its pinned module; a new one gets the live session's default.

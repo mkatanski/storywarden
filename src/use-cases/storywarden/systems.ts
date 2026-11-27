@@ -1,6 +1,8 @@
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
+import {
+  createDefaultAdvancementLookup,
+  type AdvancementDerivedStateProviderRegistry
+} from '#domains/actors/index.js';
 import { toDirectoryUrl } from '#domains/campaign/index.js';
-import { createSystemRuntimeSupport } from '#composition/index.js';
 import {
   DEFAULT_SYSTEMS_ROOT,
   discoverInstalledModules,
@@ -74,8 +76,5 @@ export function resolveAdvancementLookup(
   loadSystem: () => LoadedSystemModule,
   advancementProviders: AdvancementDerivedStateProviderRegistry
 ) {
-  return (
-    injected ??
-    createSystemRuntimeSupport(loadSystem(), advancementProviders).advancementDerivedStateLookup
-  );
+  return injected ?? createDefaultAdvancementLookup(loadSystem(), advancementProviders);
 }

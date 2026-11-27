@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  createDefaultAdvancementLookup,
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
@@ -8,7 +9,7 @@ import {
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
-} from '#domains/actors/advancement/types.js';
+} from '#domains/actors/ports.js';
 
 const scaleLookupSchema = z.object({ proficiencyBonus: z.number().int() });
 
@@ -83,6 +84,39 @@ describe('advancement-derived-state provider registry', () => {
     expect(hasAdvancementDerivedStateProvider('toString', {})).toBe(false);
     expect(() => resolveAdvancementDerivedStateProviderFrom('constructor', registry)).toThrow(
       'Unknown advancement-derived-state provider: constructor'
+    );
+  });
+});
+
+describe('createDefaultAdvancementLookup', () => {
+  const contract = (provider: string) => ({
+    advancementDerivedActorState: {
+      provider,
+      configPath: 'advancement.yaml',
+      config: { canonicalAdvancementPath: '/mechanics/advancement' }
+    }
+  });
+  const withDefault = withLookupCheck({
+    ...scaleProvider,
+    createDefaultLookup: () => ({ proficiencyBonus: 2 })
+  });
+
+  it("gives the default lookup of the system's provider", () => {
+    expect(
+      createDefaultAdvancementLookup(contract('scale_provider'), { scale_provider: withDefault })
+    ).toEqual({ proficiencyBonus: 2 });
+  });
+
+  it('gives none without an advancement capability or a provider default', () => {
+    const registry = { scale_provider: withLookupCheck(scaleProvider) };
+
+    expect(createDefaultAdvancementLookup({}, registry)).toBeUndefined();
+    expect(createDefaultAdvancementLookup(contract('scale_provider'), registry)).toBeUndefined();
+  });
+
+  it('fails for a provider the registry lacks', () => {
+    expect(() => createDefaultAdvancementLookup(contract('dnd5e_srd_v1'), {})).toThrow(
+      'Unknown advancement-derived-state provider: dnd5e_srd_v1'
     );
   });
 });

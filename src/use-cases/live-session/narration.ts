@@ -25,8 +25,8 @@ export type LiveNarration = {
 export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
   const { storage, campaignRuntime, sessionRuntime } = setup;
   const { campaignId, dataDir, sessionId } = setup;
-  const { eventLog } = storage;
-  const { campaigns, sessions, turns } = storage.repos;
+  const { eventLog, turns } = storage.audit;
+  const { campaigns, sessions } = storage.campaign;
   const gm = createGmSession({
     runtime: setup.agentRuntime,
     toolAccess: setup.gmToolAccess,
@@ -46,10 +46,10 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     rulesPackId: campaignRuntime.rulesPack.id,
     sessions,
     eventLog,
-    rules: storage.rules,
-    characterScope: campaignRuntime.characterScope,
-    narrativeContextService: campaignRuntime.narrativeContextService,
-    cadenceService: sessionRuntime.cadenceService,
+    rules: storage.rules.rules,
+    characterScope: campaignRuntime.actors.characterScope,
+    narrativeContextService: campaignRuntime.narrative.narrativeContextService,
+    cadenceService: sessionRuntime.cadence.cadenceService,
     loadRuntimeResources
   };
   const lifecycleDeps: SessionLifecycleDeps = {

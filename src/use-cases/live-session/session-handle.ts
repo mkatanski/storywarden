@@ -10,7 +10,7 @@ import type { LiveSessionSetup } from './session-setup.js';
 
 /** The persisted title of the session, read once when the handle is built. */
 function readSessionTitle(setup: LiveSessionSetup) {
-  const session = setup.storage.repos.sessions.get(setup.sessionId);
+  const session = setup.storage.campaign.sessions.get(setup.sessionId);
 
   if (!session) {
     throw new Error(`Missing session: ${setup.sessionId}`);
@@ -28,7 +28,7 @@ async function draftCampaign(setup: LiveSessionSetup, theme: string): Promise<Ca
     playMode
   });
 
-  setup.storage.eventLog.append(sessionId, 'campaign_drafted', {
+  setup.storage.audit.eventLog.append(sessionId, 'campaign_drafted', {
     canonEntryId: result.canonEntryId,
     canonPromoted: result.canonPromoted,
     files: result.files,
@@ -55,8 +55,9 @@ export function createSessionHandle(
   narration: LiveNarration
 ): SessionHandle {
   const { storage, campaignRuntime, sessionRuntime, activeCampaign, campaignId, sessionId } = setup;
-  const { eventLog, rules } = storage;
-  const { campaigns, turns, explanations } = storage.repos;
+  const { eventLog, turns, explanations } = storage.audit;
+  const { campaigns } = storage.campaign;
+  const { rules } = storage.rules;
   const audit = createSessionAudit({
     campaignId,
     sessionId,
@@ -72,7 +73,7 @@ export function createSessionHandle(
     characters: createCampaignCharacters({
       campaignId,
       transaction: storage.transaction,
-      runtime: campaignRuntime,
+      runtime: campaignRuntime.actors,
       session: { sessionId, eventLog, toolContext: sessionRuntime.toolContext }
     }),
     policy: createSessionPolicy(setup.policyService),

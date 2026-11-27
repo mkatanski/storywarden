@@ -23,7 +23,7 @@ describe('openStorage', () => {
     const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
 
     try {
-      const campaignId = storage.repos.campaigns.create({
+      const campaignId = storage.campaign.campaigns.create({
         systemModuleId: 'example-fantasy',
         systemModuleVersion: '0.2.0',
         name: 'Storage',
@@ -31,7 +31,7 @@ describe('openStorage', () => {
       });
 
       expect(storage.dataDir).toBe(dir);
-      expect(storage.repos.campaigns.get(campaignId)?.name).toBe('Storage');
+      expect(storage.campaign.campaigns.get(campaignId)?.name).toBe('Storage');
     } finally {
       storage.db.close();
     }
@@ -45,7 +45,7 @@ describe('openStorage', () => {
     try {
       expect(() =>
         storage.transaction(() => {
-          campaignId = storage.repos.campaigns.create({
+          campaignId = storage.campaign.campaigns.create({
             systemModuleId: 'example-fantasy',
             systemModuleVersion: '0.2.0',
             name: 'Rolled back',
@@ -56,7 +56,7 @@ describe('openStorage', () => {
       ).toThrow('abort');
 
       expect(campaignId).not.toBe('');
-      expect(storage.repos.campaigns.get(campaignId)).toBeNull();
+      expect(storage.campaign.campaigns.get(campaignId)).toBeNull();
     } finally {
       storage.db.close();
     }

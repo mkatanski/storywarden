@@ -1,11 +1,16 @@
+import type { CharacterScope } from '#domains/actors/index.js';
+import type { EventLog } from '#domains/audit/index.js';
+import type { CadenceService } from '#domains/cadence/index.js';
 import {
   type PlayMode,
+  type SessionRepository,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
   listRecentDialogue,
   toDirectoryUrl
 } from '#domains/campaign/index.js';
-import type { CampaignRuntime, SessionRuntime, Storage } from '#composition/index.js';
+import type { NarrativeContextService } from '#domains/narrative/index.js';
+import type { RulesService } from '#domains/rules/index.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
 import { buildContextPacket } from './gm/context-packet.js';
 import { resolvePromptBundle } from './gm/prompt-resolver.js';
@@ -19,12 +24,12 @@ export type NarrationContextDeps = {
   playMode: PlayMode;
   campaignDir: string;
   rulesPackId: string;
-  sessions: Storage['repos']['sessions'];
-  eventLog: Storage['eventLog'];
-  rules: Storage['rules'];
-  characterScope: CampaignRuntime['characterScope'];
-  narrativeContextService: CampaignRuntime['narrativeContextService'];
-  cadenceService: SessionRuntime['cadenceService'];
+  sessions: SessionRepository;
+  eventLog: EventLog;
+  rules: RulesService;
+  characterScope: CharacterScope;
+  narrativeContextService: NarrativeContextService;
+  cadenceService: CadenceService;
   loadRuntimeResources: () => CampaignRuntimeResources;
 };
 
@@ -41,7 +46,7 @@ export type LifecycleContextInput = {
   openingKind?: 'new_session' | 'resume';
 };
 
-function buildRulesContext(rules: Storage['rules'], input: string, packId: string) {
+function buildRulesContext(rules: RulesService, input: string, packId: string) {
   const directHits = rules.search(input, { packId }).slice(0, 5);
 
   if (directHits.length > 0) {

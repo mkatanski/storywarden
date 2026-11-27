@@ -1,13 +1,15 @@
-import type { RuntimeSubjectRef } from '#domains/actors/index.js';
+import type {
+  RuntimeSubjectRef,
+  RuntimeSubjectSheet,
+  RuntimeSubjectSheets
+} from '#domains/actors/index.js';
 import type { ResolutionProfile } from '../types.js';
 
-export type ResolutionSubject = {
-  moduleSheet: Record<string, unknown>;
-  derivedCache: Record<string, unknown>;
-};
+/** A runtime subject as resolution reads it: its module sheet and derived cache. */
+export type ResolutionSubject = RuntimeSubjectSheet;
 
 /** Finds the runtime subject a request names, or null when the campaign has no such subject. */
-export type ResolutionSubjectFinder = (subject: RuntimeSubjectRef) => ResolutionSubject | null;
+export type ResolutionSubjects = Pick<RuntimeSubjectSheets, 'find'>;
 
 /** Shape check only: an unknown kind or id is reported later as "subject not found". */
 function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
@@ -20,7 +22,7 @@ export class ResolutionLookup {
 
   constructor(
     profiles: ResolutionProfile[],
-    private readonly getSubject: ResolutionSubjectFinder
+    private readonly subjects: ResolutionSubjects
   ) {
     this.profiles = new Map(profiles.map((profile) => [profile.id, profile] as const));
   }
@@ -72,7 +74,7 @@ export class ResolutionLookup {
       throw new Error('Resolution subject not found: invalid subject reference');
     }
 
-    const runtimeSubject = this.getSubject(subject);
+    const runtimeSubject = this.subjects.find(subject);
 
     if (!runtimeSubject) {
       if (subject.kind === 'character') {

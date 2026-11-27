@@ -60,7 +60,7 @@ function onlyCampaignId(storywarden: Storywarden): string {
 }
 
 function onlyCharacterId(storage: Storage, campaignId: string): string {
-  return only(storage.repos.characters.listSummaries(campaignId), 'character').id;
+  return only(storage.actors.characters.listSummaries(campaignId), 'character').id;
 }
 
 /** Walks the creation dialog up to character onboarding of an example-fantasy campaign. */
@@ -141,7 +141,7 @@ describe('the TUI controller on the real facade', () => {
       gm('Opening: new_session')
     ]);
 
-    const session = only(storage.repos.sessions.listByCampaign(campaignId), 'session');
+    const session = only(storage.campaign.sessions.listByCampaign(campaignId), 'session');
 
     expect(session).toMatchObject({ title: 'Session 1', status: 'open' });
     expect(controller.getView()).toEqual({
@@ -168,7 +168,7 @@ describe('the TUI controller on the real facade', () => {
       gm('Wrap-up: The camp settles.'),
       system('Session ended.')
     ]);
-    expect(storage.repos.sessions.get(session.id)?.status).toBe('closed');
+    expect(storage.campaign.sessions.get(session.id)?.status).toBe('closed');
     expect(controller.getView().phase).toBe('idle');
     await expect(controller.submit('/campaign status')).resolves.toEqual([
       system(NO_ACTIVE_CAMPAIGN)
@@ -196,7 +196,7 @@ describe('the TUI controller on the real facade', () => {
       system(`Character imported: ${onlyCharacterId(storage, campaignId)}`),
       system('Error: opening failed')
     ]);
-    expect(storage.repos.sessions.listByCampaign(campaignId).map((row) => row.status)).toEqual([
+    expect(storage.campaign.sessions.listByCampaign(campaignId).map((row) => row.status)).toEqual([
       'closed'
     ]);
     expect(controller.getView()).toEqual({
@@ -217,7 +217,7 @@ describe('the TUI controller on the real facade', () => {
       gm('Opening: new_session')
     ]);
 
-    const sessions = storage.repos.sessions.listByCampaign(campaignId);
+    const sessions = storage.campaign.sessions.listByCampaign(campaignId);
 
     expect(sessions.map((row) => [row.title, row.status])).toEqual([
       ['Session 2', 'open'],

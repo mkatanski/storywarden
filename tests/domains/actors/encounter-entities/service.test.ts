@@ -28,19 +28,19 @@ describe('EntityInstantiationService', () => {
     );
     const service = new EntityInstantiationService({
       entities,
-      resolveBlueprint: () => ({
-        name: 'Wolf',
-        summary: ['Beast', 'Fast hunter'],
-        moduleState: {
-          challenge: '1/4'
-        }
-      }),
-      seedSubjectState,
-      removeCombatantsForSubject: () => [],
-      clearResources: (subject) => {
-        resources.deleteBySubject(subject);
+      blueprints: {
+        resolve: () => ({
+          name: 'Wolf',
+          summary: ['Beast', 'Fast hunter'],
+          moduleState: {
+            challenge: '1/4'
+          }
+        })
       },
-      clearEffects: () => undefined
+      combatants: { removeSubjectCombatants: () => [] },
+      resources,
+      effects: { deleteBySubject: () => undefined },
+      seeder: { seed: seedSubjectState }
     });
 
     const result = service.instantiate({
@@ -110,29 +110,26 @@ describe('EntityInstantiationService', () => {
       appliedAt: '2026-04-22T10:00:00.000Z'
     });
 
-    const removeCombatantsForSubject = vi.fn(() => ['wolf_1']);
+    const removeSubjectCombatants = vi.fn(() => ['wolf_1']);
     const service = new EntityInstantiationService({
       entities,
-      resolveBlueprint: () => ({
-        name: 'Wolf',
-        summary: ['Beast'],
-        moduleState: {}
-      }),
-      seedSubjectState: () => undefined,
-      removeCombatantsForSubject,
-      clearResources: (subject) => {
-        resources.deleteBySubject(subject);
+      blueprints: {
+        resolve: () => ({
+          name: 'Wolf',
+          summary: ['Beast'],
+          moduleState: {}
+        })
       },
-      clearEffects: (subject) => {
-        effects.deleteBySubject(subject);
-      }
+      combatants: { removeSubjectCombatants },
+      resources,
+      effects
     });
 
     expect(service.remove({ entityId: 'wolf_1', reasonCode: 'fled' })).toEqual({
       entityId: 'wolf_1',
       removedCombatantIds: ['wolf_1']
     });
-    expect(removeCombatantsForSubject).toHaveBeenCalledWith({
+    expect(removeSubjectCombatants).toHaveBeenCalledWith('enc_1', {
       kind: 'encounter_entity',
       id: 'wolf_1'
     });

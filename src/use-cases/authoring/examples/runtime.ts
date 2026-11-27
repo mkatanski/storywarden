@@ -1,29 +1,28 @@
 import type { GameDb } from '#infra/db/database.js';
 import {
   type AdvancementDerivedStateProviderRegistry,
+  type CharacterRepository,
   type CharacterSchemaValidator,
-  createCharacterSchemaValidator
+  createCharacterSchemaValidator,
+  type EffectStateService,
+  type RecoveryStateService,
+  type ResourceStateService
 } from '#domains/actors/index.js';
-import {
-  createCampaignRuntime,
-  createSessionRuntime,
-  openStorage,
-  type CampaignRuntime,
-  type SessionRuntime,
-  type Storage
-} from '#composition/index.js';
+import type { CadenceService } from '#domains/cadence/index.js';
+import { createCampaignRuntime, createSessionRuntime, openStorage } from '#composition/index.js';
 import type { LoadedSystemModule } from '#domains/game-system/index.js';
+import type { ResolutionService } from '#domains/resolution/index.js';
 import type { ModuleExample } from './schemas.js';
 
 export type ExampleRuntime = {
   db: GameDb;
   characterSchemaValidator: CharacterSchemaValidator;
-  characterRepo: Storage['repos']['characters'];
-  resolutionService: CampaignRuntime['resolutionService'];
-  resourceService: CampaignRuntime['resourceStateService'];
-  effectService: CampaignRuntime['effectStateService'];
-  recoveryService: CampaignRuntime['recoveryService'];
-  cadenceService: SessionRuntime['cadenceService'];
+  characterRepo: CharacterRepository;
+  resolutionService: ResolutionService;
+  resourceService: ResourceStateService;
+  effectService: EffectStateService;
+  recoveryService: RecoveryStateService;
+  cadenceService: CadenceService;
 };
 
 export function closeExampleDatabase(db: GameDb | undefined) {
@@ -38,8 +37,9 @@ export function createExampleRuntime(
   const storage = openStorage(':memory:');
 
   try {
-    const { campaigns, sessions, turns } = storage.repos;
-    const characterRepo = storage.repos.characters;
+    const { campaigns, sessions } = storage.campaign;
+    const { turns } = storage.audit;
+    const characterRepo = storage.actors.characters;
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',
       playMode: 'solo',
@@ -88,14 +88,15 @@ export function createExampleRuntime(
         policyVersionId: 1
       }),
       turnContextAvailable: true
-    });
+    }).cadence;
+    const { actors, resolution } = campaignRuntime;
 
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
     for (const character of characters) {
       const record = characterRepo.get(character.id);
 
       if (record) {
-        campaignRuntime.projectionService.reconcileCharacterState({
+        actors.projectionService.reconcileCharacterState({
           character: record,
           trigger: 'startup'
         });
@@ -106,10 +107,10 @@ export function createExampleRuntime(
       db: storage.db,
       characterSchemaValidator,
       characterRepo,
-      resolutionService: campaignRuntime.resolutionService,
-      resourceService: campaignRuntime.resourceStateService,
-      effectService: campaignRuntime.effectStateService,
-      recoveryService: campaignRuntime.recoveryService,
+      resolutionService: resolution.resolutionService,
+      resourceService: actors.resourceStateService,
+      effectService: actors.effectStateService,
+      recoveryService: actors.recoveryService,
       cadenceService
     };
   } catch (error) {

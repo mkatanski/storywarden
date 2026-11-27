@@ -1,6 +1,7 @@
 import {
   type AdvancementDerivedStateProviderRegistry,
-  assertAdvancementDerivedStateLookupConfigured
+  assertAdvancementDerivedStateLookupConfigured,
+  type OwnedRuntimeCollectionsLookup
 } from '#domains/actors/index.js';
 import {
   loadPinnedSystemModule,
@@ -12,8 +13,7 @@ import {
   createCampaignRuntime,
   createSessionRuntime,
   openStorage,
-  runSessionStartup,
-  type OwnedRuntimeCollectionsLookup
+  runSessionStartup
 } from '#composition/index.js';
 import { readTurnContextMetadata } from './turn-context-file.js';
 import { createToolRegistry, type ToolRegistry } from '#tools/registry.js';
@@ -62,7 +62,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
 
   const storage = openStorage(options.dataFile);
-  const campaign = storage.repos.campaigns.get(options.campaignId);
+  const campaign = storage.campaign.campaigns.get(options.campaignId);
 
   if (!campaign) {
     throw new Error(`Missing campaign: ${options.campaignId}`);
@@ -77,7 +77,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     );
   }
 
-  const session = storage.repos.sessions.get(options.sessionId);
+  const session = storage.campaign.sessions.get(options.sessionId);
 
   if (!session) {
     throw new Error(`Missing session: ${options.sessionId}`);

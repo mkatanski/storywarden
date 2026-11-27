@@ -1,7 +1,10 @@
 import type { AgentRuntime } from '#infra/ai/runtime.js';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
+import type {
+  AdvancementDerivedStateProviderRegistry,
+  OwnedRuntimeCollectionsLookup
+} from '#domains/actors/index.js';
+import type { AuditEventEntry } from '#domains/audit/index.js';
 import type { PlayMode } from '#domains/campaign/index.js';
-import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
 import type { SessionHandle } from '../api/handles.js';
 import type { Narration } from '../api/views.js';
 
@@ -12,7 +15,7 @@ export type LiveSession = SessionHandle & {
   readonly dataFile: string;
   readonly model: string;
   runOpening(kind: OpeningKind): Promise<Narration>;
-  listEvents(limit?: number): ReturnType<Storage['eventLog']['listRecent']>;
+  listEvents(limit?: number): AuditEventEntry[];
 };
 
 export type LiveSessionOptions = {

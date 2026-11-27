@@ -183,12 +183,14 @@ function createService() {
         ties: 'opponent_wins'
       }
     ],
-    (subject) =>
-      subject.kind === 'character' && subject.id === 'pc-1'
-        ? actor
-        : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
-          ? opponent
-          : null
+    {
+      find: (subject) =>
+        subject.kind === 'character' && subject.id === 'pc-1'
+          ? actor
+          : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
+            ? opponent
+            : null
+    }
   );
 }
 
@@ -519,7 +521,7 @@ describe('ResolutionService', () => {
           }
         }
       ],
-      (subject) => (subject.kind === 'character' && subject.id === 'pc-1' ? actor : null)
+      { find: (subject) => (subject.kind === 'character' && subject.id === 'pc-1' ? actor : null) }
     );
 
     expect(
@@ -720,12 +722,14 @@ describe('ResolutionService', () => {
           ties: 'opponent_wins'
         }
       ],
-      (subject) =>
-        subject.kind === 'character' && subject.id === 'pc-1'
-          ? actor
-          : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
-            ? opponent
-            : null
+      {
+        find: (subject) =>
+          subject.kind === 'character' && subject.id === 'pc-1'
+            ? actor
+            : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
+              ? opponent
+              : null
+      }
     );
 
     expect(() =>

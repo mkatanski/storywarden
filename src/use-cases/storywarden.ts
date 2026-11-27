@@ -31,7 +31,7 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions = {})
 
   return {
     listSystems: () => listSystemSummaries(context.advancementProviders),
-    listCampaigns: () => listCampaignSummaries(storage.repos),
+    listCampaigns: () => listCampaignSummaries(storage.campaign),
     createCampaign: (input) => createCampaign(context, input),
     resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),
     dispose() {

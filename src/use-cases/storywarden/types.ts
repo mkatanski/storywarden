@@ -10,7 +10,7 @@ export type StorywardenOptions = Pick<
 >;
 
 /** A `campaigns` row, as the campaign repository returns it. */
-export type CampaignRecord = NonNullable<ReturnType<Storage['repos']['campaigns']['get']>>;
+export type { CampaignRecord } from '#domains/campaign/index.js';
 
 /** Configuration and storage of one facade instance, shared by its operations. */
 export type StorywardenContext = {

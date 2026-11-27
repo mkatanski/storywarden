@@ -3,8 +3,9 @@ import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider,
   AdvancementDerivedStateProviderRegistry,
+  AdvancementDerivedStateSystem,
   RegisteredAdvancementDerivedStateProvider
-} from './types.js';
+} from '../ports.js';
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The
@@ -66,4 +67,21 @@ export function resolveAdvancementDerivedStateProviderFrom(
   }
 
   return provider;
+}
+
+/**
+ * The default lookup of the system's advancement provider, resolved in the given registry, or
+ * `undefined` when the system has no advancement provider or its provider has no default lookup.
+ */
+export function createDefaultAdvancementLookup(
+  system: AdvancementDerivedStateSystem,
+  providers: AdvancementDerivedStateProviderRegistry
+): AdvancementDerivedStateLookup | undefined {
+  const providerId = system.advancementDerivedActorState?.provider;
+
+  if (!providerId) {
+    return undefined;
+  }
+
+  return resolveAdvancementDerivedStateProviderFrom(providerId, providers).createDefaultLookup?.();
 }

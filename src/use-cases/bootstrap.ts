@@ -21,7 +21,7 @@ export function createLiveSession(env: EnvInput, options: LiveSessionOptions = {
     model: agentRuntime.description.model,
     runOpening: narration.runOpening,
     listEvents(limit = 50) {
-      return storage.eventLog.listRecent(sessionId, limit).reverse();
+      return storage.audit.eventLog.listRecent(sessionId, limit).reverse();
     }
   };
 }

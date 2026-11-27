@@ -1,9 +1,11 @@
 import {
   CreationStepHasNoOptionsError,
+  type ActorsCampaignModule,
   type CharacterCreationDraft,
   type CharacterStateReconciliation
 } from '#domains/actors/index.js';
-import type { CampaignRuntime, Storage } from '#composition/index.js';
+import type { EventLog } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import type { ToolContext } from '#tools/context.js';
 import { appendCharacterStateReconciledEvent } from '#tools/support/runtime-events.js';
 import type { CampaignCharacters } from '../api/handles.js';
@@ -12,14 +14,15 @@ import { commitCharacterReconciliation } from './character-persistence.js';
 
 export type CharacterSessionContext = {
   sessionId: string;
-  eventLog: Storage['eventLog'];
+  eventLog: EventLog;
   toolContext: ToolContext;
 };
 
 export type CampaignCharactersDeps = {
   campaignId: string;
-  transaction: Storage['transaction'];
-  runtime: Pick<CampaignRuntime, 'characterService' | 'creationService' | 'characterScope'>;
+  transaction: TransactionRunner;
+  /** The campaign's actors module: its characters, character creation and character scope. */
+  runtime: Pick<ActorsCampaignModule, 'characterService' | 'creationService' | 'characterScope'>;
   session: CharacterSessionContext | null;
 };
 

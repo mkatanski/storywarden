@@ -1,5 +1,5 @@
-import type { Storage } from '#composition/index.js';
-import { appendRecap } from '#domains/campaign/index.js';
+import type { EventLog, TurnRepository } from '#domains/audit/index.js';
+import { appendRecap, type SessionRepository } from '#domains/campaign/index.js';
 import type { ToolContext } from '#tools/context.js';
 import {
   discardPendingNarrativeInfluences,
@@ -14,9 +14,9 @@ import type { LiveSessionState } from './types.js';
 
 export type GmTurnDeps = {
   sessionId: string;
-  sessions: Storage['repos']['sessions'];
-  turns: Storage['repos']['turns'];
-  eventLog: Storage['eventLog'];
+  sessions: SessionRepository;
+  turns: TurnRepository;
+  eventLog: EventLog;
   toolContext: ToolContext;
   state: LiveSessionState;
   gm: GmSession;
@@ -25,7 +25,7 @@ export type GmTurnDeps = {
 };
 
 function failTurnSafely(
-  turns: Storage['repos']['turns'],
+  turns: TurnRepository,
   input: {
     turnId: string;
     playerInputEventId?: number | null;
