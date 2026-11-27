@@ -1,4 +1,5 @@
 import type { PackScopedRef } from '#domains/rules/types.js';
+import { CharacterScope } from '#domains/actors/characters/character-scope.js';
 import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
 import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
 import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
@@ -13,21 +14,16 @@ import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/ru
 import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
-import type { ToolContext } from '#tools/context.js';
-import { createFakeToolContext } from './fake-tool-context.js';
 
 /**
- * A `ToolContext` over a real in-memory database: one campaign with character `pc_1`, a second
- * campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
+ * Actor runtime state over a real in-memory database: one campaign with character `pc_1`, a
+ * second campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
  * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Owned collections grant
  * `options.grantedPowerRefs` to every owner. Reconciliations are recorded in the real event log,
- * without turn metadata. Services that a test does not override come from `createFakeToolContext`
- * and throw when called.
+ * without turn metadata. It returns the real repositories and services; each tool test builds its
+ * tool class's deps from the ones that class takes.
  */
-export function seedToolContext(
-  overrides: Partial<ToolContext> = {},
-  options: { grantedPowerRefs?: PackScopedRef[] } = {}
-) {
+export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -188,28 +184,31 @@ export function seedToolContext(
     preparedPowers: new SqlitePreparedPowerRepository(db),
     grantedPowers: { listGrantedPowerRefs: () => options.grantedPowerRefs ?? [] }
   });
-  const ctx = createFakeToolContext({
+  const characterScope = new CharacterScope(characters, {
+    campaignId,
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
+  });
+  const reconciliationRecorder = new CharacterReconciliationRecorder({
+    sessionId,
+    getEventMetadata: () => undefined,
+    eventLog,
+    resources: resourceRepo
+  });
+
+  return {
+    db,
     campaignId,
     sessionId,
-    systemModuleId: 'example-fantasy',
-    systemModuleVersion: '0.2.0',
     transaction,
     eventLog,
-    characters,
+    characterScope,
     effectRepo,
+    resourceRepo,
     resourceStateService,
     effectStateService,
     recoveryService,
     ownedRuntimeCollections,
-    refreshCharacterProjection: () => null,
-    reconciliationRecorder: new CharacterReconciliationRecorder({
-      sessionId,
-      getEventMetadata: () => undefined,
-      eventLog,
-      resources: resourceRepo
-    }),
-    ...overrides
-  });
-
-  return { ctx, db, eventLog, effectRepo, resourceRepo, sessionId, campaignId };
+    reconciliationRecorder
+  };
 }

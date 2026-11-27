@@ -7,7 +7,6 @@ import type {
 } from '#domains/actors/index.js';
 import type { TransactionRunner } from '#infra/db/database.js';
 import { characterSummaryOutputSchema, nonEmptyStringInputSchema } from './schemas.js';
-import { assertScopedCharacter, type ScopeContext } from './support/scope.js';
 import { Tool } from './tool-decorator.js';
 
 const listCharactersInput = z.object({});
@@ -33,13 +32,13 @@ const reloadCharacterYamlOutput = z.object({
 });
 
 /**
- * What the character tools use: the campaign and pinned module with the character repository,
- * which `assertScopedCharacter` checks a character against, the scoped character summaries, the
- * character service that writes and reads the YAML files, and the session's reconciliation
- * recorder, inside one transaction with the reload.
+ * What the character tools use: the campaign, its character scope, which lists the summaries and
+ * checks each character a tool names, the character service that writes and reads the YAML files,
+ * and the session's reconciliation recorder, inside one transaction with the reload.
  */
-export type CharacterToolsDeps = ScopeContext & {
-  characterScope: Pick<CharacterScope, 'listSummaries'>;
+export type CharacterToolsDeps = {
+  campaignId: string;
+  characterScope: Pick<CharacterScope, 'listSummaries' | 'require'>;
   characterService: Pick<CharacterService, 'exportCharacter' | 'reloadCharacter'>;
   reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
   transaction: TransactionRunner;
@@ -71,7 +70,7 @@ export class CharacterTools {
     z.output<typeof exportCharacterYamlOutput>
   > {
     return promiseTry(() => {
-      assertScopedCharacter(this.deps, characterId);
+      this.deps.characterScope.require(characterId);
 
       return this.deps.characterService.exportCharacter({
         campaignId: this.deps.campaignId,
@@ -92,7 +91,7 @@ export class CharacterTools {
     z.output<typeof reloadCharacterYamlOutput>
   > {
     return promiseTry(() => {
-      assertScopedCharacter(this.deps, characterId);
+      this.deps.characterScope.require(characterId);
       this.deps.transaction(() => {
         const { reconciliation } = this.deps.characterService.reloadCharacter({
           campaignId: this.deps.campaignId,

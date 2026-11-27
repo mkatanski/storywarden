@@ -13,15 +13,18 @@ import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { NarrativeInfluenceService } from '#domains/narrative/narrative-influence-service.js';
 import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
 import { NarrativeStateService } from '#domains/narrative/service.js';
-import type { ToolContext } from '#tools/context.js';
-import { createFakeToolContext } from './fake-tool-context.js';
+import type { NarrativeInfluenceToolsDeps, NarrativeStateToolsDeps } from '#tools/narrative.js';
+
+/** What the narrative tool classes take together: the deps of both. */
+export type NarrativeToolsDeps = NarrativeStateToolsDeps & NarrativeInfluenceToolsDeps;
 
 /**
- * A `ToolContext` over a real in-memory database with narrative definitions for `trust`
+ * Narrative state over a real in-memory database with narrative definitions for `trust`
  * relationships (npc ↔ npc), `favor_owed` consequences (npc → campaign), and `unresolved_debt`
- * threads (npc → location). Event metadata points at one started turn.
+ * threads (npc → location). `deps` holds what both narrative tool classes take, over the real
+ * services; `overrides` replaces some of them. Event metadata points at one started turn.
  */
-export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
+export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -99,20 +102,20 @@ export function seedNarrativeToolContext(overrides: Partial<ToolContext> = {}) {
     explanations,
     pending: pendingNarrativeInfluences
   });
-  const ctx = createFakeToolContext({
-    campaignId,
+  const deps: NarrativeToolsDeps = {
     sessionId,
+    turnContextAvailable: true,
     transaction,
     eventLog,
+    getEventMetadata: () => ({ turnId: turn.id, policyVersionId: turn.policyVersionId }),
+    narrativeStateService,
     pendingNarrativeInfluences,
     narrativeInfluenceService,
-    narrativeStateService,
-    getEventMetadata: () => ({ turnId: turn.id, policyVersionId: turn.policyVersionId }),
     ...overrides
-  });
+  };
 
   return {
-    ctx,
+    deps,
     db,
     campaignId,
     eventLog,

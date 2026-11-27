@@ -184,6 +184,39 @@ describe('ResourceStateService', () => {
     ]);
   });
 
+  it('spends a resource of an encounter-entity subject', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const service = new ResourceStateService(resourceRepo, [
+      {
+        id: 'stamina',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 2 },
+        maxValue: { kind: 'fixed', value: 6 }
+      }
+    ]);
+    const subject: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
+
+    resourceRepo.upsert({
+      subject,
+      resourceId: 'stamina',
+      currentValue: 3,
+      maxValue: 6,
+      visibility: 'public'
+    });
+
+    expect(
+      service.spendResource({ subject, resourceId: 'stamina', amount: 1, reasonCode: 'bite' })
+    ).toEqual(
+      expect.objectContaining({
+        subject,
+        resourceId: 'stamina',
+        after: { currentValue: 2, maxValue: 6 }
+      })
+    );
+  });
+
   it('rejects invalid resource mutations', () => {
     const { service } = createContext();
 

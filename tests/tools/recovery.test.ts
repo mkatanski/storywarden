@@ -1,41 +1,56 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import type { EventLog } from '#domains/audit/index.js';
-import type { ToolContext } from '#tools/context.js';
-import { RecoveryTools } from '#tools/recovery.js';
+import { RecoveryTools, type RecoveryToolsDeps } from '#tools/recovery.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext, fakeStoredCharacter } from './support/fake-tool-context.js';
-import { seedToolContext } from './support/seed-tool-context.js';
+import { createFakeEventLog, fakeStoredCharacter, notStubbed } from './support/fakes.js';
+import { seedRuntimeState } from './support/seed-runtime-state.js';
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
-/** The recovery tools over the services of a seeded or fake tool context. */
-function buildRecoveryTools(ctx: ToolContext): RecoveryTools {
-  return new RecoveryTools({
-    campaignId: ctx.campaignId,
-    systemModuleId: ctx.systemModuleId,
-    systemModuleVersion: ctx.systemModuleVersion,
-    characters: ctx.characters,
-    sessionId: ctx.sessionId,
-    transaction: ctx.transaction,
-    eventLog: ctx.eventLog,
-    getEventMetadata: ctx.getEventMetadata,
-    runtimeSubjectEffects: ctx.effectRepo,
-    recoveryService: ctx.recoveryService
+/** The recovery tools over seeded runtime state, with `overrides` replacing some of their deps. */
+function setupSeeded(overrides: Partial<RecoveryToolsDeps> = {}) {
+  const seed = seedRuntimeState();
+  const tools = new RecoveryTools({
+    characterScope: seed.characterScope,
+    sessionId: seed.sessionId,
+    transaction: seed.transaction,
+    eventLog: seed.eventLog,
+    getEventMetadata: () => undefined,
+    runtimeSubjectEffects: seed.effectRepo,
+    recoveryService: seed.recoveryService,
+    ...overrides
   });
+
+  return { ...seed, registry: createToolRegistry([tools]) };
+}
+
+/** The recovery tools over fakes whose every method throws until `overrides` replaces it. */
+function setupFake(overrides: Partial<RecoveryToolsDeps> = {}) {
+  const tools = new RecoveryTools({
+    characterScope: { require: notStubbed('characterScope.require') },
+    sessionId: 'session-1',
+    transaction: (work) => work(),
+    eventLog: createFakeEventLog(),
+    getEventMetadata: () => undefined,
+    runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },
+    recoveryService: { applyRecovery: notStubbed('recoveryService.applyRecovery') },
+    ...overrides
+  });
+
+  return { registry: createToolRegistry([tools]) };
 }
 
 describe('recovery tools', () => {
   it('registers its tool', () => {
-    const registry = createToolRegistry([buildRecoveryTools(createFakeToolContext())]);
+    const { registry } = setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual(['apply_recovery']);
   });
 
   it('applies a recovery with resource, effect, and recovery_applied events', async () => {
-    const { ctx, eventLog, sessionId, resourceRepo, effectRepo } = seedToolContext();
-    const registry = createToolRegistry([buildRecoveryTools(ctx)]);
+    const { registry, eventLog, sessionId, resourceRepo, effectRepo } = setupSeeded();
 
     await expect(
       registry.execute('apply_recovery', {
@@ -90,8 +105,7 @@ describe('recovery tools', () => {
         return appendCount;
       }
     };
-    const { ctx, effectRepo, resourceRepo } = seedToolContext({ eventLog });
-    const registry = createToolRegistry([buildRecoveryTools(ctx)]);
+    const { registry, effectRepo, resourceRepo } = setupSeeded({ eventLog });
 
     await expect(
       registry.execute('apply_recovery', {
@@ -117,22 +131,18 @@ describe('recovery tools', () => {
       resourceChanges: [],
       effectChanges: []
     }));
-    const registry = createToolRegistry([
-      buildRecoveryTools(
-        createFakeToolContext({
-          characters: {
-            get: (id) =>
-              fakeStoredCharacter({
-                id,
-                campaignId: 'campaign-1',
-                systemModuleId: 'example-fantasy',
-                systemModuleVersion: '0.2.0'
-              })
-          },
-          recoveryService: { applyRecovery }
-        })
-      )
-    ]);
+    const { registry } = setupFake({
+      characterScope: {
+        require: (id) =>
+          fakeStoredCharacter({
+            id,
+            campaignId: 'campaign-1',
+            systemModuleId: 'example-fantasy',
+            systemModuleVersion: '0.2.0'
+          })
+      },
+      recoveryService: { applyRecovery }
+    });
 
     await registry.execute('apply_recovery', {
       characterId: 'pc_1',
@@ -151,9 +161,7 @@ describe('recovery tools', () => {
 
   it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
     const applyRecovery = vi.fn();
-    const registry = createToolRegistry([
-      buildRecoveryTools(createFakeToolContext({ recoveryService: { applyRecovery } }))
-    ]);
+    const { registry } = setupFake({ recoveryService: { applyRecovery } });
 
     for (const input of [
       { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },

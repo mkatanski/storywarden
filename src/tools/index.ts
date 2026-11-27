@@ -1,11 +1,9 @@
-export type { ToolContext, ToolEventMetadata } from './context.js';
-export { defineTool, type DefinedTool, type ToolSpec } from './define-tool.js';
+export type { CharacterProjectionRefreshReason } from './character-projection.js';
 export {
   createToolRegistry,
   type RegisteredTool,
   type ToolProvider,
-  type ToolRegistry,
-  type ToolTableEntry
+  type ToolRegistry
 } from './registry.js';
 export {
   characterSubjectRefInputSchema,
@@ -17,7 +15,6 @@ export {
   stringOrIntIdInputSchema,
   stringOrNumberIdInputSchema
 } from './schemas.js';
-export type { CharacterProjectionRefreshReason } from './support/runtime-events.js';
 export { assertToolOutput, invokeTool, type ToolContract } from './tool-contract.js';
 export {
   Tool,

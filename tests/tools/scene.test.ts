@@ -6,7 +6,7 @@ import { SqliteCheckpointService } from '#domains/campaign/checkpoints.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { SceneTools, type SceneToolsDeps } from '#tools/scene.js';
 import { DEFAULT_SCENE_STATE } from '#domains/campaign/sessions/support.js';
-import { createFakeEventLog } from './support/fake-tool-context.js';
+import { createFakeEventLog, notStubbed } from './support/fakes.js';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -25,12 +25,6 @@ function createSceneStore(initial: SceneState | null) {
     setSceneState: vi.fn((_sessionId: string, next: SceneState) => {
       scene = next;
     })
-  };
-}
-
-function notStubbed(path: string): () => never {
-  return () => {
-    throw new Error(`fake SceneToolsDeps: ${path} not stubbed`);
   };
 }
 

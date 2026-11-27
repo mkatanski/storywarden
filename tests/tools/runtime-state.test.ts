@@ -2,11 +2,10 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
-import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { RuntimeStateTools } from '#tools/runtime-state.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
-import { seedToolContext } from './support/seed-tool-context.js';
+import { RuntimeStateTools, type RuntimeStateToolsDeps } from '#tools/runtime-state.js';
+import { createFakeEventLog, notStubbed } from './support/fakes.js';
+import { seedRuntimeState } from './support/seed-runtime-state.js';
 
 const subjectSchema = z.object({ kind: z.string(), id: z.string() });
 
@@ -20,25 +19,50 @@ const runtimeStateSchema = z.object({
 
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
-/** The runtime-state tools over the services of a seeded or fake tool context. */
-function buildRuntimeStateTools(ctx: ToolContext): RuntimeStateTools {
-  return new RuntimeStateTools({
-    campaignId: ctx.campaignId,
-    systemModuleId: ctx.systemModuleId,
-    systemModuleVersion: ctx.systemModuleVersion,
-    characters: ctx.characters,
-    sessionId: ctx.sessionId,
-    transaction: ctx.transaction,
-    eventLog: ctx.eventLog,
-    getEventMetadata: ctx.getEventMetadata,
-    resourceStateService: ctx.resourceStateService,
-    effectStateService: ctx.effectStateService
+/** The runtime-state tools over seeded runtime state. */
+function setupSeeded() {
+  const seed = seedRuntimeState();
+  const tools = new RuntimeStateTools({
+    characterScope: seed.characterScope,
+    sessionId: seed.sessionId,
+    transaction: seed.transaction,
+    eventLog: seed.eventLog,
+    getEventMetadata: () => undefined,
+    resourceStateService: seed.resourceStateService,
+    effectStateService: seed.effectStateService
   });
+
+  return { ...seed, registry: createToolRegistry([tools]) };
+}
+
+function fakeResourceStateService(): RuntimeStateToolsDeps['resourceStateService'] {
+  return {
+    listResources: notStubbed('resourceStateService.listResources'),
+    restoreResource: notStubbed('resourceStateService.restoreResource'),
+    setResourceValue: notStubbed('resourceStateService.setResourceValue'),
+    spendResource: notStubbed('resourceStateService.spendResource')
+  };
+}
+
+/** The runtime-state tools over fakes whose every method throws until `overrides` replaces it. */
+function setupFake(overrides: Partial<RuntimeStateToolsDeps> = {}) {
+  const tools = new RuntimeStateTools({
+    characterScope: { require: notStubbed('characterScope.require') },
+    sessionId: 'session-1',
+    transaction: (work) => work(),
+    eventLog: createFakeEventLog(),
+    getEventMetadata: () => undefined,
+    resourceStateService: fakeResourceStateService(),
+    effectStateService: { listEffects: notStubbed('effectStateService.listEffects') },
+    ...overrides
+  });
+
+  return { registry: createToolRegistry([tools]) };
 }
 
 describe('runtime state tools', () => {
   it('registers its tools in declaration order', () => {
-    const registry = createToolRegistry([buildRuntimeStateTools(createFakeToolContext())]);
+    const { registry } = setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'get_character_runtime_state',
@@ -49,8 +73,7 @@ describe('runtime state tools', () => {
   });
 
   it('returns live resources and effects for one character', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
+    const { registry } = setupSeeded();
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
@@ -69,8 +92,7 @@ describe('runtime state tools', () => {
   });
 
   it('omits exclusiveSlotKey for effects without an exclusive slot', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
+    const { registry } = setupSeeded();
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: 'pc_1' })
@@ -81,8 +103,7 @@ describe('runtime state tools', () => {
   });
 
   it('spends, restores, and sets a resource with resource_state_changed events', async () => {
-    const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
+    const { registry, eventLog, sessionId } = setupSeeded();
 
     await expect(
       registry.execute('restore_resource', {
@@ -135,8 +156,7 @@ describe('runtime state tools', () => {
   });
 
   it('rejects characters outside the campaign scope', async () => {
-    const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
+    const { registry, eventLog, sessionId } = setupSeeded();
 
     await expect(
       registry.execute('spend_resource', {
@@ -151,13 +171,9 @@ describe('runtime state tools', () => {
 
   it('rejects a whitespace-only reasonCode before calling the resource service', async () => {
     const spendResource = vi.fn();
-    const ctx = createFakeToolContext();
-    const registry = createToolRegistry([
-      buildRuntimeStateTools({
-        ...ctx,
-        resourceStateService: { ...ctx.resourceStateService, spendResource }
-      })
-    ]);
+    const { registry } = setupFake({
+      resourceStateService: { ...fakeResourceStateService(), spendResource }
+    });
 
     await expect(
       registry.execute('spend_resource', {
@@ -176,48 +192,5 @@ describe('runtime state tools', () => {
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool spend_resource: /);
     expect(spendResource).not.toHaveBeenCalled();
-  });
-
-  it('supports subject-aware resource mutations for encounter entities with the same payload shape', () => {
-    const { ctx, eventLog, resourceRepo, sessionId } = seedToolContext();
-    const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
-
-    resourceRepo.upsert({
-      subject,
-      resourceId: 'stamina',
-      currentValue: 3,
-      maxValue: 6,
-      visibility: 'public'
-    });
-
-    expect(
-      buildRuntimeStateTools(ctx).spendSubjectResource({
-        subject,
-        resourceId: 'stamina',
-        amount: 1,
-        reasonCode: 'bite'
-      })
-    ).toEqual(
-      expect.objectContaining({
-        subject,
-        resourceId: 'stamina',
-        after: { currentValue: 2, maxValue: 6 }
-      })
-    );
-
-    const event = defined(eventLog.listRecent(sessionId, 1)[0]);
-
-    expect(event).toEqual(
-      expect.objectContaining({
-        kind: 'resource_state_changed',
-        payload: expect.objectContaining({
-          subject,
-          resourceId: 'stamina',
-          changeKind: 'spent',
-          reasonCode: 'bite'
-        })
-      })
-    );
-    expect(event.payload).not.toHaveProperty('characterId');
   });
 });

@@ -70,7 +70,8 @@ If you are running verification from repo root while extra git worktrees exist u
 - `tests/e2e/golden-session.test.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
 - `tests/apps/mcp-server/server.test.ts` mocks the MCP SDK and the registry, and checks that `startMcpServer` registers exactly the registry's tools and wraps replies
 - `tests/tools/tool-table.test.ts` pins the registration order of a session's registry (`ToolsModule` in `src/tools/tools-module.ts`), with and without a turn context, and checks every tool against its fixture in `tests/tools/fixtures/` (re-exported from `tests/tools/tool-fixtures.ts`): input and output parse, input parsing is idempotent, and both schemas convert to JSON Schema
-- `tests/tools/<domain>.test.ts` drive each domain's tools through `createToolRegistry`: a tool class is constructed with fakes of its services (`tests/tools/scene.test.ts`); a `defineTool` area runs with `createFakeToolContext` or a real-database context
+- `tests/tools/<area>.test.ts` drive each tool class through `createToolRegistry`. A test builds its class with only the deps that class takes: fakes, with `notStubbed` and `createFakeEventLog` from `tests/tools/support/fakes.ts` (`tests/tools/scene.test.ts`), or the real services of a seed over an in-memory database, `seedRuntimeState()` or `seedNarrativeState()` in `tests/tools/support/` (`tests/tools/effects.test.ts` uses both)
+- `tests/tools/registry.test.ts` and `tests/tools/tool-contract.test.ts` check the registry (order, availability, duplicate names) and the call contract every tool runs (input parsing, output validation, error texts)
 - `tests/tools/tool-decorator.test.ts` checks what `@Tool` registers, and holds the type-level checks: each `@ts-expect-error` there fails `npm run check` if TypeScript stops rejecting a method whose types do not match its schemas
 
 ## When To Add Tests

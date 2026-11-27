@@ -1,13 +1,63 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
-import { PowerTools } from '#tools/powers.js';
+import type { PackScopedRef } from '#domains/rules/index.js';
+import { PowerTools, type PowerToolsDeps } from '#tools/powers.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
-import { seedToolContext } from './support/seed-tool-context.js';
+import { createFakeEventLog, notStubbed } from './support/fakes.js';
+import { seedRuntimeState } from './support/seed-runtime-state.js';
+
+/**
+ * The power tools over seeded runtime state, with `overrides` replacing some of their deps. Every
+ * owner is granted `options.grantedPowerRefs`.
+ */
+function setupSeeded(
+  overrides: Partial<PowerToolsDeps> = {},
+  options: { grantedPowerRefs?: PackScopedRef[] } = {}
+) {
+  const seed = seedRuntimeState(options);
+  const tools = new PowerTools({
+    characterScope: seed.characterScope,
+    sessionId: seed.sessionId,
+    transaction: seed.transaction,
+    eventLog: seed.eventLog,
+    getEventMetadata: () => undefined,
+    ownedRuntimeCollections: seed.ownedRuntimeCollections,
+    refreshCharacterProjection: () => null,
+    reconciliationRecorder: seed.reconciliationRecorder,
+    ...overrides
+  });
+
+  return { ...seed, registry: createToolRegistry([tools]) };
+}
+
+function fakeOwnedRuntimeCollections(): PowerToolsDeps['ownedRuntimeCollections'] {
+  return {
+    preparePower: notStubbed('ownedRuntimeCollections.preparePower'),
+    unpreparePower: notStubbed('ownedRuntimeCollections.unpreparePower'),
+    listPowerState: notStubbed('ownedRuntimeCollections.listPowerState')
+  };
+}
+
+/** The power tools over fakes whose every method throws until `overrides` replaces it. */
+function setupFake(overrides: Partial<PowerToolsDeps> = {}) {
+  const tools = new PowerTools({
+    characterScope: { require: notStubbed('characterScope.require') },
+    sessionId: 'session-1',
+    transaction: (work) => work(),
+    eventLog: createFakeEventLog(),
+    getEventMetadata: () => undefined,
+    ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
+    refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
+    reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
+    ...overrides
+  });
+
+  return { registry: createToolRegistry([tools]) };
+}
 
 describe('power tools', () => {
   it('registers its tools in declaration order', () => {
-    const registry = createToolRegistry([new PowerTools(createFakeToolContext())]);
+    const { registry } = setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'list_power_state',
@@ -20,11 +70,10 @@ describe('power tools', () => {
     const refreshCharacterProjection = vi.fn(() => null);
     const owner = { kind: 'character', id: 'pc_1' };
     const powerRef = { kind: 'spell', id: 'bless' };
-    const { ctx, eventLog, sessionId } = seedToolContext(
+    const { registry, eventLog, sessionId } = setupSeeded(
       { refreshCharacterProjection },
       { grantedPowerRefs: [powerRef] }
     );
-    const registry = createToolRegistry([new PowerTools(ctx)]);
 
     await expect(registry.execute('prepare_power', { owner, powerRef })).resolves.toMatchObject({
       owner,
@@ -61,8 +110,7 @@ describe('power tools', () => {
   });
 
   it('rejects encounter-entity owners', async () => {
-    const { ctx } = seedToolContext();
-    const registry = createToolRegistry([new PowerTools(ctx)]);
+    const { registry } = setupSeeded();
 
     await expect(
       registry.execute('list_power_state', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -71,14 +119,10 @@ describe('power tools', () => {
 
   it('rejects a whitespace-only power ref id before calling the collection service', async () => {
     const preparePower = vi.fn();
-    // A plain fake: spreading the seeded context's service, a class instance, would drop its methods.
-    const ctx = createFakeToolContext();
-    const registry = createToolRegistry([
-      new PowerTools({
-        ...ctx,
-        ownedRuntimeCollections: { ...ctx.ownedRuntimeCollections, preparePower }
-      })
-    ]);
+    // A plain fake: spreading the seeded service, a class instance, would drop its methods.
+    const { registry } = setupFake({
+      ownedRuntimeCollections: { ...fakeOwnedRuntimeCollections(), preparePower }
+    });
 
     await expect(
       registry.execute('prepare_power', {

@@ -1,12 +1,12 @@
 import type { Visibility } from '#shared/visibility.js';
-import type {
-  CharacterReconciliationRecorder,
-  CharacterStateReconciliation,
-  ResourceMutationResult,
-  RuntimeSubjectRef
-} from '#domains/actors/index.js';
+import type { ResourceMutationResult, RuntimeSubjectRef } from '#domains/actors/index.js';
 import type { EventLog, EventMetadata } from '#domains/audit/index.js';
 
+// The two actor-state events the tools write: `resource_state_changed` (the runtime-state and
+// recovery tools) and `effect_state_changed` (the effect and recovery tools). `source` tells which
+// kind of tool made the change.
+
+/** Appends `resource_state_changed` for one resource mutation, with the mutation's visibility. */
 export function appendResourceStateChangedEvent(input: {
   eventLog: Pick<EventLog, 'append'>;
   metadata?: EventMetadata;
@@ -31,6 +31,7 @@ export function appendResourceStateChangedEvent(input: {
   );
 }
 
+/** Appends `effect_state_changed` for one effect state change. */
 export function appendEffectStateChangedEvent(input: {
   eventLog: Pick<EventLog, 'append'>;
   metadata?: EventMetadata;
@@ -71,29 +72,4 @@ export function appendEffectStateChangedEvent(input: {
     input.visibility,
     input.metadata
   );
-}
-
-export type CharacterProjectionRefreshReason =
-  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
-
-/** What `refreshCharacterProjection` uses: the refresh itself, and the reconciliation recorder. */
-export type CharacterProjectionRefresh = {
-  refreshCharacterProjection: (input: {
-    characterId: string;
-    reason: CharacterProjectionRefreshReason;
-  }) => CharacterStateReconciliation | null;
-  reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
-};
-
-/** Refreshes the character's projection and records the reconciliation, if the refresh made one. */
-export function refreshCharacterProjection(
-  refresh: CharacterProjectionRefresh,
-  characterId: string,
-  reason: CharacterProjectionRefreshReason
-): void {
-  const reconciliation = refresh.refreshCharacterProjection({ characterId, reason });
-
-  if (reconciliation) {
-    refresh.reconciliationRecorder.record({ characterId, reconciliation });
-  }
 }
