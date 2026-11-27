@@ -4,7 +4,8 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
+import { parseGmInput } from '../../support/gm-input.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -24,7 +25,7 @@ describe('createLiveSession', () => {
             stepPrompt: 'Scout or Hedge Mage?',
             suggestedStepId: 'archetype'
           }),
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 
@@ -126,27 +127,15 @@ describe('createLiveSession', () => {
   });
 
   it('scopes live-session character surfaces to the pinned module coordinates', async () => {
-    let matchingCharacterId: string | null = null;
     const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (input, context) =>
-          promiseTry(() => {
-            if (input === 'Check the scoped party.') {
-              expect(context.contextPacket.party).toEqual([
-                expect.objectContaining({
-                  id: matchingCharacterId,
-                  displayName: 'Mira'
-                })
-              ]);
-            }
-
-            return 'unused';
-          })
+        agentRuntime: scripted.runtime
       }
     );
 
@@ -162,7 +151,6 @@ describe('createLiveSession', () => {
     ).run(mismatchedCharacterId);
 
     const scopedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
-    matchingCharacterId = scopedCharacterId;
 
     expect(session.characters.list()).toEqual([
       expect.objectContaining({
@@ -210,7 +198,21 @@ describe('createLiveSession', () => {
       value: { characterId: scopedCharacterId, displayName: 'Mira' }
     });
 
+    let partyInTurn: unknown;
+    scripted.queueRuns(({ input }) => {
+      partyInTurn = parseGmInput(input).packet.party;
+
+      return 'unused';
+    });
+
     await session.runGmTurn('Check the scoped party.');
+
+    expect(partyInTurn).toEqual([
+      expect.objectContaining({
+        id: scopedCharacterId,
+        displayName: 'Mira'
+      })
+    ]);
   });
 
   it('rolls back imported character writes when reconciliation audit append fails', async () => {
@@ -221,7 +223,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -276,7 +278,7 @@ describe('createLiveSession', () => {
             stepPrompt: 'Scout or Hedge Mage?',
             suggestedStepId: 'archetype'
           }),
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -334,7 +336,6 @@ describe('createLiveSession', () => {
 
   it('reconciles existing campaign characters into runtime state on startup without spamming repeat events', async () => {
     const dataDir = await createTempDir();
-    let characterId = '';
 
     const session = createLiveSession(
       {
@@ -342,11 +343,11 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 
-    characterId = session.characters.importTemplate('apprentice-scout').characterId;
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -356,29 +357,14 @@ describe('createLiveSession', () => {
        WHERE subject_kind = 'character' AND subject_id = ?`
     ).run(characterId);
 
+    const restartScripted = createScriptedAgentRuntime();
     const restartedSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, _context, helpers) => {
-          const runtimeState = (await helpers.registry.execute('get_character_runtime_state', {
-            characterId
-          })) as {
-            resources: Array<{ resourceId: string; currentValue: number; maxValue: number }>;
-          };
-
-          expect(runtimeState.resources).toEqual([
-            expect.objectContaining({
-              resourceId: 'stamina',
-              currentValue: 6,
-              maxValue: 6
-            })
-          ]);
-
-          return 'startup reconciled';
-        }
+        agentRuntime: restartScripted.runtime
       }
     );
 
@@ -403,9 +389,28 @@ describe('createLiveSession', () => {
       })
     ]);
 
+    restartScripted.queueRuns({
+      toolCalls: [{ name: 'get_character_runtime_state', arguments: { characterId } }],
+      reply: 'startup reconciled'
+    });
+
     await expect(restartedSession.runGmTurn('Check runtime state.')).resolves.toEqual({
       text: 'startup reconciled'
     });
+    expect(restartScripted.toolCalls).toEqual([
+      expect.objectContaining({
+        name: 'get_character_runtime_state',
+        result: expect.objectContaining({
+          resources: [
+            expect.objectContaining({
+              resourceId: 'stamina',
+              currentValue: 6,
+              maxValue: 6
+            })
+          ]
+        })
+      })
+    ]);
 
     const secondRestart = createLiveSession(
       {
@@ -413,7 +418,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unchanged')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 
@@ -436,7 +441,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 
@@ -461,7 +466,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unchanged')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 

@@ -6,8 +6,9 @@ import { expect } from '../../../support/expect.js';
 import { createTuiController, type TuiController } from '#apps/tui/controller/create-controller.js';
 import type { Reply } from '#apps/tui/controller/state.js';
 import { openStorage, type Storage } from '#composition/storage.js';
-import { promiseTry } from '#shared/promise-try.js';
 import { openStorywarden, type Storywarden, type StorywardenOptions } from '#use-cases/index.js';
+import { parseGmInput } from '../../../support/gm-input.js';
+import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
 
 const CHARACTER_ONBOARDING =
   'Create or import the first playable character before the campaign can start. Use /character create <prompt> or /character import <template-id>.';
@@ -94,15 +95,20 @@ describe('the TUI controller on the real facade', () => {
   it('creates a campaign through the dialog, imports a character, and opens the session', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const { storywarden, controller } = open(dataDir, {
-      runNarration: (input) => Promise.resolve(`GM: ${input}`),
-      runLifecycleNarration: (_input, context) =>
-        promiseTry(() =>
-          context.lifecycleKind === 'session_wrap_up'
-            ? 'Wrap-up: The camp settles.'
-            : `Opening: ${String(context.openingKind)}`
-        )
+    const scripted = createScriptedAgentRuntime({
+      respond: ({ input }) => {
+        const parsed = parseGmInput(input);
+
+        if (parsed.kind === 'turn') {
+          return `GM: ${parsed.request}`;
+        }
+
+        return parsed.lifecycleKind === 'session_wrap_up'
+          ? 'Wrap-up: The camp settles.'
+          : `Opening: ${String(parsed.openingKind)}`;
+      }
     });
+    const { storywarden, controller } = open(dataDir, { agentRuntime: scripted.runtime });
 
     await expect(controller.submit('/systems')).resolves.toEqual([
       {
@@ -173,17 +179,13 @@ describe('the TUI controller on the real facade', () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     let openingFails = true;
-    const { storywarden, controller } = open(dataDir, {
-      runNarration: () => Promise.resolve('unused'),
-      runLifecycleNarration: (_input, context) =>
-        promiseTry(() => {
-          if (openingFails) {
-            throw new Error('opening failed');
-          }
-
-          return `Opening: ${String(context.openingKind)}`;
-        })
+    const scripted = createScriptedAgentRuntime({
+      respond: ({ input }) =>
+        openingFails
+          ? Promise.reject(new Error('opening failed'))
+          : `Opening: ${String(parseGmInput(input).openingKind)}`
     });
+    const { storywarden, controller } = open(dataDir, { agentRuntime: scripted.runtime });
 
     await createCampaignThroughDialog(controller, 'Ashfall');
 

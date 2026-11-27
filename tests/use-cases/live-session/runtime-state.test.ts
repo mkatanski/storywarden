@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import { z } from 'zod';
 import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
@@ -12,6 +13,7 @@ import { createCharacterRepository } from '#domains/actors/characters/character-
 import { createEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
 import { createRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
 import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import {
   cleanupTempDirs,
   createTempDir,
@@ -21,10 +23,21 @@ import {
 
 afterEach(cleanupTempDirs);
 
+const appliedEffectSchema = z.looseObject({ effectStateId: z.string() });
+const effectExpirySchema = z.looseObject({
+  expiringEffectIds: z.array(z.string()),
+  durationUpdates: z.array(z.looseObject({ effectStateId: z.string() }))
+});
+const recoveryResultSchema = z.looseObject({
+  resourceChanges: z.array(z.looseObject({ after: z.looseObject({ currentValue: z.number() }) }))
+});
+const ownedItemSchema = z.looseObject({ id: z.string() });
+const encounterEntitySchema = z.looseObject({ id: z.string(), displayName: z.string() });
+
 describe('createLiveSession', () => {
   it('routes runtime resource, effect, expiry, and recovery tools through the live session and keeps hidden changes in /audit', async () => {
     const dataDir = await createTempDir();
-    let characterId = '';
+    const scripted = createScriptedAgentRuntime();
 
     const session = createLiveSession(
       {
@@ -32,128 +45,11 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, _context, helpers) => {
-          const runtimeState = (await helpers.registry.execute('get_character_runtime_state', {
-            characterId
-          })) as {
-            subject: { kind: string; id: string };
-            resources: Array<{ resourceId: string; currentValue: number; maxValue: number }>;
-            effects: Array<{ id: string }>;
-          };
-
-          expect(runtimeState).toMatchObject({
-            subject: { kind: 'character', id: characterId },
-            resources: [
-              {
-                resourceId: 'stamina',
-                currentValue: 6,
-                maxValue: 6
-              }
-            ],
-            effects: []
-          });
-
-          const spent = (await helpers.registry.execute('spend_resource', {
-            characterId,
-            resourceId: 'stamina',
-            amount: 2,
-            reasonCode: 'ability_used'
-          })) as {
-            after: { currentValue: number };
-          };
-          expect(spent.after.currentValue).toBe(4);
-
-          const restored = (await helpers.registry.execute('restore_resource', {
-            characterId,
-            resourceId: 'stamina',
-            amount: 1,
-            reasonCode: 'catch_breath'
-          })) as {
-            after: { currentValue: number };
-          };
-          expect(restored.after.currentValue).toBe(5);
-
-          const set = (await helpers.registry.execute('set_resource_value', {
-            characterId,
-            resourceId: 'stamina',
-            value: 3,
-            reasonCode: 'gm_adjustment'
-          })) as {
-            after: { currentValue: number };
-          };
-          expect(set.after.currentValue).toBe(3);
-
-          const applied = (await helpers.registry.execute('apply_effect', {
-            characterId,
-            effectId: 'watchful_focus',
-            reasonCode: 'ability_used',
-            state: { source: 'test' }
-          })) as {
-            effectStateId: string;
-          };
-          expect(applied.effectStateId).toEqual(expect.any(String));
-
-          const expiry = (await helpers.registry.execute('evaluate_effect_expiry', {
-            characterId,
-            context: {
-              kind: 'step_advanced',
-              counter: 'round',
-              amount: 10
-            }
-          })) as {
-            expiringEffectIds: string[];
-            durationUpdates: Array<{ effectStateId: string }>;
-          };
-          expect(expiry.expiringEffectIds).toEqual([applied.effectStateId]);
-          expect(expiry.durationUpdates).toEqual([]);
-
-          const expired = (await helpers.registry.execute('expire_effects', {
-            effectStateIds: expiry.expiringEffectIds,
-            durationUpdates: expiry.durationUpdates,
-            reasonCode: 'duration_elapsed'
-          })) as {
-            expiredEffectIds: string[];
-          };
-          expect(expired.expiredEffectIds).toEqual([applied.effectStateId]);
-
-          const secondEffect = (await helpers.registry.execute('apply_effect', {
-            characterId,
-            effectId: 'watchful_focus',
-            reasonCode: 'ability_used'
-          })) as {
-            effectStateId: string;
-          };
-
-          const removed = (await helpers.registry.execute('remove_effect', {
-            effectStateId: secondEffect.effectStateId,
-            reasonCode: 'effect_removed'
-          })) as {
-            effectStateId: string;
-          };
-          expect(removed.effectStateId).toBe(secondEffect.effectStateId);
-
-          const recovery = (await helpers.registry.execute('apply_recovery', {
-            characterId,
-            recoveryId: 'breather',
-            context: {
-              elapsed: {
-                unit: 'minute',
-                amount: 10
-              },
-              interrupted: false
-            },
-            reasonCode: 'short_rest'
-          })) as {
-            resourceChanges: Array<{ after: { currentValue: number } }>;
-          };
-          expect(recovery.resourceChanges[0]?.after.currentValue).toBe(6);
-
-          return 'Runtime tools executed';
-        }
+        agentRuntime: scripted.runtime
       }
     );
 
-    characterId = session.characters.importTemplate('apprentice-scout').characterId;
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -164,9 +60,119 @@ describe('createLiveSession', () => {
        WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
+    scripted.queueRuns(async ({ callTool }) => {
+      await callTool('get_character_runtime_state', { characterId });
+      await callTool('spend_resource', {
+        characterId,
+        resourceId: 'stamina',
+        amount: 2,
+        reasonCode: 'ability_used'
+      });
+      await callTool('restore_resource', {
+        characterId,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'catch_breath'
+      });
+      await callTool('set_resource_value', {
+        characterId,
+        resourceId: 'stamina',
+        value: 3,
+        reasonCode: 'gm_adjustment'
+      });
+      await callTool('apply_effect', {
+        characterId,
+        effectId: 'watchful_focus',
+        reasonCode: 'ability_used',
+        state: { source: 'test' }
+      });
+
+      const expiry = effectExpirySchema.parse(
+        await callTool('evaluate_effect_expiry', {
+          characterId,
+          context: {
+            kind: 'step_advanced',
+            counter: 'round',
+            amount: 10
+          }
+        })
+      );
+
+      await callTool('expire_effects', {
+        effectStateIds: expiry.expiringEffectIds,
+        durationUpdates: expiry.durationUpdates,
+        reasonCode: 'duration_elapsed'
+      });
+
+      const secondEffect = appliedEffectSchema.parse(
+        await callTool('apply_effect', {
+          characterId,
+          effectId: 'watchful_focus',
+          reasonCode: 'ability_used'
+        })
+      );
+
+      await callTool('remove_effect', {
+        effectStateId: secondEffect.effectStateId,
+        reasonCode: 'effect_removed'
+      });
+      await callTool('apply_recovery', {
+        characterId,
+        recoveryId: 'breather',
+        context: {
+          elapsed: {
+            unit: 'minute',
+            amount: 10
+          },
+          interrupted: false
+        },
+        reasonCode: 'short_rest'
+      });
+
+      return 'Runtime tools executed';
+    });
+
     await expect(session.runGmTurn('Run runtime tools.')).resolves.toEqual({
       text: 'Runtime tools executed'
     });
+
+    const [appliedEffectStateId, secondEffectStateId] = scripted.toolCalls
+      .filter((call) => call.name === 'apply_effect')
+      .map((call) => appliedEffectSchema.parse(call.result).effectStateId);
+    const recovery = recoveryResultSchema.parse(
+      scripted.toolCalls.find((call) => call.name === 'apply_recovery')?.result
+    );
+
+    expect(appliedEffectStateId).toEqual(expect.any(String));
+    expect(scripted.toolCalls.map(({ name, result }) => ({ name, result }))).toMatchObject([
+      {
+        name: 'get_character_runtime_state',
+        result: {
+          subject: { kind: 'character', id: characterId },
+          resources: [
+            {
+              resourceId: 'stamina',
+              currentValue: 6,
+              maxValue: 6
+            }
+          ],
+          effects: []
+        }
+      },
+      { name: 'spend_resource', result: { after: { currentValue: 4 } } },
+      { name: 'restore_resource', result: { after: { currentValue: 5 } } },
+      { name: 'set_resource_value', result: { after: { currentValue: 3 } } },
+      { name: 'apply_effect', result: { effectStateId: appliedEffectStateId } },
+      {
+        name: 'evaluate_effect_expiry',
+        result: { expiringEffectIds: [appliedEffectStateId], durationUpdates: [] }
+      },
+      { name: 'expire_effects', result: { expiredEffectIds: [appliedEffectStateId] } },
+      { name: 'apply_effect', result: { effectStateId: secondEffectStateId } },
+      { name: 'remove_effect', result: { effectStateId: secondEffectStateId } },
+      { name: 'apply_recovery' }
+    ]);
+    expect(recovery.resourceChanges[0]?.after.currentValue).toBe(6);
 
     const runtimeEvents = session
       .listEvents(100)
@@ -300,6 +306,7 @@ describe('createLiveSession', () => {
       }
     });
 
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -308,62 +315,67 @@ describe('createLiveSession', () => {
       {
         campaignId,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
-        runNarration: async (_input, _context, helpers) => {
-          await expect(
-            helpers.registry.execute('list_power_state', {
-              owner: { kind: 'character', id: characterId }
-            })
-          ).resolves.toEqual({
-            granted: [
-              {
-                owner: { kind: 'character', id: characterId },
-                powerRef: { kind: 'spell', id: 'bless' },
-                source: 'lookup'
-              }
-            ],
-            prepared: []
-          });
-
-          await expect(
-            helpers.registry.execute('prepare_power', {
-              owner: { kind: 'character', id: characterId },
-              powerRef: { kind: 'spell', id: 'bless' }
-            })
-          ).resolves.toEqual({
-            owner: { kind: 'character', id: characterId },
-            powerRef: { kind: 'spell', id: 'bless' },
-            preparedAt: expect.any(String)
-          });
-
-          await expect(
-            helpers.registry.execute('list_power_state', {
-              owner: { kind: 'character', id: characterId }
-            })
-          ).resolves.toEqual({
-            granted: [
-              {
-                owner: { kind: 'character', id: characterId },
-                powerRef: { kind: 'spell', id: 'bless' },
-                source: 'lookup'
-              }
-            ],
-            prepared: [
-              {
-                owner: { kind: 'character', id: characterId },
-                powerRef: { kind: 'spell', id: 'bless' },
-                preparedAt: expect.any(String)
-              }
-            ]
-          });
-
-          return 'prepared';
-        }
+        agentRuntime: scripted.runtime
       }
     );
+
+    scripted.queueRuns({
+      toolCalls: [
+        {
+          name: 'list_power_state',
+          arguments: { owner: { kind: 'character', id: characterId } }
+        },
+        {
+          name: 'prepare_power',
+          arguments: {
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' }
+          }
+        },
+        {
+          name: 'list_power_state',
+          arguments: { owner: { kind: 'character', id: characterId } }
+        }
+      ],
+      reply: 'prepared'
+    });
 
     await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
       text: 'prepared'
     });
+    expect(scripted.toolCalls.map((call) => call.result)).toEqual([
+      {
+        granted: [
+          {
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' },
+            source: 'lookup'
+          }
+        ],
+        prepared: []
+      },
+      {
+        owner: { kind: 'character', id: characterId },
+        powerRef: { kind: 'spell', id: 'bless' },
+        preparedAt: expect.any(String)
+      },
+      {
+        granted: [
+          {
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' },
+            source: 'lookup'
+          }
+        ],
+        prepared: [
+          {
+            owner: { kind: 'character', id: characterId },
+            powerRef: { kind: 'spell', id: 'bless' },
+            preparedAt: expect.any(String)
+          }
+        ]
+      }
+    ]);
     expect(session.listEvents(20)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -479,6 +491,7 @@ describe('createLiveSession', () => {
       }
     });
 
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -487,23 +500,27 @@ describe('createLiveSession', () => {
       {
         campaignId,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
-        runNarration: async (_input, _context, helpers) => {
-          const item = (await helpers.registry.execute('grant_owned_item', {
-            owner: { kind: 'character', id: characterId },
-            itemRef: { kind: 'item', id: 'chain_mail' },
-            quantity: 1
-          })) as { id: string };
-
-          await helpers.registry.execute('set_owned_item_location', {
-            itemInstanceId: item.id,
-            location: 'equipped',
-            assignmentKey: 'armor'
-          });
-
-          return 'equipped';
-        }
+        agentRuntime: scripted.runtime
       }
     );
+
+    scripted.queueRuns(async ({ callTool }) => {
+      const item = ownedItemSchema.parse(
+        await callTool('grant_owned_item', {
+          owner: { kind: 'character', id: characterId },
+          itemRef: { kind: 'item', id: 'chain_mail' },
+          quantity: 1
+        })
+      );
+
+      await callTool('set_owned_item_location', {
+        itemInstanceId: item.id,
+        location: 'equipped',
+        assignmentKey: 'armor'
+      });
+
+      return 'equipped';
+    });
 
     await expect(session.runGmTurn('Equip the chain mail.')).resolves.toEqual({
       text: 'equipped'
@@ -602,6 +619,7 @@ describe('createLiveSession', () => {
       }
     });
 
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -610,80 +628,86 @@ describe('createLiveSession', () => {
       {
         campaignId,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
-        runNarration: async (_input, _context, helpers) => {
-          const item = (await helpers.registry.execute('grant_owned_item', {
-            owner: { kind: 'character', id: characterId },
-            itemRef: { kind: 'item', id: 'mace' },
-            quantity: 1
-          })) as { id: string };
-
-          await helpers.registry.execute('set_owned_item_location', {
-            itemInstanceId: item.id,
-            location: 'assigned',
-            assignmentKey: 'main_hand'
-          });
-          await helpers.registry.execute('prepare_power', {
-            owner: { kind: 'character', id: characterId },
-            powerRef: { kind: 'spell', id: 'bless' }
-          });
-          await helpers.registry.execute('start_combat', {
-            encounterId: 'enc_1',
-            counterKey: 'round',
-            combatants: [
-              {
-                combatantId: characterId,
-                displayName: 'Seren',
-                subject: { kind: 'character', id: characterId },
-                sideKey: 'party'
-              }
-            ],
-            initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
-            activeCombatantId: characterId
-          });
-
-          const entity = (await helpers.registry.execute('instantiate_encounter_entity', {
-            encounterId: 'enc_1',
-            blueprintRef: { kind: 'creature', id: 'wolf' },
-            displayNameOverride: 'Hungry Wolf',
-            sideKey: 'foes'
-          })) as { id: string; displayName: string };
-          entityId = entity.id;
-
-          await helpers.registry.execute('add_combatant', {
-            encounterId: 'enc_1',
-            combatantId: entity.id,
-            displayName: entity.displayName,
-            subject: { kind: 'encounter_entity', id: entity.id },
-            sideKey: 'foes'
-          });
-
-          resources.upsert({
-            subject: { kind: 'encounter_entity', id: entity.id },
-            resourceId: 'hp',
-            currentValue: 11,
-            maxValue: 11,
-            visibility: 'public'
-          });
-          effects.create({
-            id: 'fx_wolf_1',
-            subject: { kind: 'encounter_entity', id: entity.id },
-            effectId: 'pack_tactics',
-            status: 'active',
-            visibility: 'public',
-            durationJson: JSON.stringify({ kind: 'indefinite' }),
-            stateJson: '{}',
-            appliedAt: '2026-04-22T12:10:00.000Z'
-          });
-
-          await helpers.registry.execute('remove_encounter_entity', {
-            entityId: entity.id,
-            reasonCode: 'fled'
-          });
-
-          return 'runtime ok';
-        }
+        agentRuntime: scripted.runtime
       }
     );
+
+    scripted.queueRuns(async ({ callTool }) => {
+      const item = ownedItemSchema.parse(
+        await callTool('grant_owned_item', {
+          owner: { kind: 'character', id: characterId },
+          itemRef: { kind: 'item', id: 'mace' },
+          quantity: 1
+        })
+      );
+
+      await callTool('set_owned_item_location', {
+        itemInstanceId: item.id,
+        location: 'assigned',
+        assignmentKey: 'main_hand'
+      });
+      await callTool('prepare_power', {
+        owner: { kind: 'character', id: characterId },
+        powerRef: { kind: 'spell', id: 'bless' }
+      });
+      await callTool('start_combat', {
+        encounterId: 'enc_1',
+        counterKey: 'round',
+        combatants: [
+          {
+            combatantId: characterId,
+            displayName: 'Seren',
+            subject: { kind: 'character', id: characterId },
+            sideKey: 'party'
+          }
+        ],
+        initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
+        activeCombatantId: characterId
+      });
+
+      const entity = encounterEntitySchema.parse(
+        await callTool('instantiate_encounter_entity', {
+          encounterId: 'enc_1',
+          blueprintRef: { kind: 'creature', id: 'wolf' },
+          displayNameOverride: 'Hungry Wolf',
+          sideKey: 'foes'
+        })
+      );
+      entityId = entity.id;
+
+      await callTool('add_combatant', {
+        encounterId: 'enc_1',
+        combatantId: entity.id,
+        displayName: entity.displayName,
+        subject: { kind: 'encounter_entity', id: entity.id },
+        sideKey: 'foes'
+      });
+
+      resources.upsert({
+        subject: { kind: 'encounter_entity', id: entity.id },
+        resourceId: 'hp',
+        currentValue: 11,
+        maxValue: 11,
+        visibility: 'public'
+      });
+      effects.create({
+        id: 'fx_wolf_1',
+        subject: { kind: 'encounter_entity', id: entity.id },
+        effectId: 'pack_tactics',
+        status: 'active',
+        visibility: 'public',
+        durationJson: JSON.stringify({ kind: 'indefinite' }),
+        stateJson: '{}',
+        appliedAt: '2026-04-22T12:10:00.000Z'
+      });
+
+      await callTool('remove_encounter_entity', {
+        entityId: entity.id,
+        reasonCode: 'fled'
+      });
+
+      return 'runtime ok';
+    });
 
     await expect(session.runGmTurn('Run runtime proof.')).resolves.toEqual({
       text: 'runtime ok'

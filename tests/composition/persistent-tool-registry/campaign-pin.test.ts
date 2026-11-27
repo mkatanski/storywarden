@@ -7,6 +7,7 @@ import { createCampaignRepository } from '#domains/campaign/campaign-repository.
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -19,9 +20,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -76,9 +75,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const mismatchedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
@@ -150,9 +147,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -197,9 +192,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -223,9 +216,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -268,9 +259,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -294,9 +283,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const registry = createPersistentToolRegistry({
