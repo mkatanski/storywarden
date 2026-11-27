@@ -49,6 +49,15 @@ export function createDatabase(filename: string): GameDb {
   return db;
 }
 
+/**
+ * Runs `work` in a transaction on `db` and returns its result. A call inside another transaction
+ * becomes a savepoint. Repositories call this instead of `db.transaction(work)`, which only
+ * builds the wrapper and does nothing until the wrapper is called.
+ */
+export function runInTransaction<T>(db: GameDb, work: () => T): T {
+  return db.transaction(work)();
+}
+
 function listMigrationFiles() {
   return fs
     .readdirSync(new URL('./migrations/', import.meta.url))
