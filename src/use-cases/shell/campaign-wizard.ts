@@ -1,13 +1,8 @@
-import {
-  buildCampaignDir,
-  ensureCampaignPolicyFile,
-  playModeSchema,
-  type PlayMode
-} from '#domains/campaign/index.js';
+import { playModeSchema, type PlayMode } from '#domains/campaign/index.js';
 import { createCampaignServices } from '../campaign-services.js';
-import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
+import { createCampaignWithPolicy } from '../storywarden/campaign-records.js';
+import { findInstalledSystem } from '../storywarden/systems.js';
 import { beginCharacterOnboarding } from './character-onboarding.js';
-import { getInstalledSystem, getInstalledSystems } from './installed-systems.js';
 import { CHARACTER_ONBOARDING_MESSAGE } from './messages.js';
 import type {
   CreateCampaignStep,
@@ -54,9 +49,7 @@ function answerSystemStep(
     return { output: 'Enter the system as <system-id>@<version>.' };
   }
 
-  const installedSystem = getInstalledSystems().find(
-    (system) => system.id === systemId && system.version === systemVersion
-  );
+  const installedSystem = findInstalledSystem(systemId, systemVersion);
 
   if (!installedSystem) {
     return {
@@ -119,38 +112,24 @@ function answerPlayModeStep(
     return { output: 'Play mode must be one of: solo, kids, mixed.' };
   }
 
-  const campaignId = campaigns.create({
-    name: current.campaignName,
-    playMode,
-    systemModuleId: current.systemId,
-    systemModuleVersion: current.systemVersion,
-    activePolicyVersion: 1
-  });
-  const campaign = campaigns.get(campaignId);
-
-  if (!campaign) {
-    throw new Error(`Missing campaign after creation: ${campaignId}`);
-  }
-
-  ensureCampaignPolicyFile({
-    campaignDir: buildCampaignDir(dataDir, campaignId),
-    locale: campaign.locale,
-    version: campaign.activePolicyVersion
-  });
-
+  const campaign = createCampaignWithPolicy(
+    { dataDir, campaigns },
+    {
+      name: current.campaignName,
+      playMode,
+      systemModuleId: current.systemId,
+      systemModuleVersion: current.systemVersion
+    }
+  );
   const services = createCampaignServices({
     dataDir,
-    campaignId,
-    advancementDerivedStateLookup:
-      options.advancementDerivedStateLookup ??
-      createSystemRuntimeSupport(
-        getInstalledSystem(campaign.systemModuleId, campaign.systemModuleVersion)
-      ).advancementDerivedStateLookup,
+    campaignId: campaign.id,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
 
   return beginCharacterOnboarding(deps.state, {
-    campaignId,
+    campaignId: campaign.id,
     campaignName: campaign.name,
     playMode: campaign.playMode,
     services

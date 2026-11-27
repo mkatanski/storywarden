@@ -1,11 +1,6 @@
 import path from 'node:path';
-import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
-import {
-  createCampaignRuntime,
-  openStorage,
-  type CampaignRuntimeInput
-} from '#composition/index.js';
+import { openStorage, type CampaignRuntimeInput } from '#composition/index.js';
+import { createOnboardingRuntime } from './storywarden/onboarding.js';
 
 /**
  * Character onboarding services for the shell, before the campaign has any session. Built from the
@@ -24,16 +19,11 @@ export function createCampaignServices(input: {
     throw new Error(`Missing campaign: ${input.campaignId}`);
   }
 
-  const { characterService, creationService, characterScope } = createCampaignRuntime(storage, {
+  const { characterService, creationService, characterScope } = createOnboardingRuntime(
+    storage,
     campaign,
-    system: loadPinnedSystemModule(
-      DEFAULT_SYSTEMS_ROOT,
-      campaign.systemModuleId,
-      campaign.systemModuleVersion
-    ),
-    advancementDerivedStateLookup: input.advancementDerivedStateLookup,
-    generateCharacterSuggestion: input.generateCharacterSuggestion
-  });
+    input
+  );
 
   return {
     campaign,

@@ -65,12 +65,7 @@ export async function finishOnboardingIfReady(context: ShellContext) {
     return null;
   }
 
-  return attachToCampaignSession(context, {
-    campaignId: onboarding.campaignId,
-    campaignName: onboarding.campaignName,
-    playMode: onboarding.playMode,
-    preferredOpeningKind: 'new_session'
-  });
+  return attachToCampaignSession(context, onboarding.campaignId);
 }
 
 async function importCharacter(

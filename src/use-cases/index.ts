@@ -3,6 +3,8 @@ export type { CliShell } from './shell.js';
 export type { Phase, ShellViewState } from './shell/types.js';
 export { COMMAND_CATALOG } from './command-catalog.js';
 export type { CommandSuggestion } from './command-catalog.js';
+export { openStorywarden } from './storywarden.js';
+export type { StorywardenOptions } from './storywarden.js';
 export { PLAY_MODES, parsePlayMode } from './api/play-modes.js';
 export type {
   CampaignCharacters,

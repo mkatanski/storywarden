@@ -1,32 +1,10 @@
-import { toDirectoryUrl } from '#domains/campaign/index.js';
+import { listSystemSummaries } from '../storywarden/systems.js';
 import type { ShellResponse } from './types.js';
 import { promiseTry } from '#shared/promise-try.js';
-import { discoverInstalledModules } from '#system-modules/discovery.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
-
-const SYSTEMS_ROOT = new URL('../../../systems/', import.meta.url);
-
-export function getInstalledSystems() {
-  return discoverInstalledModules(SYSTEMS_ROOT).map((entry) =>
-    loadSystemModule(toDirectoryUrl(entry.rootDir))
-  );
-}
-
-export function getInstalledSystem(systemModuleId: string, systemModuleVersion: string) {
-  const system = getInstalledSystems().find(
-    (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
-  );
-
-  if (!system) {
-    throw new Error(`Installed system not found: ${systemModuleId}@${systemModuleVersion}`);
-  }
-
-  return system;
-}
 
 export function listSystems(): Promise<ShellResponse> {
   return promiseTry(() => {
-    const systems = getInstalledSystems();
+    const systems = listSystemSummaries();
 
     return {
       output:

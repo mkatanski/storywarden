@@ -1,5 +1,6 @@
-import type { createLiveSession } from '../bootstrap.js';
+import type { LiveSession } from '../bootstrap.js';
 import type { CampaignServices } from '../campaign-services.js';
+import type { StorywardenOptions } from '../storywarden/types.js';
 import type { EnvInput } from '#infra/config/env.js';
 import type {
   PlayMode,
@@ -7,21 +8,13 @@ import type {
   SessionRepository
 } from '#domains/campaign/index.js';
 
-type LiveSessionOptions = NonNullable<Parameters<typeof createLiveSession>[1]>;
-
-export type ShellOptions = {
-  advancementDerivedStateLookup?: LiveSessionOptions['advancementDerivedStateLookup'];
-  generateCharacterSuggestion?: LiveSessionOptions['generateCharacterSuggestion'];
-  generateDraft?: LiveSessionOptions['generateDraft'];
-  runNarration?: LiveSessionOptions['runNarration'];
-  runLifecycleNarration?: LiveSessionOptions['runLifecycleNarration'];
-};
+export type ShellOptions = StorywardenOptions;
 
 export type ShellResponse = {
   output: string;
 };
 
-export type AttachedSession = ReturnType<typeof createLiveSession>;
+export type AttachedSession = LiveSession;
 export type CharacterDraft = Awaited<ReturnType<CampaignServices['creationService']['startDraft']>>;
 export type CampaignRepository = ReturnType<typeof createCampaignRepository>;
 

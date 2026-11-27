@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { createCampaignServices } from '../campaign-services.js';
 import { createLocalStudio } from '../studio.js';
+import { listCampaignSummaries } from '../storywarden/campaign-records.js';
 import { beginCharacterOnboarding } from './character-onboarding.js';
 import { NO_ACTIVE_CAMPAIGN_MESSAGE, renderCampaignHelp } from './messages.js';
-import { attachToCampaignSession, servicesForCampaign } from './session-attachment.js';
+import { attachToCampaignSession } from './session-attachment.js';
 import type { ShellContext, ShellResponse } from './types.js';
 
 type CampaignActionHandler = (
@@ -12,7 +13,7 @@ type CampaignActionHandler = (
 ) => ShellResponse | Promise<ShellResponse>;
 
 function listCampaigns({ campaigns, sessions }: ShellContext): ShellResponse {
-  const rows = campaigns.list();
+  const rows = listCampaignSummaries({ campaigns, sessions });
 
   return {
     output:
@@ -20,7 +21,7 @@ function listCampaigns({ campaigns, sessions }: ShellContext): ShellResponse {
         ? 'No campaigns.'
         : rows
             .map((campaign) => {
-              const latestSession = sessions.listByCampaign(campaign.id).at(0);
+              const { latestSession } = campaign;
               const latestSessionSummary = latestSession
                 ? `latest-session=${latestSession.title} [${latestSession.status}]`
                 : 'latest-session=none';
@@ -83,9 +84,7 @@ async function resumeCampaign(context: ShellContext, rest: string[]): Promise<Sh
   const services = createCampaignServices({
     dataDir,
     campaignId,
-    advancementDerivedStateLookup:
-      options.advancementDerivedStateLookup ??
-      servicesForCampaign(campaigns, campaignId).runtimeSupport.advancementDerivedStateLookup,
+    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
 
@@ -98,12 +97,7 @@ async function resumeCampaign(context: ShellContext, rest: string[]): Promise<Sh
     });
   }
 
-  return attachToCampaignSession(context, {
-    campaignId,
-    campaignName: services.campaign.name,
-    playMode: services.campaign.playMode,
-    preferredOpeningKind: 'new_session'
-  });
+  return attachToCampaignSession(context, campaignId);
 }
 
 function showCampaignStatus({ state }: ShellContext): ShellResponse {
