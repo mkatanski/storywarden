@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { dnd5eSrdV1Provider } from '#system-modules/advancement-providers/dnd5e-srd-v1.js';
+import { dnd5eSrdV1Provider } from '#domains/game-system/advancement-providers/dnd5e-srd-v1.js';
 import type { RuntimeSubjectResourceStateRow } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
 import { defined } from '../../support/defined.js';
 

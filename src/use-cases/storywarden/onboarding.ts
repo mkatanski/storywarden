@@ -1,5 +1,4 @@
-import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import { loadPinnedSystemModule, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 import { createCampaignRuntime, type Storage } from '#composition/index.js';
 import type { CampaignOnboarding, SessionOpened } from '../api/handles.js';
 import { createCampaignCharacters } from '../characters/campaign-characters.js';

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { moduleRoot, moduleUrl, promptsRoot } from './support.js';
 
 describe('dnd5e-basic module', () => {

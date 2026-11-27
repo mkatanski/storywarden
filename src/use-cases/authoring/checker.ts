@@ -1,0 +1,122 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import {
+  DEFAULT_SYSTEMS_ROOT,
+  discoverInstalledModules,
+  formatModuleDiagnostics,
+  hasModuleErrors,
+  type ModuleDiagnostic,
+  inspectSystemModule,
+  type SystemModuleInspection
+} from '#domains/game-system/index.js';
+import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+
+export type ModuleTarget = {
+  id: string;
+  version?: string;
+};
+
+export function parseModuleTarget(input: string): ModuleTarget {
+  const separatorIndex = input.lastIndexOf('@');
+
+  if (separatorIndex === -1) {
+    return {
+      id: assertSafePathSegment(input, 'moduleId')
+    };
+  }
+
+  if (separatorIndex === 0 || separatorIndex === input.length - 1) {
+    throw new Error('Module target must be in the form <system-id>[@<version>]');
+  }
+
+  const id = input.slice(0, separatorIndex);
+  const version = input.slice(separatorIndex + 1);
+
+  return {
+    id: assertSafePathSegment(id, 'moduleId'),
+    version: assertSafePathSegment(version, 'moduleVersion')
+  };
+}
+
+export function checkSystemModuleRoot(root: URL): SystemModuleInspection {
+  return inspectSystemModule(root, { includeExamples: true });
+}
+
+export type CheckedInstalledModule = SystemModuleInspection & {
+  id: string;
+  version: string;
+  rootDir: string;
+};
+
+export type ModuleCheckRun = {
+  modules: CheckedInstalledModule[];
+  diagnostics: ModuleDiagnostic[];
+  hasErrors: boolean;
+};
+
+function moduleMatchesTarget(module: { id: string; version: string }, target?: ModuleTarget) {
+  if (!target) {
+    return true;
+  }
+
+  if (module.id !== target.id) {
+    return false;
+  }
+
+  if (target.version && module.version !== target.version) {
+    return false;
+  }
+
+  return true;
+}
+
+/** Checks the installed modules under `systemsRoot`, by default the bundled `systems/` directory. */
+export function checkInstalledModules(input: {
+  systemsRoot?: URL;
+  target?: ModuleTarget;
+}): ModuleCheckRun {
+  const systemsRoot = input.systemsRoot ?? pathToFileURL(DEFAULT_SYSTEMS_ROOT);
+  const discoveredModules = discoverInstalledModules(systemsRoot).filter((module) =>
+    moduleMatchesTarget(module, input.target)
+  );
+  const modules = discoveredModules.map((module) => {
+    const result = inspectSystemModule(pathToFileURL(`${module.rootDir}${path.sep}`), {
+      includeExamples: true
+    });
+
+    return {
+      ...result,
+      id: module.id,
+      version: module.version,
+      rootDir: module.rootDir
+    };
+  });
+
+  const diagnostics = modules.flatMap((module) => module.diagnostics);
+
+  if (input.target && modules.length === 0) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'module_not_found',
+      message: `No installed module matched ${input.target.version ? `${input.target.id}@${input.target.version}` : input.target.id}`,
+      moduleId: input.target.id,
+      moduleVersion: input.target.version
+    });
+  }
+
+  return {
+    modules,
+    diagnostics,
+    hasErrors: hasModuleErrors(diagnostics)
+  };
+}
+
+export function formatModuleCheckRun(input: ModuleCheckRun) {
+  if (!input.hasErrors) {
+    return input.modules.length > 0
+      ? `OK ${input.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
+      : 'OK';
+  }
+
+  return formatModuleDiagnostics(input.diagnostics);
+}

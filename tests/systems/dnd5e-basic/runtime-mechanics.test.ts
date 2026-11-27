@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getPointer } from '#shared/json-pointer.js';
 import { createCharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { createResolutionService } from '#domains/resolution/service.js';
 import {
   compileStarterDerivedCache,

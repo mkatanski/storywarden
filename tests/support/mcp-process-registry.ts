@@ -1,5 +1,5 @@
-import { parseMcpServerArgs } from '#composition/mcp-server-process.js';
-import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
+import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
 import type { AgentSessionSpec } from '#infra/ai/runtime.js';
 
 /**

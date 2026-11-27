@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import {
   idsByKind,
   moduleUrl,

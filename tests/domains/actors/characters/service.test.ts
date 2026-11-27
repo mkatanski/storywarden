@@ -15,10 +15,10 @@ import { createRuntimeSubjectResourceRepository } from '#domains/actors/state/ru
 import { createOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
 import { createPreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
 import { createCharacterService } from '#domains/actors/characters/service.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { createOwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
 import { createAdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { builtInAdvancementDerivedStateProviders } from '#system-modules/advancement-providers/provider-registry.js';
+import { builtInAdvancementDerivedStateProviders } from '#domains/game-system/advancement-providers/provider-registry.js';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();

@@ -17,7 +17,7 @@ import {
   runSessionStartup,
   type Storage
 } from '#composition/index.js';
-import { buildMcpServerLaunch } from '#composition/mcp-server-process.js';
+import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { AgentToolAccess } from '#infra/ai/runtime.js';
 import { createToolRegistry } from '#tools/registry.js';

@@ -9,7 +9,7 @@ import type { createLiveSession } from '#use-cases/bootstrap.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 
 /**

@@ -1,4 +1,4 @@
-import { writeTurnContext } from '#composition/mcp-server-process.js';
+import { writeTurnContext } from '../../tool-server/turn-context-file.js';
 import type { AgentRuntime, AgentToolAccess } from '#infra/ai/runtime.js';
 import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input.js';
 import { GM_SESSION_INSTRUCTIONS } from './instructions.js';

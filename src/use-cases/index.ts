@@ -45,3 +45,10 @@ export type {
   PolicyDiffEntry,
   TurnExplanationDossier
 } from './api/domain-types.js';
+export { openSessionToolRegistry } from './tool-server/session-tool-registry.js';
+export { parseMcpServerArgs } from './tool-server/launch.js';
+export type { McpServerProcessOptions } from './tool-server/launch.js';
+export { checkInstalledModules, parseModuleTarget } from './authoring/checker.js';
+export type { CheckedInstalledModule, ModuleCheckRun, ModuleTarget } from './authoring/checker.js';
+export { createModuleDiagnostic, formatModuleDiagnostics } from './authoring/module-diagnostics.js';
+export type { ModuleDiagnostic } from './authoring/module-diagnostics.js';

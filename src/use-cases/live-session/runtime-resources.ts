@@ -1,5 +1,4 @@
-import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import { loadPinnedSystemModule, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 import {
   loadCampaignPolicy,
   buildGmEnginePolicy,
