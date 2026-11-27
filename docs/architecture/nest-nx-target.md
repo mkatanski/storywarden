@@ -1481,8 +1481,12 @@ Where the interim layout forced a choice the items above leave open:
 - **The local ESLint rule's spec** is `tests/architecture/no-type-import-injection.test.ts` until
   the move; the file map sends it to `tools/architecture/`, which SW-76 makes a project.
 - **Tests** run their files in parallel on two workers (`maxWorkers: 2`), as SW-100 left them.
-- **CI** runs `lint typecheck test build check-modules`; SW-75 adds `e2e` with
-  `apps/mcp-server-e2e`.
+- **CI** runs `lint typecheck test build check-modules`, one task at a time (`--parallel=1`):
+  on the 2-vCPU runner the two test workers use both CPUs, and lint and type checking beside
+  them only slowed the tests down (Nx step 142 s with three tasks at once, 91 s with one). It has
+  no cache step: Nx 24 binds its local cache to the machine, so it refused the `~/.nx` that
+  `actions/cache` restored on another runner ("unrecognized artifacts"); SW-101 decides how CI
+  reuses task results. SW-75 adds `e2e` with `apps/mcp-server-e2e`.
 
 ### Where this spec adds to the spike
 

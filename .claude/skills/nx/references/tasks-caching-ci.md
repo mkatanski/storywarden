@@ -97,7 +97,12 @@ holds its full output. Read that file, or rerun the one task with `--outputStyle
 - **Location (Nx 23.2+)**: `~/.nx/<workspace-id>/cache`, shared by every checkout and git
   worktree of the same repo; entries are kept about a week. Setting `cacheDirectory` or
   `NX_CACHE_DIRECTORY` opts out. If `~/.nx` is not writable (a sandbox), Nx falls back to the
-  checkout's `.nx/`. In CI, cache `~/.nx`, not `.nx/cache`.
+  checkout's `.nx/`.
+- **The local cache is bound to the machine.** Each entry records the machine ID, and in CI Nx
+  refuses entries it has no metadata for: a `~/.nx` restored by `actions/cache` on another
+  runner gives "Nx found unrecognized artifacts in the cache directory and will not be able to
+  use them" (nx.dev `troubleshooting/unknown-local-cache`). `NX_REJECT_UNKNOWN_LOCAL_CACHE=0`
+  turns that check off, which is a security decision (SW-101 in this repo).
 - `maxCacheSize` (default 10% of the disk, at most 10 GB; `0` = unlimited).
 - The local cache is a database since Nx 21; `tasksRunnerOptions` and custom task runners no
   longer work.
@@ -170,7 +175,8 @@ jobs:
   Repo checks that are not tied to one project need a target on some project: this repo's
   module check over `systems/` is the `check-modules` target of `@storywarden/module-check`,
   with `{workspaceRoot}/systems/**/*` as an input. `.github/workflows/ci.yml` is the repo's
-  version of this workflow, with Nx's local cache carried by `actions/cache` (`~/.nx`).
+  version of this workflow: one task at a time (`--parallel=1`) on the 2-vCPU runner, and no
+  cache step (see "The local cache is bound to the machine").
 - `nx g @nx/workspace:ci-workflow --ci=github` generates a workflow, with Nx Cloud steps to strip.
 - Nx Cloud (`nxCloudId`, `npx nx-cloud start-ci-run`, `start-workers`) adds remote cache and
   distribution; not used here.

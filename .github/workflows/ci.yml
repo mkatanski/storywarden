@@ -37,14 +37,8 @@ jobs:
 
       - run: npm ci
 
-      # Nx's local cache. A pull request reads main's cache but writes only its own, so it cannot
-      # change what main restores.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.nx
-          key: nx-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: nx-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-
+      # No cache step: Nx binds its local cache to the machine, so it refuses a cache restored on
+      # another runner. SW-101 decides how CI reuses task results.
       - uses: nrwl/nx-set-shas@v5
 
       - name: Nx sync check
