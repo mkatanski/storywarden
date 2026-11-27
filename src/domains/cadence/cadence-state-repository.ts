@@ -63,7 +63,8 @@ export interface CadenceStateRepository {
   getEncounter(encounterId: string): EncounterState | null;
   /**
    * Makes `combatants` the encounter's whole roster. The combatants that leave are deleted with
-   * their action slots; the ones that stay keep their slots.
+   * their action slots; the ones that stay keep their slots. Throws, and writes nothing, when
+   * `combatants` names a combatant id twice.
    */
   replaceCombatants(
     encounterId: string,
