@@ -52,6 +52,8 @@ Do not describe the repo as having a finished D&D game. It has a finished platfo
 
 The repo is about to move to an Nx monorepo of NestJS apps (`apps/`) and bounded-context libraries (`libs/`). Until that work lands, the layout and rules below describe the code as it is. The repo skills below describe the target toolchain.
 
+`docs/architecture/nest-nx-spike.md` records the toolchain spike: the build, the tests, the MCP launch, decorators, Drizzle, ESLint and CI, with measurements and the configuration to use.
+
 ## Repo Skills
 
 Skills live in `.claude/skills/<name>/`. Each has a lean `SKILL.md` and its depth in `references/`.
