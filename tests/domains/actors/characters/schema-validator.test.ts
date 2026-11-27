@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readYamlFile } from '#domains/actors/characters/files.js';
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('createCharacterSchemaValidator', () => {
   it('accepts a valid module-owned sheet without runtime resources and rejects an invalid one', () => {

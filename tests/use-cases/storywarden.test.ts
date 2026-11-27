@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '../support/expect.js';
-import { openStorage, type Storage } from '#composition/storage.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
+import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
 import { parseGmInput } from '../support/gm-input.js';
 import {
@@ -19,9 +20,16 @@ import {
   type UseCaseResult
 } from '#use-cases/index.js';
 
+// The configured provider's runtime, unchanged unless a test makes building it fail.
+vi.mock('#infra/ai/create-agent-runtime.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#infra/ai/create-agent-runtime.js')>();
+
+  return { ...actual, createAgentRuntime: vi.fn(actual.createAgentRuntime) };
+});
+
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
-const openStorages: Storage[] = [];
+const openStorages: AppScope[] = [];
 
 const SHRINE_SCENE = {
   locationId: 'shrine-threshold',
@@ -49,7 +57,7 @@ function open(dataDir: string, options?: StorywardenOptions) {
 
 /** A second connection to the same database, to seed rows and check what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -89,7 +97,7 @@ function createExampleCampaign(facade: Storywarden, name = 'Ashfall') {
   );
 }
 
-function countEvents(storage: Storage) {
+function countEvents(storage: AppScope) {
   const row = storage.db.prepare('SELECT COUNT(*) AS count FROM event_log').get() as {
     count: number;
   };
@@ -97,7 +105,7 @@ function countEvents(storage: Storage) {
   return row.count;
 }
 
-function sessionStatuses(storage: Storage, campaignId: string) {
+function sessionStatuses(storage: AppScope, campaignId: string) {
   return storage.campaign.sessions.listByCampaign(campaignId).map((session) => session.status);
 }
 
@@ -609,7 +617,7 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['closed']);
   });
 
-  it('shares its storage with the sessions it opens, and closes it on dispose', async () => {
+  it('shares its app scope with the sessions it opens, and closes it on dispose', async () => {
     const facade = open(await createTempDir(), { agentRuntime: replyingRuntime('You arrive.') });
     const onboarding = createExampleCampaign(facade);
 
@@ -623,7 +631,7 @@ describe('openStorywarden', () => {
     expect(() => session.getAudit()).toThrow('The database connection is not open');
   });
 
-  it('closes its own storage on dispose', async () => {
+  it('closes its own app scope on dispose', async () => {
     const facade = open(await createTempDir());
 
     expect(facade.listCampaigns()).toEqual([]);
@@ -633,5 +641,27 @@ describe('openStorywarden', () => {
     expect(() => {
       facade.dispose();
     }).not.toThrow();
+  });
+
+  it('closes its app scope when building the agent runtime fails', async () => {
+    const dataDir = await createTempDir();
+    const openAppScope = vi.spyOn(AppScope, 'open');
+
+    vi.mocked(createAgentRuntime).mockImplementationOnce(() => {
+      throw new Error('provider unavailable');
+    });
+
+    try {
+      expect(() => open(dataDir)).toThrow('provider unavailable');
+
+      const opened = openAppScope.mock.results.flatMap((result) =>
+        result.type === 'return' ? [result.value] : []
+      );
+
+      expect(opened).toHaveLength(1);
+      expect(opened[0]?.db.open).toBe(false);
+    } finally {
+      openAppScope.mockRestore();
+    }
   });
 });

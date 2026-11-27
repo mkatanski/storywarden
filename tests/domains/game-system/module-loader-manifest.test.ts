@@ -7,7 +7,7 @@ import { expect } from '../../support/expect.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { inspectSystemModule } from '#domains/game-system/validation.js';
 import { createModuleRoot, createRuleFileLines } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('loadSystemModule', () => {
   it('rejects modules without character metadata', () => {

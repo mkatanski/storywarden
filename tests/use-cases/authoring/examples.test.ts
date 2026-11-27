@@ -10,7 +10,7 @@ import {
   loadModuleExamples,
   runModuleExamples
 } from '#use-cases/authoring/examples.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 function createExamplesDir() {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-examples-'));

@@ -5,7 +5,7 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { createTuiController, type TuiController } from '#apps/tui/controller/create-controller.js';
 import type { Reply } from '#apps/tui/controller/state.js';
-import { openStorage, type Storage } from '#composition/storage.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { openStorywarden, type Storywarden, type StorywardenOptions } from '#use-cases/index.js';
 import { parseGmInput } from '../../../support/gm-input.js';
 import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
@@ -20,7 +20,7 @@ const gm = (text: string): Reply => ({ role: 'gm', text });
 
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
-const openStorages: Storage[] = [];
+const openStorages: AppScope[] = [];
 
 async function createTempDir() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-real-facade-'));
@@ -39,7 +39,7 @@ function open(dataDir: string, options: StorywardenOptions) {
 
 /** A second connection to the same database, to read what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -59,7 +59,7 @@ function onlyCampaignId(storywarden: Storywarden): string {
   return only(storywarden.listCampaigns(), 'campaign').id;
 }
 
-function onlyCharacterId(storage: Storage, campaignId: string): string {
+function onlyCharacterId(storage: AppScope, campaignId: string): string {
   return only(storage.actors.characters.listSummaries(campaignId), 'character').id;
 }
 

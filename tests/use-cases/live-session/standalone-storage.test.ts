@@ -2,34 +2,26 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '../../support/expect.js';
-import type { Storage } from '#composition/index.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
-// Records every storage the use cases open, so a test can check that it was closed again.
-const { openedStorages } = vi.hoisted(() => ({ openedStorages: [] as Storage[] }));
+// Records every app scope the use cases open, so a test can check that it was closed again.
+const openAppScope = vi.spyOn(AppScope, 'open');
 
-vi.mock('#composition/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#composition/index.js')>();
-
-  return {
-    ...actual,
-    openStorage(dataFile: string): Storage {
-      const storage = actual.openStorage(dataFile);
-      openedStorages.push(storage);
-      return storage;
-    }
-  };
-});
+function openedAppScopes(): AppScope[] {
+  return openAppScope.mock.results.flatMap((result) =>
+    result.type === 'return' ? [result.value] : []
+  );
+}
 
 afterEach(async () => {
-  for (const storage of openedStorages.splice(0)) {
-    if (storage.db.open) {
-      storage.db.close();
-    }
+  for (const appScope of openedAppScopes()) {
+    appScope.close();
   }
 
+  openAppScope.mockClear();
   await cleanupTempDirs();
 });
 
@@ -38,27 +30,27 @@ function env(dataDir: string) {
 }
 
 describe('createLiveSession', () => {
-  it('opens one storage of its own, which close() closes once', async () => {
+  it('opens one app scope of its own, which close() closes once', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(env(dataDir), {
       agentRuntime: createScriptedAgentRuntime().runtime
     });
 
-    expect(openedStorages.map((storage) => storage.dataFile)).toEqual([
+    expect(openedAppScopes().map((appScope) => appScope.dataFile)).toEqual([
       path.join(dataDir, 'codex-dm.sqlite')
     ]);
     expect(session.listEvents()).toEqual(expect.any(Array));
 
     session.close();
 
-    expect(openedStorages[0]?.db.open).toBe(false);
+    expect(openedAppScopes()[0]?.db.open).toBe(false);
     expect(() => session.listEvents()).toThrow('The database connection is not open');
     expect(() => {
       session.close();
     }).not.toThrow();
   });
 
-  it('closes its storage when the session setup fails', async () => {
+  it('closes its app scope when the session setup fails', async () => {
     const dataDir = await createTempDir();
     const seed = createLiveSession(env(dataDir), {
       campaignId: 'campaign-missing-policy',
@@ -82,8 +74,8 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime().runtime
       })
     ).toThrowError(/policy\.v1\.yaml/);
-    expect(openedStorages).toHaveLength(2);
-    expect(openedStorages[1]?.db.open).toBe(false);
+    expect(openedAppScopes()).toHaveLength(2);
+    expect(openedAppScopes()[1]?.db.open).toBe(false);
   });
 
   it('checks the session id before it opens anything', async () => {
@@ -95,7 +87,7 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime().runtime
       })
     ).toThrowError(/sessionId must be a single safe path segment/);
-    expect(openedStorages).toEqual([]);
+    expect(openAppScope).not.toHaveBeenCalled();
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 });

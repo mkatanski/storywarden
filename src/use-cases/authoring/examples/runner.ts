@@ -1,7 +1,7 @@
 import { toErrorMessage } from '#shared/error-message.js';
 import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import { builtInAdvancementProviders } from '#composition/index.js';
 import type { LoadedSystemModule } from '#domains/game-system/index.js';
+import { builtInAdvancementProviders } from '../../scopes/index.js';
 import { loadModuleExamples } from './loading.js';
 import { executeExample } from './run-handlers.js';
 import { closeExampleDatabase, createExampleRuntime, type ExampleRuntime } from './runtime.js';

@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 import { resolveAdvancementDerivedStateProviderFrom } from '#domains/actors/advancement/provider-registry.js';
 import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from '#plugins/dnd5e-srd-v1/index.js';
 import type {

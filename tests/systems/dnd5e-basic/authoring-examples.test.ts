@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loadModuleExampleEntries, runModuleExamples } from '#use-cases/authoring/examples.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { examplesRoot, moduleUrl } from './support.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('dnd5e-basic module', () => {
   it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {

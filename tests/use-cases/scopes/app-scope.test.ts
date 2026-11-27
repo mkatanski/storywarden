@@ -1,51 +1,74 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it } from 'vitest';
-import { expect } from '../support/expect.js';
-import { openStorage } from '#composition/storage.js';
+import { afterEach, describe, it, vi } from 'vitest';
+import { expect } from '../../support/expect.js';
+import { createDatabase, type GameDb } from '#infra/db/database.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
+
+// Records every database connection opened in this file, so a test can check that one was closed.
+const { openedDatabases } = vi.hoisted(() => ({ openedDatabases: [] as GameDb[] }));
+
+vi.mock('#infra/db/database.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#infra/db/database.js')>();
+
+  return {
+    ...actual,
+    createDatabase(filename: string): GameDb {
+      const db = actual.createDatabase(filename);
+      openedDatabases.push(db);
+      return db;
+    }
+  };
+});
 
 const tempDirs: string[] = [];
 
 async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-runtime-storage-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-app-scope-'));
   tempDirs.push(dir);
   return dir;
 }
 
 afterEach(async () => {
+  for (const db of openedDatabases.splice(0)) {
+    if (db.open) {
+      db.close();
+    }
+  }
+
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-describe('openStorage', () => {
+describe('AppScope', () => {
   it('opens a migrated database next to its data dir', async () => {
     const dir = await createTempDir();
-    const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
+    const appScope = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
 
     try {
-      const campaignId = storage.campaign.campaigns.create({
+      const campaignId = appScope.campaign.campaigns.create({
         systemModuleId: 'example-fantasy',
         systemModuleVersion: '0.2.0',
         name: 'Storage',
         playMode: 'solo'
       });
 
-      expect(storage.dataDir).toBe(dir);
-      expect(storage.campaign.campaigns.get(campaignId)?.name).toBe('Storage');
+      expect(appScope.dataDir).toBe(dir);
+      expect(appScope.campaign.campaigns.get(campaignId)?.name).toBe('Storage');
     } finally {
-      storage.db.close();
+      appScope.close();
     }
   });
 
   it('rolls back a failed transaction', async () => {
     const dir = await createTempDir();
-    const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
+    const appScope = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
     let campaignId = '';
 
     try {
       expect(() =>
-        storage.transaction(() => {
-          campaignId = storage.campaign.campaigns.create({
+        appScope.transaction(() => {
+          campaignId = appScope.campaign.campaigns.create({
             systemModuleId: 'example-fantasy',
             systemModuleVersion: '0.2.0',
             name: 'Rolled back',
@@ -56,9 +79,36 @@ describe('openStorage', () => {
       ).toThrow('abort');
 
       expect(campaignId).not.toBe('');
-      expect(storage.campaign.campaigns.get(campaignId)).toBeNull();
+      expect(appScope.campaign.campaigns.get(campaignId)).toBeNull();
     } finally {
-      storage.db.close();
+      appScope.close();
     }
+  });
+
+  it('closes its connection once; closing it again does nothing', async () => {
+    const dir = await createTempDir();
+    const appScope = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
+
+    appScope.close();
+
+    expect(appScope.db.open).toBe(false);
+    expect(() => {
+      appScope.close();
+    }).not.toThrow();
+  });
+
+  it('closes the database again when a migration fails', async () => {
+    const dataFile = path.join(await createTempDir(), 'codex-dm.sqlite');
+    // A migration history that names a migration the app no longer has makes migrating fail.
+    const stale = createDatabase(dataFile);
+
+    stale.exec('CREATE TABLE schema_migrations (name TEXT PRIMARY KEY)');
+    stale.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run('0000_removed.sql');
+    stale.close();
+    openedDatabases.splice(0);
+
+    expect(() => AppScope.open(dataFile)).toThrow(/unknown migrations: 0000_removed\.sql/);
+    expect(openedDatabases).toHaveLength(1);
+    expect(openedDatabases[0]?.open).toBe(false);
   });
 });

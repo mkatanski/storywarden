@@ -4,23 +4,9 @@ import { CadenceSessionModule } from '#domains/cadence/index.js';
 import { CampaignSessionModule } from '#domains/campaign/index.js';
 import { NarrativeSessionModule } from '#domains/narrative/index.js';
 import { ToolsModule } from '#tools/tools-module.js';
-import type { CampaignRuntime } from './campaign-runtime.js';
+import type { CampaignScope } from './campaign-scope.js';
 
-/**
- * The session scope: the campaign scope it was built on, the session-scope module of each domain,
- * and the session's tools.
- */
-export type SessionRuntime = {
-  campaignRuntime: CampaignRuntime;
-  sessionId: string;
-  actors: ActorsSessionModule;
-  narrative: NarrativeSessionModule;
-  cadence: CadenceSessionModule;
-  campaign: CampaignSessionModule;
-  tools: ToolsModule;
-};
-
-export type SessionRuntimeInput = {
+export type SessionScopeInput = {
   sessionId: string;
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => Required<EventMetadata> | undefined;
@@ -30,67 +16,71 @@ export type SessionRuntimeInput = {
 };
 
 /**
- * Builds the session-scope modules on a campaign runtime, each after the modules it receives, and
- * last the tools module over all three scopes. Its registry is the same for every caller, in the
- * live session and in the MCP server process alike.
+ * The session scope: the campaign scope it was built on, the session-scope module of each domain,
+ * and the session's tools.
  */
-export function createSessionRuntime(
-  campaignRuntime: CampaignRuntime,
-  input: SessionRuntimeInput
-): SessionRuntime {
-  const { storage, campaign, system } = campaignRuntime;
-  const { sessionId, getEventMetadata } = input;
-  const actors = new ActorsSessionModule(
-    { sessionId, getEventMetadata },
-    storage.actors,
-    storage.audit
-  );
-  const narrative = new NarrativeSessionModule(
-    { sessionId, transaction: storage.transaction },
-    storage.narrative,
-    storage.audit
-  );
-  const cadence = new CadenceSessionModule({
-    scope: { sessionId, getEventMetadata, transaction: storage.transaction, system },
-    cadence: storage.cadence,
-    audit: storage.audit,
-    actors: campaignRuntime.actors
-  });
-  const campaignSession = new CampaignSessionModule(
-    { sessionId, campaignId: campaign.id, dataDir: storage.dataDir },
-    storage.campaign,
-    storage.audit
-  );
-  const tools = new ToolsModule({
-    scope: {
-      campaignId: campaign.id,
-      sessionId,
-      rulesPackId: campaignRuntime.rulesPack.id,
-      turnContextAvailable: input.turnContextAvailable,
-      transaction: storage.transaction,
-      getEventMetadata,
-      saveCheckpoint: input.saveCheckpoint
-    },
-    audit: storage.audit,
-    rules: storage.rules,
-    actors: storage.actors,
-    campaign: storage.campaign,
-    narrative: storage.narrative,
-    actorsCampaign: campaignRuntime.actors,
-    narrativeCampaign: campaignRuntime.narrative,
-    resolutionCampaign: campaignRuntime.resolution,
-    actorsSession: actors,
-    narrativeSession: narrative,
-    cadenceSession: cadence
-  });
+export class SessionScope {
+  readonly campaignScope: CampaignScope;
+  readonly sessionId: string;
+  readonly actors: ActorsSessionModule;
+  readonly narrative: NarrativeSessionModule;
+  readonly cadence: CadenceSessionModule;
+  readonly campaign: CampaignSessionModule;
+  readonly tools: ToolsModule;
 
-  return {
-    campaignRuntime,
-    sessionId,
-    actors,
-    narrative,
-    cadence,
-    campaign: campaignSession,
-    tools
-  };
+  /**
+   * Builds the session-scope modules on a campaign scope, each after the modules it receives, and
+   * last the tools module over all three scopes. Its registry is the same for every caller, in the
+   * live session and in the MCP server process alike.
+   */
+  constructor(campaignScope: CampaignScope, input: SessionScopeInput) {
+    const { appScope, campaign, system } = campaignScope;
+    const { sessionId, getEventMetadata } = input;
+
+    this.campaignScope = campaignScope;
+    this.sessionId = sessionId;
+    this.actors = new ActorsSessionModule(
+      { sessionId, getEventMetadata },
+      appScope.actors,
+      appScope.audit
+    );
+    this.narrative = new NarrativeSessionModule(
+      { sessionId, transaction: appScope.transaction },
+      appScope.narrative,
+      appScope.audit
+    );
+    this.cadence = new CadenceSessionModule({
+      scope: { sessionId, getEventMetadata, transaction: appScope.transaction, system },
+      cadence: appScope.cadence,
+      audit: appScope.audit,
+      actors: campaignScope.actors
+    });
+    this.campaign = new CampaignSessionModule(
+      { sessionId, campaignId: campaign.id, dataDir: appScope.dataDir },
+      appScope.campaign,
+      appScope.audit
+    );
+    this.tools = new ToolsModule({
+      scope: {
+        campaignId: campaign.id,
+        sessionId,
+        rulesPackId: campaignScope.rulesPack.id,
+        turnContextAvailable: input.turnContextAvailable,
+        transaction: appScope.transaction,
+        getEventMetadata,
+        saveCheckpoint: input.saveCheckpoint
+      },
+      audit: appScope.audit,
+      rules: appScope.rules,
+      actors: appScope.actors,
+      campaign: appScope.campaign,
+      narrative: appScope.narrative,
+      actorsCampaign: campaignScope.actors,
+      narrativeCampaign: campaignScope.narrative,
+      resolutionCampaign: campaignScope.resolution,
+      actorsSession: this.actors,
+      narrativeSession: this.narrative,
+      cadenceSession: this.cadence
+    });
+  }
 }

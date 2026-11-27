@@ -1,22 +1,22 @@
-import type { CampaignRuntime } from '#composition/index.js';
 import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '#domains/campaign/index.js';
 import { promiseTry } from '#shared/promise-try.js';
+import type { CampaignScope } from '../scopes/index.js';
 
 /**
  * Saves a checkpoint of the session's party, recap, recent dialogue and scene under `label`,
  * records `checkpoint_saved`, and returns the checkpoint id. Rejects when the session row is
  * missing. The live session, the MCP server process and module examples hand it to the session
- * runtime, which gives it to the `save_checkpoint` tool.
+ * scope, which gives it to the `save_checkpoint` tool.
  */
 export function saveSessionCheckpoint(
-  campaignRuntime: CampaignRuntime,
+  campaignScope: CampaignScope,
   sessionId: string,
   label: string
 ): Promise<string> {
-  const { storage, campaign } = campaignRuntime;
-  const { characterScope } = campaignRuntime.actors;
-  const { sessions, checkpoints } = storage.campaign;
-  const { eventLog } = storage.audit;
+  const { appScope, campaign } = campaignScope;
+  const { characterScope } = campaignScope.actors;
+  const { sessions, checkpoints } = appScope.campaign;
+  const { eventLog } = appScope.audit;
 
   return promiseTry(() => {
     const session = sessions.get(sessionId);

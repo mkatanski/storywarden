@@ -9,7 +9,7 @@ import { expect } from '../../support/expect.js';
 import { loadPinnedSystemModule, loadSystemModule } from '#domains/game-system/module-loader.js';
 import { assertContainedSegments, DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { createModuleRoot, writeCadenceDefinitions } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 describe('loadSystemModule', () => {
   it('loads a declarative module with prompt roots and rules text', () => {

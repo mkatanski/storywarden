@@ -2,17 +2,17 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openStorage, type Storage } from '#composition/storage.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { createLocalStudio } from '#use-cases/studio.js';
 import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
 
 const tempDirs: string[] = [];
-const openStorages: Storage[] = [];
+const openStorages: AppScope[] = [];
 
 async function openTempStorage() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-studio-'));
   tempDirs.push(dataDir);
-  const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   return { dataDir, storage };

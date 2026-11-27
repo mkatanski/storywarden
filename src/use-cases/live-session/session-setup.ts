@@ -11,15 +11,15 @@ import {
   ensureCampaignPolicyFile
 } from '#domains/campaign/index.js';
 import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
-import {
-  builtInAdvancementProviders,
-  createCampaignRuntime,
-  createSessionRuntime,
-  type Storage
-} from '#composition/index.js';
 import { buildMcpServerLaunch } from '../tool-server/launch.js';
 import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { AgentToolAccess } from '#infra/ai/runtime.js';
+import {
+  builtInAdvancementProviders,
+  CampaignScope,
+  SessionScope,
+  type AppScope
+} from '../scopes/index.js';
 import { createLocalStudio } from '../studio.js';
 import {
   DEFAULT_CAMPAIGN_ID,
@@ -40,7 +40,7 @@ function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
 }
 
-/** The database file in a data directory; one process opens one storage on it. */
+/** The database file in a data directory; one process opens one app scope on it. */
 export function databaseFileIn(dataDir: string) {
   return path.join(dataDir, 'codex-dm.sqlite');
 }
@@ -48,7 +48,7 @@ export function databaseFileIn(dataDir: string) {
 /**
  * What a live session plays and where: the config, the data directory, the campaign and session
  * ids, and the GM's paths. Checks both ids as path segments; opens and writes nothing, so a caller
- * that opens storage for the session runs it first.
+ * that opens an app scope for the session runs it first.
  */
 export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
   const config: AppConfig = loadConfig(env);
@@ -137,24 +137,24 @@ function ensureLiveSessionRecord(
 }
 
 /**
- * On the caller's storage: ensures the campaign and session, builds the campaign and session
- * runtimes, runs the startup step, and builds the GM's tool access and agent runtime. Everything a
- * live session needs before it can take input. The target's data directory is the storage's.
+ * On the caller's app scope: ensures the campaign and session, builds the campaign and session
+ * scopes, runs the startup step, and builds the GM's tool access and agent runtime. Everything a
+ * live session needs before it can take input. The target's data directory is the app scope's.
  */
 export function setUpLiveSession(
-  storage: Storage,
+  appScope: AppScope,
   target: LiveSessionTarget,
   env: EnvInput,
   options: LiveSessionOptions
 ) {
   const { config, dataDir, campaignId, sessionId, gmPaths } = target;
-  const { dataFile } = storage;
+  const { dataFile } = appScope;
   const playMode = options.playMode ?? 'solo';
-  const { campaigns, sessions } = storage.campaign;
+  const { campaigns, sessions } = appScope.campaign;
   const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
   const existingCampaign = campaigns.get(campaignId);
-  const studio = createLocalStudio(storage, env, {
+  const studio = createLocalStudio(appScope, env, {
     campaignId,
     campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
     agentRuntime,
@@ -178,7 +178,7 @@ export function setUpLiveSession(
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     consumer: 'createLiveSession'
   });
-  const campaignRuntime = createCampaignRuntime(storage, {
+  const campaignScope = new CampaignScope(appScope, {
     campaign: activeCampaign,
     system: initialResources.system,
     advancementProviders,
@@ -194,19 +194,18 @@ export function setUpLiveSession(
     title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
   });
 
-  const saveCheckpoint = (label: string) =>
-    saveSessionCheckpoint(campaignRuntime, sessionId, label);
-  const sessionRuntime = createSessionRuntime(campaignRuntime, {
+  const saveCheckpoint = (label: string) => saveSessionCheckpoint(campaignScope, sessionId, label);
+  const sessionScope = new SessionScope(campaignScope, {
     sessionId,
     getEventMetadata: () => state.activeRuntimeTurnMetadata ?? undefined,
     turnContextAvailable: true,
     saveCheckpoint
   });
 
-  sessionRuntime.narrative.narrativeInfluenceService.drainPending();
-  runSessionStartup(sessionRuntime);
+  sessionScope.narrative.narrativeInfluenceService.drainPending();
+  runSessionStartup(sessionScope);
 
-  const { registry } = sessionRuntime.tools;
+  const { registry } = sessionScope.tools;
   // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
   // supports.
   const gmToolAccess: AgentToolAccess = {
@@ -225,7 +224,7 @@ export function setUpLiveSession(
     config,
     dataDir,
     dataFile,
-    storage,
+    appScope,
     campaignId,
     campaignDir,
     activeCampaign,
@@ -233,10 +232,10 @@ export function setUpLiveSession(
     sessionId,
     advancementProviders,
     studio,
-    campaignRuntime,
-    sessionRuntime,
+    campaignScope,
+    sessionScope,
     saveCheckpoint,
-    policyService: sessionRuntime.campaign.policyService,
+    policyService: sessionScope.campaign.policyService,
     state,
     agentRuntime,
     gmToolAccess,

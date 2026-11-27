@@ -4,14 +4,14 @@ import path from 'node:path';
 import { defined } from './defined.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
 import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
-import { createCampaignRuntime } from '#composition/campaign-runtime.js';
-import type { SessionRuntimeInput } from '#composition/session-runtime.js';
-import { openStorage, type Storage } from '#composition/storage.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { AppScope } from '#use-cases/scopes/app-scope.js';
+import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
+import type { SessionScopeInput } from '#use-cases/scopes/session-scope.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 /**
- * A campaign and a session on a temp database, with the campaign runtime built and a turn started,
- * for the tests of the session runtime and the session use cases built on it.
+ * A campaign and a session on a temp database, with the campaign scope built and a turn started,
+ * for the tests of the session scope and the session use cases built on it.
  */
 
 export const SYSTEM_MODULE_ID = 'example-fantasy';
@@ -19,7 +19,7 @@ export const SYSTEM_MODULE_VERSION = '0.2.0';
 export const SESSION_ID = 'session-1';
 
 const tempDirs: string[] = [];
-const openStorages: Storage[] = [];
+const openStorages: AppScope[] = [];
 
 export async function createSessionFixture(
   systemModuleId = SYSTEM_MODULE_ID,
@@ -28,7 +28,7 @@ export async function createSessionFixture(
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-session-runtime-'));
   tempDirs.push(dir);
 
-  const storage = openStorage(path.join(dir, 'codex-dm.sqlite'));
+  const storage = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({
@@ -39,7 +39,7 @@ export async function createSessionFixture(
   });
   storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const turn = storage.audit.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
-  const campaignRuntime = createCampaignRuntime(storage, {
+  const campaignScope = new CampaignScope(storage, {
     campaign: { id: campaignId, systemModuleId, systemModuleVersion },
     system: loadPinnedSystemModule(
       DEFAULT_SYSTEMS_ROOT,
@@ -50,7 +50,7 @@ export async function createSessionFixture(
     advancementProviders: builtInAdvancementProviders
   });
 
-  return { storage, campaignId, turn, campaignRuntime };
+  return { storage, campaignId, turn, campaignScope };
 }
 
 export type SessionFixture = Awaited<ReturnType<typeof createSessionFixture>>;
@@ -59,9 +59,9 @@ export type SessionFixture = Awaited<ReturnType<typeof createSessionFixture>>;
 export function seedCharactersNeedingReconciliation({
   storage,
   campaignId,
-  campaignRuntime
+  campaignScope
 }: SessionFixture) {
-  const { characterId } = campaignRuntime.actors.characterService.importLibraryCharacter({
+  const { characterId } = campaignScope.actors.characterService.importLibraryCharacter({
     campaignId,
     templateId: 'apprentice-scout'
   });
@@ -77,7 +77,7 @@ export function seedCharactersNeedingReconciliation({
   return characterId;
 }
 
-export function listEvents(storage: Storage, kind: string) {
+export function listEvents(storage: AppScope, kind: string) {
   return storage.audit.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
 }
 
@@ -90,8 +90,8 @@ export async function closeSessionFixtures() {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 }
 
-/** A session runtime input for the fixture's session, whose checkpoint saving is never called. */
-export function sessionInput(overrides: Partial<SessionRuntimeInput> = {}): SessionRuntimeInput {
+/** A session scope input for the fixture's session, whose checkpoint saving is never called. */
+export function sessionInput(overrides: Partial<SessionScopeInput> = {}): SessionScopeInput {
   return {
     sessionId: SESSION_ID,
     getEventMetadata: () => undefined,

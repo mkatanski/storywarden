@@ -23,10 +23,10 @@ export type LiveNarration = {
  * opening, the end of the session (wrap-up and close), and the free-text GM turn.
  */
 export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
-  const { storage, campaignRuntime, sessionRuntime } = setup;
+  const { appScope, campaignScope, sessionScope } = setup;
   const { campaignId, dataDir, sessionId } = setup;
-  const { eventLog, turns } = storage.audit;
-  const { campaigns, sessions } = storage.campaign;
+  const { eventLog, turns } = appScope.audit;
+  const { campaigns, sessions } = appScope.campaign;
   const gm = createGmSession({
     runtime: setup.agentRuntime,
     toolAccess: setup.gmToolAccess,
@@ -43,13 +43,13 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     sessionId,
     playMode: setup.playMode,
     campaignDir: setup.campaignDir,
-    rulesPackId: campaignRuntime.rulesPack.id,
+    rulesPackId: campaignScope.rulesPack.id,
     sessions,
     eventLog,
-    rules: storage.rules.rules,
-    characterScope: campaignRuntime.actors.characterScope,
-    narrativeContextService: campaignRuntime.narrative.narrativeContextService,
-    cadenceService: sessionRuntime.cadence.cadenceService,
+    rules: appScope.rules.rules,
+    characterScope: campaignScope.actors.characterScope,
+    narrativeContextService: campaignScope.narrative.narrativeContextService,
+    cadenceService: sessionScope.cadence.cadenceService,
     loadRuntimeResources
   };
   const lifecycleDeps: SessionLifecycleDeps = {
@@ -64,7 +64,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     sessions,
     turns,
     eventLog,
-    narrativeInfluenceService: sessionRuntime.narrative.narrativeInfluenceService,
+    narrativeInfluenceService: sessionScope.narrative.narrativeInfluenceService,
     state: setup.state,
     gm,
     loadRuntimeResources,

@@ -13,7 +13,7 @@ import {
   writeCadenceDefinitions,
   writeResolutionProfiles
 } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 /** Makes `examples` something the authoring checker rejects, so any read of it would surface. */
 const unreadableExamples = {

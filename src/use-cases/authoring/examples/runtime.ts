@@ -9,10 +9,10 @@ import {
   type ResourceStateService
 } from '#domains/actors/index.js';
 import type { CadenceService } from '#domains/cadence/index.js';
-import { createCampaignRuntime, createSessionRuntime, openStorage } from '#composition/index.js';
 import type { LoadedSystemModule } from '#domains/game-system/index.js';
 import type { ResolutionService } from '#domains/resolution/index.js';
 import { saveSessionCheckpoint } from '../../live-session/checkpoint-saving.js';
+import { AppScope, CampaignScope, SessionScope } from '../../scopes/index.js';
 import type { ModuleExample } from './schemas.js';
 
 export type ExampleRuntime = {
@@ -35,12 +35,12 @@ export function createExampleRuntime(
   characters: ModuleExample['characters'],
   advancementProviders: AdvancementDerivedStateProviderRegistry
 ): ExampleRuntime {
-  const storage = openStorage(':memory:');
+  const appScope = AppScope.open(':memory:');
 
   try {
-    const { campaigns, sessions } = storage.campaign;
-    const { turns } = storage.audit;
-    const characterRepo = storage.actors.characters;
+    const { campaigns, sessions } = appScope.campaign;
+    const { turns } = appScope.audit;
+    const characterRepo = appScope.actors.characters;
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',
       playMode: 'solo',
@@ -73,7 +73,7 @@ export function createExampleRuntime(
       });
     }
 
-    const campaignRuntime = createCampaignRuntime(storage, {
+    const campaignScope = new CampaignScope(appScope, {
       campaign: {
         id: campaignId,
         systemModuleId: system.id,
@@ -82,16 +82,16 @@ export function createExampleRuntime(
       system,
       advancementProviders
     });
-    const { cadenceService } = createSessionRuntime(campaignRuntime, {
+    const { cadenceService } = new SessionScope(campaignScope, {
       sessionId,
       getEventMetadata: () => ({
         turnId: turn.id,
         policyVersionId: 1
       }),
       turnContextAvailable: true,
-      saveCheckpoint: (label) => saveSessionCheckpoint(campaignRuntime, sessionId, label)
+      saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, sessionId, label)
     }).cadence;
-    const { actors, resolution } = campaignRuntime;
+    const { actors, resolution } = campaignScope;
 
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
     for (const character of characters) {
@@ -106,7 +106,7 @@ export function createExampleRuntime(
     }
 
     return {
-      db: storage.db,
+      db: appScope.db,
       characterSchemaValidator,
       characterRepo,
       resolutionService: resolution.resolutionService,
@@ -116,7 +116,7 @@ export function createExampleRuntime(
       cadenceService
     };
   } catch (error) {
-    closeExampleDatabase(storage.db);
+    appScope.close();
     throw error;
   }
 }

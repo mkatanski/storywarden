@@ -18,7 +18,7 @@ export type LiveSession = SessionHandle & {
   listEvents(limit?: number): AuditEventEntry[];
 };
 
-/** What `createLiveSession` returns: a live session on storage of its own, which `close()` closes. */
+/** What `createLiveSession` returns: a live session on its own app scope, closed by `close()`. */
 export type StandaloneLiveSession = LiveSession & {
   close(): void;
 };

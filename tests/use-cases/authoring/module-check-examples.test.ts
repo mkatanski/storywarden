@@ -10,7 +10,7 @@ import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
 } from './support/module-check-fixtures.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 function createModuleRootWithBrokenStateDefinitionsAndExamples(
   exampleFiles: Record<string, string>

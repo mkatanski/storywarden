@@ -8,14 +8,14 @@ import {
   assertContainedSegments,
   type LoadedSystemModule
 } from '#domains/game-system/index.js';
-import {
-  builtInAdvancementProviders,
-  createCampaignRuntime,
-  createSessionRuntime,
-  openStorage
-} from '#composition/index.js';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving.js';
 import { runSessionStartup } from '../live-session/session-startup.js';
+import {
+  AppScope,
+  builtInAdvancementProviders,
+  CampaignScope,
+  SessionScope
+} from '../scopes/index.js';
 import { readTurnContextMetadata } from './turn-context-file.js';
 import type { ToolRegistry } from '#tools/registry.js';
 
@@ -62,8 +62,8 @@ function resolvePinnedSystem(
 export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
 
-  const storage = openStorage(options.dataFile);
-  const campaign = storage.campaign.campaigns.get(options.campaignId);
+  const appScope = AppScope.open(options.dataFile);
+  const campaign = appScope.campaign.campaigns.get(options.campaignId);
 
   if (!campaign) {
     throw new Error(`Missing campaign: ${options.campaignId}`);
@@ -78,7 +78,7 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     );
   }
 
-  const session = storage.campaign.sessions.get(options.sessionId);
+  const session = appScope.campaign.sessions.get(options.sessionId);
 
   if (!session) {
     throw new Error(`Missing session: ${options.sessionId}`);
@@ -98,21 +98,21 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
     consumer: 'createPersistentToolRegistry'
   });
 
-  const campaignRuntime = createCampaignRuntime(storage, {
+  const campaignScope = new CampaignScope(appScope, {
     campaign,
     system,
     advancementProviders,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
   });
-  const sessionRuntime = createSessionRuntime(campaignRuntime, {
+  const sessionScope = new SessionScope(campaignScope, {
     sessionId: options.sessionId,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
     turnContextAvailable: options.turnContextFile !== undefined,
-    saveCheckpoint: (label) => saveSessionCheckpoint(campaignRuntime, options.sessionId, label)
+    saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, options.sessionId, label)
   });
 
-  runSessionStartup(sessionRuntime);
+  runSessionStartup(sessionScope);
 
-  return sessionRuntime.tools.registry;
+  return sessionScope.tools.registry;
 }

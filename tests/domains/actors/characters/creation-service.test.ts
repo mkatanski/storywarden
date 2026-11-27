@@ -12,7 +12,7 @@ import {
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
 import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { promiseTry } from '#shared/promise-try.js';
-import { builtInAdvancementProviders } from '#composition/advancement-providers.js';
+import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
 
 function writeFile(filePath: string, content: string) {
   mkdirSync(path.dirname(filePath), { recursive: true });
