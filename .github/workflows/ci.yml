@@ -54,11 +54,13 @@ jobs:
         run: npm run format:check
 
       # A pull request runs the tasks its change affects; main runs every task once per merge,
-      # which also catches two pull requests that pass alone and fail together.
+      # which also catches two pull requests that pass alone and fail together. One task at a
+      # time: the runner has 2 vCPUs, which the two test workers already use, so lint and type
+      # checking beside them only slow the tests down.
       - name: Lint, type-check, test, build and module check (affected)
         if: github.event_name == 'pull_request'
-        run: npx nx affected -t lint typecheck test build check-modules
+        run: npx nx affected -t lint typecheck test build check-modules --parallel=1
 
       - name: Lint, type-check, test, build and module check (all)
         if: github.event_name == 'push'
-        run: npx nx run-many -t lint typecheck test build check-modules
+        run: npx nx run-many -t lint typecheck test build check-modules --parallel=1
