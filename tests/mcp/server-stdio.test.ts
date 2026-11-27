@@ -15,7 +15,7 @@ import {
   STDIO_CAMPAIGN_ID,
   stdioAdvancementDerivedStateLookup
 } from '../support/mcp-stdio.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
 import { runtimeStateEnvelopeSchema } from '#mcp/server.js';
 
@@ -139,7 +139,7 @@ describe('MCP server over stdio', () => {
 
   it('reads a character imported by the live session', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const characterId = importFighter(session);
 
     const { characters } = characterListSchema.parse(await callTool(client, 'list_characters', {}));
 
@@ -155,7 +155,7 @@ describe('MCP server over stdio', () => {
 
   it('persists a spent resource across tool calls', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const characterId = importFighter(session);
 
     const mutation = resourceMutationSchema.parse(
       await callTool(client, 'spend_resource', {
@@ -177,9 +177,9 @@ describe('MCP server over stdio', () => {
     });
   });
 
-  it('shows a hidden check in /audit but keeps public mechanics out of it', async () => {
+  it('records a hidden check in the owner audit but keeps public mechanics out of it', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const characterId = importFighter(session);
 
     const check = await callTool(client, 'resolve_check', {
       profileId: 'ability_check',
@@ -202,7 +202,7 @@ describe('MCP server over stdio', () => {
       reasonCode: 'goblin_scimitar_hit'
     });
 
-    await expect(readOwnerAudit(session)).resolves.toEqual([
+    expect(readOwnerAudit(session)).toEqual([
       { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' }
     ]);
   });

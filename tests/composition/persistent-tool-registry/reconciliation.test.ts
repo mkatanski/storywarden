@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
@@ -22,12 +22,7 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
-
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
-    }
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -42,7 +37,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     await expect(
@@ -69,7 +64,7 @@ describe('createPersistentToolRegistry', () => {
            AND kind = 'character_state_reconciled'
            AND payload_json LIKE '%"trigger":"startup"%'`
         )
-        .get(session.sessionId)
+        .get(session.session.id)
     ).toEqual({
       count: 1
     });
@@ -80,7 +75,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     expect(
@@ -92,7 +87,7 @@ describe('createPersistentToolRegistry', () => {
            AND kind = 'character_state_reconciled'
            AND payload_json LIKE '%"trigger":"startup"%'`
         )
-        .get(session.sessionId)
+        .get(session.session.id)
     ).toEqual({
       count: 1
     });
@@ -110,12 +105,7 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
-
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
-    }
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -131,7 +121,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     const startupEvents = db
@@ -143,7 +133,7 @@ describe('createPersistentToolRegistry', () => {
            AND payload_json LIKE '%"trigger":"startup"%'
          ORDER BY id ASC`
       )
-      .all(session.sessionId) as Array<{ payloadJson: string }>;
+      .all(session.session.id) as Array<{ payloadJson: string }>;
 
     expect(startupEvents).toHaveLength(1);
     expect(JSON.parse(startupEvents[0].payloadJson)).toMatchObject({
@@ -174,19 +164,15 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
+    const exportResult = session.characters.exportFirst();
+
+    if (!exportResult.ok) {
+      throw new Error('Expected a character to export');
     }
 
-    const exportResult = await session.handleInput('/character export');
-    const exportPath = exportResult.output.split(': ').at(-1);
-
-    if (!exportPath) {
-      throw new Error('Expected export output to include a file path');
-    }
+    const exportPath = exportResult.value.filePath;
 
     await fs.writeFile(
       exportPath,
@@ -234,7 +220,7 @@ resources:
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'`
       )
-      .get(session.sessionId) as { count: number };
+      .get(session.session.id) as { count: number };
 
     db.exec(`
       CREATE TRIGGER abort_character_reconciled_event
@@ -251,7 +237,7 @@ resources:
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     await expect(
@@ -290,7 +276,7 @@ resources:
          WHERE session_id = ?
            AND kind = 'character_state_reconciled'`
         )
-        .get(session.sessionId)
+        .get(session.session.id)
     ).toEqual(beforeReconciledEventCount);
   });
 });

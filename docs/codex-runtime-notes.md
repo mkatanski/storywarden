@@ -91,7 +91,7 @@ When updating the SDK again:
 
 ## MCP Tool Registration
 
-Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`). `createSessionRuntime` in `src/composition/session-runtime.ts` builds the one `ToolContext`; `src/composition/persistent-tool-registry.ts` calls it for the MCP server process and `src/app/live-session/session-setup.ts` for the live session.
+Every deterministic tool is defined once in `src/tools/`, with `defineTool`: its name, description, zod input and output schemas, and handler. The domain modules (`dice.ts`, `rules.ts`, `narrative.ts`, `cadence.ts`, and the others) are assembled into `toolTable` in `src/tools/tool-table.ts`. Handlers run against a `ToolContext` (`src/tools/context.ts`). `createSessionRuntime` in `src/composition/session-runtime.ts` builds the one `ToolContext`; `src/composition/persistent-tool-registry.ts` calls it for the MCP server process and `src/use-cases/live-session/session-setup.ts` for the live session.
 
 `createToolRegistry(ctx)` binds the table to one context and keeps only the tools whose `isAvailable(ctx)` is true; `record_narrative_influence` needs a turn context. `startMcpServer` in `src/mcp/server.ts` (started as a process by `src/entrypoints/mcp-server.ts`) registers every tool of that registry in one loop, with `inputSchema: tool.input` and `outputSchema: tool.output`, and wraps each result with `buildReply`. No tool is registered by hand.
 

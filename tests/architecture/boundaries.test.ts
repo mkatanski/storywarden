@@ -24,18 +24,21 @@ function boundaryErrors(file: string, code: string) {
 
 describe('import boundaries', () => {
   it.each([
-    ['src/domains/rules/x.ts', '#app/bootstrap.js'],
+    ['src/domains/rules/x.ts', '#use-cases/bootstrap.js'],
     ['src/domains/rules/x.ts', '#domains/actors/index.js'],
     ['src/domains/cadence/x.ts', '#domains/actors/characters/types.js'],
-    ['src/tui/x.ts', '#domains/audit/index.js'],
     ['src/tools/x.ts', '#composition/index.js'],
     ['src/system-modules/x.ts', '#module-authoring/examples.js'],
     ['src/shared/x.ts', '#infra/db/database.js'],
     ['src/domains/narrative/x.ts', '../cadence/types.js'],
-    ['src/app/x.ts', '../tools/registry.js'],
-    ['src/app/x.ts', '#app/bootstrap.js'],
+    ['src/use-cases/x.ts', '../tools/registry.js'],
+    ['src/use-cases/x.ts', '#use-cases/bootstrap.js'],
     ['src/domains/cadence/x.ts', '#domains/cadence/types.js'],
-    ['tests/x.test.ts', '../src/tools/registry.js']
+    ['tests/x.test.ts', '../src/tools/registry.js'],
+    ['src/apps/tui/x.ts', '#apps/other/x.js'],
+    ['src/apps/tui/x.ts', '../../tools/registry.js'],
+    ['src/apps/tui/x.ts', '#domains/audit/index.js'],
+    ['src/apps/tui/x.ts', '#use-cases/storywarden.js']
   ])('forbids %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toHaveLength(
       1
@@ -44,7 +47,10 @@ describe('import boundaries', () => {
 
   it('forbids type-only imports across a boundary too', () => {
     expect(
-      boundaryErrors('src/domains/rules/x.ts', "import type { X } from '#app/bootstrap.js';\n")
+      boundaryErrors(
+        'src/domains/rules/x.ts',
+        "import type { X } from '#use-cases/bootstrap.js';\n"
+      )
     ).toHaveLength(1);
   });
 
@@ -52,10 +58,14 @@ describe('import boundaries', () => {
     ['src/domains/cadence/x.ts', '#domains/actors/index.js'],
     ['src/domains/cadence/x.ts', './types.js'],
     ['src/domains/actors/state/x.ts', '../characters/types.js'],
-    ['src/app/x.ts', '#domains/campaign/index.js'],
-    ['src/entrypoints/x.ts', '#app/bootstrap.js'],
+    ['src/use-cases/x.ts', '#domains/campaign/index.js'],
+    ['src/entrypoints/x.ts', '#use-cases/bootstrap.js'],
     ['src/tools/x.ts', './support/scope.js'],
     ['src/tools/support/x.ts', '../narrative/schemas.js'],
+    ['src/apps/tui/x.ts', '#use-cases/index.js'],
+    ['src/apps/tui/x.ts', '#shared/errors.js'],
+    ['src/apps/tui/x.ts', './components/footer.js'],
+    ['tests/x.test.ts', '#use-cases/storywarden.js'],
     ['tests/x.test.ts', '#domains/actors/characters/types.js']
   ])('allows %s importing %s', (file, specifier) => {
     expect(boundaryErrors(file, `import { x } from '${specifier}';\nexport { x };\n`)).toEqual([]);

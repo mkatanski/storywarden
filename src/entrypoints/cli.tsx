@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { render, type Instance } from 'ink';
-import { createCliShell, type CliShell } from '#app/shell.js';
-import { App } from '#tui/app.js';
+import { openStorywarden, type Storywarden } from '#use-cases/index.js';
+import { App } from '#apps/tui/app.js';
+import { createTuiController } from '#apps/tui/controller/create-controller.js';
 import { toErrorMessage } from '#shared/error-message.js';
 
 /** The exit code of a process ended by Ctrl+C (128 + SIGINT). */
@@ -10,12 +11,12 @@ const FORCED_EXIT_CODE = 130;
 
 /**
  * Leaves the TUI while a GM turn is still running. The Codex SDK call cannot be cancelled and would
- * keep the process alive until the GM answers, so restore the terminal, close SQLite and end the
- * process now.
+ * keep the process alive until the GM answers, so restore the terminal, dispose the facade (which
+ * closes its own storage) and end the process now.
  */
-function forceExit(instance: Instance, shell: CliShell): void {
+function forceExit(instance: Instance, storywarden: Storywarden): void {
   instance.unmount();
-  shell.dispose();
+  storywarden.dispose();
   process.exit(FORCED_EXIT_CODE);
 }
 
@@ -24,18 +25,18 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
 
   if (!process.stdin.isTTY) {
     console.error(
-      'codex-dm TUI requires a TTY. Drive the shell programmatically via createCliShell.'
+      'codex-dm TUI requires a TTY. Drive the use cases programmatically via openStorywarden.'
     );
     process.exitCode = 1;
     return;
   }
 
-  const shell = createCliShell(env);
+  const storywarden = openStorywarden(env);
   const instance: Instance = render(
     <App
-      shell={shell}
+      controller={createTuiController(storywarden)}
       onForceExit={() => {
-        forceExit(instance, shell);
+        forceExit(instance, storywarden);
       }}
     />,
     // The App handles Ctrl+C itself, so that a press while the GM is thinking can ask for a second.
@@ -44,7 +45,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   try {
     await instance.waitUntilExit();
   } finally {
-    shell.dispose();
+    storywarden.dispose();
   }
 }
 

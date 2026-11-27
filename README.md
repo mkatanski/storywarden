@@ -31,7 +31,7 @@ In the live REPL:
 - `/campaign resume <campaign-id>` reconnects to the latest open session or opens a new one
 - `/campaign status` shows the active campaign and session
 - `/campaign end-session` runs GM-guided wrap-up and closes the active session
-- `/campaign draft <theme>` drafts a local campaign seed inside the active campaign and promotes it to canon
+- `/campaign draft <theme>` drafts a local campaign seed during a session and promotes it to canon
 - `/character list` shows campaign character summaries
 - `/character import <template-id>` copies a bundled system template or user library template into the campaign
 - `/character create <prompt>` starts a prompt-assisted character draft
@@ -92,7 +92,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - runtime-owned item/prepared-power state and light encounter-entity instantiation wired through explicit runtime subjects
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
-- terminal REPL with an unattached shell, explicit campaign/session lifecycle, and persistent live sessions
+- terminal-independent use cases (`src/use-cases/`) with the ink TUI as a thin app on top (`src/apps/tui/`), explicit campaign/session lifecycle, and persistent live sessions
 - checkpoint, event-log, and scene-state recovery
 
 System modules are authored and validated directly in `systems/<system-id>/<version>/`.

@@ -8,3 +8,6 @@ systems/*/*/compendium/
 
 # Generated MCP tools/list snapshot; byte-for-byte output of JSON.stringify.
 tests/mcp/__snapshots__/
+
+# Local agent workspace (git-ignored by its own .gitignore).
+.superpowers/

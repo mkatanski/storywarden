@@ -1,0 +1,581 @@
+import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, it, vi } from 'vitest';
+import { expect } from '../support/expect.js';
+import { openStorage, type Storage } from '#composition/storage.js';
+import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
+import { promiseTry } from '#shared/promise-try.js';
+import {
+  openStorywarden,
+  type CampaignOnboarding,
+  type ResumeOutcome,
+  type SessionOpened,
+  type Storywarden,
+  type StorywardenOptions,
+  type UseCaseResult
+} from '#use-cases/index.js';
+
+const tempDirs: string[] = [];
+const openFacades: Storywarden[] = [];
+const openStorages: Storage[] = [];
+
+const SHRINE_SCENE = {
+  locationId: 'shrine-threshold',
+  title: 'Shrine Threshold',
+  summary: 'The party waits at the cracked shrine doors.',
+  activeNpcIds: [],
+  openThreads: ['enter the lower shrine'],
+  round: 0
+};
+
+async function createTempDir() {
+  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-storywarden-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function open(dataDir: string, options?: StorywardenOptions) {
+  const facade = openStorywarden(
+    { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+    options
+  );
+  openFacades.push(facade);
+  return facade;
+}
+
+/** A second connection to the same database, to seed rows and check what the facade wrote. */
+function inspect(dataDir: string) {
+  const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  openStorages.push(storage);
+  return storage;
+}
+
+function unwrap<T, E extends { kind: string }>(result: UseCaseResult<T, E>): T {
+  if (!result.ok) {
+    throw new Error(`Expected ok, got ${result.error.kind}`);
+  }
+
+  return result.value;
+}
+
+function expectSession(outcome: ResumeOutcome): SessionOpened {
+  if (outcome.kind !== 'session') {
+    throw new Error(`Expected a session, got ${outcome.kind}`);
+  }
+
+  return { session: outcome.session, opening: outcome.opening };
+}
+
+function expectOnboarding(outcome: ResumeOutcome): CampaignOnboarding {
+  if (outcome.kind !== 'onboarding') {
+    throw new Error(`Expected onboarding, got ${outcome.kind}`);
+  }
+
+  return outcome.onboarding;
+}
+
+function createExampleCampaign(facade: Storywarden, name = 'Ashfall') {
+  return unwrap(
+    facade.createCampaign({
+      systemId: 'example-fantasy',
+      systemVersion: '0.2.0',
+      name,
+      playMode: 'solo'
+    })
+  );
+}
+
+function countEvents(storage: Storage) {
+  const row = storage.db.prepare('SELECT COUNT(*) AS count FROM event_log').get() as {
+    count: number;
+  };
+
+  return row.count;
+}
+
+function sessionStatuses(storage: Storage, campaignId: string) {
+  return storage.repos.sessions.listByCampaign(campaignId).map((session) => session.status);
+}
+
+const failingOpening: StorywardenOptions['runLifecycleNarration'] = () =>
+  promiseTry(() => {
+    throw new Error('opening failed');
+  });
+
+afterEach(async () => {
+  for (const facade of openFacades.splice(0)) {
+    facade.dispose();
+  }
+
+  for (const storage of openStorages.splice(0)) {
+    storage.db.close();
+  }
+
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => fsPromises.rm(dir, { recursive: true, force: true }))
+  );
+});
+
+describe('openStorywarden', () => {
+  it('lists installed systems as summaries', async () => {
+    const facade = open(await createTempDir());
+    const systems = facade.listSystems();
+
+    expect(systems).toContainEqual({
+      id: 'example-fantasy',
+      version: '0.2.0',
+      displayName: 'Example Fantasy',
+      defaultLocale: 'en',
+      supportedLocales: ['en', 'pl']
+    });
+    expect(systems.map((system) => `${system.id}@${system.version}`)).toContain(
+      'dnd5e-basic@1.0.0'
+    );
+  });
+
+  it('lists campaigns with their latest session or null', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const { campaigns, sessions } = storage.repos;
+    const played = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'kids',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    const fresh = campaigns.create({
+      name: 'Empty Road',
+      playMode: 'solo',
+      systemModuleId: 'dnd5e-basic',
+      systemModuleVersion: '1.0.0',
+      activePolicyVersion: 1
+    });
+    sessions.close(sessions.create({ campaignId: played, title: 'Session 6' }));
+    sessions.create({ campaignId: played, title: 'Session 7' });
+
+    const facade = open(dataDir);
+    const listed = facade.listCampaigns();
+
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        {
+          id: played,
+          name: 'Ashfall',
+          systemModuleId: 'example-fantasy',
+          systemModuleVersion: '0.2.0',
+          playMode: 'kids',
+          latestSession: { title: 'Session 7', status: 'open' }
+        },
+        {
+          id: fresh,
+          name: 'Empty Road',
+          systemModuleId: 'dnd5e-basic',
+          systemModuleVersion: '1.0.0',
+          playMode: 'solo',
+          latestSession: null
+        }
+      ])
+    );
+  });
+
+  it('returns system_not_installed and empty_campaign_name from createCampaign', async () => {
+    const facade = open(await createTempDir());
+
+    expect(
+      facade.createCampaign({
+        systemId: 'missing-system',
+        systemVersion: '9.9.9',
+        name: 'Ashfall',
+        playMode: 'solo'
+      })
+    ).toEqual({
+      ok: false,
+      error: { kind: 'system_not_installed', systemId: 'missing-system', systemVersion: '9.9.9' }
+    });
+    expect(
+      facade.createCampaign({
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        name: '   ',
+        playMode: 'solo'
+      })
+    ).toEqual({ ok: false, error: { kind: 'empty_campaign_name' } });
+    expect(facade.listCampaigns()).toEqual([]);
+  });
+
+  it('creates a campaign with its policy file and returns an onboarding handle', async () => {
+    const dataDir = await createTempDir();
+    const facade = open(dataDir);
+    const onboarding = unwrap(
+      facade.createCampaign({
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        name: '  Misty Vale  ',
+        playMode: 'kids'
+      })
+    );
+    const campaignId = onboarding.campaign.id;
+
+    expect(onboarding.campaign).toEqual({
+      id: expect.any(String),
+      name: 'Misty Vale',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      playMode: 'kids'
+    });
+    expect(
+      fs.existsSync(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'))
+    ).toBe(true);
+    expect(onboarding.characters.list()).toEqual([]);
+    expect(onboarding.characters.hasPlayableCharacter()).toBe(false);
+    expect(onboarding.characters.activeDraft()).toBeNull();
+    expect(facade.listCampaigns()).toEqual([{ ...onboarding.campaign, latestSession: null }]);
+  });
+
+  it('refuses startSession without a playable character', async () => {
+    const dataDir = await createTempDir();
+    const facade = open(dataDir, { runNarration: () => Promise.resolve('unused') });
+    const onboarding = createExampleCampaign(facade);
+
+    await expect(onboarding.startSession()).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_playable_character', campaignId: onboarding.campaign.id }
+    });
+    expect(sessionStatuses(inspect(dataDir), onboarding.campaign.id)).toEqual([]);
+  });
+
+  it('uses an injected GM runtime for the session opening', async () => {
+    const dataDir = await createTempDir();
+    const runLifecycle = vi.fn(() => Promise.resolve('Injected opening.'));
+    const createGmRuntime = vi.fn(() => ({ runTurn: vi.fn(), runLifecycle }));
+    const facade = open(dataDir, { createGmRuntime });
+    const onboarding = createExampleCampaign(facade);
+
+    onboarding.characters.importTemplate('apprentice-scout');
+
+    const { opening } = unwrap(await onboarding.startSession());
+
+    expect(opening).toEqual({ text: 'Injected opening.' });
+    expect(createGmRuntime).toHaveBeenCalledTimes(1);
+    expect(runLifecycle).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the first session after a template import during onboarding', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, {
+      runNarration: () => Promise.resolve('GM opening: Briarbridge waits.')
+    });
+    const onboarding = unwrap(
+      facade.createCampaign({
+        systemId: 'dnd5e-basic',
+        systemVersion: '1.0.0',
+        name: 'Briarbridge',
+        playMode: 'solo'
+      })
+    );
+
+    const { characterId } = onboarding.characters.importTemplate('ironvale-fighter');
+
+    expect(onboarding.characters.hasPlayableCharacter()).toBe(true);
+    expect(countEvents(storage)).toBe(0);
+
+    const { session, opening } = unwrap(await onboarding.startSession());
+
+    expect(opening).toEqual({ text: 'GM opening: Briarbridge waits.' });
+    expect(session.campaign).toEqual(onboarding.campaign);
+    expect(session.session).toEqual({ id: expect.any(String), title: 'Session 1' });
+    expect(session.characters.list()).toEqual([
+      expect.objectContaining({
+        id: characterId,
+        displayName: 'Rowan Ironvale',
+        summary: expect.arrayContaining(['Fighter'])
+      })
+    ]);
+    expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['open']);
+    expect(
+      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+    ).not.toContain('character_imported');
+    expect(
+      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+    ).toContain('session_opening_completed');
+  });
+
+  it('starts the first session after a character draft completes during onboarding', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, {
+      runNarration: () => Promise.resolve('GM opening: The campfire gutters in the rain.'),
+      generateCharacterSuggestion: () =>
+        Promise.resolve({
+          narrative: { origin: 'Road warden' },
+          stepPrompt: 'Scout or Hedge Mage?',
+          suggestedStepId: 'archetype'
+        })
+    });
+    const onboarding = createExampleCampaign(facade, 'Misty Vale');
+    const campaignId = onboarding.campaign.id;
+    const { characters } = onboarding;
+
+    const started = await characters.startDraft('sharp-eyed traveler');
+
+    expect(started).toEqual({
+      draftId: expect.any(String),
+      currentStepId: 'archetype',
+      nextPrompt: 'Scout or Hedge Mage?'
+    });
+    expect(characters.activeDraft()).toEqual(started);
+
+    const continued = unwrap(await characters.choose('scout'));
+
+    expect(continued).toEqual({
+      status: 'continued',
+      draft: {
+        draftId: started.draftId,
+        currentStepId: 'origin',
+        nextPrompt: expect.stringContaining('learned their craft')
+      }
+    });
+    expect(characters.hasPlayableCharacter()).toBe(false);
+    await expect(onboarding.startSession()).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_playable_character', campaignId }
+    });
+
+    const completed = unwrap(await characters.choose('Moss-road caravan child'));
+
+    if (completed.status !== 'completed') {
+      throw new Error('Expected the draft to complete');
+    }
+
+    expect(characters.activeDraft()).toBeNull();
+    expect(characters.hasPlayableCharacter()).toBe(true);
+    expect(storage.repos.characters.listSummaries(campaignId)).toEqual([
+      expect.objectContaining({ id: completed.characterId })
+    ]);
+    expect(countEvents(storage)).toBe(0);
+    expect(sessionStatuses(storage, campaignId)).toEqual([]);
+
+    const { session, opening } = unwrap(await onboarding.startSession());
+
+    expect(opening).toEqual({ text: 'GM opening: The campfire gutters in the rain.' });
+    expect(session.session).toEqual({ id: expect.any(String), title: 'Session 1' });
+    expect(session.characters.list()).toEqual([
+      expect.objectContaining({ id: completed.characterId })
+    ]);
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
+  });
+
+  it('returns campaign_not_found for an unknown id', async () => {
+    const facade = open(await createTempDir());
+
+    await expect(facade.resumeCampaign('missing-campaign')).resolves.toEqual({
+      ok: false,
+      error: { kind: 'campaign_not_found', campaignId: 'missing-campaign' }
+    });
+  });
+
+  it('resumes into onboarding when the campaign has no playable character', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const campaignId = storage.repos.campaigns.create({
+      name: 'Empty Road',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    await fsPromises.mkdir(path.join(dataDir, 'campaigns', campaignId, 'policy'), {
+      recursive: true
+    });
+    await fsPromises.writeFile(
+      path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'),
+      buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 }),
+      'utf8'
+    );
+    const facade = open(dataDir, { runNarration: () => Promise.resolve('GM opening: The road.') });
+
+    const onboarding = expectOnboarding(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(onboarding.campaign).toEqual({
+      id: campaignId,
+      name: 'Empty Road',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      playMode: 'solo'
+    });
+    expect(onboarding.characters.hasPlayableCharacter()).toBe(false);
+    expect(sessionStatuses(storage, campaignId)).toEqual([]);
+
+    onboarding.characters.importTemplate('apprentice-scout');
+
+    await expect(onboarding.startSession()).resolves.toEqual({
+      ok: true,
+      value: expect.objectContaining({ opening: { text: 'GM opening: The road.' } })
+    });
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
+  });
+
+  it('reuses the open session and opens Session N+1 with the carried-over recap and scene', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const draftedPlayModes: string[] = [];
+    const facade = open(dataDir, {
+      runNarration: () => Promise.resolve('unused'),
+      runLifecycleNarration: (_input, context) =>
+        promiseTry(() =>
+          context.lifecycleKind === 'session_wrap_up'
+            ? 'Wrap-up: The party pauses at the shrine threshold.'
+            : [
+                `Opening: ${String(context.openingKind)}`,
+                `scene=${context.contextPacket.scene.title}`,
+                `recap=${context.contextPacket.recap}`,
+                `play=${context.playMode}`
+              ].join(' | ')
+        ),
+      generateDraft: ({ theme, playMode }) =>
+        promiseTry(() => {
+          draftedPlayModes.push(playMode);
+          return {
+            slug: 'storm-frontier',
+            title: 'Storm Frontier',
+            synopsis: `Built from ${theme}.`
+          };
+        })
+    });
+    const onboarding = unwrap(
+      facade.createCampaign({
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        name: 'Ashfall',
+        playMode: 'mixed'
+      })
+    );
+    const campaignId = onboarding.campaign.id;
+
+    onboarding.characters.importTemplate('apprentice-scout');
+    const first = unwrap(await onboarding.startSession());
+
+    expect(first.session.session.title).toBe('Session 1');
+
+    const reused = expectSession(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(reused.session.session).toEqual(first.session.session);
+    expect(reused.opening.text).toContain('Opening: resume');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
+
+    storage.repos.sessions.setSceneState(first.session.session.id, SHRINE_SCENE);
+    storage.repos.sessions.updateRecap(first.session.session.id, 'The shrine doors cracked open.');
+    await expect(reused.session.end()).resolves.toEqual({
+      kind: 'wrapped_up',
+      wrapUp: { text: 'Wrap-up: The party pauses at the shrine threshold.' }
+    });
+
+    const next = expectSession(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(next.session.session).toEqual({ id: expect.any(String), title: 'Session 2' });
+    expect(next.session.session.id).not.toBe(first.session.session.id);
+    expect(next.opening).toEqual({
+      text: 'Opening: new_session | scene=Shrine Threshold | recap=The shrine doors cracked open. | play=mixed'
+    });
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed']);
+    expect(storage.repos.sessions.get(next.session.session.id)?.recap).toBe(
+      'The shrine doors cracked open.'
+    );
+    expect(storage.repos.sessions.getSceneState(next.session.session.id)).toEqual(SHRINE_SCENE);
+    expect(next.session.campaign.playMode).toBe('mixed');
+
+    await next.session.draftCampaign('storm frontier');
+
+    expect(draftedPlayModes).toEqual(['mixed']);
+  });
+
+  it('closes a session it created when the opening fails, and rethrows', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, { runLifecycleNarration: failingOpening });
+    const onboarding = createExampleCampaign(facade);
+    const campaignId = onboarding.campaign.id;
+
+    onboarding.characters.importTemplate('apprentice-scout');
+
+    await expect(onboarding.startSession()).rejects.toThrow('opening failed');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['closed', 'closed']);
+
+    // A session that was already open is reused, not created, so a failed opening keeps it open.
+    storage.repos.sessions.create({ campaignId, title: 'Session 3' });
+
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed', 'closed']);
+  });
+
+  it('closes a session it created when the session setup fails, and rethrows', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, { runNarration: () => Promise.resolve('unused') });
+    const onboarding = createExampleCampaign(facade);
+    const campaignId = onboarding.campaign.id;
+
+    onboarding.characters.importTemplate('apprentice-scout');
+    // A campaign whose pinned policy file is missing cannot set up a live session.
+    await fsPromises.rm(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'));
+
+    await expect(onboarding.startSession()).rejects.toThrow('policy.v1.yaml');
+    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+
+    // The next attempt carries over from the closed session before the setup fails again.
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('policy.v1.yaml');
+    // Two closed rows created within one second have no fixed order, so compare them sorted.
+    expect(
+      storage.repos.sessions
+        .listByCampaign(campaignId)
+        .map((row) => `${row.title}: ${row.status}`)
+        .sort()
+    ).toEqual(['Session 1: closed', 'Session 2: closed']);
+  });
+
+  it('closes the session on end() even when the wrap-up fails', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = open(dataDir, {
+      runNarration: () => Promise.resolve('unused'),
+      runLifecycleNarration: (_input, context) =>
+        promiseTry(() => {
+          if (context.lifecycleKind === 'session_wrap_up') {
+            throw new Error('wrap-up failed');
+          }
+
+          return 'Opening: new_session';
+        })
+    });
+    const onboarding = createExampleCampaign(facade);
+
+    onboarding.characters.importTemplate('apprentice-scout');
+    const { session } = unwrap(await onboarding.startSession());
+
+    await expect(session.end()).resolves.toEqual({
+      kind: 'wrap_up_failed',
+      message: 'wrap-up failed'
+    });
+    expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['closed']);
+  });
+
+  it('closes its own storage on dispose', async () => {
+    const facade = open(await createTempDir());
+
+    expect(facade.listCampaigns()).toEqual([]);
+    facade.dispose();
+
+    expect(() => facade.listCampaigns()).toThrow();
+    expect(() => {
+      facade.dispose();
+    }).not.toThrow();
+  });
+});

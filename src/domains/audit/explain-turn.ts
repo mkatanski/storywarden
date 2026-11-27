@@ -21,22 +21,3 @@ export function buildTurnExplanationDossier(input: {
     explanations: input.explanations
   };
 }
-
-export function serializeTurnExplanation(dossier: TurnExplanationDossier | null) {
-  if (!dossier) {
-    return 'Explain turn: no recorded turn found.';
-  }
-
-  if (dossier.explanations.length === 0) {
-    return `Explain turn: ${JSON.stringify(
-      {
-        ...dossier,
-        message: 'No hidden or policy-relevant decisions recorded for this turn.'
-      },
-      null,
-      2
-    )}`;
-  }
-
-  return `Explain turn: ${JSON.stringify(dossier, null, 2)}`;
-}

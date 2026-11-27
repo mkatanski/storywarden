@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#app/bootstrap.js';
+import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createEventLog } from '#domains/audit/event-log.js';
@@ -28,19 +28,14 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
-
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
-    }
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
     const turnContextFile = path.join(dataDir, 'turn-context.json');
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const turns = createTurnRepository(db);
     const turn = turns.start({
-      sessionId: session.sessionId,
+      sessionId: session.session.id,
       policyVersionId: 1
     });
 
@@ -59,7 +54,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId,
+      sessionId: session.session.id,
       turnContextFile
     });
 
@@ -79,7 +74,7 @@ describe('createPersistentToolRegistry', () => {
          ORDER BY id DESC
          LIMIT 1`
       )
-      .get(session.sessionId);
+      .get(session.session.id);
 
     expect(runtimeEvent).toEqual({
       turnId: turn.id,
@@ -99,12 +94,7 @@ describe('createPersistentToolRegistry', () => {
       }
     );
 
-    const importResult = await session.handleInput('/character import apprentice-scout');
-    const characterId = importResult.output.split(': ').at(-1);
-
-    if (!characterId) {
-      throw new Error('Expected import output to include a character id');
-    }
+    const { characterId } = session.characters.importTemplate('apprentice-scout');
 
     const turnContextFile = path.join(dataDir, 'turn-context.json');
     await fs.writeFile(turnContextFile, JSON.stringify({}), 'utf8');
@@ -115,7 +105,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId,
+      sessionId: session.session.id,
       turnContextFile
     });
 
@@ -145,7 +135,7 @@ describe('createPersistentToolRegistry', () => {
          ORDER BY id DESC
          LIMIT 1`
       )
-      .get(session.sessionId);
+      .get(session.session.id);
 
     expect(runtimeEvent).toEqual({
       turnId: null,
@@ -314,7 +304,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot: path.join(process.cwd(), 'systems'),
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
-      sessionId: session.sessionId
+      sessionId: session.session.id
     });
 
     expect(registry.tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
