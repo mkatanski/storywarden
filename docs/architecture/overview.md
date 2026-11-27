@@ -49,19 +49,21 @@ Responsibilities:
 - the campaign creation dialog
 - presenters that turn use-case results into player text
 
-### GM Runtime
+### AI Runtime And Agents
 
-- `src/gm/adapters/codex/` (Codex SDK client and GM runtime)
-- `src/gm/instructions.ts`
-- `src/gm/types.ts`
-- `src/gm/prompts/` and `src/gm/context/`
+- `src/infra/ai/runtime.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
+- `src/infra/ai/config.ts` and `src/infra/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice)
+- `src/infra/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
+- `src/use-cases/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, prompt resolver, GM session)
+- `src/use-cases/studio/draft-agent.ts` (the campaign draft agent)
+- `src/composition/mcp-server-process.ts` (the MCP server launch and the turn context file)
 
 Responsibilities:
 
-- Codex SDK thread setup
-- GM instruction assembly
-- MCP server configuration
-- workspace creation for the Codex runtime
+- one provider-neutral port; the adapter for the configured provider is picked in one place
+- agents live with the use case that uses them and build provider-neutral instructions and inputs
+- the Codex adapter adds its preamble, sets up the thread and the workspace, and reaches the tools through the MCP server process
+- how to add a provider: `docs/architecture/ai-adapters.md`
 
 ### Deterministic Engine
 
@@ -106,7 +108,7 @@ Responsibilities:
 ### Policy And Prompts
 
 - `src/domains/campaign/policy/`
-- `src/gm/prompts/`
+- `src/use-cases/live-session/gm/prompt-resolver.ts`
 
 Responsibilities:
 
@@ -119,7 +121,7 @@ Responsibilities:
 - `src/infra/db/` (connection, row parsing, migrations)
 - repositories, each in the domain that owns it
 - `src/domains/audit/` (event log, turns, explanations, owner audit)
-- `src/gm/context/` (context packet)
+- `src/use-cases/live-session/gm/context-packet.ts` (context packet)
 
 Responsibilities:
 

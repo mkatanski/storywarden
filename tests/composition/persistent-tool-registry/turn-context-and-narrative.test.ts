@@ -11,6 +11,8 @@ import { createPolicyVersionRepository } from '#domains/campaign/policy/policy-v
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { openMcpProcessRegistry } from '../../support/mcp-process-registry.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -18,52 +20,38 @@ afterEach(cleanupTempDirs);
 describe('createPersistentToolRegistry', () => {
   it('attributes runtime mutations using the session turn-context file', async () => {
     const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: scripted.runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
 
-    const turnContextFile = path.join(dataDir, 'turn-context.json');
+    // The GM session writes this turn's metadata to the turn context file before the run; the
+    // MCP-side registry reads it back when the run calls a tool.
+    scripted.queueRuns(async ({ spec }) => {
+      const { registry } = openMcpProcessRegistry(spec);
+
+      await registry.execute('spend_resource', {
+        characterId,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'ability_used'
+      });
+
+      return 'Tamsin pushes through the brambles.';
+    });
+    await session.runGmTurn('I push through the brambles.');
+
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = createTurnRepository(db);
-    const turn = turns.start({
-      sessionId: session.session.id,
-      policyVersionId: 1
-    });
+    const playerInput = session.listEvents(100).find((event) => event.kind === 'player_input');
 
-    await fs.writeFile(
-      turnContextFile,
-      JSON.stringify({
-        turnId: turn.id,
-        policyVersionId: 1
-      }),
-      'utf8'
-    );
-
-    const registry = createPersistentToolRegistry({
-      campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id,
-      turnContextFile
-    });
-
-    await registry.execute('spend_resource', {
-      characterId,
-      resourceId: 'stamina',
-      amount: 1,
-      reasonCode: 'ability_used'
-    });
+    expect(playerInput?.turnId).toEqual(expect.any(String));
 
     const runtimeEvent = db
       .prepare(
@@ -77,46 +65,44 @@ describe('createPersistentToolRegistry', () => {
       .get(session.session.id);
 
     expect(runtimeEvent).toEqual({
-      turnId: turn.id,
+      turnId: playerInput?.turnId,
       policyVersionId: 1
     });
   });
 
   it('allows deterministic tool use with an empty turn-context file', async () => {
     const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: scripted.runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
+    let turnContextContents: string | undefined;
+    let spent: unknown;
 
-    const turnContextFile = path.join(dataDir, 'turn-context.json');
-    await fs.writeFile(turnContextFile, JSON.stringify({}), 'utf8');
+    // A lifecycle run has no turn, so the GM session writes an empty turn context file before it.
+    scripted.queueRuns(async ({ spec }) => {
+      const { registry, turnContextFile } = openMcpProcessRegistry(spec);
 
-    const registry = createPersistentToolRegistry({
-      campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id,
-      turnContextFile
-    });
-
-    await expect(
-      registry.execute('spend_resource', {
+      turnContextContents = await fs.readFile(turnContextFile, 'utf8');
+      spent = await registry.execute('spend_resource', {
         characterId,
         resourceId: 'stamina',
         amount: 1,
         reasonCode: 'ability_used'
-      })
-    ).resolves.toMatchObject({
+      });
+
+      return 'The road opens ahead.';
+    });
+    await session.runOpening('new_session');
+
+    expect(turnContextContents).toBe('{}');
+    expect(spent).toMatchObject({
       subject: { kind: 'character', id: characterId },
       resourceId: 'stamina',
       after: {
@@ -293,9 +279,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const registry = createPersistentToolRegistry({

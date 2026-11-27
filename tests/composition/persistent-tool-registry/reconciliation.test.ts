@@ -5,6 +5,7 @@ import { expect } from '../../support/expect.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -17,9 +18,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -100,9 +99,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -159,9 +156,7 @@ describe('createPersistentToolRegistry', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        runNarration: () => Promise.resolve('unused')
-      }
+      { agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');

@@ -1,17 +1,16 @@
 import { toErrorMessage } from '#shared/error-message.js';
-import type { GmLifecycleContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
-import type { ToolRegistry } from '#tools/registry.js';
 import type { Narration, SessionEndResult } from '../api/views.js';
+import type { GmSession } from './gm/gm-session.js';
+import type { GmLifecycleContext } from './gm/types.js';
 import type { LifecycleContextInput } from './narration-context.js';
-import type { LifecycleNarrationRunner, OpeningKind } from './types.js';
+import type { OpeningKind } from './types.js';
 
 export type SessionLifecycleDeps = {
   sessionId: string;
   sessions: Storage['repos']['sessions'];
   eventLog: Storage['eventLog'];
-  registry: ToolRegistry;
-  runLifecycleNarration: LifecycleNarrationRunner;
+  gm: GmSession;
   buildLifecycleContext: (input: LifecycleContextInput) => GmLifecycleContext;
 };
 
@@ -20,8 +19,7 @@ export async function runSessionOpening(
   deps: SessionLifecycleDeps,
   openingKind: OpeningKind
 ): Promise<Narration> {
-  const { sessionId, sessions, eventLog, registry } = deps;
-  const { runLifecycleNarration, buildLifecycleContext } = deps;
+  const { sessionId, sessions, eventLog, gm, buildLifecycleContext } = deps;
   const session = sessions.get(sessionId);
 
   if (!session) {
@@ -36,14 +34,13 @@ export async function runSessionOpening(
         ? 'Reconnect to the already-open session and brief the player before their next move.'
         : 'Open the next session of the campaign and set the immediate situation.'
     ].join('\n');
-    const text = await runLifecycleNarration(
+    const text = await gm.runLifecycle(
       prompt,
       buildLifecycleContext({
         recap: session.recap,
         lifecycleKind: 'session_opening',
         openingKind
-      }),
-      { registry }
+      })
     );
 
     eventLog.append(sessionId, 'session_briefing_generated', {
@@ -70,8 +67,7 @@ export async function runSessionOpening(
 
 /** Narrates the session wrap-up without starting a normal turn. */
 async function runSessionWrapUp(deps: SessionLifecycleDeps): Promise<Narration> {
-  const { sessionId, sessions, eventLog, registry } = deps;
-  const { runLifecycleNarration, buildLifecycleContext } = deps;
+  const { sessionId, sessions, eventLog, gm, buildLifecycleContext } = deps;
   const session = sessions.get(sessionId);
 
   if (!session) {
@@ -81,13 +77,12 @@ async function runSessionWrapUp(deps: SessionLifecycleDeps): Promise<Narration> 
   eventLog.append(sessionId, 'session_wrap_up_started', {});
 
   try {
-    const text = await runLifecycleNarration(
+    const text = await gm.runLifecycle(
       'Close the session, summarize what changed, and apply any system-guided wrap-up through deterministic tools if needed.',
       buildLifecycleContext({
         recap: session.recap,
         lifecycleKind: 'session_wrap_up'
-      }),
-      { registry }
+      })
     );
 
     eventLog.append(sessionId, 'session_wrap_up_completed', {

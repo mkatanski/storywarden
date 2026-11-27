@@ -102,7 +102,8 @@ function buildSaveCheckpoint(campaignRuntime: CampaignRuntime, sessionId: string
 
 /**
  * Adds what needs a session to a campaign runtime: cadence, `saveCheckpoint`, and the one
- * `ToolContext` that the live session and the MCP server both hand to their tool registry.
+ * `ToolContext` for the tool registry, the same for every caller of the registry, in the live
+ * session and in the MCP server process alike.
  */
 export function createSessionRuntime(campaignRuntime: CampaignRuntime, input: SessionRuntimeInput) {
   const { storage, campaign, characterService } = campaignRuntime;

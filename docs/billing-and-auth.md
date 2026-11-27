@@ -47,7 +47,7 @@ Current code behavior:
 
 - `OPENAI_API_KEY` is required in this mode
 - the app still uses `@openai/codex-sdk`
-- the SDK receives `apiKey` explicitly from `src/gm/adapters/codex/codex-sdk.ts`
+- the SDK receives `apiKey` explicitly from `src/infra/ai/adapters/codex/codex-client.ts`
 
 ## Non-Mixing Rule
 
@@ -55,8 +55,9 @@ Current code behavior:
 
 Current implementation already follows that rule:
 
-- provider selection happens in `src/infra/config/env.ts`
-- only `openai_api` passes `apiKey` into the SDK in `src/gm/adapters/codex/codex-sdk.ts`
+- provider selection happens in `loadAiConfig` (`src/infra/ai/config.ts`), which hands the environment to the Codex env reader (`codexConfigFromEnv` in `src/infra/ai/adapters/codex/config.ts`)
+- the reader produces `config.ai`: `{ provider: 'codex', auth, model, reasoningEffort }`, where `auth` is `{ kind: 'subscription' }` for `codex_subscription` and `{ kind: 'api_key', apiKey }` for `openai_api`
+- only `auth.kind === 'api_key'` passes `apiKey` into the SDK in `src/infra/ai/adapters/codex/codex-client.ts`
 - if `OPENAI_API_KEY` exists in the environment but the provider is `codex_subscription`, the key is ignored by the provider layer
 
 So the effective runtime behavior today is:
@@ -70,9 +71,8 @@ Yes.
 
 Today the live GM runtime and studio generation path both go through the Codex SDK:
 
-- `src/gm/adapters/codex/codex-gm.ts`
-- `src/use-cases/studio.ts`
-- `src/gm/adapters/codex/codex-sdk.ts`
+- `src/infra/ai/adapters/codex/codex-runtime.ts` (the Codex adapter of the `AgentRuntime` port, used by the GM session and by the campaign draft agent in `src/use-cases/studio/draft-agent.ts`)
+- `src/infra/ai/adapters/codex/codex-client.ts`
 
 That means:
 

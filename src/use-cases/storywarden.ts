@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { loadConfig, type EnvInput } from '#infra/config/env.js';
 import { openStorage } from '#composition/index.js';
+import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
 import type { Storywarden } from './api/handles.js';
 import { listCampaignSummaries } from './storywarden/campaign-records.js';
 import { createCampaign, resumeCampaign } from './storywarden/campaigns.js';
@@ -14,9 +15,17 @@ export type { StorywardenOptions } from './storywarden/types.js';
  * facade opened, which its onboarding handles use; a session handle has storage of its own.
  */
 export function openStorywarden(env: EnvInput, options: StorywardenOptions = {}): Storywarden {
-  const dataDir = path.resolve(loadConfig(env).dataDir);
+  const config = loadConfig(env);
+  const dataDir = path.resolve(config.dataDir);
   const storage = openStorage(path.join(dataDir, 'codex-dm.sqlite'));
-  const context: StorywardenContext = { env, options, dataDir, storage };
+  // One runtime per facade, shared by every session and studio it opens.
+  const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
+  const context: StorywardenContext = {
+    env,
+    options: { ...options, agentRuntime },
+    dataDir,
+    storage
+  };
 
   return {
     listSystems: listSystemSummaries,

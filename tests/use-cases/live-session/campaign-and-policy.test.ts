@@ -7,10 +7,29 @@ import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
 import { createCanonRepository } from '#domains/campaign/canon-repository.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { parseGmInput } from '../../support/gm-input.js';
+import {
+  createScriptedAgentRuntime,
+  type ScriptedGenerateRequest
+} from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir, createCapabilityEnabledRepoSystem } from './support.js';
 
 afterEach(cleanupTempDirs);
+
+/** Reads one value the campaign studio wrote into its draft prompt. */
+function readDraftPrompt(request: ScriptedGenerateRequest, pattern: RegExp) {
+  const value = pattern.exec(request.input)?.[1];
+
+  if (value === undefined) {
+    throw new Error(`Draft prompt does not match ${String(pattern)}:\n${request.input}`);
+  }
+
+  return value;
+}
+
+const draftTheme = (request: ScriptedGenerateRequest) => readDraftPrompt(request, /^Theme: (.+)$/m);
+const draftPlayMode = (request: ScriptedGenerateRequest) =>
+  readDraftPrompt(request, /Match the requested play mode: (\w+)\./);
 
 describe('createLiveSession', () => {
   it('hydrates a live session from the policy locale even when the campaign locale differs', async () => {
@@ -55,6 +74,7 @@ tone:
       'utf8'
     );
 
+    const scripted = createScriptedAgentRuntime({ respond: () => 'ok' });
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -62,47 +82,40 @@ tone:
       },
       {
         campaignId,
-        runNarration: (_input, context) =>
-          promiseTry(() => {
-            expect(context.enginePolicy).toEqual({
-              locale: 'pl',
-              showDcs: false,
-              allowHiddenRolls: true
-            });
-            expect(context.policySummary).toEqual({
-              version: 2,
-              rollDisposition: 'standard',
-              failForward: 'soft',
-              informationGenerosity: 'medium',
-              retreatSafetyValve: 'soft',
-              rewardCadence: 'standard',
-              narrationDensity: 'rich',
-              npcWarmth: 'warm',
-              kidSafetyLevel: 'cautious'
-            });
-            expect(context.promptBundle.gm_contract).toContain('Jestes');
-            expect(context.contextPacket.enginePolicy).toEqual({
-              locale: 'pl',
-              showDcs: false,
-              allowHiddenRolls: true
-            });
-            expect(context.contextPacket.policySummary).toEqual({
-              version: 2,
-              rollDisposition: 'standard',
-              failForward: 'soft',
-              informationGenerosity: 'medium',
-              retreatSafetyValve: 'soft',
-              rewardCadence: 'standard',
-              narrationDensity: 'rich',
-              npcWarmth: 'warm',
-              kidSafetyLevel: 'cautious'
-            });
-            return 'ok';
-          })
+        agentRuntime: scripted.runtime
       }
     );
 
     await expect(session.runGmTurn('Ruszam w las.')).resolves.toEqual({ text: 'ok' });
+    expect(scripted.inputs).toHaveLength(1);
+
+    const input = scripted.inputs[0];
+    const gmInput = parseGmInput(input);
+    const expectedPolicySummary = {
+      version: 2,
+      rollDisposition: 'standard',
+      failForward: 'soft',
+      informationGenerosity: 'medium',
+      retreatSafetyValve: 'soft',
+      rewardCadence: 'standard',
+      narrationDensity: 'rich',
+      npcWarmth: 'warm',
+      kidSafetyLevel: 'cautious'
+    };
+
+    expect(gmInput.enginePolicy).toEqual({
+      locale: 'pl',
+      showDcs: false,
+      allowHiddenRolls: true
+    });
+    expect(gmInput.policySummary).toEqual(expectedPolicySummary);
+    expect(input).toContain('Jestes');
+    expect(gmInput.packet.enginePolicy).toEqual({
+      locale: 'pl',
+      showDcs: false,
+      allowHiddenRolls: true
+    });
+    expect(gmInput.packet.policySummary).toEqual(expectedPolicySummary);
   });
 
   it('rejects an existing campaign when its pinned policy file is missing', async () => {
@@ -181,6 +194,23 @@ tone:
     ).toThrowError(/campaignId must be a single safe path segment/);
   });
 
+  it('rejects session ids that are not a single safe path segment before opening storage', async () => {
+    const dataDir = await createTempDir();
+
+    expect(() =>
+      createLiveSession(
+        {
+          OPENAI_API_KEY: 'test-key',
+          CODEX_DM_DATA_DIR: dataDir
+        },
+        {
+          sessionId: '../escape'
+        }
+      )
+    ).toThrowError(/sessionId must be a single safe path segment/);
+    await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
+  });
+
   it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -233,13 +263,12 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        generateDraft: ({ theme, playMode }) =>
-          promiseTry(() => ({
-            slug: 'bell-of-tides',
-            title: `The Bell of Tides (${playMode})`,
-            synopsis: `Built from ${theme}.`
-          })),
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: createScriptedAgentRuntime({
+          generate: (request) => ({
+            title: `The Bell of Tides (${draftPlayMode(request)})`,
+            synopsis: `Built from ${draftTheme(request)}.`
+          })
+        }).runtime
       }
     );
 
@@ -247,14 +276,14 @@ tone:
       dataDir,
       'campaigns',
       'default-campaign',
-      'bell-of-tides',
+      'the-bell-of-tides-solo',
       'campaign.md'
     );
     const result = await session.draftCampaign('mysterious ruins');
 
     expect(result).toEqual({
       title: 'The Bell of Tides (solo)',
-      slug: 'bell-of-tides',
+      slug: 'the-bell-of-tides-solo',
       files: [draftFile],
       canonPromoted: true,
       canonEntryId: expect.any(String)
@@ -280,7 +309,7 @@ tone:
           canonEntryId: result.canonEntryId,
           canonPromoted: true,
           files: [draftFile],
-          slug: 'bell-of-tides',
+          slug: 'the-bell-of-tides-solo',
           theme: 'mysterious ruins',
           title: 'The Bell of Tides (solo)'
         }
@@ -291,17 +320,21 @@ tone:
   it('activates a policy version for the next turn rather than the current one', async () => {
     const dataDir = await createTempDir();
     const seenVersions: number[] = [];
+    const seenPacketVersions: unknown[] = [];
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (_input, context) =>
-          promiseTry(() => {
-            seenVersions.push((context.policySummary as { version: number }).version);
+        agentRuntime: createScriptedAgentRuntime({
+          respond: ({ input }) => {
+            const gmInput = parseGmInput(input);
+            seenVersions.push(gmInput.policySummary.version);
+            seenPacketVersions.push(gmInput.packet.policySummary.version);
             return 'ok';
-          })
+          }
+        }).runtime
       }
     );
 
@@ -314,6 +347,13 @@ tone:
     await session.runGmTurn('Second turn.');
 
     expect(seenVersions).toEqual([1, 2]);
+    expect(seenPacketVersions).toEqual([1, 2]);
+    expect(
+      session
+        .listEvents(20)
+        .filter((event) => event.kind === 'player_input')
+        .map((event) => event.policyVersionId)
+    ).toEqual([1, 2]);
     expect(
       session
         .listEvents(20)
@@ -361,12 +401,12 @@ tone:
 
   it('stores campaign drafts in campaign-specific directories', async () => {
     const dataDir = await createTempDir();
-    const sharedDraft = ({ playMode }: { theme: string; playMode: string }) =>
-      promiseTry(() => ({
-        slug: 'shared-slug',
-        title: `Shared Draft (${playMode})`,
+    const sharedDraft = createScriptedAgentRuntime({
+      generate: (request) => ({
+        title: `Shared Draft (${draftPlayMode(request)})`,
         synopsis: 'A shared story seed.'
-      }));
+      })
+    });
     const firstSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
@@ -374,8 +414,7 @@ tone:
       },
       {
         campaignId: 'campaign-a',
-        generateDraft: sharedDraft,
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: sharedDraft.runtime
       }
     );
     const secondSession = createLiveSession(
@@ -385,8 +424,7 @@ tone:
       },
       {
         campaignId: 'campaign-b',
-        generateDraft: sharedDraft,
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: sharedDraft.runtime
       }
     );
 
@@ -398,13 +436,13 @@ tone:
     });
     await expect(
       fs.readFile(
-        path.join(dataDir, 'campaigns', 'campaign-a', 'shared-slug', 'campaign.md'),
+        path.join(dataDir, 'campaigns', 'campaign-a', 'shared-draft-solo', 'campaign.md'),
         'utf8'
       )
     ).resolves.toBe('# Shared Draft (solo)\n\nA shared story seed.\n');
     await expect(
       fs.readFile(
-        path.join(dataDir, 'campaigns', 'campaign-b', 'shared-slug', 'campaign.md'),
+        path.join(dataDir, 'campaigns', 'campaign-b', 'shared-draft-solo', 'campaign.md'),
         'utf8'
       )
     ).resolves.toBe('# Shared Draft (solo)\n\nA shared story seed.\n');

@@ -92,7 +92,7 @@ export async function createCampaignDataDir(campaignName: string) {
   return dataDir;
 }
 
-/** The command and arguments that a GM runtime's Codex config tells Codex to launch. */
+/** The command and arguments that the Codex adapter's config tells Codex to launch. */
 export function parseMcpLaunchConfig(codexConfig: unknown) {
   return mcpLaunchConfigSchema.parse(codexConfig).mcp_servers.codex_dm;
 }

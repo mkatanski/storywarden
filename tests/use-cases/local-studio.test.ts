@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLocalStudio } from '#use-cases/studio.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCanonRepository } from '#domains/campaign/canon-repository.js';
+import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
 
 const tempDirs: string[] = [];
 
@@ -21,19 +22,17 @@ afterEach(async () => {
 describe('createLocalStudio', () => {
   it('promotes generated campaign drafts into local canon by default', async () => {
     const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueOutputs({
+      title: 'The Bell of Tides',
+      synopsis: 'A ruined abbey calls from below the marsh.'
+    });
     const studio = createLocalStudio(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        generateDraft: () =>
-          Promise.resolve({
-            slug: 'bell-of-tides',
-            title: 'The Bell of Tides',
-            synopsis: 'A ruined abbey calls from below the marsh.'
-          })
-      }
+      { agentRuntime: scripted.runtime }
     );
 
     const result = await studio.generateCampaign({

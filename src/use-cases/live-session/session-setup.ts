@@ -17,6 +17,9 @@ import {
   runSessionStartup,
   type Storage
 } from '#composition/index.js';
+import { buildMcpServerLaunch } from '#composition/mcp-server-process.js';
+import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
+import type { AgentToolAccess } from '#infra/ai/runtime.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { drainPendingNarrativeInfluencesForSession } from '#tools/support/narrative-influence.js';
 import { createLocalStudio } from '../studio.js';
@@ -29,6 +32,7 @@ import {
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
   DEFAULT_SESSION_TITLE
 } from './defaults.js';
+import { gmSessionPaths } from './gm/paths.js';
 import { loadCampaignRuntimeResources } from './runtime-resources.js';
 import type { LiveSessionOptions, LiveSessionState } from './types.js';
 
@@ -120,23 +124,26 @@ function ensureLiveSessionRecord(
 
 /**
  * Opens storage, ensures the campaign and session, builds the campaign and session runtimes, runs
- * the startup step, and builds the tool registry. Everything a live session needs before it can
- * take input.
+ * the startup step, and builds the GM's tool access and agent runtime. Everything a live session
+ * needs before it can take input.
  */
 export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   const config: AppConfig = loadConfig(env);
   const { dataDir, dataFile } = createLiveDatabase(config, options);
-  const storage = openStorage(dataFile);
-  const { campaigns, sessions, policyVersions } = storage.repos;
   const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
   const playMode = options.playMode ?? 'solo';
   const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
+  // Checks both ids as path segments before any file is opened or written.
+  const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
+  const storage = openStorage(dataFile);
+  const { campaigns, sessions, policyVersions } = storage.repos;
+  const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
   const existingCampaign = campaigns.get(campaignId);
   const studio = createLocalStudio(env, {
     campaignId,
     campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
     dataDir,
-    generateDraft: options.generateDraft,
+    agentRuntime,
     playMode
   });
   const { activeCampaign, campaignDir } = ensureLiveCampaign(campaigns, {
@@ -189,6 +196,19 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
   runSessionStartup(sessionRuntime);
 
   const registry = createToolRegistry(sessionRuntime.toolContext);
+  // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
+  // supports.
+  const gmToolAccess: AgentToolAccess = {
+    tools: registry.tools,
+    mcpStdio: buildMcpServerLaunch({
+      campaignId,
+      dataFile,
+      systemId: activeCampaign.systemModuleId,
+      systemVersion: activeCampaign.systemModuleVersion,
+      sessionId,
+      turnContextFile: gmPaths.turnContextFile
+    })
+  };
 
   return {
     config,
@@ -204,8 +224,10 @@ export function setUpLiveSession(env: EnvInput, options: LiveSessionOptions) {
     campaignRuntime,
     sessionRuntime,
     policyService,
-    registry,
-    state
+    state,
+    agentRuntime,
+    gmToolAccess,
+    gmPaths
   };
 }
 

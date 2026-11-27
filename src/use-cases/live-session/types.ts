@@ -1,26 +1,8 @@
-import type { AppConfig } from '#infra/config/types.js';
+import type { AgentRuntime } from '#infra/ai/runtime.js';
 import type { PlayMode } from '#domains/campaign/index.js';
-import type { GmLifecycleContext, GmRunContext, GmRuntime } from '#gm/types.js';
 import type { OwnedRuntimeCollectionsLookup, Storage } from '#composition/index.js';
-import type { ToolRegistry } from '#tools/registry.js';
 import type { SessionHandle } from '../api/handles.js';
 import type { Narration } from '../api/views.js';
-
-export type TurnHelpers = {
-  registry: ToolRegistry;
-};
-
-export type NarrationRunner = (
-  input: string,
-  context: GmRunContext,
-  helpers: TurnHelpers
-) => Promise<string>;
-
-export type LifecycleNarrationRunner = (
-  input: string,
-  context: GmLifecycleContext,
-  helpers: TurnHelpers
-) => Promise<string>;
 
 export type OpeningKind = 'new_session' | 'resume';
 
@@ -41,26 +23,11 @@ export type LiveSessionOptions = {
     stepPrompt?: string;
     suggestedStepId?: string;
   }>;
-  generateDraft?: (input: { theme: string; playMode: PlayMode }) => Promise<{
-    slug: string;
-    title: string;
-    synopsis: string;
-  }>;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;
-  createGmRuntime?: (
-    config: AppConfig,
-    options: {
-      campaignId: string;
-      dataDir: string;
-      sessionId: string;
-      systemModuleId: string;
-      systemModuleVersion: string;
-    }
-  ) => GmRuntime;
-  runNarration?: NarrationRunner;
-  runLifecycleNarration?: LifecycleNarrationRunner;
+  /** The runtime the GM and the draft agent run on; defaults to the configured provider. */
+  agentRuntime?: AgentRuntime;
   sessionId?: string;
   sessionTitle?: string;
 };

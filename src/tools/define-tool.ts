@@ -1,6 +1,6 @@
-import { getParseErrorMessage } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import type * as z from 'zod';
 import type { ToolContext } from './context.js';
+import { formatParseError } from './parse-error-message.js';
 
 export type ToolSpec<I extends z.ZodObject, O extends z.ZodObject> = {
   name: string;
@@ -41,7 +41,7 @@ export function assertToolOutput<S extends z.ZodType>(
   const parsed = schema.safeParse(value);
 
   if (!parsed.success) {
-    throw outputValidationError(toolName, getParseErrorMessage(parsed.error));
+    throw outputValidationError(toolName, formatParseError(parsed.error));
   }
 }
 
@@ -50,8 +50,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * `invoke` parses the input, calls the handler, and validates its result the way the MCP SDK
- * does, so in-process callers get the same value and the same errors as MCP callers.
+ * `invoke` is the whole contract of a tool: it parses the input, calls the handler, and validates
+ * the result against the output schema, so every caller of the registry gets the same value and
+ * the same error texts. The texts match what the MCP SDK reports for the same failures.
  */
 export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
   spec: ToolSpec<I, O>
@@ -67,7 +68,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
 
       if (!parsedInput.success) {
         throw new Error(
-          `Input validation error: Invalid arguments for tool ${spec.name}: ${getParseErrorMessage(parsedInput.error)}`
+          `Input validation error: Invalid arguments for tool ${spec.name}: ${formatParseError(parsedInput.error)}`
         );
       }
 
@@ -75,7 +76,7 @@ export function defineTool<I extends z.ZodObject, O extends z.ZodObject>(
       const parsedOutput = spec.output.safeParse(result);
 
       if (!parsedOutput.success) {
-        throw outputValidationError(spec.name, getParseErrorMessage(parsedOutput.error));
+        throw outputValidationError(spec.name, formatParseError(parsedOutput.error));
       }
 
       if (!isRecord(result)) {

@@ -1,4 +1,4 @@
-import type { ContextPacket } from './context/context-packet.js';
+import type { ContextPacket } from './context-packet.js';
 import type { PlayMode, GmEnginePolicy, GmPolicySummary } from '#domains/campaign/index.js';
 
 type BaseGmContext = {
@@ -19,9 +19,4 @@ export type GmRunContext = BaseGmContext & {
 export type GmLifecycleContext = BaseGmContext & {
   lifecycleKind: 'session_opening' | 'session_wrap_up';
   openingKind?: 'new_session' | 'resume';
-};
-
-export type GmRuntime = {
-  runTurn: (input: string, context: GmRunContext) => Promise<string>;
-  runLifecycle: (input: string, context: GmLifecycleContext) => Promise<string>;
 };

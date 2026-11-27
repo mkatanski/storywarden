@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
+import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { createCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { createEventLog } from '#domains/audit/event-log.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
@@ -13,14 +15,21 @@ afterEach(cleanupTempDirs);
 describe('createLiveSession', () => {
   it('persists resolution_resolved events from the live registry', async () => {
     const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, _context, helpers) => {
-          await helpers.registry.execute('resolve_check', {
+        agentRuntime: scripted.runtime
+      }
+    );
+    scripted.queueRuns({
+      toolCalls: [
+        {
+          name: 'resolve_check',
+          arguments: {
             profileId: 'stealth',
             actorSubject: { kind: 'character', id: 'pc-1' },
             actor: { source: 'hidden_roll', seed: 7 },
@@ -29,11 +38,11 @@ describe('createLiveSession', () => {
               value: 12,
               visibility: 'hidden'
             }
-          });
-          return 'resolved';
+          }
         }
-      }
-    );
+      ],
+      reply: 'resolved'
+    });
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -83,34 +92,32 @@ describe('createLiveSession', () => {
 
   it('supports passive resolution through the live registry without changing tool names', async () => {
     const dataDir = await createTempDir();
+    let result: Record<string, unknown> | undefined;
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns(async ({ callTool }) => {
+      result = await callTool('resolve_check', {
+        profileId: 'stealth',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        actor: {
+          source: 'passive',
+          reasonCode: 'passive_threshold_met'
+        },
+        target: {
+          kind: 'dc',
+          value: 14,
+          visibility: 'hidden'
+        }
+      });
+
+      return 'passive-ok';
+    });
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, _context, helpers) => {
-          const result = await helpers.registry.execute('resolve_check', {
-            profileId: 'stealth',
-            actorSubject: { kind: 'character', id: 'pc-1' },
-            actor: {
-              source: 'passive',
-              reasonCode: 'passive_threshold_met'
-            },
-            target: {
-              kind: 'dc',
-              value: 14,
-              visibility: 'hidden'
-            }
-          });
-
-          expect(result).toMatchObject({
-            sourceOfResolution: 'passive',
-            classification: 'success'
-          });
-
-          return 'passive-ok';
-        }
+        agentRuntime: scripted.runtime
       }
     );
 
@@ -150,6 +157,10 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Search the room carefully.')).resolves.toEqual({
       text: 'passive-ok'
     });
+    expect(result).toMatchObject({
+      sourceOfResolution: 'passive',
+      classification: 'success'
+    });
   });
 
   it('rejects resolution characters outside the active campaign or pinned module version', async () => {
@@ -160,29 +171,34 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (input, _context, helpers) => {
-          const actorCharacterId =
-            input === 'wrong campaign' ? 'pc-other-campaign' : 'pc-other-version';
+        agentRuntime: createScriptedAgentRuntime({
+          respond: async ({ input, callTool }) => {
+            const actorCharacterId =
+              parseGmInput(input).request === 'wrong campaign'
+                ? 'pc-other-campaign'
+                : 'pc-other-version';
 
-          await helpers.registry.execute('resolve_check', {
-            profileId: 'stealth',
-            actorSubject: { kind: 'character', id: actorCharacterId },
-            actor: { source: 'rolled', seed: 7 },
-            target: {
-              kind: 'dc',
-              value: 12,
-              visibility: 'public'
-            }
-          });
+            await callTool('resolve_check', {
+              profileId: 'stealth',
+              actorSubject: { kind: 'character', id: actorCharacterId },
+              actor: { source: 'rolled', seed: 7 },
+              target: {
+                kind: 'dc',
+                value: 12,
+                visibility: 'public'
+              }
+            });
 
-          return 'resolved';
-        }
+            return 'resolved';
+          }
+        }).runtime
       }
     );
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const campaigns = createCampaignRepository(db);
+    const turns = createTurnRepository(db);
 
     campaigns.ensure({
       id: 'other-campaign',
@@ -238,17 +254,63 @@ describe('createLiveSession', () => {
       })
     );
 
+    // A tool that fails inside the run fails the turn and marks it failed.
     await expect(session.runGmTurn('wrong campaign')).rejects.toThrowError(
       'Resolution character not found: pc-other-campaign'
     );
+    expect(turns.getLatestForSession(session.session.id)).toMatchObject({
+      status: 'failed',
+      gmResponseEventId: null
+    });
     await expect(session.runGmTurn('wrong version')).rejects.toThrowError(
       'Resolution character not found: pc-other-version'
     );
+    expect(turns.getLatestForSession(session.session.id)).toMatchObject({
+      status: 'failed',
+      gmResponseEventId: null
+    });
   });
 
   it('persists cadence separately from scene and links mirrored progression events to the narrative turn', async () => {
     const dataDir = await createTempDir();
     let characterId = '';
+    const packets: ParsedContextPacket[] = [];
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns(async ({ input, callTool }) => {
+      packets.push(parseGmInput(input).packet);
+
+      await callTool('start_combat', {
+        encounterId: 'enc_1',
+        counterKey: 'round',
+        combatants: [
+          {
+            combatantId: characterId,
+            displayName: 'Tamsin Vale',
+            subject: { kind: 'character', id: characterId },
+            sideKey: 'party'
+          }
+        ],
+        initiativeOrder: [
+          {
+            combatantId: characterId,
+            rank: 1,
+            score: 14
+          }
+        ],
+        activeCombatantId: characterId
+      });
+      await callTool('advance_time', {
+        unit: 'minute',
+        amount: 10
+      });
+      await callTool('start_rest', {
+        restStateId: 'rest_1',
+        restKindId: 'breather',
+        subjects: [{ kind: 'character', id: characterId }]
+      });
+
+      return 'Cadence updated';
+    });
 
     const session = createLiveSession(
       {
@@ -256,42 +318,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context, helpers) => {
-          expect(context.contextPacket.scene.locationId).toBe('camp');
-          expect(context.contextPacket.cadence.activeEncounter).toBeNull();
-
-          await helpers.registry.execute('start_combat', {
-            encounterId: 'enc_1',
-            counterKey: 'round',
-            combatants: [
-              {
-                combatantId: characterId,
-                displayName: 'Tamsin Vale',
-                subject: { kind: 'character', id: characterId },
-                sideKey: 'party'
-              }
-            ],
-            initiativeOrder: [
-              {
-                combatantId: characterId,
-                rank: 1,
-                score: 14
-              }
-            ],
-            activeCombatantId: characterId
-          });
-          await helpers.registry.execute('advance_time', {
-            unit: 'minute',
-            amount: 10
-          });
-          await helpers.registry.execute('start_rest', {
-            restStateId: 'rest_1',
-            restKindId: 'breather',
-            subjects: [{ kind: 'character', id: characterId }]
-          });
-
-          return 'Cadence updated';
-        }
+        agentRuntime: scripted.runtime
       }
     );
 
@@ -301,6 +328,8 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Advance cadence.')).resolves.toEqual({
       text: 'Cadence updated'
     });
+    expect(packets[0]?.scene.locationId).toBe('camp');
+    expect(packets[0]?.cadence.activeEncounter).toBeNull();
 
     const progressionEvents = session
       .listEvents(100)
@@ -321,27 +350,30 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (_input, context) =>
-          promiseTry(() => {
-            expect(context.contextPacket.scene.locationId).toBe('camp');
-            expect(context.contextPacket.cadence).toMatchObject({
-              activeEncounter: {
-                encounterId: 'enc_1',
-                activeTurnNumber: 1
-              },
-              activeRest: {
-                restKindId: 'breather',
-                status: 'in_progress'
-              }
-            });
+        agentRuntime: createScriptedAgentRuntime({
+          respond: ({ input }) => {
+            packets.push(parseGmInput(input).packet);
 
             return 'Loaded cadence';
-          })
+          }
+        }).runtime
       }
     );
 
     await expect(restartedSession.runGmTurn('What is active?')).resolves.toEqual({
       text: 'Loaded cadence'
+    });
+    expect(packets).toHaveLength(2);
+    expect(packets[1]?.scene.locationId).toBe('camp');
+    expect(packets[1]?.cadence).toMatchObject({
+      activeEncounter: {
+        encounterId: 'enc_1',
+        activeTurnNumber: 1
+      },
+      activeRest: {
+        restKindId: 'breather',
+        status: 'in_progress'
+      }
     });
   });
 
@@ -353,7 +385,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 

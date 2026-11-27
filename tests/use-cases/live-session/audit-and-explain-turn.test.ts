@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import * as z from 'zod';
 import { expect } from '../../support/expect.js';
+import { parseGmInput } from '../../support/gm-input.js';
+import { openMcpProcessRegistry } from '../../support/mcp-process-registry.js';
+import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createDatabase, runMigrations } from '#infra/db/database.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
@@ -11,11 +15,16 @@ import { createPendingNarrativeInfluenceRepository } from '#domains/narrative/pe
 import { createSessionRepository } from '#domains/campaign/sessions/session-repository.js';
 import { createTurnRepository } from '#domains/audit/turn-repository.js';
 import { createEventLog } from '#domains/audit/event-log.js';
-import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
-import { promiseTry } from '#shared/promise-try.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
 
 afterEach(cleanupTempDirs);
+
+/** A GM that answers every run with the player input, as the old narration callbacks did. */
+function createEchoGm() {
+  return createScriptedAgentRuntime({
+    respond: ({ input }) => `Narrated: ${parseGmInput(input).request}`
+  });
+}
 
 describe('createLiveSession', () => {
   it('returns no audit entries when no hidden mechanics exist', async () => {
@@ -26,7 +35,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: createEchoGm().runtime
       }
     );
 
@@ -41,7 +50,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: createEchoGm().runtime
       }
     );
 
@@ -87,7 +96,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: createEchoGm().runtime
       }
     );
 
@@ -142,7 +151,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: (input) => promiseTry(() => `Narrated: ${input}`)
+        agentRuntime: createEchoGm().runtime
       }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -193,7 +202,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('ok')
+        agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime
       }
     );
 
@@ -241,72 +250,56 @@ describe('createLiveSession', () => {
 
   it('keeps public narrative influence explanations visible in getAudit and explainTurn', async () => {
     const dataDir = await createTempDir();
-    const turnContextFile = path.join(dataDir, 'turn-context.json');
-    let sessionId = '';
     let relationshipStateId = '';
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns(async ({ spec }) => {
+      // The tools as the MCP server process serves them: it attributes tool events to the turn in
+      // the turn context file the GM session wrote before this run.
+      const { registry } = openMcpProcessRegistry(spec);
+
+      await registry.execute('register_narrative_ref', {
+        refKind: 'npc',
+        refId: 'seer',
+        displayName: 'The Seer'
+      });
+      await registry.execute('register_narrative_ref', {
+        refKind: 'npc',
+        refId: 'oracle',
+        displayName: 'The Oracle'
+      });
+
+      const relationship = z.looseObject({ id: z.string() }).parse(
+        await registry.execute('upsert_relationship_state', {
+          kind: 'trust',
+          source: {
+            kind: 'npc',
+            id: 'seer'
+          },
+          target: {
+            kind: 'npc',
+            id: 'oracle'
+          },
+          summary: 'The seer trusts the oracle.'
+        })
+      );
+      relationshipStateId = relationship.id;
+
+      await registry.execute('record_narrative_influence', {
+        stateIds: [relationship.id],
+        summary: 'The omen redirects the party toward the sanctum.'
+      });
+
+      return 'Narrative influence recorded';
+    });
     const session = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: async (_input, context) => {
-          await fs.writeFile(
-            turnContextFile,
-            JSON.stringify({
-              turnId: context.turnId,
-              policyVersionId: context.policyVersionId
-            }),
-            'utf8'
-          );
-
-          const registry = createPersistentToolRegistry({
-            campaignId: 'default-campaign',
-            dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-            systemsRoot: path.join(process.cwd(), 'systems'),
-            systemId: 'example-fantasy',
-            systemVersion: '0.2.0',
-            sessionId,
-            turnContextFile
-          });
-
-          await registry.execute('register_narrative_ref', {
-            refKind: 'npc',
-            refId: 'seer',
-            displayName: 'The Seer'
-          });
-          await registry.execute('register_narrative_ref', {
-            refKind: 'npc',
-            refId: 'oracle',
-            displayName: 'The Oracle'
-          });
-
-          const relationship = (await registry.execute('upsert_relationship_state', {
-            kind: 'trust',
-            source: {
-              kind: 'npc',
-              id: 'seer'
-            },
-            target: {
-              kind: 'npc',
-              id: 'oracle'
-            },
-            summary: 'The seer trusts the oracle.'
-          })) as {
-            id: string;
-          };
-          relationshipStateId = relationship.id;
-
-          await registry.execute('record_narrative_influence', {
-            stateIds: [relationship.id],
-            summary: 'The omen redirects the party toward the sanctum.'
-          });
-
-          return 'Narrative influence recorded';
-        }
+        agentRuntime: scripted.runtime
       }
     );
-    sessionId = session.session.id;
 
     await expect(session.runGmTurn('Follow the omen.')).resolves.toEqual({
       text: 'Narrative influence recorded'
@@ -333,6 +326,15 @@ describe('createLiveSession', () => {
       throw new Error('Expected a recorded turn');
     }
 
+    // The MCP server process read the turn from the file, not from the model input.
+    expect(
+      session.listEvents().filter((event) => event.kind === 'relationship_state_changed')
+    ).toEqual([
+      expect.objectContaining({
+        turnId: latestTurn.id,
+        policyVersionId: latestTurn.policyVersionId
+      })
+    ]);
     expect(explanations.listByTurn(latestTurn.id)).toEqual([
       expect.objectContaining({
         decisionKind: 'narrative_influence',
@@ -429,7 +431,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('unused')
+        agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
 
@@ -462,7 +464,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
-        runNarration: () => Promise.resolve('ok')
+        agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime
       }
     );
 
@@ -488,7 +490,7 @@ describe('createLiveSession', () => {
       },
       {
         campaignId: 'campaign-a',
-        runNarration: () => Promise.resolve('A')
+        agentRuntime: createScriptedAgentRuntime({ respond: () => 'A' }).runtime
       }
     );
     const secondSession = createLiveSession(
@@ -498,7 +500,7 @@ describe('createLiveSession', () => {
       },
       {
         campaignId: 'campaign-b',
-        runNarration: () => Promise.resolve('B')
+        agentRuntime: createScriptedAgentRuntime({ respond: () => 'B' }).runtime
       }
     );
 

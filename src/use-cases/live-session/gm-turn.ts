@@ -1,16 +1,16 @@
-import type { GmRunContext } from '#gm/types.js';
 import type { Storage } from '#composition/index.js';
 import { appendRecap } from '#domains/campaign/index.js';
 import type { ToolContext } from '#tools/context.js';
-import type { ToolRegistry } from '#tools/registry.js';
 import {
   discardPendingNarrativeInfluences,
   finalizePendingNarrativeInfluences
 } from '#tools/support/narrative-influence.js';
 import type { Narration } from '../api/views.js';
+import type { GmSession } from './gm/gm-session.js';
+import type { GmRunContext } from './gm/types.js';
 import type { NarrationContextInput } from './narration-context.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
-import type { LiveSessionState, NarrationRunner } from './types.js';
+import type { LiveSessionState } from './types.js';
 
 export type GmTurnDeps = {
   sessionId: string;
@@ -18,9 +18,8 @@ export type GmTurnDeps = {
   turns: Storage['repos']['turns'];
   eventLog: Storage['eventLog'];
   toolContext: ToolContext;
-  registry: ToolRegistry;
   state: LiveSessionState;
-  runNarration: NarrationRunner;
+  gm: GmSession;
   loadRuntimeResources: () => CampaignRuntimeResources;
   buildNarrationContext: (input: NarrationContextInput) => GmRunContext;
 };
@@ -53,8 +52,8 @@ function failTurnSafely(
  * influences, updates the recap and completes the turn. Any failure marks the turn failed.
  */
 export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narration> {
-  const { sessionId, sessions, turns, eventLog, toolContext, registry, state } = deps;
-  const { runNarration, buildNarrationContext } = deps;
+  const { sessionId, sessions, turns, eventLog, toolContext, state } = deps;
+  const { gm, buildNarrationContext } = deps;
   const session = sessions.get(sessionId);
 
   if (!session) {
@@ -84,7 +83,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       turnId: turn.id,
       policyVersionId: turn.policyVersionId
     });
-    const text = await runNarration(input, context, { registry });
+    const text = await gm.runTurn(input, context);
 
     gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text }, 'public', {
       turnId: turn.id,

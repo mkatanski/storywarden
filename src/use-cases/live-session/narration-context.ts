@@ -5,11 +5,11 @@ import {
   listRecentDialogue,
   toDirectoryUrl
 } from '#domains/campaign/index.js';
-import type { GmLifecycleContext, GmRunContext } from '#gm/types.js';
-import { buildContextPacket } from '#gm/context/context-packet.js';
-import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';
 import type { CampaignRuntime, SessionRuntime, Storage } from '#composition/index.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
+import { buildContextPacket } from './gm/context-packet.js';
+import { resolvePromptBundle } from './gm/prompt-resolver.js';
+import type { GmLifecycleContext, GmRunContext } from './gm/types.js';
 import type { CampaignRuntimeResources } from './runtime-resources.js';
 
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;

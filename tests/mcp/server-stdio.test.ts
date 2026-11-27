@@ -16,8 +16,9 @@ import {
   stdioAdvancementDerivedStateLookup
 } from '../support/mcp-stdio.js';
 import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
-import { runtimeStateEnvelopeSchema } from '#mcp/server.js';
+import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
+import { loadConfig } from '#infra/config/env.js';
+import { runtimeStateEnvelopeSchema } from '#tools/runtime-state.js';
 
 /**
  * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data
@@ -47,33 +48,27 @@ afterEach(releaseStdioResources);
 
 /**
  * Starts a live session for a dnd5e campaign and connects an MCP client to the server that the
- * session's GM runtime would hand to Codex.
+ * session's GM would hand to Codex.
  */
 async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   const dataDir = await createCampaignDataDir('MCP stdio integration');
   let launchConfig: unknown;
 
-  const session = createLiveSession(
-    {
-      OPENAI_API_KEY: 'test-key',
-      CODEX_DM_DATA_DIR: dataDir
-    },
-    {
-      campaignId: STDIO_CAMPAIGN_ID,
-      dataDir,
-      advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
-      createGmRuntime: (config, options) =>
-        createCodexGmRuntime(config, options, (_config, overrides) => {
-          launchConfig = overrides?.config;
+  const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+  const session = createLiveSession(env, {
+    campaignId: STDIO_CAMPAIGN_ID,
+    dataDir,
+    advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
+    agentRuntime: createCodexAgentRuntime(loadConfig(env).ai, (_config, overrides) => {
+      launchConfig = overrides?.config;
 
-          return {
-            startThread: () => ({
-              run: () => Promise.reject(new Error('The stdio test never starts a Codex turn'))
-            })
-          };
+      return {
+        startThread: () => ({
+          run: () => Promise.reject(new Error('The stdio test never starts a Codex turn'))
         })
-    }
-  );
+      };
+    })
+  });
   const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig), options);
 
   return { session, client };

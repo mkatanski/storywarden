@@ -57,13 +57,13 @@ vi.mock('#composition/persistent-tool-registry.js', () => ({
 }));
 
 import { createPersistentToolRegistry } from '#composition/persistent-tool-registry.js';
+import { startMcpServer } from '#mcp/server.js';
+import { resolutionResultSchema } from '#tools/resolution.js';
 import {
-  resolutionResultSchema,
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
-  runtimeStateEnvelopeSchema,
-  startMcpServer
-} from '#mcp/server.js';
+  runtimeStateEnvelopeSchema
+} from '#tools/runtime-state.js';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {

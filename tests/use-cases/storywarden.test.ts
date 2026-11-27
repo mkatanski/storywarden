@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
+import { z } from 'zod';
 import { expect } from '../support/expect.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
+import { parseGmInput } from '../support/gm-input.js';
 import {
   openStorywarden,
   type CampaignOnboarding,
@@ -99,10 +101,17 @@ function sessionStatuses(storage: Storage, campaignId: string) {
   return storage.repos.sessions.listByCampaign(campaignId).map((session) => session.status);
 }
 
-const failingOpening: StorywardenOptions['runLifecycleNarration'] = () =>
-  promiseTry(() => {
-    throw new Error('opening failed');
-  });
+/** A runtime that answers every GM run with the same text. */
+function replyingRuntime(reply: string) {
+  return createScriptedAgentRuntime({ respond: () => reply }).runtime;
+}
+
+/** A runtime for tests that never reach the model: any run or generate fails. */
+function unusedRuntime() {
+  return createScriptedAgentRuntime().runtime;
+}
+
+const sceneTitleSchema = z.looseObject({ title: z.string() });
 
 afterEach(async () => {
   for (const facade of openFacades.splice(0)) {
@@ -238,7 +247,7 @@ describe('openStorywarden', () => {
 
   it('refuses startSession without a playable character', async () => {
     const dataDir = await createTempDir();
-    const facade = open(dataDir, { runNarration: () => Promise.resolve('unused') });
+    const facade = open(dataDir, { agentRuntime: unusedRuntime() });
     const onboarding = createExampleCampaign(facade);
 
     await expect(onboarding.startSession()).resolves.toEqual({
@@ -248,11 +257,14 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(inspect(dataDir), onboarding.campaign.id)).toEqual([]);
   });
 
-  it('uses an injected GM runtime for the session opening', async () => {
+  it('uses an injected agent runtime for the session opening', async () => {
     const dataDir = await createTempDir();
-    const runLifecycle = vi.fn(() => Promise.resolve('Injected opening.'));
-    const createGmRuntime = vi.fn(() => ({ runTurn: vi.fn(), runLifecycle }));
-    const facade = open(dataDir, { createGmRuntime });
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_opening'],
+      reply: 'Injected opening.'
+    });
+    const facade = open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
@@ -260,15 +272,15 @@ describe('openStorywarden', () => {
     const { opening } = unwrap(await onboarding.startSession());
 
     expect(opening).toEqual({ text: 'Injected opening.' });
-    expect(createGmRuntime).toHaveBeenCalledTimes(1);
-    expect(runLifecycle).toHaveBeenCalledTimes(1);
+    expect(scripted.sessions).toHaveLength(1);
+    expect(scripted.remainingRuns()).toBe(0);
   });
 
   it('starts the first session after a template import during onboarding', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     const facade = open(dataDir, {
-      runNarration: () => Promise.resolve('GM opening: Briarbridge waits.')
+      agentRuntime: replyingRuntime('GM opening: Briarbridge waits.')
     });
     const onboarding = unwrap(
       facade.createCampaign({
@@ -309,7 +321,7 @@ describe('openStorywarden', () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     const facade = open(dataDir, {
-      runNarration: () => Promise.resolve('GM opening: The campfire gutters in the rain.'),
+      agentRuntime: replyingRuntime('GM opening: The campfire gutters in the rain.'),
       generateCharacterSuggestion: () =>
         Promise.resolve({
           narrative: { origin: 'Road warden' },
@@ -397,7 +409,7 @@ describe('openStorywarden', () => {
       buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 }),
       'utf8'
     );
-    const facade = open(dataDir, { runNarration: () => Promise.resolve('GM opening: The road.') });
+    const facade = open(dataDir, { agentRuntime: replyingRuntime('GM opening: The road.') });
 
     const onboarding = expectOnboarding(unwrap(await facade.resumeCampaign(campaignId)));
 
@@ -423,30 +435,22 @@ describe('openStorywarden', () => {
   it('reuses the open session and opens Session N+1 with the carried-over recap and scene', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const draftedPlayModes: string[] = [];
-    const facade = open(dataDir, {
-      runNarration: () => Promise.resolve('unused'),
-      runLifecycleNarration: (_input, context) =>
-        promiseTry(() =>
-          context.lifecycleKind === 'session_wrap_up'
-            ? 'Wrap-up: The party pauses at the shrine threshold.'
-            : [
-                `Opening: ${String(context.openingKind)}`,
-                `scene=${context.contextPacket.scene.title}`,
-                `recap=${context.contextPacket.recap}`,
-                `play=${context.playMode}`
-              ].join(' | ')
-        ),
-      generateDraft: ({ theme, playMode }) =>
-        promiseTry(() => {
-          draftedPlayModes.push(playMode);
-          return {
-            slug: 'storm-frontier',
-            title: 'Storm Frontier',
-            synopsis: `Built from ${theme}.`
-          };
-        })
+    const scripted = createScriptedAgentRuntime({
+      respond: ({ input }) => {
+        const gm = parseGmInput(input);
+
+        return gm.lifecycleKind === 'session_wrap_up'
+          ? 'Wrap-up: The party pauses at the shrine threshold.'
+          : [
+              `Opening: ${String(gm.openingKind)}`,
+              `scene=${sceneTitleSchema.parse(gm.packet.scene).title}`,
+              `recap=${gm.packet.recap}`,
+              `play=${gm.playMode}`
+            ].join(' | ');
+      }
     });
+    scripted.queueOutputs({ title: 'Storm Frontier', synopsis: 'Built from storm frontier.' });
+    const facade = open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = unwrap(
       facade.createCampaign({
         systemId: 'example-fantasy',
@@ -491,13 +495,19 @@ describe('openStorywarden', () => {
 
     await next.session.draftCampaign('storm frontier');
 
-    expect(draftedPlayModes).toEqual(['mixed']);
+    expect(scripted.generateRequests.map((request) => request.input)).toEqual([
+      expect.stringContaining('Match the requested play mode: mixed.')
+    ]);
   });
 
   it('closes a session it created when the opening fails, and rethrows', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, { runLifecycleNarration: failingOpening });
+    const facade = open(dataDir, {
+      agentRuntime: createScriptedAgentRuntime({
+        respond: () => Promise.reject(new Error('opening failed'))
+      }).runtime
+    });
     const onboarding = createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
@@ -519,7 +529,7 @@ describe('openStorywarden', () => {
   it('closes a session it created when the session setup fails, and rethrows', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, { runNarration: () => Promise.resolve('unused') });
+    const facade = open(dataDir, { agentRuntime: unusedRuntime() });
     const onboarding = createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
@@ -545,15 +555,12 @@ describe('openStorywarden', () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     const facade = open(dataDir, {
-      runNarration: () => Promise.resolve('unused'),
-      runLifecycleNarration: (_input, context) =>
-        promiseTry(() => {
-          if (context.lifecycleKind === 'session_wrap_up') {
-            throw new Error('wrap-up failed');
-          }
-
-          return 'Opening: new_session';
-        })
+      agentRuntime: createScriptedAgentRuntime({
+        respond: ({ input }) =>
+          parseGmInput(input).lifecycleKind === 'session_wrap_up'
+            ? Promise.reject(new Error('wrap-up failed'))
+            : 'Opening: new_session'
+      }).runtime
     });
     const onboarding = createExampleCampaign(facade);
 

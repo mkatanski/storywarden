@@ -1,8 +1,5 @@
 import { callTool, connectMcpClient, parseMcpLaunchConfig } from './mcp-stdio.js';
-import type { createCodexGmRuntime } from '#gm/adapters/codex/codex-gm.js';
-
-/** The Codex SDK client factory that `createCodexGmRuntime` takes as its seam. */
-export type CreateCodexClient = NonNullable<Parameters<typeof createCodexGmRuntime>[2]>;
+import type { CreateCodexClient } from '#infra/ai/adapters/codex/codex-runtime.js';
 
 export type ScriptedToolCall = {
   name: string;
@@ -21,7 +18,7 @@ export type ToolCallRecord = ScriptedToolCall & { result: unknown };
 
 /**
  * Stands in for the Codex SDK client and replays queued runs instead of calling a model. Like
- * `codex exec`, each run launches the MCP server from the launch config that the GM runtime passed
+ * `codex exec`, each run launches the MCP server from the launch config that the Codex adapter passed
  * to the client, calls the scripted tools over stdio, stops the server and returns the reply.
  */
 export function createScriptedCodexClient() {
@@ -71,7 +68,7 @@ export function createScriptedCodexClient() {
     queueRuns: (...runs: ScriptedGmRun[]) => {
       pendingRuns.push(...runs);
     },
-    /** Every prompt the GM runtime sent, in order. */
+    /** Every prompt the GM sent, in order. */
     prompts,
     /** Every tool the script called, with the server's structured result. */
     toolCalls,

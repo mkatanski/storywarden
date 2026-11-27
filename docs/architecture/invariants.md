@@ -66,20 +66,19 @@ These are the constraints that should not be broken casually.
 - Every top-level folder of `src/` is listed in `LAYER_RULES` and has a `#<folder>/*` alias, and every domain is listed in `DOMAIN_ALLOWLIST`; `tests/architecture/layout.test.ts` checks this, because an unlisted folder would get no rules. Files sit only inside top-level folders, never directly in `src/`.
 - The rule checks static `import` and `export … from` declarations. Dynamic `import()` and `import('…')` type queries are not checked; none are used in `src/`.
 
-| Folder              | May import from                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| `entrypoints/`      | anything in `src/`                                                                  |
-| `apps/<app>/`       | `use-cases/` (only through `#use-cases/index.js`), `shared/`                        |
-| `use-cases/`        | `gm/`, `tools/`, `composition/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
-| `mcp/`              | `composition/`, `tools/`, `system-modules/`, `infra/`, `shared/`                    |
-| `module-authoring/` | `composition/`, `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`        |
-| `composition/`      | `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`                        |
-| `gm/`               | `tools/`, `domains/`, `infra/`, `shared/`                                           |
-| `tools/`            | `domains/`, `infra/`, `shared/`                                                     |
-| `system-modules/`   | `domains/`, `infra/`, `shared/`                                                     |
-| `domains/<d>/`      | the domains in its allowlist (below), `infra/`, `shared/`                           |
-| `infra/`            | `shared/`                                                                           |
-| `shared/`           | nothing in `src/`                                                                   |
+| Folder              | May import from                                                              |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `entrypoints/`      | anything in `src/`                                                           |
+| `apps/<app>/`       | `use-cases/` (only through `#use-cases/index.js`), `shared/`                 |
+| `use-cases/`        | `tools/`, `composition/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
+| `mcp/`              | `composition/`, `tools/`, `system-modules/`, `infra/`, `shared/`             |
+| `module-authoring/` | `composition/`, `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/` |
+| `composition/`      | `tools/`, `system-modules/`, `domains/`, `infra/`, `shared/`                 |
+| `tools/`            | `domains/`, `infra/`, `shared/`                                              |
+| `system-modules/`   | `domains/`, `infra/`, `shared/`                                              |
+| `domains/<d>/`      | the domains in its allowlist (below), `infra/`, `shared/`                    |
+| `infra/`            | `shared/`                                                                    |
+| `shared/`           | nothing in `src/`                                                            |
 
 Domains may import only the domains in their allowlist (`DOMAIN_ALLOWLIST` in `eslint/boundaries.mjs`). Adding an edge is a one-line change there and must keep the domain graph acyclic:
 

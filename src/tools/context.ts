@@ -95,9 +95,10 @@ type ResolutionService = ReturnType<typeof createResolutionService>;
 type NarrativeStateService = ReturnType<typeof createNarrativeStateService>;
 
 /**
- * Everything a tool handler may use. `createSessionRuntime` in `src/runtime/session-runtime.ts`
- * builds the one context that the live session and the MCP server both use. Services are narrow
- * `Pick`s so tests can pass fakes.
+ * Everything a tool handler may use. `createSessionRuntime` in
+ * `src/composition/session-runtime.ts` builds the one context that every caller of the registry
+ * uses, in the live session and in the MCP server process alike. Services are narrow `Pick`s so
+ * tests can pass fakes.
  */
 export type ToolContext = {
   campaignId: string;

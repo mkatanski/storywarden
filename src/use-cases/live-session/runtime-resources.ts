@@ -7,9 +7,9 @@ import {
   buildCampaignDir,
   toDirectoryUrl
 } from '#domains/campaign/index.js';
-import { resolvePromptBundle } from '#gm/prompts/prompt-resolver.js';
 import type { Storage } from '#composition/index.js';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
+import { resolvePromptBundle } from './gm/prompt-resolver.js';
 
 type PersistedCampaignConfig = {
   systemModuleId: string;
