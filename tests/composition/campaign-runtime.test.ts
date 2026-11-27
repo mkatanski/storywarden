@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../support/expect.js';
-import { loadPinnedSystemModule } from '#system-modules/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
+import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
+import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 import { createCampaignRuntime } from '#composition/campaign-runtime.js';
 import { openStorage, type Storage } from '#composition/storage.js';
 

@@ -1,4 +1,4 @@
-import { resolveAdvancementDerivedStateProvider } from '#system-modules/advancement-providers/provider-registry.js';
+import { resolveAdvancementDerivedStateProvider } from '#domains/game-system/index.js';
 
 type RuntimeSupportSystem = {
   advancementDerivedActorState?: {

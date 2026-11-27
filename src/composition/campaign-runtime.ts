@@ -11,8 +11,10 @@ import {
   type OwnedItemInstance
 } from '#domains/actors/index.js';
 import { type PackScopedRef, createRulesPackFromModule } from '#domains/rules/index.js';
-import type { LoadedSystemModule } from '#system-modules/types.js';
-import { builtInAdvancementDerivedStateProviders } from '#system-modules/advancement-providers/provider-registry.js';
+import {
+  type LoadedSystemModule,
+  builtInAdvancementDerivedStateProviders
+} from '#domains/game-system/index.js';
 import {
   createNarrativeContextService,
   createNarrativeRefResolver,

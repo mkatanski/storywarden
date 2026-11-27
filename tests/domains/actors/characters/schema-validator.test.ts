@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readYamlFile } from '#domains/actors/characters/files.js';
 import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 
 describe('createCharacterSchemaValidator', () => {
   it('accepts a valid module-owned sheet without runtime resources and rejects an invalid one', () => {

@@ -6,7 +6,7 @@ import { describe, it } from 'vitest';
 import { expect } from '../../../support/expect.js';
 import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
 import { createCharacterCreationService } from '#domains/actors/characters/creation-service.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import { loadSystemModule } from '#domains/game-system/module-loader.js';
 import { promiseTry } from '#shared/promise-try.js';
 
 function writeFile(filePath: string, content: string) {

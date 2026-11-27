@@ -1,8 +1,10 @@
 import { toDirectoryUrl } from '#domains/campaign/index.js';
 import { createSystemRuntimeSupport } from '#composition/system-runtime-support.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#system-modules/module-root.js';
-import { discoverInstalledModules } from '#system-modules/discovery.js';
-import { loadSystemModule } from '#system-modules/module-loader.js';
+import {
+  DEFAULT_SYSTEMS_ROOT,
+  discoverInstalledModules,
+  loadSystemModule
+} from '#domains/game-system/index.js';
 import type { SystemSummary } from '../api/views.js';
 
 function getInstalledSystems() {
