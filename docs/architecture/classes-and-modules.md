@@ -109,7 +109,7 @@ context.addInitializer(function (this: This) {
 });
 ```
 
-- No `@Transactional`. We looked at the 14 `db.transaction` calls in 6 repositories, and the decorator is not worth it:
+- No `@Transactional`. We looked at the 13 `db.transaction` calls in 6 repositories, and the decorator is not worth it:
   - It must read the database from `this`, so `db` would have to be public. Typed against a `private` `db`, the decorator does not compile (TS1241).
   - It wraps whole methods only, while services and tools wrap part of a method.
   - It saves no lines (one decorator line instead of one `runInTransaction` line) and hides the transaction from the method body.
