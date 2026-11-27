@@ -116,3 +116,10 @@ export const narrativeDefinitionsDocumentSchema = z
 
 export type NarrativeRefKind = z.infer<typeof narrativeRefKindSchema>;
 export type NarrativeDefinitionsDocument = z.infer<typeof narrativeDefinitionsDocumentSchema>;
+
+/** A typed pointer at something a narrative state can name, in the active campaign. */
+export type NarrativeRef =
+  | { kind: 'character'; id: string }
+  | { kind: 'npc'; id: string }
+  | { kind: 'location'; id: string }
+  | { kind: 'campaign'; id: string };

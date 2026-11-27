@@ -1,7 +1,7 @@
 import type { CharacterRepository } from '#domains/actors/index.js';
 import type { CampaignRepository } from '#domains/campaign/index.js';
 import type { NarrativeRefRepository } from './narrative-ref-repository.js';
-import type { NarrativeRef } from './service/types.js';
+import type { NarrativeRef } from './types.js';
 
 export type NarrativeRefResolverDeps = {
   campaignId: string;

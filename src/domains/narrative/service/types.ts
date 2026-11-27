@@ -14,11 +14,7 @@ import type {
 } from '../relationship-state-repository.js';
 import type { NarrativeDefinitionsDocument } from '../types.js';
 
-export type NarrativeRef =
-  | { kind: 'character'; id: string }
-  | { kind: 'npc'; id: string }
-  | { kind: 'location'; id: string }
-  | { kind: 'campaign'; id: string };
+export type { NarrativeRef } from '../types.js';
 
 export type NarrativeStateType = 'relationship' | 'consequence' | 'thread';
 export type NarrativeTerminalStatus = 'resolved' | 'superseded' | 'retired' | 'closed';
