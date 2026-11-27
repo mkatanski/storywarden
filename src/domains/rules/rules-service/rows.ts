@@ -60,6 +60,8 @@ export const facetMatchRowSchema = z.object({
   recordId: z.string()
 });
 
+export type FacetMatchRow = z.infer<typeof facetMatchRowSchema>;
+
 export const compendiumRelationshipRowSchema = z.object({
   relationshipKind: z.string(),
   sourceKind: z.string(),
