@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadModuleExampleEntries, runModuleExamples } from '#system-modules/examples.js';
+import { loadModuleExampleEntries } from '#system-modules/examples.js';
+import { runModuleExamples } from '#module-authoring/examples.js';
 import { loadSystemModule } from '#system-modules/module-loader.js';
 import { examplesRoot, moduleUrl } from './support.js';
 
