@@ -16,10 +16,10 @@ export const LAYER_RULES = {
 export const DOMAIN_ALLOWLIST = {
   actors: ['rules'],
   audit: [],
-  cadence: ['actors'],
+  cadence: ['actors', 'audit'],
   campaign: ['actors', 'audit'],
   'game-system': ['actors', 'cadence', 'narrative', 'resolution', 'rules'],
-  narrative: [],
+  narrative: ['actors', 'campaign'],
   resolution: ['actors'],
   rules: []
 };

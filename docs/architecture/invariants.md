@@ -78,11 +78,12 @@ These are the constraints that should not be broken casually.
 
 Domains may import only the domains in their allowlist (`DOMAIN_ALLOWLIST` in `eslint/boundaries.mjs`). Adding an edge is a one-line change there and must keep the domain graph acyclic:
 
-| Domain                        | May import domains                                      |
-| ----------------------------- | ------------------------------------------------------- |
-| `actors`                      | `rules`                                                 |
-| `cadence`                     | `actors`                                                |
-| `campaign`                    | `actors`, `audit`                                       |
-| `game-system`                 | `actors`, `cadence`, `narrative`, `resolution`, `rules` |
-| `resolution`                  | `actors`                                                |
-| `narrative`, `rules`, `audit` | none                                                    |
+| Domain           | May import domains                                      |
+| ---------------- | ------------------------------------------------------- |
+| `actors`         | `rules`                                                 |
+| `cadence`        | `actors`, `audit`                                       |
+| `campaign`       | `actors`, `audit`                                       |
+| `game-system`    | `actors`, `cadence`, `narrative`, `resolution`, `rules` |
+| `narrative`      | `actors`, `campaign`                                    |
+| `resolution`     | `actors`                                                |
+| `rules`, `audit` | none                                                    |
