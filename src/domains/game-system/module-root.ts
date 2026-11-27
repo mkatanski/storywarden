@@ -1,12 +1,8 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   assertLexicallyContained,
   resolveContainedRealPath
 } from '#infra/filesystem/contained-path.js';
-
-/** The bundled `systems/` directory, with a trailing separator. */
-export const DEFAULT_SYSTEMS_ROOT = fileURLToPath(new URL('../../../systems/', import.meta.url));
 
 function escapesSystemsRootMessage(rootDir: string, segments: string[]) {
   return `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`;

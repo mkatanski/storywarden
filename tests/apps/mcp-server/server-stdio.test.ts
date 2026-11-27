@@ -19,6 +19,7 @@ import { createLiveSession } from '#use-cases/bootstrap.js';
 import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
 import { loadConfig } from '#infra/config/env.js';
 import { runtimeStateEnvelopeSchema } from '#tools/runtime-state.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 /**
  * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data
@@ -56,6 +57,7 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
 
   const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
   const session = createLiveSession(env, {
+    ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
     advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,

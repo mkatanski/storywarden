@@ -38,7 +38,18 @@ each library (`eslint/layers.mjs`, not one library per layer), and what replaces
 spike (SW-73): ESM, rolldown per app, the TS solution setup, Vitest 5 on Vite 8, lint and CI
 through Nx. Until the move lands, `CLAUDE.md` describes the code as it is.
 
-Today's setup, which the move keeps unless an issue says otherwise: npm with
+Since SW-74 the repo is an Nx workspace with an interim layout: the code and tests stay in
+`src/` and `tests/` as one root project, `codex-dm` (targets `test`, `typecheck`, `lint`), and
+`apps/<app>/` holds one app shell per app (`@storywarden/tui`, `@storywarden/mcp-server`,
+`@storywarden/module-check`): a `package.json` and a `rolldown.config.ts` whose input is
+`src/apps/<app>/main.ts(x)`. The root `test` target depends on `@storywarden/mcp-server:build`,
+and `module-check` has a `check-modules` target. SW-75 turns the root project into the
+libraries. `nx.json` registers `@nx/rolldown/plugin`, `@nx/vitest` and `@nx/eslint/plugin`;
+`@nx/js/typescript` comes with the libraries, because it infers nothing for the workspace root.
+`nx.json` sets `"analytics": false`: without a value, Nx 24 asks for analytics consent on its
+first run in a terminal, which would stop `npm run dev` at a prompt.
+
+The rest of the setup, which the move keeps unless an issue says otherwise: npm workspaces with
 `package-lock.json`, Node 26, Prettier, GitHub Actions without Nx Cloud. The regression guards
 keep passing throughout: the full CI set, the golden session test, the MCP stdio test with its
 `tools/list` snapshot, the tool-table order test and `module:check`.
@@ -85,5 +96,5 @@ keep passing throughout: the full CI set, the golden session test, the MCP stdio
 | `nx`, `@nx/js`, `@nx/node`, `@nx/nest`, `@nx/vitest`, `@nx/eslint`, `@nx/eslint-plugin`, `@nx/webpack` | 24.1.0 (all released together)                               |
 | Nx support                                                                                             | 24 current; 23 and 22 LTS; a major about every six months    |
 | TypeScript supported by Nx 24.1                                                                        | peer `^5.8.0 \|\| ^6.0.0`; TS 7 only through the alias setup |
-| Vitest / Vite                                                                                          | 5.1.2 / 8.4.0 (repo today: Vitest 3)                         |
+| Vitest / Vite                                                                                          | 5.1.2 / 8.4.0                                                |
 | `nrwl/nx-set-shas`                                                                                     | v5 (5.1.0)                                                   |

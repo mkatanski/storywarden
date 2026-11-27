@@ -87,6 +87,6 @@ describe('loadCadenceDefinitions', () => {
       'utf8'
     );
 
-    expect(() => loadCadenceDefinitions(file)).toThrowError(/duplicate cadence id/i);
+    expect(() => loadCadenceDefinitions(file)).toThrow(/duplicate cadence id/i);
   });
 });

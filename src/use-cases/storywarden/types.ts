@@ -3,10 +3,17 @@ import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/in
 import type { LiveSessionOptions } from '../live-session/types.js';
 import type { AppScope } from '../scopes/index.js';
 
-/** What tests inject into the facade: the agent runtime, character suggestions and system lookups. */
+/**
+ * What the app passes to the facade: its paths (`AppPaths`), and what tests inject instead of the
+ * real ones: the agent runtime, character suggestions and system lookups.
+ */
 export type StorywardenOptions = Pick<
   LiveSessionOptions,
-  'advancementDerivedStateLookup' | 'agentRuntime' | 'generateCharacterSuggestion'
+  | 'systemsRoot'
+  | 'mcpServerEntry'
+  | 'advancementDerivedStateLookup'
+  | 'agentRuntime'
+  | 'generateCharacterSuggestion'
 >;
 
 /** A `campaigns` row, as the campaign repository returns it. */

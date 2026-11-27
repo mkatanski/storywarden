@@ -9,7 +9,7 @@ import { ActorsModule } from '#domains/actors/actors-module.js';
 import type { OwnedRuntimeCollectionsLookup } from '#domains/actors/ports.js';
 import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
 import { RulesModule } from '#domains/rules/rules-module.js';
 import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
 
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function loadSystem(id: string, version: string) {
-  return loadPinnedSystemModule(DEFAULT_SYSTEMS_ROOT, id, version, builtInAdvancementProviders);
+  return loadPinnedSystemModule(REPO_SYSTEMS_ROOT, id, version, builtInAdvancementProviders);
 }
 
 function buildModule(

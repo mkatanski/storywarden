@@ -43,20 +43,16 @@ wins. In short: apps `tui`, `mcp-server` (the MCP stdio server for one session) 
 `infrastructure/` and `presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`,
 `shared` and `plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
 
-The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`) and is
-recorded in the target document's section 14: ESM, rolldown with Oxc per app, legacy decorators,
-Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`, and `parseArgs` instead of
-`nest-commander`. Where a reference file here still lists options, the document wins. Until the
-move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as it is.
+The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`), is recorded in
+the target document's section 14, and is in place since SW-74: ESM, rolldown with Oxc per app,
+legacy decorators with metadata, Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`
+(SW-85), and `parseArgs` instead of `nest-commander` (SW-84). `references/toolchain.md` has the
+details. Until the move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe
+the code as it is.
 
-Traps in today's code that the move must handle:
-
-- Domain indexes export services with `export type` so outsiders cannot construct them. A class
-  that Nest injects by type must be exported and imported as a value.
-- The repo's `@Tool` decorator (`src/tools/tool-decorator.ts`) is a TC39 decorator. Nest needs
-  `experimentalDecorators`, which switches every decorator to legacy semantics, so that
-  decorator changes in the same step.
-- The dev and module-check entry points run on `tsx`, which emits no decorator metadata.
+A trap in today's code that the move must handle: domain indexes export services with
+`export type` so outsiders cannot construct them. A class that Nest injects by type must be
+exported and imported as a value.
 
 ## Rules that prevent most bugs
 
@@ -64,9 +60,9 @@ Traps in today's code that the move must handle:
    injected by type. An interface cannot be a token. → `references/modules-and-di.md`
 2. **Value-import every injected class.** `import type` erases it from decorator metadata and
    DI fails with "argument Function at index [n]". → `references/modules-and-di.md`
-3. **Compile Nest code with decorator metadata**: `tsc`, SWC, or Vite 8's Oxc transform for
-   tests; never esbuild, tsx or Vitest on Vite 7 or older. Without metadata, dependencies are
-   silently `undefined`. → `references/toolchain.md`
+3. **Compile Nest code with decorator metadata**: the repo's rolldown bundles and Vitest 5 on
+   Vite 8 (both Oxc) do; esbuild, tsx and Vitest on Vite 7 or older do not. Without metadata,
+   dependencies are silently `undefined`. → `references/toolchain.md`
 4. **One module per bounded context.** Export only what other contexts use. `@Global()` only
    for core infrastructure. Never list another module's provider in your own `providers`.
 5. **No Nest log lines on stdout** in the TUI or the MCP server; the default logger writes
@@ -101,13 +97,13 @@ Read the file that matches the task; each starts with a table of contents.
 
 ## Versions (checked 2026-11-27)
 
-| Package                                             | Version                                             |
-| --------------------------------------------------- | --------------------------------------------------- |
-| `@nestjs/core`, `@nestjs/common`, `@nestjs/testing` | 12.6.3                                              |
-| `@nestjs/cqrs`                                      | 12.1.3                                              |
-| `@nestjs/cli` / `@nestjs/schematics`                | 12.0.15 / 12.0.17 (need TypeScript 6)               |
-| `@nestjs/mcp`                                       | 0.0.5                                               |
-| `nest-commander`                                    | 3.21.0                                              |
-| `unplugin-swc` / `@swc/core`                        | 2.0.0 / 1.16.22                                     |
-| `typescript` (latest)                               | 7.0.2, the Go port with no JS API (repo today: 5.9) |
-| `vitest` / `vite` (latest)                          | 5.1.2 / 8.4.0 (repo today: Vitest 3)                |
+| Package                                             | Version                                            |
+| --------------------------------------------------- | -------------------------------------------------- |
+| `@nestjs/core`, `@nestjs/common`, `@nestjs/testing` | 12.6.3                                             |
+| `@nestjs/cqrs`                                      | 12.1.3                                             |
+| `@nestjs/cli` / `@nestjs/schematics`                | 12.0.15 / 12.0.17 (need TypeScript 6)              |
+| `@nestjs/mcp`                                       | 0.0.5                                              |
+| `nest-commander`                                    | 3.21.0                                             |
+| `unplugin-swc` / `@swc/core`                        | 2.0.0 / 1.16.22                                    |
+| `typescript` (latest)                               | 7.0.2, the Go port with no JS API (repo: `~6.0.3`) |
+| `vitest` / `vite`                                   | 5.1.2 / 8.4.0                                      |

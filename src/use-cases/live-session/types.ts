@@ -5,6 +5,7 @@ import type {
 } from '#domains/actors/index.js';
 import type { AuditEventEntry } from '#domains/audit/index.js';
 import type { PlayMode } from '#domains/campaign/index.js';
+import type { AppPaths } from '../api/app-paths.js';
 import type { SessionHandle } from '../api/handles.js';
 import type { Narration } from '../api/views.js';
 
@@ -23,17 +24,14 @@ export type StandaloneLiveSession = LiveSession & {
   close(): void;
 };
 
-export type LiveSessionOptions = {
+/**
+ * The campaign's pinned module is loaded from `systemsRoot`, here and in the MCP server process,
+ * and the GM's runtime launches the MCP server from `mcpServerEntry`.
+ */
+export type LiveSessionOptions = AppPaths & {
   campaignId?: string;
   campaignName?: string;
   dataDir?: string;
-  /**
-   * The folder of installed system modules the campaign's pinned module is loaded from, here and
-   * in the MCP server process; defaults to the bundled `systems/` folder. Only `createLiveSession`
-   * callers set it: `openStorywarden` does not forward it, and lists and loads modules from the
-   * bundled folder only.
-   */
-  systemsRoot?: string;
   generateCharacterSuggestion?: (input: { seedPrompt: string }) => Promise<{
     narrative?: Record<string, unknown>;
     stepPrompt?: string;

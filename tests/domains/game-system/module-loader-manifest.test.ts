@@ -17,7 +17,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/character/i);
+    ).toThrow(/character/i);
   });
 
   it('rejects unsupported extension modes', () => {
@@ -27,7 +27,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError('Unsupported module extension mode: plugin');
+    ).toThrow('Unsupported module extension mode: plugin');
   });
 
   it('reports an unsupported extension mode and a bad defaultLocale and keeps checking', () => {
@@ -60,7 +60,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError('Resolved module path "../outside.yaml" escapes module root');
+    ).toThrow('Resolved module path "../outside.yaml" escapes module root');
   });
 
   it('rejects prompts roots that escape the module root', () => {
@@ -70,7 +70,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError('Resolved module path "../outside-prompts" escapes module root');
+    ).toThrow('Resolved module path "../outside-prompts" escapes module root');
   });
 
   it('rejects prompts roots that escape through a symlink', () => {
@@ -154,7 +154,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Resolved module path "prompts" escapes module root/);
+    ).toThrow(/Resolved module path "prompts" escapes module root/);
   });
 
   it('rejects unknown top-level manifest keys', () => {
@@ -164,7 +164,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Unrecognized key/i);
+    ).toThrow(/Unrecognized key/i);
   });
 
   it.each([
@@ -180,7 +180,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Unrecognized key/i);
+    ).toThrow(/Unrecognized key/i);
   });
 
   it('rejects unexpected keys in rule YAML', () => {
@@ -192,7 +192,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Unrecognized key/i);
+    ).toThrow(/Unrecognized key/i);
   });
 
   it('rejects a defaultLocale that is not listed in supportedLocales', () => {
@@ -203,7 +203,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/defaultLocale.*supportedLocales/i);
+    ).toThrow(/defaultLocale.*supportedLocales/i);
   });
 
   it('rejects missing schema files before loading rules or prompts', () => {
@@ -214,7 +214,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/schema\.effects|effects\.yaml/i);
+    ).toThrow(/schema\.effects|effects\.yaml/i);
   });
 
   it('rejects a missing prompts root before returning the module', () => {
@@ -225,6 +225,6 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/prompts\.root|prompts/i);
+    ).toThrow(/prompts\.root|prompts/i);
   });
 });

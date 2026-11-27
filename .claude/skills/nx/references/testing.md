@@ -14,6 +14,7 @@ Sources: nx.dev `technologies/test-tools/vitest/introduction`, `kb/migrating-fro
 - Resolving other libraries in tests
 - Running tests
 - Decorator metadata for NestJS code
+- Vitest 5 traps
 - Colocated unit tests
 - e2e projects
 
@@ -102,15 +103,25 @@ nx test @storywarden/combat --skip-nx-cache      # bypass the cache
 Nest injects constructor dependencies by the `design:paramtypes` metadata, which only some
 transforms emit:
 
-- Vite 8's Oxc transform emits it (partially: class-typed parameters work) when the spec
-  tsconfig sets `experimentalDecorators` and `emitDecoratorMetadata`. `@nx/nest` generators
-  refuse Vitest with Vite below 8 for this reason.
+- Vite 8's Oxc transform emits it when the spec tsconfig sets `experimentalDecorators` and
+  `emitDecoratorMetadata`, and agrees with SWC on every case the spike tried: a class imported
+  as a value gives the class; `import type`, aliases, unions and interfaces give `Object`, as
+  with SWC. `@nx/nest` generators refuse Vitest with Vite below 8 for this reason.
 - Vite 7 and older use esbuild, which drops it; specs then build classes with `undefined`
   dependencies.
 - `unplugin-swc` in the Vitest config replaces the transform with SWC on any Vite version
   (the Nest docs' recipe; see the `nestjs` skill's `references/testing.md`).
 
-The repo is on Vitest 3 today; the toolchain spike picks the versions and the transform.
+The repo uses Vitest 5 on Vite 8 with the Oxc transform and no plugin (spike, section 3), so
+the tests compile decorators exactly as the rolldown bundles do. `unplugin-swc` is the fallback.
+
+## Vitest 5 traps
+
+- `poolOptions.forks.maxForks` is the top-level `maxWorkers`.
+- Vitest 4 and later call a mock implementation with `new` when the code does, so an arrow
+  function implementation throws "is not a constructor": write `function () { return {...}; }`.
+- Nx forces colours in the tasks it runs (`FORCE_COLOR`). Tests that compare plain terminal
+  text need `test.env: { FORCE_COLOR: '0' }` in the Vitest config.
 
 ## Colocated unit tests
 

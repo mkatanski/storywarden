@@ -45,7 +45,7 @@ Use cases are typed operations. They format no player text and know no slash syn
 - `src/apps/mcp-server/` (the MCP stdio server process that Codex launches: `main.ts` and `server.ts`)
 - `src/apps/module-check/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client of `use-cases/`, and its process entry point is its `main.ts` (`main.tsx` for the TUI). A web app is not built yet; it would live in `src/apps/web/`.
+Each app is a thin client of `use-cases/`, and its process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js` (the Nx app shells in `apps/`), and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. Each entry passes the use cases the paths its app runs with (`AppPaths`), resolved from its own location. A web app is not built yet; it would live in `src/apps/web/`.
 
 Responsibilities:
 

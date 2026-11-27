@@ -6,6 +6,7 @@ import { createLiveSession } from '#use-cases/bootstrap.js';
 import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 // Records every app scope the use cases open, so a test can check that it was closed again.
 const openAppScope = vi.spyOn(AppScope, 'open');
@@ -33,6 +34,7 @@ describe('createLiveSession', () => {
   it('opens one app scope of its own, which close() closes once', async () => {
     const dataDir = await createTempDir();
     const session = createLiveSession(env(dataDir), {
+      ...testAppPaths,
       agentRuntime: createScriptedAgentRuntime().runtime
     });
 
@@ -53,6 +55,7 @@ describe('createLiveSession', () => {
   it('closes its app scope when the session setup fails', async () => {
     const dataDir = await createTempDir();
     const seed = createLiveSession(env(dataDir), {
+      ...testAppPaths,
       campaignId: 'campaign-missing-policy',
       agentRuntime: createScriptedAgentRuntime().runtime
     });
@@ -70,10 +73,11 @@ describe('createLiveSession', () => {
 
     expect(() =>
       createLiveSession(env(dataDir), {
+        ...testAppPaths,
         campaignId: 'campaign-missing-policy',
         agentRuntime: createScriptedAgentRuntime().runtime
       })
-    ).toThrowError(/policy\.v1\.yaml/);
+    ).toThrow(/policy\.v1\.yaml/);
     expect(openedAppScopes()).toHaveLength(2);
     expect(openedAppScopes()[1]?.db.open).toBe(false);
   });
@@ -83,10 +87,11 @@ describe('createLiveSession', () => {
 
     expect(() =>
       createLiveSession(env(dataDir), {
+        ...testAppPaths,
         sessionId: '../escape',
         agentRuntime: createScriptedAgentRuntime().runtime
       })
-    ).toThrowError(/sessionId must be a single safe path segment/);
+    ).toThrow(/sessionId must be a single safe path segment/);
     expect(openAppScope).not.toHaveBeenCalled();
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });

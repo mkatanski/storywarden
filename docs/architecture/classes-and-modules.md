@@ -2,11 +2,7 @@
 
 `src/` takes the shape of a NestJS app (classes, constructor injection, one module per domain) without the NestJS framework. The audit domain (`src/domains/audit/`) is the pilot, and the snippets come from it unless marked as a target. SW-65 converts the other domains, SW-66 gives them their modules, SW-67 turns the tools into classes, and SW-70 turns the three scopes into classes in `src/use-cases/scopes/`.
 
-We do not use NestJS itself, because:
-
-- tsx, vitest and esbuild cannot emit `emitDecoratorMetadata`, so injection by type would need SWC for the apps (`src/apps/tui`, `mcp-server`, `module-check`) and the tests.
-- Most wiring depends on run-time data: the system module a campaign is pinned to, and the session id. NestJS would not wire that part either.
-- NestJS modules are empty decorated classes, which `@typescript-eslint/no-extraneous-class` rejects.
+We do not use NestJS itself yet; phase 2 of the move in `docs/architecture/nest-nx-target.md` brings it. The toolchain is ready for it: the app bundles and the tests compile legacy decorators with their metadata (see "Decorators"), and `@typescript-eslint/no-extraneous-class` allows the empty decorated classes that Nest modules are. Most wiring depends on run-time data, the system module a campaign is pinned to and the session id, which section 5 of that document maps onto Nest.
 
 ## Repositories, Ports, Services And Functions
 
@@ -134,21 +130,19 @@ export class SqliteTurnRepository implements TurnRepository {
 
 ## Decorators
 
-- Standard (TC39) decorators only. `experimentalDecorators` stays off. No `emitDecoratorMetadata`, no parameter decorators, no `reflect-metadata`. esbuild (in tsx and vitest) compiles standard decorators with the current `tsconfig.json`.
-- A decorator that must find the methods it decorates collects them per instance with `context.addInitializer`. It never reads `context.metadata`: Node 26 has no `Symbol.metadata`, so esbuild stores the metadata under `Symbol.for('Symbol.metadata')`, while `tsc`'s own emit would give `undefined`.
-- The one decorator is `@Tool` (`src/tools/tool-decorator.ts`; see "Tools"). Its initializer registers the method bound to the instance, never the bare method, so `unbound-method` has nothing to report:
+- Legacy decorators with metadata: `tsconfig.base.json` turns on `experimentalDecorators` and `emitDecoratorMetadata`, because Nest injects by the parameter types they record, and TypeScript compiles every decorator of a project in one mode. Oxc compiles them, in the app bundles (rolldown) and in the tests (Vitest on Vite 8); `tsc` only type-checks.
+- A method decorator runs once, when its class is defined, and receives the class's prototype. A decorator that must find the methods it decorates records them on the prototype and binds them to each instance later.
+- The one decorator is `@Tool` (`src/tools/tool-decorator.ts`; see "Tools"). `toolsOf(instance)` binds each recorded method to the instance, never hands out the bare method, so `unbound-method` has nothing to report:
 
 ```ts
-context.addInitializer(function (this: T) {
-  const tools = toolsByInstance.get(this) ?? [];
-
-  tools.push({
+definitions.push((instance) => {
+  // … `isInstance(instance)` narrows it to the decorated class
+  return {
     name: options.name,
     // …
-    isAvailable: () => options.isAvailable?.(this) ?? true,
-    invoke: (rawInput) => invokeTool(options, rawInput, (input) => method.call(this, input))
-  });
-  toolsByInstance.set(this, tools);
+    isAvailable: () => options.isAvailable?.(instance) ?? true,
+    invoke: (rawInput) => invokeTool(options, rawInput, (input) => method.call(instance, input))
+  };
 });
 ```
 
@@ -418,9 +412,9 @@ A schema that another area reuses stays exported from the area that owns it: `re
 
 ### The Decorator
 
-- `@Tool` (`src/tools/tool-decorator.ts`) collects the method with `context.addInitializer` (see "Decorators"). Each instance registers its methods, bound to itself, when it is constructed, and `toolsOf(instance)` lists them.
+- `@Tool` (`src/tools/tool-decorator.ts`) records the method on its class's prototype when the class is defined (see "Decorators"). `toolsOf(instance)` binds the recorded methods to the instance the first time it is called for it, and lists them in declaration order, a base class's methods first.
 - A tool's `invoke` is `invokeTool` (`src/tools/tool-contract.ts`): it parses the input, calls the method, and validates the result against the output schema. The error texts match what the MCP SDK reports for the same failures, so in-process callers and MCP callers see the same errors.
-- `Tool<I, O>(options)` returns a decorator generic in the class, and it accepts only a method of type `(input: z.output<I>) => Promise<z.output<O>>`. On any other method, and on a `static` method (whose initializer would register on the class, not on each instance), `tsc` reports TS1241 at the `@Tool` line. `tests/tools/tool-decorator.test.ts` pins this with `// @ts-expect-error` lines, which `npm run check` verifies.
+- `Tool<I, O>(options)` returns a decorator generic in the class, and it accepts only a method of type `(input: z.output<I>) => Promise<z.output<O>>`. On any other method, and on a `static` method (whose decorator receives the class instead of its prototype, so no instance would list it), `tsc` reports TS1241 at the `@Tool` line. `tests/tools/tool-decorator.test.ts` pins this with `// @ts-expect-error` lines, which `npm run check` verifies.
 
 ### Availability
 

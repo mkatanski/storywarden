@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
 import { AppScope } from '#use-cases/scopes/app-scope.js';
 import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
 import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
@@ -35,7 +35,7 @@ async function createCampaignWithoutSession() {
       systemModuleVersion: SYSTEM_MODULE_VERSION
     },
     system: loadPinnedSystemModule(
-      DEFAULT_SYSTEMS_ROOT,
+      REPO_SYSTEMS_ROOT,
       SYSTEM_MODULE_ID,
       SYSTEM_MODULE_VERSION,
       builtInAdvancementProviders

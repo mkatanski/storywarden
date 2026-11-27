@@ -49,19 +49,17 @@ describe('ResolutionLookup', () => {
   it('reports an unknown profile id and a profile of another kind the same way', () => {
     const lookup = createLookup();
 
-    expect(() => lookup.getCheckProfile('missing')).toThrowError(
+    expect(() => lookup.getCheckProfile('missing')).toThrow(
       'Resolution profile not found: missing'
     );
-    expect(() => lookup.getCheckProfile('dex_save')).toThrowError(
+    expect(() => lookup.getCheckProfile('dex_save')).toThrow(
       'Resolution profile not found: dex_save'
     );
-    expect(() => lookup.getSaveProfile('stealth')).toThrowError(
-      'Resolution profile not found: stealth'
-    );
-    expect(() => lookup.getAttackProfile('grapple')).toThrowError(
+    expect(() => lookup.getSaveProfile('stealth')).toThrow('Resolution profile not found: stealth');
+    expect(() => lookup.getAttackProfile('grapple')).toThrow(
       'Resolution profile not found: grapple'
     );
-    expect(() => lookup.getContestProfile('longsword')).toThrowError(
+    expect(() => lookup.getContestProfile('longsword')).toThrow(
       'Resolution profile not found: longsword'
     );
   });
@@ -73,13 +71,13 @@ describe('ResolutionLookup', () => {
   it('rejects an invalid reference and names the missing subject by kind', () => {
     const lookup = createLookup();
 
-    expect(() => lookup.getRuntimeSubject('pc-1')).toThrowError(
+    expect(() => lookup.getRuntimeSubject('pc-1')).toThrow(
       'Resolution subject not found: invalid subject reference'
     );
-    expect(() => lookup.getRuntimeSubject({ kind: 'character', id: 'pc-2' })).toThrowError(
+    expect(() => lookup.getRuntimeSubject({ kind: 'character', id: 'pc-2' })).toThrow(
       'Resolution character not found: pc-2'
     );
-    expect(() => lookup.getRuntimeSubject({ kind: 'encounter_entity', id: 'npc-1' })).toThrowError(
+    expect(() => lookup.getRuntimeSubject({ kind: 'encounter_entity', id: 'npc-1' })).toThrow(
       'Resolution subject not found: encounter_entity:npc-1'
     );
   });

@@ -1,17 +1,9 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "strict": true,
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
-    "rootDir": ".",
-    "outDir": "dist",
     "types": ["node", "vitest/globals"],
     "jsx": "react-jsx",
     "jsxImportSource": "react"
   },
-  "include": ["src", "tests", "vitest.config.ts"]
+  "include": ["src", "tests", "tools/build", "apps/*/rolldown.config.ts", "vitest.config.ts"]
 }

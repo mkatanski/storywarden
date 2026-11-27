@@ -303,7 +303,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/spell[\s\S]*missing_rule[\s\S]*missing/i);
+    ).toThrow(/spell[\s\S]*missing_rule[\s\S]*missing/i);
   });
 
   it('rejects duplicate compendium record ids across record files', () => {
@@ -392,7 +392,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Duplicate compendium record id "class:fighter"/);
+    ).toThrow(/Duplicate compendium record id "class:fighter"/);
   });
 
   it('requires rules_compendium_access when compendium is declared', () => {
@@ -449,9 +449,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(
-      /compendium requires capabilities\.families to include "rules_compendium_access"/
-    );
+    ).toThrow(/compendium requires capabilities\.families to include "rules_compendium_access"/);
   });
 
   it('rejects rules_compendium_access without a compendium block', () => {
@@ -462,6 +460,6 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/rules_compendium_access requires a compendium block/);
+    ).toThrow(/rules_compendium_access requires a compendium block/);
   });
 });

@@ -14,6 +14,7 @@ import {
 } from '../../support/scripted-agent-runtime.js';
 import { createCapabilityEnabledSystem } from '../../support/capability-enabled-system.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -81,10 +82,7 @@ tone:
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        campaignId,
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, campaignId, agentRuntime: scripted.runtime }
     );
 
     await expect(session.runGmTurn('Ruszam w las.')).resolves.toEqual({ text: 'ok' });
@@ -142,11 +140,9 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        {
-          campaignId
-        }
+        { ...testAppPaths, campaignId }
       )
-    ).toThrowError(/policy\.v2\.yaml/);
+    ).toThrow(/policy\.v2\.yaml/);
   });
 
   it('rejects campaign system module ids that escape the systems root during bootstrap', async () => {
@@ -172,11 +168,9 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        {
-          campaignId
-        }
+        { ...testAppPaths, campaignId }
       )
-    ).toThrowError(/escapes systems root/);
+    ).toThrow(/escapes systems root/);
   });
 
   it('rejects campaign ids that are not a single safe path segment', async () => {
@@ -188,11 +182,9 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        {
-          campaignId: '../escape'
-        }
+        { ...testAppPaths, campaignId: '../escape' }
       )
-    ).toThrowError(/campaignId must be a single safe path segment/);
+    ).toThrow(/campaignId must be a single safe path segment/);
   });
 
   it('rejects session ids that are not a single safe path segment before opening storage', async () => {
@@ -204,11 +196,9 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        {
-          sessionId: '../escape'
-        }
+        { ...testAppPaths, sessionId: '../escape' }
       )
-    ).toThrowError(/sessionId must be a single safe path segment/);
+    ).toThrow(/sessionId must be a single safe path segment/);
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 
@@ -250,12 +240,9 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        {
-          campaignId,
-          systemsRoot
-        }
+        { ...testAppPaths, campaignId, systemsRoot }
       )
-    ).toThrowError(/advancementDerivedStateLookup is required/);
+    ).toThrow(/advancementDerivedStateLookup is required/);
   });
 
   it('drafts a campaign from the live session, promotes it to canon and records campaign_drafted', async () => {
@@ -266,6 +253,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           generate: (request) => ({
             title: `The Bell of Tides (${draftPlayMode(request)})`,
@@ -330,6 +318,7 @@ tone:
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         agentRuntime: createScriptedAgentRuntime({
           respond: ({ input }) => {
             const gmInput = parseGmInput(input);
@@ -376,10 +365,13 @@ tone:
 
   it('shows the active policy as a compact summary', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession({
-      OPENAI_API_KEY: 'test-key',
-      CODEX_DM_DATA_DIR: dataDir
-    });
+    const session = createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      testAppPaths
+    );
 
     expect(session.policy.show()).toEqual({
       version: 1,
@@ -415,20 +407,14 @@ tone:
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        campaignId: 'campaign-a',
-        agentRuntime: sharedDraft.runtime
-      }
+      { ...testAppPaths, campaignId: 'campaign-a', agentRuntime: sharedDraft.runtime }
     );
     const secondSession = createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        campaignId: 'campaign-b',
-        agentRuntime: sharedDraft.runtime
-      }
+      { ...testAppPaths, campaignId: 'campaign-b', agentRuntime: sharedDraft.runtime }
     );
 
     await expect(firstSession.draftCampaign('shared theme')).resolves.toMatchObject({

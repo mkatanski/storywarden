@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '../../support/expect.js';
 import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
+import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
 
 const tempDirs: string[] = [];
 
@@ -25,7 +25,7 @@ describe('createPersistentToolRegistry system path containment', () => {
       createPersistentToolRegistry({
         campaignId: 'campaign-1',
         dataFile,
-        systemsRoot: DEFAULT_SYSTEMS_ROOT,
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: '..',
         systemVersion: '0.2.0',
         sessionId: 'session-1'

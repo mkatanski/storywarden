@@ -14,7 +14,7 @@ import type { CampaignRecord, StorywardenContext } from './types.js';
 function createOnboardingScope(context: StorywardenContext, campaign: CampaignRecord) {
   const { appScope, options, advancementProviders } = context;
   // A campaign pinned to a missing system fails with `Installed system not found: <id>@<version>`.
-  const system = loadInstalledSystem(campaign, advancementProviders);
+  const system = loadInstalledSystem(options.systemsRoot, campaign, advancementProviders);
 
   return new CampaignScope(appScope, {
     campaign,

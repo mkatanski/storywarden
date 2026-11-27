@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import type { McpStdioServer } from '#infra/ai/runtime.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/index.js';
 
 /** What the MCP server process needs to serve the tools of one session. */
 export type McpServerProcessOptions = {
@@ -17,34 +14,27 @@ export type McpServerProcessOptions = {
 /** The name the MCP server is registered under in the runtime's configuration. */
 export const MCP_SERVER_NAME = 'codex_dm';
 
-const require = createRequire(import.meta.url);
-// A file path for the child process to run, not an import: use cases never import an app.
-const MCP_SERVER_ENTRYPOINT = fileURLToPath(
-  new URL('../../apps/mcp-server/main.ts', import.meta.url)
-);
-const TSX_LOADER_PATH = require.resolve('tsx');
-
 /**
  * The stdio launch of the MCP server process for one session: the current Node binary runs the
- * TypeScript entrypoint through the tsx loader. `parseMcpServerArgs` reads the arguments back.
+ * built server at `entry`, which the app passes in (`AppPaths.mcpServerEntry`) because use cases
+ * never import an app. `parseMcpServerArgs` reads the arguments after the entry back.
  */
 export function buildMcpServerLaunch(
-  options: Omit<McpServerProcessOptions, 'systemsRoot'> & { systemsRoot?: string }
+  entry: string,
+  options: McpServerProcessOptions
 ): McpStdioServer {
   return {
     name: MCP_SERVER_NAME,
     command: process.execPath,
     args: [
-      '--import',
-      TSX_LOADER_PATH,
-      MCP_SERVER_ENTRYPOINT,
+      entry,
       '--stdio',
       '--campaign-id',
       options.campaignId,
       '--data-file',
       options.dataFile,
       '--systems-root',
-      options.systemsRoot ?? DEFAULT_SYSTEMS_ROOT,
+      options.systemsRoot,
       '--system-id',
       options.systemId,
       '--system-version',
@@ -56,7 +46,7 @@ export function buildMcpServerLaunch(
   };
 }
 
-/** Reads the MCP server process arguments, without the leading `--import <loader> <entry>`. */
+/** Reads the MCP server process arguments, without the leading entry. */
 export function parseMcpServerArgs(argv: string[]): McpServerProcessOptions {
   let campaignId = '';
   let dataFile = '';

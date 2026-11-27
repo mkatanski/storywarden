@@ -2,150 +2,146 @@
 
 Sources: docs.nestjs.com "Migration guide" (v12), "Recipes > SWC", "CLI > Workspaces";
 typescript-eslint blog "Changes to consistent-type-imports with decorators"; TypeScript 7.0
-release notes; `unplugin-swc` source. Checked 2026-11-27.
+release notes; the toolchain spike (`docs/architecture/nest-nx-spike.md`, SW-73) and section 14
+of `docs/architecture/nest-nx-target.md`. Checked 2026-11-27.
 
-The toolchain spike (SW-73) decides the bundler, ESM or CommonJS, and SWC or `tsc` for this
-repo. This file lists the facts and the options; it does not decide. When the spike lands,
-replace the option tables with its decisions.
+The spike decided the toolchain and SW-74 set it up. This file lists the facts behind each
+decision; the spike has the measurements.
 
 ## Contents
 
-- Facts that constrain every option
+- Facts that constrain the toolchain
 - Which compilers emit decorator metadata
-- ESM or CommonJS
+- What this repo uses
 - Imports without the `.js` suffix
 - Running code in development
-- Bundling
 - tsconfig settings
 - ESLint settings
 - TypeScript 7
 
-## Facts that constrain every option
+## Facts that constrain the toolchain
 
 - **Nest 12 packages are ESM-only** (`"type": "module"`). A CommonJS app still runs on them
-  through Node's `require(esm)`, which is unflagged from Node 20.19 and 22.12; Node 26 has it.
-  The Nest CLI generators (`@nestjs/schematics`) need Node 22.22.3+, 24.15+ or 26+.
+  through Node's `require(esm)`, but that fails on an ESM graph with top-level `await`: ink is
+  one, so `require('ink')` throws `ERR_REQUIRE_ASYNC_MODULE` on Node 26. The repo is ESM
+  everywhere.
 - **`nest new` asks for CommonJS or ESM.** ESM projects get Vitest, CommonJS projects Jest,
   and both get oxlint. This repo keeps ESLint with typescript-eslint `strictTypeChecked`.
 - **Nest needs legacy decorators with metadata**: `experimentalDecorators` and
   `emitDecoratorMetadata`. TC39 standard decorators do not emit parameter types, so
   constructor injection by type does not work with them.
-- **CQRS looks event handlers up by class name** (`on${event.constructor.name}`), so anything
-  that renames classes breaks aggregates silently.
 - **Legacy decorators are all or nothing.** `experimentalDecorators` switches every decorator
-  in the compilation to legacy semantics. The repo's own `@Tool` decorator
-  (`src/tools/tool-decorator.ts`) is a TC39 decorator (`ClassMethodDecoratorContext`) and must
-  be rewritten as a legacy decorator (or replaced by `@nestjs/mcp`'s `@Tool`) in the same change
-  that turns the option on.
+  in the compilation, so every decorator of the repo is a legacy one: the repo's own `@Tool`
+  (`src/tools/tool-decorator.ts`) records its methods on the class's prototype when the class is
+  defined, and `toolsOf(instance)` binds them.
+- **CQRS looks event handlers up by class name** (`on${event.constructor.name}`), so anything
+  that renames classes breaks aggregates silently. A bundler renames identifiers that collide
+  across modules unless it keeps names.
 - **The Nest CLI and schematics need TypeScript 6**, and typescript-eslint 8 supports
-  TypeScript below 6.1. `npm i -D typescript` now installs 7.0, so pin the version.
+  TypeScript below 6.1. `npm i -D typescript` installs 7.0, so the version is pinned (`~6.0.3`).
 - **`nest-commander` 3.21 is CommonJS** and loads the ESM-only Nest packages through
-  `require(esm)`; see `cli-and-mcp.md` for its peer-dependency warning.
+  `require(esm)`; it works from ESM (see `cli-and-mcp.md`), but the repo does not use it.
 
 ## Which compilers emit decorator metadata
 
-| Tool                                               | `design:paramtypes` | Notes                                                                                                                                                               |
-| -------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tsc` (TypeScript 5.x/6.x)                         | yes                 | slower, type-checks, no bundling                                                                                                                                    |
-| SWC (`@swc/core`)                                  | yes                 | `jsc.parser.decorators`, `jsc.transform.legacyDecorator`, `jsc.transform.decoratorMetadata`; no type-checking                                                       |
-| `unplugin-swc` (Vite / Vitest)                     | yes                 | derives the SWC options from the nearest tsconfig                                                                                                                   |
-| Rspack `builtin:swc-loader`, `swc-loader`          | yes                 | SWC inside the bundler                                                                                                                                              |
-| Vite 8+ (and Vitest on it), Oxc transform          | partly              | reads the decorator options from the tsconfig; class-typed parameters work, types it cannot compute become `Object`; Nx's Nest generators require Vite 8 for Vitest |
-| esbuild, tsx, Vite 7 and older (esbuild transform) | no                  | injection by type silently yields `undefined`                                                                                                                       |
+| Tool                                     | `design:paramtypes` | Notes                                                                                                          |
+| ---------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `tsc` (TypeScript 5.x/6.x)               | yes                 | slower, type-checks, no bundling; an `import type` class becomes `Function`                                    |
+| SWC (`@swc/core`, `unplugin-swc`)        | yes                 | `jsc.transform.legacyDecorator`, `jsc.transform.decoratorMetadata`; `unplugin-swc` reads them from a tsconfig  |
+| Rspack `builtin:swc-loader`              | yes                 | SWC inside the bundler; the repo's fallback bundler                                                            |
+| Oxc: rolldown 1.3, Vite 8 (Vitest 5)     | yes                 | reads both options from the tsconfig (or `transform.decorator`); agrees with SWC on every case the spike tried |
+| esbuild, tsx, Vite 7 and older (esbuild) | no                  | injection by type silently yields `undefined`                                                                  |
 
-The Nest CLI's own builders are `tsc`, `swc` and `rspack` (the `webpack` flag is deprecated;
-Nest CLI monorepos default to Rspack with `swc-loader`). In an Nx workspace the Nx executors
-and inferred targets build instead of the Nest CLI: `@nx/nest:application` generates a
-webpack build (`NxAppWebpackPlugin` with `compiler: 'tsc'`) and a CommonJS app with
-extensionless imports (see the `nx` skill).
+With every compiler that emits it, a class imported as a value is recorded as the class, and
+anything else (`import type`, a type alias, a union with `undefined`, an interface) as `Object`
+(`Function` with `tsc` for `import type`). Inject a class imported as a value, and use
+`@Inject(token)` for anything else. The local ESLint rule `local/no-type-import-injection`
+catches the `import type` case.
 
 SWC compiles each file alone, so decorator metadata that names a class from a circular import
 can hit the class before it is defined. The Nest SWC recipe's fix is a type wrapper,
 `export type WrapperType<T> = T;`, used as the parameter type (`WrapperType<OtherService>`),
 also on `forwardRef` injections.
 
-## ESM or CommonJS
+## What this repo uses
 
-| Option                                                                  | What it means                                            | For                                                                   | Against                                                                                                  |
-| ----------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| ESM (`"type": "module"`, `module`/`moduleResolution` `nodenext`)        | what `nest new` ESM generates and the Nest docs now show | native format of Nest 12, ink and most modern deps; top-level `await` | Node needs full relative specifiers (`./x.js`) unless a bundler resolves them                            |
-| CommonJS (`module` `commonjs` or `nodenext` without `"type": "module"`) | Nest 12 loads through `require(esm)`                     | extensionless relative imports work in Node                           | `require(esm)` fails on ESM deps that use top-level `await`; against the direction of Nest and most deps |
+| Concern       | Decision                                                                                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module format | ESM everywhere; each app's `package.json` has `"type": "module"`                                                                                                                                                                                    |
+| Resolution    | `"module": "preserve"` (bundler resolution) in `tsconfig.base.json`                                                                                                                                                                                 |
+| Build         | rolldown per app (`apps/<app>/rolldown.config.ts`, the `build` target `@nx/rolldown/plugin` infers): one ESM bundle in `dist/`, `keepNames: true`, Oxc helpers bundled, better-sqlite3 always external, the migrations copied to `dist/migrations/` |
+| Tests         | Vitest 5 on Vite 8 with the Oxc transform and no plugin, so tests compile decorators as the bundles do; `unplugin-swc` is the fallback                                                                                                              |
+| Type checking | `tsc` only type-checks (`noEmit`); it never emits JavaScript                                                                                                                                                                                        |
+| Running       | every app runs from its bundle with plain `node`; no tsx, no loader                                                                                                                                                                                 |
+| Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (until 0.1), `nest-commander`, `@nestjs-cls/transactional`                                                                                               |
+
+The rolldown config of each app comes from `defineAppBundle` in `tools/build/app-bundle.ts`.
+`tui` and `module-check` keep the third-party packages in their `package.json` external;
+`mcp-server` bundles them for a fast start, except better-sqlite3 (a native addon) and
+`@openai/codex-sdk` (it finds its own binary). Workspace code is always bundled from source.
 
 ## Imports without the `.js` suffix
 
 The owner decided that imports carry no `.js` suffix. With ESM, Node cannot resolve
-`./encounter` on its own, so one of these must hold:
-
-1. **The apps are bundled** (`moduleResolution: "bundler"`): Rspack/webpack with SWC, or
-   esbuild plus an SWC step for metadata. Libraries are compiled only as part of an app (or
-   type-checked with `tsc --noEmit`).
-2. **CommonJS output**, where Node resolves extensionless paths.
-3. **A transpiler that rewrites specifiers** while compiling per file. Verify any such SWC or
-   tsc option in the spike before relying on it; TypeScript's `rewriteRelativeImportExtensions`
-   only rewrites `.ts` → `.js` and does not add missing extensions.
+`./encounter` on its own, so only the bundler and the type checker ever see the source: bundler
+resolution (`"module": "preserve"`) type-checks extensionless imports, rolldown and Vite resolve
+them, and nothing runs the sources with Node. Today's `.js` imports compile under it too; SW-75
+removes the suffixes.
 
 The Nest docs' examples use `.js` suffixes because they target plain `nodenext` ESM. Do not copy
-the suffixes into this repo.
-
-Nx's Nest app generator picks option 2 (CommonJS, webpack, `tsc`); Nx's plain Node app
-generator picks native ESM with `.ts` imports and `rewriteRelativeImportExtensions`, which
-means suffixes. Neither is a decision for this repo.
+the suffixes into this repo. Nx's Nest app generator writes CommonJS with webpack; Nx's plain
+Node app generator writes native ESM with `.ts` imports and `rewriteRelativeImportExtensions`.
+Neither is what this repo uses.
 
 ## Running code in development
 
-- `tsx` (what the repo uses today) is esbuild-based: no metadata, so it cannot run Nest code
-  that injects by type.
-- Options: build then run (Nx `@nx/js:node` executor in watch mode, or `nest start --watch`
-  outside Nx), or an SWC-based loader for Node (for example `@swc-node/register`; verify ESM
-  support and options in the spike).
-
-## Bundling
-
-- Keep class names: esbuild `keepNames: true`, SWC `jsc.keepClassNames: true`, Terser
-  `keep_classnames: true`. Needed for CQRS handler lookup and readable DI errors.
-- Do not bundle native addons (`better-sqlite3`); keep them external.
-- `reflect-metadata` is a peer dependency of `@nestjs/common` and `@nestjs/core`; install it,
-  and make sure it loads once, before any decorated class (Nest's packages import it).
+- `tsx` is esbuild-based (no metadata), and Node's type stripping rejects decorators and
+  parameter properties (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`), so nothing runs the sources.
+- `npm run dev` builds the TUI (and through its `implicitDependencies` the MCP server) with Nx,
+  then runs `node apps/tui/dist/main.js` as npm's direct child, so ink owns the terminal. Nx's
+  terminal UI would take the keystrokes of a task it runs, so the build runs with `--tui=false`.
+- Codex launches `node <workspace>/apps/mcp-server/dist/main.js` with the session's arguments.
+- `reflect-metadata` is a peer dependency of `@nestjs/common` and `@nestjs/core`; install it
+  with Nest (phase 2), and make sure it loads once, before any decorated class.
 
 ## tsconfig settings
 
-Nest-relevant compiler options from the `nest new` ESM template:
+The repo's `tsconfig.base.json`:
 
 ```jsonc
 {
   "compilerOptions": {
-    "experimentalDecorators": true, // required
-    "emitDecoratorMetadata": true, // required for injection by type
-    "isolatedModules": true, // in the template; required by SWC-style per-file compilers
-    "strict": true,
-    "strictPropertyInitialization": false, // template default, for DTO and entity classes; the repo may keep it on
     "target": "ES2023",
-    "module": "nodenext", // or "preserve"/"esnext" with "moduleResolution": "bundler" (spike)
-    "moduleResolution": "nodenext",
-    "skipLibCheck": true
+    "module": "preserve", // bundler resolution; extensionless imports type-check
+    "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true, // each file must compile alone, as Oxc compiles it
+    "skipLibCheck": true,
+    "experimentalDecorators": true, // required by Nest
+    "emitDecoratorMetadata": true, // required for injection by type
+    "noEmit": true // tsc only type-checks
   }
 }
 ```
 
-The spec files' tsconfig needs the same two decorator options, because `unplugin-swc` and
-Vite 8's Oxc transform read them from there.
+The `nest new` template also sets `strictPropertyInitialization: false` for DTO and entity
+classes; the repo keeps it on. Vite 8's Oxc transform and rolldown read the decorator options
+from the tsconfig the file belongs to, so every tsconfig that a spec or a bundle uses must
+extend the base.
 
 ## ESLint settings
 
 - **`@typescript-eslint/no-extraneous-class`** rejects empty decorated module classes. The
-  owner allows one relaxation: `allowWithDecorator: true`. No other rule is relaxed or
-  disabled, and no `eslint-disable` comments.
-
-  ```js
-  rules: {
-    '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }]
-  }
-  ```
-
+  owner allows one relaxation, which `eslint.config.mjs` sets: `allowWithDecorator: true`. No
+  other rule is relaxed or disabled, and no `eslint-disable` comments.
+- **`local/no-type-import-injection`** (`eslint/no-type-import-injection.mjs`) reports a
+  constructor parameter of a decorated class whose type was imported with `import type`, unless
+  the parameter has a decorator of its own (`@Inject(token)`).
 - **`@typescript-eslint/consistent-type-imports`**: with typed linting and both decorator
-  options in the tsconfig, the rule skips files that contain decorators (since 2024), so it no
-  longer turns injected classes into `import type`. Without typed linting, set
-  `parserOptions.experimentalDecorators` and `parserOptions.emitDecoratorMetadata` to `true`.
+  options in the tsconfig, the rule skips files that contain decorators (since 2024), so it
+  neither turns injected classes into `import type` nor catches it. `strictTypeChecked` does not
+  include it.
 - **`@typescript-eslint/unbound-method`**: pass methods to RxJS operators and callbacks as
   arrows (`map((e) => this.toCommand(e))`), not as `this.toCommand`.
 - `strictTypeChecked`'s `no-unsafe-*` rules flag `any` that leaks from untyped Nest APIs
@@ -156,10 +152,8 @@ Vite 8's Oxc transform read them from there.
 TypeScript 7.0 (the Go port) is out and installs as `typescript`. It turns the options
 deprecated in 6.0 into errors (for example `baseUrl`, `moduleResolution: classic`,
 `target: es5`), keeps the 6.0 defaults (`strict: true`, `types: []`), and ships no JS API yet,
-which typescript-eslint, `@nx/js/typescript` and Vite need. The `nx` skill
-(`references/typescript.md`, "TypeScript 7") has the alias setup Nx documents for using TS 7's
-`tsc` next to the 6.0 API.
-
-The Nest CLI and schematics require TypeScript 6. Whether TS 7's `tsc` emits legacy decorator
-metadata exactly like 5.x and 6.x was not verified; the spike checks it before the repo moves
-past TypeScript 5.9 (the version on `main` today).
+which typescript-eslint, `@nx/js/typescript` and Vite need. The repo stays on 6.0 as
+`typescript`. TypeScript 7's `tsc` type-checks this code about six times faster and can be
+added for the `typecheck` targets as the `nx` skill describes (`references/typescript.md`,
+"TypeScript 7"). Whether it emits decorator metadata like 6.0 does not matter, because `tsc`
+never emits here.

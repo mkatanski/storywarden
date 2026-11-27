@@ -1,12 +1,16 @@
 import js from '@eslint/js';
+import nx from '@nx/eslint-plugin';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import { buildBoundaryConfigs } from './eslint/boundaries.mjs';
+import { localPlugin } from './eslint/no-type-import-injection.mjs';
 
 export default defineConfig(
+  // Registers the @nx plugin and ignores .nx/.
+  ...nx.configs['flat/base'],
   {
-    ignores: ['dist/', 'coverage/', '.worktrees/', '.codex-dm-data/']
+    ignores: ['**/dist/', 'coverage/', '.worktrees/', '.codex-dm-data/']
   },
   {
     files: ['**/*.{ts,tsx}'],
@@ -17,7 +21,11 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname
       }
     },
+    plugins: { local: localPlugin },
     rules: {
+      // Nest modules are empty classes that carry @Module; the owner allows this one option.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+      'local/no-type-import-injection': 'error',
       // Same options as strictTypeChecked, except numbers are allowed in template strings.
       '@typescript-eslint/restrict-template-expressions': [
         'error',

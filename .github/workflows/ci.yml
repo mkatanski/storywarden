@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  # nrwl/nx-set-shas reads earlier workflow runs to find the last green commit on main.
+  actions: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -18,11 +20,16 @@ concurrency:
 
 jobs:
   verify:
-    name: Format, lint, type-check, test and module check
+    name: Format, lint, type-check, test, build and module check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # `nx affected` compares against a commit on main (on a pull request, its merge base with
+          # main), so it needs the history.
+          fetch-depth: 0
+          filter: tree:0
 
       - uses: actions/setup-node@v7
         with:
@@ -31,17 +38,24 @@ jobs:
 
       - run: npm ci
 
+      # No cache step: Nx binds its local cache to the machine, so it refuses a cache restored on
+      # another runner. SW-101 decides how CI reuses task results.
+      - uses: nrwl/nx-set-shas@v5
+
+      - name: Nx sync check
+        run: npx nx sync:check
+
       - name: Prettier
         run: npm run format:check
 
-      - name: ESLint
-        run: npm run lint
+      # A pull request runs the tasks its change affects; main runs every task once per merge,
+      # which also catches two pull requests that pass alone and fail together. One task at a
+      # time: the runner has 2 vCPUs, which the two test workers already use, so lint and type
+      # checking beside them only slow the tests down.
+      - name: Lint, type-check, test, build and module check (affected)
+        if: github.event_name == 'pull_request'
+        run: npx nx affected -t lint typecheck test build check-modules --parallel=1
 
-      - name: TypeScript
-        run: npm run check
-
-      - name: Tests
-        run: npm test
-
-      - name: Module check (every module in systems/)
-        run: npm run module:check
+      - name: Lint, type-check, test, build and module check (all)
+        if: github.event_name == 'push'
+        run: npx nx run-many -t lint typecheck test build check-modules --parallel=1

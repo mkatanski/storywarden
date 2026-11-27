@@ -21,6 +21,7 @@ import {
   createSpellGrantLookup
 } from '../../support/capability-enabled-system.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -45,9 +46,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     const { characterId } = session.characters.importTemplate('apprentice-scout');
@@ -315,6 +314,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId,
         systemsRoot,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
@@ -509,6 +509,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),
         agentRuntime: scripted.runtime
@@ -638,6 +639,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId,
         systemsRoot,
         advancementDerivedStateLookup: createSpellGrantLookup('bless'),

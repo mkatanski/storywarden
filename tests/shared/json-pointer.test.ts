@@ -17,10 +17,8 @@ describe('json-pointer helpers', () => {
   });
 
   it('rejects dangerous segments and ignores inherited properties', () => {
-    expect(() => getPointer({}, '/__proto__/polluted')).toThrowError(
-      /Dangerous JSON Pointer segment/i
-    );
-    expect(() => setPointer({}, '/constructor/prototype/polluted', true)).toThrowError(
+    expect(() => getPointer({}, '/__proto__/polluted')).toThrow(/Dangerous JSON Pointer segment/i);
+    expect(() => setPointer({}, '/constructor/prototype/polluted', true)).toThrow(
       /Dangerous JSON Pointer segment/i
     );
 

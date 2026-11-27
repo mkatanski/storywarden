@@ -30,7 +30,7 @@ describe('createCharacterSchemaValidator', () => {
         mechanics: {},
         resources: {}
       })
-    ).toThrowError(/character sheet validation failed/i);
+    ).toThrow(/character sheet validation failed/i);
   });
 
   it('ignores draft errors at, inside or above pending step targets and rejects the others', () => {
@@ -56,10 +56,10 @@ describe('createCharacterSchemaValidator', () => {
     expect(validator.validateDraft(missingFields, ['/identity', '/narrative/origin/text'])).toBe(
       missingFields
     );
-    expect(() => validator.validateDraft(draft, ['/narrative/origin'])).toThrowError(
+    expect(() => validator.validateDraft(draft, ['/narrative/origin'])).toThrow(
       /character sheet validation failed/i
     );
-    expect(() => validator.validateDraft(missingFields, [])).toThrowError(
+    expect(() => validator.validateDraft(missingFields, [])).toThrow(
       /character sheet validation failed/i
     );
   });
@@ -72,7 +72,7 @@ describe('createCharacterSchemaValidator', () => {
     writeFileSync(scalarPath, 'hello', 'utf8');
     writeFileSync(arrayPath, '- hello', 'utf8');
 
-    expect(() => readYamlFile(scalarPath)).toThrowError(/must contain an object document/i);
-    expect(() => readYamlFile(arrayPath)).toThrowError(/must contain an object document/i);
+    expect(() => readYamlFile(scalarPath)).toThrow(/must contain an object document/i);
+    expect(() => readYamlFile(arrayPath)).toThrow(/must contain an object document/i);
   });
 });

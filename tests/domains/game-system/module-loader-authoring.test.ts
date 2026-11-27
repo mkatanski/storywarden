@@ -64,7 +64,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Invalid schema\.character JSON Schema/i);
+    ).toThrow(/Invalid schema\.character JSON Schema/i);
   });
 
   it('rejects malformed character creation documents', () => {
@@ -74,7 +74,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/Invalid character\.creation document/i);
+    ).toThrow(/Invalid character\.creation document/i);
   });
 
   it('rejects invalid character mapping resource path pointers before runtime use', () => {
@@ -84,7 +84,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/invalid json pointer/i);
+    ).toThrow(/invalid json pointer/i);
   });
 
   it('rejects invalid creation target pointers before drafting starts', () => {
@@ -100,7 +100,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/invalid json pointer/i);
+    ).toThrow(/invalid json pointer/i);
   });
 
   it('rejects prompt-assisted creation steps without targets', () => {
@@ -116,7 +116,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/target/i);
+    ).toThrow(/target/i);
   });
 
   it('rejects empty authoring pointers before runtime use', () => {
@@ -127,7 +127,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/expected string to have >=1 characters/i);
+    ).toThrow(/expected string to have >=1 characters/i);
   });
 
   it('rejects a profile-linked initiative when the resolution profile is missing', () => {
@@ -164,7 +164,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/resolution profile/i);
+    ).toThrow(/resolution profile/i);
   });
 
   it('rejects unknown completion recoveries in cadence rest kinds', () => {
@@ -185,7 +185,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/completion recovery/i);
+    ).toThrow(/completion recovery/i);
   });
 
   it('rejects missing step_count cadence counters', () => {
@@ -202,7 +202,7 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/step_count/i);
+    ).toThrow(/step_count/i);
   });
 
   it('rejects duplicate rule ids across the loaded module rule collection', () => {
@@ -223,6 +223,6 @@ describe('loadSystemModule', () => {
 
     expect(() =>
       loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
-    ).toThrowError(/duplicate rule id/i);
+    ).toThrow(/duplicate rule id/i);
   });
 });

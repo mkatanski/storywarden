@@ -258,6 +258,7 @@ describe('module diagnostics', () => {
 
   it('checks installed modules against the provider registry it is given', () => {
     const result = checkInstalledModules({
+      systemsRoot: new URL('../../../systems/', import.meta.url),
       target: parseModuleTarget('dnd5e-basic@1.0.0'),
       advancementProviders: {}
     });
@@ -322,16 +323,5 @@ describe('module diagnostics', () => {
 
     expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');
     expect(formatModuleCheckRun(result)).toContain('example-fantasy@0.2.0');
-  });
-
-  it('defaults to the bundled systems root', () => {
-    const result = checkInstalledModules({
-      target: parseModuleTarget('reference-adventure@0.1.0')
-    });
-
-    expect(result.hasErrors).toBe(false);
-    expect(result.modules.map((module) => `${module.id}@${module.version}`)).toEqual([
-      'reference-adventure@0.1.0'
-    ]);
   });
 });

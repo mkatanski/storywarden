@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import { BUILT_MCP_SERVER_ENTRY } from '../../support/app-paths.js';
 import { expect } from '../../support/expect.js';
 import {
   buildMcpServerLaunch,
@@ -13,7 +14,6 @@ import {
   readTurnContextMetadata,
   writeTurnContext
 } from '#use-cases/tool-server/turn-context-file.js';
-import { DEFAULT_SYSTEMS_ROOT } from '#domains/game-system/module-root.js';
 
 const tempDirs: string[] = [];
 
@@ -33,31 +33,18 @@ const options: McpServerProcessOptions = {
 
 describe('MCP server process helpers', () => {
   it('parses back the arguments the launch builder writes', () => {
-    const launch = buildMcpServerLaunch(options);
+    const launch = buildMcpServerLaunch(BUILT_MCP_SERVER_ENTRY, options);
 
-    expect(parseMcpServerArgs(launch.args.slice(3))).toEqual(options);
+    expect(parseMcpServerArgs(launch.args.slice(1))).toEqual(options);
   });
 
-  it('launches the real entrypoint through tsx', () => {
-    const launch = buildMcpServerLaunch(options);
+  it('runs the built server with the current Node binary', () => {
+    const launch = buildMcpServerLaunch(BUILT_MCP_SERVER_ENTRY, options);
 
     expect(launch.command).toBe(process.execPath);
-    expect(launch.args[0]).toBe('--import');
-    expect(launch.args[2]?.endsWith(path.join('src', 'apps', 'mcp-server', 'main.ts'))).toBe(true);
-    expect(existsSync(launch.args[2] ?? '')).toBe(true);
+    expect(launch.args[0]).toBe(BUILT_MCP_SERVER_ENTRY);
+    expect(existsSync(launch.args[0] ?? '')).toBe(true);
     expect(launch.name).toBe('codex_dm');
-  });
-
-  it('defaults the systems root to the bundled systems directory', () => {
-    const launch = buildMcpServerLaunch({
-      campaignId: options.campaignId,
-      dataFile: options.dataFile,
-      systemId: options.systemId,
-      systemVersion: options.systemVersion,
-      sessionId: options.sessionId
-    });
-
-    expect(parseMcpServerArgs(launch.args.slice(3)).systemsRoot).toBe(DEFAULT_SYSTEMS_ROOT);
   });
 
   it('writes and reads turn metadata', async () => {

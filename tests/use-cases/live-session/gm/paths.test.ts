@@ -13,13 +13,13 @@ describe('gmSessionPaths', () => {
   });
 
   it('rejects session ids that are not a single safe path segment', () => {
-    expect(() => gmSessionPaths('/data', 'campaign-1', '../escape')).toThrowError(
+    expect(() => gmSessionPaths('/data', 'campaign-1', '../escape')).toThrow(
       /sessionId must be a single safe path segment/
     );
   });
 
   it('rejects campaign ids that are not a single safe path segment', () => {
-    expect(() => gmSessionPaths('/data', '../escape', 'session-1')).toThrowError(
+    expect(() => gmSessionPaths('/data', '../escape', 'session-1')).toThrow(
       /campaignId must be a single safe path segment/
     );
   });

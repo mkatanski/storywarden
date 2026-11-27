@@ -16,6 +16,7 @@ import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repo
 import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
 import { SqliteEventLog } from '#domains/audit/event-log.js';
 import { cleanupTempDirs, createTempDir } from './support.js';
+import { testAppPaths } from '../../support/app-paths.js';
 
 afterEach(cleanupTempDirs);
 
@@ -34,9 +35,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createEchoGm().runtime
-      }
+      { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
 
     expect(session.getAudit()).toEqual([]);
@@ -49,9 +48,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createEchoGm().runtime
-      }
+      { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
 
     await session.runGmTurn('Open the sealed door.');
@@ -95,9 +92,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createEchoGm().runtime
-      }
+      { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
 
     await session.runGmTurn('Open the sealed door.');
@@ -150,9 +145,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createEchoGm().runtime
-      }
+      { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -201,9 +194,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime }
     );
 
     await session.runGmTurn('Inspect the archway.');
@@ -296,9 +287,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: scripted.runtime
-      }
+      { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
     await expect(session.runGmTurn('Follow the omen.')).resolves.toEqual({
@@ -430,9 +419,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime().runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const recoveredEntry = expect.objectContaining({
@@ -463,9 +450,7 @@ describe('createLiveSession', () => {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
-      {
-        agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime
-      }
+      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime }
     );
 
     await session.runGmTurn('Look around carefully.');
@@ -489,6 +474,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId: 'campaign-a',
         agentRuntime: createScriptedAgentRuntime({ respond: () => 'A' }).runtime
       }
@@ -499,6 +485,7 @@ describe('createLiveSession', () => {
         CODEX_DM_DATA_DIR: dataDir
       },
       {
+        ...testAppPaths,
         campaignId: 'campaign-b',
         agentRuntime: createScriptedAgentRuntime({ respond: () => 'B' }).runtime
       }

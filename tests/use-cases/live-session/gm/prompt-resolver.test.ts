@@ -45,7 +45,7 @@ describe('resolvePromptBundle', () => {
         defaultLocale: 'en',
         fragments: ['missing_fragment']
       })
-    ).toThrowError('Missing prompt fragment: missing_fragment');
+    ).toThrow('Missing prompt fragment: missing_fragment');
   });
 
   it('loads optional lifecycle fragments when present and ignores them when absent', () => {
@@ -78,6 +78,6 @@ describe('resolvePromptBundle', () => {
         defaultLocale: 'en',
         fragments: ['gm_contract']
       })
-    ).toThrowError(/locale must be a single safe path segment/);
+    ).toThrow(/locale must be a single safe path segment/);
   });
 });

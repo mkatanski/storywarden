@@ -316,6 +316,7 @@ const SOURCE_RULES = [
     to: 'libs/play/src/',
     table: {
       'index.ts': 'index.ts',
+      'api/app-paths.ts': 'application/api/app-paths.types.ts',
       'api/domain-types.ts': null,
       'api/handles.ts': 'application/api/handles.types.ts',
       'api/results.ts': 'application/api/results.types.ts',
@@ -446,6 +447,8 @@ const TEST_PATHS = {
   'tests/architecture/import-graph.test.ts': null,
   'tests/architecture/import-graph.ts': null,
   'tests/architecture/layout.test.ts': null,
+  'tests/architecture/no-type-import-injection.test.ts':
+    'tools/architecture/src/no-type-import-injection.spec.ts',
 
   'tests/e2e/golden-session.test.ts': 'apps/mcp-server-e2e/src/golden-session.spec.ts',
   'tests/apps/mcp-server/server-stdio.test.ts': 'apps/mcp-server-e2e/src/mcp-stdio.spec.ts',
@@ -514,6 +517,7 @@ const TEST_PATHS = {
 const TEST_SUPPORT = {
   'tests/apps/mcp-server/__snapshots__/': 'apps/mcp-server-e2e/src/__snapshots__/',
   'tests/apps/tui/controller/fake-storywarden.ts': 'apps/tui/src/testing/fake-storywarden.ts',
+  'tests/support/wait-for-frame.ts': 'apps/tui/src/testing/wait-for-frame.ts',
 
   'tests/domains/cadence/service/support.ts': 'libs/combat/src/testing/combat-service-fixture.ts',
   'tests/domains/game-system/support/module-loader-fixtures.ts':
@@ -529,6 +533,7 @@ const TEST_SUPPORT = {
   'tests/fixtures/escaped-rules-system/': null,
   'tests/fixtures/invalid-plugin-system/': null,
 
+  'tests/support/app-paths.ts': 'libs/play/src/testing/app-paths.ts',
   'tests/support/capability-enabled-system.ts':
     'libs/play/src/testing/capability-enabled-system.ts',
   'tests/support/defined.ts': 'libs/shared/src/testing/defined.ts',
@@ -540,6 +545,7 @@ const TEST_SUPPORT = {
   'tests/support/scripted-agent-runtime.ts': 'libs/core/src/testing/scripted-agent-runtime.ts',
   'tests/support/scripted-codex.ts': 'apps/mcp-server-e2e/src/support/scripted-codex.ts',
   'tests/support/session-runtime-fixture.ts': 'libs/play/src/testing/session-runtime-fixture.ts',
+  'tests/support/systems-root.ts': 'libs/game-systems/src/testing/systems-root.ts',
 
   'tests/systems/dnd5e-basic/support.ts': 'libs/game-systems/src/testing/dnd5e-basic.ts',
 
@@ -617,15 +623,13 @@ const NOTES = {
     "SW-85 moves these specs next to the MCP server's session provider in apps/mcp-server/src/ (6.3)",
   'src/apps/module-check/main.ts':
     'SW-84 runs it on a Nest application context and parses its arguments with parseArgs (section 14)',
-  'tests/apps/mcp-server/server.test.ts':
-    'SW-74 turns its McpServer and StdioServerTransport mock implementations into function expressions (Vitest 5 calls them with new)',
   'src/use-cases/tool-server/session-tool-registry.ts':
     'SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)',
   'src/use-cases/tool-server/persistent-tool-registry.ts':
     'SW-85 replaces it with McpServerModule.forSession and the MCP server wrapper (6.3)',
   'src/apps/mcp-server/server.ts': 'SW-85 replaces it with the thin wrapper over the MCP SDK (6.3)',
   'src/domains/game-system/module-root.ts':
-    'SW-74 resolves the systems root from the workspace or configuration, not from this file (section 14)',
+    'path containment only: each app passes the systems root in (section 14)',
   'src/domains/actors/runtime-subject.ts':
     'moves to the shared kernel: RuntimeSubjectRef is the reference combat, checks and characters share',
   'src/domains/actors/actors-campaign-module.ts':
@@ -650,7 +654,7 @@ const NOTES = {
   'src/domains/game-system/types.ts':
     'application, not domain: it value-imports the definition schemas of other contexts',
   'src/infra/db/database.ts':
-    'SW-74 ships the migrations next to the bundle; SW-77 turns TransactionRunner into an abstract class (section 8)',
+    'each app build copies the migrations next to its bundle; SW-77 turns TransactionRunner into an abstract class (section 8)',
   'src/tools/index.ts': 'only re-exports, and nothing imports it',
   'src/tools/narrative.ts':
     'only re-exports the two narrative tool classes; importers import their files',
@@ -659,7 +663,7 @@ const NOTES = {
   'src/tools/tool-contract.ts':
     'stays: input parsing, output validation and error texts of every tool (section 6)',
   'src/tools/tool-decorator.ts':
-    'SW-74 rewrites it as a legacy decorator with the same API (spike, section 6); it stays',
+    'a legacy decorator with the same API (spike, section 6); it stays',
   'src/tools/parse-error-message.ts': 'stays with the tool contract',
   'src/tools/tools-module.ts': 'SW-83 replaces it with TOOL_PROVIDERS (section 6.2)',
   'src/use-cases/api/domain-types.ts': 'only re-exports; its lines move to libs/play/src/index.ts',
@@ -679,7 +683,7 @@ const NOTES = {
     'the one place that registers built-in plugins; becomes BuiltInAdvancementProviders, a GameSystemsModule provider, in SW-79 (2.4)',
   'src/use-cases/scopes/index.ts': 'deleted with the scope classes in SW-83',
   'src/use-cases/tool-server/launch.ts':
-    'SW-74 launches the built MCP server instead of tsx, with the entry path from the app (section 14)',
+    'launches the built MCP server, with the entry path from the app; an injection token from SW-83 (section 14)',
 
   'tests/architecture/boundaries.test.ts':
     'pins eslint/boundaries.mjs, which the move retires; SW-76 adds tools/architecture specs',
@@ -688,6 +692,8 @@ const NOTES = {
   'tests/architecture/import-graph.ts': 'helper of import-graph.test.ts',
   'tests/architecture/layout.test.ts':
     'checks the src/ layout, which the move retires; SW-76 adds tools/architecture specs',
+  'tests/architecture/no-type-import-injection.test.ts':
+    'pins eslint/no-type-import-injection.mjs, which stays; runs in the tools/architecture project that SW-76 adds',
   'tests/fixtures/escaped-prompts-system/': 'unused: no test reads it',
   'tests/fixtures/escaped-rules-system/': 'unused: no test reads it',
   'tests/fixtures/invalid-plugin-system/': 'unused: no test reads it',
@@ -1058,8 +1064,8 @@ function check(map) {
   const targets = new Map();
   for (const [oldPath, newPath] of seen) {
     if (newPath === '') continue;
-    if (!/^(apps|libs)\//.test(newPath))
-      problems.push(`target outside apps/ and libs/: ${oldPath} → ${newPath}`);
+    if (!/^(apps|libs|tools\/architecture)\//.test(newPath))
+      problems.push(`target outside apps/, libs/ and tools/architecture/: ${oldPath} → ${newPath}`);
     if (/\.test\.tsx?$/.test(newPath)) problems.push(`test not renamed to .spec: ${newPath}`);
     if (/\.spec\.tsx?$/.test(newPath) && !oldPath.startsWith('tests/'))
       problems.push(`spec name for a source file: ${oldPath}`);
@@ -1091,7 +1097,8 @@ const TAGS = {
   'libs/play': 'play',
   'libs/core': 'core',
   'libs/shared': 'shared',
-  'libs/plugins/dnd5e-srd-v1': 'plugins'
+  'libs/plugins/dnd5e-srd-v1': 'plugins',
+  'tools/architecture': 'tooling'
 };
 
 /** The target dependency rules (scope tags), as in docs/architecture/nest-nx-target.md. */
@@ -1155,7 +1162,8 @@ const ALLOWED = {
     'game-systems',
     'core',
     'shared'
-  ]
+  ],
+  tooling: []
 };
 
 const ALIASES = JSON.parse(fs.readFileSync('package.json', 'utf8')).imports;
