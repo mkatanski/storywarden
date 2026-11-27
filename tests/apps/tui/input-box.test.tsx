@@ -27,9 +27,10 @@ function Harness({ onSubmit, onChange, initial = '', suppressSubmit }: HarnessPr
 }
 
 /** The cursor block the input box draws at the cursor position. */
-const CURSOR = '█';
+const CURSOR = '\u2588';
 
 const LEFT = '\u001b[D';
+const UP = '\u001b[A';
 const DOWN = '\u001b[B';
 
 /** Renders the harness and waits for its first frame, which shows the cursor. */
@@ -129,15 +130,20 @@ describe('InputBox', () => {
     const { stdin, lastFrame } = await renderHarness({
       initial: 'longlongline\nshort\nanotherlongline'
     });
-    // Cursor begins at end of the whole value (offset 34); move left 24 times
-    // to land at col 10 of the first line. Each key must render before the next
-    // one goes out, because the key handler reads the cursor of the last render.
-    // Every move draws the cursor somewhere else, so wait for the frame to change.
-    for (let i = 0; i < 24; i++) {
-      const before = lastFrame();
-      stdin.write(LEFT);
+    // Cursor begins at the end of the whole value. Each key must render before the
+    // next one goes out, because the key handler reads the cursor of the last render.
+    // Move to col 10 of the first line: Up twice lands at its end (col 12), and two
+    // Left presses step back and clear the preferred column the Up presses set.
+    const steps: Array<[key: string, line: string]> = [
+      [UP, `short${CURSOR}`],
+      [UP, `longlongline${CURSOR}`],
+      [LEFT, `longlonglin${CURSOR}e`],
+      [LEFT, `longlongli${CURSOR}ne`]
+    ];
+    for (const [key, line] of steps) {
+      stdin.write(key);
       await waitForFrame(lastFrame, (frame) => {
-        expect(frame).not.toBe(before);
+        expect(frame).toContain(line);
       });
     }
     // First Down: target row is "short" (len 5) — cursor lands at end (col 5),
@@ -153,7 +159,7 @@ describe('InputBox', () => {
     await waitForFrame(lastFrame, (frame) => {
       expect(frame).toContain(`anotherlon${CURSOR}gline`);
     });
-  }, 20000);
+  });
 
   it('skips submit and does not insert a newline when suppressSubmit is true', async () => {
     const onSubmit = vi.fn();

@@ -92,6 +92,11 @@ function makeLongReplyController(): StubController {
 
 const CTRL_C = '\u0003';
 
+/** A left-button drag across the first line of the scrollback, as SGR mouse reports. */
+const MOUSE_PRESS = '\u001b[<0;6;3M';
+const MOUSE_DRAG = '\u001b[<32;20;3M';
+const MOUSE_RELEASE = '\u001b[<0;20;3m';
+
 /** A session controller whose GM keeps thinking until the test calls `answer`. */
 function makeThinkingController(): {
   controller: StubController;
@@ -269,6 +274,7 @@ describe('App', () => {
     stdin.write('hi');
     await waitForFrame(lastFrame, (frame) => {
       expect(frame).toContain(`hi${CURSOR}`);
+      expect(frame).not.toContain('[<');
     });
   });
 
@@ -297,9 +303,26 @@ describe('App', () => {
     await seedScrollback(app);
     // Press and drag keep the selection in a ref as they arrive, so the release needs no render
     // in between.
-    app.stdin.write('\u001b[<0;6;3M');
-    app.stdin.write('\u001b[<32;20;3M');
-    app.stdin.write('\u001b[<0;20;3m');
+    app.stdin.write(MOUSE_PRESS);
+    app.stdin.write(MOUSE_DRAG);
+    app.stdin.write(MOUSE_RELEASE);
+    await waitForFrame(app.lastFrame, (frame) => {
+      expect(frame).toMatch(/Copied \d+ chars?/);
+    });
+  });
+
+  it('copies a selection when the app renders between press, drag and release', async () => {
+    const app = await renderApp(makeLongReplyController());
+    await seedScrollback(app);
+    for (const event of [MOUSE_PRESS, MOUSE_DRAG]) {
+      const framesBefore = app.frames.length;
+      app.stdin.write(event);
+      // The selection highlight has no styling in test frames, so wait for Ink to draw a frame.
+      await waitForFrame(app.lastFrame, () => {
+        expect(app.frames.length).toBeGreaterThan(framesBefore);
+      });
+    }
+    app.stdin.write(MOUSE_RELEASE);
     await waitForFrame(app.lastFrame, (frame) => {
       expect(frame).toMatch(/Copied \d+ chars?/);
     });
