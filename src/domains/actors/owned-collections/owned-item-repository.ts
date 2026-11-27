@@ -8,7 +8,7 @@ import {
   type OwnedItemInstance,
   type OwnedItemLocation
 } from './types.js';
-import { parseJsonColumn, prepareRowQuery } from '#infra/db/row-query.js';
+import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
 
 const ownedItemRowSchema = z.object({
   id: z.string(),
@@ -29,24 +29,32 @@ type OwnedItemSqlRow = z.infer<typeof ownedItemRowSchema>;
 // Module state belongs to the system module, so only "a JSON object" is checked here.
 const storedModuleStateSchema = z.record(z.string(), z.unknown());
 
-export type OwnedItemRepository = {
-  create(input: {
-    id?: string;
-    owner: RuntimeSubjectRef;
-    itemRef: PackScopedRef;
-    quantity: number;
-    location: OwnedItemLocation;
-    assignmentKey?: string;
-    moduleState?: Record<string, unknown>;
-  }): OwnedItemInstance;
-  get(id: string): OwnedItemInstance | null;
-  listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[];
-  updateLocation(input: {
-    id: string;
-    location: OwnedItemLocation;
-    assignmentKey?: string;
-  }): OwnedItemInstance | null;
+export type CreateOwnedItemInput = {
+  id?: string;
+  owner: RuntimeSubjectRef;
+  itemRef: PackScopedRef;
+  quantity: number;
+  location: OwnedItemLocation;
+  assignmentKey?: string;
+  moduleState?: Record<string, unknown>;
 };
+
+export type UpdateOwnedItemLocationInput = {
+  id: string;
+  location: OwnedItemLocation;
+  assignmentKey?: string;
+};
+
+/** The item instances each runtime subject owns, with where each one is carried, equipped or assigned. */
+export interface OwnedItemRepository {
+  /** Inserts the item under `id`, or a new id, and returns the stored row. */
+  create(input: CreateOwnedItemInput): OwnedItemInstance;
+  get(id: string): OwnedItemInstance | null;
+  /** Oldest first. */
+  listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[];
+  /** Moves the item. A carried item keeps no assignment key. Returns `null` for an unknown id. */
+  updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null;
+}
 
 function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
   return {
@@ -71,11 +79,15 @@ function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
   };
 }
 
-export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
-  const selectById = prepareRowQuery(db, {
-    label: 'owned item',
-    row: ownedItemRowSchema,
-    sql: `SELECT
+export class SqliteOwnedItemRepository implements OwnedItemRepository {
+  private readonly selectById: RowQuery<OwnedItemSqlRow>;
+  private readonly selectByOwner: RowQuery<OwnedItemSqlRow>;
+
+  constructor(private readonly db: GameDb) {
+    this.selectById = prepareRowQuery(db, {
+      label: 'owned item',
+      row: ownedItemRowSchema,
+      sql: `SELECT
              id,
              owner_kind AS ownerKind,
              owner_id AS ownerId,
@@ -89,11 +101,11 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
              updated_at AS updatedAt
            FROM owned_item_instances
            WHERE id = ?`
-  });
-  const selectByOwner = prepareRowQuery(db, {
-    label: 'owned item',
-    row: ownedItemRowSchema,
-    sql: `SELECT
+    });
+    this.selectByOwner = prepareRowQuery(db, {
+      label: 'owned item',
+      row: ownedItemRowSchema,
+      sql: `SELECT
              id,
              owner_kind AS ownerKind,
              owner_id AS ownerId,
@@ -108,12 +120,13 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
            FROM owned_item_instances
            WHERE owner_kind = ? AND owner_id = ?
            ORDER BY created_at, id`
-  });
+    });
+  }
 
-  return {
-    create(input) {
-      const id = input.id ?? randomUUID();
-      db.prepare(
+  create(input: CreateOwnedItemInput): OwnedItemInstance {
+    const id = input.id ?? randomUUID();
+    this.db
+      .prepare(
         `INSERT INTO owned_item_instances (
            id,
            owner_kind,
@@ -125,7 +138,8 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
            assignment_key,
            module_state_json
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
+      )
+      .run(
         id,
         input.owner.kind,
         input.owner.id,
@@ -137,36 +151,45 @@ export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
         JSON.stringify(input.moduleState ?? {})
       );
 
-      const row = this.get(id);
+    const row = this.get(id);
 
-      if (!row) {
-        throw new Error(`Owned item not found after create: ${id}`);
-      }
+    if (!row) {
+      throw new Error(`Owned item not found after create: ${id}`);
+    }
 
-      return row;
-    },
-    get(id) {
-      const row = selectById.get(id);
+    return row;
+  }
 
-      return row ? hydrateOwnedItem(row) : null;
-    },
-    listByOwner(owner) {
-      return selectByOwner.all(owner.kind, owner.id).map(hydrateOwnedItem);
-    },
-    updateLocation(input) {
-      db.prepare(
+  get(id: string): OwnedItemInstance | null {
+    const row = this.selectById.get(id);
+
+    return row ? hydrateOwnedItem(row) : null;
+  }
+
+  listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[] {
+    return this.selectByOwner.all(owner.kind, owner.id).map(hydrateOwnedItem);
+  }
+
+  updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null {
+    this.db
+      .prepare(
         `UPDATE owned_item_instances
          SET location = ?,
              assignment_key = ?,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(
+      )
+      .run(
         input.location,
         input.location === 'carried' ? null : (input.assignmentKey ?? null),
         input.id
       );
 
-      return this.get(input.id);
-    }
-  };
+    return this.get(input.id);
+  }
+}
+
+/** Migration wrapper for SW-65: composition and tests still call it. Removed with the other `createX` wrappers. */
+export function createOwnedItemRepository(db: GameDb): OwnedItemRepository {
+  return new SqliteOwnedItemRepository(db);
 }
