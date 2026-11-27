@@ -31,16 +31,28 @@ Respond with JSON matching the requested schema.
 `.trim();
 }
 
+const NO_DRAFT = 'Campaign studio did not return a draft';
+
+async function generateDraft(runtime: AgentRuntime, input: DraftRequest) {
+  try {
+    return await runtime.generate({ input: buildStudioPrompt(input), output: campaignDraftSchema });
+  } catch (error) {
+    // A reply that misses a field or has an empty one is no draft; other errors pass through.
+    if (error instanceof z.ZodError) {
+      throw new Error(NO_DRAFT, { cause: error });
+    }
+
+    throw error;
+  }
+}
+
 /** The campaign draft agent: one structured generation per draft, slugged by its title. */
 export function createDraftGenerator(runtime: AgentRuntime) {
   return async (input: DraftRequest) => {
-    const draft = await runtime.generate({
-      input: buildStudioPrompt(input),
-      output: campaignDraftSchema
-    });
+    const draft = await generateDraft(runtime, input);
 
     if (!draft.title.trim() || !draft.synopsis.trim()) {
-      throw new Error('Campaign studio did not return a draft');
+      throw new Error(NO_DRAFT);
     }
 
     return {

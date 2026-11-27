@@ -41,6 +41,27 @@ describe('createDraftGenerator', () => {
     ).rejects.toThrow('Campaign studio did not return a draft');
   });
 
+  it('rejects an empty title with the studio error, not a schema dump', async () => {
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueOutputs({ title: '', synopsis: 'x' });
+
+    await expect(
+      createDraftGenerator(scripted.runtime)({ theme: 'ruins', playMode: 'solo' })
+    ).rejects.toThrow(/^Campaign studio did not return a draft$/);
+  });
+
+  it('passes errors other than an invalid draft through unchanged', async () => {
+    const scripted = createScriptedAgentRuntime({
+      generate: () => {
+        throw new Error('Codex is not logged in');
+      }
+    });
+
+    await expect(
+      createDraftGenerator(scripted.runtime)({ theme: 'ruins', playMode: 'solo' })
+    ).rejects.toThrow('Codex is not logged in');
+  });
+
   it("sends today's schema to Codex", () => {
     expect(toCodexOutputSchema(campaignDraftSchema)).toEqual({
       type: 'object',
