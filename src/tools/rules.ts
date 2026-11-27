@@ -1,12 +1,13 @@
 import * as z from 'zod';
 import { promiseTry } from '#shared/promise-try.js';
-import { LINKED_RULE_KIND } from '#domains/rules/index.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
+import type { EventLog } from '#domains/audit/index.js';
+import { LINKED_RULE_KIND, type RulesService } from '#domains/rules/index.js';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
   packScopedRefOutputSchema
 } from './schemas.js';
+import { Tool } from './tool-decorator.js';
 
 const ruleHitSchema = z.object({
   packId: z.string(),
@@ -104,94 +105,162 @@ const playBundleSchema = z.object({
   relationships: z.array(compendiumRelationshipSchema)
 });
 
-export const rulesTools: readonly DefinedTool[] = [
-  defineTool({
+const lookupRulesInput = z.object({
+  query: nonEmptyStringInputSchema
+});
+
+const lookupRulesOutput = z.object({
+  hits: z.array(ruleHitSchema)
+});
+
+const getCompendiumEntryInput = z.object({
+  kind: nonEmptyStringInputSchema,
+  idOrName: nonEmptyStringInputSchema
+});
+
+const getCompendiumEntryOutput = z.object({
+  entry: compendiumRecordSchema.nullable()
+});
+
+const searchCompendiumInput = z.object({
+  kind: nonEmptyStringInputSchema,
+  query: nonEmptyStringInputSchema.optional(),
+  filters: z
+    .array(
+      z.object({
+        key: nonEmptyStringInputSchema,
+        equals: z.union([nonEmptyStringInputSchema, z.number(), z.boolean()])
+      })
+    )
+    .optional()
+});
+
+const searchCompendiumOutput = z.object({
+  records: z.array(compendiumRecordSchema)
+});
+
+const getRelatedCompendiumInput = z.object({
+  ref: packScopedRefInputSchema,
+  direction: z.enum(['outbound', 'reverse']).default('outbound'),
+  relationshipKinds: z.array(nonEmptyStringInputSchema).min(1).optional(),
+  targetKinds: z.array(nonEmptyStringInputSchema).min(1).optional(),
+  limit: z.number().int().positive().optional()
+});
+
+const getRelatedCompendiumOutput = z.object({
+  related: z.array(relatedCompendiumSchema)
+});
+
+const buildPlayRulesBundleInput = z.object({
+  recipeId: nonEmptyStringInputSchema,
+  focusRefs: z.array(packScopedRefInputSchema)
+});
+
+const buildPlayRulesBundleOutput = z.object({
+  bundle: playBundleSchema.nullable()
+});
+
+/**
+ * What the rules tools use: the rules service, the rules pack pinned for the session, which
+ * scopes every lookup, and the session's event log.
+ */
+export type RulesToolsDeps = {
+  sessionId: string;
+  rulesPackId: string;
+  rules: Pick<
+    RulesService,
+    'search' | 'getCompendiumEntry' | 'searchCompendium' | 'getRelated' | 'buildPlayBundle'
+  >;
+  eventLog: Pick<EventLog, 'append'>;
+};
+
+/** The tools for rules sections and compendium entries, all scoped to the pinned rules pack. */
+export class RulesTools {
+  constructor(private readonly deps: RulesToolsDeps) {}
+
+  @Tool({
     name: 'lookup_rules',
     description: 'Look up exact local rules entries.',
-    input: z.object({
-      query: nonEmptyStringInputSchema
-    }),
-    output: z.object({
-      hits: z.array(ruleHitSchema)
-    }),
-    handler: ({ query }, ctx) =>
-      promiseTry(() => {
-        const hits = ctx.rules.search(query, { packId: ctx.rulesPackId }).slice(0, 5);
+    input: lookupRulesInput,
+    output: lookupRulesOutput
+  })
+  lookupRules({
+    query
+  }: z.output<typeof lookupRulesInput>): Promise<z.output<typeof lookupRulesOutput>> {
+    return promiseTry(() => {
+      const hits = this.deps.rules.search(query, { packId: this.deps.rulesPackId }).slice(0, 5);
 
-        ctx.eventLog.append(ctx.sessionId, 'rules_lookup', { query });
+      this.deps.eventLog.append(this.deps.sessionId, 'rules_lookup', { query });
 
-        return { hits };
-      })
-  }),
-  defineTool({
+      return { hits };
+    });
+  }
+
+  @Tool({
     name: 'get_compendium_entry',
     description: 'Look up one pack-scoped compendium entry by exact id, name, or alias.',
-    input: z.object({
-      kind: nonEmptyStringInputSchema,
-      idOrName: nonEmptyStringInputSchema
-    }),
-    output: z.object({
-      entry: compendiumRecordSchema.nullable()
-    }),
-    handler: ({ kind, idOrName }, ctx) =>
-      promiseTry(() => ({
-        entry: ctx.rules.getCompendiumEntry({ packId: ctx.rulesPackId, kind, idOrName })
-      }))
-  }),
-  defineTool({
+    input: getCompendiumEntryInput,
+    output: getCompendiumEntryOutput
+  })
+  getCompendiumEntry({
+    kind,
+    idOrName
+  }: z.output<typeof getCompendiumEntryInput>): Promise<z.output<typeof getCompendiumEntryOutput>> {
+    return promiseTry(() => ({
+      entry: this.deps.rules.getCompendiumEntry({
+        packId: this.deps.rulesPackId,
+        kind,
+        idOrName
+      })
+    }));
+  }
+
+  @Tool({
     name: 'search_compendium',
     description: 'Search pack-scoped compendium entries by text and scalar facet filters.',
-    input: z.object({
-      kind: nonEmptyStringInputSchema,
-      query: nonEmptyStringInputSchema.optional(),
-      filters: z
-        .array(
-          z.object({
-            key: nonEmptyStringInputSchema,
-            equals: z.union([nonEmptyStringInputSchema, z.number(), z.boolean()])
-          })
-        )
-        .optional()
-    }),
-    output: z.object({
-      records: z.array(compendiumRecordSchema)
-    }),
-    handler: (input, ctx) =>
-      promiseTry(() => ({
-        records: ctx.rules.searchCompendium({ packId: ctx.rulesPackId, ...input })
-      }))
-  }),
-  defineTool({
+    input: searchCompendiumInput,
+    output: searchCompendiumOutput
+  })
+  searchCompendium(
+    input: z.output<typeof searchCompendiumInput>
+  ): Promise<z.output<typeof searchCompendiumOutput>> {
+    return promiseTry(() => ({
+      records: this.deps.rules.searchCompendium({ packId: this.deps.rulesPackId, ...input })
+    }));
+  }
+
+  @Tool({
     name: 'get_related_compendium',
     description: 'Traverse pack-scoped compendium relationships from a typed ref.',
-    input: z.object({
-      ref: packScopedRefInputSchema,
-      direction: z.enum(['outbound', 'reverse']).default('outbound'),
-      relationshipKinds: z.array(nonEmptyStringInputSchema).min(1).optional(),
-      targetKinds: z.array(nonEmptyStringInputSchema).min(1).optional(),
-      limit: z.number().int().positive().optional()
-    }),
-    output: z.object({
-      related: z.array(relatedCompendiumSchema)
-    }),
-    handler: (input, ctx) =>
-      promiseTry(() => ({
-        related: ctx.rules.getRelated({ packId: ctx.rulesPackId, ...input })
-      }))
-  }),
-  defineTool({
+    input: getRelatedCompendiumInput,
+    output: getRelatedCompendiumOutput
+  })
+  getRelatedCompendium(
+    input: z.output<typeof getRelatedCompendiumInput>
+  ): Promise<z.output<typeof getRelatedCompendiumOutput>> {
+    return promiseTry(() => ({
+      related: this.deps.rules.getRelated({ packId: this.deps.rulesPackId, ...input })
+    }));
+  }
+
+  @Tool({
     name: 'build_play_rules_bundle',
     description: 'Assemble a bounded pack-scoped play bundle from a named recipe and focus refs.',
-    input: z.object({
-      recipeId: nonEmptyStringInputSchema,
-      focusRefs: z.array(packScopedRefInputSchema)
-    }),
-    output: z.object({
-      bundle: playBundleSchema.nullable()
-    }),
-    handler: ({ recipeId, focusRefs }, ctx) =>
-      promiseTry(() => ({
-        bundle: ctx.rules.buildPlayBundle({ packId: ctx.rulesPackId, recipeId, focusRefs })
-      }))
+    input: buildPlayRulesBundleInput,
+    output: buildPlayRulesBundleOutput
   })
-];
+  buildPlayRulesBundle({
+    recipeId,
+    focusRefs
+  }: z.output<typeof buildPlayRulesBundleInput>): Promise<
+    z.output<typeof buildPlayRulesBundleOutput>
+  > {
+    return promiseTry(() => ({
+      bundle: this.deps.rules.buildPlayBundle({
+        packId: this.deps.rulesPackId,
+        recipeId,
+        focusRefs
+      })
+    }));
+  }
+}

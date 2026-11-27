@@ -1,16 +1,10 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
-import { characterTools } from '#tools/characters.js';
+import { CharacterTools, type CharacterToolsDeps } from '#tools/characters.js';
 import type { TransactionRunner } from '#infra/db/database.js';
-import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import {
-  createFakeEventLog,
-  createFakeToolContext,
-  fakeEvents,
-  fakeStoredCharacter
-} from './support/fake-tool-context.js';
+import { createFakeEventLog, fakeStoredCharacter } from './support/fake-tool-context.js';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
@@ -32,15 +26,25 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
-function setup(overrides: Partial<ToolContext> = {}) {
+function notStubbed(path: string): () => never {
+  return () => {
+    throw new Error(`fake CharacterToolsDeps: ${path} not stubbed`);
+  };
+}
+
+function setup(overrides: Partial<CharacterToolsDeps> = {}) {
   const exportCharacter = vi.fn(({ characterId }: { characterId: string }) => ({
     filePath: `/tmp/campaign-1/${characterId}.yaml`
   }));
   const reloadCharacter = vi.fn(() => ({ reconciliation }));
   const eventLog = createFakeEventLog();
-  const ctx = createFakeToolContext({
-    eventLog,
+  const tools = new CharacterTools({
+    campaignId: 'campaign-1',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    transaction: (work) => work(),
     characters: { get: (id) => characterRecords.get(id) ?? null },
+    characterScope: { listSummaries: notStubbed('characterScope.listSummaries') },
     characterService: { exportCharacter, reloadCharacter },
     reconciliationRecorder: new CharacterReconciliationRecorder({
       sessionId: 'session-1',
@@ -62,17 +66,25 @@ function setup(overrides: Partial<ToolContext> = {}) {
   });
 
   return {
-    ctx,
+    eventLog,
     exportCharacter,
     reloadCharacter,
-    registry: createToolRegistry(characterTools, ctx)
+    registry: createToolRegistry([tools])
   };
 }
 
 describe('character tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+      'list_characters',
+      'export_character_yaml',
+      'reload_character_yaml'
+    ]);
+  });
+
   it('lists scoped character summaries wrapped in characters', async () => {
     const summaries = [{ id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }];
-    const { registry } = setup({ listScopedCharacterSummaries: () => summaries });
+    const { registry } = setup({ characterScope: { listSummaries: () => summaries } });
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({
       characters: summaries
@@ -107,14 +119,14 @@ describe('character tools', () => {
       transactions += 1;
       return work();
     };
-    const { ctx, registry, reloadCharacter } = setup({ transaction });
+    const { eventLog, registry, reloadCharacter } = setup({ transaction });
 
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
     ).resolves.toEqual({ ok: true });
     expect(transactions).toBe(1);
     expect(reloadCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
-    expect(fakeEvents(ctx)).toEqual([
+    expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
         kind: 'character_state_reconciled',

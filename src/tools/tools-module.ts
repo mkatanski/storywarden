@@ -110,11 +110,25 @@ export class ToolsModule {
     this.registry = createToolRegistry(
       [
         // dice.ts
-        ...areas.diceTools,
+        new areas.DiceTools(),
         // rules.ts
-        ...areas.rulesTools,
+        new areas.RulesTools({
+          sessionId: deps.scope.sessionId,
+          rulesPackId: deps.scope.rulesPackId,
+          rules: deps.rules.rules,
+          eventLog: deps.audit.eventLog
+        }),
         // characters.ts
-        ...areas.characterTools,
+        new areas.CharacterTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          characterScope: deps.actorsCampaign.characterScope,
+          characterService: deps.actorsCampaign.characterService,
+          reconciliationRecorder: deps.actorsSession.reconciliationRecorder,
+          transaction: deps.scope.transaction
+        }),
         // scene.ts
         new areas.SceneTools({
           sessionId: deps.scope.sessionId,
