@@ -138,7 +138,7 @@ export class ToolsModule {
         // narrative.ts
         ...areas.narrativeTools,
         // cadence.ts
-        ...areas.cadenceTools,
+        new areas.CadenceTools(deps.cadenceSession.cadenceService),
         // resolution.ts
         ...areas.resolutionTools
       ],

@@ -6,9 +6,8 @@ import type {
   CadenceMutationResult,
   CadenceSnapshot
 } from '#domains/cadence/types.js';
-import { cadenceTools } from '#tools/cadence.js';
+import { CadenceTools } from '#tools/cadence.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { createFakeToolContext } from './support/fake-tool-context.js';
 
 const emptySnapshot: CadenceSnapshot = {
   activeEncounter: null,
@@ -30,10 +29,7 @@ function setup() {
     })
   );
   const getCadenceState = vi.fn(() => emptySnapshot);
-  const registry = createToolRegistry(
-    cadenceTools,
-    createFakeToolContext({ cadenceService: { execute, getCadenceState } })
-  );
+  const registry = createToolRegistry([new CadenceTools({ execute, getCadenceState })]);
 
   return { execute, getCadenceState, registry };
 }
@@ -43,6 +39,26 @@ function lastCommand(execute: ReturnType<typeof setup>['execute']) {
 }
 
 describe('cadence tools', () => {
+  it('registers its tools in declaration order', () => {
+    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+      'get_cadence_state',
+      'start_combat',
+      'end_combat',
+      'add_combatant',
+      'remove_combatant',
+      'set_initiative_order',
+      'advance_round',
+      'start_combat_turn',
+      'end_combat_turn',
+      'consume_action_slot',
+      'advance_time',
+      'set_travel_pace',
+      'start_rest',
+      'complete_rest',
+      'interrupt_rest'
+    ]);
+  });
+
   it('returns the projected cadence state', async () => {
     const { registry, getCadenceState } = setup();
 
