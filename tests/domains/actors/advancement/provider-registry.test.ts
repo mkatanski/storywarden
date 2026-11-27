@@ -77,4 +77,12 @@ describe('advancement-derived-state provider registry', () => {
       'Unknown advancement-derived-state provider: dnd5e_srd_v1'
     );
   });
+
+  it('ignores what the registry inherits, such as constructor', () => {
+    expect(hasAdvancementDerivedStateProvider('constructor', registry)).toBe(false);
+    expect(hasAdvancementDerivedStateProvider('toString', {})).toBe(false);
+    expect(() => resolveAdvancementDerivedStateProviderFrom('constructor', registry)).toThrow(
+      'Unknown advancement-derived-state provider: constructor'
+    );
+  });
 });

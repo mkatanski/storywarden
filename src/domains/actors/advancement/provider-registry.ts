@@ -33,11 +33,22 @@ export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   };
 }
 
+/**
+ * The registry's own entry for `id`. Only own properties count, so an id such as `constructor`
+ * never resolves to something the registry inherits from `Object.prototype`.
+ */
+function findProvider(
+  id: string,
+  providers: AdvancementDerivedStateProviderRegistry
+): RegisteredAdvancementDerivedStateProvider | undefined {
+  return Object.hasOwn(providers, id) ? providers[id] : undefined;
+}
+
 export function hasAdvancementDerivedStateProvider(
   id: string,
   providers: AdvancementDerivedStateProviderRegistry
 ) {
-  return providers[id] !== undefined;
+  return findProvider(id, providers) !== undefined;
 }
 
 /**
@@ -48,7 +59,7 @@ export function resolveAdvancementDerivedStateProviderFrom(
   id: string,
   providers: AdvancementDerivedStateProviderRegistry
 ): RegisteredAdvancementDerivedStateProvider {
-  const provider = providers[id];
+  const provider = findProvider(id, providers);
 
   if (!provider) {
     throw new Error(`Unknown advancement-derived-state provider: ${id}`);
