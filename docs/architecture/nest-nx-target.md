@@ -814,7 +814,8 @@ SW-82, SW-83). The rules, set by SW-77:
   session with `new`. It passes the services it reads from the application context and, where a
   converted service needs one, a `session: () => SessionContext` built from the session scope
   (campaign, pin and session id, with `getEventMetadata()` as the turn). `@Tool`, the registry and
-  `invokeTool` in `libs/core/src/mcp/` do not change before SW-83. Why: it follows the same rule as
+  `invokeTool` in `libs/core/src/mcp/` do not change before SW-83. A phase 2 acceptance rule such as
+  "no constructor takes a session id" covers the providers only, not these tool classes. Why: it follows the same rule as
   the scope classes, and no wave edits the shared tool plumbing while others run in parallel.
 - **SW-83 finishes it.** It converts `play`, makes the tool classes providers whose methods take
   `(input, session)`, replaces `ToolsModule` with `TOOL_PROVIDERS`, deletes `AppScope`,
