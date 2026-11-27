@@ -1,7 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { expect } from '../support/expect.js';
-import { effectTools } from '#tools/effects.js';
+import type { ToolContext } from '#tools/context.js';
+import { EffectTools } from '#tools/effects.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
@@ -9,10 +10,37 @@ import { seedToolContext } from './support/seed-tool-context.js';
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();
 
+/** The effect tools over the services of a seeded or fake tool context. */
+function buildEffectTools(ctx: ToolContext): EffectTools {
+  return new EffectTools({
+    campaignId: ctx.campaignId,
+    systemModuleId: ctx.systemModuleId,
+    systemModuleVersion: ctx.systemModuleVersion,
+    characters: ctx.characters,
+    sessionId: ctx.sessionId,
+    transaction: ctx.transaction,
+    eventLog: ctx.eventLog,
+    getEventMetadata: ctx.getEventMetadata,
+    runtimeSubjectEffects: ctx.effectRepo,
+    effectStateService: ctx.effectStateService
+  });
+}
+
 describe('effect tools', () => {
+  it('registers its tools in declaration order', () => {
+    const registry = createToolRegistry([buildEffectTools(createFakeToolContext())]);
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual([
+      'apply_effect',
+      'remove_effect',
+      'evaluate_effect_expiry',
+      'expire_effects'
+    ]);
+  });
+
   it('uses the most restrictive visibility across both sides of a supersession pair', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     const first = appliedEffectSchema.parse(
       await registry.execute('apply_effect', {
@@ -60,7 +88,7 @@ describe('effect tools', () => {
 
   it('removes an effect and logs effect_state_changed', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     await expect(
       registry.execute('remove_effect', { effectStateId: ' fx_hidden ', reasonCode: 'dispel' })
@@ -92,7 +120,7 @@ describe('effect tools', () => {
 
   it('removes an encounter entity effect and reports its subject', async () => {
     const { ctx, effectRepo, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
     effectRepo.create({
@@ -120,7 +148,7 @@ describe('effect tools', () => {
 
   it('passes a numeric effect state id 0 as "0"', async () => {
     const { ctx, effectRepo } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     effectRepo.create({
       id: '0',
@@ -141,7 +169,7 @@ describe('effect tools', () => {
 
   it('evaluates expiry for one character', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     await expect(
       registry.execute('evaluate_effect_expiry', {
@@ -153,7 +181,7 @@ describe('effect tools', () => {
 
   it('uses the most restrictive visibility across expired and duration-updated effects', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     await registry.execute('expire_effects', {
       effectStateIds: ['fx_public'],
@@ -173,7 +201,7 @@ describe('effect tools', () => {
 
   it('persists a deduped expired effects audit payload when duplicate ids are submitted', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     await registry.execute('expire_effects', {
       effectStateIds: ['fx_public', ' fx_public '],
@@ -205,7 +233,7 @@ describe('effect tools', () => {
 
   it('rejects duration updates that reference effect state outside the active campaign scope', async () => {
     const { ctx, effectRepo, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(effectTools, ctx);
+    const registry = createToolRegistry([buildEffectTools(ctx)]);
 
     await expect(
       registry.execute('expire_effects', {
@@ -230,10 +258,12 @@ describe('effect tools', () => {
   it('rejects a duplicate duration update as a domain error before calling the effect service', async () => {
     const expireEffects = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(effectTools, {
-      ...ctx,
-      effectStateService: { ...ctx.effectStateService, expireEffects }
-    });
+    const registry = createToolRegistry([
+      buildEffectTools({
+        ...ctx,
+        effectStateService: { ...ctx.effectStateService, expireEffects }
+      })
+    ]);
 
     await expect(
       registry.execute('expire_effects', {
@@ -257,10 +287,12 @@ describe('effect tools', () => {
   it('reports an invalid duration payload as a validation error, as over MCP', async () => {
     const expireEffects = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(effectTools, {
-      ...ctx,
-      effectStateService: { ...ctx.effectStateService, expireEffects }
-    });
+    const registry = createToolRegistry([
+      buildEffectTools({
+        ...ctx,
+        effectStateService: { ...ctx.effectStateService, expireEffects }
+      })
+    ]);
 
     await expect(
       registry.execute('expire_effects', {
@@ -289,7 +321,9 @@ describe('effect tools', () => {
       expireEffects: vi.fn(),
       listEffects: vi.fn()
     };
-    const registry = createToolRegistry(effectTools, createFakeToolContext({ effectStateService }));
+    const registry = createToolRegistry([
+      buildEffectTools(createFakeToolContext({ effectStateService }))
+    ]);
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['apply_effect', { characterId: 'pc-1', effectId: 'haste', reasonCode: '   ' }],
       ['remove_effect', { effectStateId: 'fx-1' }],

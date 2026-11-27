@@ -2,12 +2,14 @@ import * as z from 'zod';
 import type {
   RecoveryApplicationResult,
   RecoveryContext,
+  RecoveryStateService,
+  RuntimeSubjectEffectRepository,
   RuntimeSubjectRef
 } from '#domains/actors/index.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import { promiseTry } from '#shared/promise-try.js';
 import { mostRestrictiveVisibility } from '#shared/visibility.js';
-import type { ToolContext } from './context.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
 import { removeEffectResultSchema } from './effects.js';
 import { resourceMutationSchema } from './runtime-state.js';
 import {
@@ -20,7 +22,8 @@ import {
   appendEffectStateChangedEvent,
   appendResourceStateChangedEvent
 } from './support/runtime-events.js';
-import { assertScopedSubject } from './support/scope.js';
+import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+import { Tool } from './tool-decorator.js';
 
 const recoveryContextInputSchema = z.object({
   elapsed: z.object({
@@ -30,93 +33,122 @@ const recoveryContextInputSchema = z.object({
   interrupted: z.boolean()
 });
 
-export function applySubjectRecovery(
-  ctx: ToolContext,
-  input: {
+const applyRecoveryInput = z.object({
+  characterId: nonEmptyStringInputSchema,
+  recoveryId: stringOrIntIdInputSchema,
+  context: recoveryContextInputSchema,
+  reasonCode: nonEmptyStringInputSchema
+});
+
+const applyRecoveryOutput = z.object({
+  subject: runtimeSubjectRefOutputSchema,
+  recoveryId: z.string().min(1),
+  reasonCode: z.string().min(1),
+  resourceChanges: z.array(resourceMutationSchema),
+  effectChanges: z.array(removeEffectResultSchema)
+});
+
+/**
+ * What the recovery tools use: the campaign scope and its characters, the session's event log and
+ * transaction runner, the stored effect states, and the recovery service.
+ */
+export type RecoveryToolsDeps = ScopeContext & {
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  /** Read on every append, so events carry the turn metadata current at that moment. */
+  getEventMetadata: () => EventMetadata | undefined;
+  runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
+  recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
+};
+
+/** The tool that applies a module-defined recovery to a character's resources and effects. */
+export class RecoveryTools {
+  constructor(private readonly deps: RecoveryToolsDeps) {}
+
+  @Tool({
+    name: 'apply_recovery',
+    description: 'Apply a module-defined recovery to runtime resources and effects.',
+    input: applyRecoveryInput,
+    output: applyRecoveryOutput
+  })
+  applyRecovery({
+    characterId,
+    recoveryId,
+    context,
+    reasonCode
+  }: z.output<typeof applyRecoveryInput>): Promise<z.output<typeof applyRecoveryOutput>> {
+    return promiseTry(() =>
+      this.deps.transaction(() =>
+        this.applySubjectRecovery({
+          subject: characterSubject(characterId),
+          recoveryId,
+          context,
+          reasonCode
+        })
+      )
+    );
+  }
+
+  private applySubjectRecovery(input: {
     subject: RuntimeSubjectRef;
     recoveryId: string;
     context: RecoveryContext;
     reasonCode: string;
-  }
-): RecoveryApplicationResult {
-  const { subject, recoveryId, context, reasonCode } = input;
-  const metadata = ctx.getEventMetadata();
+  }): RecoveryApplicationResult {
+    const { subject, recoveryId, context, reasonCode } = input;
+    const metadata = this.deps.getEventMetadata();
 
-  assertScopedSubject(ctx, subject);
+    assertScopedSubject(this.deps, subject);
 
-  const result = ctx.recoveryService.applyRecovery({ subject, recoveryId, context, reasonCode });
-
-  for (const resourceChange of result.resourceChanges) {
-    appendResourceStateChangedEvent({
-      eventLog: ctx.eventLog,
-      metadata,
-      result: resourceChange,
-      sessionId: ctx.sessionId,
-      source: 'recovery'
+    const result = this.deps.recoveryService.applyRecovery({
+      subject,
+      recoveryId,
+      context,
+      reasonCode
     });
+
+    for (const resourceChange of result.resourceChanges) {
+      appendResourceStateChangedEvent({
+        eventLog: this.deps.eventLog,
+        metadata,
+        result: resourceChange,
+        sessionId: this.deps.sessionId,
+        source: 'recovery'
+      });
+    }
+
+    for (const effectChange of result.effectChanges) {
+      const effect = this.deps.runtimeSubjectEffects.get(effectChange.effectStateId);
+
+      appendEffectStateChangedEvent({
+        eventLog: this.deps.eventLog,
+        metadata,
+        sessionId: this.deps.sessionId,
+        effectStateId: effectChange.effectStateId,
+        subject: effectChange.subject,
+        effectId: effectChange.effectId,
+        changeKind: 'removed',
+        beforeStatus: 'active',
+        afterStatus: 'removed',
+        exclusiveSlotKey: effect?.exclusiveSlotKey ?? null,
+        reasonCode: effectChange.reasonCode,
+        visibility: effectChange.visibility,
+        source: 'recovery'
+      });
+    }
+
+    this.deps.eventLog.append(
+      this.deps.sessionId,
+      'recovery_applied',
+      { ...result, context },
+      mostRestrictiveVisibility([
+        ...result.resourceChanges.map((change) => change.visibility),
+        ...result.effectChanges.map((change) => change.visibility)
+      ]),
+      metadata
+    );
+
+    return result;
   }
-
-  for (const effectChange of result.effectChanges) {
-    const effect = ctx.effectRepo.get(effectChange.effectStateId);
-
-    appendEffectStateChangedEvent({
-      eventLog: ctx.eventLog,
-      metadata,
-      sessionId: ctx.sessionId,
-      effectStateId: effectChange.effectStateId,
-      subject: effectChange.subject,
-      effectId: effectChange.effectId,
-      changeKind: 'removed',
-      beforeStatus: 'active',
-      afterStatus: 'removed',
-      exclusiveSlotKey: effect?.exclusiveSlotKey ?? null,
-      reasonCode: effectChange.reasonCode,
-      visibility: effectChange.visibility,
-      source: 'recovery'
-    });
-  }
-
-  ctx.eventLog.append(
-    ctx.sessionId,
-    'recovery_applied',
-    { ...result, context },
-    mostRestrictiveVisibility([
-      ...result.resourceChanges.map((change) => change.visibility),
-      ...result.effectChanges.map((change) => change.visibility)
-    ]),
-    metadata
-  );
-
-  return result;
 }
-
-export const recoveryTools: readonly DefinedTool[] = [
-  defineTool({
-    name: 'apply_recovery',
-    description: 'Apply a module-defined recovery to runtime resources and effects.',
-    input: z.object({
-      characterId: nonEmptyStringInputSchema,
-      recoveryId: stringOrIntIdInputSchema,
-      context: recoveryContextInputSchema,
-      reasonCode: nonEmptyStringInputSchema
-    }),
-    output: z.object({
-      subject: runtimeSubjectRefOutputSchema,
-      recoveryId: z.string().min(1),
-      reasonCode: z.string().min(1),
-      resourceChanges: z.array(resourceMutationSchema),
-      effectChanges: z.array(removeEffectResultSchema)
-    }),
-    handler: ({ characterId, recoveryId, context, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() =>
-          applySubjectRecovery(ctx, {
-            subject: characterSubject(characterId),
-            recoveryId,
-            context,
-            reasonCode
-          })
-        )
-      )
-  })
-];

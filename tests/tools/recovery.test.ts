@@ -1,7 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '../support/expect.js';
 import type { EventLog } from '#domains/audit/index.js';
-import { recoveryTools } from '#tools/recovery.js';
+import type { ToolContext } from '#tools/context.js';
+import { RecoveryTools } from '#tools/recovery.js';
 import { createToolRegistry } from '#tools/registry.js';
 import { createFakeToolContext, fakeStoredCharacter } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
@@ -9,10 +10,32 @@ import { seedToolContext } from './support/seed-tool-context.js';
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
+/** The recovery tools over the services of a seeded or fake tool context. */
+function buildRecoveryTools(ctx: ToolContext): RecoveryTools {
+  return new RecoveryTools({
+    campaignId: ctx.campaignId,
+    systemModuleId: ctx.systemModuleId,
+    systemModuleVersion: ctx.systemModuleVersion,
+    characters: ctx.characters,
+    sessionId: ctx.sessionId,
+    transaction: ctx.transaction,
+    eventLog: ctx.eventLog,
+    getEventMetadata: ctx.getEventMetadata,
+    runtimeSubjectEffects: ctx.effectRepo,
+    recoveryService: ctx.recoveryService
+  });
+}
+
 describe('recovery tools', () => {
+  it('registers its tool', () => {
+    const registry = createToolRegistry([buildRecoveryTools(createFakeToolContext())]);
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual(['apply_recovery']);
+  });
+
   it('applies a recovery with resource, effect, and recovery_applied events', async () => {
     const { ctx, eventLog, sessionId, resourceRepo, effectRepo } = seedToolContext();
-    const registry = createToolRegistry(recoveryTools, ctx);
+    const registry = createToolRegistry([buildRecoveryTools(ctx)]);
 
     await expect(
       registry.execute('apply_recovery', {
@@ -68,7 +91,7 @@ describe('recovery tools', () => {
       }
     };
     const { ctx, effectRepo, resourceRepo } = seedToolContext({ eventLog });
-    const registry = createToolRegistry(recoveryTools, ctx);
+    const registry = createToolRegistry([buildRecoveryTools(ctx)]);
 
     await expect(
       registry.execute('apply_recovery', {
@@ -94,21 +117,22 @@ describe('recovery tools', () => {
       resourceChanges: [],
       effectChanges: []
     }));
-    const registry = createToolRegistry(
-      recoveryTools,
-      createFakeToolContext({
-        characters: {
-          get: (id) =>
-            fakeStoredCharacter({
-              id,
-              campaignId: 'campaign-1',
-              systemModuleId: 'example-fantasy',
-              systemModuleVersion: '0.2.0'
-            })
-        },
-        recoveryService: { applyRecovery }
-      })
-    );
+    const registry = createToolRegistry([
+      buildRecoveryTools(
+        createFakeToolContext({
+          characters: {
+            get: (id) =>
+              fakeStoredCharacter({
+                id,
+                campaignId: 'campaign-1',
+                systemModuleId: 'example-fantasy',
+                systemModuleVersion: '0.2.0'
+              })
+          },
+          recoveryService: { applyRecovery }
+        })
+      )
+    ]);
 
     await registry.execute('apply_recovery', {
       characterId: 'pc_1',
@@ -127,10 +151,9 @@ describe('recovery tools', () => {
 
   it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
     const applyRecovery = vi.fn();
-    const registry = createToolRegistry(
-      recoveryTools,
-      createFakeToolContext({ recoveryService: { applyRecovery } })
-    );
+    const registry = createToolRegistry([
+      buildRecoveryTools(createFakeToolContext({ recoveryService: { applyRecovery } }))
+    ]);
 
     for (const input of [
       { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },

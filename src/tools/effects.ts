@@ -4,12 +4,14 @@ import type {
   ApplyEffectResult,
   EffectExpiryContext,
   EffectExpiryEvaluation,
+  EffectStateService,
   RuntimeDuration,
+  RuntimeSubjectEffectRepository,
   RuntimeSubjectRef
 } from '#domains/actors/index.js';
+import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { TransactionRunner } from '#infra/db/database.js';
 import { promiseTry } from '#shared/promise-try.js';
-import type { ToolContext } from './context.js';
-import { defineTool, type DefinedTool } from './define-tool.js';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefOutputSchema,
@@ -17,7 +19,8 @@ import {
 } from './schemas.js';
 import { characterSubject } from './support/character-subject.js';
 import { appendEffectStateChangedEvent } from './support/runtime-events.js';
-import { assertScopedSubject } from './support/scope.js';
+import { assertScopedSubject, type ScopeContext } from './support/scope.js';
+import { Tool } from './tool-decorator.js';
 
 const runtimeDurationOutputSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
   z.object({
@@ -108,6 +111,40 @@ const durationUpdatesInputSchema = z.array(
   })
 );
 
+const applyEffectInput = z.object({
+  characterId: nonEmptyStringInputSchema,
+  effectId: nonEmptyStringInputSchema,
+  reasonCode: nonEmptyStringInputSchema,
+  state: z.record(z.string(), z.unknown()).optional()
+});
+
+const removeEffectInput = z.object({
+  effectStateId: stringOrIntIdInputSchema,
+  reasonCode: nonEmptyStringInputSchema
+});
+
+const evaluateEffectExpiryInput = z.object({
+  characterId: nonEmptyStringInputSchema,
+  context: effectExpiryContextInputSchema
+});
+
+const evaluateEffectExpiryOutput = z.object({
+  expiringEffectIds: z.array(z.string().min(1)),
+  durationUpdates: z.array(durationUpdateOutputSchema)
+});
+
+const expireEffectsInput = z.object({
+  effectStateIds: z.array(stringOrIntIdInputSchema),
+  durationUpdates: durationUpdatesInputSchema,
+  reasonCode: nonEmptyStringInputSchema
+});
+
+const expireEffectsOutput = z.object({
+  expiredEffectIds: z.array(z.string().min(1)),
+  durationUpdates: z.array(durationUpdateOutputSchema),
+  reasonCode: z.string().min(1)
+});
+
 /** A domain check, not a shape check: it runs in the handler, after the input parsed. */
 function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId: string }>) {
   const seen = new Set<string>();
@@ -121,245 +158,264 @@ function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId
   }
 }
 
-function getScopedEffectState(ctx: ToolContext, effectStateId: string) {
-  const effect = ctx.effectRepo.get(effectStateId);
+/**
+ * What the effect tools use: the campaign scope and its characters, the session's event log and
+ * transaction runner, the stored effect states, and the effect state service.
+ */
+export type EffectToolsDeps = ScopeContext & {
+  sessionId: string;
+  transaction: TransactionRunner;
+  eventLog: Pick<EventLog, 'append'>;
+  /** Read on every append, so events carry the turn metadata current at that moment. */
+  getEventMetadata: () => EventMetadata | undefined;
+  runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
+  effectStateService: Pick<
+    EffectStateService,
+    'applyEffect' | 'evaluateEffectExpiry' | 'expireEffects' | 'removeEffect'
+  >;
+};
 
-  if (!effect) {
-    throw new Error(`Effect state not found: ${effectStateId}`);
+/** The tools that apply, remove and expire a character's live runtime effects. */
+export class EffectTools {
+  constructor(private readonly deps: EffectToolsDeps) {}
+
+  @Tool({
+    name: 'apply_effect',
+    description: 'Apply a live runtime effect to a character.',
+    input: applyEffectInput,
+    output: applyEffectResultSchema
+  })
+  applyEffect({
+    characterId,
+    effectId,
+    reasonCode,
+    state
+  }: z.output<typeof applyEffectInput>): Promise<z.output<typeof applyEffectResultSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() =>
+        this.applySubjectEffect({
+          subject: characterSubject(characterId),
+          effectId,
+          reasonCode,
+          ...(state ? { state } : {})
+        })
+      )
+    );
   }
 
-  assertScopedSubject(ctx, effect.subject);
-  return effect;
-}
+  @Tool({
+    name: 'remove_effect',
+    description: 'Remove one active runtime effect.',
+    input: removeEffectInput,
+    output: removeEffectResultSchema
+  })
+  removeEffect({
+    effectStateId,
+    reasonCode
+  }: z.output<typeof removeEffectInput>): Promise<z.output<typeof removeEffectResultSchema>> {
+    return promiseTry(() =>
+      this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const existingEffect = this.getScopedEffectState(effectStateId);
+        const removed = this.deps.effectStateService.removeEffect({ effectStateId, reasonCode });
 
-export function applySubjectEffect(
-  ctx: ToolContext,
-  input: {
+        appendEffectStateChangedEvent({
+          eventLog: this.deps.eventLog,
+          metadata,
+          sessionId: this.deps.sessionId,
+          effectStateId: removed.effectStateId,
+          subject: removed.subject,
+          effectId: removed.effectId,
+          changeKind: 'removed',
+          beforeStatus: existingEffect.status,
+          afterStatus: 'removed',
+          exclusiveSlotKey: existingEffect.exclusiveSlotKey,
+          reasonCode: removed.reasonCode,
+          visibility: removed.visibility,
+          source: 'runtime_tool'
+        });
+
+        return removed;
+      })
+    );
+  }
+
+  @Tool({
+    name: 'evaluate_effect_expiry',
+    description: 'Evaluate which active effects should expire for a progression context.',
+    input: evaluateEffectExpiryInput,
+    output: evaluateEffectExpiryOutput
+  })
+  evaluateEffectExpiry({
+    characterId,
+    context
+  }: z.output<typeof evaluateEffectExpiryInput>): Promise<
+    z.output<typeof evaluateEffectExpiryOutput>
+  > {
+    return promiseTry(() =>
+      this.evaluateSubjectEffectExpiry({ subject: characterSubject(characterId), context })
+    );
+  }
+
+  @Tool({
+    name: 'expire_effects',
+    description: 'Commit effect expiry and duration updates after evaluation.',
+    input: expireEffectsInput,
+    output: expireEffectsOutput
+  })
+  expireEffects({
+    effectStateIds,
+    durationUpdates,
+    reasonCode
+  }: z.output<typeof expireEffectsInput>): Promise<z.output<typeof expireEffectsOutput>> {
+    return promiseTry(() => {
+      assertNoDuplicateDurationUpdates(durationUpdates);
+
+      return this.deps.transaction(() => {
+        const metadata = this.deps.getEventMetadata();
+        const existingEffects = effectStateIds.map((effectStateId) =>
+          this.getScopedEffectState(effectStateId)
+        );
+        const existingEffectsById = new Map(
+          existingEffects.map((effect) => [effect.id, effect] as const)
+        );
+        const scopedDurationUpdates = durationUpdates.map((durationUpdate) => ({
+          ...durationUpdate,
+          effectStateId: this.getScopedEffectState(durationUpdate.effectStateId).id
+        }));
+        const visibilityEffects = Array.from(
+          new Map(
+            [
+              ...existingEffects,
+              ...scopedDurationUpdates.map((update) =>
+                this.getScopedEffectState(update.effectStateId)
+              )
+            ].map((effect) => [effect.id, effect] as const)
+          ).values()
+        );
+        const result = this.deps.effectStateService.expireEffects({
+          effectStateIds,
+          durationUpdates: scopedDurationUpdates,
+          reasonCode
+        });
+        const expiredEffects = result.expiredEffectIds.map((effectStateId) => {
+          const effect = existingEffectsById.get(effectStateId);
+
+          if (!effect) {
+            throw new Error(`Effect state not found: ${effectStateId}`);
+          }
+
+          return effect;
+        });
+
+        this.deps.eventLog.append(
+          this.deps.sessionId,
+          'effects_expired',
+          {
+            expiredEffectIds: result.expiredEffectIds,
+            durationUpdates: result.durationUpdates,
+            reasonCode: result.reasonCode,
+            effects: expiredEffects.map((effect) => ({
+              effectStateId: effect.id,
+              subject: effect.subject,
+              effectId: effect.effectId,
+              beforeStatus: effect.status,
+              afterStatus: 'expired',
+              ...(effect.exclusiveSlotKey ? { exclusiveSlotKey: effect.exclusiveSlotKey } : {})
+            }))
+          },
+          mostRestrictiveVisibility(visibilityEffects.map((effect) => effect.visibility)),
+          metadata
+        );
+
+        return result;
+      });
+    });
+  }
+
+  private getScopedEffectState(effectStateId: string) {
+    const effect = this.deps.runtimeSubjectEffects.get(effectStateId);
+
+    if (!effect) {
+      throw new Error(`Effect state not found: ${effectStateId}`);
+    }
+
+    assertScopedSubject(this.deps, effect.subject);
+    return effect;
+  }
+
+  private applySubjectEffect(input: {
     subject: RuntimeSubjectRef;
     effectId: string;
     reasonCode: string;
     state?: Record<string, unknown>;
-  }
-): ApplyEffectResult {
-  const { subject, effectId, reasonCode, state } = input;
-  const metadata = ctx.getEventMetadata();
+  }): ApplyEffectResult {
+    const { subject, effectId, reasonCode, state } = input;
+    const metadata = this.deps.getEventMetadata();
 
-  assertScopedSubject(ctx, subject);
+    assertScopedSubject(this.deps, subject);
 
-  const result = ctx.effectStateService.applyEffect({
-    subject,
-    effectId,
-    reasonCode,
-    ...(state ? { state } : {})
-  });
-  const appliedEffect = getScopedEffectState(ctx, result.effectStateId);
-  const supersededEffect = result.supersededEffectStateId
-    ? getScopedEffectState(ctx, result.supersededEffectStateId)
-    : null;
-  const supersessionVisibility = supersededEffect
-    ? mostRestrictiveVisibility([supersededEffect.visibility, result.visibility])
-    : result.visibility;
+    const result = this.deps.effectStateService.applyEffect({
+      subject,
+      effectId,
+      reasonCode,
+      ...(state ? { state } : {})
+    });
+    const appliedEffect = this.getScopedEffectState(result.effectStateId);
+    const supersededEffect = result.supersededEffectStateId
+      ? this.getScopedEffectState(result.supersededEffectStateId)
+      : null;
+    const supersessionVisibility = supersededEffect
+      ? mostRestrictiveVisibility([supersededEffect.visibility, result.visibility])
+      : result.visibility;
 
-  if (supersededEffect) {
+    if (supersededEffect) {
+      appendEffectStateChangedEvent({
+        eventLog: this.deps.eventLog,
+        metadata,
+        sessionId: this.deps.sessionId,
+        effectStateId: supersededEffect.id,
+        subject: supersededEffect.subject,
+        effectId: supersededEffect.effectId,
+        changeKind: 'superseded',
+        beforeStatus: 'active',
+        afterStatus: 'superseded',
+        exclusiveSlotKey: supersededEffect.exclusiveSlotKey,
+        reasonCode: result.reasonCode,
+        visibility: supersessionVisibility,
+        source: 'runtime_tool',
+        replacedByEffectStateId: result.effectStateId
+      });
+    }
+
     appendEffectStateChangedEvent({
-      eventLog: ctx.eventLog,
+      eventLog: this.deps.eventLog,
       metadata,
-      sessionId: ctx.sessionId,
-      effectStateId: supersededEffect.id,
-      subject: supersededEffect.subject,
-      effectId: supersededEffect.effectId,
-      changeKind: 'superseded',
-      beforeStatus: 'active',
-      afterStatus: 'superseded',
-      exclusiveSlotKey: supersededEffect.exclusiveSlotKey,
+      sessionId: this.deps.sessionId,
+      effectStateId: result.effectStateId,
+      subject: result.subject,
+      effectId: result.effectId,
+      changeKind: 'applied',
+      beforeStatus: null,
+      afterStatus: result.status,
+      exclusiveSlotKey: appliedEffect.exclusiveSlotKey,
       reasonCode: result.reasonCode,
       visibility: supersessionVisibility,
       source: 'runtime_tool',
-      replacedByEffectStateId: result.effectStateId
+      ...(result.supersededEffectStateId
+        ? { supersededEffectStateId: result.supersededEffectStateId }
+        : {})
     });
+
+    return result;
   }
 
-  appendEffectStateChangedEvent({
-    eventLog: ctx.eventLog,
-    metadata,
-    sessionId: ctx.sessionId,
-    effectStateId: result.effectStateId,
-    subject: result.subject,
-    effectId: result.effectId,
-    changeKind: 'applied',
-    beforeStatus: null,
-    afterStatus: result.status,
-    exclusiveSlotKey: appliedEffect.exclusiveSlotKey,
-    reasonCode: result.reasonCode,
-    visibility: supersessionVisibility,
-    source: 'runtime_tool',
-    ...(result.supersededEffectStateId
-      ? { supersededEffectStateId: result.supersededEffectStateId }
-      : {})
-  });
+  private evaluateSubjectEffectExpiry(input: {
+    subject: RuntimeSubjectRef;
+    context: EffectExpiryContext;
+  }): EffectExpiryEvaluation {
+    assertScopedSubject(this.deps, input.subject);
 
-  return result;
+    return this.deps.effectStateService.evaluateEffectExpiry(input);
+  }
 }
-
-export function evaluateSubjectEffectExpiry(
-  ctx: ToolContext,
-  input: { subject: RuntimeSubjectRef; context: EffectExpiryContext }
-): EffectExpiryEvaluation {
-  assertScopedSubject(ctx, input.subject);
-
-  return ctx.effectStateService.evaluateEffectExpiry(input);
-}
-
-export const effectTools: readonly DefinedTool[] = [
-  defineTool({
-    name: 'apply_effect',
-    description: 'Apply a live runtime effect to a character.',
-    input: z.object({
-      characterId: nonEmptyStringInputSchema,
-      effectId: nonEmptyStringInputSchema,
-      reasonCode: nonEmptyStringInputSchema,
-      state: z.record(z.string(), z.unknown()).optional()
-    }),
-    output: applyEffectResultSchema,
-    handler: ({ characterId, effectId, reasonCode, state }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() =>
-          applySubjectEffect(ctx, {
-            subject: characterSubject(characterId),
-            effectId,
-            reasonCode,
-            ...(state ? { state } : {})
-          })
-        )
-      )
-  }),
-  defineTool({
-    name: 'remove_effect',
-    description: 'Remove one active runtime effect.',
-    input: z.object({
-      effectStateId: stringOrIntIdInputSchema,
-      reasonCode: nonEmptyStringInputSchema
-    }),
-    output: removeEffectResultSchema,
-    handler: ({ effectStateId, reasonCode }, ctx) =>
-      promiseTry(() =>
-        ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const existingEffect = getScopedEffectState(ctx, effectStateId);
-          const removed = ctx.effectStateService.removeEffect({ effectStateId, reasonCode });
-
-          appendEffectStateChangedEvent({
-            eventLog: ctx.eventLog,
-            metadata,
-            sessionId: ctx.sessionId,
-            effectStateId: removed.effectStateId,
-            subject: removed.subject,
-            effectId: removed.effectId,
-            changeKind: 'removed',
-            beforeStatus: existingEffect.status,
-            afterStatus: 'removed',
-            exclusiveSlotKey: existingEffect.exclusiveSlotKey,
-            reasonCode: removed.reasonCode,
-            visibility: removed.visibility,
-            source: 'runtime_tool'
-          });
-
-          return removed;
-        })
-      )
-  }),
-  defineTool({
-    name: 'evaluate_effect_expiry',
-    description: 'Evaluate which active effects should expire for a progression context.',
-    input: z.object({
-      characterId: nonEmptyStringInputSchema,
-      context: effectExpiryContextInputSchema
-    }),
-    output: z.object({
-      expiringEffectIds: z.array(z.string().min(1)),
-      durationUpdates: z.array(durationUpdateOutputSchema)
-    }),
-    handler: ({ characterId, context }, ctx) =>
-      promiseTry(() =>
-        evaluateSubjectEffectExpiry(ctx, { subject: characterSubject(characterId), context })
-      )
-  }),
-  defineTool({
-    name: 'expire_effects',
-    description: 'Commit effect expiry and duration updates after evaluation.',
-    input: z.object({
-      effectStateIds: z.array(stringOrIntIdInputSchema),
-      durationUpdates: durationUpdatesInputSchema,
-      reasonCode: nonEmptyStringInputSchema
-    }),
-    output: z.object({
-      expiredEffectIds: z.array(z.string().min(1)),
-      durationUpdates: z.array(durationUpdateOutputSchema),
-      reasonCode: z.string().min(1)
-    }),
-    handler: ({ effectStateIds, durationUpdates, reasonCode }, ctx) =>
-      promiseTry(() => {
-        assertNoDuplicateDurationUpdates(durationUpdates);
-
-        return ctx.transaction(() => {
-          const metadata = ctx.getEventMetadata();
-          const existingEffects = effectStateIds.map((effectStateId) =>
-            getScopedEffectState(ctx, effectStateId)
-          );
-          const existingEffectsById = new Map(
-            existingEffects.map((effect) => [effect.id, effect] as const)
-          );
-          const scopedDurationUpdates = durationUpdates.map((durationUpdate) => ({
-            ...durationUpdate,
-            effectStateId: getScopedEffectState(ctx, durationUpdate.effectStateId).id
-          }));
-          const visibilityEffects = Array.from(
-            new Map(
-              [
-                ...existingEffects,
-                ...scopedDurationUpdates.map((update) =>
-                  getScopedEffectState(ctx, update.effectStateId)
-                )
-              ].map((effect) => [effect.id, effect] as const)
-            ).values()
-          );
-          const result = ctx.effectStateService.expireEffects({
-            effectStateIds,
-            durationUpdates: scopedDurationUpdates,
-            reasonCode
-          });
-          const expiredEffects = result.expiredEffectIds.map((effectStateId) => {
-            const effect = existingEffectsById.get(effectStateId);
-
-            if (!effect) {
-              throw new Error(`Effect state not found: ${effectStateId}`);
-            }
-
-            return effect;
-          });
-
-          ctx.eventLog.append(
-            ctx.sessionId,
-            'effects_expired',
-            {
-              expiredEffectIds: result.expiredEffectIds,
-              durationUpdates: result.durationUpdates,
-              reasonCode: result.reasonCode,
-              effects: expiredEffects.map((effect) => ({
-                effectStateId: effect.id,
-                subject: effect.subject,
-                effectId: effect.effectId,
-                beforeStatus: effect.status,
-                afterStatus: 'expired',
-                ...(effect.exclusiveSlotKey ? { exclusiveSlotKey: effect.exclusiveSlotKey } : {})
-              }))
-            },
-            mostRestrictiveVisibility(visibilityEffects.map((effect) => effect.visibility)),
-            metadata
-          );
-
-          return result;
-        });
-      })
-  })
-];

@@ -144,11 +144,44 @@ export class ToolsModule {
         // encounter-entities.ts
         ...areas.encounterEntityTools,
         // runtime-state.ts
-        ...areas.runtimeStateTools,
+        new areas.RuntimeStateTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          resourceStateService: deps.actorsCampaign.resourceStateService,
+          effectStateService: deps.actorsCampaign.effectStateService
+        }),
         // effects.ts
-        ...areas.effectTools,
+        new areas.EffectTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          runtimeSubjectEffects: deps.actors.runtimeSubjectEffects,
+          effectStateService: deps.actorsCampaign.effectStateService
+        }),
         // recovery.ts
-        ...areas.recoveryTools,
+        new areas.RecoveryTools({
+          campaignId: deps.scope.campaignId,
+          systemModuleId: deps.scope.systemModuleId,
+          systemModuleVersion: deps.scope.systemModuleVersion,
+          characters: deps.actors.characters,
+          sessionId: deps.scope.sessionId,
+          transaction: deps.scope.transaction,
+          eventLog: deps.audit.eventLog,
+          getEventMetadata: deps.scope.getEventMetadata,
+          runtimeSubjectEffects: deps.actors.runtimeSubjectEffects,
+          recoveryService: deps.actorsCampaign.recoveryService
+        }),
         // narrative.ts
         new areas.NarrativeStateTools({
           sessionId: deps.scope.sessionId,

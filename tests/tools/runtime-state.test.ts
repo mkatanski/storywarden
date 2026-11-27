@@ -2,8 +2,9 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined } from '../support/defined.js';
 import { expect } from '../support/expect.js';
+import type { ToolContext } from '#tools/context.js';
 import { createToolRegistry } from '#tools/registry.js';
-import { runtimeStateTools, spendSubjectResource } from '#tools/runtime-state.js';
+import { RuntimeStateTools } from '#tools/runtime-state.js';
 import { createFakeToolContext } from './support/fake-tool-context.js';
 import { seedToolContext } from './support/seed-tool-context.js';
 
@@ -19,10 +20,37 @@ const runtimeStateSchema = z.object({
 
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
+/** The runtime-state tools over the services of a seeded or fake tool context. */
+function buildRuntimeStateTools(ctx: ToolContext): RuntimeStateTools {
+  return new RuntimeStateTools({
+    campaignId: ctx.campaignId,
+    systemModuleId: ctx.systemModuleId,
+    systemModuleVersion: ctx.systemModuleVersion,
+    characters: ctx.characters,
+    sessionId: ctx.sessionId,
+    transaction: ctx.transaction,
+    eventLog: ctx.eventLog,
+    getEventMetadata: ctx.getEventMetadata,
+    resourceStateService: ctx.resourceStateService,
+    effectStateService: ctx.effectStateService
+  });
+}
+
 describe('runtime state tools', () => {
+  it('registers its tools in declaration order', () => {
+    const registry = createToolRegistry([buildRuntimeStateTools(createFakeToolContext())]);
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual([
+      'get_character_runtime_state',
+      'spend_resource',
+      'restore_resource',
+      'set_resource_value'
+    ]);
+  });
+
   it('returns live resources and effects for one character', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(runtimeStateTools, ctx);
+    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
@@ -42,7 +70,7 @@ describe('runtime state tools', () => {
 
   it('omits exclusiveSlotKey for effects without an exclusive slot', async () => {
     const { ctx } = seedToolContext();
-    const registry = createToolRegistry(runtimeStateTools, ctx);
+    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: 'pc_1' })
@@ -54,7 +82,7 @@ describe('runtime state tools', () => {
 
   it('spends, restores, and sets a resource with resource_state_changed events', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(runtimeStateTools, ctx);
+    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
 
     await expect(
       registry.execute('restore_resource', {
@@ -108,7 +136,7 @@ describe('runtime state tools', () => {
 
   it('rejects characters outside the campaign scope', async () => {
     const { ctx, eventLog, sessionId } = seedToolContext();
-    const registry = createToolRegistry(runtimeStateTools, ctx);
+    const registry = createToolRegistry([buildRuntimeStateTools(ctx)]);
 
     await expect(
       registry.execute('spend_resource', {
@@ -124,10 +152,12 @@ describe('runtime state tools', () => {
   it('rejects a whitespace-only reasonCode before calling the resource service', async () => {
     const spendResource = vi.fn();
     const ctx = createFakeToolContext();
-    const registry = createToolRegistry(runtimeStateTools, {
-      ...ctx,
-      resourceStateService: { ...ctx.resourceStateService, spendResource }
-    });
+    const registry = createToolRegistry([
+      buildRuntimeStateTools({
+        ...ctx,
+        resourceStateService: { ...ctx.resourceStateService, spendResource }
+      })
+    ]);
 
     await expect(
       registry.execute('spend_resource', {
@@ -161,7 +191,12 @@ describe('runtime state tools', () => {
     });
 
     expect(
-      spendSubjectResource(ctx, { subject, resourceId: 'stamina', amount: 1, reasonCode: 'bite' })
+      buildRuntimeStateTools(ctx).spendSubjectResource({
+        subject,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'bite'
+      })
     ).toEqual(
       expect.objectContaining({
         subject,
