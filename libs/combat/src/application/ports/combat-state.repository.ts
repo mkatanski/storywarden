@@ -31,6 +31,10 @@ export abstract class CombatStateRepository {
   abstract getCounter(input: CounterKey): CounterState | null;
   /** The counters of the session and of its encounters, combatants and characters. */
   abstract listCountersBySession(sessionId: string): CounterState[];
+  /**
+   * Writes an encounter of `input.sessionId`; an encounter of another session with its id stays as
+   * it is.
+   */
   abstract upsertEncounter(input: EncounterState): void;
   abstract getEncounter(encounterId: string): EncounterState | null;
   /** Writes the combatant's row in the encounter's roster, keeping its action slots. */
@@ -56,10 +60,16 @@ export abstract class CombatStateRepository {
     slots: CombatantSlotState[]
   ): void;
   abstract listCombatantSlots(encounterId: string, combatantId: string): CombatantSlotState[];
+  /** Writes a travel of `input.sessionId`; a travel of another session with its id stays as it is. */
   abstract upsertTravelState(input: TravelState): void;
+  /** The travel with this id, of whichever session. */
+  abstract getTravelState(travelStateId: string): TravelState | null;
   /** The session's active travel, if it is still active. */
   abstract getActiveTravelState(sessionId: string): TravelState | null;
+  /** Writes a rest of `input.sessionId`; a rest of another session with its id stays as it is. */
   abstract upsertRestState(input: RestState): void;
+  /** The rest with this id, of whichever session. */
+  abstract getRestState(restStateId: string): RestState | null;
   /** The session's active rest, if it is still in progress. */
   abstract getActiveRestState(sessionId: string): RestState | null;
 }

@@ -49,6 +49,7 @@ import type {
   ProgressionPayloadByKind
 } from './progression-record.types';
 import { uniqueCharacterSubjects } from './rest-subjects';
+import { StateOfAnotherSessionError } from './state-of-another-session.error';
 
 /** A travel of the session: its pace, and whether it is still the one the session travels by. */
 export interface SessionTravel {
@@ -247,23 +248,41 @@ export class CombatSession extends VersionedAggregateRoot {
     this.apply(new TimeAdvancedEvent(this.id, unit, amount));
   }
 
-  /** The session travels at the pace, as the travel `travelStateId`. */
+  /**
+   * The session travels at the pace, as the travel `travelStateId`. `ofAnotherSession` tells
+   * whether that id names another session's travel, which this session cannot see.
+   */
   setTravelPace(
     travelStateId: string,
     { paceId }: SetTravelPaceRequest,
-    definitions: CombatDefinitionsDocument
+    definitions: CombatDefinitionsDocument,
+    ofAnotherSession: boolean
   ): void {
     requireTravelPace(definitions, paceId);
+
+    if (ofAnotherSession) {
+      throw StateOfAnotherSessionError.travel(travelStateId);
+    }
+
     this.apply(new TravelPaceSetEvent(this.id, travelStateId, paceId));
   }
 
-  /** The characters start the rest `restStateId`. */
+  /**
+   * The characters start the rest `restStateId`. `ofAnotherSession` tells whether that id names
+   * another session's rest, which this session cannot see.
+   */
   startRest(
     restStateId: string,
     { restKindId, subjects }: StartRestRequest,
-    definitions: CombatDefinitionsDocument
+    definitions: CombatDefinitionsDocument,
+    ofAnotherSession: boolean
   ): void {
     requireRestKind(definitions, restKindId);
+
+    if (ofAnotherSession) {
+      throw StateOfAnotherSessionError.rest(restStateId);
+    }
+
     this.apply(
       new RestStartedEvent(
         this.id,

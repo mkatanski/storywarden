@@ -160,6 +160,52 @@ describe('progression and cadence repositories', () => {
     expect(progression.listBySession(sessionId).map((record) => record.sequence)).toEqual([1, 2]);
   });
 
+  it("never writes over another session's encounter, travel or rest of the same id", () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
+    const ownerId = seedSession(db, { campaignId: seedCampaign(db) });
+    const otherId = seedSession(db, { campaignId: seedCampaign(db) });
+    const encounter = {
+      encounterId: 'enc_1',
+      sessionId: ownerId,
+      status: 'active' as const,
+      activeCombatantId: null,
+      activeTurnNumber: 0,
+      initiativeOrderVersion: null
+    };
+    const travel = {
+      travelStateId: 'travel_1',
+      sessionId: ownerId,
+      paceId: 'steady',
+      status: 'active' as const,
+      metadataJson: '{}'
+    };
+    const rest = {
+      restStateId: 'rest_1',
+      sessionId: ownerId,
+      restKindId: 'breather',
+      status: 'in_progress' as const,
+      metadataJson: '{}'
+    };
+
+    combatState.upsertEncounter(encounter);
+    combatState.upsertTravelState(travel);
+    combatState.upsertRestState(rest);
+    combatState.upsertEncounter({ ...encounter, sessionId: otherId, status: 'ended' });
+    combatState.upsertTravelState({ ...travel, sessionId: otherId, paceId: 'cautious' });
+    combatState.upsertRestState({ ...rest, sessionId: otherId, status: 'completed' });
+
+    expect(combatState.getEncounter('enc_1')).toEqual(encounter);
+    expect(combatState.getTravelState('travel_1')).toEqual(travel);
+    expect(combatState.getRestState('rest_1')).toEqual(rest);
+
+    combatState.upsertTravelState({ ...travel, paceId: 'cautious' });
+
+    expect(combatState.getTravelState('travel_1')).toEqual({ ...travel, paceId: 'cautious' });
+    expect(combatState.getRestState('rest_9')).toBeNull();
+  });
+
   it('writes one combatant of a roster in place, keeping its action slots and the others', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

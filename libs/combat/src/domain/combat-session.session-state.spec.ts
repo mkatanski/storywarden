@@ -14,6 +14,7 @@ import { RestStartedEvent } from './events/rest-started.event';
 import { RoundAdvancedEvent } from './events/round-advanced.event';
 import { TimeAdvancedEvent } from './events/time-advanced.event';
 import { TravelPaceSetEvent } from './events/travel-pace-set.event';
+import { StateOfAnotherSessionError } from './state-of-another-session.error';
 import { UnknownCombatDefinitionError } from './unknown-combat-definition.error';
 
 // Two travel paces, `steady` and `cautious`, and the rest kind `breather`, whose completion
@@ -38,7 +39,7 @@ describe('CombatSession time, travel and rest', () => {
   it('sets the travel pace, which ends the travel before it', () => {
     const combat = givenHistory(new TravelPaceSetEvent(session, 'travel_1', 'steady'));
 
-    combat.setTravelPace('travel_2', { paceId: 'cautious' }, definitions);
+    combat.setTravelPace('travel_2', { paceId: 'cautious' }, definitions, false);
 
     expect(combat.getUncommittedEvents()).toStrictEqual([
       new TravelPaceSetEvent(session, 'travel_2', 'cautious')
@@ -53,7 +54,7 @@ describe('CombatSession time, travel and rest', () => {
   it('keeps the travel active when its own pace changes, and refuses an unknown pace', () => {
     const combat = givenHistory(new TravelPaceSetEvent(session, 'travel_1', 'steady'));
 
-    combat.setTravelPace('travel_1', { paceId: 'cautious' }, definitions);
+    combat.setTravelPace('travel_1', { paceId: 'cautious' }, definitions, false);
 
     expect(combat.travels).toEqual([
       {
@@ -64,14 +65,19 @@ describe('CombatSession time, travel and rest', () => {
       }
     ]);
     expect(() => {
-      combat.setTravelPace('travel_2', { paceId: 'dash' }, definitions);
+      combat.setTravelPace('travel_2', { paceId: 'dash' }, definitions, true);
     }).toThrow(UnknownCombatDefinitionError.travelPace('dash'));
   });
 
   it('starts a rest, which interrupts the rest in progress, with its subjects as characters', () => {
     const combat = givenHistory(new RestStartedEvent(session, 'rest_1', 'breather', [pc1]));
 
-    combat.startRest('rest_2', { restKindId: 'breather', subjects: [pc1, pc2] }, definitions);
+    combat.startRest(
+      'rest_2',
+      { restKindId: 'breather', subjects: [pc1, pc2] },
+      definitions,
+      false
+    );
 
     expect(combat.getUncommittedEvents()).toStrictEqual([
       new RestStartedEvent(session, 'rest_2', 'breather', [pc1, pc2])
@@ -81,8 +87,20 @@ describe('CombatSession time, travel and rest', () => {
       ['rest_2', 'in_progress']
     ]);
     expect(() => {
-      combat.startRest('rest_3', { restKindId: 'camp', subjects: [pc1] }, definitions);
+      combat.startRest('rest_3', { restKindId: 'camp', subjects: [pc1] }, definitions, true);
     }).toThrow(UnknownCombatDefinitionError.restKind('camp'));
+  });
+
+  it("refuses the id of another session's travel or rest, after its definition checks", () => {
+    const combat = givenHistory();
+
+    expect(() => {
+      combat.setTravelPace('travel_9', { paceId: 'steady' }, definitions, true);
+    }).toThrow(StateOfAnotherSessionError.travel('travel_9'));
+    expect(() => {
+      combat.startRest('rest_9', { restKindId: 'breather', subjects: [pc1] }, definitions, true);
+    }).toThrow('Rest state belongs to another session: rest_9');
+    expect(combat.getUncommittedEvents()).toEqual([]);
   });
 
   it("completes the rest in progress, once per resting character, with its kind's recoveries", () => {

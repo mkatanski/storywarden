@@ -35,7 +35,9 @@ export class EncounterStateTable {
             activeCombatantId: sql`excluded.active_combatant_id`,
             activeTurnNumber: sql`excluded.active_turn_number`,
             initiativeOrderVersion: sql`excluded.initiative_order_version`
-          }
+          },
+          // An encounter id is global: a write never takes over another session's encounter.
+          setWhere: sql`${encounterStates.sessionId} = excluded.session_id`
         })
     );
   }

@@ -1,7 +1,10 @@
 import { afterEach, describe, it } from 'vitest';
+import { TurnRepository } from '@storywarden/audit';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
 import { closeCombat, openCombat } from '../../testing/combat-fixture';
+import { combatPin } from '../../testing/combat-systems';
 import type { ProgressionRepository } from '../ports/progression.repository';
 
 /**
@@ -34,6 +37,29 @@ function recordRestStarted(
     ]
   });
 }
+
+/** The fixture's session, and a session of another campaign on the same database, in a turn. */
+async function openTwoSessions() {
+  const combat = await openCombat();
+  const campaignId = seedCampaign(combat.db, {
+    systemModuleId: combatPin.systemModuleId,
+    systemModuleVersion: combatPin.systemModuleVersion
+  });
+  const sessionId = seedSession(combat.db, { campaignId });
+  const turn = combat.moduleRef
+    .get<TurnRepository>(TurnRepository)
+    .start({ sessionId, policyVersionId: 1 });
+  const other: SessionContext = {
+    campaignId,
+    system: combatPin,
+    sessionId,
+    turn: { turnId: turn.id, policyVersionId: 1 }
+  };
+
+  return { ...combat, other };
+}
+
+const nimRests = [{ kind: 'character' as const, id: 'pc_1' }];
 
 afterEach(closeCombat);
 
@@ -230,6 +256,85 @@ describe('combat commands', () => {
     expect(progression.listBySession(sessionId)).toEqual([]);
     expect(combatState.getSession(sessionId)).toBeNull();
     expect(effectService.evaluateEffectExpiry).not.toHaveBeenCalled();
+  });
+
+  it("refuses the travel or rest id of another session, and leaves that session's state as it was", async () => {
+    const { execute, session, other, combatState, progression } = await openTwoSessions();
+
+    await execute(session, {
+      kind: 'set_travel_pace',
+      travelStateId: 'travel_1',
+      paceId: 'steady'
+    });
+    await execute(session, {
+      kind: 'start_rest',
+      restStateId: 'rest_1',
+      restKindId: 'breather',
+      subjects: nimRests
+    });
+
+    await expect(
+      execute(other, { kind: 'set_travel_pace', travelStateId: 'travel_1', paceId: 'cautious' })
+    ).rejects.toThrow('Travel state belongs to another session: travel_1');
+    await expect(
+      execute(other, {
+        kind: 'start_rest',
+        restStateId: 'rest_1',
+        restKindId: 'breather',
+        subjects: nimRests
+      })
+    ).rejects.toThrow('Rest state belongs to another session: rest_1');
+    expect(progression.listBySession(other.sessionId)).toEqual([]);
+    expect(combatState.getTravelState('travel_1')).toMatchObject({
+      sessionId: session.sessionId,
+      paceId: 'steady',
+      status: 'active'
+    });
+    expect(combatState.getRestState('rest_1')).toMatchObject({
+      sessionId: session.sessionId,
+      status: 'in_progress'
+    });
+  });
+
+  it('lets a session take the id of its own travel or rest again', async () => {
+    const { execute, session } = await openCombat();
+
+    await execute(session, {
+      kind: 'set_travel_pace',
+      travelStateId: 'travel_1',
+      paceId: 'steady'
+    });
+    await execute(session, {
+      kind: 'set_travel_pace',
+      travelStateId: 'travel_2',
+      paceId: 'steady'
+    });
+    await execute(session, {
+      kind: 'start_rest',
+      restStateId: 'rest_1',
+      restKindId: 'breather',
+      subjects: nimRests
+    });
+    await execute(session, {
+      kind: 'complete_rest',
+      restStateId: 'rest_1',
+      elapsed: { unit: 'minute', amount: 10 },
+      interrupted: false
+    });
+
+    await expect(
+      execute(session, { kind: 'set_travel_pace', travelStateId: 'travel_1', paceId: 'cautious' })
+    ).resolves.toMatchObject({ cadence: { activeTravel: { paceId: 'cautious' } } });
+    await expect(
+      execute(session, {
+        kind: 'start_rest',
+        restStateId: 'rest_1',
+        restKindId: 'breather',
+        subjects: nimRests
+      })
+    ).resolves.toMatchObject({
+      cadence: { activeRest: { restKindId: 'breather', status: 'in_progress' } }
+    });
   });
 
   it('rejects completing a rest when a stored record of the session no longer matches its kind', async () => {

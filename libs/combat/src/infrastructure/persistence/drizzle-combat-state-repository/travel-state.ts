@@ -13,6 +13,14 @@ import {
 
 const travelRow = { label: 'travel state', row: travelStateRowSchema };
 
+const TRAVEL_COLUMNS = {
+  travelStateId: travelStates.travelStateId,
+  sessionId: travelStates.sessionId,
+  paceId: travelStates.paceId,
+  status: travelStates.status,
+  metadataJson: travelStates.metadataJson
+};
+
 /** Travel states and the session's active travel. */
 export class TravelStateTable {
   constructor(private readonly db: DrizzleDb) {}
@@ -34,8 +42,22 @@ export class TravelStateTable {
             paceId: sql`excluded.pace_id`,
             status: sql`excluded.status`,
             metadataJson: sql`excluded.metadata_json`
-          }
+          },
+          // A travel id is global: a write never takes over another session's travel.
+          setWhere: sql`${travelStates.sessionId} = excluded.session_id`
         })
+    );
+  }
+
+  get(travelStateId: string): TravelState | null {
+    return (
+      selectRow(
+        this.db
+          .select(TRAVEL_COLUMNS)
+          .from(travelStates)
+          .where(eq(travelStates.travelStateId, travelStateId)),
+        travelRow
+      ) ?? null
     );
   }
 
@@ -44,13 +66,7 @@ export class TravelStateTable {
     return (
       selectRow(
         this.db
-          .select({
-            travelStateId: travelStates.travelStateId,
-            sessionId: travelStates.sessionId,
-            paceId: travelStates.paceId,
-            status: travelStates.status,
-            metadataJson: travelStates.metadataJson
-          })
+          .select(TRAVEL_COLUMNS)
           .from(travelStates)
           .where(
             and(

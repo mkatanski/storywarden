@@ -125,12 +125,20 @@ export class DrizzleCombatStateRepository extends CombatStateRepository {
     this.travel.upsert(input);
   }
 
+  override getTravelState(travelStateId: string): TravelState | null {
+    return this.travel.get(travelStateId);
+  }
+
   override getActiveTravelState(sessionId: string): TravelState | null {
     return this.travel.getActive(sessionId);
   }
 
   override upsertRestState(input: RestState): void {
     this.rests.upsert(input);
+  }
+
+  override getRestState(restStateId: string): RestState | null {
+    return this.rests.get(restStateId);
   }
 
   override getActiveRestState(sessionId: string): RestState | null {

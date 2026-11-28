@@ -3017,6 +3017,14 @@ leave open, or had to deviate:
   3. On a database whose projected state was written before SW-69, when a roster change wiped every
      combatant's slots, the session decides on the slots its records opened, and a change writes a
      combatant's slots back from them.
+  4. `set_travel_pace` and `start_rest` refuse a travel or rest id that another session's travel or
+     rest has, with a `StateOfAnotherSessionError`:
+     `Travel state belongs to another session: <id>` or `Rest state belongs to another session: <id>`.
+     Before, the upsert rewrote that session's row. The handler reads the row's session from the
+     projected state, as `start_combat` reads an encounter id, and a session still takes the id of
+     its own travel or rest again. The upserts of encounters, travels and rests also carry
+     `WHERE <table>.session_id = excluded.session_id`, so a conflict never updates another
+     session's row.
 - **Proof.** `libs/combat/src/testing/fixtures/projector-written-session.json` is a database
   written by the combat service and projector before this change: 48 records from 25 commands that
   cover every record kind and one removal of an encounter entity, its projected state and snapshot,
@@ -3032,7 +3040,7 @@ leave open, or had to deviate:
   (`combat-session.*.spec.ts`, given a history from `givenHistory`, when a command, then events),
   `combat-changes.spec.ts` (published events, the audit entry, a refused change that reads no turn
   and stores nothing), the replay and concurrency specs. Across the workspace the lines with `it(`
-  went from 1201 to 1246 and `expect(` from 2922 to 3051.
+  went from 1201 to 1250 and `expect(` from 2922 to 3066.
 
 ### Where this spec adds to the spike
 
