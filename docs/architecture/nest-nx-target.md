@@ -2428,9 +2428,13 @@ the sections above leave open, or had to deviate:
   reads the configuration, and the import would only make the CLI read an environment. `main`
   parses its arguments with `parseArgs` (strict, with positionals) before it creates the context:
   the first positional is the target, one after `--` counts, and without one every module is
-  checked, as before. The output and the exit codes are unchanged, with one exception: an option
-  such as `--foo` still fails as `module_target_invalid`, but with `parseArgs`'s message
-  (`Unknown option '--foo'. …`) instead of `moduleId must be a single safe path segment`.
+  checked, as before. The output and the exit codes are unchanged for every target. module-check
+  takes no option, and now refuses one wherever it stands, as `module_target_invalid` with exit
+  code 1 and its own message (`Unknown option '--foo'. module-check takes one optional argument,
+<system-id>[@<version>].`). Before, a lone `--foo` failed with `moduleId must be a single safe
+path segment`, and an option after a target was ignored: `reference-adventure@0.1.0 --foo`
+  checked the module and exited with 0. `parseArgs`'s own strict message is not used, because it
+  suggests passing the option after `--`, which no module id can match.
   module-check registers no signal listener: the check runs synchronously and the context holds no
   resource. `FileSystemModuleInspector` left game-systems' public API, because module-check takes
   the inspector from the context.

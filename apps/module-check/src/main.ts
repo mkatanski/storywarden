@@ -22,10 +22,26 @@ const SYSTEMS_ROOT = fileURLToPath(new URL('../../../systems/', import.meta.url)
 
 /**
  * The module to check, from the one optional argument `<system-id>[@<version>]`; without one,
- * every installed module. An argument after `--` counts too, and any option is an error.
+ * every installed module. An argument after `--` counts too. module-check takes no option, and
+ * says so in its own words: `parseArgs`'s strict message would suggest passing the option after
+ * `--`, which no module id can match.
  */
 function readTarget(argv: string[]): ModuleTarget | undefined {
-  const targetArg = parseArgs({ args: argv, allowPositionals: true }).positionals.at(0);
+  const { positionals, tokens } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: false,
+    tokens: true
+  });
+  const option = tokens.find((token) => token.kind === 'option');
+
+  if (option) {
+    throw new Error(
+      `Unknown option '${option.rawName}'. module-check takes one optional argument, <system-id>[@<version>].`
+    );
+  }
+
+  const targetArg = positionals.at(0);
 
   return targetArg ? parseModuleTarget(targetArg) : undefined;
 }

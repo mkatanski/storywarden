@@ -179,6 +179,7 @@ defined. Keep one such test per library setup; it catches a broken transform at 
   process and talk stdio (or drive it in memory with `connectMcpClient`, see
   `cli-and-mcp.md`); for a CLI, run the built binary, or call its entry function with console
   spies as `apps/module-check/src/main.spec.ts` does (`CommandTestFactory` from
-  `nest-commander-testing` applies only to a `nest-commander` CLI). The Nest CLI names e2e files `*.e2e-spec.ts` in a `test/` folder; in this
-  repo e2e tests live in the Nx e2e project instead.
+  `nest-commander-testing` applies only to a `nest-commander` CLI). The Nest CLI names e2e
+  files `*.e2e-spec.ts` in a `test/` folder; in this repo e2e tests live in the Nx e2e project
+  instead.
 - Keep deterministic seeds for dice and ids so snapshots stay stable.
