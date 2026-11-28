@@ -35,7 +35,9 @@ describe('the MCP server application context', () => {
   it('serves the tools from a context that close() closes, and closing twice is safe', async () => {
     const app = await createMcpServer(await seedCampaignSession());
 
-    await expect(app.get(SessionTools).open().execute('list_characters', {})).resolves.toEqual({
+    await expect(
+      (await app.get(SessionTools).open()).execute('list_characters', {})
+    ).resolves.toEqual({
       characters: []
     });
     expect((await onlyConnection()).open).toBe(true);

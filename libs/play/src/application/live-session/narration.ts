@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import { EventLogRepository } from '@storywarden/audit';
 import { CampaignRepository, EndSessionCommand, SessionRepository } from '@storywarden/campaigns';
 import { CharacterScope } from '@storywarden/characters';
 import { GameSystemRegistry } from '@storywarden/game-systems';
@@ -42,7 +42,7 @@ export class LiveNarrations {
   constructor(
     private readonly campaigns: CampaignRepository,
     private readonly sessions: SessionRepository,
-    private readonly turns: TurnRepository,
+    private readonly commandBus: CommandBus,
     private readonly eventLog: EventLogRepository,
     private readonly rules: RulesRepository,
     private readonly characterScope: CharacterScope,
@@ -50,14 +50,13 @@ export class LiveNarrations {
     private readonly narrativeInfluenceService: NarrativeInfluenceService,
     private readonly systems: GameSystemRegistry,
     private readonly promptBundles: PromptBundles,
-    private readonly turnContextFiles: TurnContextFiles,
-    private readonly commandBus: CommandBus
+    private readonly turnContextFiles: TurnContextFiles
   ) {}
 
   /** The GM side of the live session `setup` describes. */
   create(setup: LiveSessionSetup): LiveNarration {
     const { campaignId, dataDir, sessionId } = setup;
-    const { campaigns, sessions, turns, eventLog, systems, promptBundles } = this;
+    const { campaigns, sessions, commandBus, eventLog, systems, promptBundles } = this;
     const gm = createGmSession({
       runtime: setup.agentRuntime,
       toolAccess: setup.gmToolAccess,
@@ -97,7 +96,7 @@ export class LiveNarrations {
     const gmTurnDeps: GmTurnDeps = {
       sessionId,
       sessions,
-      turns,
+      commandBus,
       eventLog,
       narrativeInfluenceService: this.narrativeInfluenceService,
       session: setup.session,

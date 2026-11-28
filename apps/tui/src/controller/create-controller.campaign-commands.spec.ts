@@ -78,7 +78,7 @@ describe('the TUI controller outside a session', () => {
         'Example Fantasy (example-fantasy@0.2.0) | default=en | locales=en\nD&D 5e Basic (dnd5e-basic@1.0.0) | default=en | locales=en, pl'
       )
     ]);
-    storywarden.listSystems.mockReturnValueOnce([]);
+    storywarden.listSystems.mockResolvedValueOnce([]);
     await expect(controller.submit('/systems')).resolves.toEqual([system('No installed systems.')]);
   });
 

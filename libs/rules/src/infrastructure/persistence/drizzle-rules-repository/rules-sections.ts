@@ -7,7 +7,7 @@ import {
   rulesSectionRow,
   type RulesSectionRow
 } from './rows';
-import type { RulesSearchOptions, RulesSectionResult } from '../../../domain/rules-lookup.types';
+import type { RulesSearchInput, RulesSectionResult } from '../../../domain/rules-lookup.types';
 
 // `rules_sections_fts` is an FTS5 table, which the Drizzle schema cannot declare, so the search
 // reads its columns as raw `sql` fields.
@@ -23,22 +23,25 @@ export class RulesSections {
   constructor(private readonly db: DrizzleDb) {}
 
   /**
-   * Full-text search over rules sections. With `options.packId` the search stays inside that
-   * pack; an FTS syntax error in the term yields no hits instead of an error.
+   * Full-text search over the rules sections of one pack; an FTS syntax error in the term yields
+   * no hits instead of an error.
    */
-  search(term: string, options: RulesSearchOptions): RulesSectionResult[] {
+  search({ packId, term }: RulesSearchInput): RulesSectionResult[] {
     if (term.trim() === '') {
       return [];
     }
-
-    const matchesTerm = sql`rules_sections_fts MATCH ${normalizeSearchTerm(term)}`;
 
     try {
       return selectRows(
         this.db
           .select(SECTION_HIT_FIELDS)
           .from(sql`rules_sections_fts`)
-          .where(options.packId ? and(sql`pack_id = ${options.packId}`, matchesTerm) : matchesTerm)
+          .where(
+            and(
+              sql`pack_id = ${packId}`,
+              sql`rules_sections_fts MATCH ${normalizeSearchTerm(term)}`
+            )
+          )
           .orderBy(sql`rank`),
         rulesSectionHitRow
       );

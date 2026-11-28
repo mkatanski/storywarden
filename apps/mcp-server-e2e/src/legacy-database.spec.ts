@@ -100,7 +100,7 @@ describe('a database from before the Drizzle migrations', () => {
       codex.toolCalls.find((call) => call.name === 'resolve_check'),
       'the scripted resolve_check call'
     );
-    expect(readOwnerAudit(session)).toEqual([
+    await expect(readOwnerAudit(session)).resolves.toEqual([
       { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
     ]);
 

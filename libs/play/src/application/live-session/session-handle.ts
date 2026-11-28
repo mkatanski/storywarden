@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { SaveCheckpointCommand, SessionRepository } from '@storywarden/campaigns';
-import { RulesRepository } from '@storywarden/rules';
+import { LookUpRulesCommand } from '@storywarden/rules';
 import type { SessionHandle } from '../api/handles.types';
 import type { CampaignDraftResult } from '../api/views.types';
 import { toCampaignInfo } from '../campaign-info';
@@ -23,7 +23,6 @@ export class SessionHandles {
   constructor(
     private readonly sessions: SessionRepository,
     private readonly eventLog: EventLogRepository,
-    private readonly rules: RulesRepository,
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly audits: SessionAudits,
@@ -32,9 +31,8 @@ export class SessionHandles {
 
   /** The handle of the live session `setup` describes, with its GM side. */
   create(setup: LiveSessionSetup, narration: LiveNarration): SessionHandle {
-    const { activeCampaign, campaignId, sessionId, session } = setup;
-    const { eventLog, rules } = this;
-    const audit = this.audits.forSession(campaignId, sessionId);
+    const { activeCampaign, sessionId, session } = setup;
+    const audit = this.audits.forSession(session);
 
     return {
       campaign: toCampaignInfo(activeCampaign),
@@ -49,9 +47,8 @@ export class SessionHandles {
         session
       ),
       runGmTurn: narration.runGmTurn,
-      searchRules(query) {
-        const hit = rules.search(query, { packId: setup.rulesPackId }).at(0);
-        eventLog.append(sessionId, 'rules_lookup', { query });
+      searchRules: async (query) => {
+        const hit = (await this.commandBus.execute(new LookUpRulesCommand(session, query))).at(0);
 
         return hit ? { title: hit.title } : null;
       },

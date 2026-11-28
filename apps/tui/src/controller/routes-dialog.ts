@@ -7,7 +7,7 @@ import { answer, systemReply, type RouteResult, type TuiState } from './state';
 type DialogState = Extract<TuiState, { kind: 'dialog' }>;
 
 /** `<system-id>@<version>`, checked against the installed systems so a typo is answered at once. */
-function answerSystemStep(storywarden: Storywarden, line: string): RouteResult {
+async function answerSystemStep(storywarden: Storywarden, line: string): Promise<RouteResult> {
   const selected = line.trim();
   const [systemId, systemVersion, ...extra] = selected.split('@');
 
@@ -15,9 +15,9 @@ function answerSystemStep(storywarden: Storywarden, line: string): RouteResult {
     return answer('Enter the system as <system-id>@<version>.');
   }
 
-  const system = storywarden
-    .listSystems()
-    .find((entry) => entry.id === systemId && entry.version === systemVersion);
+  const system = (await storywarden.listSystems()).find(
+    (entry) => entry.id === systemId && entry.version === systemVersion
+  );
 
   if (!system) {
     return answer(presentUseCaseError({ kind: 'system_not_installed', systemId, systemVersion }));

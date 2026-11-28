@@ -37,7 +37,7 @@ export class SessionTools {
    * step and returns the session's tool registry. `record_narrative_influence` is listed only
    * with a turn context file.
    */
-  open(): SessionToolRegistry {
+  async open(): Promise<SessionToolRegistry> {
     const { args } = this;
     const campaign = this.campaigns.get(args.campaignId);
 
@@ -77,7 +77,7 @@ export class SessionTools {
       this.turnContextFiles.read(args.turnContextFile)
     );
 
-    this.startup.run(sessionContext);
+    await this.startup.run(sessionContext);
 
     return this.toolRegistries
       .create({ turnContextAvailable: args.turnContextFile !== undefined })
