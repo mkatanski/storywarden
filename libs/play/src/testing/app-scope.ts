@@ -1,3 +1,4 @@
+import { DatabaseOptions } from '@storywarden/core/database';
 import { SqliteGameDatabase, transactionRunnerOn } from '@storywarden/core/testing';
 import {
   SqliteEventLogRepository,
@@ -18,8 +19,8 @@ export function openAppScope(dataFile: string): AppScope {
 
   return new AppScope({
     database,
+    databaseOptions: new DatabaseOptions(dataFile),
     transaction: transactionRunnerOn(database.connection),
-    dataFile,
     eventLog: new SqliteEventLogRepository(database),
     turns: new SqliteTurnRepository(database),
     explanations: new SqliteExplanationRepository(database),

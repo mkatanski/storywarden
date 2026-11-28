@@ -144,10 +144,11 @@ describe('createPersistentToolRegistry', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
-    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(database);
+    const eventLog = new SqliteEventLogRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

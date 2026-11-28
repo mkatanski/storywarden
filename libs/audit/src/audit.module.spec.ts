@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -11,6 +12,20 @@ import { SqliteEventLogRepository } from './infrastructure/persistence/sqlite-ev
 import { SqliteExplanationRepository } from './infrastructure/persistence/sqlite-explanation.repository';
 import { SqliteTurnRepository } from './infrastructure/persistence/sqlite-turn.repository';
 
+/**
+ * A provider outside `AuditModule` that injects every port the module exports. `moduleRef.get`
+ * finds a provider the module does not export too, so only an importer proves the exports: a
+ * missing one fails the compile with "Nest can't resolve dependencies".
+ */
+@Injectable()
+class AuditConsumer {
+  constructor(
+    readonly eventLog: EventLogRepository,
+    readonly turns: TurnRepository,
+    readonly explanations: ExplanationRepository
+  ) {}
+}
+
 const openModules: TestingModule[] = [];
 
 async function compileAuditModule() {
@@ -18,7 +33,8 @@ async function compileAuditModule() {
     imports: [
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       AuditModule
-    ]
+    ],
+    providers: [AuditConsumer]
   }).compile();
   openModules.push(moduleRef);
   return moduleRef;
@@ -29,24 +45,18 @@ afterEach(async () => {
 });
 
 describe('AuditModule', () => {
-  it('binds each repository port to its SQLite adapter', async () => {
-    const moduleRef = await compileAuditModule();
+  it('exports each repository port, bound to its SQLite adapter', async () => {
+    const { eventLog, turns, explanations } = (await compileAuditModule()).get(AuditConsumer);
 
-    expect(moduleRef.get<EventLogRepository>(EventLogRepository)).toBeInstanceOf(
-      SqliteEventLogRepository
-    );
-    expect(moduleRef.get<TurnRepository>(TurnRepository)).toBeInstanceOf(SqliteTurnRepository);
-    expect(moduleRef.get<ExplanationRepository>(ExplanationRepository)).toBeInstanceOf(
-      SqliteExplanationRepository
-    );
+    expect(eventLog).toBeInstanceOf(SqliteEventLogRepository);
+    expect(turns).toBeInstanceOf(SqliteTurnRepository);
+    expect(explanations).toBeInstanceOf(SqliteExplanationRepository);
   });
 
   it('exports an event log, turns and explanations over one database', async () => {
     const moduleRef = await compileAuditModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
-    const eventLog = moduleRef.get<EventLogRepository>(EventLogRepository);
-    const turns = moduleRef.get<TurnRepository>(TurnRepository);
-    const explanations = moduleRef.get<ExplanationRepository>(ExplanationRepository);
+    const { eventLog, turns, explanations } = moduleRef.get(AuditConsumer);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',

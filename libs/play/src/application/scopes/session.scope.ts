@@ -44,12 +44,12 @@ export class SessionScope {
       appScope.actors,
       appScope.eventLog
     );
-    this.narrative = new NarrativeSessionModule(
-      { sessionId, transaction: appScope.transaction },
-      appScope.narrative,
-      appScope.eventLog,
-      appScope.explanations
-    );
+    this.narrative = new NarrativeSessionModule({
+      scope: { sessionId, transaction: appScope.transaction },
+      narrative: appScope.narrative,
+      eventLog: appScope.eventLog,
+      explanations: appScope.explanations
+    });
     this.cadence = new CadenceSessionModule({
       scope: { sessionId, getEventMetadata, transaction: appScope.transaction, system },
       cadence: appScope.cadence,

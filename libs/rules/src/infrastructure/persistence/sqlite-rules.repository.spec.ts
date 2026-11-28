@@ -178,7 +178,7 @@ function requireCompendium(pack: CompendiumRulesPack) {
   };
 }
 
-describe('rules service', () => {
+describe('SqliteRulesRepository', () => {
   it('loads a pack and finds sections with exact term search', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
     const file = path.join(dir, 'rules.json');

@@ -28,8 +28,9 @@ function seedRecorder(getEventMetadata: () => EventMetadata | undefined = () => 
     systemModuleVersion: '0.2.0'
   });
   const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-  const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-  const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
+  const eventLog = new SqliteEventLogRepository(database);
   const resources = new SqliteRuntimeSubjectResourceRepository(db);
   const subject = { kind: 'character', id: 'pc_1' } as const;
 

@@ -17,11 +17,11 @@ import {
 import { NarrativeModule } from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
 
-/** What the app scope takes from the application context: its providers and the database file. */
+/** The providers of the application context that the app scope takes. */
 export type AppScopeProviders = {
   readonly database: GameDatabase;
+  readonly databaseOptions: DatabaseOptions;
   readonly transaction: TransactionRunner;
-  readonly dataFile: string;
   readonly eventLog: EventLogRepository;
   readonly turns: TurnRepository;
   readonly explanations: ExplanationRepository;
@@ -55,8 +55,8 @@ export class AppScope {
     const db = providers.database.connection;
 
     this.db = db;
-    this.dataFile = providers.dataFile;
-    this.dataDir = path.dirname(providers.dataFile);
+    this.dataFile = providers.databaseOptions.file;
+    this.dataDir = path.dirname(this.dataFile);
     this.transaction = providers.transaction;
     this.eventLog = providers.eventLog;
     this.turns = providers.turns;
@@ -68,12 +68,12 @@ export class AppScope {
     this.narrative = new NarrativeModule(db);
   }
 
-  /** The app scope on the providers and the database file of `app`. */
+  /** The app scope on the providers of `app`. */
   static fromContext(app: INestApplicationContext): AppScope {
     return new AppScope({
       database: app.get<GameDatabase>(GameDatabase),
+      databaseOptions: app.get<DatabaseOptions>(DatabaseOptions),
       transaction: app.get<TransactionRunner>(TransactionRunner),
-      dataFile: app.get<DatabaseOptions>(DatabaseOptions).file,
       eventLog: app.get<EventLogRepository>(EventLogRepository),
       turns: app.get<TurnRepository>(TurnRepository),
       explanations: app.get<ExplanationRepository>(ExplanationRepository),

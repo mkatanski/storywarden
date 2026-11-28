@@ -50,7 +50,7 @@ These are the constraints that should not be broken casually.
 ## Testing Discipline
 
 - Bootstrap changes require integration coverage.
-- Rules-service changes require leakage and indexing coverage.
+- Rules repository changes require leakage and indexing coverage.
 - Prompt/policy changes require loader and runtime assembly coverage.
 - Audit/event-log changes require durability coverage, not only happy-path parsing.
 - Narrative-state changes require packet projection, audit-linkage, and campaign-scoping coverage.

@@ -118,9 +118,10 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
-    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
+    const explanations = new SqliteExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -212,9 +213,10 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
-    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
+    const explanations = new SqliteExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',

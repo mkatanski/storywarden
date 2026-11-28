@@ -35,10 +35,11 @@ function seedPendingInfluence() {
     activePolicyVersion: 1
   });
   const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
-  const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
   const turn = turns.start({ sessionId, policyVersionId: 1 });
-  const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
-  const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+  const eventLog = new SqliteEventLogRepository(database);
+  const explanations = new SqliteExplanationRepository(database);
   const pending = new SqlitePendingNarrativeInfluenceRepository(db);
   const service = new NarrativeInfluenceService({
     sessionId,

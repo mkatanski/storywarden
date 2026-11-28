@@ -900,7 +900,9 @@ One application context and one database connection per process, as today.
 
 ### 5.8 Converting a context
 
-The steps of each phase 2 issue that converts a context library, from SW-78 (audit and rules):
+The steps of each phase 2 issue that converts a context library. SW-78 (audit and rules, which
+have repositories only) wrote them; the steps for services, scope modules and system definitions
+come from 4.1, 5.2 to 5.5 and 5.7.
 
 1. **Ports.** Move each repository interface out of its SQLite file into
    `application/ports/<name>.repository.ts` as an abstract class with abstract members only, named
@@ -912,31 +914,54 @@ The steps of each phase 2 issue that converts a context library, from SW-78 (aud
    `@Injectable()` and let it `extends` its port, call `super()` first, inject `GameDatabase`
    (imported as a value) and read `database.connection`, and mark each member `override`. Its
    constructor prepares statements and does nothing else that can fail (5.7).
-3. **Module.** Replace the hand-written module class with one `@Module` in `<context>.module.ts`:
-   `{ provide: Port, useClass: Adapter }` for each port, and `exports` for the ports other
-   libraries use. Core needs no import (`DatabaseModule` and `ConfigModule` are global); another
-   context module is imported only for a provider that this module's providers inject.
-4. **Module spec.** `<context>.module.spec.ts` compiles the module with `Test.createTestingModule`
-   on `DatabaseModule.forRootAsync` with an in-memory database, resolves every exported port with
-   `moduleRef.get<Port>(Port)`, and drives the adapters once (4.3).
-5. **Public API.** `index.ts` exports the module, the ports as values, and the types of their
-   signatures; `testing/index.ts` exports the adapters (with a `./testing` entry in the library's
-   `package.json` if it has none yet).
-6. **Layer rule.** Add the library to `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and remove it
+3. **Services.** Each service becomes an `@Injectable()` singleton that injects the ports it uses
+   and the `TransactionRunner`. What it took from the campaign or session scope in its constructor
+   (a campaign or session id, `getEventMetadata`, the pinned module) becomes a `CampaignContext` or
+   `SessionContext` parameter of its methods (5.2), and its events carry `session.turn` as their
+   metadata, read at the call (5.5). No provider's constructor takes a session id or a system
+   module.
+4. **System definitions.** A service that reads the pinned module's definitions injects its
+   context's `<Context>SystemSource` port (`application/ports/<context>-system-source.port.ts`,
+   `abstract get(pin)`), and calls `get(context.system)` where it needs them (5.3). game-systems
+   adds the delegating adapter `Registry<Context>SystemSource` over `GameSystemRegistry`, and
+   `ContextPortsModule` binds the port to it with `useClass` (5.4).
+5. **Module.** Replace the hand-written module classes with one `@Module` in
+   `<context>.module.ts` (4.1): the providers of the app-scope module and of the `*CampaignModule`
+   and `*SessionModule` classes all become its providers, and those files go. It binds each port
+   with `{ provide: Port, useClass: Adapter }` and `exports` the ports and services other libraries
+   use. Core needs no import (`DatabaseModule` and `ConfigModule` are global); another context
+   module is imported only for a provider that this module's providers inject.
+6. **Module spec.** `<context>.module.spec.ts` compiles the module with `Test.createTestingModule`
+   on `DatabaseModule.forRootAsync` with an in-memory database. Next to it, the testing module's
+   `providers` hold a small `@Injectable()` consumer that injects every export: `moduleRef.get`
+   also finds a provider the module does not export, so only an importer proves the exports, and a
+   missing one fails the compile with "Nest can't resolve dependencies" (4.3). The spec drives the
+   exports once, and provides the ports another context implements with a small global module from
+   the library's `testing/` folder (5.4). Specs compile in a helper that records the module and
+   close every module in `afterEach`, as `audit.module.spec.ts` does.
+7. **Public API.** `index.ts` exports the module, the ports and the injectable services as values,
+   and the types of their signatures; `testing/index.ts` exports the adapters (with a `./testing`
+   entry in the library's `package.json` if it has none yet).
+8. **Layer rule.** Add the library to `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and remove it
    from `LIBRARIES_WITHOUT_PORTS` in `tools/architecture/src/layers.spec.ts` (1.6).
-7. **Root module.** Add the module to `PlayModule`'s `imports`, bind in `ContextPortsModule` the
+9. **Root module.** Add the module to `PlayModule`'s `imports`, bind in `ContextPortsModule` the
    ports its providers inject that another context implements (5.4), and let `play.module.spec.ts`
    resolve the new providers.
-8. **Scopes.** `AppScope.fromContext` reads the providers with `app.get<Port>(Port)` and keeps them
-   as fields, and `openAppScope` in play's `testing/` builds the adapters on its own connection.
-   Every consumer of the old module class takes the provider it used, typed as its port
-   (`eventLog: EventLogRepository` instead of `audit: AuditModule`).
-9. **Tools.** The library's tool classes stay hand-built in `ToolsModule` (5.7), which passes them
-   the providers it reads from the app scope.
-10. **Names.** Rename the library's identifiers (3.2) and every use of a renamed port or class in
+10. **Scopes.** `AppScope.fromContext` reads the providers with `app.get<Port>(Port)` and keeps
+    them as fields, and `openAppScope` in play's `testing/` builds the same providers on its own
+    connection; `CampaignScope` and `SessionScope` stop building the library's scope modules and
+    hand on what the app scope read. Every consumer of an old module class takes the provider it
+    used, typed as its port or class (`eventLog: EventLogRepository` instead of
+    `audit: AuditModule`), in one deps object when it has more than three parameters.
+11. **Tools.** The library's tool classes stay hand-built in `ToolsModule` (5.7), which passes them
+    the providers it reads from the app scope and, where a converted service needs one, a
+    `session: () => SessionContext` built from the session scope (campaign, pin and session id,
+    with `getEventMetadata()` as the turn).
+12. **Names.** Rename the library's identifiers (3.2) and every use of a renamed port or class in
     the workspace. Specs keep their assertions and build adapters with
-    `new SqliteXRepository(gameDatabaseOn(db))` from `@storywarden/core/testing`.
-11. **Docs.** `CLAUDE.md` (the status, Key Paths and the spec lists),
+    `new SqliteXRepository(gameDatabaseOn(db))` from `@storywarden/core/testing`, calling
+    `gameDatabaseOn(db)` once per connection.
+13. **Docs.** `CLAUDE.md` (the status, Key Paths and the spec lists),
     `docs/architecture/classes-and-modules.md` ("Nest Modules" and the module table), and a "How
     SW-N applied it" note in section 14.
 
@@ -1839,11 +1864,15 @@ the sections above leave open:
   is not a provider before SW-83 (5.7), so nothing in `RulesModule` injects an audit provider yet.
 - **Consumers take providers, not modules.** The scope modules of characters, campaigns, combat and
   narrative read a field of the old `AuditModule` or `RulesModule`; they take the ports they use
-  instead (`ActorsSessionModule(scope, actors, eventLog)`,
-  `NarrativeSessionModule(scope, narrative, eventLog, explanations)`, `rules: RulesRepository` in
-  `ActorsCampaignModuleDeps`). `AppScope` takes its providers as one object, `AppScopeProviders`,
-  and holds `eventLog`, `turns`, `explanations` and `rules`; `openAppScope` builds the same object
-  from the adapters for specs without a context.
+  instead (`ActorsSessionModule(scope, actors, eventLog)`; with four inputs, the narrative one
+  takes one deps object, `NarrativeSessionModuleDeps`; `rules: RulesRepository` in
+  `ActorsCampaignModuleDeps`). `AppScope` takes the providers it reads as one object,
+  `AppScopeProviders` (the database file comes in as `DatabaseOptions`), and holds `eventLog`,
+  `turns`, `explanations` and `rules`; `openAppScope` builds the same object from the adapters for
+  specs without a context.
+- **Module specs prove the exports.** `moduleRef.get` finds a provider the module does not export
+  too, so each module spec puts a small `@Injectable()` consumer of every export into the testing
+  module's `providers` (5.8, step 6).
 - **`RulesPackSource` became `RulesSystem`**, still an interface: nothing injects it until SW-83
   adds the port `RulesSystemSource` (5.3).
 - **Spec support.** `gameDatabaseOn(connection)` joins `transactionRunnerOn` in

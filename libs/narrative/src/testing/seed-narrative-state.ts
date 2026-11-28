@@ -35,10 +35,11 @@ export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) 
   const characters = new SqliteCharacterRepository(db);
   const narrativeRefs = new SqliteNarrativeRefRepository(db);
   const sessions = new SqliteSessionRepository(db);
-  const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-  const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
+  const explanations = new SqliteExplanationRepository(database);
   const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
-  const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+  const eventLog = new SqliteEventLogRepository(database);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',

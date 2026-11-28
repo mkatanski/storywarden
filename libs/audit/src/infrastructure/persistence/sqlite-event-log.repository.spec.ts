@@ -65,8 +65,9 @@ describe('SqliteEventLogRepository', () => {
   it('auto-populates policy version id for turn-linked events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',

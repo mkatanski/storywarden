@@ -13,7 +13,7 @@ import type {
   RulesSectionRecord
 } from '../../../domain/rules-lookup.types';
 
-// Row schemas for the rules service queries. Each one lists the columns its SELECT aliases, with
+// Row schemas for the rules repository queries. Each one lists the columns its SELECT aliases, with
 // the types SQLite hands back: TEXT as string, INTEGER as number, NULL as null. JSON columns stay
 // strings here and are parsed by the materializers below.
 export const rulesSectionRowSchema = z.object({

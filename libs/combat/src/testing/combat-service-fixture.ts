@@ -40,8 +40,9 @@ export function seedCadenceService(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-  const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
+  const eventLog = new SqliteEventLogRepository(database);
   const progression = new SqliteProgressionRepository(db);
   const cadenceState = new SqliteCadenceStateRepository(db);
   const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();
