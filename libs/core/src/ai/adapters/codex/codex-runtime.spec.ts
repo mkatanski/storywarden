@@ -44,7 +44,7 @@ function sessionSpec(workDir: string, instructions = 'GM rules'): AgentSessionSp
   return { instructions, toolAccess: { tools: [], mcpStdio }, workDir };
 }
 
-describe('createCodexAgentRuntime sessions', () => {
+describe('CodexRuntime sessions', () => {
   it('opens a session with the preamble, the instructions and the MCP server in the client config', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient([]);
@@ -123,7 +123,7 @@ describe('createCodexAgentRuntime sessions', () => {
   });
 });
 
-describe('createCodexAgentRuntime generate', () => {
+describe('CodexRuntime generate', () => {
   const draftSchema = z.object({ title: z.string().min(1), synopsis: z.string().min(1) });
 
   it('generates structured output with the schema as JSON Schema', async () => {

@@ -18,7 +18,7 @@ import { loadConfig } from '@storywarden/core/config';
  * A short solo session played end to end. Only the model is scripted: a stand-in for the Codex SDK
  * client replays the GM's tool calls and replies. Everything below it is production code. The live
  * session builds each GM prompt and turn context, the GM session writes the turn context file, the
- * Codex adapter (`createCodexAgentRuntime`) hands the stand-in its real MCP launch config, and
+ * Codex adapter (`CodexRuntime`) hands the stand-in its real MCP launch config, and
  * every GM run launches the MCP server
  * from that config as a child process and calls its tools over stdio against a temporary SQLite
  * database, as `codex exec` does.
