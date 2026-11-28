@@ -2,18 +2,17 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { testAppPaths } from '../../testing/app-paths';
+import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('createPersistentToolRegistry', () => {
+describe('SessionTools', () => {
   it('reconciles existing campaign characters into runtime state on registry startup without repeating unchanged events', async () => {
     const dataDir = await createTempDir();
     const session = await createLiveSession(

@@ -1,95 +1,66 @@
-import path from 'node:path';
 import type { INestApplicationContext } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { afterEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { openPlayStorage } from '../../testing/play-storage';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { createPersistentToolRegistry } from '../../tool-server.entry';
+import { createMcpServer, startMcpServer } from './server';
+import { SessionTools } from './session-tools';
+import { cleanupTempDirs, seedCampaignSession } from './testing/session-fixture';
 
-// Records the application context of every registry, so a test can check that it closed the
+// Records the application context the server creates, so a test can check that it closed the
 // connection again.
-const { createdApps } = vi.hoisted(() => ({ createdApps: [] as INestApplicationContext[] }));
+const createContext = vi.spyOn(NestFactory, 'createApplicationContext');
 
-vi.mock('../../play-application.entry', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../play-application.entry')>();
-
-  return {
-    createPlayApplication: async (options: Parameters<typeof actual.createPlayApplication>[0]) => {
-      const app = await actual.createPlayApplication(options);
-      createdApps.push(app);
-      return app;
-    }
-  };
-});
+function createdApps(): Promise<INestApplicationContext[]> {
+  return Promise.all(
+    createContext.mock.results.flatMap((result) => (result.type === 'return' ? [result.value] : []))
+  );
+}
 
 afterEach(async () => {
-  await Promise.all(createdApps.splice(0).map((app) => app.close()));
+  await Promise.all((await createdApps()).map((app) => app.close()));
+  createContext.mockClear();
   await cleanupTempDirs();
 });
 
-/** A database with one campaign pinned to example-fantasy@0.2.0 and one session of it. */
-async function seedCampaignSession() {
-  const dataFile = path.join(await createTempDir(), 'codex-dm.sqlite');
-  const storage = openPlayStorage(dataFile);
-  const { campaigns, sessions } = storage.campaign;
-  const campaignId = campaigns.create({
-    name: 'Lifecycle',
-    playMode: 'solo',
-    systemModuleId: 'example-fantasy',
-    systemModuleVersion: '0.2.0'
-  });
-  const sessionId = sessions.create({ campaignId, title: 'Session 1' });
+async function onlyConnection() {
+  const apps = await createdApps();
 
-  storage.db.close();
+  expect(apps).toHaveLength(1);
 
-  return {
-    campaignId,
-    dataFile,
-    systemsRoot: REPO_SYSTEMS_ROOT,
-    systemId: 'example-fantasy',
-    systemVersion: '0.2.0',
-    sessionId
-  };
+  return defined(apps[0], 'application context').get<GameDatabase>(GameDatabase).connection;
 }
 
-function onlyConnection() {
-  expect(createdApps).toHaveLength(1);
-
-  return defined(createdApps[0], 'application context').get<GameDatabase>(GameDatabase).connection;
-}
-
-describe('createPersistentToolRegistry', () => {
+describe('the MCP server application context', () => {
   it('serves the tools from a context that close() closes, and closing twice is safe', async () => {
-    const tools = await createPersistentToolRegistry(await seedCampaignSession());
+    const app = await createMcpServer(await seedCampaignSession());
 
-    await expect(tools.registry.execute('list_characters', {})).resolves.toEqual({
+    await expect(app.get(SessionTools).open().execute('list_characters', {})).resolves.toEqual({
       characters: []
     });
-    expect(onlyConnection().open).toBe(true);
+    expect((await onlyConnection()).open).toBe(true);
 
-    await tools.close();
+    await app.close();
 
-    expect(onlyConnection().open).toBe(false);
-    await expect(tools.close()).resolves.toBeUndefined();
+    expect((await onlyConnection()).open).toBe(false);
+    await expect(app.close()).resolves.toBeUndefined();
   });
 
   it('closes its context before rethrowing when the session is missing', async () => {
     const options = await seedCampaignSession();
 
-    await expect(
-      createPersistentToolRegistry({ ...options, sessionId: 'missing-session' })
-    ).rejects.toThrow('Missing session: missing-session');
-    expect(onlyConnection().open).toBe(false);
+    await expect(startMcpServer({ ...options, sessionId: 'missing-session' })).rejects.toThrow(
+      'Missing session: missing-session'
+    );
+    expect((await onlyConnection()).open).toBe(false);
   });
 
   it('closes its context before rethrowing when the campaign is missing', async () => {
     const options = await seedCampaignSession();
 
-    await expect(
-      createPersistentToolRegistry({ ...options, campaignId: 'missing-campaign' })
-    ).rejects.toThrow('Missing campaign: missing-campaign');
-    expect(onlyConnection().open).toBe(false);
+    await expect(startMcpServer({ ...options, campaignId: 'missing-campaign' })).rejects.toThrow(
+      'Missing campaign: missing-campaign'
+    );
+    expect((await onlyConnection()).open).toBe(false);
   });
 });

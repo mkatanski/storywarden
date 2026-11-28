@@ -1,20 +1,18 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
-import { createPersistentToolRegistry } from '../../tool-server.entry';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { testAppPaths } from '../../testing/app-paths';
-import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
+import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('createPersistentToolRegistry', () => {
+describe('SessionTools', () => {
   it('loads the pinned module from the systems root it is given', async () => {
     const dataDir = await createTempDir();
     const emptySystemsRoot = await createTempDir();
@@ -30,9 +28,9 @@ describe('createPersistentToolRegistry', () => {
       sessionId: session.session.id
     };
 
-    await expect(
-      createPersistentToolRegistry({ ...options, systemsRoot: emptySystemsRoot })
-    ).rejects.toThrow(/ENOENT/);
+    await expect(openToolRegistry({ ...options, systemsRoot: emptySystemsRoot })).rejects.toThrow(
+      /ENOENT/
+    );
 
     const registry = await openToolRegistry({ ...options, systemsRoot: REPO_SYSTEMS_ROOT });
 
@@ -179,7 +177,7 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,
@@ -200,7 +198,7 @@ describe('createPersistentToolRegistry', () => {
     db.close();
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId: 'campaign-1',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,
@@ -224,7 +222,7 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId: 'missing-campaign',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,
@@ -266,7 +264,7 @@ describe('createPersistentToolRegistry', () => {
     });
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,
@@ -296,7 +294,7 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,

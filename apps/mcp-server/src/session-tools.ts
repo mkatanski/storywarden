@@ -6,43 +6,23 @@ import {
 } from '@storywarden/characters';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import { GameSystemRegistry } from '@storywarden/game-systems';
-import { SessionStartup } from '../live-session/session-startup';
-import { campaignContextOf, sessionContextOf } from '../play-contexts';
-import { TurnContextFiles } from '../ports/turn-context-files.port';
-import { ToolRegistries } from './tool-registries';
-
-export type PersistentToolRegistryOptions = {
-  campaignId: string;
-  dataFile: string;
-  /** The folder the pinned module `systemId@systemVersion` is loaded from. */
-  systemsRoot: string;
-  systemId: string;
-  systemVersion: string;
-  sessionId: string;
-  turnContextFile?: string;
-  /**
-   * Replaces the character rules lookups that the pinned module's advancement provider serves;
-   * specs pass their own. A module that compiles advancement needs an advancement lookup: without
-   * one the registry is refused.
-   */
-  characterRulesLookups?: CharacterRulesLookups;
-};
-
-/** The tools of one session, served from an application context of their own. */
-export type SessionTools = {
-  readonly registry: SessionToolRegistry;
-  /** Closes the application context, and with it the database connection; twice is safe. */
-  close(): Promise<void>;
-};
+import {
+  campaignContextOf,
+  sessionContextOf,
+  SessionStartup,
+  ToolRegistries,
+  TurnContextFiles
+} from '@storywarden/play';
+import { McpServerArgs } from './mcp-server-args';
 
 /**
- * Serves the tools of one session over the application context's database, as the MCP server
- * process does: each call attributes its events to the turn the turn context file names at that
- * moment.
+ * The tools of the one session the process serves, over the application context's database: each
+ * call attributes its events to the turn the turn context file names at that moment.
  */
 @Injectable()
-export class PersistentToolRegistries {
+export class SessionTools {
   constructor(
+    private readonly args: McpServerArgs,
     private readonly campaigns: CampaignRepository,
     private readonly sessions: SessionRepository,
     private readonly systems: GameSystemRegistry,
@@ -57,49 +37,50 @@ export class PersistentToolRegistries {
    * step and returns the session's tool registry. `record_narrative_influence` is listed only
    * with a turn context file.
    */
-  open(options: PersistentToolRegistryOptions): SessionToolRegistry {
-    const campaign = this.campaigns.get(options.campaignId);
+  open(): SessionToolRegistry {
+    const { args } = this;
+    const campaign = this.campaigns.get(args.campaignId);
 
     if (!campaign) {
-      throw new Error(`Missing campaign: ${options.campaignId}`);
+      throw new Error(`Missing campaign: ${args.campaignId}`);
     }
 
     if (
-      campaign.systemModuleId !== options.systemId ||
-      campaign.systemModuleVersion !== options.systemVersion
+      campaign.systemModuleId !== args.systemId ||
+      campaign.systemModuleVersion !== args.systemVersion
     ) {
       throw new Error(
-        `Campaign ${options.campaignId} is pinned to ${campaign.systemModuleId}@${campaign.systemModuleVersion}, but registry requested ${options.systemId}@${options.systemVersion}`
+        `Campaign ${args.campaignId} is pinned to ${campaign.systemModuleId}@${campaign.systemModuleVersion}, but registry requested ${args.systemId}@${args.systemVersion}`
       );
     }
 
-    const session = this.sessions.get(options.sessionId);
+    const session = this.sessions.get(args.sessionId);
 
     if (!session) {
-      throw new Error(`Missing session: ${options.sessionId}`);
+      throw new Error(`Missing session: ${args.sessionId}`);
     }
 
-    if (session.campaignId !== options.campaignId) {
+    if (session.campaignId !== args.campaignId) {
       throw new Error(
-        `Session ${options.sessionId} belongs to campaign ${session.campaignId}, but registry requested campaign ${options.campaignId}`
+        `Session ${args.sessionId} belongs to campaign ${session.campaignId}, but registry requested campaign ${args.campaignId}`
       );
     }
 
-    const pin = { systemModuleId: options.systemId, systemModuleVersion: options.systemVersion };
+    const pin = { systemModuleId: args.systemId, systemModuleVersion: args.systemVersion };
     assertAdvancementDerivedStateLookupConfigured({
       system: this.systems.get(pin),
       advancementDerivedStateLookup: this.rulesLookups.advancementDerivedStateLookup(pin),
-      consumer: 'createPersistentToolRegistry'
+      consumer: 'the MCP server'
     });
 
-    const sessionContext = sessionContextOf(campaignContextOf(campaign), options.sessionId, () =>
-      this.turnContextFiles.read(options.turnContextFile)
+    const sessionContext = sessionContextOf(campaignContextOf(campaign), args.sessionId, () =>
+      this.turnContextFiles.read(args.turnContextFile)
     );
 
     this.startup.run(sessionContext);
 
     return this.toolRegistries
-      .create({ turnContextAvailable: options.turnContextFile !== undefined })
+      .create({ turnContextAvailable: args.turnContextFile !== undefined })
       .forSession(sessionContext);
   }
 }

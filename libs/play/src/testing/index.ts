@@ -1,7 +1,10 @@
 // Test support that specs in other projects import as `@storywarden/play/testing`.
 // Production code never imports it.
 export { createLiveSession } from '../live-session.entry';
-export { createPersistentToolRegistry } from '../tool-server.entry';
+export {
+  createCapabilityEnabledSystem,
+  createSpellGrantRulesLookups
+} from './capability-enabled-system';
 export { openPlayStorage } from './play-storage';
 export type { PlayStorage } from './play-storage';
 export { testAppPaths } from './app-paths';

@@ -1,20 +1,21 @@
 import { pathToFileURL } from 'node:url';
 import { parseMcpServerArgs } from '@storywarden/play';
-import { startMcpServer } from './server';
 import { toErrorMessage } from '@storywarden/shared/util';
+import { startMcpServer } from './server';
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startMcpServer(parseMcpServerArgs(process.argv.slice(2)))
-    .then((tools) => {
-      // Codex ends the session by closing stdin; the database connection closes with it.
+    .then((app) => {
+      // Codex ends the session by closing stdin, and a process can also be told to stop; either
+      // way the application context closes, and the database connection with it.
+      app.enableShutdownHooks(['SIGTERM', 'SIGHUP']);
       process.stdin.once('end', () => {
-        void tools.close();
+        void app.close();
       });
+      console.error('codex-dm MCP server running on stdio');
     })
     .catch((error: unknown) => {
-      const message = toErrorMessage(error);
-
-      console.error(message);
+      console.error(toErrorMessage(error));
       process.exitCode = 1;
     });
 }
