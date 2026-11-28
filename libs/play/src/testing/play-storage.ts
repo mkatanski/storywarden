@@ -16,8 +16,8 @@ import { createCampaignProviders } from '@storywarden/campaigns/testing';
 import { CombatantRemover, CombatService } from '@storywarden/combat';
 import {
   CombatProjector,
-  SqliteCombatStateRepository,
-  SqliteProgressionRepository
+  DrizzleCombatStateRepository,
+  DrizzleProgressionRepository
 } from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
@@ -46,7 +46,7 @@ export function openPlayStorage(dataFile: string) {
   const advancementProviders = new BuiltInAdvancementProviders();
   const rulesLookups = new RegistryCharacterRulesLookups(systems, advancementProviders);
   const explanations = new DrizzleExplanationRepository(drizzle);
-  const combatState = new SqliteCombatStateRepository(database);
+  const combatState = new DrizzleCombatStateRepository(drizzle);
   const characters = createCharacterProviders({
     database,
     databaseOptions,
@@ -78,7 +78,7 @@ export function openPlayStorage(dataFile: string) {
     rulesLookups,
     characters,
     combatService: new CombatService(
-      new SqliteProgressionRepository(database),
+      new DrizzleProgressionRepository(drizzle),
       combatState,
       new CombatProjector(combatState),
       eventLog,

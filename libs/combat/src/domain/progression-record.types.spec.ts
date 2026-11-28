@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  seedCampaign,
-  seedSession,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
-import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
+import { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';
 import {
   parseActiveRestMetadata,
   parseProgressionRecordDrafts,
@@ -143,7 +138,6 @@ const validDrafts: ProgressionRecordDraft[] = [
 function seedProgression() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
 
   const campaignId = seedCampaign(db, {
@@ -165,9 +159,9 @@ function seedProgression() {
   return {
     db,
     sessionId,
-    progression: new SqliteProgressionRepository(database),
+    progression: new DrizzleProgressionRepository(drizzle),
     append: (records: ProgressionRecordDraft[]) =>
-      new SqliteProgressionRepository(database).appendBatch({
+      new DrizzleProgressionRepository(drizzle).appendBatch({
         sessionId,
         originTurnId: turn.id,
         originPolicyVersionId: 1,

@@ -45,7 +45,7 @@ describe('the layer rule', () => {
     ['libs/combat/src/domain/probe.ts', '../application/combat.service'],
     [
       'libs/combat/src/domain/probe.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ],
     ['libs/combat/src/domain/nested/probe.ts', '../../presenters/mcp/combat.tools'],
     ['libs/combat/src/application/probe.ts', '../presenters/mcp/combat.tools'],
@@ -89,18 +89,18 @@ describe('the layer rule', () => {
     ['libs/combat/src/presenters/mcp/probe.ts', '../../domain/combat.types'],
     [
       'libs/combat/src/combat.module.ts',
-      './infrastructure/persistence/sqlite-progression.repository'
+      './infrastructure/persistence/drizzle-progression.repository'
     ],
     ['libs/combat/src/index.ts', './presenters/mcp/combat.tools'],
     ['libs/play/src/testing/play-application.ts', '../play.module'],
     ['libs/play/src/testing/live-session.ts', '../application/live-session/live-sessions'],
     [
       'libs/combat/src/testing/probe.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ],
     [
       'libs/combat/src/domain/probe.spec.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ]
   ])('accepts %s importing %s', async (file, source) => {
     expect(await lint(file, importFrom(source))).toEqual([]);
