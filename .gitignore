@@ -1,6 +1,7 @@
 .worktrees/
 node_modules
 dist
+out-tsc
 .env
 !.env.example
 .codex-dm-data

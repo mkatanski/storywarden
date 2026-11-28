@@ -73,6 +73,7 @@
           "{workspaceRoot}/eslint.config.mjs",
           "{workspaceRoot}/vitest.config.mts",
           "{workspaceRoot}/tsconfig.json",
+          "{workspaceRoot}/tsconfig.tools.json",
           "{workspaceRoot}/tsconfig.base.json",
           {
             "externalDependencies": [
@@ -82,13 +83,12 @@
         ]
       },
       "typecheck": {
-        "command": "tsc --noEmit",
+        "command": "tsc --build tsconfig.tools.json",
         "cache": true,
         "inputs": [
-          "{workspaceRoot}/tsconfig.json",
+          "{workspaceRoot}/tsconfig.tools.json",
           "{workspaceRoot}/tsconfig.base.json",
           "{workspaceRoot}/tools/build/**/*",
-          "{workspaceRoot}/eslint/**/*",
           "{workspaceRoot}/vitest.config.mts",
           "{workspaceRoot}/apps/*/rolldown.config.ts",
           "{workspaceRoot}/apps/*/package.json",
@@ -98,6 +98,9 @@
               "typescript"
             ]
           }
+        ],
+        "outputs": [
+          "{workspaceRoot}/out-tsc/tools"
         ]
       }
     }

@@ -1,0 +1,37 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts"],
+  "references": [
+    {
+      "path": "../plugins/dnd5e-srd-v1/tsconfig.lib.json"
+    },
+    {
+      "path": "../rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../checks/tsconfig.lib.json"
+    },
+    {
+      "path": "../narrative/tsconfig.lib.json"
+    },
+    {
+      "path": "../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../characters/tsconfig.lib.json"
+    },
+    {
+      "path": "../shared/tsconfig.lib.json"
+    },
+    {
+      "path": "../combat/tsconfig.lib.json"
+    }
+  ]
+}
