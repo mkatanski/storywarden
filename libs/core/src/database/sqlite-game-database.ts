@@ -1,6 +1,7 @@
 import type { OnModuleDestroy } from '@nestjs/common';
-import { createDatabase, runMigrations, type GameDb } from './database';
+import { createDatabase, type GameDb } from './database';
 import { GameDatabase } from './game-database';
+import { runMigrations } from './migration-runner';
 
 /**
  * The connection `DatabaseModule` provides: opened and migrated when the application context

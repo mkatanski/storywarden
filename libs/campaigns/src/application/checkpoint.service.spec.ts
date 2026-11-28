@@ -2,8 +2,8 @@ import { describe, it } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteEventLogRepository } from '@storywarden/audit/testing';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { CharacterScope } from '@storywarden/characters';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
@@ -18,8 +18,9 @@ function createCheckpointFixture() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const sessions = new SqliteSessionRepository(database);
-  const eventLog = new SqliteEventLogRepository(database);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
   const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
   const campaignId = new SqliteCampaignRepository(database).create({
     name: 'Session runtime',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '../database/database';
+import { createDatabase } from '../database/database';
+import { runMigrations } from '../database/migration-runner';
 import { seedCampaign, seedSession } from './game-db-seeds';
 
 function migratedDatabase() {

@@ -1,23 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import { DrizzleDatabase, runInTransaction, type DrizzleDb } from '@storywarden/core/database';
 import type { OwnerAuditEntry } from '../../domain/audit.types';
 import {
   ExplanationRepository,
   type CreateExplanationInput
 } from '../../application/ports/explanation.repository';
-import { ExplanationCommands } from './sqlite-explanation-repository/commands';
-import { ExplanationQueries } from './sqlite-explanation-repository/queries';
+import { ExplanationCommands } from './drizzle-explanation-repository/commands';
+import { ExplanationQueries } from './drizzle-explanation-repository/queries';
 
-/** The turn explanations in `turn_explanations`, on the connection `DatabaseModule` provides. */
+/** The turn explanations in `turn_explanations`, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteExplanationRepository extends ExplanationRepository {
-  private readonly db: GameDb;
+export class DrizzleExplanationRepository extends ExplanationRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: ExplanationQueries;
   private readonly commands: ExplanationCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new ExplanationQueries(this.db);
     this.commands = new ExplanationCommands(this.db);
   }

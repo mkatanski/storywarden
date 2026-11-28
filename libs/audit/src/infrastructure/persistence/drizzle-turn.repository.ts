@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import { DrizzleDatabase, runInTransaction, type DrizzleDb } from '@storywarden/core/database';
 import type { StartedTurn, TurnRecord } from '../../domain/turn.types';
 import {
   TurnRepository,
@@ -8,19 +8,19 @@ import {
   type RecordGmResponseEventIdInput,
   type StartTurnInput
 } from '../../application/ports/turn.repository';
-import { TurnCommands } from './sqlite-turn-repository/commands';
-import { TurnQueries } from './sqlite-turn-repository/queries';
+import { TurnCommands } from './drizzle-turn-repository/commands';
+import { TurnQueries } from './drizzle-turn-repository/queries';
 
-/** The turns in the `turns` table, on the connection `DatabaseModule` provides. */
+/** The turns in the `turns` table, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteTurnRepository extends TurnRepository {
-  private readonly db: GameDb;
+export class DrizzleTurnRepository extends TurnRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: TurnQueries;
   private readonly commands: TurnCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new TurnQueries(this.db);
     this.commands = new TurnCommands(this.db);
   }

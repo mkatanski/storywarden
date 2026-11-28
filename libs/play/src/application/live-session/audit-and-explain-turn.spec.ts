@@ -4,7 +4,11 @@ import { afterEach, describe, it } from 'vitest';
 import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import {
+  createScriptedAgentRuntime,
+  gameDatabaseOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
@@ -13,9 +17,9 @@ import {
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
 import {
-  SqliteExplanationRepository,
-  SqliteTurnRepository,
-  SqliteEventLogRepository
+  DrizzleExplanationRepository,
+  DrizzleTurnRepository,
+  DrizzleEventLogRepository
 } from '@storywarden/audit/testing';
 import { SqlitePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
@@ -58,9 +62,9 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -104,9 +108,9 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -154,10 +158,10 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
-    const eventLog = new SqliteEventLogRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
+    const eventLog = new DrizzleEventLogRepository(database);
 
     await session.runGmTurn('Inspect the hidden chamber.');
 
@@ -209,9 +213,9 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -312,9 +316,9 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -346,12 +350,13 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const sessions = new SqliteSessionRepository(database);
-    const turns = new SqliteTurnRepository(database);
-    const eventLog = new SqliteEventLogRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const turns = new DrizzleTurnRepository(drizzle);
+    const eventLog = new DrizzleEventLogRepository(drizzle);
+    const explanations = new DrizzleExplanationRepository(drizzle);
     const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
 
     campaigns.ensure({
@@ -502,7 +507,7 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const turns = new DrizzleTurnRepository(drizzleDatabaseOn(db));
     const foreignTurn = turns.getLatestForSession(firstSession.session.id);
 
     if (!foreignTurn) {

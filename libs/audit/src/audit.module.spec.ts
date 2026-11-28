@@ -8,9 +8,9 @@ import { AuditModule } from './audit.module';
 import { EventLogRepository } from './application/ports/event-log.repository';
 import { ExplanationRepository } from './application/ports/explanation.repository';
 import { TurnRepository } from './application/ports/turn.repository';
-import { SqliteEventLogRepository } from './infrastructure/persistence/sqlite-event-log.repository';
-import { SqliteExplanationRepository } from './infrastructure/persistence/sqlite-explanation.repository';
-import { SqliteTurnRepository } from './infrastructure/persistence/sqlite-turn.repository';
+import { DrizzleEventLogRepository } from './infrastructure/persistence/drizzle-event-log.repository';
+import { DrizzleExplanationRepository } from './infrastructure/persistence/drizzle-explanation.repository';
+import { DrizzleTurnRepository } from './infrastructure/persistence/drizzle-turn.repository';
 
 /**
  * A provider outside `AuditModule` that injects every port the module exports. `moduleRef.get`
@@ -45,12 +45,12 @@ afterEach(async () => {
 });
 
 describe('AuditModule', () => {
-  it('exports each repository port, bound to its SQLite adapter', async () => {
+  it('exports each repository port, bound to its Drizzle adapter', async () => {
     const { eventLog, turns, explanations } = (await compileAuditModule()).get(AuditConsumer);
 
-    expect(eventLog).toBeInstanceOf(SqliteEventLogRepository);
-    expect(turns).toBeInstanceOf(SqliteTurnRepository);
-    expect(explanations).toBeInstanceOf(SqliteExplanationRepository);
+    expect(eventLog).toBeInstanceOf(DrizzleEventLogRepository);
+    expect(turns).toBeInstanceOf(DrizzleTurnRepository);
+    expect(explanations).toBeInstanceOf(DrizzleExplanationRepository);
   });
 
   it('exports an event log, turns and explanations over one database', async () => {

@@ -1,10 +1,10 @@
-import type { GameDb } from '@storywarden/core/database';
+import type { GameDb, RunResult } from '@storywarden/core/database';
 import type { ParsedRulesPack } from '../../../application/rules-pack';
 
 type PackCompendiumRecord = ParsedRulesPack['compendium']['records'][number];
 
 /** A prepared write statement; pack indexing only runs its statements. */
-type WriteStatement = Pick<ReturnType<GameDb['prepare']>, 'run'>;
+type WriteStatement = { run(...params: unknown[]): RunResult };
 
 /**
  * Writes a parsed rules pack into the rules tables: its sections, compendium records with their

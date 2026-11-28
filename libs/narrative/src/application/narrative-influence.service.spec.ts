@@ -3,12 +3,12 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn, gameDatabaseOn } from '@storywarden/core/testing';
+import { transactionRunnerOn, gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import {
-  SqliteEventLogRepository,
-  SqliteExplanationRepository,
-  SqliteTurnRepository
+  DrizzleEventLogRepository,
+  DrizzleExplanationRepository,
+  DrizzleTurnRepository
 } from '@storywarden/audit/testing';
 import { NarrativeInfluenceService } from './narrative-influence.service';
 import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
@@ -28,6 +28,7 @@ function seedPendingInfluence() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
 
   const campaignId = new SqliteCampaignRepository(database).create({
     name: 'Ashfall',
@@ -40,10 +41,10 @@ function seedPendingInfluence() {
     campaignId,
     title: 'Session 1'
   });
-  const turns = new SqliteTurnRepository(database);
+  const turns = new DrizzleTurnRepository(drizzle);
   const turn = turns.start({ sessionId, policyVersionId: 1 });
-  const eventLog = new SqliteEventLogRepository(database);
-  const explanations = new SqliteExplanationRepository(database);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
+  const explanations = new DrizzleExplanationRepository(drizzle);
   const pending = new SqlitePendingNarrativeInfluenceRepository(database);
   const service = new NarrativeInfluenceService(
     transactionRunnerOn(db),

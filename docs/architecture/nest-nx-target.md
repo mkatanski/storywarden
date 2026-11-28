@@ -1261,8 +1261,99 @@ Each context's Drizzle adapters import the tables they use from there.
 Why: foreign keys cross contexts (a character row references its campaign), and a Drizzle table
 that references another must import it. Per-context schema files in each library would make
 `characters` import `campaigns`, a cycle. The database also has one migration history, which
-`core` already owns (`migrations/0001_baseline.sql`). A context still writes only its own tables;
-reading another context's tables in a join stays allowed, as today.
+`core` already owns (`libs/core/src/database/migrations/`). A context still writes only its own
+tables; reading another context's tables in a join stays allowed, as today.
+
+### 8.2 Repositories on Drizzle
+
+SW-86 moved audit's adapters to Drizzle; SW-87 to SW-90 move the other libraries' adapters the same
+way, without schema changes. Behaviour stays identical: the same SQL semantics, results, ordering,
+error texts and transaction boundaries.
+
+**File layout.**
+
+- The tables are in `libs/core/src/database/schema/<context>.schema.ts`, exported by name from
+  `@storywarden/core/database` (`eventLog`, `turns`, `campaigns`, …). An adapter imports the tables
+  it reads, another context's included (a reference check, a join); it writes only its own.
+- The adapter is `Drizzle<Name>Repository` in `infrastructure/persistence/drizzle-<name>.repository.ts`,
+  its collaborators in `drizzle-<name>-repository/`. Move the `sqlite-*` file and folder first
+  (`git mv`), then rewrite them, so the history follows. It injects `DrizzleDatabase`, keeps
+  `database.db` as `private readonly db: DrizzleDb`, and hands it to its collaborators. The module
+  binds the port to it, `testing/index.ts` exports it in place of the `Sqlite*` class, and specs
+  build it with `new DrizzleXRepository(drizzleDatabaseOn(db))` (`@storywarden/core/testing`).
+- `GameDatabase`, `prepareRowQuery`, `prepareExistsQuery` and `GameDb` are for the raw-SQL adapters
+  that remain; a converted adapter uses none of them.
+
+**Writing queries.**
+
+- Build each query where it runs, on the root client:
+  `this.db.select({ … }).from(turns).where(eq(turns.id, id))`. Values are typed against the
+  columns. Do not cache prepared statements in the constructor as the raw-SQL adapters did:
+  compiling a query costs microseconds, and a query built where it runs reads like the SQL it
+  replaces.
+- Run every query through core's helpers: `selectRows(query, shape)`, `selectRow(query, shape)`
+  (`undefined` when no row matches), `selectExists(query)` and `runStatement(statement)`. Never
+  call `.all()`, `.get()` or `.run()` yourself. Drizzle wraps a failed statement's error in a
+  `DrizzleQueryError` whose message is the SQL; the helpers rethrow the driver's error, so callers
+  keep reading `FOREIGN KEY constraint failed` or `database is locked`, and checks of `error.code`
+  (rules' FTS syntax errors) keep working.
+- Select explicit fields named as the old SQL aliases (`{ eventId: eventLog.id, … }`), and pass the
+  zod row schema of the old query with its label as `shape`: every row is still checked, so
+  `Unexpected <label> row read from the database: …` stays, and so does the check of a column the
+  database does not constrain (`event_log.visibility`).
+- An insert names the columns the old `INSERT` named. Drizzle writes every column: `NULL` for an
+  omitted nullable one, and the schema's default for an omitted one with a default, which the
+  schema spec pins to the database's. Take an inserted id from `lastInsertRowid` as before. Use
+  `.returning({ … })` only where the old SQL had `RETURNING` (combat's progression repository),
+  and read it through `selectRow` or `selectRows`.
+- Conflict clauses keep their exact semantics:
+  - `ON CONFLICT (a, b) DO UPDATE SET c = excluded.c` becomes
+    ``.onConflictDoUpdate({ target: [t.a, t.b], set: { c: sql`excluded.c` } })``, with every
+    `excluded.` reference and every other `SET` term (`` updatedAt: sql`CURRENT_TIMESTAMP` ``) of
+    the old statement.
+  - `INSERT OR REPLACE` and `INSERT OR IGNORE` stay whole raw statements,
+    ``runStatement({ run: () => this.db.run(sql`INSERT OR REPLACE …`) })``. `OR REPLACE` deletes
+    the conflicting row first, so its `ON DELETE CASCADE` children go too (a replaced
+    `compendium_records` row takes its `compendium_facets` with it), which `onConflictDoUpdate`
+    does not do, and the insert builder has no `orReplace`. `OR IGNORE` also skips rows that break `NOT NULL` or `CHECK`, while
+    `onConflictDoNothing()` skips only uniqueness conflicts.
+- An update sets an expression with `sql`: `` completedAt: sql`CURRENT_TIMESTAMP` ``, or
+  `` gmResponseEventId: sql`COALESCE(${turns.gmResponseEventId}, ${eventId})` ``.
+- Transactions keep their boundaries: `runInTransaction(this.db, () => …)` with the Drizzle client,
+  where the raw-SQL adapter had it. Not Drizzle's `db.transaction`, and no `tx` handle passed
+  around: on the one connection every statement runs inside the open transaction (section 8).
+
+**When to use raw `sql`.**
+
+- Inside the query builder, for what it has no operator for: `COALESCE(MAX(…), 0) + 1`,
+  `CURRENT_TIMESTAMP`, a constant in an existence check (``select({ found: sql`1` })``),
+  `COLLATE NOCASE`, and FTS5's `MATCH` and `rank`.
+- A raw `sql` field of a select comes back as a `bigint`: better-sqlite3 runs a mapped select with
+  safe integers, and only columns decode them. Map it:
+  ``sql`COALESCE(MAX(${turns.sequence}), 0) + 1`.mapWith(Number)``.
+- The FTS5 tables have no Drizzle table. Select from them with ``.from(sql`rules_sections_fts`)``
+  and raw fields. A whole statement in raw SQL, such as an FTS5 insert or delete, runs as
+  ``runStatement({ run: () => this.db.run(sql`…`) })``, so it still goes through the helper.
+
+**JSON columns.** They stay `text()` columns, never `text({ mode: 'json' })`, which parses without
+a schema and fails with a bare `SyntaxError`. Write `JSON.stringify(value)`; read the text and parse
+it with `parseJsonColumn(schema, text, { column, owner })`, or the library's own parser where it has
+one (`turn_explanations.state_ids_json`), so the `Invalid <column> stored for <owner>` texts stay. A
+text column with a fixed set of values stays a plain `text()` too; zod narrows it as the row is
+read.
+
+**Result order.** Translate every `ORDER BY` term, tie-breakers included, in order:
+`.orderBy(desc(turnExplanations.createdAt), desc(turnExplanations.eventLogId))`, `asc()` or the bare
+column for `ASC`, and keep `.limit(n)`. A query without `ORDER BY` stays without one. The
+repository specs, the golden session and the MCP stdio snapshot pin the order.
+
+**Schema changes** (none in SW-87 to SW-90). Change the schema file, then run
+`npx drizzle-kit generate --name <change>` from the workspace root (`drizzle.config.ts`), which writes
+the next folder into `libs/core/src/database/migrations/`. Review its SQL: a rebuild of
+`encounter_states` or `combatant_slot_states` (`__new_<table>`) drops `DEFERRABLE`, and FTS5 tables
+are not in the schema, so those migrations are written by hand (`--custom`). The schema spec
+(`schema/schema.spec.ts`) fails until the newest snapshot matches the schema, and the migration
+runner's spec shows how to test a migration on a copy of the folder.
 
 ---
 
@@ -2342,6 +2433,74 @@ sections above leave open:
   20 runs after 2 warm-ups, `main`'s build and this one interleaved twice at a load average of
   about 4: `main` 248 and 299 ms median (237 ms minimum), this build 238 and 243 ms median (232 ms
   minimum). The spike estimated about 250 ms; the app's root module adds nothing measurable.
+
+### How SW-86 applied it
+
+The Drizzle foundation, with audit as the pilot. Where it forced a choice the sections above leave
+open, or had to deviate:
+
+- **Versions.** `drizzle-orm` and `drizzle-kit` `1.0.0-rc.6` and `@types/better-sqlite3` `9.6.0`,
+  pinned exactly; the TUI and module-check list `drizzle-orm` among their external packages, and
+  the MCP server bundles it (its bundle grew from 2.9 to 3.2 MB; on a loaded machine its start to
+  the first `tools/list` stayed within the noise of main's, about 340 ms for both). `GameDb` is better-sqlite3's `Database`, an interface that
+  extends it rather than a type alias: the typings keep `Database` in a namespace they do not
+  export, so another project's declarations could not name an alias of it.
+- **No `@nestjs/drizzle` and no `DrizzleModule`.** `@nestjs/drizzle` injects with a string token,
+  which 4.1 rules out, and would own a connection of its own. `DatabaseModule` provides the second
+  token 4.1 announces, the abstract class `DrizzleDatabase` (`db: DrizzleDb`), as
+  `SqliteDrizzleDatabase`: `drizzle({ client })` on the connection of `GameDatabase`, which still
+  opens it with its pragmas, migrates it and closes it with the context.
+- **Transactions.** `DrizzleTransactionRunner` replaces `SqliteTransactionRunner`; it runs the work
+  through `runInTransaction` on the Drizzle client's connection, which is section 8's
+  `db.$client.transaction(…)()`, and rolls back work that returns a promise. `runInTransaction`
+  takes the connection or the Drizzle client, so a converted adapter keeps its
+  `runInTransaction(this.db, …)` lines. The specs pin nesting across Drizzle and raw SQL in both
+  directions.
+- **Migrations.** `0001_baseline.sql` moved verbatim into drizzle-kit's folder format as
+  `migrations/20261128124509_baseline/migration.sql`, with a `--> statement-breakpoint` comment
+  after each statement; `snapshot.json` is what `drizzle-kit generate` wrote for the schema.
+  `runMigrations(db, folder?)` (`migration-runner.ts`) is the own runner of section 8, over
+  `readMigrationFiles`: it plans without writing, so an up-to-date database takes no write lock,
+  then plans again inside one immediate transaction, with foreign keys off around it and
+  `PRAGMA foreign_key_check` before the commit. All pending migrations run in that one
+  transaction, all or none, as Drizzle's own migrator does, where the old runner used one per
+  migration. History goes to `__drizzle_migrations` in Drizzle's columns. A legacy history of
+  exactly the baseline is adopted (the baseline recorded, `schema_migrations` dropped, no data
+  touched); an empty one gets the baseline run; any other is refused with the old error text. A
+  history that names a migration this version lacks fails with an error that says a newer version
+  of the app migrated the database and names the unknown migrations. The builds copy each
+  `migration.sql` to `dist/migrations/<migration>/`. `drizzle.config.ts` sits at the workspace
+  root; Prettier skips the snapshots and GitHub collapses them (`.gitattributes`).
+- **One-way takeover.** A build from before SW-86 cannot open an adopted database: its runner
+  finds no `schema_migrations` row and runs the baseline again, which fails with
+  `table campaigns already exists` inside its transaction. It leaves an empty `schema_migrations`,
+  which the next start of a current build drops. The README says so.
+- **The schema.** 35 tables in six files, with explicit column names, the hand-added `unique()` of
+  `turns`, `progression_records` and `relationship_states`, the two `DEFERRABLE` foreign keys
+  declared without the clause, and no FTS5 table. CHECKs are named `<table>_<column>_check`
+  (the baseline's are unnamed; the names reach only DDL that drizzle-kit writes). No `enum` on text
+  columns and no JSON mode (8.2). `schema/schema.spec.ts` builds a database from the DDL that
+  drizzle-kit's API generates for the schema and compares it with one built by the old runner,
+  table by table through `PRAGMA table_xinfo`, `foreign_key_list`, `index_list` and
+  `index_xinfo` plus the CHECK texts: equal except the two `DEFERRABLE` clauses and the FTS5
+  tables, which it names. It also asserts that the newest snapshot matches the schema.
+- **Audit on Drizzle.** `DrizzleEventLogRepository`, `DrizzleTurnRepository` and
+  `DrizzleExplanationRepository`, written to 8.2: the helpers rethrow the driver's errors, the zod
+  row schemas and labels stay, and the queries are built per call instead of prepared in the
+  constructor. Specs elsewhere build them on `drizzleDatabaseOn(db)`.
+- **Forced outside audit.** With `GameDb` typed by `@types/better-sqlite3`,
+  `ReturnType<GameDb['prepare']>` no longer means a statement that takes any parameters, so rules'
+  and combat's write statements are typed `{ run(...params: unknown[]): RunResult }`, and rules'
+  spec for a non-FTS search error drops the FTS5 table after the repository prepared its
+  statements, instead of handing it a hand-built connection.
+- **Specs.** `migration-runner.spec.ts` covers a new database, adoption with every row unchanged
+  (FTS5 tables included), a second start that writes nothing, an adopted schema byte-equal to a new
+  one in `sqlite_master`, an empty legacy history, a newer history, a table rebuild that keeps the
+  child rows, and a migration that leaves an orphan row rolled back.
+  `apps/mcp-server-e2e/src/legacy-database.spec.ts` plays a turn through the live session and the
+  MCP server on a database the old runner created, with an earlier session in it, and checks the
+  rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
+  the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
 
 ### Where this spec adds to the spike
 

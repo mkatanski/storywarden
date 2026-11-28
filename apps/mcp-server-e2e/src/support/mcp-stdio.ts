@@ -11,7 +11,7 @@ import {
   SqliteCampaignRepository,
   buildDefaultCampaignPolicyFileContents
 } from '@storywarden/campaigns/testing';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, migrateTheLegacyWay } from '@storywarden/core/testing';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -52,13 +52,24 @@ export async function createTempDir(prefix: string) {
   return dir;
 }
 
-/** A temporary data directory holding one dnd5e campaign and its first policy file. */
-export async function createCampaignDataDir(campaignName: string) {
+/**
+ * A temporary data directory holding one dnd5e campaign and its first policy file. With `legacy`,
+ * the database is migrated the way the runner before Drizzle did, like a player's database from
+ * before the takeover.
+ */
+export async function createCampaignDataDir(
+  campaignName: string,
+  options: { legacy?: boolean } = {}
+) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-mcp-stdio-'));
   tempDirs.push(dataDir);
 
   const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
-  runMigrations(db);
+  if (options.legacy) {
+    migrateTheLegacyWay(db);
+  } else {
+    runMigrations(db);
+  }
   new SqliteCampaignRepository(gameDatabaseOn(db)).ensure({
     id: STDIO_CAMPAIGN_ID,
     name: campaignName,

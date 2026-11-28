@@ -1,15 +1,15 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteTurnRepository } from './sqlite-turn.repository';
-import { SqliteEventLogRepository } from './sqlite-event-log.repository';
+import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { DrizzleTurnRepository } from './drizzle-turn.repository';
+import { DrizzleEventLogRepository } from './drizzle-event-log.repository';
 
-describe('SqliteEventLogRepository', () => {
+describe('DrizzleEventLogRepository', () => {
   it('returns parsed recent events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
     events.append('session_1', 'scene:update', {
       locationId: 'hall',
@@ -42,7 +42,7 @@ describe('SqliteEventLogRepository', () => {
   it('returns owner audit entries in chronological order for audit rendering', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
     events.append('session_1', 'gm_response', { text: 'Visible narration' });
     events.append('session_1', 'dc_assigned', { dc: 15 }, 'owner_audit');
@@ -65,9 +65,9 @@ describe('SqliteEventLogRepository', () => {
   it('auto-populates policy version id for turn-linked events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const events = new SqliteEventLogRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const events = new DrizzleEventLogRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -107,7 +107,7 @@ describe('SqliteEventLogRepository', () => {
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
     events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
     db.prepare(`UPDATE event_log SET visibility = 'secret' WHERE id = 1`).run();
@@ -123,7 +123,7 @@ describe('SqliteEventLogRepository', () => {
   it('names the event when its stored payload is not valid JSON', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
     events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
     db.prepare(`UPDATE event_log SET payload_json = '{not json' WHERE id = 1`).run();

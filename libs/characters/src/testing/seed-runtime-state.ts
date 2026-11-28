@@ -4,9 +4,10 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn
+  gameDatabaseOn,
+  drizzleDatabaseOn
 } from '@storywarden/core/testing';
-import { SqliteEventLogRepository } from '@storywarden/audit/testing';
+import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 import { createCharacterProviders } from './character-providers';
@@ -123,8 +124,9 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   runMigrations(db);
 
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
-  const eventLog = new SqliteEventLogRepository(database);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
   const providers = createCharacterProviders({
     database,
     // Sheet files sit next to the database file; no spec over this seed reads or writes one.

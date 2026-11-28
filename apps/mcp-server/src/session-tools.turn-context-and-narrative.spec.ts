@@ -9,12 +9,16 @@ import {
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
 import {
-  SqliteEventLogRepository,
-  SqliteExplanationRepository,
-  SqliteTurnRepository
+  DrizzleEventLogRepository,
+  DrizzleExplanationRepository,
+  DrizzleTurnRepository
 } from '@storywarden/audit/testing';
 import { openMcpProcessRegistry } from './testing/mcp-process-registry';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import {
+  createScriptedAgentRuntime,
+  gameDatabaseOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
@@ -141,13 +145,14 @@ describe('SessionTools', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const sessions = new SqliteSessionRepository(database);
-    const turns = new SqliteTurnRepository(database);
+    const turns = new DrizzleTurnRepository(drizzle);
     const policyVersions = new SqlitePolicyVersionRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
-    const eventLog = new SqliteEventLogRepository(database);
+    const explanations = new DrizzleExplanationRepository(drizzle);
+    const eventLog = new DrizzleEventLogRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

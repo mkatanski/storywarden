@@ -16,7 +16,7 @@ import {
   SqliteRuntimeSubjectEffectRepository,
   SqliteRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import {
   createCapabilityEnabledSystem,
@@ -24,7 +24,7 @@ import {
 } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -224,6 +224,7 @@ describe('SessionTools', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const combatState = new SqliteCombatStateRepository(database);
@@ -234,7 +235,7 @@ describe('SessionTools', () => {
     const effects = new SqliteRuntimeSubjectEffectRepository(database);
     const policyVersions = new SqlitePolicyVersionRepository(database);
     const sessions = new SqliteSessionRepository(database);
-    const turns = new SqliteTurnRepository(database);
+    const turns = new DrizzleTurnRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({

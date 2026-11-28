@@ -2,11 +2,15 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import {
+  createScriptedAgentRuntime,
+  gameDatabaseOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
-import { SqliteEventLogRepository, SqliteTurnRepository } from '@storywarden/audit/testing';
+import { DrizzleEventLogRepository, DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -76,7 +80,7 @@ describe('createLiveSession', () => {
       text: 'resolved'
     });
 
-    const events = new SqliteEventLogRepository(gameDatabaseOn(db)).listOwnerAudit(
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db)).listOwnerAudit(
       session.session.id
     );
 
@@ -197,8 +201,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
     const campaigns = new SqliteCampaignRepository(database);
-    const turns = new SqliteTurnRepository(database);
+    const turns = new DrizzleTurnRepository(drizzle);
 
     campaigns.ensure({
       id: 'other-campaign',
