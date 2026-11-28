@@ -49,7 +49,7 @@ const openModules: TestingModule[] = [];
 /**
  * `CombatModule` on a fresh in-memory database, with the buses of `CqrsModule`: a campaign pinned
  * to `combatPin` whose one character is `pc_1`, a session with a turn in progress, and the given
- * cadence definitions (`createCombatDefinitions()` by default). The characters' effect expiry and
+ * combat definitions (`createCombatDefinitions()` by default). The characters' effect expiry and
  * recovery are spied on and return empty results, so a spec sees what combat asks of them without
  * the definitions they would need. `closeCombat` closes the module.
  */
@@ -137,7 +137,7 @@ export async function openCombat(input: { definitions?: CombatDefinitionsDocumen
     db,
     commandBus,
     queryBus,
-    /** Runs a cadence command, given as data, in `session` through the command bus. */
+    /** Runs a combat command, given as data, in `session` through the command bus. */
     execute: (
       commandSession: SessionContext,
       command: CombatCommand
@@ -157,9 +157,6 @@ export async function openCombat(input: { definitions?: CombatDefinitionsDocumen
     published
   };
 }
-
-/** What `openCombat` opens. */
-export type CombatFixture = Awaited<ReturnType<typeof openCombat>>;
 
 /** Closes every module `openCombat` opened, with its database; specs call it after each test. */
 export async function closeCombat(): Promise<void> {

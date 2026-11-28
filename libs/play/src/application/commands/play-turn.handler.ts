@@ -27,12 +27,12 @@ type FailedTurn = {
 
 /**
  * The GM turn flow, one handler rather than a saga, because its steps run in order and a failure
- * marks the turn failed and reaches the caller (section 7.6 of the design): it starts the turn
- * under the campaign's active policy version, logs the player's input, builds the GM context,
- * runs the GM with the turn active, so every tool event carries it, logs the GM's response and
- * records it on the turn, finalizes the turn's pending narrative influences, adds the exchange to
- * the recap, and completes the turn. Any failure after the start marks the turn failed and is
- * rethrown; a turn that fails before its response discards its pending influences.
+ * marks the turn failed and reaches the caller: it starts the turn under the campaign's active
+ * policy version, logs the player's input, builds the GM context, runs the GM with the turn
+ * active, so every tool event carries it, logs the GM's response and records it on the turn,
+ * finalizes the turn's pending narrative influences, adds the exchange to the recap, and completes
+ * the turn. Any failure after the start marks the turn failed and is rethrown; a turn that fails
+ * before its response discards its pending influences.
  *
  * Each write is a command of its own, which loads and writes in one synchronous segment, or an
  * audit append; the flow carries across its awaits only the ids its own writes returned.

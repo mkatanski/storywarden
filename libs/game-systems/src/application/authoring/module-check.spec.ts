@@ -5,12 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { formatModuleDiagnostics, hasModuleErrors } from '../../domain/module-diagnostics';
-import {
-  checkInstalledModules,
-  checkSystemModuleRoot,
-  formatModuleCheckRun,
-  parseModuleTarget
-} from './module-check';
+import { checkInstalledModules, checkSystemModuleRoot, parseModuleTarget } from './module-check';
 import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
@@ -321,16 +316,16 @@ describe('module diagnostics', () => {
       id: 'reference-adventure',
       version: '0.1.0'
     });
-    expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');
   });
 
-  it('formats the installed module check output with both bundled modules', () => {
+  it('checks every bundled module when no target is given', () => {
     const result = checkInstalledModules({
       systemsRoot: new URL('../../../../../systems/', import.meta.url),
       ...builtInModuleCheck
     });
+    const checked = result.modules.map((module) => `${module.id}@${module.version}`);
 
-    expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');
-    expect(formatModuleCheckRun(result)).toContain('example-fantasy@0.2.0');
+    expect(checked).toContain('reference-adventure@0.1.0');
+    expect(checked).toContain('example-fantasy@0.2.0');
   });
 });

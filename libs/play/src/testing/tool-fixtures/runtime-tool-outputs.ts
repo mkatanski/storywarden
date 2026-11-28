@@ -1,6 +1,6 @@
 import type { CombatSnapshotReadModel } from '@storywarden/combat';
 
-function createCadenceSnapshot(): CombatSnapshotReadModel {
+function createCombatSnapshot(): CombatSnapshotReadModel {
   return {
     activeEncounter: null,
     activeTravel: null,
@@ -10,17 +10,17 @@ function createCadenceSnapshot(): CombatSnapshotReadModel {
   };
 }
 
-function createCadenceMutationResult(input: {
+function createCombatMutationResult(input: {
   id: string;
   kind: string;
   scopeType: 'session' | 'encounter' | 'combatant' | 'character';
   scopeId: string;
-  cadence?: ReturnType<typeof createCadenceSnapshot>;
+  cadence?: ReturnType<typeof createCombatSnapshot>;
   derivedContexts?: Array<Record<string, unknown>>;
 }) {
   return {
     ok: true as const,
-    cadence: input.cadence ?? createCadenceSnapshot(),
+    cadence: input.cadence ?? createCombatSnapshot(),
     committedRecords: [
       {
         id: input.id,
@@ -244,10 +244,10 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
       effectChanges: []
     }
   ],
-  ['get_cadence_state', createCadenceSnapshot()],
+  ['get_cadence_state', createCombatSnapshot()],
   [
     'start_combat',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_1',
       kind: 'combat_started',
       scopeType: 'encounter',
@@ -273,7 +273,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'end_combat',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_2',
       kind: 'combat_ended',
       scopeType: 'encounter',
@@ -282,7 +282,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'add_combatant',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_3',
       kind: 'combatant_added',
       scopeType: 'encounter',
@@ -291,7 +291,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'remove_combatant',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_4',
       kind: 'combatant_removed',
       scopeType: 'encounter',
@@ -322,7 +322,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'set_initiative_order',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_5',
       kind: 'initiative_order_set',
       scopeType: 'encounter',
@@ -331,7 +331,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'advance_round',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_6',
       kind: 'round_advanced',
       scopeType: 'encounter',
@@ -340,7 +340,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'start_combat_turn',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_7',
       kind: 'turn_started',
       scopeType: 'encounter',
@@ -349,7 +349,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'end_combat_turn',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_8',
       kind: 'turn_ended',
       scopeType: 'encounter',
@@ -358,7 +358,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'consume_action_slot',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_9',
       kind: 'action_slot_consumed',
       scopeType: 'combatant',
@@ -367,7 +367,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'advance_time',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_10',
       kind: 'time_advanced',
       scopeType: 'session',
@@ -390,7 +390,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'set_travel_pace',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_11',
       kind: 'travel_pace_set',
       scopeType: 'session',
@@ -408,7 +408,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'start_rest',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_12',
       kind: 'rest_started',
       scopeType: 'session',
@@ -427,7 +427,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'complete_rest',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_13',
       kind: 'rest_completed',
       scopeType: 'session',
@@ -437,7 +437,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
   ],
   [
     'interrupt_rest',
-    createCadenceMutationResult({
+    createCombatMutationResult({
       id: 'rec_14',
       kind: 'rest_interrupted',
       scopeType: 'session',

@@ -1,5 +1,5 @@
 /**
- * The request names a counter, travel pace or rest kind that the cadence definitions of the
+ * The request names a counter, travel pace or rest kind that the combat definitions of the
  * session's pinned module do not declare. Each kind of definition has its own factory.
  */
 export class UnknownCombatDefinitionError extends Error {

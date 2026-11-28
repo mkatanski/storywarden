@@ -28,17 +28,12 @@ export {
 export {
   ModuleDiagnosticsSink,
   createModuleDiagnostic,
-  formatModuleDiagnostics,
-  hasModuleErrors
+  formatModuleDiagnostics
 } from './domain/module-diagnostics';
 export type { ModuleDiagnostic, ModuleDiagnosticIdentity } from './domain/module-diagnostics';
 export { assertContainedSegments } from './infrastructure/module-root';
 export type { LoadedSystemModule } from './application/system-module.types';
-export {
-  loadModuleExampleEntries,
-  loadModuleExamples
-} from './application/authoring/examples/loading';
-export { validateLoadedModuleExamples } from './application/authoring/examples/module-examples';
+export { loadModuleExampleEntries } from './application/authoring/examples/loading';
 export type { ModuleExample } from './application/authoring/examples/schemas';
 export type {
   ExampleKind,
@@ -46,6 +41,5 @@ export type {
   ModuleExampleEntry,
   ModuleExampleRunResult
 } from './application/authoring/examples/types';
-export { validateModuleExamples } from './application/authoring/examples/validation';
 export { parseModuleTarget } from './application/authoring/module-check';
 export type { ModuleCheckRun, ModuleTarget } from './application/authoring/module-check';

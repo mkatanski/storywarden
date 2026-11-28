@@ -9,10 +9,6 @@ export type { NarrativeRef } from './narrative.types';
 export type NarrativeStateType = 'relationship' | 'consequence' | 'thread';
 export type NarrativeTerminalStatus = 'resolved' | 'superseded' | 'retired' | 'closed';
 
-export type RelationshipStatus = RelationshipStateRow['status'];
-export type ConsequenceStatus = NarrativeConsequenceRow['status'];
-export type ThreadStatus = NarrativeThreadRow['status'];
-
 export type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
 
 /** The campaign's relationship, consequence and thread rows, as `list_narrative_state` returns them. */

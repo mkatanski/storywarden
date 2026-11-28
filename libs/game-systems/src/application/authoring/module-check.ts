@@ -1,11 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
-import {
-  formatModuleDiagnostics,
-  hasModuleErrors,
-  type ModuleDiagnostic
-} from '../../domain/module-diagnostics';
+import { hasModuleErrors, type ModuleDiagnostic } from '../../domain/module-diagnostics';
 import type { ModuleInspector, SystemModuleInspection } from '../ports/module-inspector.port';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { validateLoadedModuleExamples } from './examples/module-examples';
@@ -134,14 +130,4 @@ export function checkInstalledModules(
     diagnostics,
     hasErrors: hasModuleErrors(diagnostics)
   };
-}
-
-export function formatModuleCheckRun(input: ModuleCheckRun) {
-  if (!input.hasErrors) {
-    return input.modules.length > 0
-      ? `OK ${input.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
-      : 'OK';
-  }
-
-  return formatModuleDiagnostics(input.diagnostics);
 }

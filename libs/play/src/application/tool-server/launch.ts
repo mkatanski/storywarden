@@ -12,7 +12,7 @@ export type McpServerProcessOptions = {
 };
 
 /** The name the MCP server is registered under in the runtime's configuration. */
-export const MCP_SERVER_NAME = 'codex_dm';
+const MCP_SERVER_NAME = 'codex_dm';
 
 /**
  * The stdio launch of the MCP server process for one session: the current Node binary runs the

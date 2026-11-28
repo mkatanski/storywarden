@@ -29,7 +29,6 @@ export const advancementStateSchema = z
   })
   .strict();
 
-export type AdvancementTrackState = z.infer<typeof advancementTrackStateSchema>;
 export type AdvancementState = z.infer<typeof advancementStateSchema>;
 
 const numericDerivedOutputSchema = z

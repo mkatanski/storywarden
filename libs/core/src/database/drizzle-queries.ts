@@ -1,7 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { z } from 'zod';
 import type { RunResult } from './database';
-import { parseQueryResult } from './row-query';
+import { parseQueryResult } from './row-parsing';
 
 /** The rows a query returns: their name in errors, for example `event log`, and their schema. */
 export type RowShape<Row> = {
@@ -11,8 +11,8 @@ export type RowShape<Row> = {
 
 /**
  * Runs a Drizzle query. Drizzle wraps whatever the driver throws in a `DrizzleQueryError` whose
- * message is the failed SQL; this rethrows the driver's error itself, so a failed statement reads
- * `FOREIGN KEY constraint failed` or `database is locked`, as it did before Drizzle.
+ * message is the failed SQL; this rethrows the driver's error itself, so a failed statement reports
+ * SQLite's own message, such as `FOREIGN KEY constraint failed` or `database is locked`.
  */
 function runQuery<T>(query: () => T): T {
   try {

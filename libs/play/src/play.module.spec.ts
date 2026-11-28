@@ -238,7 +238,7 @@ describe('PlayModule', () => {
     ).resolves.toMatchObject({ campaignId, refId: 'seer', status: 'active' });
   });
 
-  it('provides the combat service and the check commands, with their system sources on the registry', async () => {
+  it('provides the combat state query and the check commands, with their system sources on the registry', async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
     const { connection } = app.get<GameDatabase>(GameDatabase);
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };

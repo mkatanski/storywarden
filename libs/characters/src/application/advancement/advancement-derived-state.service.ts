@@ -3,13 +3,15 @@ import type { CampaignContext } from '@storywarden/shared/domain';
 import type { RuntimeCharacter } from '../../domain/character.types';
 import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
 import type {
-  AdvancementDerivedActorStateContract,
   AdvancementDerivedStateLookup,
-  AdvancementDerivedStateSystem,
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView,
   RegisteredAdvancementDerivedStateProvider
-} from '../ports/characters.ports';
+} from '../ports/advancement-providers.port';
+import type {
+  AdvancementDerivedActorStateContract,
+  AdvancementDerivedStateSystem
+} from '../ports/characters-system-source.port';
 import { AdvancementProviders } from '../ports/advancement-providers.port';
 import { CharacterDerivedStateRepository } from '../ports/character-derived-state.repository';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';

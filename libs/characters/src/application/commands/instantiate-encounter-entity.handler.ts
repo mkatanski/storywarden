@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Optional } from '@nestjs/common';
 import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
@@ -9,13 +8,12 @@ import { EncounterEntityNotFoundError } from '../../domain/encounter-entity-not-
 import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import { CompendiumBlueprints } from '../encounter-entities/compendium-blueprints';
 import { EncounterEntityRepository } from '../ports/encounter-entity.repository';
-import { EncounterEntitySeeder } from '../ports/encounter-entity-seeder.port';
 import { InstantiateEncounterEntityCommand } from './instantiate-encounter-entity.command';
 
 /**
- * Brings the blueprint into the encounter as a new active entity, seeds its runtime state when a
- * seeder is bound, and logs `encounter_entity_instantiated`, in one transaction; then publishes
- * the entity's event.
+ * Brings the blueprint into the encounter as a new active entity, which starts without runtime
+ * state, and logs `encounter_entity_instantiated`, in one transaction; then publishes the entity's
+ * event.
  */
 @CommandHandler(InstantiateEncounterEntityCommand)
 export class InstantiateEncounterEntityHandler implements ICommandHandler<InstantiateEncounterEntityCommand> {
@@ -24,12 +22,7 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
     private readonly blueprints: CompendiumBlueprints,
     private readonly eventLog: EventLogRepository,
     private readonly transactions: TransactionRunner,
-    private readonly publisher: EventPublisher,
-    // Nothing binds the seeder, and an optional parameter's type, a union with `undefined`, does
-    // not name its token in the decorator metadata.
-    @Optional()
-    @Inject(EncounterEntitySeeder)
-    private readonly seeder?: EncounterEntitySeeder
+    private readonly publisher: EventPublisher
   ) {}
 
   // The work is synchronous: `promiseTry` turns its throw into the rejection the bus returns.
@@ -55,7 +48,6 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
       });
 
       this.entities.save(instantiated);
-      this.seeder?.seed(instantiated.subject, blueprint);
 
       const row = this.entities.get(instantiated.id);
 

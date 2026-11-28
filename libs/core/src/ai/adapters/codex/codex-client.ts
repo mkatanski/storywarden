@@ -40,7 +40,7 @@ export function buildCodexClientOptions(
   };
 }
 
-export function buildCodexThreadOptions(
+function buildCodexThreadOptions(
   config: CodexAiConfig,
   options: Partial<ThreadOptions> = {}
 ): ThreadOptions {

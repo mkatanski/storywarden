@@ -1,7 +1,7 @@
 // Nest injects a constructor parameter by the class that `emitDecoratorMetadata` records for it.
 // A class imported with `import type` is erased from the emitted code, so the metadata records
-// `Object` instead, and Nest fails at bootstrap. docs/architecture/nest-nx-target.md (4.3) has the
-// rules this guards. No type information is needed: the rule only matches names.
+// `Object` instead, and Nest fails at bootstrap. No type information is needed: the rule only
+// matches names.
 
 /** The name a type annotation starts with: `Clock` for `Clock`, `time` for `time.Clock`. */
 function referencedName(annotation) {

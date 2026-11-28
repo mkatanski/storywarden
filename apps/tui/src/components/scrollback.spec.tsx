@@ -5,6 +5,19 @@ import { Scrollback } from './scrollback';
 import type { Message } from '../hooks/use-messages';
 import type { Selection } from '../hooks/use-selection';
 
+/** The scrollback scrolled to its end, wide and tall enough for `messages`. */
+function renderMessages(messages: Message[]) {
+  return render(
+    <Scrollback
+      messages={messages}
+      pending={null}
+      scrollOffset={Number.MAX_SAFE_INTEGER}
+      viewportHeight={40}
+      viewportWidth={80}
+    />
+  );
+}
+
 describe('Scrollback', () => {
   let previousChalkLevel: typeof chalk.level;
   beforeAll(() => {
@@ -32,6 +45,26 @@ describe('Scrollback', () => {
     const frame = lastFrame() ?? '';
     expect(frame).toContain('hello there');
     expect(frame).toContain('greetings traveler');
+  });
+
+  it('renders a user message with "you ▸" label', () => {
+    const { lastFrame } = renderMessages([{ id: '1', role: 'user', text: 'hi' }]);
+    const frame = lastFrame() ?? '';
+    expect(frame).toContain('you ▸');
+    expect(frame).toContain('hi');
+  });
+
+  it('renders a gm message with markdown bold ANSI', () => {
+    const { lastFrame } = renderMessages([{ id: '2', role: 'gm', text: '**bold**' }]);
+    const frame = lastFrame() ?? '';
+    expect(frame).toContain('\u001b[1m');
+  });
+
+  it('renders a system message with "sys ▸" label and no markdown transformation', () => {
+    const { lastFrame } = renderMessages([{ id: '3', role: 'system', text: 'sys line' }]);
+    const frame = lastFrame() ?? '';
+    expect(frame).toContain('sys ▸');
+    expect(frame).toContain('sys line');
   });
 
   it('renders the pending spinner label when pending is set', () => {

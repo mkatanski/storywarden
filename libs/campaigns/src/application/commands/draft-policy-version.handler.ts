@@ -25,7 +25,8 @@ function parsePolicyValue(rawValue: string): unknown {
 /**
  * Reads the active policy, sets the value, has the campaign draft its next version, writes that
  * version's file and lifecycle row, records `policy_change` and publishes
- * `PolicyVersionDraftedEvent`. The writes run without a transaction, as before CQRS.
+ * `PolicyVersionDraftedEvent`. The writes run without a common transaction, a known gap (tracked
+ * as SW-104).
  */
 @CommandHandler(DraftPolicyVersionCommand)
 export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVersionCommand> {

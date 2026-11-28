@@ -58,5 +58,3 @@ export const capabilityDeclarationSchema = z
       });
     }
   });
-
-export type CapabilityDeclaration = z.infer<typeof capabilityDeclarationSchema>;

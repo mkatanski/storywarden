@@ -5,11 +5,8 @@ import type {
   facetValueSchema,
   playBundleRecipeSchema,
   relationshipEdgeSchema,
-  rulesSectionSchema,
-  sourceAttributionSchema
+  rulesSectionSchema
 } from './rules.types';
-
-export type SourceAttribution = z.infer<typeof sourceAttributionSchema>;
 
 export type FacetValue = z.infer<typeof facetValueSchema>;
 

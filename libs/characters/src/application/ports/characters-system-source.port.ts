@@ -1,7 +1,26 @@
 import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
+import type { AdvancementDerivedActorStateConfig } from '../../domain/advancement.types';
 import type { OwnedItemLocation } from '../../domain/owned-collection.types';
-import type { AdvancementDerivedStateSystem } from './characters.ports';
+
+/** A system module's `advancement_derived_actor_state` capability, as the module loader resolves it. */
+export interface AdvancementDerivedActorStateContract {
+  provider: string;
+  configPath: string;
+  config: AdvancementDerivedActorStateConfig;
+}
+
+/**
+ * The parts of a loaded system module that the advancement-derived-state service and
+ * `assertAdvancementDerivedStateLookupConfigured` read. game-systems imports characters, so
+ * characters owns this shape: a loaded module matches it, and characters does not depend on the
+ * module loader's types.
+ */
+export interface AdvancementDerivedStateSystem {
+  id?: string;
+  version?: string;
+  advancementDerivedActorState?: AdvancementDerivedActorStateContract;
+}
 
 /**
  * The parts of a loaded system module that the characters context reads: its resource and effect

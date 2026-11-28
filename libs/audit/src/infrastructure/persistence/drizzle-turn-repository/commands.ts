@@ -58,11 +58,7 @@ const turnEventRow = {
 type TurnEventRecord = z.infer<typeof turnEventRow.row>;
 
 /** Throws unless the event belongs to the turn's session, the turn itself and its policy version. */
-export function assertEventLinkedToTurn(
-  turn: TurnStateRecord,
-  event: TurnEventRecord,
-  turnId: string
-) {
+function assertEventLinkedToTurn(turn: TurnStateRecord, event: TurnEventRecord, turnId: string) {
   if (event.sessionId !== turn.sessionId) {
     throw new Error(`Cannot update turn ${turnId} with event ${event.id} from another session`);
   }

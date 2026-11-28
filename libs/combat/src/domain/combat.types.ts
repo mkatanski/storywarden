@@ -263,7 +263,7 @@ export const combatCommandSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * One cadence command as data, by its `kind`: the shape of a module's cadence examples, and of the
+ * One combat command as data, by its `kind`: the shape of a module's `cadence` examples, and of the
  * input of each combat tool, whose fields its command class carries as its request.
  */
 export type CombatCommand = z.infer<typeof combatCommandSchema>;

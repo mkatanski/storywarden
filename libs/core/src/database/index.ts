@@ -12,8 +12,7 @@ export type { RowShape } from './drizzle-queries';
 export { runStatement, selectExists, selectRow, selectRows } from './drizzle-queries';
 export { GameDatabase } from './game-database';
 export { runMigrations } from './migration-runner';
-export type { ExistsQuery, RowQuery } from './row-query';
-export { parseJsonColumn, prepareExistsQuery, prepareRowQuery } from './row-query';
+export { parseJsonColumn } from './row-parsing';
 export { eventLog, turnExplanations, turns } from './schema/audit.schema';
 export {
   campaignPolicyVersions,
