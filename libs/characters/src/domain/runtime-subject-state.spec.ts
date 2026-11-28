@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import type { EffectDefinition, RecoveryDefinition } from './character-state.types';
 import { EffectAppliedEvent } from './events/effect-applied.event';
 import { EffectDurationChangedEvent } from './events/effect-duration-changed.event';
@@ -158,9 +159,9 @@ describe('RuntimeSubjectState', () => {
     const oneLeft = EffectDuration.parse({ kind: 'step_count', counter: 'round', remaining: 1 });
 
     subject.countDownEffect('fx_guard', guard, oneLeft, reason);
-    expect(() => subject.countDownEffect('fx_guard', guard, oneLeft, reason)).toThrow(
-      'Invalid duration update for effect state fx_guard'
-    );
+    expect(() => {
+      subject.countDownEffect('fx_guard', guard, oneLeft, reason);
+    }).toThrow('Invalid duration update for effect state fx_guard');
     expect(subject.evaluateExpiry(oneRound).expiringEffectIds).toEqual(['fx_guard']);
 
     subject.expireEffect('fx_guard', '2026-04-19T10:00:00.000Z', reason);

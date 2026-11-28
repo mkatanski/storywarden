@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import { InvalidEffectRequestError } from '../invalid-effect-request.error';
 import { ExpiryContext } from './expiry-context';
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import { InvalidReasonCodeError } from '../invalid-reason-code.error';
 import { ReasonCode } from './reason-code';
 

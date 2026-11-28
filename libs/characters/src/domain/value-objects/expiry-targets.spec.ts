@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import { EffectDuration } from './effect-duration';
 import { ExpiryTargets } from './expiry-targets';
 

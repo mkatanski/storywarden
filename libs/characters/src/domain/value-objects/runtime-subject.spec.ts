@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import { RuntimeSubject } from './runtime-subject';
 
 describe('RuntimeSubject', () => {

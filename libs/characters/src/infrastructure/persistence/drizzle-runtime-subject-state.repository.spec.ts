@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import {
   drizzleDatabaseOn,
   openTracedDatabase,

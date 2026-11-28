@@ -15,7 +15,7 @@ Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one l
 
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `CombatService`), with no interface and no prefix:
 
-- Where a named type for the service exists (`EffectStateService`, `RecoveryStateService`, `ResourceStateService`, `CharacterStateProjectionService`, `EntityInstantiationService`, `OwnedRuntimeCollectionsService`, combat's `CombatProjector`), the class takes that name and the type goes away.
+- Where a named type for the service exists (`RecoveryStateService`, `CharacterStateProjectionService`, `EntityInstantiationService`, `OwnedRuntimeCollectionsService`, combat's `CombatProjector`), the class takes that name and the type goes away.
 - A service is an `@Injectable()` singleton, and `index.ts` exports it as a value, because Nest injects it by its class. What it took from a campaign or session scope is a parameter of each method that reads it: a `CampaignContext` or `SessionContext` (`@storywarden/shared/domain`), which carry only identity. It reads the pinned module's definitions through its library's system port at the call (`this.systems.get(campaign.system)`), other data derived from the pin through a port as well (characters' `CharacterRulesLookups` serves the advancement and legality lookups of a pin), and data only one call uses as an input of that call (`docs/architecture/nest-nx-target.md`, section 5.2).
 
 **Things built once from configuration** are a class when they hold state and behavior (`NarrativeKindCatalog`, `CharacterSchemaValidator`, game-system's `ModuleDiagnosticsSink`), and a function when they are pure.
@@ -80,18 +80,14 @@ From `libs/characters/src/application/state/recovery-state.service.ts`:
 export class RecoveryStateService {
   constructor(
     private readonly systems: CharactersSystemSource,
-    private readonly resourceService: ResourceStateService,
-    private readonly effectService: EffectStateService,
+    private readonly states: RuntimeSubjectStateRepository,
     private readonly transaction: TransactionRunner
   ) {}
 
-  applyRecovery(
-    campaign: CampaignContext,
-    { subject, recoveryId, context, reasonCode }: ApplyRecoveryInput
-  ): RecoveryApplicationResult {
-    const recoveryDefinitions = this.recoveryDefinitions(campaign);
-    // …
+  applyRecovery(campaign: CampaignContext, input: ApplyRecoveryInput): RecoveryApplicationResult {
+    return this.recover(campaign, input).result;
   }
+  // …
 }
 ```
 
@@ -398,15 +394,15 @@ export class SceneTools {
 
 ### Shared Helpers
 
-A helper that one class uses is a private method or a module-level function in that class's file. A helper that several areas of one library share sits in its own file next to that library's tool classes, named for what it does. The schemas that every area shares are in `@storywarden/core/mcp`. There is no `support/` folder.
+A helper that one class uses is a private method or a module-level function in that class's file. A helper that several areas of one library share sits in its own file next to the classes that use it, the tool classes or the command handlers, named for what it does. The schemas that every area shares are in `@storywarden/core/mcp`. There is no `support/` folder.
 
-| File                                                         | Holds                                                                                                                    | Used by                                               |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `libs/core/src/mcp/common.dto.ts`                            | the shared input and output schemas: non-empty strings, ids, runtime subjects, pack-scoped refs and character summaries  | almost every area                                     |
-| `libs/characters/src/presenters/mcp/runtime-subjects.ts`     | `characterSubject`, and the scope checks `assertScopedSubject` and `assertScopedCollectionOwner` over `CharacterScope`   | runtime state, effects, recovery, owned items, powers |
-| `libs/characters/src/presenters/mcp/runtime-state-events.ts` | the `resource_state_changed` and `effect_state_changed` events                                                           | runtime state, effects, recovery                      |
-| `libs/characters/src/presenters/mcp/character-projection.ts` | `refreshCharacterProjection`: refresh a character's projection after a collection mutation and record the reconciliation | owned items, powers                                   |
-| `libs/narrative/src/presenters/mcp/dto/narrative.dto.ts`     | the narrative row, ref and explanation schemas                                                                           | `NarrativeStateTools`, `NarrativeInfluenceTools`      |
+| File                                                                      | Holds                                                                                                                    | Used by                                               |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `libs/core/src/mcp/common.dto.ts`                                         | the shared input and output schemas: non-empty strings, ids, runtime subjects, pack-scoped refs and character summaries  | almost every area                                     |
+| `libs/characters/src/application/runtime-subjects.ts`                     | `characterSubject`, and the scope checks `assertScopedSubject` and `assertScopedCollectionOwner` over `CharacterScope`   | runtime state, effects, recovery, owned items, powers |
+| `libs/characters/src/application/commands/append-runtime-state-events.ts` | the `resource_state_changed` and `effect_state_changed` events                                                           | the resource, effect and recovery commands            |
+| `libs/characters/src/presenters/mcp/character-projection.ts`              | `refreshCharacterProjection`: refresh a character's projection after a collection mutation and record the reconciliation | owned items, powers                                   |
+| `libs/narrative/src/presenters/mcp/dto/narrative.dto.ts`                  | the narrative row, ref and explanation schemas                                                                           | `NarrativeStateTools`, `NarrativeInfluenceTools`      |
 
 A schema that another area reuses stays exported from the area that owns it: `recovery.tools.ts` imports `resourceMutationSchema` from `runtime-state.tools.ts` and `removeEffectResultSchema` from `effect.tools.ts`.
 
@@ -450,7 +446,8 @@ A gated tool passes `isAvailable`, a predicate over the registry's options (`Too
 ### Testing A Tool Class
 
 - `libs/<library>/src/presenters/mcp/<area>.tools.spec.ts` builds its class with `new`, on real collaborators, and runs the tools through `createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)`. The collaborators come from a seed: `seedRuntimeState()` (`libs/characters/src/testing/seed-runtime-state.ts`) builds every characters provider over an in-memory database, with a campaign and a session, and `seedNarrativeState()` (`libs/narrative/src/testing/seed-narrative-state.ts`) the services of both narrative classes. Where a test fakes a call, it replaces the method of a real instance with `vi.spyOn`, and stubs every other method a tool could reach with `notStubbed(path)`; `createFakeEventLog()` from `@storywarden/audit/testing` is an `EventLogRepository` that keeps its appends.
-- A test that needs to reach a private helper tests the layer that owns the behavior instead: the domain service, or the shared helper file (`libs/characters/src/presenters/mcp/runtime-subjects.spec.ts`, `libs/characters/src/presenters/mcp/runtime-state-events.spec.ts`).
+- A test that needs to reach a private helper tests the layer that owns the behavior instead: the domain service, or the shared helper file (`libs/characters/src/application/runtime-subjects.spec.ts`, `libs/characters/src/application/commands/append-runtime-state-events.spec.ts`).
+- A tool class whose tools dispatch commands and queries comes from a testing module with its handlers on real buses: characters' `openRuntimeState(seedRuntimeState())` gives the runtime state, effect and recovery tools, as checks' `openChecks` does (section 7.7 of `docs/architecture/nest-nx-target.md`). A test that fakes a call spies on the handler's `execute`.
 - Each module spec's consumer injects the module's tool classes too, and checks the tools each lists.
 
 ### Adding A Tool

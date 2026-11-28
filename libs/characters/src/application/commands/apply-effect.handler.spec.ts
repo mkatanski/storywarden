@@ -86,15 +86,13 @@ describe('ApplyEffectHandler', () => {
 
     spec.published.length = 0;
 
-    const second = await spec.moduleRef
-      .get(ApplyEffectHandler)
-      .execute(
-        new ApplyEffectCommand(session, {
-          subject: pc1,
-          effectId: 'veil_guard',
-          reasonCode: 'veil'
-        })
-      );
+    const second = await spec.moduleRef.get(ApplyEffectHandler).execute(
+      new ApplyEffectCommand(session, {
+        subject: pc1,
+        effectId: 'veil_guard',
+        reasonCode: 'veil'
+      })
+    );
 
     expect(spec.eventLog.listRecent(session.sessionId, 2)).toEqual([
       expect.objectContaining({

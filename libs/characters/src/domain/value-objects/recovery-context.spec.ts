@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import type { RecoveryDefinition } from '../character-state.types';
 import { RecoveryNotApplicableError } from '../recovery-not-applicable.error';
 import { RecoveryContext } from './recovery-context';
@@ -14,13 +15,15 @@ const tenMinutes = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false
 
 describe('RecoveryContext', () => {
   it('meets requirements in the same unit, at least the minimum, without an interruption', () => {
-    expect(() => RecoveryContext.parse(tenMinutes).assertMeets(breather)).not.toThrow();
-    expect(() =>
+    expect(() => {
+      RecoveryContext.parse(tenMinutes).assertMeets(breather);
+    }).not.toThrow();
+    expect(() => {
       RecoveryContext.parse({
         ...tenMinutes,
         elapsed: { unit: ' minute ', amount: 30 }
-      }).assertMeets(breather)
-    ).not.toThrow();
+      }).assertMeets(breather);
+    }).not.toThrow();
   });
 
   it('refuses a context of the wrong shape', () => {
@@ -31,26 +34,26 @@ describe('RecoveryContext', () => {
   });
 
   it('refuses another unit, too little time, and an interruption that invalidates it, in that order', () => {
-    expect(() =>
+    expect(() => {
       RecoveryContext.parse({
         elapsed: { unit: 'hour', amount: 1 },
         interrupted: true
-      }).assertMeets(breather)
-    ).toThrow('Recovery unit mismatch for breather');
-    expect(() =>
+      }).assertMeets(breather);
+    }).toThrow('Recovery unit mismatch for breather');
+    expect(() => {
       RecoveryContext.parse({
         elapsed: { unit: 'minute', amount: 9 },
         interrupted: true
-      }).assertMeets(breather)
-    ).toThrow('Recovery minimum elapsed time not met for breather');
-    expect(() =>
-      RecoveryContext.parse({ ...tenMinutes, interrupted: true }).assertMeets(breather)
-    ).toThrow('Recovery interrupted: breather');
-    expect(() =>
+      }).assertMeets(breather);
+    }).toThrow('Recovery minimum elapsed time not met for breather');
+    expect(() => {
+      RecoveryContext.parse({ ...tenMinutes, interrupted: true }).assertMeets(breather);
+    }).toThrow('Recovery interrupted: breather');
+    expect(() => {
       RecoveryContext.parse({ ...tenMinutes, interrupted: true }).assertMeets({
         ...breather,
         requirements: { ...breather.requirements, interruptionsInvalidate: false }
-      })
-    ).not.toThrow();
+      });
+    }).not.toThrow();
   });
 });

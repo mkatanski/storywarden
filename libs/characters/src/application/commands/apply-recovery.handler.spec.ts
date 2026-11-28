@@ -107,14 +107,14 @@ describe('ApplyRecoveryHandler', () => {
       })
     );
 
-    expect(
-      spec.eventLog
-        .listRecent(session.sessionId)
-        .map((event) => [event.kind, event.visibility, event.payload.exclusiveSlotKey])
-    ).toEqual([
-      ['recovery_applied', 'gm_hidden', undefined],
-      ['effect_state_changed', 'gm_hidden', 'breath'],
-      ['resource_state_changed', 'public', undefined]
+    expect(spec.eventLog.listRecent(session.sessionId)).toEqual([
+      expect.objectContaining({ kind: 'recovery_applied', visibility: 'gm_hidden' }),
+      expect.objectContaining({
+        kind: 'effect_state_changed',
+        visibility: 'gm_hidden',
+        payload: expect.objectContaining({ effectStateId: 'fx_winded', exclusiveSlotKey: 'breath' })
+      }),
+      expect.objectContaining({ kind: 'resource_state_changed', visibility: 'public' })
     ]);
     expect(reads.count).toBe(1);
     expect(spec.published.map((event) => event.constructor)).toEqual([

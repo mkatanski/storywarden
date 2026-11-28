@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import type { RecoveryDefinition } from './character-state.types';
 import { RuntimeStateDefinitions } from './runtime-state-definitions';
 import { UnknownDefinitionError } from './unknown-definition.error';
@@ -57,8 +58,10 @@ describe('RuntimeStateDefinitions', () => {
   });
 
   it('refuses the first resource or effect a recovery changes that the module does not define', () => {
-    expect(() => definitionsWith([breather]).assertRecoveryTargetsKnown()).not.toThrow();
-    expect(() =>
+    expect(() => {
+      definitionsWith([breather]).assertRecoveryTargetsKnown();
+    }).not.toThrow();
+    expect(() => {
       definitionsWith([
         { ...breather, effectChanges: [{ effectId: 'dazed', mode: 'remove_active' }] },
         {
@@ -66,7 +69,7 @@ describe('RuntimeStateDefinitions', () => {
           id: 'rest',
           resourceChanges: [{ resourceId: 'focus', mode: 'restore_to_max' }]
         }
-      ]).assertRecoveryTargetsKnown()
-    ).toThrow('Unknown effect definition: dazed');
+      ]).assertRecoveryTargetsKnown();
+    }).toThrow('Unknown effect definition: dazed');
   });
 });

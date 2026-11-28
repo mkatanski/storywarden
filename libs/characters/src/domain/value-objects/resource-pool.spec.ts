@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import { InvalidResourceChangeError } from '../invalid-resource-change.error';
 import { ResourceAmount } from './resource-amount';
 import { ResourcePool } from './resource-pool';
