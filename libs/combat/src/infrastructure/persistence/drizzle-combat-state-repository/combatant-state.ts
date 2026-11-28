@@ -10,7 +10,7 @@ import {
 import {
   participationStatusSchema,
   type EncounterCombatantState
-} from '../../../domain/combat-state.types';
+} from '../../../domain/read-models/combat-state.types';
 
 const combatantRow = {
   label: 'encounter combatant',
@@ -71,36 +71,41 @@ export class CombatantStateTable {
     }
 
     for (const combatant of combatants) {
-      runStatement(
-        this.db
-          .insert(encounterCombatantStates)
-          .values({
-            encounterId,
-            combatantId: combatant.combatantId,
-            subjectKind: combatant.subject.kind,
-            subjectId: combatant.subject.id,
-            displayName: combatant.displayName,
-            sideKey: combatant.sideKey,
-            participationStatus: combatant.participationStatus,
-            initiativeRank: combatant.initiativeRank,
-            initiativeScore: combatant.initiativeScore,
-            tieBreaker: combatant.tieBreaker
-          })
-          .onConflictDoUpdate({
-            target: [encounterCombatantStates.encounterId, encounterCombatantStates.combatantId],
-            set: {
-              subjectKind: sql`excluded.subject_kind`,
-              subjectId: sql`excluded.subject_id`,
-              displayName: sql`excluded.display_name`,
-              sideKey: sql`excluded.side_key`,
-              participationStatus: sql`excluded.participation_status`,
-              initiativeRank: sql`excluded.initiative_rank`,
-              initiativeScore: sql`excluded.initiative_score`,
-              tieBreaker: sql`excluded.tie_breaker`
-            }
-          })
-      );
+      this.upsert(encounterId, combatant);
     }
+  }
+
+  /** Writes the combatant's row; an existing row is updated in place, so its slots stay. */
+  upsert(encounterId: string, combatant: Omit<EncounterCombatantState, 'encounterId'>): void {
+    runStatement(
+      this.db
+        .insert(encounterCombatantStates)
+        .values({
+          encounterId,
+          combatantId: combatant.combatantId,
+          subjectKind: combatant.subject.kind,
+          subjectId: combatant.subject.id,
+          displayName: combatant.displayName,
+          sideKey: combatant.sideKey,
+          participationStatus: combatant.participationStatus,
+          initiativeRank: combatant.initiativeRank,
+          initiativeScore: combatant.initiativeScore,
+          tieBreaker: combatant.tieBreaker
+        })
+        .onConflictDoUpdate({
+          target: [encounterCombatantStates.encounterId, encounterCombatantStates.combatantId],
+          set: {
+            subjectKind: sql`excluded.subject_kind`,
+            subjectId: sql`excluded.subject_id`,
+            displayName: sql`excluded.display_name`,
+            sideKey: sql`excluded.side_key`,
+            participationStatus: sql`excluded.participation_status`,
+            initiativeRank: sql`excluded.initiative_rank`,
+            initiativeScore: sql`excluded.initiative_score`,
+            tieBreaker: sql`excluded.tie_breaker`
+          }
+        })
+    );
   }
 
   list(encounterId: string): EncounterCombatantState[] {

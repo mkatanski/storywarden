@@ -13,17 +13,12 @@ import {
 import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
-import { CombatantRemover, CombatService } from '@storywarden/combat';
-import {
-  CombatProjector,
-  DrizzleCombatStateRepository,
-  DrizzleProgressionRepository
-} from '@storywarden/combat/testing';
+import { CombatantRemover } from '@storywarden/combat';
+import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
   RegistryCharacterRulesLookups,
-  RegistryCharactersSystemSource,
-  RegistryCombatSystemSource
+  RegistryCharactersSystemSource
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
 import { createNarrativeProviders } from '@storywarden/narrative/testing';
@@ -71,17 +66,6 @@ export function openPlayStorage(dataFile: string) {
     systems,
     rulesLookups,
     characters,
-    combatService: new CombatService(
-      new DrizzleProgressionRepository(drizzle),
-      combatState,
-      new CombatProjector(combatState),
-      eventLog,
-      new RegistryCombatSystemSource(systems),
-      characters.characterScope,
-      characters.characterEffectExpiry,
-      characters.recoveryService,
-      transaction
-    ),
     campaign,
     narrative: createNarrativeProviders({ drizzle, transaction, eventLog, explanations })
   };

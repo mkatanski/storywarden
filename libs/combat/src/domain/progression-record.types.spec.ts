@@ -4,12 +4,11 @@ import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';
 import {
-  parseActiveRestMetadata,
   parseProgressionRecordDrafts,
   type ProgressionRecordDraft
 } from './progression-record.types';
 
-// One valid draft of every record kind, as the cadence command handlers build them.
+// One valid draft of every record kind, as saving a combat session builds them.
 const validDrafts: ProgressionRecordDraft[] = [
   {
     scopeType: 'encounter',
@@ -163,6 +162,7 @@ function seedProgression() {
     append: (records: ProgressionRecordDraft[]) =>
       new DrizzleProgressionRepository(drizzle).appendBatch({
         sessionId,
+        afterSequence: 0,
         originTurnId: turn.id,
         originPolicyVersionId: 1,
         records
@@ -330,23 +330,5 @@ describe('progression repository payload validation', () => {
     );
 
     expect(() => progression.listBySession(sessionId)).toThrow(/payload is not valid JSON/);
-  });
-});
-
-describe('parseActiveRestMetadata', () => {
-  it('reads the rest_started payload stored on an active rest', () => {
-    const metadata = {
-      restStateId: 'rest_1',
-      restKindId: 'breather',
-      subjects: [{ kind: 'character', id: 'pc_1' }]
-    };
-
-    expect(parseActiveRestMetadata('rest_1', JSON.stringify(metadata))).toEqual(metadata);
-  });
-
-  it('rejects metadata that is not a rest_started payload', () => {
-    expect(() => parseActiveRestMetadata('rest_1', '{}')).toThrow(
-      /Metadata of active rest rest_1 is invalid[\s\S]*subjects/
-    );
   });
 });

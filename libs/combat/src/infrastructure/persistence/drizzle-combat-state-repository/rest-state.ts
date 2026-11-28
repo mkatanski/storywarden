@@ -6,9 +6,17 @@ import {
   sessionCadenceState,
   type DrizzleDb
 } from '@storywarden/core/database';
-import { restStateRowSchema, type RestState } from '../../../domain/combat-state.types';
+import { restStateRowSchema, type RestState } from '../../../domain/read-models/combat-state.types';
 
 const restRow = { label: 'rest state', row: restStateRowSchema };
+
+const REST_COLUMNS = {
+  restStateId: restStates.restStateId,
+  sessionId: restStates.sessionId,
+  restKindId: restStates.restKindId,
+  status: restStates.status,
+  metadataJson: restStates.metadataJson
+};
 
 /** Rest states and the session's active rest. */
 export class RestStateTable {
@@ -31,8 +39,22 @@ export class RestStateTable {
             restKindId: sql`excluded.rest_kind_id`,
             status: sql`excluded.status`,
             metadataJson: sql`excluded.metadata_json`
-          }
+          },
+          // A rest id is global: a write never takes over another session's rest.
+          setWhere: sql`${restStates.sessionId} = excluded.session_id`
         })
+    );
+  }
+
+  get(restStateId: string): RestState | null {
+    return (
+      selectRow(
+        this.db
+          .select(REST_COLUMNS)
+          .from(restStates)
+          .where(eq(restStates.restStateId, restStateId)),
+        restRow
+      ) ?? null
     );
   }
 
@@ -41,13 +63,7 @@ export class RestStateTable {
     return (
       selectRow(
         this.db
-          .select({
-            restStateId: restStates.restStateId,
-            sessionId: restStates.sessionId,
-            restKindId: restStates.restKindId,
-            status: restStates.status,
-            metadataJson: restStates.metadataJson
-          })
+          .select(REST_COLUMNS)
           .from(restStates)
           .where(
             and(

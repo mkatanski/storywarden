@@ -11,7 +11,7 @@ import {
   type ElapsedIncrement,
   type ElapsedKey,
   type ElapsedState
-} from '../../../domain/combat-state.types';
+} from '../../../domain/read-models/combat-state.types';
 import { inSessionScopes } from './session-scopes';
 
 const elapsedRow = { label: 'elapsed time', row: elapsedRowSchema };
