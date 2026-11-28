@@ -26,7 +26,9 @@ import {
   SqlitePreparedPowerRepository,
   SqliteRuntimeSubjectEffectRepository,
   SqliteRuntimeSubjectResourceRepository,
-  StaticCharactersSystemSource
+  StaticCharacterRulesLookups,
+  StaticCharactersSystemSource,
+  type StaticCharacterRules
 } from '@storywarden/characters/testing';
 import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
@@ -40,12 +42,14 @@ afterEach(() => {
 
 /**
  * The character service and its collaborators on a database file in `dataDir`, which is also the
- * data directory of the sheet files, over the given system module and the built-in advancement
- * providers. `listGrantedPowerRefs` replaces the powers granted from derived state.
+ * data directory of the sheet files, over the given system module, its rules lookups and the
+ * built-in advancement providers. `listGrantedPowerRefs` replaces the powers granted from derived
+ * state.
  */
 function createCharacterService(input: {
   dataDir: string;
   system: CharactersSystem;
+  rules?: StaticCharacterRules;
   listGrantedPowerRefs?: () => PackScopedRef[];
 }) {
   const dataFile = path.join(input.dataDir, 'game.sqlite');
@@ -54,6 +58,7 @@ function createCharacterService(input: {
 
   const database = gameDatabaseOn(db);
   const systems = new StaticCharactersSystemSource(input.system);
+  const rulesLookups = new StaticCharacterRulesLookups(input.rules);
   const repo = new SqliteCharacterRepository(database);
   const derivedRepo = new SqliteCharacterDerivedStateRepository(database);
   const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
@@ -74,7 +79,7 @@ function createCharacterService(input: {
     new SqliteOwnedItemRepository(database),
     new SqlitePreparedPowerRepository(database),
     grantedPowers,
-    new OwnedCollectionLegality(new CharacterScope(repo))
+    new OwnedCollectionLegality(new CharacterScope(repo), rulesLookups)
   );
   const service = new CharacterService(
     repo,
@@ -83,6 +88,7 @@ function createCharacterService(input: {
     advancementDerivedStateService,
     ownedRuntimeCollections,
     systems,
+    rulesLookups,
     new FileSystemCharacterSchemas(systems),
     new FileSystemCharacterSheetFiles(new DatabaseOptions(dataFile))
   );
@@ -169,16 +175,18 @@ describe('CharacterService', () => {
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, repo, resourceRepo, service } = createCharacterService({ dataDir, system });
+    const { db, repo, resourceRepo, service } = createCharacterService({
+      dataDir,
+      system,
+      rules: { advancementDerivedStateLookup: advancementLookup }
+    });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      advancementDerivedStateLookup: advancementLookup
-    });
+    const campaign = charactersCampaign(campaignId);
     const stagedLibraryPath = path.join(
       defined(system.templates, 'example-fantasy templates').charactersRoot,
       'apprentice-scout.yaml'
@@ -320,16 +328,18 @@ describe('CharacterService', () => {
       }
     };
     const { db, repo, resourceRepo, advancementDerivedStateService, service } =
-      createCharacterService({ dataDir, system });
+      createCharacterService({
+        dataDir,
+        system,
+        rules: { advancementDerivedStateLookup: advancementLookup }
+      });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      advancementDerivedStateLookup: advancementLookup
-    });
+    const campaign = charactersCampaign(campaignId);
     const advancementDerivedState = stubAdvancementDerivedState(advancementDerivedStateService, {
       caps: {
         focusCurrent: 5,
@@ -455,7 +465,8 @@ describe('CharacterService', () => {
           ...loadedSystem.character,
           schemaPath
         }
-      }
+      },
+      rules: { advancementDerivedStateLookup: advancementLookup }
     });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -463,9 +474,7 @@ describe('CharacterService', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      advancementDerivedStateLookup: advancementLookup
-    });
+    const campaign = charactersCampaign(campaignId);
     const advancementDerivedState = stubAdvancementDerivedState(advancementDerivedStateService, {
       caps: {
         reserveSlots: 2
@@ -568,7 +577,23 @@ describe('CharacterService', () => {
       createCharacterService({
         dataDir,
         system,
-        listGrantedPowerRefs: () => grantedPowerRefs
+        listGrantedPowerRefs: () => grantedPowerRefs,
+        rules: {
+          ownedRuntimeCollectionsLookup: {
+            isItemAssignmentLegal: ({ character, item }) =>
+              item.assignmentKey !== 'armor' ||
+              Boolean(
+                (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
+                  ?.core?.armorAllowed
+              ),
+            isPreparationLegal: ({ character, powerRef }) =>
+              powerRef.id !== 'bless' ||
+              Boolean(
+                (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
+                  ?.core?.blessAllowed
+              )
+          }
+        }
       });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -576,22 +601,7 @@ describe('CharacterService', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      ownedRuntimeCollectionsLookup: {
-        isItemAssignmentLegal: ({ character, item }) =>
-          item.assignmentKey !== 'armor' ||
-          Boolean(
-            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
-              ?.core?.armorAllowed
-          ),
-        isPreparationLegal: ({ character, powerRef }) =>
-          powerRef.id !== 'bless' ||
-          Boolean(
-            (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
-              ?.core?.blessAllowed
-          )
-      }
-    });
+    const campaign = charactersCampaign(campaignId);
     const reconcileCharacterState = vi
       .spyOn(projectionService, 'reconcileCharacterState')
       .mockImplementation((_campaign, input) => {
@@ -728,7 +738,8 @@ describe('CharacterService', () => {
     );
     const { db, ownedRuntimeCollections, service } = createCharacterService({
       dataDir,
-      system
+      system,
+      rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
@@ -736,10 +747,7 @@ describe('CharacterService', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      system: dnd5eBasicPin,
-      advancementDerivedStateLookup: createDnd5eBasicLookup()
-    });
+    const campaign = charactersCampaign(campaignId, { system: dnd5eBasicPin });
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
@@ -800,7 +808,8 @@ describe('CharacterService', () => {
     );
     const { db, repo, ownedRuntimeCollections, service } = createCharacterService({
       dataDir,
-      system
+      system,
+      rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
@@ -808,10 +817,7 @@ describe('CharacterService', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, {
-      system: dnd5eBasicPin,
-      advancementDerivedStateLookup: createDnd5eBasicLookup()
-    });
+    const campaign = charactersCampaign(campaignId, { system: dnd5eBasicPin });
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));

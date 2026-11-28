@@ -9,7 +9,7 @@ import type { RuntimeCharacterRecord } from '../../domain/character.types';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 
 // The contracts of the characters context that no Nest provider is injected as: the system
-// shape the advancement checks read, the legality rules a caller supplies, and the
+// shape the advancement checks read, the legality rules `CharacterRulesLookups` serves, and the
 // advancement-derived-state provider contract. The ports that providers inject sit in their own
 // `*.port.ts` and `*.repository.ts` files next to this one.
 
@@ -33,8 +33,8 @@ export interface AdvancementDerivedStateSystem {
 }
 
 /**
- * A system's optional legality rules for owned items and prepared powers, which the caller
- * supplies. A missing rule allows everything.
+ * A system's optional legality rules for owned items and prepared powers, which
+ * `CharacterRulesLookups` serves. A missing rule allows everything.
  */
 export interface OwnedRuntimeCollectionsLookup {
   isItemAssignmentLegal?: (input: {

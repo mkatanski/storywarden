@@ -168,14 +168,13 @@ export function setUpLiveSession(
   });
   assertAdvancementDerivedStateLookupConfigured({
     system: initialResources.system,
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    advancementDerivedStateLookup:
+      appScope.rulesLookups.advancementDerivedStateLookup(activeCampaign),
     consumer: 'createLiveSession'
   });
   const campaignScope = new CampaignScope(appScope, {
     campaign: activeCampaign,
     system: initialResources.system,
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
-    ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
   const state: LiveSessionState = { activeRuntimeTurnMetadata: null };

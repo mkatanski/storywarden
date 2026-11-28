@@ -5,6 +5,7 @@ import type { CharacterCreationDraft } from '../../domain/character-creation.typ
 import { summarizeModuleSheet } from '../../domain/character-summary';
 import type { CharacterSummary, RuntimeCharacterRecord } from '../../domain/character.types';
 import { CharacterRepository } from '../ports/character.repository';
+import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import { CharacterSchemas } from '../ports/character-schemas.port';
 import { CharacterSheetFiles } from '../ports/character-sheet-files.port';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
@@ -14,7 +15,6 @@ import {
   CharacterStateProjectionService,
   type CharacterStateReconciliation
 } from '../state/character-state-projection.service';
-import type { CharactersCampaignContext } from '../characters-context.types';
 import { CampaignSheetFiles } from './character-service/campaign-sheet-file';
 import { DerivedStateCompiler } from './character-service/derived-state';
 import { NewCharacters } from './character-service/new-character';
@@ -46,6 +46,7 @@ export class CharacterService {
     advancementDerivedStateService: AdvancementDerivedStateService,
     ownedRuntimeCollections: OwnedRuntimeCollectionsService,
     systems: CharactersSystemSource,
+    rulesLookups: CharacterRulesLookups,
     schemas: CharacterSchemas,
     files: CharacterSheetFiles
   ) {
@@ -56,6 +57,7 @@ export class CharacterService {
       advancementDerivedStateService,
       ownedRuntimeCollections,
       systems,
+      rulesLookups,
       schemas,
       files
     };
@@ -69,14 +71,14 @@ export class CharacterService {
   }
 
   persistCompletedDraft(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { draft: CharacterCreationDraft }
   ): NewCharacterResult {
     return this.newCharacters.persistCompletedDraft(campaign, input);
   }
 
   importLibraryCharacter(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { templateId: string }
   ): NewCharacterResult {
     return this.newCharacters.importLibraryCharacter(campaign, input);
@@ -87,7 +89,7 @@ export class CharacterService {
   }
 
   reloadCharacter(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { characterId: string }
   ): ReloadCharacterResult {
     return this.sheetFiles.reloadCharacter(campaign, input);
@@ -98,7 +100,7 @@ export class CharacterService {
    * none) and reconciles the character's runtime state without a new sheet version.
    */
   refreshCharacterProjection(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: {
       characterId: string;
       trigger: 'runtime_collection_mutated' | 'startup';

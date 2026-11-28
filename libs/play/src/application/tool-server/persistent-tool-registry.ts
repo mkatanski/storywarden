@@ -1,7 +1,6 @@
 import {
   assertAdvancementDerivedStateLookupConfigured,
-  createDefaultAdvancementLookup,
-  type OwnedRuntimeCollectionsLookup
+  type CharacterRulesLookups
 } from '@storywarden/characters';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { assertContainedSegments } from '@storywarden/game-systems';
@@ -21,13 +20,11 @@ type PersistentToolRegistryOptions = {
   sessionId: string;
   turnContextFile?: string;
   /**
-   * The lookup the derived-state service reads. A module with an advancement provider needs one:
-   * without it the registry is refused, unless `defaultAdvancementLookup` asks for the default
-   * lookup of the module's provider, as the MCP server process does.
+   * Replaces the character rules lookups that the pinned module's advancement provider serves;
+   * specs pass their own. A module that compiles advancement needs an advancement lookup: without
+   * one the registry is refused.
    */
-  advancementDerivedStateLookup?: Record<string, unknown>;
-  defaultAdvancementLookup?: boolean;
-  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
+  characterRulesLookups?: CharacterRulesLookups;
 };
 
 /** The tools of one session, served from an application context of their own. */
@@ -72,28 +69,15 @@ function buildSessionToolRegistry(
     );
   }
 
-  const { advancementProviders } = appScope;
-  const system = appScope.systems.get({
-    systemModuleId: options.systemId,
-    systemModuleVersion: options.systemVersion
-  });
-  const advancementDerivedStateLookup =
-    options.advancementDerivedStateLookup ??
-    (options.defaultAdvancementLookup
-      ? createDefaultAdvancementLookup(system, advancementProviders)
-      : undefined);
+  const pin = { systemModuleId: options.systemId, systemModuleVersion: options.systemVersion };
+  const system = appScope.systems.get(pin);
   assertAdvancementDerivedStateLookupConfigured({
     system,
-    advancementDerivedStateLookup,
+    advancementDerivedStateLookup: appScope.rulesLookups.advancementDerivedStateLookup(pin),
     consumer: 'createPersistentToolRegistry'
   });
 
-  const campaignScope = new CampaignScope(appScope, {
-    campaign,
-    system,
-    advancementDerivedStateLookup,
-    ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
-  });
+  const campaignScope = new CampaignScope(appScope, { campaign, system });
   const sessionScope = new SessionScope(campaignScope, {
     sessionId: options.sessionId,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
@@ -122,7 +106,8 @@ export async function createPersistentToolRegistry(
   const app = await createPlayApplication({
     env: {},
     dataFile: options.dataFile,
-    systemsRoot: options.systemsRoot
+    systemsRoot: options.systemsRoot,
+    characterRulesLookups: options.characterRulesLookups
   });
 
   try {

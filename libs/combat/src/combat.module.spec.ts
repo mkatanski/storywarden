@@ -10,6 +10,7 @@ import {
   charactersSystem,
   CharactersPortsModule,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
@@ -52,6 +53,7 @@ async function compileCombatModule() {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
         advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
       CombatPortsModule.forSpec({

@@ -18,6 +18,7 @@ import {
 } from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
+  RegistryCharacterRulesLookups,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
   RegistryCombatSystemSource,
@@ -41,6 +42,7 @@ export function openAppScope(dataFile: string): AppScope {
   const rules = new SqliteRulesRepository(database);
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
+  const rulesLookups = new RegistryCharacterRulesLookups(systems, advancementProviders);
   const explanations = new SqliteExplanationRepository(database);
   const combatState = new SqliteCombatStateRepository(database);
   const characters = createCharacterProviders({
@@ -51,6 +53,7 @@ export function openAppScope(dataFile: string): AppScope {
     rules,
     systems: new RegistryCharactersSystemSource(systems),
     advancementProviders,
+    rulesLookups,
     combatantRemoval: new CombatantRemover(combatState)
   });
   const campaign = createCampaignProviders({
@@ -69,7 +72,7 @@ export function openAppScope(dataFile: string): AppScope {
     explanations,
     rules,
     systems,
-    advancementProviders,
+    rulesLookups,
     characters,
     combatService: new CombatService(
       new SqliteProgressionRepository(database),

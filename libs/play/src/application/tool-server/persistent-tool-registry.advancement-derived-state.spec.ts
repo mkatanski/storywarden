@@ -17,10 +17,11 @@ import {
   SqliteRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { createPersistentToolRegistry } from './persistent-tool-registry';
 import {
   createCapabilityEnabledSystem,
-  createSpellGrantLookup
+  createSpellGrantRulesLookups
 } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
@@ -30,7 +31,7 @@ afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 describe('createPersistentToolRegistry', () => {
-  it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
+  it('fails fast when the rules lookups serve no lookup for an enabled advancement-derived-state system', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
@@ -61,12 +62,13 @@ describe('createPersistentToolRegistry', () => {
         systemsRoot,
         systemId,
         systemVersion,
-        sessionId
+        sessionId,
+        characterRulesLookups: new StaticCharacterRulesLookups()
       })
     ).rejects.toThrow(/advancementDerivedStateLookup is required/);
   });
 
-  it("serves the default lookup of the pinned module's provider when asked, as the MCP server process does", async () => {
+  it("serves the default lookup of the pinned module's provider, as the MCP server process does", async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
@@ -92,8 +94,7 @@ describe('createPersistentToolRegistry', () => {
       systemsRoot,
       systemId,
       systemVersion,
-      sessionId,
-      defaultAdvancementLookup: true
+      sessionId
     });
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({ characters: [] });
@@ -163,7 +164,7 @@ describe('createPersistentToolRegistry', () => {
       systemId,
       systemVersion,
       sessionId,
-      advancementDerivedStateLookup: createSpellGrantLookup('bless')
+      characterRulesLookups: createSpellGrantRulesLookups('bless')
     });
 
     await expect(
@@ -325,7 +326,7 @@ describe('createPersistentToolRegistry', () => {
       systemVersion,
       sessionId,
       turnContextFile,
-      advancementDerivedStateLookup: createSpellGrantLookup('bless')
+      characterRulesLookups: createSpellGrantRulesLookups('bless')
     });
 
     await registry.execute('start_combat', {

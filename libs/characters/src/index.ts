@@ -3,10 +3,6 @@
 // class), the interfaces and data types, functions, and the tool classes that play's tools module
 // builds. Specs import the `Sqlite*` adapters from the `testing` entry point.
 export { CharactersModule } from './characters.module';
-export type {
-  CharactersCampaignContext,
-  CharactersSessionContext
-} from './application/characters-context.types';
 export { CharacterRepository } from './application/ports/character.repository';
 export type { UpsertRuntimeCharacterInput } from './application/ports/character.repository';
 export { CharacterDerivedStateRepository } from './application/ports/character-derived-state.repository';
@@ -28,6 +24,7 @@ export type {
 export { RuntimeSubjectResourceRepository } from './application/ports/runtime-subject-resource.repository';
 export type { UpsertRuntimeSubjectResourceInput } from './application/ports/runtime-subject-resource.repository';
 export { AdvancementProviders } from './application/ports/advancement-providers.port';
+export { CharacterRulesLookups } from './application/ports/character-rules-lookups.port';
 export { CharactersSystemSource } from './application/ports/characters-system-source.port';
 export type { CharactersSystem } from './application/ports/characters-system-source.port';
 export { CombatantRemoval } from './application/ports/combatant-removal.port';

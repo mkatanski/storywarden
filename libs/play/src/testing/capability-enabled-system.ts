@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
+import type { CharacterRulesLookups } from '@storywarden/characters';
+import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 /**
@@ -106,11 +108,16 @@ export async function createCapabilityEnabledSystem(systemsRoot: string) {
   };
 }
 
-/** An advancement lookup for a capability-enabled system that grants the spell `powerId`. */
-export function createSpellGrantLookup(powerId: string) {
-  return {
-    resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
-    resolveNumericScale: () => 2,
-    resolveGrantedAccess: () => [{ kind: 'spell' as const, id: powerId }]
-  };
+/**
+ * The rules lookups of a capability-enabled system, whose advancement lookup grants the spell
+ * `powerId`.
+ */
+export function createSpellGrantRulesLookups(powerId: string): CharacterRulesLookups {
+  return new StaticCharacterRulesLookups({
+    advancementDerivedStateLookup: {
+      resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
+      resolveNumericScale: () => 2,
+      resolveGrantedAccess: () => [{ kind: 'spell' as const, id: powerId }]
+    }
+  });
 }

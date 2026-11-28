@@ -1,9 +1,9 @@
 import * as z from 'zod';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { CharacterService } from '../../application/characters/character.service';
-import type { CharactersSessionContext } from '../../application/characters-context.types';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   characterSummaryOutputSchema,
@@ -40,7 +40,7 @@ const reloadCharacterYamlOutput = z.object({
  */
 export type CharacterToolsDeps = {
   /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => CharactersSessionContext;
+  session: () => SessionContext;
   characterScope: Pick<CharacterScope, 'listSummaries' | 'require'>;
   characterService: Pick<CharacterService, 'exportCharacter' | 'reloadCharacter'>;
   reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;

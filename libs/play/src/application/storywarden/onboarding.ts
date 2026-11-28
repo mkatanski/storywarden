@@ -3,28 +3,21 @@ import { createCampaignCharacters } from '../characters/campaign-characters';
 import { toCampaignInfo } from '../campaign-info';
 import { CampaignScope } from '../scopes';
 import { openCampaignSession } from './session-opening';
-import { loadInstalledSystem, resolveAdvancementLookup } from './systems';
+import { loadInstalledSystem } from './systems';
 import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
 /**
  * The campaign scope on the facade's app scope, for character work before the campaign has a
- * session. The pinned module loads once, and the advancement lookup defaults to the one of its
- * provider.
+ * session. The pinned module loads once.
  */
 function createOnboardingScope(context: StorywardenContext, campaign: CampaignRecord) {
   const { appScope, options } = context;
-  const { advancementProviders } = appScope;
   // A campaign pinned to a missing system fails with `Installed system not found: <id>@<version>`.
   const system = loadInstalledSystem(appScope.systems, campaign);
 
   return new CampaignScope(appScope, {
     campaign,
     system,
-    advancementDerivedStateLookup: resolveAdvancementLookup(
-      options.advancementDerivedStateLookup,
-      () => system,
-      advancementProviders
-    ),
     generateCharacterSuggestion: options.generateCharacterSuggestion
   });
 }

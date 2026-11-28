@@ -9,6 +9,7 @@ import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core
 import { seedCampaign } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
+  CharacterRulesLookups,
   CharacterService,
   CharactersModule,
   CombatantRemoval,
@@ -17,8 +18,13 @@ import {
   OwnedRuntimeCollectionsService,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
-import { charactersCampaign, CharactersPortsModule } from '@storywarden/characters/testing';
+import {
+  charactersCampaign,
+  CharactersPortsModule,
+  StaticCharacterRulesLookups
+} from '@storywarden/characters/testing';
 import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { RegistryCharacterRulesLookups } from '../../infrastructure/system-sources/registry-character-rules-lookups';
 import { RegistryCharactersSystemSource } from '../../infrastructure/system-sources/registry-characters-system-source';
 import { createGameSystemRegistry } from '../../testing/providers';
 
@@ -49,12 +55,15 @@ afterEach(async () => {
 
 /**
  * `CharactersModule` on a database in a temp data directory, with its ports bound to the registry
- * of the repository's `systems/`, the built-in advancement providers and a recording combatant
- * removal, and a campaign pinned to `example-fantasy@0.2.0`.
+ * of the repository's `systems/`, the built-in advancement providers, the given rules lookups (by
+ * default the ones the registry serves) and a recording combatant removal, and a campaign pinned to
+ * `example-fantasy@0.2.0`.
  */
-async function compileCharactersModule() {
+async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-module-'));
   tempDirs.push(dataDir);
+  const registry = createGameSystemRegistry();
+  const advancementProviders = new BuiltInAdvancementProviders();
   const combatantRemoval = new RecordingCombatantRemoval();
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -63,8 +72,10 @@ async function compileCharactersModule() {
       }),
       CharactersModule,
       CharactersPortsModule.forSpec({
-        systems: new RegistryCharactersSystemSource(createGameSystemRegistry()),
-        advancementProviders: new BuiltInAdvancementProviders(),
+        systems: new RegistryCharactersSystemSource(registry),
+        advancementProviders,
+        rulesLookups:
+          rulesLookups ?? new RegistryCharacterRulesLookups(registry, advancementProviders),
         combatantRemoval
       })
     ]
@@ -95,8 +106,10 @@ describe('CharactersModule', () => {
 
   it('checks item moves against the legality lookup only when one is given', async () => {
     const moveShield = async (lookup?: OwnedRuntimeCollectionsLookup) => {
-      const { moduleRef, campaignId } = await compileCharactersModule();
-      const campaign = charactersCampaign(campaignId, { ownedRuntimeCollectionsLookup: lookup });
+      const { moduleRef, campaignId } = await compileCharactersModule(
+        new StaticCharacterRulesLookups({ ownedRuntimeCollectionsLookup: lookup })
+      );
+      const campaign = charactersCampaign(campaignId);
       const ownedRuntimeCollections = moduleRef.get(OwnedRuntimeCollectionsService);
       const { characterId } = moduleRef.get(CharacterService).importLibraryCharacter(campaign, {
         templateId: 'apprentice-scout'

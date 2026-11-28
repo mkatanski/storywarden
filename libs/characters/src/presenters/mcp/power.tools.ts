@@ -1,8 +1,8 @@
 import * as z from 'zod';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
-import type { CharactersSessionContext } from '../../application/characters-context.types';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
@@ -55,7 +55,7 @@ const unpreparePowerOutput = z.object({
  */
 export type PowerToolsDeps = CharacterProjectionRefresh & {
   /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => CharactersSessionContext;
+  session: () => SessionContext;
   characterScope: Pick<CharacterScope, 'require'>;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;

@@ -15,6 +15,7 @@ import {
   type ScriptedGenerateRequest,
   gameDatabaseOn
 } from '@storywarden/core/testing';
+import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { createCapabilityEnabledSystem } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
@@ -205,7 +206,7 @@ tone:
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 
-  it('fails fast when an enabled advancement-derived-state system has no lookup wiring', async () => {
+  it('fails fast when the rules lookups serve no lookup for an enabled advancement-derived-state system', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
@@ -243,7 +244,12 @@ tone:
           OPENAI_API_KEY: 'test-key',
           CODEX_DM_DATA_DIR: dataDir
         },
-        { ...testAppPaths, campaignId, systemsRoot }
+        {
+          ...testAppPaths,
+          campaignId,
+          systemsRoot,
+          characterRulesLookups: new StaticCharacterRulesLookups()
+        }
       )
     ).rejects.toThrow(/advancementDerivedStateLookup is required/);
   });

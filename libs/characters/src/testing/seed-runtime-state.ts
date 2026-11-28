@@ -26,6 +26,7 @@ import { charactersCampaign, charactersSession } from './characters-contexts';
 import {
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from './characters-systems';
 
@@ -247,7 +248,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     new AdvancementGrantedPowers(
       new AdvancementDerivedStateService(derivedState, grantingProviders, systems)
     ),
-    new OwnedCollectionLegality(characterScope)
+    new OwnedCollectionLegality(characterScope, new StaticCharacterRulesLookups())
   );
   const reconciliationRecorder = new CharacterReconciliationRecorder(eventLog, resourceRepo);
   const campaign = charactersCampaign(campaignId);

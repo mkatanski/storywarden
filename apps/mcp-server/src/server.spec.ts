@@ -219,10 +219,7 @@ describe('startMcpServer', () => {
     await startMcpServerQuietly(serverOptions);
 
     // The registry loads the pinned module in its own context, with its provider's default lookup.
-    expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith({
-      ...serverOptions,
-      defaultAdvancementLookup: true
-    });
+    expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith(serverOptions);
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
     expect(mcpHarness.close).not.toHaveBeenCalled();

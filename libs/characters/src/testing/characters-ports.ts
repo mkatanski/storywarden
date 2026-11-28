@@ -1,5 +1,6 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { AdvancementProviders } from '../application/ports/advancement-providers.port';
+import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import { CharactersSystemSource } from '../application/ports/characters-system-source.port';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 
@@ -7,6 +8,7 @@ import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 export type CharactersPorts = {
   systems: CharactersSystemSource;
   advancementProviders: AdvancementProviders;
+  rulesLookups: CharacterRulesLookups;
   combatantRemoval: CombatantRemoval;
 };
 
@@ -20,9 +22,15 @@ export class CharactersPortsModule {
       providers: [
         { provide: CharactersSystemSource, useValue: ports.systems },
         { provide: AdvancementProviders, useValue: ports.advancementProviders },
+        { provide: CharacterRulesLookups, useValue: ports.rulesLookups },
         { provide: CombatantRemoval, useValue: ports.combatantRemoval }
       ],
-      exports: [CharactersSystemSource, AdvancementProviders, CombatantRemoval]
+      exports: [
+        CharactersSystemSource,
+        AdvancementProviders,
+        CharacterRulesLookups,
+        CombatantRemoval
+      ]
     };
   }
 }

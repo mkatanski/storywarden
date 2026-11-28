@@ -8,8 +8,10 @@ export type { CharactersPorts } from './characters-ports';
 export {
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from './characters-systems';
+export type { StaticCharacterRules } from './characters-systems';
 export { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 export { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';

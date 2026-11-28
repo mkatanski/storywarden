@@ -13,6 +13,7 @@ import {
   CharactersPortsModule,
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { CampaignsModule } from './campaigns.module';
@@ -72,6 +73,7 @@ async function compileCampaignsModule() {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
         advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
       CampaignsModule

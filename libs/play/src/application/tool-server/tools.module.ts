@@ -2,7 +2,6 @@ import {
   type CharacterReconciliationRecorder,
   type CharacterScope,
   type CharacterService,
-  type CharactersSessionContext,
   type EffectStateService,
   type EntityInstantiationService,
   type OwnedRuntimeCollectionsService,
@@ -25,6 +24,7 @@ import { SceneTools } from '@storywarden/campaigns';
 import { NarrativeInfluenceTools, NarrativeStateTools } from '@storywarden/narrative';
 import { type ChecksService, DiceTools, ChecksTools } from '@storywarden/checks';
 import { type RulesRepository, RulesTools } from '@storywarden/rules';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
 import type { CampaignProviders, NarrativeProviders } from '../scopes/app.scope';
@@ -40,7 +40,7 @@ export type ToolsScope = {
    * The session as the services take it, built at each call; its turn is read at each access, so
    * a tool that ignores the turn never reads it.
    */
-  session: () => CharactersSessionContext;
+  session: () => SessionContext;
 };
 
 /** The providers of `CharactersModule` that the character tools take. */

@@ -3,7 +3,6 @@ import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../../domain/character-summary';
-import type { CharactersCampaignContext } from '../../characters-context.types';
 import type { DerivedStateCompiler } from './derived-state';
 import type { CharacterServiceDeps, ReloadCharacterResult } from './types';
 
@@ -15,6 +14,7 @@ export type CampaignSheetFilesDeps = Pick<
   | 'advancementDerivedStateService'
   | 'ownedRuntimeCollections'
   | 'systems'
+  | 'rulesLookups'
   | 'schemas'
   | 'files'
 > & {
@@ -47,7 +47,7 @@ export class CampaignSheetFiles {
    * runtime collections and the runtime state in one transaction.
    */
   reloadCharacter(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { characterId: string }
   ): ReloadCharacterResult {
     const character = this.deps.repo.get(input.characterId);
@@ -95,7 +95,7 @@ export class CampaignSheetFiles {
       }
 
       const owner = { kind: 'character' as const, id: nextRecord.id };
-      const lookup = campaign.ownedRuntimeCollectionsLookup;
+      const lookup = this.deps.rulesLookups.ownedRuntimeCollectionsLookup(campaign.system);
       const collectionReconciliation =
         this.deps.ownedRuntimeCollections.reconcileCharacterCollections({
           owner,

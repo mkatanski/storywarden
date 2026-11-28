@@ -8,8 +8,8 @@ import { GameDatabase } from '@storywarden/core/database';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
 import {
-  AdvancementProviders,
   CharacterRepository,
+  CharacterRulesLookups,
   CharacterScope,
   CharacterService
 } from '@storywarden/characters';
@@ -67,14 +67,12 @@ describe('AppScope', () => {
     expect(appScope.rules).toBe(app.get<RulesRepository>(RulesRepository));
   });
 
-  it('reads the game systems registry and the advancement providers from the application context', async () => {
+  it('reads the game systems registry and the character rules lookups from the application context', async () => {
     const { app } = await createContext();
     const appScope = AppScope.fromContext(app);
 
     expect(appScope.systems).toBe(app.get<GameSystemRegistry>(GameSystemRegistry));
-    expect(appScope.advancementProviders).toBe(
-      app.get<AdvancementProviders>(AdvancementProviders).registry
-    );
+    expect(appScope.rulesLookups).toBe(app.get<CharacterRulesLookups>(CharacterRulesLookups));
   });
 
   it('reads the providers of the characters context from the application context', async () => {

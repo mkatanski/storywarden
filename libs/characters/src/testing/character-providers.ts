@@ -11,6 +11,7 @@ import { AdvancementGrantedPowers } from '../application/owned-collections/advan
 import { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
 import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
 import type { AdvancementProviders } from '../application/ports/advancement-providers.port';
+import type { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import type { CharactersSystemSource } from '../application/ports/characters-system-source.port';
 import type { CombatantRemoval } from '../application/ports/combatant-removal.port';
 import { RuntimeSubjectSheets } from '../application/runtime-subject-sheets';
@@ -41,6 +42,7 @@ export type CharacterProviderInputs = {
   rules: RulesRepository;
   systems: CharactersSystemSource;
   advancementProviders: AdvancementProviders;
+  rulesLookups: CharacterRulesLookups;
   combatantRemoval: CombatantRemoval;
 };
 
@@ -49,7 +51,7 @@ export type CharacterProviderInputs = {
  * specs without an application context.
  */
 export function createCharacterProviders(inputs: CharacterProviderInputs) {
-  const { database, systems } = inputs;
+  const { database, systems, rulesLookups } = inputs;
   const characters = new SqliteCharacterRepository(database);
   const characterDerivedState = new SqliteCharacterDerivedStateRepository(database);
   const encounterEntities = new SqliteEncounterEntityRepository(database);
@@ -73,7 +75,7 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     new SqliteOwnedItemRepository(database),
     new SqlitePreparedPowerRepository(database),
     new AdvancementGrantedPowers(advancementDerivedStateService),
-    new OwnedCollectionLegality(characterScope)
+    new OwnedCollectionLegality(characterScope, rulesLookups)
   );
 
   return {
@@ -114,6 +116,7 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       advancementDerivedStateService,
       ownedRuntimeCollections,
       systems,
+      rulesLookups,
       schemas,
       new FileSystemCharacterSheetFiles(inputs.databaseOptions)
     ),

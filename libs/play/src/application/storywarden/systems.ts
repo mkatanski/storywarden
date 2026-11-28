@@ -1,7 +1,3 @@
-import {
-  createDefaultAdvancementLookup,
-  type AdvancementDerivedStateProviderRegistry
-} from '@storywarden/characters';
 import type { GameSystemRegistry, LoadedSystemModule } from '@storywarden/game-systems';
 import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { SystemSummary } from '../api/views.types';
@@ -50,16 +46,4 @@ export function listSystemSummaries(systems: GameSystemRegistry): SystemSummary[
     defaultLocale: system.defaultLocale,
     supportedLocales: [...system.supportedLocales]
   }));
-}
-
-/**
- * The injected advancement lookup, or else the default one of the campaign's pinned system (none
- * when its system has no advancement provider). `loadSystem` runs only when nothing is injected.
- */
-export function resolveAdvancementLookup(
-  injected: Record<string, unknown> | undefined,
-  loadSystem: () => LoadedSystemModule,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
-) {
-  return injected ?? createDefaultAdvancementLookup(loadSystem(), advancementProviders);
 }
