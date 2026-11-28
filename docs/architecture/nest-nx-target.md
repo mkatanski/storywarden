@@ -3007,7 +3007,9 @@ deviate:
   in one transaction, as the facade did since SW-83. Ensuring a campaign, drafting and activating a
   policy version, starting a session, updating a scene and saving a checkpoint keep their writes
   outside a common transaction, as before, because section 8 keeps every boundary; 7.7, step 2,
-  would put them in one. SW-104 settles that. Each handler loads, decides and writes in one
+  would put them in one. SW-104 settles that. One case moved: a session start whose carry-over
+  write (recap or scene) fails now leaves the new session open without its carry-over, where the
+  session opening used to close it again; SW-104 covers it. Each handler loads, decides and writes in one
   synchronous segment (`promiseTry`), so no tool call runs in between; only
   `WriteCampaignDraftHandler` awaits, for its file writes, before the canon insert, which depends on
   nothing they read.
@@ -3022,9 +3024,12 @@ deviate:
     open session once, so `EndSessionCommand` on a closed or missing session writes and publishes
     nothing. The wrap-up narration runs in play before the close, so `LiveNarrations` keeps the
     promise of a handle's first `end()` and every later call returns it: no second narration, no
-    second event, no error, the same result. `lifecycle-and-turns.spec.ts` pins a second call and
-    two overlapping ones. A handle opened on a session that is closed already, which only a spec's
-    `createLiveSession` can do, still narrates a wrap-up at its first `end()`.
+    second event, no error, the same result. A handle whose session another handle ended (two
+    `resumeCampaign` calls on one open session) narrates and writes nothing either, and resolves
+    with the new `SessionEndResult` kind `already_ended`, which the TUI shows as "Session ended."
+    Two handles that end the same session at the same moment both find it open and both narrate,
+    because the narration is awaited before the close. `lifecycle-and-turns.spec.ts` pins a second
+    call, two overlapping ones, and a second handle.
 - **Unchanged otherwise:** the `tools/list` snapshot, the tool order (57 and 56), every error text,
   event payload and policy file. Three paths that no caller reaches changed: `update_scene_state`
   for a session without a row fails with `Missing session: <id>` instead of the foreign key error;
@@ -3038,7 +3043,7 @@ deviate:
   builds the adapters only. The service specs run through the buses with their assertions
   (`policy-commands.spec.ts`, `save-checkpoint.handler.spec.ts`,
   `write-campaign-draft.handler.spec.ts`); the scene tools spec checks the commands it dispatches.
-  Across the workspace the lines with `it(` went from 1175 to 1229 and `expect(` from 2922 to 3072.
+  Across the workspace the lines with `it(` went from 1175 to 1231 and `expect(` from 2922 to 3077.
 
 ### Where this spec adds to the spike
 

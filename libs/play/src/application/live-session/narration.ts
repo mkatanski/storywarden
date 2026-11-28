@@ -25,7 +25,8 @@ import type { Narration, SessionEndResult } from '../api/views.types';
 /**
  * The GM side of a live session: the session opening, the end of the session, and a GM turn. A
  * session ends once: a second `end()` narrates and writes nothing, and resolves with the first
- * one's result.
+ * one's result; the first `end()` of a session another handle ended resolves with
+ * `already_ended`.
  */
 export type LiveNarration = {
   runOpening: (openingKind: OpeningKind) => Promise<Narration>;

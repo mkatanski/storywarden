@@ -106,9 +106,14 @@ async function runSessionWrapUp(deps: SessionLifecycleDeps): Promise<Narration> 
 
 /**
  * Ends the session: narrates the wrap-up, then closes the session whether or not the wrap-up
- * succeeded. A failed wrap-up is reported as data, not thrown.
+ * succeeded. A failed wrap-up is reported as data, not thrown. A session that is closed already,
+ * because another handle ended it, ends once: nothing is narrated or written.
  */
 export async function endSession(deps: SessionLifecycleDeps): Promise<SessionEndResult> {
+  if (deps.sessions.get(deps.sessionId)?.status === 'closed') {
+    return { kind: 'already_ended' };
+  }
+
   let result: SessionEndResult;
 
   try {
