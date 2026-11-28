@@ -57,6 +57,10 @@
     "vitest": "^5.1.2"
   },
   "nx": {
+    "tags": [
+      "scope:tooling",
+      "type:tooling"
+    ],
     "includedScripts": [],
     "targets": {
       "lint": {

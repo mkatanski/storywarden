@@ -1,38 +1,25 @@
-import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { localPlugin } from '../../../eslint/no-type-import-injection.mjs';
+import { lintWithRule } from './testing/workspace';
 
 /**
  * Pins `local/no-type-import-injection`: a constructor parameter of a decorated class whose type
  * is imported with `import type` would leave `Object` in the decorator metadata Nest injects by.
  */
 
-const linter = new Linter();
-const configs: Linter.Config[] = [
-  {
-    files: ['**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
-    plugins: { local: localPlugin },
-    rules: { 'local/no-type-import-injection': 'error' }
-  }
-];
+const RULE = 'local/no-type-import-injection';
+const FILE = 'libs/combat/src/application/probe.ts';
 
 function messages(code: string) {
-  return linter.verify(code, configs, { filename: 'probe.ts' }).map((message) => message.message);
+  return lintWithRule(RULE, FILE, code);
 }
 
-/** The rule's message ids, or the text of a parse error. */
-function messageIds(code: string) {
-  return linter
-    .verify(code, configs, { filename: 'probe.ts' })
-    .map((message) => message.messageId ?? message.message);
-}
+const typeImported = (name: string) =>
+  `'${name}' is imported as a type, so Nest cannot inject it by class. Import it as a value, or inject it with @Inject(token).`;
 
 describe('local/no-type-import-injection', () => {
-  it('reports a parameter whose class is imported with import type', () => {
+  it('reports a parameter whose class is imported with import type', async () => {
     expect(
-      messages(`
+      await messages(`
         import type { Clock } from './clock';
         import { type Store } from './store';
         @Injectable()
@@ -40,53 +27,48 @@ describe('local/no-type-import-injection', () => {
           constructor(private readonly clock: Clock, store: Store) {}
         }
       `)
-    ).toEqual([
-      "'Clock' is imported as a type, so Nest cannot inject it by class. Import it as a value, or inject it with @Inject(token).",
-      "'Store' is imported as a type, so Nest cannot inject it by class. Import it as a value, or inject it with @Inject(token)."
-    ]);
+    ).toEqual([typeImported('Clock'), typeImported('Store')]);
   });
 
-  it('reports a type from a namespace imported with import type', () => {
+  it('reports a type from a namespace imported with import type', async () => {
     expect(
-      messageIds(`
+      await messages(`
         import type * as time from './time';
         @Injectable()
         export class Greeter {
           constructor(clock: time.Clock) {}
         }
       `)
-    ).toEqual(['typeImport']);
+    ).toEqual([typeImported('time')]);
   });
 
-  it('reports a type imported under another name', () => {
+  it('reports a type imported under another name', async () => {
     expect(
-      messages(`
+      await messages(`
         import type { Clock as Time } from './clock';
         @Injectable()
         export class Greeter {
           constructor(time: Time) {}
         }
       `)
-    ).toEqual([
-      "'Time' is imported as a type, so Nest cannot inject it by class. Import it as a value, or inject it with @Inject(token)."
-    ]);
+    ).toEqual([typeImported('Time')]);
   });
 
-  it('reports a type imported after the class', () => {
+  it('reports a type imported after the class', async () => {
     expect(
-      messageIds(`
+      await messages(`
         @Injectable()
         export class Greeter {
           constructor(clock: Clock) {}
         }
         import type { Clock } from './clock';
       `)
-    ).toEqual(['typeImport']);
+    ).toEqual([typeImported('Clock')]);
   });
 
-  it('accepts a class imported as a value', () => {
+  it('accepts a class imported as a value', async () => {
     expect(
-      messageIds(`
+      await messages(`
         import { Clock } from './clock';
         @Injectable()
         export class Greeter {
@@ -96,9 +78,9 @@ describe('local/no-type-import-injection', () => {
     ).toEqual([]);
   });
 
-  it('accepts a parameter injected by a token', () => {
+  it('accepts a parameter injected by a token', async () => {
     expect(
-      messageIds(`
+      await messages(`
         import type { Clock } from './clock';
         @Injectable()
         export class Greeter {
@@ -108,9 +90,9 @@ describe('local/no-type-import-injection', () => {
     ).toEqual([]);
   });
 
-  it('ignores a class without decorators, which Nest does not construct', () => {
+  it('ignores a class without decorators, which Nest does not construct', async () => {
     expect(
-      messageIds(`
+      await messages(`
         import type { Clock } from './clock';
         export class Greeter {
           constructor(private readonly clock: Clock) {}
