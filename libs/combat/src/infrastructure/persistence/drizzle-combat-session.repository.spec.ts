@@ -356,12 +356,12 @@ describe('DrizzleCombatSessionRepository', () => {
 
     save([new CombatantAddedEvent(sessionId, 'enc_1', wolf)]);
 
-    expect(
-      sessions
-        .load(sessionId)
-        .encounter('enc_1')
-        ?.combatants.map((combatant) => combatant.id)
-    ).toEqual(['pc_1', 'wolf_1']);
+    const rejoined = sessions.load(sessionId).encounter('enc_1');
+
+    // The wolf is back in the roster, but not in the active place the removal emptied.
+    expect(rejoined?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1', 'wolf_1']);
+    expect(rejoined?.activeCombatantId).toBeNull();
+    expect(combatState.getEncounter('enc_1')?.activeCombatantId).toBeNull();
   });
 
   it('refuses to save a session that another save overtook, and stores nothing of it', () => {

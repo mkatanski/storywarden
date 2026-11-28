@@ -129,13 +129,16 @@ export class Encounter extends Entity {
     this.activeTurn = turnNumber;
   }
 
-  /** The combatants leave the roster without a trace; an active one leaves its turn number. */
-  detachCombatants(combatantIds: readonly string[]): void {
+  /**
+   * The combatants leave the roster without a trace; when `clearActiveCombatant` is set, the
+   * encounter loses its active combatant and keeps the turn number.
+   */
+  detachCombatants(combatantIds: readonly string[], clearActiveCombatant: boolean): void {
     for (const combatantId of combatantIds) {
       this.roster.delete(combatantId);
     }
 
-    if (this.activeCombatant !== null && combatantIds.includes(this.activeCombatant)) {
+    if (clearActiveCombatant) {
       this.activeCombatant = null;
     }
   }

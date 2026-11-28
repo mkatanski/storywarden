@@ -231,7 +231,7 @@ describe('CombatSession replay', () => {
       new CombatantAddedEvent(session, 'enc_1', wolf),
       new CombatTurnStartedEvent(session, 'enc_1', 'wolf_1', 2),
       new ActionSlotOpenedEvent(session, 'enc_1', 'wolf_1', 'main'),
-      new CombatantsDetachedEvent(session, 'enc_1', ['wolf_1'])
+      new CombatantsDetachedEvent(session, 'enc_1', ['wolf_1'], true)
     );
     const encounter = combat.encounter('enc_1');
 
@@ -242,5 +242,21 @@ describe('CombatSession replay', () => {
     combat.addCombatant({ ...wolf, encounterId: 'enc_1' });
 
     expect(combat.encounter('enc_1')?.combatant('wolf_1')?.actionSlots.size).toBe(0);
+  });
+
+  it('clears an active combatant that joined again after it was detached', () => {
+    const combat = givenHistory(
+      new CombatStartedEvent(session, 'enc_1'),
+      new CombatantAddedEvent(session, 'enc_1', nim),
+      new CombatantAddedEvent(session, 'enc_1', wolf),
+      new CombatTurnStartedEvent(session, 'enc_1', 'wolf_1', 2),
+      new CombatantAddedEvent(session, 'enc_1', wolf),
+      new CombatantsDetachedEvent(session, 'enc_1', [], true)
+    );
+    const encounter = combat.encounter('enc_1');
+
+    expect(encounter?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1', 'wolf_1']);
+    expect(encounter?.activeCombatantId).toBeNull();
+    expect(encounter?.activeTurnNumber).toBe(2);
   });
 });

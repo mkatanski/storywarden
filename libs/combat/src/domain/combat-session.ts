@@ -374,7 +374,9 @@ export class CombatSession extends VersionedAggregateRoot {
   }
 
   protected onCombatantsDetachedEvent(event: CombatantsDetachedEvent): void {
-    this.encounterMap.get(event.encounterId)?.detachCombatants(event.combatantIds);
+    this.encounterMap
+      .get(event.encounterId)
+      ?.detachCombatants(event.combatantIds, event.activeCombatantCleared);
   }
 
   protected onTimeAdvancedEvent({ unit, amount }: TimeAdvancedEvent): void {

@@ -154,7 +154,7 @@ describe('progression and cadence repositories', () => {
 
     expect(() => advanceTime(0)).toThrow(new StaleCombatSessionError(sessionId, 0, 1));
     expect(() => advanceTime(2)).toThrow(
-      `Combat of session ${sessionId} changed after it was loaded: loaded at progression sequence 2, stored at 1`
+      `Combat of session ${sessionId} changed after it was loaded (loaded at progression sequence 2, stored at 1); nothing was saved, so the command can be retried`
     );
     expect(advanceTime(1).map((record) => record.sequence)).toEqual([2]);
     expect(progression.listBySession(sessionId).map((record) => record.sequence)).toEqual([1, 2]);

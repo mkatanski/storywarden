@@ -176,4 +176,30 @@ describe('combat commands on the encounter roster', () => {
     ).resolves.toMatchObject({ ok: true });
     expect(rosterIds()).toEqual(['npc_1', 'pc_1']);
   });
+
+  it('keeps the active place empty when the removed active combatant joins again', async () => {
+    const { execute, session, combatState, db, moduleRef } = await openCombat();
+
+    await execute(session, startCombat);
+    await execute(session, {
+      kind: 'start_combat_turn',
+      encounterId: 'enc_1',
+      combatantId: 'npc_1',
+      turnNumber: 2
+    });
+    runInTransaction(db, () =>
+      moduleRef.get(CombatantRemover).removeSubjectCombatants('enc_1', bandit.subject)
+    );
+    await execute(session, { kind: 'add_combatant', encounterId: 'enc_1', ...bandit });
+
+    await expect(
+      execute(session, { kind: 'remove_combatant', encounterId: 'enc_1', combatantId: 'pc_1' })
+    ).resolves.toMatchObject({
+      cadence: { activeEncounter: { activeCombatantId: null, activeTurnNumber: 2 } }
+    });
+    expect(combatState.getEncounter('enc_1')).toMatchObject({
+      activeCombatantId: null,
+      activeTurnNumber: 2
+    });
+  });
 });

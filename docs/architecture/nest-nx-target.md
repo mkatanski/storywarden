@@ -2982,10 +2982,14 @@ leave open, or had to deviate:
 - **Characters' removal of an encounter entity.** `CombatantRemover` deletes the entity's
   combatants from the projected state and writes no record. Replaying the records alone would keep
   them, and the session would decide otherwise than before (a removed wolf could take a turn, and
-  the commit would then fail on the slot table's foreign key). So `load` reads each encounter's
-  stored roster and replays a `CombatantsDetachedEvent` for the combatants missing from it, last
-  and at the session's version: no later record names a detached combatant but one that adds it
-  again, which brings its row back. SW-105 tracks giving the removal a record of its own.
+  the commit would then fail on the slot table's foreign key). So `load` reads what the removals
+  left in each encounter's stored state and replays one `CombatantsDetachedEvent` for it, last and
+  at the session's version: the combatants missing from the stored roster, and whether the stored
+  active combatant is empty while the replayed one is not. The second matters when a removed
+  active combatant joins again: its row comes back, but the active place the removal emptied
+  stays empty until a turn starts. After a removal, the only record that can name a removed
+  combatant adds it again, and only a later turn fills the active place, so replaying the removal
+  last changes nothing else. SW-105 tracks giving the removal a record of its own.
 - **Version and concurrency.** `appendBatch` takes `afterSequence`, the version the change was
   decided on, and throws `StaleCombatSessionError`, appending nothing, when the session moved on.
   The handlers await nothing: `CombatChanges` reads the definitions, then loads, changes and saves
@@ -3011,7 +3015,13 @@ leave open, or had to deviate:
      still refused by `start_combat`.
   2. A stored progression record that no longer matches its kind now fails every combat command of
      its session, with `Stored progression record … does not match its kind`, because loading the
-     session reads every record. The rest's metadata in the projected state is no longer read:
+     session reads every record, still strictly (the invariant in `invariants.md`). Only a record
+     edited by hand can fail: every database the app opens was created after SW-24's schema
+     baseline, which refuses older ones, SW-24 came after SW-25's payload schemas, and those
+     schemas have not changed since, so every stored record passed them on append. The older
+     shapes (a whole `add_combatant` command as the payload, `characterId` combatants,
+     `characterIds` rests) exist only in databases SW-24 refuses. The rest's metadata in the
+     projected state is no longer read:
      `complete_rest` takes the resting characters from the `rest_started` event, so the old
      `Metadata of active rest … is invalid` error is gone, and its spec corrupts a record instead.
   3. On a database whose projected state was written before SW-69, when a roster change wiped every

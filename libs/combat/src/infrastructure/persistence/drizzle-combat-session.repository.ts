@@ -31,9 +31,11 @@ export class DrizzleCombatSessionRepository extends CombatSessionRepository {
 
     session.loadFromHistory(this.progression.listBySession(sessionId).map(toRecordedEvent));
 
-    // The detachments happened after the records that added the combatants, and no later record
-    // names a detached combatant but one that adds it again, which brings its row back; so they
-    // replay last, at the session's version.
+    // Characters' removals of encounter entities happened after the records that added their
+    // combatants. They replay last, at the session's version, read from what the removals left in
+    // the projected state: the missing rows, and an active combatant that is still empty. Replaying
+    // them at their real place would change nothing more: after a removal, the only record that can
+    // name a removed combatant adds it again, and only a later turn fills the active place.
     const detachments = detachedCombatants(session, this.state);
 
     if (detachments.length > 0) {
