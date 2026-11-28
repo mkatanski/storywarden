@@ -2960,7 +2960,8 @@ choice the sections above leave open, or had to deviate:
 - **Aggregates.** `RelationshipState`, `NarrativeConsequence` and `NarrativeThread` extend
   `NarrativeState` (`domain/narrative-state.ts`), an `AggregateRoot` that holds what every state
   shares: promotion, which changes only by `promote`, and the lifecycle, a status that ends in one
-  of the terminal statuses of its type (`resolve`), after which the state does not change again.
+  of the terminal statuses of its type (`resolve`), after which its status never changes again
+  (promotion still can).
   A thread opens and advances, a relationship is created and updated, a consequence is recorded and
   never edited. The issue offered an entity or a value object for a registered NPC or location;
   it has a repository and a lifecycle of its own, so `RegisteredNarrativeRef` is an aggregate root
@@ -2985,7 +2986,9 @@ choice the sections above leave open, or had to deviate:
   `assertToolOutput`, which narrows a loosely typed row to the output schema with the registry's
   own message. Each handler runs its reads, rules and writes in one synchronous segment inside
   `transactions.run`, with no `await` (7.7, step 2): the kind catalog is read there too, because a
-  missing module must not win over a ref that does not resolve, as before. The context packet is
+  missing module must not win over a ref that does not resolve, as before. With nothing to await,
+  a handler's `execute` is not `async`, as 7.7 shows, but returns `promiseTry(() => …)`, as checks'
+  `GetCheckProfileHandler` does, so a thrown error still rejects the bus's promise. The context packet is
   `GetNarrativeContextQuery`, over the pure projection `projectNarrativeContext` in
   `domain/read-models/narrative-context.read-model.ts`; play's context builders dispatch it, so
   `buildNarrationContext` and `buildLifecycleContext` became asynchronous and the turn and the
@@ -3016,14 +3019,16 @@ choice the sections above leave open, or had to deviate:
   - Upserting a relationship that is `retired` or `superseded`:
     `Cannot update relationship <id>: it is <status>`.
   - Upserting a stored relationship with another visibility or promotion, which the upsert ignored:
-    `Cannot change relationship visibility for <id>` and `Cannot change relationship promotion for
-<id>`, the texts a thread advance uses.
+    `Cannot change relationship visibility for <id>` and
+    `Cannot change relationship promotion for <id>`, the texts a thread advance uses.
   - Resolving a state that is already terminal: `Cannot resolve <stateType> <id>: it is <status>`.
   - Naming a state as its own replacement:
     `Cannot resolve <stateType> <id>: a state cannot replace itself`.
   - Registering a retired NPC or location ref again, which made it active (the owner's decision):
     `Cannot register narrative ref <refKind>:<refId>: it is retired`.
-    Promoting a terminal state and moving a thread between `open` and `advanced` stay allowed.
+
+  Promoting a terminal state and moving a thread between `open` and `advanced` stay allowed.
+
 - **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every other error text,
   and every tool output, event payload and stored row: a throwaway harness made the same 76 calls
   of the eight narrative tools through the MCP server's registry on `main` and on this branch (35

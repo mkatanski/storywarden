@@ -52,9 +52,9 @@ export type NarrativeStateData = {
 /**
  * A relationship, consequence or thread of a campaign: an aggregate with a lifecycle. Its status
  * starts open (`active`, or a thread's `open` and `advanced`) and ends in one of the terminal
- * statuses of its type, after which it does not change again. Its promotion says whether it
- * reaches the GM context or is a candidate for mechanics, and changes only by promotion. Each
- * change is recorded as the event the audit log mirrors.
+ * statuses of its type, after which its status never changes again (promotion still can). Its
+ * promotion says whether it reaches the GM context or is a candidate for mechanics, and changes
+ * only by promotion. Each change is recorded as the event the audit log mirrors.
  */
 export abstract class NarrativeState<
   TType extends NarrativeStateType,
