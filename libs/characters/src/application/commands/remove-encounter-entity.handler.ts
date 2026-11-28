@@ -45,6 +45,7 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
         loaded.encounterId,
         loaded.subject
       );
+      // Loading parses the entity's state rows before the deletes, so a corrupt row fails removal.
       const discarded = this.states.load(loaded.subject);
 
       discarded.discard();

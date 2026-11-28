@@ -3466,8 +3466,12 @@ The third, by 7.7:
   illegal assignments back to carried and unprepares what is no longer granted or legal), and none
   of them needs the sheet's invariants, nor the sheet theirs: a reload changes both in one
   transaction, which the reload command holds. So `OwnedCollection` (`domain/owned-collection.ts`)
-  holds the `OwnedItem` entities and the prepared power refs, and `ItemLocation`
-  (`domain/value-objects/item-location.ts`) the rule that a carried item keeps no assignment key.
+  holds the `OwnedItem` entities and the prepared power refs, `ItemLocation`
+  (`domain/value-objects/item-location.ts`) the rule that a carried item keeps no assignment key,
+  and `PackRef` (`domain/value-objects/pack-ref.ts`) the pack entry an item is of or a power names,
+  equal when kind and id match, the value object the issue asked for in `PackScopedRef`'s place.
+  The shared kernel's `PackScopedRef` stays the plain type that events, rows and tool schemas
+  carry (`toData`), because a class there would cross every context's boundary.
   Its events are `OwnedItemGrantedEvent`, `OwnedItemLocationChangedEvent`, `PowerPreparedEvent`,
   `PowerUnpreparedEvent` and `OwnedCollectionReconciledEvent`; `DrizzleOwnedCollectionRepository`
   saves it by writing one statement per event through the two tables' adapters, the statements
@@ -3508,11 +3512,15 @@ The third, by 7.7:
   `owned-collection.spec.ts`, `item-location.spec.ts`, `encounter-entity.spec.ts` and a discard
   case. A throwaway harness ran the same calls on `main` and on this branch over `dnd5e-basic`: a
   seeded cleric's items and powers, grants, moves (with and without a key, and of an unknown item),
-  refused owners, preparations (twice, and of a power not granted), unpreparations (twice), a
-  reload, and instantiations and removals of encounter entities (twice, and of an unknown one);
-  every result, every error text, the 23 event log rows and every table were equal, apart from the
-  order of two items created in the same second, which their random ids decide on either branch.
-  The lines with `it(` went from 1702 to 1724 and `expect(` from 3781 to 3855, on top of SW-97.
+  refused owners, preparations (twice, and of a power not granted), unpreparations (twice), and
+  instantiations and removals of encounter entities (twice, and of an unknown one); every result,
+  every error text, the 23 event log rows and every table were equal, apart from the order of two
+  items created in the same second, which their random ids decide on either branch. Its reload
+  was refused by the sheet's schema on both branches, so a reload's collection reconciliation
+  rests on the bundled spec that kept its assertions and on the review's own comparison. Removing
+  an encounter entity now parses its state rows before the deletes, so a corrupt row fails the
+  removal where the two deletes went through before.
+  The lines with `it(` went from 1702 to 1726 and `expect(` from 3781 to 3861, on top of SW-97.
 
 ### How SW-97 applied it
 

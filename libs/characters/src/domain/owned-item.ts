@@ -1,6 +1,7 @@
 import { Entity, type PackScopedRef } from '@storywarden/shared/domain';
 import type { OwnedItemInstance } from './owned-collection.types';
 import { ItemLocation } from './value-objects/item-location';
+import { PackRef } from './value-objects/pack-ref';
 
 /**
  * One item instance a character owns: what it is, how many, and where it is. Only its
@@ -9,7 +10,7 @@ import { ItemLocation } from './value-objects/item-location';
 export class OwnedItem extends Entity {
   private constructor(
     id: string,
-    readonly itemRef: PackScopedRef,
+    readonly itemRef: PackRef,
     readonly quantity: number,
     readonly location: ItemLocation
   ) {
@@ -22,7 +23,7 @@ export class OwnedItem extends Entity {
   ): OwnedItem {
     return new OwnedItem(
       item.id,
-      item.itemRef,
+      PackRef.of(item.itemRef),
       item.quantity,
       ItemLocation.of(item.location, item.assignmentKey)
     );
@@ -30,7 +31,7 @@ export class OwnedItem extends Entity {
 
   /** A newly granted item, carried. */
   static granted(id: string, itemRef: PackScopedRef, quantity: number): OwnedItem {
-    return new OwnedItem(id, itemRef, quantity, ItemLocation.carried());
+    return new OwnedItem(id, PackRef.of(itemRef), quantity, ItemLocation.carried());
   }
 
   /** The same item at `location`. */

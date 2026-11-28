@@ -14,6 +14,7 @@ import { InvalidOwnedCollectionChangeError } from './invalid-owned-collection-ch
 import { OwnedItem } from './owned-item';
 import { OwnedItemNotFoundError } from './owned-item-not-found.error';
 import { ItemLocation } from './value-objects/item-location';
+import { PackRef } from './value-objects/pack-ref';
 
 /** Every event `OwnedCollection` applies. */
 export type OwnedCollectionEvent =
@@ -30,10 +31,6 @@ export type CollectionReconciliationRules = {
   isPreparationLegal: (powerRef: PackScopedRef) => boolean;
 };
 
-function samePowerRef(left: PackScopedRef, right: PackScopedRef): boolean {
-  return left.kind === right.kind && left.id === right.id;
-}
-
 /**
  * What one character owns: its item instances, each carried, equipped or assigned, and the powers
  * it has prepared. Only a granted power can be prepared, and an item moves only where the module's
@@ -45,7 +42,7 @@ function samePowerRef(left: PackScopedRef, right: PackScopedRef): boolean {
  */
 export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   private readonly items: Map<string, OwnedItem>;
-  private preparedPowerRefs: PackScopedRef[];
+  private preparedPowerRefs: PackRef[];
 
   private constructor(
     readonly owner: CharacterOwnerRef,
@@ -54,7 +51,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   ) {
     super(owner.id);
     this.items = new Map(items.map((item) => [item.id, item] as const));
-    this.preparedPowerRefs = [...preparedPowerRefs];
+    this.preparedPowerRefs = preparedPowerRefs.map((powerRef) => PackRef.of(powerRef));
   }
 
   /** The collection as stored: its items oldest first, and its prepared powers in stored order. */
@@ -83,7 +80,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
 
   /** The prepared powers, in stored order, then the ones prepared since. */
   preparedPowers(): PackScopedRef[] {
-    return [...this.preparedPowerRefs];
+    return this.preparedPowerRefs.map((powerRef) => powerRef.toData());
   }
 
   /** Grants `quantity` of `itemRef` as the new carried item instance `itemInstanceId`. */
@@ -104,7 +101,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
       new OwnedItemLocationChangedEvent(
         this.owner,
         item.id,
-        item.itemRef,
+        item.itemRef.toData(),
         item.location.toData(),
         to.toData()
       )
@@ -120,7 +117,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     grantedPowerRefs: readonly PackScopedRef[],
     assertLegal: (preparedPowerRefs: PackScopedRef[]) => void
   ): void {
-    if (!grantedPowerRefs.some((granted) => samePowerRef(granted, powerRef))) {
+    if (!grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))) {
       throw InvalidOwnedCollectionChangeError.powerNotGranted(powerRef);
     }
 
@@ -158,7 +155,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
 
     for (const powerRef of this.preparedPowers()) {
       if (
-        rules.grantedPowerRefs.some((granted) => samePowerRef(granted, powerRef)) &&
+        rules.grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted)) &&
         rules.isPreparationLegal(powerRef)
       ) {
         continue;
@@ -188,14 +185,12 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   }
 
   protected onPowerPreparedEvent({ powerRef }: PowerPreparedEvent): void {
-    if (!this.preparedPowerRefs.some((prepared) => samePowerRef(prepared, powerRef))) {
-      this.preparedPowerRefs = [...this.preparedPowerRefs, powerRef];
+    if (!this.preparedPowerRefs.some((prepared) => prepared.is(powerRef))) {
+      this.preparedPowerRefs = [...this.preparedPowerRefs, PackRef.of(powerRef)];
     }
   }
 
   protected onPowerUnpreparedEvent({ powerRef }: PowerUnpreparedEvent): void {
-    this.preparedPowerRefs = this.preparedPowerRefs.filter(
-      (prepared) => !samePowerRef(prepared, powerRef)
-    );
+    this.preparedPowerRefs = this.preparedPowerRefs.filter((prepared) => !prepared.is(powerRef));
   }
 }
