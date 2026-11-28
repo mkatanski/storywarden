@@ -144,7 +144,7 @@ afterEach(async () => {
 });
 
 describe('CharactersModule', () => {
-  it('exports the character, effect and resource repository ports, bound to their SQLite adapters, and its services', async () => {
+  it('exports the character, effect and resource repository ports, bound to their Drizzle adapters, and its services', async () => {
     const consumer = (await compileCharactersModule()).get(CharactersConsumer);
 
     expect(consumer.characters).toBeInstanceOf(DrizzleCharacterRepository);

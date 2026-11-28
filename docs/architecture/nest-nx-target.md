@@ -2589,8 +2589,9 @@ Characters' seven repositories on Drizzle, by 8.2:
   which writes the same clause: only a conflict on that key is skipped, and the stored row keeps
   its `prepared_at`.
 - **`undefined` in an update.** Drizzle leaves a key whose value is `undefined` out of `SET`, where
-  the raw statement bound `NULL`. `updateStatus` and `updateLocation` pass `?? null`, so an effect
-  without an end and a carried item still clear `ended_at` and `assignment_key`.
+  the raw statement bound `NULL`. `updateStatus` and `updateLocation` keep the `?? null` they
+  already had, so an effect without an end and an item moved without an assignment key still clear
+  `ended_at` and `assignment_key`.
 - **One difference, on a hand-edited database only.** Drizzle decodes an integer column with
   `Number`, so a non-numeric text in `runtime_characters.sheet_version` (the one integer column here
   without a `typeof` CHECK) still fails the row check at the read, with the same label and path,
