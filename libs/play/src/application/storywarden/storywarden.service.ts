@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { CampaignPolicyFiles, CampaignRepository, SessionRepository } from '@storywarden/campaigns';
-import type { EnvInput } from '@storywarden/core/config';
 import { TransactionRunner } from '@storywarden/core/database';
 import { GameSystemRegistry } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
@@ -11,13 +10,10 @@ import { createCampaign, resumeCampaign } from './campaigns';
 import { listSystemSummaries } from './systems';
 import type { StorywardenContext, StorywardenOptions } from './storywarden.types';
 
-/** The facade's operations, without `dispose`, which closes the application context. */
-export type StorywardenOperations = Omit<Storywarden, 'dispose'>;
-
 /**
  * The use-cases facade of the application context: its system modules, its campaigns, and the
  * onboarding and session handles they open, all on the context's one connection and in its data
- * directory.
+ * directory. The app that created the context closes it, after which none of them can be used.
  */
 @Injectable()
 export class StorywardenService {
@@ -31,10 +27,9 @@ export class StorywardenService {
     private readonly liveSessions: LiveSessions
   ) {}
 
-  /** The facade's operations for the app's environment and options. */
-  open(env: EnvInput, options: StorywardenOptions): StorywardenOperations {
+  /** The facade's operations; specs pass the options, the app none. */
+  open(options: StorywardenOptions = {}): Storywarden {
     const context: StorywardenContext = {
-      env,
       options,
       transaction: this.transaction,
       systems: this.systems,

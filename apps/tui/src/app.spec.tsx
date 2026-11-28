@@ -10,7 +10,7 @@ import { waitForFrame } from './testing/wait-for-frame';
 
 type StubController = Pick<
   TuiController,
-  'welcome' | 'getView' | 'getAvailableCommands' | 'submit' | 'dispose'
+  'welcome' | 'getView' | 'getAvailableCommands' | 'submit'
 >;
 
 const WELCOME = 'Welcome to the codex-dm test TUI.';
@@ -34,7 +34,6 @@ function makeIdleController(overrides: Partial<StubController> = {}): StubContro
     }),
     getAvailableCommands: () => COMMAND_CATALOG.idle,
     submit: vi.fn<TuiController['submit']>(() => Promise.resolve([system('ok')])),
-    dispose: () => Promise.resolve(),
     ...overrides
   };
 }
@@ -52,7 +51,6 @@ function makeSessionController(overrides: Partial<StubController> = {}): StubCon
     }),
     getAvailableCommands: () => COMMAND_CATALOG.session,
     submit: vi.fn<TuiController['submit']>(() => Promise.resolve([gm('ok')])),
-    dispose: () => Promise.resolve(),
     ...overrides
   };
 }

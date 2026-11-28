@@ -1,66 +1,92 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+// `@nestjs/common` marks this class as public API but exports it from its index only as a type, so
+// it comes from its own module, which the package's `exports` map serves.
+import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface';
+import { NestFactory } from '@nestjs/core';
 import {
-  BuiltInAdvancementProviders,
-  checkInstalledModules,
-  FileSystemModuleInspector,
   createModuleDiagnostic,
   formatModuleDiagnostics,
-  parseModuleTarget
+  parseModuleTarget,
+  type ModuleCheckRun,
+  type ModuleTarget
 } from '@storywarden/game-systems';
-import { promiseTry, toErrorMessage } from '@storywarden/shared/util';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { ModuleCheckModule } from './module-check.module';
+import { ModuleCheckRunner } from './module-check-runner';
 
 // The bundle, `apps/module-check/dist/main.js`, sits three folders below the workspace root, as
 // this file does in the source tree.
-const SYSTEMS_ROOT = new URL('../../../systems/', import.meta.url);
+const SYSTEMS_ROOT = fileURLToPath(new URL('../../../systems/', import.meta.url));
 
-export function main(argv = process.argv.slice(2)) {
-  return promiseTry(() => {
-    const targetArg = argv.find((argument) => argument !== '--');
-    let target;
+/**
+ * The module to check, from the one optional argument `<system-id>[@<version>]`; without one,
+ * every installed module. An argument after `--` counts too, and any option is an error.
+ */
+function readTarget(argv: string[]): ModuleTarget | undefined {
+  const targetArg = parseArgs({ args: argv, allowPositionals: true }).positionals.at(0);
 
-    if (targetArg) {
-      try {
-        target = parseModuleTarget(targetArg);
-      } catch (error) {
-        const message = toErrorMessage(error);
-        console.error(
-          formatModuleDiagnostics([
-            createModuleDiagnostic({
-              code: 'module_target_invalid',
-              message,
-              path: 'module-target'
-            })
-          ])
-        );
-        process.exitCode = 1;
-        return;
-      }
-    }
+  return targetArg ? parseModuleTarget(targetArg) : undefined;
+}
 
-    // module-check runs without an application context, so it builds the providers it uses itself.
-    const result = checkInstalledModules({
-      systemsRoot: SYSTEMS_ROOT,
-      target,
-      inspector: new FileSystemModuleInspector(),
-      advancementProviders: new BuiltInAdvancementProviders().registry
-    });
+/**
+ * Nest logs nothing, because the check's report is the CLI's only output, and a failed bootstrap
+ * rejects instead of ending the process, so the entry point reports it.
+ */
+function contextOptions(): NestApplicationContextOptions {
+  const options = new NestApplicationContextOptions();
+  options.logger = false;
+  options.abortOnError = false;
+  return options;
+}
 
-    if (result.hasErrors) {
-      console.error(formatModuleDiagnostics(result.diagnostics));
-      process.exitCode = 1;
-      return;
-    }
+function report(result: ModuleCheckRun) {
+  if (result.hasErrors) {
+    console.error(formatModuleDiagnostics(result.diagnostics));
+    process.exitCode = 1;
+    return;
+  }
 
-    if (result.modules.length === 0) {
-      console.log('OK');
-      return;
-    }
+  if (result.modules.length === 0) {
+    console.log('OK');
+    return;
+  }
 
-    console.log(
-      `OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`
+  console.log(`OK ${result.modules.map((module) => `${module.id}@${module.version}`).join(', ')}`);
+}
+
+export async function main(argv = process.argv.slice(2)): Promise<void> {
+  let target: ModuleTarget | undefined;
+
+  try {
+    target = readTarget(argv);
+  } catch (error) {
+    console.error(
+      formatModuleDiagnostics([
+        createModuleDiagnostic({
+          code: 'module_target_invalid',
+          message: toErrorMessage(error),
+          path: 'module-target'
+        })
+      ])
     );
-  });
+    process.exitCode = 1;
+    return;
+  }
+
+  const app = await NestFactory.createApplicationContext(
+    ModuleCheckModule.forRoot({ systemsRoot: SYSTEMS_ROOT }),
+    contextOptions()
+  );
+
+  // No shutdown hooks: the check runs synchronously, so no signal handler could run before it ends,
+  // and the context holds no resource that a signal would leave open.
+  try {
+    report(app.get(ModuleCheckRunner).check(target));
+  } finally {
+    await app.close();
+  }
 }
 
 const entrypoint = process.argv[1];

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   assertAdvancementDerivedStateLookupConfigured,
   CharacterRulesLookups,
@@ -18,13 +18,15 @@ import {
 } from '@storywarden/campaigns';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { AgentRuntime, type AgentToolAccess } from '@storywarden/core/ai';
-import { GameSystemRegistry } from '@storywarden/game-systems';
+import { GameSystemRegistry, GameSystemsOptions } from '@storywarden/game-systems';
 import { NarrativeInfluenceService } from '@storywarden/narrative';
 import { rulesPackIdOf } from '@storywarden/rules';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
+import type { AppPaths } from '../api/app-paths.types';
 import { campaignContextOf, sessionContextOf } from '../play-contexts';
 import { PromptBundles } from '../ports/prompt-bundles.port';
 import { buildMcpServerLaunch } from '../tool-server/launch';
+import { McpServerEntry } from '../tool-server/mcp-server-entry';
 import { ToolRegistries } from '../tool-server/tool-registries';
 import { LocalStudios, type LocalStudio } from '../studio';
 import {
@@ -51,12 +53,13 @@ export function databaseFileIn(dataDir: string) {
 }
 
 /**
- * What a live session plays and where: the data directory, the campaign and session ids, and the
- * GM's paths. Checks both ids as path segments; opens and writes nothing, so a caller that creates
- * an application context for the session runs it first.
+ * What a live session in `dataDir` plays: the campaign and session ids, and the GM's paths. Checks
+ * both ids as path segments; opens and writes nothing.
  */
-export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
-  const dataDir = path.resolve(options.dataDir ?? loadConfig(env).dataDir);
+export function liveSessionTargetIn(
+  dataDir: string,
+  options: Pick<LiveSessionOptions, 'campaignId' | 'sessionId'>
+) {
   const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
   const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
   const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
@@ -64,7 +67,16 @@ export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOpti
   return { dataDir, campaignId, sessionId, gmPaths };
 }
 
-export type LiveSessionTarget = ReturnType<typeof resolveLiveSessionTarget>;
+/**
+ * What a live session plays and where: the data directory (the option's, or the configured one),
+ * the campaign and session ids, and the GM's paths. Checks both ids as path segments; opens and
+ * writes nothing, so a caller that creates an application context for the session runs it first.
+ */
+export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
+  return liveSessionTargetIn(path.resolve(options.dataDir ?? loadConfig(env).dataDir), options);
+}
+
+export type LiveSessionTarget = ReturnType<typeof liveSessionTargetIn>;
 
 /**
  * Ensures the campaign row exists (pinned to the default module on first use), and writes the
@@ -140,12 +152,12 @@ function ensureLiveSessionRecord(
 }
 
 /**
- * The live session options a setup reads. The data directory, the agent runtime and the rules
- * lookups are the application context's.
+ * The live session options a setup reads. The data directory, the app's paths, the agent runtime
+ * and the rules lookups are the application context's.
  */
 export type LiveSessionSetupOptions = Omit<
   LiveSessionOptions,
-  'dataDir' | 'agentRuntime' | 'characterRulesLookups'
+  'dataDir' | keyof AppPaths | 'agentRuntime' | 'characterRulesLookups'
 >;
 
 /** Everything a live session needs before it can take input. */
@@ -173,12 +185,14 @@ export type LiveSessionSetup = {
 
 /**
  * Sets up live sessions in the application context's data directory: ensures the campaign and
- * session, runs the startup step, and builds the GM's tool access.
+ * session, runs the startup step, and builds the GM's tool access, with the launch of the MCP
+ * server process when the context has an MCP server entry.
  */
 @Injectable()
 export class LiveSessionSetups {
   constructor(
     private readonly database: DatabaseOptions,
+    private readonly systemsOptions: GameSystemsOptions,
     private readonly campaigns: CampaignRepository,
     private readonly policyFiles: CampaignPolicyFiles,
     private readonly sessions: SessionRepository,
@@ -189,7 +203,8 @@ export class LiveSessionSetups {
     private readonly toolRegistries: ToolRegistries,
     private readonly studios: LocalStudios,
     private readonly promptBundles: PromptBundles,
-    private readonly agentRuntime: AgentRuntime
+    private readonly agentRuntime: AgentRuntime,
+    @Optional() private readonly mcpServerEntry?: McpServerEntry
   ) {}
 
   /** The context's data directory, the folder of its database file. */
@@ -253,15 +268,17 @@ export class LiveSessionSetups {
     // supports.
     const gmToolAccess: AgentToolAccess = {
       tools: this.toolRegistries.create({ turnContextAvailable: true }).forSession(session).tools,
-      mcpStdio: buildMcpServerLaunch(options.mcpServerEntry, {
-        campaignId,
-        dataFile,
-        systemsRoot: options.systemsRoot,
-        systemId: activeCampaign.systemModuleId,
-        systemVersion: activeCampaign.systemModuleVersion,
-        sessionId,
-        turnContextFile: gmPaths.turnContextFile
-      })
+      mcpStdio:
+        this.mcpServerEntry &&
+        buildMcpServerLaunch(this.mcpServerEntry.path, {
+          campaignId,
+          dataFile,
+          systemsRoot: this.systemsOptions.systemsRoot,
+          systemId: activeCampaign.systemModuleId,
+          systemVersion: activeCampaign.systemModuleVersion,
+          sessionId,
+          turnContextFile: gmPaths.turnContextFile
+        })
     };
 
     return {

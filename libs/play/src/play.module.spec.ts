@@ -25,6 +25,7 @@ import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarde
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
+  GameSystemsOptions,
   RegistryCharacterRulesLookups,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
@@ -46,6 +47,7 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { LocalStudios } from './application/studio';
+import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
@@ -124,6 +126,18 @@ describe('PlayModule', () => {
         .get<GameSystemRegistry>(GameSystemRegistry)
         .get({ systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' })
     ).toMatchObject({ id: 'example-fantasy', version: '0.2.0' });
+    expect(app.get<GameSystemsOptions>(GameSystemsOptions).systemsRoot).toBe(REPO_SYSTEMS_ROOT);
+  });
+
+  it('provides the MCP server entry it is given, and none without one', async () => {
+    const withEntry = await create({
+      env: { CODEX_DM_DATA_DIR: await createTempDir() },
+      mcpServerEntry: '/apps/mcp-server/dist/main.js'
+    });
+    const withoutEntry = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+
+    expect(withEntry.get(McpServerEntry).path).toBe('/apps/mcp-server/dist/main.js');
+    expect(() => withoutEntry.get(McpServerEntry)).toThrow(McpServerEntry.name);
   });
 
   it('provides the characters services, with their system source on the registry and their combatant removal on combat', async () => {

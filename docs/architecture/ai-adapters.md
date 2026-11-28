@@ -29,7 +29,7 @@ Then register them in `libs/core/src/ai/ai-config.ts`: add the env values to the
 - Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `libs/core/src/ai/ai-config.ts`.
 - Add an entry for the provider to `RUNTIME_FACTORIES` in `libs/core/src/ai/create-agent-runtime.ts`, which builds the adapter from its config. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
 
-`createAgentRuntime(config.ai)` is the only place that picks an adapter. `AiModule` (`libs/core/src/ai/ai.module.ts`) provides its result as the `AgentRuntime` of the application context, built from the `AppConfig` that `ConfigModule` reads from the environment. One context serves a process: the facade (`openStorywarden`) hands its runtime to every session and studio it opens.
+`createAgentRuntime(config.ai)` is the only place that picks an adapter. `AiModule` (`libs/core/src/ai/ai.module.ts`) provides its result as the `AgentRuntime` of the application context, built from the `AppConfig` that `ConfigModule` reads from the environment. One context serves a process: the facade (`StorywardenService`) hands its runtime to every session and studio it opens.
 
 ## 4. Choose a tool path
 

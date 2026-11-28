@@ -7,6 +7,7 @@ import { ModuleInspector } from './application/ports/module-inspector.port';
 import { FileSystemModuleInspector } from './infrastructure/filesystem-module-inspector';
 import { BuiltInAdvancementProviders } from './infrastructure/built-in-advancement-providers';
 import { GameSystemRegistry } from './infrastructure/game-system-registry';
+import { GameSystemsOptions } from './infrastructure/game-systems-options';
 import { REPO_SYSTEMS_ROOT } from './testing/systems-root';
 
 /**
@@ -17,6 +18,7 @@ import { REPO_SYSTEMS_ROOT } from './testing/systems-root';
 @Injectable()
 class GameSystemsConsumer {
   constructor(
+    readonly options: GameSystemsOptions,
     readonly advancementProviders: BuiltInAdvancementProviders,
     readonly systems: GameSystemRegistry,
     readonly inspector: ModuleInspector
@@ -40,10 +42,12 @@ afterEach(async () => {
 });
 
 describe('GameSystemsModule', () => {
-  it('exports the built-in advancement providers, the registry of the modules under its systems root and the module inspector', async () => {
-    const { advancementProviders, systems, inspector } = (await compileGameSystemsModule()).get(
-      GameSystemsConsumer
-    );
+  it('exports its systems root, the built-in advancement providers, the registry of the modules under that root and the module inspector', async () => {
+    const { options, advancementProviders, systems, inspector } = (
+      await compileGameSystemsModule()
+    ).get(GameSystemsConsumer);
+
+    expect(options.systemsRoot).toBe(REPO_SYSTEMS_ROOT);
 
     expect(inspector).toBeInstanceOf(FileSystemModuleInspector);
 

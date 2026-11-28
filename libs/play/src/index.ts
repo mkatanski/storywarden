@@ -1,4 +1,6 @@
-export { openStorywarden } from './storywarden.entry';
+export { PlayModule } from './play.module';
+export type { PlayModuleOptions } from './play.module';
+export { StorywardenService } from './application/storywarden/storywarden.service';
 export type { StorywardenOptions } from './application/storywarden/storywarden.types';
 export type { AppPaths } from './application/api/app-paths.types';
 export { PLAY_MODES, parsePlayMode } from './application/api/play-modes';

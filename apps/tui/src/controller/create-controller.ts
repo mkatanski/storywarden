@@ -15,7 +15,6 @@ export type TuiController = {
   submit(line: string): Promise<Reply[]>;
   getView(): HeaderView;
   getAvailableCommands(): CommandSuggestion[];
-  dispose(): Promise<void>;
 };
 
 /** The dialog step or the onboarding takes the input first; null passes it on. */
@@ -94,9 +93,6 @@ export function createTuiController(storywarden: Storywarden): TuiController {
     },
     getAvailableCommands() {
       return COMMAND_CATALOG[phaseOf(state)];
-    },
-    dispose() {
-      return storywarden.dispose();
     }
   };
 }

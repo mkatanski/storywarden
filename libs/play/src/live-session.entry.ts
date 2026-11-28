@@ -22,12 +22,13 @@ export async function createLiveSession(
     env,
     dataFile: databaseFileIn(target.dataDir),
     systemsRoot: options.systemsRoot,
+    mcpServerEntry: options.mcpServerEntry,
     agentRuntime: options.agentRuntime,
     characterRulesLookups: options.characterRulesLookups
   });
 
   try {
-    return { ...app.get(LiveSessions).open(env, options), close: () => app.close() };
+    return { ...app.get(LiveSessions).open(options), close: () => app.close() };
   } catch (error) {
     await app.close();
     throw error;
