@@ -2601,7 +2601,7 @@ Characters' seven repositories on Drizzle, by 8.2:
   repository specs pin what it checked: an upsert replaces the columns, keeps `created_at` and
   refreshes `updated_at`, the order with its tie-breakers, the driver's constraint errors with
   their codes, the JSON column errors, and writes inside the caller's transaction. Across the
-  workspace the lines with `it(` went from 1312 to 1343 and `expect(` from 2736 to 2810.
+  workspace the lines with `it(` went from 1318 to 1349 and `expect(` from 2751 to 2825.
 
 ### Where this spec adds to the spike
 
