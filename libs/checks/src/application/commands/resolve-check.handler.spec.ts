@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import { closeChecks, openChecks } from '../../testing/checks-fixture';
+import { checksCampaign, checksSession } from '../../testing/checks-systems';
+import type {
+  CheckProfile,
+  CheckResolutionRequest,
+  CheckSubject,
+  ParticipantRequest
+} from '../../domain/check.types';
+import { CheckResolvedEvent } from '../../domain/events/check-resolved.event';
+import { ResolveCheckCommand } from './resolve-check.command';
+import { ResolveCheckHandler } from './resolve-check.handler';
+
+afterEach(closeChecks);
+
+const stealth: CheckProfile = {
+  id: 'stealth',
+  kind: 'check',
+  modifier: {
+    terms: [{ label: 'Stealth', source: 'derived_cache', scope: 'actor', path: '/stealth' }]
+  }
+};
+const hero: CheckSubject = { moduleSheet: {}, derivedCache: { stealth: 5 } };
+
+function checkRequest(actor: ParticipantRequest): CheckResolutionRequest {
+  return {
+    profileId: 'stealth',
+    actorSubject: { kind: 'character', id: 'pc-1' },
+    actor,
+    target: { kind: 'dc', value: 12, visibility: 'public' }
+  };
+}
+
+function openStealthChecks() {
+  return openChecks([stealth], (subject) => (subject.id === 'pc-1' ? hero : null));
+}
+
+describe('ResolveCheckHandler', () => {
+  it("resolves the check, logs it in the session's turn, then publishes CheckResolvedEvent", async () => {
+    const { moduleRef, eventLog, published } = await openStealthChecks();
+
+    const result = await moduleRef
+      .get(ResolveCheckHandler)
+      .execute(new ResolveCheckCommand(checksSession, checkRequest({ source: 'rolled', seed: 7 })));
+
+    expect(result).toMatchObject({
+      kind: 'check',
+      profileId: 'stealth',
+      classification: 'success',
+      modifiers: [{ label: 'Stealth', value: 5, source: 'derived_cache' }],
+      total: 18
+    });
+    expect(eventLog.events).toEqual([
+      {
+        sessionId: 'session-1',
+        kind: 'resolution_resolved',
+        payload: result,
+        visibility: 'public',
+        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+      }
+    ]);
+    expect(published).toEqual([new CheckResolvedEvent('session-1', result)]);
+  });
+
+  it('logs a hidden-roll resolution with hidden visibility', async () => {
+    const { commandBus, eventLog } = await openStealthChecks();
+
+    const hiddenCheck = await commandBus.execute(
+      new ResolveCheckCommand(checksSession, checkRequest({ source: 'hidden_roll', seed: 7 }))
+    );
+
+    expect(hiddenCheck.rollVisibility).toBe('hidden');
+    expect(eventLog.events).toEqual([
+      {
+        sessionId: 'session-1',
+        kind: 'resolution_resolved',
+        payload: hiddenCheck,
+        visibility: 'gm_hidden',
+        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+      }
+    ]);
+  });
+
+  it('logs no turn for a session without one', async () => {
+    const { commandBus, eventLog } = await openStealthChecks();
+    const session: SessionContext = { ...checksCampaign, sessionId: 'session-1' };
+
+    await commandBus.execute(
+      new ResolveCheckCommand(session, checkRequest({ source: 'rolled', seed: 7 }))
+    );
+
+    expect(eventLog.events.map((event) => event.metadata)).toEqual([undefined]);
+  });
+
+  it('reads the turn only to log a resolved check, and publishes nothing when the log fails', async () => {
+    const { commandBus, eventLog, published } = await openStealthChecks();
+    const session: SessionContext = {
+      ...checksCampaign,
+      sessionId: 'session-1',
+      get turn(): TurnMetadata {
+        throw new SyntaxError('Unexpected token n in the turn context file');
+      }
+    };
+
+    await expect(
+      commandBus.execute(
+        new ResolveCheckCommand(session, {
+          ...checkRequest({ source: 'rolled', seed: 7 }),
+          profileId: 'nope'
+        })
+      )
+    ).rejects.toThrow('Resolution profile not found: nope');
+    await expect(
+      commandBus.execute(
+        new ResolveCheckCommand(session, checkRequest({ source: 'rolled', seed: 7 }))
+      )
+    ).rejects.toThrow(SyntaxError);
+    expect(eventLog.events).toEqual([]);
+    expect(published).toEqual([]);
+  });
+});

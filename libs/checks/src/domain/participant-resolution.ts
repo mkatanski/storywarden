@@ -1,19 +1,20 @@
-import { evaluateSummedValue } from '../../domain/summed-value-evaluator';
+import { evaluateSummedValue } from './summed-value-evaluator';
 import type {
   AppliedRollMode,
   ParticipantRequest,
   CheckModifier,
   CheckRoll,
   CheckSpecialFlag,
-  CheckVisibility,
+  CheckSubject,
+  CheckVisibilityLevel,
   SummedValue
-} from '../../domain/check.types';
-import type { CheckSubject } from './lookup';
-import { resolveRolledTotal } from './rolls';
+} from './check.types';
+import { InvalidCheckRequestError } from './invalid-check-request.error';
+import { resolveRolledTotal } from './rolled-total';
 
 export type ResolvedParticipant = {
   sourceOfResolution: ParticipantRequest['source'];
-  rollVisibility: CheckVisibility;
+  rollVisibility: CheckVisibilityLevel;
   appliedRollMode?: AppliedRollMode;
   reasonCode?: string;
   rolls: CheckRoll[];
@@ -22,19 +23,22 @@ export type ResolvedParticipant = {
   specialFlags: CheckSpecialFlag[];
 };
 
+/** The subjects a participant's values are read from. */
+export type ParticipantSubjects = {
+  actor: CheckSubject;
+  opponent: CheckSubject | null;
+};
+
 function resolvePassiveTotal(
   passive: SummedValue | undefined,
-  context: {
-    actor: CheckSubject;
-    opponent: CheckSubject | null;
-  },
+  subjects: ParticipantSubjects,
   reasonCode: string
 ): Omit<ResolvedParticipant, 'sourceOfResolution'> {
   if (!passive) {
-    throw new Error('Passive resolution is not available for this profile');
+    throw InvalidCheckRequestError.passiveUnavailable();
   }
 
-  const evaluated = evaluateSummedValue(passive, context);
+  const evaluated = evaluateSummedValue(passive, subjects);
 
   return {
     rollVisibility: 'public',
@@ -48,22 +52,15 @@ function resolvePassiveTotal(
 
 /** Resolves one participant's total by its source: rolled, hidden roll, passive or auto. */
 export function resolveParticipantTotal(
-  actor: CheckSubject,
+  subjects: ParticipantSubjects,
   participant: ParticipantRequest,
   modifierValue: SummedValue,
-  passiveValue: SummedValue | undefined,
-  opponent: CheckSubject | null,
-  options?: {
-    allowAuto?: boolean;
-  }
+  passiveValue: SummedValue | undefined
 ): ResolvedParticipant {
   switch (participant.source) {
     case 'rolled':
     case 'hidden_roll': {
-      const modifier = evaluateSummedValue(modifierValue, {
-        actor,
-        opponent
-      });
+      const modifier = evaluateSummedValue(modifierValue, subjects);
       const rolled = resolveRolledTotal(
         participant.source,
         participant.seed,
@@ -82,11 +79,7 @@ export function resolveParticipantTotal(
       };
     }
     case 'passive': {
-      const passive = resolvePassiveTotal(
-        passiveValue,
-        { actor, opponent },
-        participant.reasonCode
-      );
+      const passive = resolvePassiveTotal(passiveValue, subjects, participant.reasonCode);
 
       return {
         sourceOfResolution: 'passive',
@@ -94,14 +87,7 @@ export function resolveParticipantTotal(
       };
     }
     case 'auto': {
-      if (options?.allowAuto === false) {
-        throw new Error('Auto resolution is not supported for contests');
-      }
-
-      const modifier = evaluateSummedValue(modifierValue, {
-        actor,
-        opponent
-      });
+      const modifier = evaluateSummedValue(modifierValue, subjects);
 
       return {
         sourceOfResolution: 'auto',

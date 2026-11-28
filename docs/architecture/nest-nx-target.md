@@ -541,7 +541,8 @@ export class RulesModule {}
   `export type`, because a class that Nest injects must exist at run time.
 
 Global modules: `ConfigModule` and `DatabaseModule` (core), `CqrsModule.forRoot()` (global by
-design) and the `ContextPortsModule` of section 5.4. Nothing else is global.
+design, imported once by `PlayModule.forRoot`, 7.7) and the `ContextPortsModule` of section 5.4.
+Nothing else is global.
 
 The database connection: `GameDb` is only a TypeScript type, so it cannot be a token.
 `DatabaseModule` (SW-77) exports the connection as the abstract class `GameDatabase`
@@ -1094,9 +1095,9 @@ session's registry, from whether the live session has a turn context.
 
 ## 7. CQRS and the domain model
 
-Phase 4 converts one context at a time; SW-91 (checks) is the pilot and adds a "Commands, queries
-and the domain model" section here with the conventions it proves. This section fixes what the
-parallel issues need to agree on before that.
+Phase 4 converts one context at a time. 7.1 to 7.6 fix what the parallel issues agree on; SW-91
+converted checks as the pilot, and 7.7, "Commands, queries and the domain model", holds the
+conventions it proved, with its code as the example. Where 7.7 is more precise, it wins.
 
 ### 7.1 Layout and naming
 
@@ -1205,6 +1206,170 @@ bus. Decision:
 build the context packet, run the agent with its tools, finalize the pending narrative influences,
 complete or fail the turn. Not a saga: the steps must run in order, a failure must mark the turn
 failed and reach the caller, and sagas are fire-and-forget.
+
+### 7.7 Commands, queries and the domain model
+
+The conventions the checks pilot (SW-91) proved, for SW-92 to SW-96. The code they cite is in
+`libs/checks/src/`.
+
+**The buses.** `PlayModule.forRoot` imports `CqrsModule.forRoot()` once. `PlayModule` is the root
+of every runtime application context: each app's root module imports it, and the live session's
+specs and the module example harness create its context directly, so no other module imports
+`CqrsModule`. A second `forRoot()` would build a second set of buses. A context module lists its
+handlers in `providers` and exports none of them: `CqrsModule` finds every `@CommandHandler`,
+`@QueryHandler` and `@EventsHandler` of the application context when it bootstraps. An app whose
+root module does not import `PlayModule` (module-check) imports `CqrsModule.forRoot()` itself once
+it runs a handler.
+
+**Layout**, as checks has it:
+
+```
+libs/checks/src/
+  application/
+    commands/   resolve-check.command.ts, resolve-check.handler.ts (and save, attack, contest)
+                append-resolution.ts       the audit append the four handlers share
+    queries/    get-check-profile.query.ts, get-check-profile.handler.ts
+    ports/      checks-system-source.port.ts
+    check-subjects.ts                      reads the subjects through characters' service
+  domain/
+    events/         check-resolved.event.ts (and save, attack, contest)
+    value-objects/  dice-expression.ts, modifier.ts, check-outcome.ts, check-visibility.ts
+    check-resolution.ts, participant-resolution.ts, rolled-total.ts   stateless domain rules
+    check-profile-not-found.error.ts, invalid-check-request.error.ts, ...
+    check.types.ts                         the request and result data
+  presenters/mcp/   checks.tools.ts (dispatches), dice.tools.ts (pure, calls the domain)
+  testing/          checks-fixture.ts      openChecks: the handlers on real buses
+```
+
+A context with state adds its aggregate and entities to `domain/` and its repository ports to
+`application/ports/` (7.1). A helper that several handlers of one folder share sits in that folder,
+named for what it does (`append-resolution.ts`).
+
+**Commands and queries.** A command extends `Command<TResult>`, a query `Query<TResult>`, with
+readonly constructor fields: first the `SessionContext` (a command that writes to the session's
+log) or the `CampaignContext`, then the request, typed as the domain's request type, which the
+tool's parsed input already is:
+
+```ts
+export class ResolveCheckCommand extends Command<CheckResolutionResult> {
+  constructor(
+    readonly session: SessionContext,
+    readonly request: CheckResolutionRequest
+  ) {
+    super();
+  }
+}
+```
+
+A query may be generic when its answer's type follows from a field:
+`GetCheckProfileQuery<K extends CheckProfileKind>` extends `Query<CheckProfileOf<K>>`, and its
+handler's `execute<K>(query: GetCheckProfileQuery<K>)` satisfies
+`IQueryHandler<GetCheckProfileQuery>`. Every write is a command, every read that a handler or
+another context asks for is a query. A tool whose answer is a pure function of its input, which
+reads and writes nothing (`roll_dice`), calls the domain directly; there is nothing to dispatch.
+
+**Tools.** A tool class injects `CommandBus` or `QueryBus` instead of a service and holds no logic:
+its schema parses the input, the method maps input and session to a command or query and returns
+the bus's promise, whose result the registry validates against the output schema:
+
+```ts
+@Tool({ name: 'resolve_check', description: '...', input: resolveCheckInput, output: checkResultSchema })
+resolveCheck(
+  input: z.output<typeof resolveCheckInput>,
+  session: SessionContext
+): Promise<z.output<typeof checkResultSchema>> {
+  return this.commandBus.execute(new ResolveCheckCommand(session, input));
+}
+```
+
+No `promiseTry` is needed: a handler's `execute` is `async`, and `invokeTool` awaits the method, so
+a throw anywhere becomes the call's rejection, with the error's own message.
+
+**Command handlers.** `@CommandHandler(X)`, `implements ICommandHandler<X>`, an `async execute`
+that destructures the command. It injects the buses, the ports and the other contexts' services it
+reads, positionally (an `@Injectable()` takes them however many there are). In order:
+
+1. Read what the command needs: its own context's reads through its queries
+   (`await this.queryBus.execute(new GetCheckProfileQuery(session, request.profileId, 'check'))`)
+   or its repository ports, another context's through that context's exported service or port
+   (`CheckSubjects` over characters' `RuntimeSubjectSheets`).
+2. Run the domain rules: an aggregate's method, or a stateless domain function
+   (`resolveCheck(profile, actor, request)`).
+3. Write: save the aggregate and append the audit entries. Two or more writes run in one
+   `this.transactions.run(() => …)`, so they succeed or fail together; a command whose only write is
+   one statement runs it without `TransactionRunner`, because the statement is atomic by itself and
+   section 8 keeps every transaction boundary where it was. Checks' handlers write once, the audit
+   append.
+4. Publish the domain events, after the write committed: `aggregate.commit()` on an aggregate
+   merged with `EventPublisher.mergeObjectContext`, as 7.3 shows, or
+   `this.eventBus.publish(new CheckResolvedEvent(session.sessionId, result))` when the context has
+   no aggregate. A write that fails publishes nothing.
+
+Keep the order in which today's code reads and refuses: an error that today wins over a missing
+subject must still win. A rule that ran before the lookups runs before them in the handler
+(`assertNoAutomaticParticipant(request)` comes before the contest's subjects are read).
+
+**Aggregates or not.** A context with state loads, changes and saves an aggregate (7.3, 7.4).
+Checks holds no state: a resolution reads profiles and sheets and writes only its audit entry, so
+it has no aggregate and no repository, and an aggregate with a made-up id would add nothing. Its
+rules live in value objects and stateless domain functions. Entities inside an aggregate extend
+`Entity` from `@storywarden/shared/domain` (the same entity is the same class with the same id);
+roots extend `AggregateRoot` or, for combat, `VersionedAggregateRoot`.
+
+**Value objects** extend `ValueObject` and carry a rule each: `DiceExpression` parses notation and
+rolls from a seed, `Modifier` refuses a term that reads no number, `CheckOutcome` refuses success at
+a cost on a failure, `CheckVisibility` hides a result when its roll or target is hidden. The
+constructor is `private`, static factories validate (`DiceExpression.parse`, `Modifier.of`,
+`CheckOutcome.judged`), and getters read the value. A value that crosses a boundary (a tool's
+output, an event-log payload, a read model) stays plain data, built from the value objects in a
+fixed key order (`modifier.toData()`), because the payload's JSON and the `tools/list` contract
+must stay byte-identical. The plain union a value object wraps keeps a name of its own
+(`CheckVisibilityLevel`); `Visibility` already names the shared kernel's audit visibility.
+
+**Domain events and the audit log** (7.5, made concrete):
+
+- The audit append stays in the handler, through `EventLogRepository`, with `session.turn` as its
+  metadata, read at the append and not before: a request that fails never reads the turn, so a
+  corrupt turn context file fails only the writes (5.5). Resolution events carry their turn since
+  SW-91 (SW-42's part for checks).
+- A domain event is named `<Noun><PastVerb>Event`, lives in `domain/events/`, and carries ids and
+  plain data (`sessionId`, the result), never a `SessionContext`, whose `turn` may be a getter over
+  a file that a later reader would read again.
+- No event handler exists until in-process work that does not need the command's transaction
+  appears; then it goes to `application/event-handlers/` and never writes audit entries.
+
+**Errors** are classes in `domain/` named `<What>Error` in `<what>.error.ts`, with
+`override readonly name` and today's message: `CheckProfileNotFoundError`,
+`CheckSubjectNotFoundError`, `UnresolvedTermError`, `UnsupportedDiceNotationError`. Several rules of
+one kind share a class with a static factory each and a `private` constructor
+(`InvalidCheckRequestError.automaticContest()`). Thrown from a handler, the error rejects the bus's
+promise and reaches the GM with its message, unchanged.
+
+**Public API.** `index.ts` exports the commands and queries other projects dispatch (play's module
+example harness dispatches the resolve commands) and the events other projects handle; handlers,
+value objects and errors stay inside. The module exports only what other modules inject: the tool
+classes and the ports.
+
+**Tests.**
+
+- Value objects and domain functions: plain specs with the factories, no Nest.
+- A library's `testing/` builds its handlers on real buses: checks' `openChecks(profiles, find)`
+  calls `Test.createTestingModule` with `CqrsModule.forRoot()`, the command and query handlers, and
+  fakes or static adapters for the ports (`createFakeEventLog()`, `StaticChecksSystemSource`), then
+  `await moduleRef.init()`, because `CqrsModule` registers the handlers at bootstrap. It subscribes
+  to `EventBus` to collect the published events, and `closeChecks` closes the module after each
+  test.
+- A handler spec drives the handler directly, `moduleRef.get(ResolveCheckHandler).execute(command)`,
+  and through the bus, `commandBus.execute(command)`; it checks the result, the audit entries with
+  their metadata, and the published events, and that a failed command logs and publishes nothing.
+- A tool spec spies on the handler, `vi.spyOn(moduleRef.get(ResolveCheckHandler), 'execute')`, and
+  checks the command the tool dispatched, `toHaveBeenCalledWith(new ResolveCheckCommand(…))`, or
+  with `toStrictEqual` where an absent field matters. The bus looks `execute` up at each call, so
+  the spy sees it.
+- The behaviour specs of the old service run through the bus with their assertions unchanged
+  (`application/commands/resolution-commands.spec.ts`).
+- The module spec imports `CqrsModule.forRoot()` next to the module, calls `init()`, and dispatches a
+  command on the real adapters.
 
 ---
 
@@ -2501,6 +2666,57 @@ open, or had to deviate:
   MCP server on a database the old runner created, with an earlier session in it, and checks the
   rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
   the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
+
+### How SW-91 applied it
+
+The CQRS foundation, with checks as the pilot (7.7). Where it forced a choice the sections above
+leave open, or had to deviate:
+
+- **`CqrsModule` in `PlayModule`, not in each app's root module.** The issue named the app root
+  modules; `PlayModule.forRoot` is the root of every runtime context, the ones the live session's
+  specs and the module example harness create without an app included, so it imports
+  `CqrsModule.forRoot()` once and the apps get the buses through it (4.1, 7.7).
+- **The shared kernel's entity base.** `Entity` (`libs/shared/src/domain/entity.ts`) has an id and
+  `equals`, true for the same class and id. `AggregateRoot` does not extend it: it already extends
+  `@nestjs/cqrs`'s `AggregateRoot`, and it carries its id the same way. A spec of `AggregateRoot`
+  merges a real `EventPublisher` and checks that `commit()` reaches an `@EventsHandler`.
+- **No aggregate in checks.** The issue expected handlers to load and save an aggregate; checks
+  holds no state, so the resolutions are stateless domain functions over value objects
+  (`check-resolution.ts`), and each handler publishes its event with `EventBus.publish` after the
+  audit append. `ChecksService` and `CheckLookup` are gone: the four tools dispatch
+  `ResolveCheckCommand`, `ResolveSaveCommand`, `ResolveAttackCommand` and `ResolveContestCommand`;
+  the handlers ask `GetCheckProfileQuery` for the profile through the query bus and read the
+  subjects through `CheckSubjects`.
+- **No transaction.** Each resolution writes one row, the `resolution_resolved` entry, and wrote it
+  without a transaction before, so the handlers run no `TransactionRunner` (7.7, step 3).
+- **Value objects.** `DiceExpression`, `Modifier`, `CheckOutcome` and `CheckVisibility`, the last
+  named for checks because `Visibility` is the audit visibility of the shared kernel; the union it
+  wraps became `CheckVisibilityLevel`. The results stay plain data. `rollDice` left the public API
+  (nothing outside checks used it); `roll_dice` calls `DiceExpression.parse(notation).roll(seed)`.
+- **Errors.** Five classes for the ten texts, each text unchanged: the four rules a request can
+  break share `InvalidCheckRequestError`, with a factory each.
+- **One behaviour change, from SW-42:** `resolution_resolved` events carry the turn id and policy
+  version of the turn in progress, read at the append, so a failed resolution still never reads the
+  turn context file (the corrupt turn context spec passes unchanged). A successful resolution with a
+  corrupt turn context file now fails at the append, as every other logged mutation does.
+  `rules-checks-combat.spec.ts` checks the turn of a hidden check rolled in process during a GM
+  turn, and the golden session the same through the MCP server process. `/explain-turn` lists the
+  turn's structured explanations only, so a hidden check still does not appear there; that part of
+  SW-42 stays open.
+- **The module example harness** dispatches the resolve commands with the example's session, so a
+  resolution example now also writes its `resolution_resolved` row into the example's in-memory
+  database, as a cadence example writes its progression records. Its results are unchanged.
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every error text, and every
+  tool output and event payload byte for byte, `JSON.stringify` against `main`'s `ChecksService`
+  and `ChecksTools` over 510 resolution calls (322 logged results, 188 errors, every source, edge,
+  visibility, override and classification) and 42 dice rolls; only the events' turn metadata
+  differs, as intended.
+- **Specs.** checks' `testing/` replaced `createChecksService` and `createCheckLookup` with
+  `openChecks`, `closeChecks` and `checksSession`. The service's behaviour spec runs through the
+  command bus as `resolution-commands.spec.ts` with its assertions; the lookup spec split into
+  `check-subjects.spec.ts` and `get-check-profile.handler.spec.ts`; the logging assertions of the
+  tool spec moved to the handler specs, and the tool spec checks the dispatched commands. Across the
+  workspace the lines with `it(` went from 1105 to 1130 and `expect(` from 2751 to 2816.
 
 ### Where this spec adds to the spike
 

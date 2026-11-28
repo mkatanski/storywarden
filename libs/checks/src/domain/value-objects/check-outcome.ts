@@ -1,22 +1,35 @@
-import type { RequestedClassification, CheckClassification } from '../../domain/check.types';
+import { ValueObject } from '@storywarden/shared/domain';
+import type { CheckClassification, RequestedClassification } from '../check.types';
+import { InvalidCheckRequestError } from '../invalid-check-request.error';
 
-export function resolveClassification(
-  passed: boolean,
-  requestedClassification?: RequestedClassification
-): CheckClassification {
-  if (!passed) {
-    if (requestedClassification === 'success_with_cost') {
-      throw new Error('success_with_cost is only valid on a successful resolution');
-    }
-
-    return 'failure' as const;
+/** How a resolution came out: success, success at a cost, or failure. */
+export class CheckOutcome extends ValueObject<CheckClassification> {
+  private constructor(classification: CheckClassification) {
+    super(classification);
   }
 
-  return requestedClassification ?? 'success';
-}
+  /**
+   * The outcome of a total measured against its target. A success takes the classification the GM
+   * asked for, if any; asking for success at a cost on a failure is refused.
+   */
+  static judged(passed: boolean, requested?: RequestedClassification): CheckOutcome {
+    if (!passed) {
+      if (requested === 'success_with_cost') {
+        throw InvalidCheckRequestError.successWithCostOnFailure();
+      }
 
-export function resolveAutoClassification(
-  requestedClassification?: RequestedClassification
-): CheckClassification {
-  return requestedClassification ?? 'success';
+      return new CheckOutcome('failure');
+    }
+
+    return new CheckOutcome(requested ?? 'success');
+  }
+
+  /** An automatic resolution succeeds, at a cost when the GM asks for one. */
+  static automatic(requested?: RequestedClassification): CheckOutcome {
+    return new CheckOutcome(requested ?? 'success');
+  }
+
+  get classification(): CheckClassification {
+    return this.value;
+  }
 }

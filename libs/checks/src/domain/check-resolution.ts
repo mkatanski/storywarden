@@ -1,24 +1,33 @@
-import { Injectable } from '@nestjs/common';
-import type { CampaignContext } from '@storywarden/shared/domain';
-import { evaluateSummedValue } from '../domain/summed-value-evaluator';
-import { resolveAutoClassification, resolveClassification } from './checks-service/classification';
-import { CheckLookup } from './checks-service/lookup';
-import { resolveParticipantTotal } from './checks-service/participant';
+import { evaluateSummedValue } from './summed-value-evaluator';
+import { resolveParticipantTotal, type ResolvedParticipant } from './participant-resolution';
 import type {
   AttackResolutionRequest,
   AttackResolutionResult,
+  AttackTarget,
+  CheckProfileOf,
   CheckResolutionRequest,
   CheckResolutionResult,
+  CheckSubject,
+  ContestParticipantRequest,
   ContestResolutionRequest,
   ContestResolutionResult,
-  CheckProfile,
-  CheckVisibility,
+  ParticipantRequest,
+  RequestedClassification,
   SaveResolutionRequest,
   SaveResolutionResult,
   SummedValue
-} from '../domain/check.types';
+} from './check.types';
+import { InvalidCheckRequestError } from './invalid-check-request.error';
+import { CheckOutcome } from './value-objects/check-outcome';
+import { CheckVisibility } from './value-objects/check-visibility';
 
-function createAttackTargetValue(profile: Extract<CheckProfile, { kind: 'attack' }>): SummedValue {
+/** A contest request whose participants have both passed `assertNoAutomaticParticipant`. */
+export type ContestableRequest = ContestResolutionRequest & {
+  actor: ContestParticipantRequest;
+  opponent: ContestParticipantRequest;
+};
+
+function createAttackTargetValue(profile: CheckProfileOf<'attack'>): SummedValue {
   return {
     terms: [
       {
@@ -32,202 +41,220 @@ function createAttackTargetValue(profile: Extract<CheckProfile, { kind: 'attack'
   };
 }
 
-/** A contest is hidden when either side's roll is hidden. */
-function combineVisibilities(left: CheckVisibility, right: CheckVisibility): CheckVisibility {
-  return left === 'hidden' || right === 'hidden' ? 'hidden' : 'public';
+/**
+ * The outcome of a participant measured against `targetValue`: an automatic resolution succeeds
+ * without measuring.
+ */
+function outcomeOf(
+  participant: ParticipantRequest,
+  resolved: ResolvedParticipant,
+  targetValue: number,
+  requested: RequestedClassification | undefined
+): CheckOutcome {
+  return participant.source === 'auto'
+    ? CheckOutcome.automatic(requested)
+    : CheckOutcome.judged(resolved.total >= targetValue, requested);
+}
+
+/** Resolves a check of `actor` against the request's difficulty, with `profile`'s modifier. */
+export function resolveCheck(
+  profile: CheckProfileOf<'check'>,
+  actor: CheckSubject,
+  request: CheckResolutionRequest
+): CheckResolutionResult {
+  const resolved = resolveParticipantTotal(
+    { actor, opponent: null },
+    request.actor,
+    profile.modifier,
+    profile.passive
+  );
+  const outcome = outcomeOf(
+    request.actor,
+    resolved,
+    request.target.value,
+    request.requestedClassification
+  );
+
+  return {
+    kind: 'check',
+    profileId: profile.id,
+    sourceOfResolution: resolved.sourceOfResolution,
+    rollVisibility: resolved.rollVisibility,
+    classification: outcome.classification,
+    appliedRollMode: resolved.appliedRollMode,
+    reasonCode: resolved.reasonCode,
+    actorSubject: request.actorSubject,
+    rolls: resolved.rolls,
+    modifiers: resolved.modifiers,
+    total: resolved.total,
+    target: request.target,
+    specialFlags: resolved.specialFlags
+  };
+}
+
+/** Resolves a save of `actor` against the request's difficulty, with `profile`'s modifier. */
+export function resolveSave(
+  profile: CheckProfileOf<'save'>,
+  actor: CheckSubject,
+  request: SaveResolutionRequest
+): SaveResolutionResult {
+  const resolved = resolveParticipantTotal(
+    { actor, opponent: null },
+    request.actor,
+    profile.modifier,
+    profile.passive
+  );
+  const outcome = outcomeOf(
+    request.actor,
+    resolved,
+    request.target.value,
+    request.requestedClassification
+  );
+
+  return {
+    kind: 'save',
+    profileId: profile.id,
+    sourceOfResolution: resolved.sourceOfResolution,
+    rollVisibility: resolved.rollVisibility,
+    classification: outcome.classification,
+    appliedRollMode: resolved.appliedRollMode,
+    reasonCode: resolved.reasonCode,
+    actorSubject: request.actorSubject,
+    rolls: resolved.rolls,
+    modifiers: resolved.modifiers,
+    total: resolved.total,
+    target: request.target,
+    specialFlags: resolved.specialFlags
+  };
 }
 
 /**
- * Resolves checks, saves, attacks and contests against the resolution profiles of the module the
- * campaign of the call is pinned to, on the subjects that campaign can name. Each participant is
- * rolled from its own seed, so the same request always gives the same result.
+ * The target of an attack: the request's override, or else the value `profile` reads from the
+ * opponent's sheet, with the visibility the request asks for.
  */
-@Injectable()
-export class ChecksService {
-  constructor(private readonly lookup: CheckLookup) {}
-
-  resolveCheck(campaign: CampaignContext, input: CheckResolutionRequest): CheckResolutionResult {
-    const profile = this.lookup.getCheckProfile(campaign, input.profileId);
-    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
-    const resolved = resolveParticipantTotal(
-      actor,
-      input.actor,
-      profile.modifier,
-      profile.passive,
-      null
-    );
-    const classification =
-      input.actor.source === 'auto'
-        ? resolveAutoClassification(input.requestedClassification)
-        : resolveClassification(
-            resolved.total >= input.target.value,
-            input.requestedClassification
-          );
-
-    return {
-      kind: 'check',
-      profileId: profile.id,
-      sourceOfResolution: resolved.sourceOfResolution,
-      rollVisibility: resolved.rollVisibility,
-      classification,
-      appliedRollMode: resolved.appliedRollMode,
-      reasonCode: resolved.reasonCode,
-      actorSubject: input.actorSubject,
-      rolls: resolved.rolls,
-      modifiers: resolved.modifiers,
-      total: resolved.total,
-      target: input.target,
-      specialFlags: resolved.specialFlags
-    };
+function attackTarget(
+  profile: CheckProfileOf<'attack'>,
+  actor: CheckSubject,
+  opponent: CheckSubject | null,
+  request: AttackResolutionRequest
+): AttackTarget {
+  if (request.targetOverride) {
+    return request.targetOverride;
   }
 
-  resolveSave(campaign: CampaignContext, input: SaveResolutionRequest): SaveResolutionResult {
-    const profile = this.lookup.getSaveProfile(campaign, input.profileId);
-    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
-    const resolved = resolveParticipantTotal(
-      actor,
-      input.actor,
-      profile.modifier,
-      profile.passive,
-      null
-    );
-    const classification =
-      input.actor.source === 'auto'
-        ? resolveAutoClassification(input.requestedClassification)
-        : resolveClassification(
-            resolved.total >= input.target.value,
-            input.requestedClassification
-          );
-
-    return {
-      kind: 'save',
-      profileId: profile.id,
-      sourceOfResolution: resolved.sourceOfResolution,
-      rollVisibility: resolved.rollVisibility,
-      classification,
-      appliedRollMode: resolved.appliedRollMode,
-      reasonCode: resolved.reasonCode,
-      actorSubject: input.actorSubject,
-      rolls: resolved.rolls,
-      modifiers: resolved.modifiers,
-      total: resolved.total,
-      target: input.target,
-      specialFlags: resolved.specialFlags
-    };
+  if (!opponent) {
+    throw InvalidCheckRequestError.missingAttackTarget();
   }
 
-  resolveAttack(campaign: CampaignContext, input: AttackResolutionRequest): AttackResolutionResult {
-    const profile = this.lookup.getAttackProfile(campaign, input.profileId);
-    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
-    const opponentSubject = input.opponentSubject ?? null;
-    const opponent = opponentSubject
-      ? this.lookup.getRuntimeSubject(campaign, opponentSubject)
-      : null;
-    const target =
-      input.targetOverride ??
-      (() => {
-        if (!opponent) {
-          throw new Error(
-            'Attack resolution requires opponentSubject when targetOverride is not provided'
-          );
-        }
+  const evaluatedTarget = evaluateSummedValue(createAttackTargetValue(profile), {
+    actor,
+    opponent
+  });
 
-        const evaluatedTarget = evaluateSummedValue(createAttackTargetValue(profile), {
-          actor,
-          opponent
-        });
+  return {
+    kind: profile.target.targetKind,
+    value: evaluatedTarget.total,
+    visibility: request.targetVisibility ?? 'public'
+  };
+}
 
-        return {
-          kind: profile.target.targetKind,
-          value: evaluatedTarget.total,
-          visibility: input.targetVisibility ?? 'public'
-        } as const;
-      })();
-    const resolved = resolveParticipantTotal(
-      actor,
-      input.actor,
-      profile.modifier,
-      undefined,
-      opponent
-    );
-    const classification =
-      input.actor.source === 'auto'
-        ? resolveAutoClassification(input.requestedClassification)
-        : resolveClassification(resolved.total >= target.value, input.requestedClassification);
+/** Resolves an attack of `actor` on `opponent` (if the request names one) with `profile`. */
+export function resolveAttack(
+  profile: CheckProfileOf<'attack'>,
+  actor: CheckSubject,
+  opponent: CheckSubject | null,
+  request: AttackResolutionRequest
+): AttackResolutionResult {
+  const target = attackTarget(profile, actor, opponent, request);
+  const resolved = resolveParticipantTotal(
+    { actor, opponent },
+    request.actor,
+    profile.modifier,
+    undefined
+  );
+  const outcome = outcomeOf(request.actor, resolved, target.value, request.requestedClassification);
 
-    return {
-      kind: 'attack',
-      profileId: profile.id,
-      sourceOfResolution: resolved.sourceOfResolution,
-      rollVisibility: resolved.rollVisibility,
-      classification,
-      appliedRollMode: resolved.appliedRollMode,
-      reasonCode: resolved.reasonCode,
-      actorSubject: input.actorSubject,
-      opponentSubject: opponentSubject ?? undefined,
-      rolls: resolved.rolls,
-      modifiers: resolved.modifiers,
-      total: resolved.total,
-      target,
-      specialFlags: resolved.specialFlags
-    };
+  return {
+    kind: 'attack',
+    profileId: profile.id,
+    sourceOfResolution: resolved.sourceOfResolution,
+    rollVisibility: resolved.rollVisibility,
+    classification: outcome.classification,
+    appliedRollMode: resolved.appliedRollMode,
+    reasonCode: resolved.reasonCode,
+    actorSubject: request.actorSubject,
+    // A request built outside the typed tool path may carry null; the result leaves it out.
+    opponentSubject: request.opponentSubject ?? undefined,
+    rolls: resolved.rolls,
+    modifiers: resolved.modifiers,
+    total: resolved.total,
+    target,
+    specialFlags: resolved.specialFlags
+  };
+}
+
+/**
+ * Refuses a contest in which either side would succeed automatically. It runs before the
+ * contest's subjects are looked up, so this error wins over a missing subject.
+ */
+export function assertNoAutomaticParticipant(
+  request: ContestResolutionRequest
+): asserts request is ContestableRequest {
+  if (request.actor.source === 'auto' || request.opponent.source === 'auto') {
+    throw InvalidCheckRequestError.automaticContest();
   }
+}
 
-  resolveContest(
-    campaign: CampaignContext,
-    input: ContestResolutionRequest
-  ): ContestResolutionResult {
-    const profile = this.lookup.getContestProfile(campaign, input.profileId);
-    if (input.actor.source === 'auto' || input.opponent.source === 'auto') {
-      throw new Error('Auto resolution is not supported for contests');
-    }
-    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
-    const opponent = this.lookup.getRuntimeSubject(campaign, input.opponentSubject);
-    const actorResolved = resolveParticipantTotal(
-      actor,
-      input.actor,
-      profile.actorModifier,
-      profile.actorPassive,
-      opponent,
-      { allowAuto: false }
-    );
-    const opponentResolved = resolveParticipantTotal(
-      actor,
-      input.opponent,
-      profile.opponentModifier,
-      profile.opponentPassive,
-      opponent,
-      { allowAuto: false }
-    );
-    const aggregateVisibility = combineVisibilities(
-      actorResolved.rollVisibility,
-      opponentResolved.rollVisibility
-    );
-    const actorWins =
-      actorResolved.total > opponentResolved.total ||
-      (actorResolved.total === opponentResolved.total && profile.ties === 'actor_wins');
+/**
+ * Resolves a contest of `actor` against `opponent` with `profile`: the actor wins with the higher
+ * total, and a tie goes to the side the profile names. The result is hidden when either roll is.
+ */
+export function resolveContest(
+  profile: CheckProfileOf<'contest'>,
+  actor: CheckSubject,
+  opponent: CheckSubject,
+  request: ContestableRequest
+): ContestResolutionResult {
+  const subjects = { actor, opponent };
+  const actorResolved = resolveParticipantTotal(
+    subjects,
+    request.actor,
+    profile.actorModifier,
+    profile.actorPassive
+  );
+  const opponentResolved = resolveParticipantTotal(
+    subjects,
+    request.opponent,
+    profile.opponentModifier,
+    profile.opponentPassive
+  );
+  const rollVisibility = CheckVisibility.of(actorResolved.rollVisibility).and(
+    CheckVisibility.of(opponentResolved.rollVisibility)
+  );
+  const actorWins =
+    actorResolved.total > opponentResolved.total ||
+    (actorResolved.total === opponentResolved.total && profile.ties === 'actor_wins');
 
-    return {
-      kind: 'contest',
-      profileId: profile.id,
-      sourceOfResolution: actorResolved.sourceOfResolution,
-      rollVisibility: aggregateVisibility,
-      classification: resolveClassification(actorWins, input.requestedClassification),
-      appliedRollMode: actorResolved.appliedRollMode,
-      reasonCode: actorResolved.reasonCode,
-      actorSubject: input.actorSubject,
-      opponentSubject: input.opponentSubject,
-      rolls: [...actorResolved.rolls, ...opponentResolved.rolls],
-      modifiers: actorResolved.modifiers,
-      opponentModifiers: opponentResolved.modifiers,
-      total: actorResolved.total,
-      target: {
-        kind: 'opposed_total',
-        participant: 'opponent',
-        value: opponentResolved.total,
-        visibility: opponentResolved.rollVisibility
-      },
-      specialFlags: [...actorResolved.specialFlags, ...opponentResolved.specialFlags]
-    };
-  }
+  return {
+    kind: 'contest',
+    profileId: profile.id,
+    sourceOfResolution: actorResolved.sourceOfResolution,
+    rollVisibility: rollVisibility.level,
+    classification: CheckOutcome.judged(actorWins, request.requestedClassification).classification,
+    appliedRollMode: actorResolved.appliedRollMode,
+    reasonCode: actorResolved.reasonCode,
+    actorSubject: request.actorSubject,
+    opponentSubject: request.opponentSubject,
+    rolls: [...actorResolved.rolls, ...opponentResolved.rolls],
+    modifiers: actorResolved.modifiers,
+    opponentModifiers: opponentResolved.modifiers,
+    total: actorResolved.total,
+    target: {
+      kind: 'opposed_total',
+      participant: 'opponent',
+      value: opponentResolved.total,
+      visibility: opponentResolved.rollVisibility
+    },
+    specialFlags: [...actorResolved.specialFlags, ...opponentResolved.specialFlags]
+  };
 }

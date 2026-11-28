@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { getPointer } from '@storywarden/shared/util';
 import { CharacterStateProjectionService } from '@storywarden/characters';
 import {
@@ -10,9 +10,12 @@ import {
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
-import { checksCampaign, createChecksService } from '@storywarden/checks/testing';
+import { ResolveContestCommand } from '@storywarden/checks';
+import { checksSession, closeChecks, openChecks } from '@storywarden/checks/testing';
 import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/dnd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
+
+afterEach(closeChecks);
 
 describe('dnd5e-basic module', () => {
   it('declares dnd5e-basic runtime mechanics definitions', () => {
@@ -207,11 +210,11 @@ describe('dnd5e-basic module', () => {
     }
   });
 
-  it('models spell_save as caster passive DC against a target rolled save', () => {
+  it('models spell_save as caster passive DC against a target rolled save', async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
-    const service = createChecksService(system.resolution?.profiles ?? [], (subject) => {
+    const { commandBus } = await openChecks(system.resolution?.profiles ?? [], (subject) => {
       if (subject.id === 'cleric') {
         return cleric;
       }
@@ -223,25 +226,27 @@ describe('dnd5e-basic module', () => {
       return null;
     });
 
-    const result = service.resolveContest(checksCampaign, {
-      profileId: 'spell_save',
-      actorSubject: {
-        kind: 'character',
-        id: 'cleric'
-      },
-      opponentSubject: {
-        kind: 'character',
-        id: 'fighter'
-      },
-      actor: {
-        source: 'passive',
-        reasonCode: 'spell_save_dc'
-      },
-      opponent: {
-        source: 'rolled',
-        seed: 123
-      }
-    });
+    const result = await commandBus.execute(
+      new ResolveContestCommand(checksSession, {
+        profileId: 'spell_save',
+        actorSubject: {
+          kind: 'character',
+          id: 'cleric'
+        },
+        opponentSubject: {
+          kind: 'character',
+          id: 'fighter'
+        },
+        actor: {
+          source: 'passive',
+          reasonCode: 'spell_save_dc'
+        },
+        opponent: {
+          source: 'rolled',
+          seed: 123
+        }
+      })
+    );
 
     expect(result.sourceOfResolution).toBe('passive');
     expect(result.total).toBe(13);

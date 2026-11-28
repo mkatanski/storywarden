@@ -101,6 +101,16 @@ export const checkProfilesDocumentSchema = z
 export type NumericTerm = z.infer<typeof numericTermSchema>;
 export type SummedValue = z.infer<typeof summedValueSchema>;
 export type CheckProfile = z.infer<typeof checkProfileSchema>;
+export type CheckProfileKind = CheckProfile['kind'];
+
+/** The profiles of one kind: `CheckProfileOf<'attack'>` is an attack profile. */
+export type CheckProfileOf<K extends CheckProfileKind> = CheckProfile & { kind: K };
+
+/** A runtime subject as a check reads it: its module sheet and derived cache. */
+export type CheckSubject = {
+  moduleSheet: Record<string, unknown>;
+  derivedCache: Record<string, unknown>;
+};
 
 export type CheckModifier = {
   label: string;
@@ -138,7 +148,11 @@ export type ParticipantRequest =
       reasonCode: string;
     };
 
-export type CheckVisibility = 'public' | 'hidden';
+/** A participant of a contest: neither side may succeed automatically. */
+export type ContestParticipantRequest = Exclude<ParticipantRequest, { source: 'auto' }>;
+
+/** Whether the players see a roll or a target; `CheckVisibility` holds the rules. */
+export type CheckVisibilityLevel = 'public' | 'hidden';
 
 export type CheckClassification = 'success' | 'success_with_cost' | 'failure';
 
@@ -160,20 +174,20 @@ export type CheckRoll = {
 export type DifficultyTarget = {
   kind: 'dc';
   value: number;
-  visibility: CheckVisibility;
+  visibility: CheckVisibilityLevel;
 };
 
 export type AttackTarget = {
   kind: 'armor_class' | 'dc';
   value: number;
-  visibility: CheckVisibility;
+  visibility: CheckVisibilityLevel;
 };
 
 export type OpposedTotalTarget = {
   kind: 'opposed_total';
   participant: 'opponent';
   value: number;
-  visibility: CheckVisibility;
+  visibility: CheckVisibilityLevel;
 };
 
 export type CheckResolutionRequest = {
@@ -194,7 +208,7 @@ export type AttackResolutionRequest = {
   profileId: string;
   actor: ParticipantRequest;
   targetOverride?: AttackTarget;
-  targetVisibility?: CheckVisibility;
+  targetVisibility?: CheckVisibilityLevel;
   requestedClassification?: RequestedClassification;
 } & SubjectIdentityRequest;
 
@@ -208,7 +222,7 @@ export type ContestResolutionRequest = {
 type BaseResolutionResult = {
   profileId: string;
   sourceOfResolution: ParticipantRequest['source'];
-  rollVisibility: CheckVisibility;
+  rollVisibility: CheckVisibilityLevel;
   classification: CheckClassification;
   appliedRollMode?: AppliedRollMode;
   reasonCode?: string;

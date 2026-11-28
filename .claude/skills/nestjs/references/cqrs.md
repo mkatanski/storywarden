@@ -6,6 +6,7 @@ Source: docs.nestjs.com "Recipes > CQRS", and the `nestjs/cqrs` source (`src/agg
 
 ## Contents
 
+- In this repo
 - Setup
 - Commands and command handlers
 - Queries and query handlers
@@ -17,6 +18,31 @@ Source: docs.nestjs.com "Recipes > CQRS", and the `nestjs/cqrs` source (`src/agg
 - Errors and unhandled exceptions
 - Options worth knowing
 - Gotchas
+
+## In this repo
+
+Section 7.7 of `docs/architecture/nest-nx-target.md` holds the conventions, from the checks pilot
+(`libs/checks/src/`, SW-91); it wins over this file. The rules that differ from the generic
+recipe below:
+
+- `CqrsModule.forRoot()` is imported once, by `PlayModule.forRoot`, the root of every runtime
+  context. Never import it in a context module; a context module lists its handlers in `providers`
+  and exports none of them.
+- A tool injects `CommandBus` or `QueryBus` and returns `bus.execute(new XCommand(session, input))`.
+  A pure tool (`roll_dice`) calls the domain directly.
+- A command handler reads (its context's queries or repository ports, other contexts' services),
+  runs the domain rules, writes, then publishes. Two or more writes go in one
+  `TransactionRunner.run`; a single write needs none, because transaction boundaries stay where
+  they were. Audit appends stay in the handler, with `session.turn` read at the append.
+- A context without state (checks) has no aggregate: stateless domain functions over value
+  objects, and `eventBus.publish(event)` after the write. With state: merge the publisher, save,
+  then `commit()` after the transaction.
+- Events carry ids and plain data, never a `SessionContext` (its `turn` may read a file). No event
+  handler until there is work that does not need the transaction.
+- Results that leave the context (tool output, event-log payloads) stay plain data in today's key
+  order; value objects carry the rules inside.
+- Tests: a library's `testing/` builds the handlers on real buses and calls `init()` (checks'
+  `openChecks`); a tool spec spies on the handler's `execute` to see the dispatched command.
 
 ## Setup
 

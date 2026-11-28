@@ -118,6 +118,7 @@ describe('golden session', () => {
     expect(events.filter((event) => event.turnId === playerInput?.turnId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'player_input' }),
+        expect.objectContaining({ kind: 'resolution_resolved', visibility: 'gm_hidden' }),
         expect.objectContaining({
           kind: 'resource_state_changed',
           visibility: 'public',

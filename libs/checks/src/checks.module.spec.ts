@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { seedCampaign } from '@storywarden/core/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { EventLogRepository } from '@storywarden/audit';
 import { CharacterRepository, CombatantRemoval } from '@storywarden/characters';
 import {
   charactersSystem,
@@ -14,7 +16,7 @@ import {
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { ChecksModule } from './checks.module';
-import { ChecksService } from './application/checks.service';
+import { ResolveCheckCommand } from './application/commands/resolve-check.command';
 import { ChecksTools } from './presenters/mcp/checks.tools';
 import { DiceTools } from './presenters/mcp/dice.tools';
 import { ChecksPortsModule } from './testing/checks-ports';
@@ -28,7 +30,6 @@ import { checksPin, StaticChecksSystemSource } from './testing/checks-systems';
 @Injectable()
 class ChecksConsumer {
   constructor(
-    readonly checksService: ChecksService,
     readonly diceTools: DiceTools,
     readonly checksTools: ChecksTools
   ) {}
@@ -47,6 +48,8 @@ async function compileChecksModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
+      // The root module's buses, on which the module's handlers register.
+      CqrsModule.forRoot(),
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
         advancementProviders: new StaticAdvancementProviders(),
@@ -80,6 +83,8 @@ async function compileChecksModule() {
     providers: [ChecksConsumer]
   }).compile();
   openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps.
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -88,18 +93,16 @@ afterEach(async () => {
 });
 
 describe('ChecksModule', () => {
-  it('exports the checks service', async () => {
-    const { checksService } = (await compileChecksModule()).get(ChecksConsumer);
-
-    expect(checksService).toBeInstanceOf(ChecksService);
-  });
-
-  it("resolves a check in the campaign of the call, on its stored character and its pin's profiles", async () => {
+  it("registers the check commands, which resolve in the campaign of the call on its stored character and its pin's profiles", async () => {
     const moduleRef = await compileChecksModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
-    const { checksService } = moduleRef.get(ChecksConsumer);
+    const commandBus = moduleRef.get(CommandBus);
     const campaignId = seedCampaign(db);
-    const campaign = { campaignId, system: checksPin };
+    const session = {
+      campaignId,
+      system: checksPin,
+      sessionId: seedSession(db, { campaignId })
+    };
     const request = {
       profileId: 'stealth',
       actorSubject: { kind: 'character' as const, id: 'pc_1' },
@@ -118,14 +121,37 @@ describe('ChecksModule', () => {
       derivedCache: { checks: { stealth: { total: 5 } } }
     });
 
-    expect(checksService.resolveCheck(campaign, request)).toMatchObject({
+    const result = await commandBus.execute(new ResolveCheckCommand(session, request));
+
+    expect(result).toMatchObject({
       kind: 'check',
       profileId: 'stealth',
       modifiers: [{ label: 'Stealth total', value: 5, source: 'derived_cache' }]
     });
-    expect(() =>
-      checksService.resolveCheck({ campaignId: seedCampaign(db), system: checksPin }, request)
-    ).toThrow('Resolution character not found: pc_1');
+    expect(
+      moduleRef.get<EventLogRepository>(EventLogRepository).listOwnerAudit(session.sessionId)
+    ).toEqual([]);
+    expect(
+      moduleRef
+        .get<EventLogRepository>(EventLogRepository)
+        .listRecent(session.sessionId)
+        .map((event) => [event.kind, event.payload])
+    ).toEqual([['resolution_resolved', result]]);
+
+    const otherCampaignId = seedCampaign(db);
+
+    await expect(
+      commandBus.execute(
+        new ResolveCheckCommand(
+          {
+            campaignId: otherCampaignId,
+            system: checksPin,
+            sessionId: seedSession(db, { campaignId: otherCampaignId })
+          },
+          request
+        )
+      )
+    ).rejects.toThrow('Resolution character not found: pc_1');
   });
 
   it('exports the dice tools', async () => {
