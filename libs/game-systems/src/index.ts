@@ -1,7 +1,8 @@
 // Public API of the game-systems library. Code outside libs/game-systems/ imports only from here.
 // It exports the module and its providers (the built-in advancement providers, the registry of the
 // installed modules, and the module inspector port with its filesystem adapter, which module-check
-// builds until it has an application context), the data types and pure functions, the diagnostics
+// builds until it has an application context), the adapters that serve other contexts' system
+// sources from the registry, which the application binds, the data types and pure functions, the diagnostics
 // sink class, the module checker, and the loading and validation of authoring examples. The runtime
 // loads modules only through the registry, so the loader functions are not exported here; specs
 // import them from the `testing` entry point.
@@ -9,6 +10,7 @@ export { GameSystemsModule } from './game-systems.module';
 export type { GameSystemsModuleOptions } from './game-systems.module';
 export { BuiltInAdvancementProviders } from './infrastructure/built-in-advancement-providers';
 export { GameSystemRegistry } from './infrastructure/game-system-registry';
+export { RegistryCharactersSystemSource } from './infrastructure/system-sources/registry-characters-system-source';
 export {
   ModuleInspector,
   type InstalledModuleFolder,

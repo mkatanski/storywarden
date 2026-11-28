@@ -1,11 +1,11 @@
+import { Injectable } from '@nestjs/common';
 import { getPointer } from '@storywarden/shared/util';
+import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { RuntimeCharacter } from '../../domain/character.types';
-import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import type {
-  RuntimeSubjectResourceRepository,
-  RuntimeSubjectResourceStateRow
-} from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
+import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
+import { CharactersSystemSource } from '../ports/characters-system-source.port';
+import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
 import type {
   EffectsDocument,
   ResourceNumericSource,
@@ -38,13 +38,6 @@ export type ReconcileCharacterStateInput = {
   trigger: CharacterStateReconciliation['trigger'];
 };
 
-export type CharacterStateProjectionServiceDeps = {
-  resourceRepo: Pick<RuntimeSubjectResourceRepository, 'listBySubject' | 'upsert'>;
-  effectRepo: Pick<RuntimeSubjectEffectRepository, 'listActiveBySubject'>;
-  resources: ResourcesDocument;
-  effects: EffectsDocument;
-};
-
 function resolveNumericSource(source: ResourceNumericSource, character: RuntimeCharacter) {
   if (source.kind === 'fixed') {
     return source.value;
@@ -72,32 +65,35 @@ function buildResourceMap(rows: RuntimeSubjectResourceStateRow[]) {
 }
 
 /**
- * Brings a character's runtime resources in line with the campaign's resource definitions and the
- * character's sheet: missing resources are initialized, and existing ones take the current maximum
- * and visibility, with the current value clamped to the maximum.
+ * Brings a character's runtime resources in line with the resource definitions of the campaign's
+ * pinned module and the character's sheet: missing resources are initialized, and existing ones
+ * take the current maximum and visibility, with the current value clamped to the maximum.
  */
+@Injectable()
 export class CharacterStateProjectionService {
-  private readonly resourceIds: Set<string>;
-  private readonly effectIds: Set<string>;
+  constructor(
+    private readonly resourceRepo: RuntimeSubjectResourceRepository,
+    private readonly effectRepo: RuntimeSubjectEffectRepository,
+    private readonly systems: CharactersSystemSource
+  ) {}
 
-  constructor(private readonly deps: CharacterStateProjectionServiceDeps) {
-    this.resourceIds = new Set(deps.resources.resources.map((entry) => entry.id));
-    this.effectIds = new Set(deps.effects.effects.map((entry) => entry.id));
-  }
-
-  reconcileCharacterState(input: ReconcileCharacterStateInput): CharacterStateReconciliation {
+  reconcileCharacterState(
+    campaign: CampaignContext,
+    input: ReconcileCharacterStateInput
+  ): CharacterStateReconciliation {
+    const { resources, effects } = this.systems.get(campaign.system);
     const subject = buildCharacterSubject(input.character.id);
 
-    this.validateLiveRuntimeState(subject);
+    this.validateLiveRuntimeState(subject, resources, effects);
 
-    const existingResources = buildResourceMap(this.deps.resourceRepo.listBySubject(subject));
+    const existingResources = buildResourceMap(this.resourceRepo.listBySubject(subject));
     const initializedResources: string[] = [];
     const clampedResources: CharacterStateReconciliation['clampedResources'] = [];
     const maxValueChangedResources: CharacterStateReconciliation['maxValueChangedResources'] = [];
     const visibilityChangedResources: CharacterStateReconciliation['visibilityChangedResources'] =
       [];
 
-    for (const definition of this.deps.resources.resources) {
+    for (const definition of resources.resources) {
       const existing = existingResources.get(definition.id);
       const maxValue = resolveNumericSource(definition.maxValue, input.character);
 
@@ -107,7 +103,7 @@ export class CharacterStateProjectionService {
           maxValue
         );
 
-        this.deps.resourceRepo.upsert({
+        this.resourceRepo.upsert({
           subject,
           resourceId: definition.id,
           currentValue: initialValue,
@@ -121,7 +117,7 @@ export class CharacterStateProjectionService {
       const nextCurrentValue = Math.min(existing.currentValue, maxValue);
       const nextVisibility = definition.visibility;
 
-      this.deps.resourceRepo.upsert({
+      this.resourceRepo.upsert({
         subject: existing.subject,
         resourceId: existing.resourceId,
         currentValue: nextCurrentValue,
@@ -164,10 +160,16 @@ export class CharacterStateProjectionService {
   }
 
   /** Throws when the subject has resource rows or active effects the definitions no longer know. */
-  private validateLiveRuntimeState(subject: RuntimeSubjectRef): void {
-    const orphanedResources = this.deps.resourceRepo
+  private validateLiveRuntimeState(
+    subject: RuntimeSubjectRef,
+    resources: ResourcesDocument,
+    effects: EffectsDocument
+  ): void {
+    const resourceIds = new Set(resources.resources.map((entry) => entry.id));
+    const effectIds = new Set(effects.effects.map((entry) => entry.id));
+    const orphanedResources = this.resourceRepo
       .listBySubject(subject)
-      .filter((entry) => !this.resourceIds.has(entry.resourceId));
+      .filter((entry) => !resourceIds.has(entry.resourceId));
 
     if (orphanedResources.length > 0) {
       throw new Error(
@@ -177,9 +179,9 @@ export class CharacterStateProjectionService {
       );
     }
 
-    const orphanedEffects = this.deps.effectRepo
+    const orphanedEffects = this.effectRepo
       .listActiveBySubject(subject)
-      .filter((entry) => !this.effectIds.has(entry.effectId));
+      .filter((entry) => !effectIds.has(entry.effectId));
 
     if (orphanedEffects.length > 0) {
       throw new Error(

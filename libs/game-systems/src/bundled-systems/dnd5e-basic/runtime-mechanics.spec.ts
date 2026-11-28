@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { getPointer } from '@storywarden/shared/util';
-import { CharacterStateProjectionService } from '@storywarden/characters/testing';
+import { CharacterStateProjectionService } from '@storywarden/characters';
+import {
+  charactersCampaign,
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteRuntimeSubjectResourceRepository,
+  StaticCharactersSystemSource
+} from '@storywarden/characters/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { ResolutionService } from '@storywarden/checks/testing';
-import {
-  compileStarterDerivedCache,
-  createMemoryResourceRepo,
-  moduleUrl,
-  pointerTerms
-} from '../../testing/dnd5e-basic';
+import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/dnd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
 describe('dnd5e-basic module', () => {
@@ -141,9 +144,10 @@ describe('dnd5e-basic module', () => {
 
   it('reconciles starter resources from non-zero derived cache maxima where supported', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-    const effectRepo = {
-      listActiveBySubject: () => []
-    };
+    const systems = new StaticCharactersSystemSource(system);
+    const campaign = charactersCampaign('campaign_1', {
+      system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+    });
 
     for (const [fileName, expected] of [
       [
@@ -166,16 +170,18 @@ describe('dnd5e-basic module', () => {
         }
       ]
     ] as const) {
-      const resourceRepo = createMemoryResourceRepo();
+      const db = createDatabase(':memory:');
+      runMigrations(db);
+      const database = gameDatabaseOn(db);
+      const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
       const compiled = compileStarterDerivedCache(fileName);
-      const projection = new CharacterStateProjectionService({
+      const projection = new CharacterStateProjectionService(
         resourceRepo,
-        effectRepo,
-        resources: system.resources,
-        effects: system.effects
-      });
+        new SqliteRuntimeSubjectEffectRepository(database),
+        systems
+      );
 
-      projection.reconcileCharacterState({
+      projection.reconcileCharacterState(campaign, {
         character: {
           id: fileName,
           campaignId: 'campaign_1',

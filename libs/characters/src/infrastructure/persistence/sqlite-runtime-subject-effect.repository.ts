@@ -1,81 +1,33 @@
 import { z } from 'zod';
+import { Injectable } from '@nestjs/common';
 import {
   visibilitySchema,
-  type Visibility,
   runtimeSubjectKindSchema,
   type RuntimeSubjectRef
 } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const effectStatusSchema = z.enum(['active', 'expired', 'removed', 'superseded']);
-
-/** Where an applied effect is in its life: only `active` effects count. */
-export type RuntimeSubjectEffectStatus = z.infer<typeof effectStatusSchema>;
-
-export type RuntimeSubjectEffectStateRow = {
-  id: string;
-  subject: RuntimeSubjectRef;
-  effectId: string;
-  status: RuntimeSubjectEffectStatus;
-  visibility: Visibility;
-  exclusiveSlotKey: string | null;
-  durationJson: string;
-  stateJson: string;
-  appliedAt: string;
-  endedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/** Input of `RuntimeSubjectEffectRepository.create`. */
-export type CreateRuntimeSubjectEffectInput = {
-  id: string;
-  subject: RuntimeSubjectRef;
-  effectId: string;
-  status: RuntimeSubjectEffectStatus;
-  visibility: Visibility;
-  exclusiveSlotKey?: string;
-  durationJson: string;
-  stateJson: string;
-  appliedAt: string;
-  endedAt?: string | null;
-};
-
-/** Input of `RuntimeSubjectEffectRepository.updateStatus`. */
-export type UpdateRuntimeSubjectEffectStatusInput = {
-  id: string;
-  status: RuntimeSubjectEffectStatus;
-  endedAt?: string | null;
-};
-
-/** Input of `RuntimeSubjectEffectRepository.updateDuration`. */
-export type UpdateRuntimeSubjectEffectDurationInput = {
-  id: string;
-  durationJson: string;
-};
-
-/**
- * Every effect applied to a runtime subject, active or ended, with its runtime duration and state
- * as JSON.
- */
-export interface RuntimeSubjectEffectRepository {
-  create(input: CreateRuntimeSubjectEffectInput): void;
-  updateStatus(input: UpdateRuntimeSubjectEffectStatusInput): void;
-  updateDuration(input: UpdateRuntimeSubjectEffectDurationInput): void;
-  get(id: string): RuntimeSubjectEffectStateRow | null;
-  /** Ordered by application time, then id. */
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-  /** The subject's `active` effects, ordered by application time, then id. */
-  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[];
-  deleteBySubject(subject: RuntimeSubjectRef): void;
-}
+import {
+  GameDatabase,
+  type GameDb,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
+import {
+  runtimeSubjectEffectStatusSchema,
+  type RuntimeSubjectEffectStateRow
+} from '../../domain/runtime-subject-state.types';
+import {
+  RuntimeSubjectEffectRepository,
+  type CreateRuntimeSubjectEffectInput,
+  type UpdateRuntimeSubjectEffectDurationInput,
+  type UpdateRuntimeSubjectEffectStatusInput
+} from '../../application/ports/runtime-subject-effect.repository';
 
 const effectStateSqlRowSchema = z.object({
   id: z.string(),
   subjectKind: runtimeSubjectKindSchema,
   subjectId: z.string(),
   effectId: z.string(),
-  status: effectStatusSchema,
+  status: runtimeSubjectEffectStatusSchema,
   visibility: visibilitySchema,
   exclusiveSlotKey: z.string().nullable(),
   durationJson: z.string(),
@@ -108,13 +60,18 @@ function hydrateRow(row: RuntimeSubjectEffectStateSqlRow): RuntimeSubjectEffectS
   };
 }
 
-export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffectRepository {
+/** The effect states in `runtime_subject_effect_states`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteRuntimeSubjectEffectRepository extends RuntimeSubjectEffectRepository {
+  private readonly db: GameDb;
   private readonly selectById: RowQuery<RuntimeSubjectEffectStateSqlRow>;
   private readonly selectBySubject: RowQuery<RuntimeSubjectEffectStateSqlRow>;
   private readonly selectActiveBySubject: RowQuery<RuntimeSubjectEffectStateSqlRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectById = prepareRowQuery(this.db, {
       label: 'runtime subject effect',
       row: effectStateSqlRowSchema,
       sql: `SELECT
@@ -134,7 +91,7 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
            FROM runtime_subject_effect_states
            WHERE id = ?`
     });
-    this.selectBySubject = prepareRowQuery(db, {
+    this.selectBySubject = prepareRowQuery(this.db, {
       label: 'runtime subject effect',
       row: effectStateSqlRowSchema,
       sql: `SELECT
@@ -155,7 +112,7 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
            WHERE subject_kind = ? AND subject_id = ?
            ORDER BY applied_at, id`
     });
-    this.selectActiveBySubject = prepareRowQuery(db, {
+    this.selectActiveBySubject = prepareRowQuery(this.db, {
       label: 'runtime subject effect',
       row: effectStateSqlRowSchema,
       sql: `SELECT
@@ -178,7 +135,7 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
     });
   }
 
-  create(input: CreateRuntimeSubjectEffectInput): void {
+  override create(input: CreateRuntimeSubjectEffectInput): void {
     this.db
       .prepare(
         `INSERT INTO runtime_subject_effect_states (
@@ -210,7 +167,7 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
       );
   }
 
-  updateStatus(input: UpdateRuntimeSubjectEffectStatusInput): void {
+  override updateStatus(input: UpdateRuntimeSubjectEffectStatusInput): void {
     this.db
       .prepare(
         `UPDATE runtime_subject_effect_states
@@ -222,7 +179,7 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
       .run(input.status, input.endedAt ?? null, input.id);
   }
 
-  updateDuration(input: UpdateRuntimeSubjectEffectDurationInput): void {
+  override updateDuration(input: UpdateRuntimeSubjectEffectDurationInput): void {
     this.db
       .prepare(
         `UPDATE runtime_subject_effect_states
@@ -233,21 +190,21 @@ export class SqliteRuntimeSubjectEffectRepository implements RuntimeSubjectEffec
       .run(input.durationJson, input.id);
   }
 
-  get(id: string): RuntimeSubjectEffectStateRow | null {
+  override get(id: string): RuntimeSubjectEffectStateRow | null {
     const row = this.selectById.get(id);
 
     return row ? hydrateRow(row) : null;
   }
 
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[] {
+  override listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[] {
     return this.selectBySubject.all(subject.kind, subject.id).map(hydrateRow);
   }
 
-  listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[] {
+  override listActiveBySubject(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[] {
     return this.selectActiveBySubject.all(subject.kind, subject.id).map(hydrateRow);
   }
 
-  deleteBySubject(subject: RuntimeSubjectRef): void {
+  override deleteBySubject(subject: RuntimeSubjectRef): void {
     this.db
       .prepare(
         `DELETE FROM runtime_subject_effect_states

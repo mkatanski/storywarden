@@ -1,9 +1,6 @@
 import { toErrorMessage } from '@storywarden/shared/util';
-import type {
-  LoadedSystemModule,
-  ModuleExample,
-  ModuleExampleRunResult
-} from '@storywarden/game-systems';
+import type { SystemModulePin } from '@storywarden/shared/domain';
+import type { ModuleExample, ModuleExampleRunResult } from '@storywarden/game-systems';
 import { executeExample } from './run-handlers';
 import { createExampleRuntime, type ExampleRuntime } from './runtime';
 
@@ -32,14 +29,14 @@ function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
 }
 
 async function runSingleExample(
-  system: LoadedSystemModule,
+  pin: SystemModulePin,
   example: ModuleExample,
   systemsRoot: string
 ): Promise<ModuleExampleRunResult> {
   let runtime: ExampleRuntime | undefined;
 
   try {
-    runtime = await createExampleRuntime(system, example.characters, systemsRoot);
+    runtime = await createExampleRuntime(pin, example.characters, systemsRoot);
 
     // Await before `finally` closes the runtime: cadence examples resolve asynchronously.
     const actual = await executeExample(runtime, example);
@@ -57,12 +54,12 @@ async function runSingleExample(
 }
 
 /**
- * Runs each example against a fresh in-memory runtime of `system`, loaded against the built-in
- * advancement providers. Each runtime is an application context on `systemsRoot`, which specs take
- * from `@storywarden/game-systems/testing`.
+ * Runs each example against a fresh in-memory runtime of the module of `pin` installed under
+ * `systemsRoot`, loaded against the built-in advancement providers. Each runtime is an application
+ * context on `systemsRoot`, which specs take from `@storywarden/game-systems/testing`.
  */
 export async function runModuleExamples(
-  system: LoadedSystemModule,
+  pin: SystemModulePin,
   examples: ModuleExample[],
   systemsRoot: string
 ) {
@@ -70,7 +67,7 @@ export async function runModuleExamples(
 
   for (const example of examples) {
     try {
-      results.push(await runSingleExample(system, example, systemsRoot));
+      results.push(await runSingleExample(pin, example, systemsRoot));
     } catch (error) {
       results.push({
         id: example.id,

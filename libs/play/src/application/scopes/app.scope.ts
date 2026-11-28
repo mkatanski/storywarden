@@ -7,8 +7,23 @@ import {
   type GameDb
 } from '@storywarden/core/database';
 import {
-  ActorsModule,
+  AdvancementDerivedStateService,
   AdvancementProviders,
+  CharacterCreationService,
+  CharacterEffectExpiry,
+  CharacterReconciliationRecorder,
+  CharacterRepository,
+  CharacterScope,
+  CharacterService,
+  CharacterStateProjectionService,
+  EffectStateService,
+  EntityInstantiationService,
+  OwnedRuntimeCollectionsService,
+  RecoveryStateService,
+  ResourceStateService,
+  RuntimeSubjectEffectRepository,
+  RuntimeSubjectResourceRepository,
+  RuntimeSubjectSheets,
   type AdvancementDerivedStateProviderRegistry
 } from '@storywarden/characters';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
@@ -22,6 +37,55 @@ import { GameSystemRegistry } from '@storywarden/game-systems';
 import { NarrativeModule } from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
 
+/**
+ * The providers of `CharactersModule` that the scopes hand on: singletons that take the campaign
+ * or session of each call.
+ */
+export type CharacterProviders = {
+  readonly characters: CharacterRepository;
+  readonly runtimeSubjectEffects: RuntimeSubjectEffectRepository;
+  readonly runtimeSubjectResources: RuntimeSubjectResourceRepository;
+  readonly characterScope: CharacterScope;
+  readonly advancementDerivedStateService: AdvancementDerivedStateService;
+  readonly projectionService: CharacterStateProjectionService;
+  readonly resourceStateService: ResourceStateService;
+  readonly effectStateService: EffectStateService;
+  readonly recoveryService: RecoveryStateService;
+  /** The effect expiry combat progression applies, to characters only. */
+  readonly characterEffectExpiry: CharacterEffectExpiry;
+  readonly reconciliationRecorder: CharacterReconciliationRecorder;
+  readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService;
+  readonly entityInstantiation: EntityInstantiationService;
+  /** The sheets that resolution reads the named subjects from. */
+  readonly subjectSheets: RuntimeSubjectSheets;
+  readonly characterService: CharacterService;
+  readonly creationService: CharacterCreationService;
+};
+
+/** Reads the providers of `CharactersModule` from the application context. */
+function characterProvidersOf(app: INestApplicationContext): CharacterProviders {
+  return {
+    characters: app.get<CharacterRepository>(CharacterRepository),
+    runtimeSubjectEffects: app.get<RuntimeSubjectEffectRepository>(RuntimeSubjectEffectRepository),
+    runtimeSubjectResources: app.get<RuntimeSubjectResourceRepository>(
+      RuntimeSubjectResourceRepository
+    ),
+    characterScope: app.get(CharacterScope),
+    advancementDerivedStateService: app.get(AdvancementDerivedStateService),
+    projectionService: app.get(CharacterStateProjectionService),
+    resourceStateService: app.get(ResourceStateService),
+    effectStateService: app.get(EffectStateService),
+    recoveryService: app.get(RecoveryStateService),
+    characterEffectExpiry: app.get(CharacterEffectExpiry),
+    reconciliationRecorder: app.get(CharacterReconciliationRecorder),
+    ownedRuntimeCollections: app.get(OwnedRuntimeCollectionsService),
+    entityInstantiation: app.get(EntityInstantiationService),
+    subjectSheets: app.get(RuntimeSubjectSheets),
+    characterService: app.get(CharacterService),
+    creationService: app.get(CharacterCreationService)
+  };
+}
+
 /** The providers of the application context that the app scope takes. */
 export type AppScopeProviders = {
   readonly database: GameDatabase;
@@ -33,12 +97,13 @@ export type AppScopeProviders = {
   readonly rules: RulesRepository;
   readonly systems: GameSystemRegistry;
   readonly advancementProviders: AdvancementProviders;
+  readonly characters: CharacterProviders;
 };
 
 /**
  * The app scope: the database connection, its transaction runner, the database file and its
  * directory, the providers of the context libraries that are Nest modules already, and the
- * app-scope module of each other domain, which hold every other repository on the connection. It
+ * app-scope module of each other library, which hold every other repository on the connection. It
  * builds what is not a Nest provider yet on what the application context provides; the context
  * owns the connection, and closing the context closes it.
  */
@@ -54,14 +119,14 @@ export class AppScope {
   readonly rules: RulesRepository;
   /** The installed system modules; a campaign's pinned module comes from here. */
   readonly systems: GameSystemRegistry;
-  /** The registry the campaign scopes resolve a pinned module's advancement provider in. */
+  /** The registry the default advancement lookup of a pinned module's provider comes from. */
   readonly advancementProviders: AdvancementDerivedStateProviderRegistry;
-  readonly actors: ActorsModule;
+  readonly characters: CharacterProviders;
   readonly cadence: CadenceModule;
   readonly campaign: CampaignModule;
   readonly narrative: NarrativeModule;
 
-  /** Builds the app-scope modules of the other domains on the connection the providers share. */
+  /** Builds the app-scope modules of the other libraries on the connection the providers share. */
   constructor(providers: AppScopeProviders) {
     const db = providers.database.connection;
 
@@ -75,7 +140,7 @@ export class AppScope {
     this.rules = providers.rules;
     this.systems = providers.systems;
     this.advancementProviders = providers.advancementProviders.registry;
-    this.actors = new ActorsModule(db);
+    this.characters = providers.characters;
     this.cadence = new CadenceModule(db);
     this.campaign = new CampaignModule(db);
     this.narrative = new NarrativeModule(db);
@@ -92,7 +157,8 @@ export class AppScope {
       explanations: app.get<ExplanationRepository>(ExplanationRepository),
       rules: app.get<RulesRepository>(RulesRepository),
       systems: app.get<GameSystemRegistry>(GameSystemRegistry),
-      advancementProviders: app.get<AdvancementProviders>(AdvancementProviders)
+      advancementProviders: app.get<AdvancementProviders>(AdvancementProviders),
+      characters: characterProvidersOf(app)
     });
   }
 

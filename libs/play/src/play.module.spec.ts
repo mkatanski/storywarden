@@ -11,8 +11,17 @@ import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/c
 import { createScriptedAgentRuntime, seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
-import { AdvancementProviders } from '@storywarden/characters';
-import { BuiltInAdvancementProviders, GameSystemRegistry } from '@storywarden/game-systems';
+import {
+  AdvancementProviders,
+  CharacterService,
+  CharactersSystemSource,
+  CombatantRemoval
+} from '@storywarden/characters';
+import {
+  BuiltInAdvancementProviders,
+  GameSystemRegistry,
+  RegistryCharactersSystemSource
+} from '@storywarden/game-systems';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createPlayApplication } from './play-application';
 import type { PlayModuleOptions } from './play.module';
@@ -88,6 +97,21 @@ describe('PlayModule', () => {
         .get<GameSystemRegistry>(GameSystemRegistry)
         .get({ systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' })
     ).toMatchObject({ id: 'example-fantasy', version: '0.2.0' });
+  });
+
+  it('provides the characters services, with their system source on the registry and their combatant removal on combat', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+    const systems = app.get<CharactersSystemSource>(CharactersSystemSource);
+    const combatantRemoval = app.get<CombatantRemoval>(CombatantRemoval);
+
+    expect(systems).toBeInstanceOf(RegistryCharactersSystemSource);
+    expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
+    expect(combatantRemoval).toBeInstanceOf(CombatantRemoval);
+    expect(
+      combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
+    ).toEqual([]);
+    expect(app.get(CharacterService)).toBeInstanceOf(CharacterService);
   });
 
   it('opens the database file and serves the agent runtime it is given', async () => {

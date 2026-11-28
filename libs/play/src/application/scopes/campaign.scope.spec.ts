@@ -42,8 +42,7 @@ async function createCampaignWithoutSession() {
       SYSTEM_MODULE_ID,
       SYSTEM_MODULE_VERSION,
       builtInAdvancementProviders
-    ),
-    advancementProviders: builtInAdvancementProviders
+    )
   });
 
   return { appScope, campaignId, campaignScope };
@@ -72,15 +71,16 @@ describe('CampaignScope', () => {
   });
 
   it('serves onboarding character import without a session', async () => {
-    const { campaignId, campaignScope } = await createCampaignWithoutSession();
+    const { appScope, campaignScope } = await createCampaignWithoutSession();
+    const { characterService, characterScope } = appScope.characters;
+    const campaign = campaignScope.campaignContext;
 
-    const { characterId } = campaignScope.actors.characterService.importLibraryCharacter({
-      campaignId,
+    const { characterId } = characterService.importLibraryCharacter(campaign, {
       templateId: 'apprentice-scout'
     });
 
-    expect(
-      campaignScope.actors.characterScope.listPlayableSummaries().map((summary) => summary.id)
-    ).toContain(characterId);
+    expect(characterScope.listPlayableSummaries(campaign).map((summary) => summary.id)).toContain(
+      characterId
+    );
   });
 });

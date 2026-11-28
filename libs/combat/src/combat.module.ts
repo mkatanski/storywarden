@@ -11,7 +11,7 @@ import {
 
 /**
  * The cadence domain at app scope: the progression records and the projected cadence state of
- * every session, and the combatant removal that actors calls through its port.
+ * every session, and the combatant removal that characters calls through its port.
  */
 export class CadenceModule {
   readonly progression: ProgressionRepository;

@@ -2,28 +2,22 @@ import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../domain/character-summary';
-import type { CharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import type { CharacterRepository } from '../ports/character.repository';
 import type { RuntimeCharacter } from '../../domain/character.types';
+import type { CharactersCampaignContext } from '../characters-context.types';
 import type { AdvancementDerivedStateService } from './advancement-derived-state.service';
-import type {
-  AdvancementDerivedStateLookup,
-  DerivedRuntimeCollectionsView
-} from '../ports/characters.ports';
+import type { DerivedRuntimeCollectionsView } from '../ports/characters.ports';
 
-/**
- * What a rebuild uses of the derived-state service. Without `isEnabled`, a service counts as
- * enabled.
- */
+/** What a rebuild uses of the derived-state service. */
 type DerivedStateRebuildService = Pick<
   AdvancementDerivedStateService,
-  'needsRebuild' | 'compile' | 'upsert'
-> &
-  Partial<Pick<AdvancementDerivedStateService, 'isEnabled'>>;
+  'isEnabled' | 'needsRebuild' | 'compile' | 'upsert'
+>;
 
 export function rebuildCharacterDerivedStateIfStale(input: {
+  campaign: CharactersCampaignContext;
   character: RuntimeCharacter;
-  advancementDerivedStateService?: DerivedStateRebuildService;
-  advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
+  advancementDerivedStateService: DerivedStateRebuildService;
   runtimeCollections?: DerivedRuntimeCollectionsView;
   characterRepo: Pick<CharacterRepository, 'upsert'>;
   mappings: {
@@ -31,41 +25,35 @@ export function rebuildCharacterDerivedStateIfStale(input: {
     summary: string[];
   };
 }) {
+  const { campaign } = input;
   const service = input.advancementDerivedStateService;
 
-  if (!service) {
+  if (!service.isEnabled(campaign)) {
     return {
       rebuilt: false,
       character: input.character
     };
   }
 
-  if (typeof service.isEnabled === 'function' && !service.isEnabled()) {
+  if (!service.needsRebuild(campaign, { character: input.character })) {
     return {
       rebuilt: false,
       character: input.character
     };
   }
 
-  if (!service.needsRebuild({ character: input.character })) {
-    return {
-      rebuilt: false,
-      character: input.character
-    };
-  }
-
-  if (!input.advancementDerivedStateLookup) {
+  if (!campaign.advancementDerivedStateLookup) {
     throw new Error(
       'advancementDerivedStateLookup is required when advancementDerivedStateService is enabled'
     );
   }
 
-  const compiled = service.compile({
+  const compiled = service.compile(campaign, {
     characterId: input.character.id,
     sheetVersion: input.character.sheetVersion,
     moduleSheet: input.character.moduleSheet,
     runtimeCollections: input.runtimeCollections,
-    lookup: input.advancementDerivedStateLookup
+    lookup: campaign.advancementDerivedStateLookup
   });
 
   if (!compiled) {

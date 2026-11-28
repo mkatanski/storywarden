@@ -106,3 +106,10 @@ export const derivedOutputDocumentSchema = z
 
 export type DerivedOutput = z.infer<typeof derivedOutputSchema>;
 export type DerivedOutputDocument = z.infer<typeof derivedOutputDocumentSchema>;
+
+/** One character's compiled advancement state and derived output document. */
+export type CharacterDerivedStateRecord = {
+  characterId: string;
+  advancementState: AdvancementState;
+  document: DerivedOutputDocument;
+};

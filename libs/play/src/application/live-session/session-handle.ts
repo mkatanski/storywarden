@@ -70,14 +70,11 @@ export function createSessionHandle(
     campaign: toCampaignInfo(activeCampaign),
     session: { id: sessionId, title: readSessionTitle(setup) },
     characters: createCampaignCharacters({
-      campaignId,
+      campaign: campaignScope.campaignContext,
       transaction: appScope.transaction,
-      runtime: campaignScope.actors,
-      session: {
-        sessionId,
-        eventLog,
-        reconciliationRecorder: sessionScope.actors.reconciliationRecorder
-      }
+      characters: appScope.characters,
+      suggest: campaignScope.generateCharacterSuggestion,
+      session: { context: () => sessionScope.sessionContext(), eventLog }
     }),
     policy: createSessionPolicy(setup.policyService),
     runGmTurn: narration.runGmTurn,

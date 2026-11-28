@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CharacterCreationService,
-  loadCharacterCreationConfig
+  charactersCampaign,
+  FileSystemCharacterCreationConfigs,
+  FileSystemCharacterSchemas,
+  StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
-import { createCharacterSchemaValidator } from '@storywarden/characters';
+import {
+  CharacterCreationService,
+  createCharacterSchemaValidator,
+  type CharactersSystem
+} from '@storywarden/characters';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { defined } from '@storywarden/shared/testing';
 import {
@@ -14,6 +20,20 @@ import {
   templateWith
 } from '../../testing/dnd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
+
+const campaign = charactersCampaign('cmp_1', {
+  system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+});
+
+/** The creation service over the character schema and creation config of `system`. */
+function creationServiceFor(system: CharactersSystem) {
+  const systems = new StaticCharactersSystemSource(system);
+
+  return new CharacterCreationService(
+    new FileSystemCharacterSchemas(systems),
+    new FileSystemCharacterCreationConfigs(systems)
+  );
+}
 
 describe('dnd5e-basic module', () => {
   it('validates only the approved bundled starter character templates', () => {
@@ -181,38 +201,37 @@ describe('dnd5e-basic module', () => {
 
   it('starts a prompt-assisted character draft', async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-    const service = new CharacterCreationService(
-      loadCharacterCreationConfig(system.character.creationPath),
-      createCharacterSchemaValidator(system.character.schemaPath),
-      () => Promise.resolve({})
-    );
+    const service = creationServiceFor(system);
 
-    const draft = await service.startDraft({ seedPrompt: 'test' });
+    const draft = await service.startDraft(campaign, {
+      seedPrompt: 'test',
+      suggest: () => Promise.resolve({})
+    });
 
     expect(draft.currentStepId).toBe('class');
     expect(draft.nextPrompt).toBe('Choose Fighter or Cleric for this D&D Basic slice.');
 
-    const afterClass = service.applyChoice({
+    const afterClass = service.applyChoice(campaign, {
       draft,
       stepId: 'class',
       optionId: 'fighter'
     });
-    const afterLevel = service.applyChoice({
+    const afterLevel = service.applyChoice(campaign, {
       draft: afterClass,
       stepId: 'level',
       optionId: 'level-1'
     });
-    const afterSubclass = service.applyChoice({
+    const afterSubclass = service.applyChoice(campaign, {
       draft: afterLevel,
       stepId: 'subclass',
       optionId: 'no-subclass'
     });
-    const afterSpecies = service.applyChoice({
+    const afterSpecies = service.applyChoice(campaign, {
       draft: afterSubclass,
       stepId: 'species',
       optionId: 'human'
     });
-    const afterBackground = service.applyChoice({
+    const afterBackground = service.applyChoice(campaign, {
       draft: afterSpecies,
       stepId: 'background',
       optionId: 'soldier'
@@ -245,34 +264,33 @@ describe('dnd5e-basic module', () => {
 
   it('creates level 1 Cleric drafts without level 2 prepared spells', async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-    const service = new CharacterCreationService(
-      loadCharacterCreationConfig(system.character.creationPath),
-      createCharacterSchemaValidator(system.character.schemaPath),
-      () => Promise.resolve({})
-    );
+    const service = creationServiceFor(system);
 
-    const draft = await service.startDraft({ seedPrompt: 'test' });
-    const afterClass = service.applyChoice({
+    const draft = await service.startDraft(campaign, {
+      seedPrompt: 'test',
+      suggest: () => Promise.resolve({})
+    });
+    const afterClass = service.applyChoice(campaign, {
       draft,
       stepId: 'class',
       optionId: 'cleric'
     });
-    const afterLevel = service.applyChoice({
+    const afterLevel = service.applyChoice(campaign, {
       draft: afterClass,
       stepId: 'level',
       optionId: 'level-1'
     });
-    const afterSubclass = service.applyChoice({
+    const afterSubclass = service.applyChoice(campaign, {
       draft: afterLevel,
       stepId: 'subclass',
       optionId: 'no-subclass'
     });
-    const afterSpecies = service.applyChoice({
+    const afterSpecies = service.applyChoice(campaign, {
       draft: afterSubclass,
       stepId: 'species',
       optionId: 'dwarf'
     });
-    const finished = service.applyChoice({
+    const finished = service.applyChoice(campaign, {
       draft: afterSpecies,
       stepId: 'background',
       optionId: 'acolyte'

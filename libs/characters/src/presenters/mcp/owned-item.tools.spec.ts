@@ -5,7 +5,10 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { OwnedItemTools, type OwnedItemToolsDeps } from './owned-item.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 const ownedItemListSchema = z.object({ items: z.array(z.object({ id: z.string() })) });
 
@@ -21,11 +24,10 @@ const reconciliation = {
 function setupSeeded(overrides: Partial<OwnedItemToolsDeps> = {}) {
   const seed = seedRuntimeState();
   const tools = new OwnedItemTools({
+    session: () => seed.session,
     characterScope: seed.characterScope,
-    sessionId: seed.sessionId,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     ownedRuntimeCollections: seed.ownedRuntimeCollections,
     refreshCharacterProjection: () => null,
     reconciliationRecorder: seed.reconciliationRecorder,
@@ -47,11 +49,10 @@ function fakeOwnedRuntimeCollections(): OwnedItemToolsDeps['ownedRuntimeCollecti
 /** The owned item tools over fakes whose every method throws until `overrides` replaces it. */
 function setupFake(overrides: Partial<OwnedItemToolsDeps> = {}) {
   const tools = new OwnedItemTools({
+    session: () => fakeSession,
     characterScope: { require: notStubbed('characterScope.require') },
-    sessionId: 'session-1',
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
     refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
     reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
@@ -74,7 +75,7 @@ describe('owned item tools', () => {
 
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
     const refreshCharacterProjection = vi.fn(() => reconciliation);
-    const { registry, eventLog, sessionId } = setupSeeded({ refreshCharacterProjection });
+    const { registry, eventLog, sessionId, session } = setupSeeded({ refreshCharacterProjection });
 
     const item = await registry.execute('grant_owned_item', {
       owner: { kind: 'character', id: ' pc_1 ' },
@@ -106,8 +107,8 @@ describe('owned item tools', () => {
     ).resolves.toMatchObject({ id, location: 'equipped', assignmentKey: 'armor' });
 
     expect(refreshCharacterProjection.mock.calls).toEqual([
-      [{ characterId: 'pc_1', reason: 'owned_item_granted' }],
-      [{ characterId: 'pc_1', reason: 'owned_item_location_changed' }]
+      [session, { characterId: 'pc_1', reason: 'owned_item_granted' }],
+      [session, { characterId: 'pc_1', reason: 'owned_item_location_changed' }]
     ]);
     expect(eventLog.listRecent(sessionId, 4).map((event) => event.kind)).toEqual([
       'character_state_reconciled',

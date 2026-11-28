@@ -1,46 +1,11 @@
-import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import YAML from 'yaml';
-import { z } from 'zod';
-import { safeJsonPointerPathSchema, setPointer } from '@storywarden/shared/util';
-import type { CharacterCreationDraft } from '../../domain/character-creation.types';
+import { Injectable } from '@nestjs/common';
+import { setPointer } from '@storywarden/shared/util';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { CharacterCreationDraft, CreationConfig } from '../../domain/character-creation.types';
 import { CreationStepHasNoOptionsError } from '../../domain/creation-step-has-no-options.error';
-import type { CharacterSchemaValidator } from '../../infrastructure/character-schema-validator';
-
-export const creationOperationSchema = z
-  .object({
-    op: z.literal('set'),
-    path: safeJsonPointerPathSchema,
-    value: z.unknown()
-  })
-  .strict();
-
-export const creationOptionSchema = z
-  .object({
-    id: z.string().min(1),
-    label: z.string().min(1),
-    apply: z.array(creationOperationSchema).default([])
-  })
-  .strict();
-
-export const creationStepSchema = z
-  .object({
-    id: z.string().min(1),
-    prompt: z.string().min(1),
-    target: safeJsonPointerPathSchema,
-    options: z.array(creationOptionSchema).default([])
-  })
-  .strict();
-
-export const creationConfigSchema = z
-  .object({
-    type: z.literal('prompt_assisted'),
-    steps: z.array(creationStepSchema)
-  })
-  .strict();
-
-/** A system module's prompt-assisted creation steps, as `creation/character.yaml` declares them. */
-export type CreationConfig = z.infer<typeof creationConfigSchema>;
+import { CharacterCreationConfigs } from '../ports/character-creation-configs.port';
+import { CharacterSchemas } from '../ports/character-schemas.port';
 
 export type CharacterCreationSuggestion = {
   narrative?: Record<string, unknown>;
@@ -52,11 +17,6 @@ export type CharacterCreationSuggestion = {
 export type SuggestCharacterCreation = (input: {
   seedPrompt: string;
 }) => Promise<CharacterCreationSuggestion>;
-
-/** Reads the creation config at `creationPath` and checks it against `creationConfigSchema`. */
-export function loadCharacterCreationConfig(creationPath: string): CreationConfig {
-  return creationConfigSchema.parse(YAML.parse(fs.readFileSync(creationPath, 'utf8')));
-}
 
 function createBaseSheet(narrative?: Record<string, unknown>) {
   return {
@@ -112,28 +72,52 @@ function buildPendingTargets(config: CreationConfig, currentStepId: string | nul
   return config.steps.slice(startIndex).flatMap((step) => (step.target ? [step.target] : []));
 }
 
+/** A draft's step to apply, and the option the player chose for it. */
+export type ApplyCreationChoiceInput = {
+  draft: CharacterCreationDraft;
+  stepId: string;
+  optionId: string;
+};
+
+/** A draft's step to apply, and the freeform value the player gave for it. */
+export type ApplyCreationValueInput = {
+  draft: CharacterCreationDraft;
+  stepId: string;
+  value: unknown;
+};
+
+const noSuggestion: SuggestCharacterCreation = () => Promise.resolve({});
+
 /**
- * Runs a system module's prompt-assisted character creation: starts a draft from a suggestion,
- * then applies one step's option or freeform value at a time. Each sheet is checked against the
- * character schema, except for the parts that later steps still fill.
+ * Runs the prompt-assisted character creation of the campaign's pinned module: starts a draft
+ * from a suggestion, then applies one step's option or freeform value at a time. Each sheet is
+ * checked against the module's character schema, except for the parts that later steps still
+ * fill.
  */
+@Injectable()
 export class CharacterCreationService {
   constructor(
-    private readonly config: CreationConfig,
-    private readonly validator: Pick<CharacterSchemaValidator, 'validateDraft'>,
-    private readonly suggest: SuggestCharacterCreation
+    private readonly schemas: CharacterSchemas,
+    private readonly configs: CharacterCreationConfigs
   ) {}
 
-  async startDraft(input: { seedPrompt: string }): Promise<CharacterCreationDraft> {
-    const suggestion = await this.suggest({ seedPrompt: input.seedPrompt });
-    const firstStep = this.config.steps.at(0) ?? null;
+  /** Starts a draft; without `suggest` it opens at the first step with the base sheet. */
+  async startDraft(
+    campaign: CampaignContext,
+    input: { seedPrompt: string; suggest?: SuggestCharacterCreation }
+  ): Promise<CharacterCreationDraft> {
+    const validator = this.schemas.validatorFor(campaign.system);
+    const config = this.configs.configFor(campaign.system);
+    const suggest = input.suggest ?? noSuggestion;
+    const suggestion = await suggest({ seedPrompt: input.seedPrompt });
+    const firstStep = config.steps.at(0) ?? null;
     const suggestedStep = suggestion.suggestedStepId
-      ? (this.config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
+      ? (config.steps.find((step) => step.id === suggestion.suggestedStepId) ?? null)
       : null;
     const activeStep = suggestedStep ?? firstStep;
-    const sheet = this.validator.validateDraft(
+    const sheet = validator.validateDraft(
       createBaseSheet(suggestion.narrative),
-      buildPendingTargets(this.config, activeStep?.id ?? null)
+      buildPendingTargets(config, activeStep?.id ?? null)
     );
 
     return {
@@ -145,16 +129,15 @@ export class CharacterCreationService {
     };
   }
 
-  applyChoice(input: {
-    draft: CharacterCreationDraft;
-    stepId: string;
-    optionId: string;
-  }): CharacterCreationDraft {
+  applyChoice(campaign: CampaignContext, input: ApplyCreationChoiceInput): CharacterCreationDraft {
+    const validator = this.schemas.validatorFor(campaign.system);
+    const config = this.configs.configFor(campaign.system);
+
     if (input.draft.currentStepId !== input.stepId) {
       throw new Error(`Creation draft is not at step "${input.stepId}"`);
     }
 
-    const step = this.config.steps.find((entry) => entry.id === input.stepId);
+    const step = config.steps.find((entry) => entry.id === input.stepId);
 
     if (!step) {
       throw new Error(`Unknown creation step: ${input.stepId}`);
@@ -170,10 +153,10 @@ export class CharacterCreationService {
       throw new Error(`Unknown option "${input.optionId}" for step "${input.stepId}"`);
     }
 
-    const nextStep = getNextStep(this.config, step.id);
-    const nextSheet = this.validator.validateDraft(
+    const nextStep = getNextStep(config, step.id);
+    const nextSheet = validator.validateDraft(
       applyChoiceOperations(input.draft.sheet, option),
-      buildPendingTargets(this.config, nextStep?.id ?? null)
+      buildPendingTargets(config, nextStep?.id ?? null)
     );
 
     return {
@@ -185,16 +168,15 @@ export class CharacterCreationService {
     };
   }
 
-  applyValue(input: {
-    draft: CharacterCreationDraft;
-    stepId: string;
-    value: unknown;
-  }): CharacterCreationDraft {
+  applyValue(campaign: CampaignContext, input: ApplyCreationValueInput): CharacterCreationDraft {
+    const validator = this.schemas.validatorFor(campaign.system);
+    const config = this.configs.configFor(campaign.system);
+
     if (input.draft.currentStepId !== input.stepId) {
       throw new Error(`Creation draft is not at step "${input.stepId}"`);
     }
 
-    const step = this.config.steps.find((entry) => entry.id === input.stepId);
+    const step = config.steps.find((entry) => entry.id === input.stepId);
 
     if (!step) {
       throw new Error(`Unknown creation step: ${input.stepId}`);
@@ -208,10 +190,10 @@ export class CharacterCreationService {
       throw new Error(`Creation step is missing a target: ${input.stepId}`);
     }
 
-    const nextStep = getNextStep(this.config, step.id);
-    const nextSheet = this.validator.validateDraft(
+    const nextStep = getNextStep(config, step.id);
+    const nextSheet = validator.validateDraft(
       setPointer(input.draft.sheet, step.target, input.value),
-      buildPendingTargets(this.config, nextStep?.id ?? null)
+      buildPendingTargets(config, nextStep?.id ?? null)
     );
 
     return {

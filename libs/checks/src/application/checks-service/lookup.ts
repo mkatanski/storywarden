@@ -1,12 +1,14 @@
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { RuntimeSubjectSheet, RuntimeSubjectSheets } from '@storywarden/characters';
+import type { RuntimeSubjectSheet } from '@storywarden/characters';
 import type { ResolutionProfile } from '../../domain/check.types';
 
 /** A runtime subject as resolution reads it: its module sheet and derived cache. */
 export type ResolutionSubject = RuntimeSubjectSheet;
 
 /** Finds the runtime subject a request names, or null when the campaign has no such subject. */
-export type ResolutionSubjects = Pick<RuntimeSubjectSheets, 'find'>;
+export type ResolutionSubjects = {
+  find: (subject: RuntimeSubjectRef) => ResolutionSubject | null;
+};
 
 /** Shape check only: an unknown kind or id is reported later as "subject not found". */
 function isSubjectReference(value: unknown): value is RuntimeSubjectRef {

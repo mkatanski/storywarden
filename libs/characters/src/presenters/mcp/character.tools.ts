@@ -3,6 +3,7 @@ import { promiseTry } from '@storywarden/shared/util';
 import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { CharacterService } from '../../application/characters/character.service';
+import type { CharactersSessionContext } from '../../application/characters-context.types';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   characterSummaryOutputSchema,
@@ -33,12 +34,13 @@ const reloadCharacterYamlOutput = z.object({
 });
 
 /**
- * What the character tools use: the campaign, its character scope, which lists the summaries and
- * checks each character a tool names, the character service that writes and reads the YAML files,
- * and the session's reconciliation recorder, inside one transaction with the reload.
+ * What the character tools use: the session of each call, the character scope, which lists the
+ * summaries and checks each character a tool names, the character service that writes and reads
+ * the YAML files, and the reconciliation recorder, inside one transaction with the reload.
  */
 export type CharacterToolsDeps = {
-  campaignId: string;
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => CharactersSessionContext;
   characterScope: Pick<CharacterScope, 'listSummaries' | 'require'>;
   characterService: Pick<CharacterService, 'exportCharacter' | 'reloadCharacter'>;
   reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
@@ -56,7 +58,9 @@ export class CharacterTools {
     output: listCharactersOutput
   })
   listCharacters(): Promise<z.output<typeof listCharactersOutput>> {
-    return promiseTry(() => ({ characters: this.deps.characterScope.listSummaries() }));
+    return promiseTry(() => ({
+      characters: this.deps.characterScope.listSummaries(this.deps.session())
+    }));
   }
 
   @Tool({
@@ -71,12 +75,11 @@ export class CharacterTools {
     z.output<typeof exportCharacterYamlOutput>
   > {
     return promiseTry(() => {
-      this.deps.characterScope.require(characterId);
+      const session = this.deps.session();
 
-      return this.deps.characterService.exportCharacter({
-        campaignId: this.deps.campaignId,
-        characterId
-      });
+      this.deps.characterScope.require(session, characterId);
+
+      return this.deps.characterService.exportCharacter(session, { characterId });
     });
   }
 
@@ -92,14 +95,15 @@ export class CharacterTools {
     z.output<typeof reloadCharacterYamlOutput>
   > {
     return promiseTry(() => {
-      this.deps.characterScope.require(characterId);
+      const session = this.deps.session();
+
+      this.deps.characterScope.require(session, characterId);
       this.deps.transaction.run(() => {
-        const { reconciliation } = this.deps.characterService.reloadCharacter({
-          campaignId: this.deps.campaignId,
+        const { reconciliation } = this.deps.characterService.reloadCharacter(session, {
           characterId
         });
 
-        this.deps.reconciliationRecorder.record({ characterId, reconciliation });
+        this.deps.reconciliationRecorder.record(session, { characterId, reconciliation });
       });
 
       return { ok: true as const };

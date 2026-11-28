@@ -1,13 +1,13 @@
-import type { CombatantRemoval } from '@storywarden/characters';
+import { CombatantRemoval } from '@storywarden/characters';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { CadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 
 /**
  * Takes a subject out of an encounter's combat: removes its combatants and their action slots,
- * and clears the active combatant when it was one of them. Actors calls it, through its
+ * and clears the active combatant when it was one of them. Characters calls it, through its
  * `CombatantRemoval` port, when an encounter entity is removed.
  */
-export class CombatantRemover implements CombatantRemoval {
+export class CombatantRemover extends CombatantRemoval {
   constructor(
     private readonly state: Pick<
       CadenceStateRepository,
@@ -17,9 +17,11 @@ export class CombatantRemover implements CombatantRemoval {
       | 'replaceCombatantSlots'
       | 'upsertEncounter'
     >
-  ) {}
+  ) {
+    super();
+  }
 
-  removeSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[] {
+  override removeSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[] {
     const encounter = this.state.getEncounter(encounterId);
 
     if (!encounter) {

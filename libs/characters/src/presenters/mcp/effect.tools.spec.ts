@@ -5,20 +5,21 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { EffectTools, type EffectToolsDeps } from './effect.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();
+const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 /** The effect tools over seeded runtime state. */
 function setupSeeded() {
   const seed = seedRuntimeState();
   const tools = new EffectTools({
+    session: () => seed.session,
     characterScope: seed.characterScope,
-    sessionId: seed.sessionId,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     runtimeSubjectEffects: seed.effectRepo,
     effectStateService: seed.effectStateService
   });
@@ -38,11 +39,10 @@ function fakeEffectStateService(): EffectToolsDeps['effectStateService'] {
 /** The effect tools over fakes whose every method throws until `overrides` replaces it. */
 function setupFake(overrides: Partial<EffectToolsDeps> = {}) {
   const tools = new EffectTools({
+    session: () => fakeSession,
     characterScope: { require: notStubbed('characterScope.require') },
-    sessionId: 'session-1',
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },
     effectStateService: fakeEffectStateService(),
     ...overrides

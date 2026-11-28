@@ -1,4 +1,5 @@
 import type { CharacterScope } from '@storywarden/characters';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { CadenceService } from '@storywarden/combat';
 import {
@@ -27,6 +28,8 @@ export type NarrationContextDeps = {
   sessions: SessionRepository;
   eventLog: EventLogRepository;
   rules: RulesRepository;
+  /** The campaign whose characters make up the party. */
+  campaign: CampaignContext;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
   cadenceService: CadenceService;
@@ -84,7 +87,7 @@ export function buildNarrationContext(
   const { sessionId, sessions, eventLog, characterScope, cadenceService } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-  const party = characterScope.listSummaries();
+  const party = characterScope.listSummaries(deps.campaign);
 
   return {
     sessionId,
@@ -124,7 +127,7 @@ export function buildLifecycleContext(
   const { sessionId, sessions, eventLog, characterScope, cadenceService } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-  const party = characterScope.listSummaries();
+  const party = characterScope.listSummaries(deps.campaign);
 
   return {
     sessionId,

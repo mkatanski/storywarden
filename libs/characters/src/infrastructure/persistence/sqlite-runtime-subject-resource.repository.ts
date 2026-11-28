@@ -1,40 +1,21 @@
 import { z } from 'zod';
+import { Injectable } from '@nestjs/common';
 import {
   visibilitySchema,
-  type Visibility,
   runtimeSubjectKindSchema,
   type RuntimeSubjectRef
 } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-export type RuntimeSubjectResourceStateRow = {
-  subject: RuntimeSubjectRef;
-  resourceId: string;
-  currentValue: number;
-  maxValue: number;
-  visibility: Visibility;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/** Input of `RuntimeSubjectResourceRepository.upsert`. */
-export type UpsertRuntimeSubjectResourceInput = {
-  subject: RuntimeSubjectRef;
-  resourceId: string;
-  currentValue: number;
-  maxValue: number;
-  visibility: Visibility;
-};
-
-/** The current and maximum value of each resource of each runtime subject, with its visibility. */
-export interface RuntimeSubjectResourceRepository {
-  /** Inserts the subject's resource row, or replaces its values and visibility. */
-  upsert(input: UpsertRuntimeSubjectResourceInput): void;
-  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null;
-  /** Ordered by resource id. */
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[];
-  deleteBySubject(subject: RuntimeSubjectRef): void;
-}
+import {
+  GameDatabase,
+  type GameDb,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
+import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
+import {
+  RuntimeSubjectResourceRepository,
+  type UpsertRuntimeSubjectResourceInput
+} from '../../application/ports/runtime-subject-resource.repository';
 
 const resourceStateSqlRowSchema = z.object({
   subjectKind: runtimeSubjectKindSchema,
@@ -64,12 +45,17 @@ function hydrateRow(row: RuntimeSubjectResourceStateSqlRow): RuntimeSubjectResou
   };
 }
 
-export class SqliteRuntimeSubjectResourceRepository implements RuntimeSubjectResourceRepository {
+/** The resource states in `runtime_subject_resource_states`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteRuntimeSubjectResourceRepository extends RuntimeSubjectResourceRepository {
+  private readonly db: GameDb;
   private readonly selectOne: RowQuery<RuntimeSubjectResourceStateSqlRow>;
   private readonly selectBySubject: RowQuery<RuntimeSubjectResourceStateSqlRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectOne = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectOne = prepareRowQuery(this.db, {
       label: 'runtime subject resource',
       row: resourceStateSqlRowSchema,
       sql: `SELECT
@@ -84,7 +70,7 @@ export class SqliteRuntimeSubjectResourceRepository implements RuntimeSubjectRes
            FROM runtime_subject_resource_states
            WHERE subject_kind = ? AND subject_id = ? AND resource_id = ?`
     });
-    this.selectBySubject = prepareRowQuery(db, {
+    this.selectBySubject = prepareRowQuery(this.db, {
       label: 'runtime subject resource',
       row: resourceStateSqlRowSchema,
       sql: `SELECT
@@ -102,7 +88,7 @@ export class SqliteRuntimeSubjectResourceRepository implements RuntimeSubjectRes
     });
   }
 
-  upsert(input: UpsertRuntimeSubjectResourceInput): void {
+  override upsert(input: UpsertRuntimeSubjectResourceInput): void {
     this.db
       .prepare(
         `INSERT INTO runtime_subject_resource_states (
@@ -129,17 +115,20 @@ export class SqliteRuntimeSubjectResourceRepository implements RuntimeSubjectRes
       );
   }
 
-  get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow | null {
+  override get(
+    subject: RuntimeSubjectRef,
+    resourceId: string
+  ): RuntimeSubjectResourceStateRow | null {
     const row = this.selectOne.get(subject.kind, subject.id, resourceId);
 
     return row ? hydrateRow(row) : null;
   }
 
-  listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[] {
+  override listBySubject(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[] {
     return this.selectBySubject.all(subject.kind, subject.id).map(hydrateRow);
   }
 
-  deleteBySubject(subject: RuntimeSubjectRef): void {
+  override deleteBySubject(subject: RuntimeSubjectRef): void {
     this.db
       .prepare(
         `DELETE FROM runtime_subject_resource_states

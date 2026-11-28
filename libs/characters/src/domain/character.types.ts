@@ -21,3 +21,37 @@ export type CharacterSummary = {
   summary: string[];
   sourceLibraryId?: string;
 };
+
+/**
+ * A runtime character as the repository stores it: its sheets parsed into `moduleSheet` and
+ * `derivedCache`, next to the serialized columns they were read from.
+ */
+export type StoredRuntimeCharacter = {
+  id: string;
+  campaignId: string;
+  systemModuleId: string;
+  systemModuleVersion: string;
+  kind: string;
+  sheetVersion: number;
+  sourceLibraryId: string | undefined;
+  moduleSheetJson: string;
+  derivedCacheJson: string;
+  moduleSheet: Record<string, unknown>;
+  derivedCache: Record<string, unknown>;
+};
+
+/** One runtime character's id, as `CharacterRepository.listByCampaign` returns it. */
+export type CharacterIdRow = { id: string };
+
+/** A runtime character as the character services write and reconcile it. */
+export type RuntimeCharacterRecord = {
+  id: string;
+  campaignId: string;
+  systemModuleId: string;
+  systemModuleVersion: string;
+  kind: string;
+  sheetVersion: number;
+  sourceLibraryId?: string;
+  moduleSheet: Record<string, unknown>;
+  derivedCache?: Record<string, unknown>;
+};

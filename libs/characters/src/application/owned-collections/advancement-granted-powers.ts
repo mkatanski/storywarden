@@ -1,19 +1,23 @@
-import type { PackScopedRef } from '@storywarden/shared/domain';
-import type { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext, PackScopedRef } from '@storywarden/shared/domain';
+import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
 import type { CharacterOwnerRef } from '../../domain/owned-collection.types';
 
 /**
  * The powers a character is granted: the access refs among the outputs its advancement provider
- * compiled. A character without compiled state, or a system without the advancement capability,
- * grants none.
+ * compiled. A character without compiled state, or a campaign whose module lacks the advancement
+ * capability, grants none.
  */
+@Injectable()
 export class AdvancementGrantedPowers {
-  constructor(
-    private readonly derivedState: Pick<AdvancementDerivedStateService, 'get'> | undefined
-  ) {}
+  constructor(private readonly derivedState: AdvancementDerivedStateService) {}
 
-  listGrantedPowerRefs(owner: CharacterOwnerRef): PackScopedRef[] {
-    const derivedState = this.derivedState?.get(owner.id);
+  listGrantedPowerRefs(campaign: CampaignContext, owner: CharacterOwnerRef): PackScopedRef[] {
+    if (!this.derivedState.isEnabled(campaign)) {
+      return [];
+    }
+
+    const derivedState = this.derivedState.get(owner.id);
 
     if (!derivedState) {
       return [];

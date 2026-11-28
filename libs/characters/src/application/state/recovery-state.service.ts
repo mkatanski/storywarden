@@ -1,12 +1,14 @@
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { TransactionRunner } from '@storywarden/core/database';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { RemoveEffectResult, EffectStateService } from './effect-state.service';
+import { TransactionRunner } from '@storywarden/core/database';
+import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { EffectStateService, type RemoveEffectResult } from './effect-state.service';
 import {
+  ResourceStateService,
   type ResourceMutationResult,
-  type ResourceStateService,
   normalizeReasonCode
 } from './resource-state.service';
+import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import type {
   EffectDefinition,
   RecoveryDefinition,
@@ -55,18 +57,6 @@ export type ApplyRecoveryInput = {
   recoveryId: string;
   context: unknown;
   reasonCode: string;
-};
-
-export type RecoveryServiceDeps = {
-  recoveries: RecoveryDefinition[];
-  resourceDefinitions: Pick<ResourceDefinition, 'id'>[];
-  effectDefinitions: Pick<EffectDefinition, 'id'>[];
-  resourceService: Pick<
-    ResourceStateService,
-    'listResources' | 'restoreResource' | 'setResourceValue'
-  >;
-  effectService: Pick<EffectStateService, 'listEffects' | 'removeEffect'>;
-  transaction: TransactionRunner;
 };
 
 function buildRecoveryDefinitionMap(recoveries: RecoveryDefinition[]) {
@@ -145,27 +135,28 @@ function buildNoopRestoredResourceResult(input: {
 }
 
 /**
- * Applies a recovery from the campaign's definitions to a subject: checks the elapsed time and
- * interruption against its requirements, then changes its resources and removes its effects in one
- * transaction.
+ * Applies a recovery from the definitions of the campaign's pinned module to a subject: checks the
+ * elapsed time and interruption against its requirements, then changes its resources and removes
+ * its effects in one transaction. A recovery that names a resource or effect the module does not
+ * define is refused before anything else.
  */
+@Injectable()
 export class RecoveryStateService {
-  private readonly recoveryDefinitions: Map<string, RecoveryDefinition>;
+  constructor(
+    private readonly systems: CharactersSystemSource,
+    private readonly resourceService: ResourceStateService,
+    private readonly effectService: EffectStateService,
+    private readonly transaction: TransactionRunner
+  ) {}
 
-  constructor(private readonly deps: RecoveryServiceDeps) {
-    assertRecoveryTargetsKnown(deps);
-    this.recoveryDefinitions = buildRecoveryDefinitionMap(deps.recoveries);
-  }
-
-  applyRecovery({
-    subject,
-    recoveryId,
-    context,
-    reasonCode
-  }: ApplyRecoveryInput): RecoveryApplicationResult {
+  applyRecovery(
+    campaign: CampaignContext,
+    { subject, recoveryId, context, reasonCode }: ApplyRecoveryInput
+  ): RecoveryApplicationResult {
+    const recoveryDefinitions = this.recoveryDefinitions(campaign);
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
     const normalizedContext = parseRecoveryContext(context);
-    const recovery = getRecoveryDefinition(this.recoveryDefinitions, recoveryId);
+    const recovery = getRecoveryDefinition(recoveryDefinitions, recoveryId);
 
     if (recovery.requirements.minimumElapsed.unit !== normalizedContext.elapsed.unit) {
       throw new Error(`Recovery unit mismatch for ${recoveryId}`);
@@ -179,9 +170,9 @@ export class RecoveryStateService {
       throw new Error(`Recovery interrupted: ${recoveryId}`);
     }
 
-    return this.deps.transaction.run(() => {
+    return this.transaction.run(() => {
       const resourceChanges = recovery.resourceChanges.map((change) =>
-        this.applyResourceChange(subject, normalizedReasonCode, change)
+        this.applyResourceChange(campaign, subject, normalizedReasonCode, change)
       );
       const effectChanges = this.applyEffectChanges(subject, normalizedReasonCode, recovery);
 
@@ -195,7 +186,20 @@ export class RecoveryStateService {
     });
   }
 
+  /** The module's recoveries by id, once each names only resources and effects it defines. */
+  private recoveryDefinitions(campaign: CampaignContext): Map<string, RecoveryDefinition> {
+    const system = this.systems.get(campaign.system);
+
+    assertRecoveryTargetsKnown({
+      recoveries: system.resources.recoveries,
+      resourceDefinitions: system.resources.resources,
+      effectDefinitions: system.effects.effects
+    });
+    return buildRecoveryDefinitionMap(system.resources.recoveries);
+  }
+
   private applyResourceChange(
+    campaign: CampaignContext,
     subject: RuntimeSubjectRef,
     reasonCode: string,
     change: RecoveryResourceChange
@@ -210,7 +214,7 @@ export class RecoveryStateService {
           return buildNoopRestoredResourceResult({ row, reasonCode });
         }
 
-        return this.deps.resourceService.restoreResource({
+        return this.resourceService.restoreResource(campaign, {
           subject,
           resourceId: change.resourceId,
           amount: missingAmount,
@@ -222,7 +226,7 @@ export class RecoveryStateService {
           return buildNoopRestoredResourceResult({ row, reasonCode });
         }
 
-        return this.deps.resourceService.restoreResource({
+        return this.resourceService.restoreResource(campaign, {
           subject,
           resourceId: change.resourceId,
           amount: change.amount,
@@ -230,7 +234,7 @@ export class RecoveryStateService {
         });
       }
       case 'set_to_value':
-        return this.deps.resourceService.setResourceValue({
+        return this.resourceService.setResourceValue(campaign, {
           subject,
           resourceId: change.resourceId,
           value: change.value,
@@ -249,13 +253,13 @@ export class RecoveryStateService {
     const effectChanges: RemoveEffectResult[] = [];
 
     for (const change of recovery.effectChanges) {
-      const activeEffects = this.deps.effectService
+      const activeEffects = this.effectService
         .listEffects(subject)
         .filter((effect) => effect.effectId === change.effectId);
 
       for (const effect of activeEffects) {
         effectChanges.push(
-          this.deps.effectService.removeEffect({
+          this.effectService.removeEffect({
             effectStateId: effect.id,
             reasonCode
           })
@@ -267,7 +271,7 @@ export class RecoveryStateService {
   }
 
   private getRuntimeResourceRow(subject: RuntimeSubjectRef, resourceId: string) {
-    const row = this.deps.resourceService
+    const row = this.resourceService
       .listResources(subject)
       .find((entry) => entry.resourceId === resourceId);
 

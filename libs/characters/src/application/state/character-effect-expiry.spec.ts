@@ -1,7 +1,14 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
+import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
 import { CharacterEffectExpiry } from './character-effect-expiry';
-import type { EffectStateService } from './effect-state.service';
+import { EffectStateService } from './effect-state.service';
+
+const campaign = charactersCampaign('campaign-1');
 
 const context = { kind: 'step_advanced', counter: 'round', amount: 1 } as const;
 const evaluation = {
@@ -15,16 +22,20 @@ const evaluation = {
 };
 
 function expiryOver() {
-  const evaluateEffectExpiry = vi.fn(() => evaluation);
-  const expireEffects = vi.fn(() => ({
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const effects = new EffectStateService(
+    new SqliteRuntimeSubjectEffectRepository(gameDatabaseOn(db)),
+    new StaticCharactersSystemSource(charactersSystem())
+  );
+  const evaluateEffectExpiry = vi
+    .spyOn(effects, 'evaluateEffectExpiry')
+    .mockImplementation(() => evaluation);
+  const expireEffects = vi.spyOn(effects, 'expireEffects').mockImplementation(() => ({
     expiredEffectIds: ['effect_1'],
     durationUpdates: [],
     reasonCode: 'cadence_progressed'
   }));
-  const effects: Pick<EffectStateService, 'evaluateEffectExpiry' | 'expireEffects'> = {
-    evaluateEffectExpiry,
-    expireEffects
-  };
 
   return { evaluateEffectExpiry, expireEffects, expiry: new CharacterEffectExpiry(effects) };
 }
@@ -58,7 +69,7 @@ describe('CharacterEffectExpiry', () => {
       reasonCode: 'cadence_progressed'
     };
 
-    expect(expiry.expireEffects(input).expiredEffectIds).toEqual(['effect_1']);
-    expect(expireEffects).toHaveBeenCalledWith(input);
+    expect(expiry.expireEffects(campaign, input).expiredEffectIds).toEqual(['effect_1']);
+    expect(expireEffects).toHaveBeenCalledWith(campaign, input);
   });
 });

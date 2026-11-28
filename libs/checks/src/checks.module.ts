@@ -1,4 +1,5 @@
-import type { ActorsCampaignModule } from '@storywarden/characters';
+import type { RuntimeSubjectSheets } from '@storywarden/characters';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type { ResolutionSystem } from './application/ports/checks-system-source.port';
 import { ResolutionService } from './application/checks.service';
 
@@ -9,10 +10,13 @@ import { ResolutionService } from './application/checks.service';
 export class ResolutionCampaignModule {
   readonly resolutionService: ResolutionService;
 
-  constructor(system: ResolutionSystem, actors: ActorsCampaignModule) {
-    this.resolutionService = new ResolutionService(
-      system.resolution?.profiles ?? [],
-      actors.subjectSheets
-    );
+  constructor(
+    campaign: CampaignContext,
+    system: ResolutionSystem,
+    subjectSheets: RuntimeSubjectSheets
+  ) {
+    this.resolutionService = new ResolutionService(system.resolution?.profiles ?? [], {
+      find: (subject) => subjectSheets.find(campaign, subject)
+    });
   }
 }

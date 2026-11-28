@@ -1,7 +1,14 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import type { CharacterDerivedStateRecord } from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
-import type { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
+import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import { CharacterDerivedStateRepository } from '../ports/character-derived-state.repository';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import {
+  charactersSystem,
+  StaticAdvancementProviders,
+  StaticCharactersSystemSource
+} from '../../testing/characters-systems';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
 
 const owner = { kind: 'character', id: 'pc_1' } as const;
@@ -23,31 +30,73 @@ const derivedState: CharacterDerivedStateRecord = {
   }
 };
 
-function serviceWith(record: CharacterDerivedStateRecord | null) {
-  const service: Pick<AdvancementDerivedStateService, 'get'> = {
-    get: (characterId) => (characterId === record?.characterId ? record : null)
-  };
+/** A campaign whose module compiles advancement, and one whose module does not. */
+const withAdvancement = charactersCampaign('campaign-1', {
+  system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+});
+const withoutAdvancement = charactersCampaign('campaign-2');
 
-  return service;
+/** A derived-state store that holds at most one record. */
+class OneRecordRepository extends CharacterDerivedStateRepository {
+  constructor(private readonly record: CharacterDerivedStateRecord | null) {
+    super();
+  }
+
+  override upsert(): void {
+    throw new Error('The granted powers only read derived state.');
+  }
+
+  override get(characterId: string): CharacterDerivedStateRecord | null {
+    return characterId === this.record?.characterId ? this.record : null;
+  }
+}
+
+function powersWith(record: CharacterDerivedStateRecord | null) {
+  return new AdvancementGrantedPowers(
+    new AdvancementDerivedStateService(
+      new OneRecordRepository(record),
+      new StaticAdvancementProviders({
+        dnd5e_srd_v1: {
+          id: 'dnd5e_srd_v1',
+          version: '1',
+          compile: () => {
+            throw new Error('The granted powers compile nothing.');
+          }
+        }
+      }),
+      new StaticCharactersSystemSource(
+        charactersSystem(),
+        charactersSystem({
+          id: 'dnd5e-basic',
+          version: '1.0.0',
+          advancementDerivedActorState: {
+            provider: 'dnd5e_srd_v1',
+            configPath: 'capabilities/advancement-derived-state.yaml',
+            config: { canonicalAdvancementPath: '/mechanics/advancement' }
+          }
+        })
+      )
+    )
+  );
 }
 
 describe('AdvancementGrantedPowers', () => {
   it("lists the access refs among the character's derived outputs", () => {
-    const powers = new AdvancementGrantedPowers(serviceWith(derivedState));
+    const powers = powersWith(derivedState);
 
-    expect(powers.listGrantedPowerRefs(owner)).toEqual([
+    expect(powers.listGrantedPowerRefs(withAdvancement, owner)).toEqual([
       { kind: 'spell', id: 'bless' },
       { kind: 'spell', id: 'aid' }
     ]);
   });
 
   it('grants nothing to a character without compiled state', () => {
-    const powers = new AdvancementGrantedPowers(serviceWith(null));
+    const powers = powersWith(null);
 
-    expect(powers.listGrantedPowerRefs(owner)).toEqual([]);
+    expect(powers.listGrantedPowerRefs(withAdvancement, owner)).toEqual([]);
   });
 
   it('grants nothing when the system has no advancement capability', () => {
-    expect(new AdvancementGrantedPowers(undefined).listGrantedPowerRefs(owner)).toEqual([]);
+    expect(powersWith(derivedState).listGrantedPowerRefs(withoutAdvancement, owner)).toEqual([]);
   });
 });

@@ -2,35 +2,114 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
+import type { CampaignContext, PackScopedRef } from '@storywarden/shared/domain';
 import {
+  AdvancementDerivedStateService,
+  CharacterScope,
+  CharacterService,
   CharacterStateProjectionService,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteCharacterRepository,
+  OwnedRuntimeCollectionsService,
+  type CharactersSystem,
+  type CompiledCharacterDerivedState
+} from '@storywarden/characters';
+import {
+  AdvancementGrantedPowers,
+  charactersCampaign,
+  FileSystemCharacterSchemas,
+  FileSystemCharacterSheetFiles,
+  OwnedCollectionLegality,
   SqliteCharacterDerivedStateRepository,
-  SqliteRuntimeSubjectResourceRepository,
+  SqliteCharacterRepository,
   SqliteOwnedItemRepository,
   SqlitePreparedPowerRepository,
-  CharacterService,
-  OwnedRuntimeCollectionsService,
-  AdvancementGrantedPowers,
-  AdvancementDerivedStateService
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteRuntimeSubjectResourceRepository,
+  StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
-import { createCharacterSchemaValidator } from '@storywarden/characters';
+import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
+import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
-function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<string, unknown>) {
-  const compile = vi.fn(
-    (input: {
-      characterId: string;
-      sheetVersion: number;
-      moduleSheet: Record<string, unknown>;
-      lookup: Record<string, unknown>;
-    }) => ({
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/**
+ * The character service and its collaborators on a database file in `dataDir`, which is also the
+ * data directory of the sheet files, over the given system module and the built-in advancement
+ * providers. `listGrantedPowerRefs` replaces the powers granted from derived state.
+ */
+function createCharacterService(input: {
+  dataDir: string;
+  system: CharactersSystem;
+  listGrantedPowerRefs?: () => PackScopedRef[];
+}) {
+  const dataFile = path.join(input.dataDir, 'game.sqlite');
+  const db = createDatabase(dataFile);
+  runMigrations(db);
+
+  const database = gameDatabaseOn(db);
+  const systems = new StaticCharactersSystemSource(input.system);
+  const repo = new SqliteCharacterRepository(database);
+  const derivedRepo = new SqliteCharacterDerivedStateRepository(database);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
+  const advancementDerivedStateService = new AdvancementDerivedStateService(
+    derivedRepo,
+    new BuiltInAdvancementProviders(),
+    systems
+  );
+  const projectionService = new CharacterStateProjectionService(resourceRepo, effectRepo, systems);
+  const grantedPowers = new AdvancementGrantedPowers(advancementDerivedStateService);
+
+  if (input.listGrantedPowerRefs) {
+    vi.spyOn(grantedPowers, 'listGrantedPowerRefs').mockImplementation(input.listGrantedPowerRefs);
+  }
+
+  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
+    new SqliteOwnedItemRepository(database),
+    new SqlitePreparedPowerRepository(database),
+    grantedPowers,
+    new OwnedCollectionLegality(new CharacterScope(repo))
+  );
+  const service = new CharacterService(
+    repo,
+    transactionRunnerOn(db),
+    projectionService,
+    advancementDerivedStateService,
+    ownedRuntimeCollections,
+    systems,
+    new FileSystemCharacterSchemas(systems),
+    new FileSystemCharacterSheetFiles(new DatabaseOptions(dataFile))
+  );
+
+  return {
+    db,
+    repo,
+    resourceRepo,
+    advancementDerivedStateService,
+    projectionService,
+    ownedRuntimeCollections,
+    service
+  };
+}
+
+/**
+ * Stubs the derived-state service as enabled, compiling `derivedCacheView` for every sheet and
+ * keeping nothing, and returns the spies on `compile` and `upsert`.
+ */
+function stubAdvancementDerivedState(
+  service: AdvancementDerivedStateService,
+  derivedCacheView: Record<string, unknown>
+) {
+  vi.spyOn(service, 'isEnabled').mockReturnValue(true);
+  const compile = vi
+    .spyOn(service, 'compile')
+    .mockImplementation((_campaign, input): CompiledCharacterDerivedState => ({
       advancementState: { tracks: [] },
       providerAdvancementView: { tracks: [] },
       document: {
@@ -41,19 +120,16 @@ function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<strin
         outputs: []
       },
       derivedCacheView
-    })
-  );
-  const upsert = vi.fn();
+    }));
+  const upsert = vi.spyOn(service, 'upsert').mockImplementation(() => undefined);
 
-  return {
-    compile,
-    upsert,
-    service: {
-      compile,
-      upsert
-    }
-  };
+  return { compile, upsert };
 }
+
+const dnd5eBasicPin: CampaignContext['system'] = {
+  systemModuleId: 'dnd5e-basic',
+  systemModuleVersion: '1.0.0'
+};
 
 const advancementLookup = {
   resolveTrackRef: vi.fn(() => ({ kind: 'class', id: 'fighter' })),
@@ -89,22 +165,20 @@ function createDnd5eBasicLookup() {
 describe('CharacterService', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const { db, repo, resourceRepo, service } = createCharacterService({ dataDir, system });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
+    const campaign = charactersCampaign(campaignId, {
+      advancementDerivedStateLookup: advancementLookup
+    });
     const stagedLibraryPath = path.join(
       defined(system.templates, 'example-fantasy templates').charactersRoot,
       'apprentice-scout.yaml'
@@ -113,23 +187,7 @@ describe('CharacterService', () => {
     const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      advancementDerivedStateLookup: advancementLookup,
-      projectionService: new CharacterStateProjectionService({
-        resourceRepo,
-        effectRepo,
-        resources: system.resources,
-        effects: system.effects
-      }),
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
-    });
-
-    const imported = service.importLibraryCharacter({
-      campaignId,
+    const imported = service.importLibraryCharacter(campaign, {
       templateId: 'apprentice-scout'
     });
 
@@ -159,7 +217,7 @@ describe('CharacterService', () => {
       })
     ]);
 
-    expect(service.listSummaries(campaignId)).toEqual([
+    expect(service.listSummaries(campaign)).toEqual([
       {
         id: imported.characterId,
         kind: 'player',
@@ -169,8 +227,7 @@ describe('CharacterService', () => {
       }
     ]);
 
-    const exported = service.exportCharacter({
-      campaignId,
+    const exported = service.exportCharacter(campaign, {
       characterId: imported.characterId
     });
     expect(readFileSync(exported.filePath, 'utf8')).toContain('identity:');
@@ -198,8 +255,7 @@ describe('CharacterService', () => {
       visibility: 'public'
     });
 
-    const reloaded = service.reloadCharacter({
-      campaignId,
+    const reloaded = service.reloadCharacter(campaign, {
       characterId: imported.characterId
     });
 
@@ -210,7 +266,8 @@ describe('CharacterService', () => {
         clampedResources: [],
         maxValueChangedResources: [],
         visibilityChangedResources: []
-      }
+      },
+      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
     });
 
     const reloadedCharacter = repo.get(imported.characterId);
@@ -226,73 +283,61 @@ describe('CharacterService', () => {
       })
     );
 
-    expect(service.listSummaries(campaignId)[0]?.summary).toEqual(['Scout', 'River watch']);
+    expect(service.listSummaries(campaign)[0]?.summary).toEqual(['Scout', 'River watch']);
   }, 15000);
 
   it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const loadedSystem = loadSystemModule(
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const system: CharactersSystem = {
+      ...loadedSystem,
+      resources: {
+        resources: [
+          {
+            id: 'focus',
+            visibility: 'public',
+            initialValue: {
+              kind: 'character_pointer',
+              source: 'derived_cache',
+              path: '/caps/focusCurrent',
+              default: 0
+            },
+            maxValue: {
+              kind: 'character_pointer',
+              source: 'derived_cache',
+              path: '/caps/focusMax',
+              default: 0
+            }
+          }
+        ],
+        recoveries: []
+      },
+      effects: {
+        effects: []
+      }
+    };
+    const { db, repo, resourceRepo, advancementDerivedStateService, service } =
+      createCharacterService({ dataDir, system });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    const advancementDerivedState = createAdvancementDerivedStateServiceStub({
+    const campaign = charactersCampaign(campaignId, {
+      advancementDerivedStateLookup: advancementLookup
+    });
+    const advancementDerivedState = stubAdvancementDerivedState(advancementDerivedStateService, {
       caps: {
         focusCurrent: 5,
         focusMax: 8
       }
     });
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      advancementDerivedStateLookup: advancementLookup,
-      advancementDerivedStateService: advancementDerivedState.service,
-      projectionService: new CharacterStateProjectionService({
-        resourceRepo,
-        effectRepo,
-        resources: {
-          resources: [
-            {
-              id: 'focus',
-              visibility: 'public',
-              initialValue: {
-                kind: 'character_pointer',
-                source: 'derived_cache',
-                path: '/caps/focusCurrent',
-                default: 0
-              },
-              maxValue: {
-                kind: 'character_pointer',
-                source: 'derived_cache',
-                path: '/caps/focusMax',
-                default: 0
-              }
-            }
-          ],
-          recoveries: []
-        },
-        effects: {
-          effects: []
-        }
-      }),
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
-    });
 
-    const imported = service.importLibraryCharacter({
-      campaignId,
+    const imported = service.importLibraryCharacter(campaign, {
       templateId: 'apprentice-scout'
     });
     const characterId = imported.characterId;
@@ -301,6 +346,7 @@ describe('CharacterService', () => {
     expect(importedRecord).not.toBeNull();
     expect(advancementDerivedState.compile).toHaveBeenCalledTimes(1);
     expect(advancementDerivedState.compile).toHaveBeenCalledWith(
+      campaign,
       expect.objectContaining({
         lookup: advancementLookup
       })
@@ -337,7 +383,7 @@ describe('CharacterService', () => {
       visibility: 'public'
     });
 
-    const exported = service.exportCharacter({ campaignId, characterId });
+    const exported = service.exportCharacter(campaign, { characterId });
 
     writeFileSync(
       exported.filePath,
@@ -354,13 +400,13 @@ describe('CharacterService', () => {
       'utf8'
     );
 
-    service.reloadCharacter({
-      campaignId,
+    service.reloadCharacter(campaign, {
       characterId
     });
     expect(advancementDerivedState.compile).toHaveBeenCalledTimes(2);
     expect(advancementDerivedState.upsert).toHaveBeenCalledTimes(2);
     expect(advancementDerivedState.compile).toHaveBeenLastCalledWith(
+      campaign,
       expect.objectContaining({
         lookup: advancementLookup
       })
@@ -389,28 +435,42 @@ describe('CharacterService', () => {
 
   it('preserves module-owned top-level resources and effects when the character schema allows them', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const loadedSystem = loadSystemModule(
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const schemaPath = path.join(dataDir, 'static-state-character.yaml');
+    const { db, repo, advancementDerivedStateService, service } = createCharacterService({
+      dataDir,
+      system: {
+        ...loadedSystem,
+        resources: {
+          resources: [],
+          recoveries: []
+        },
+        effects: {
+          effects: []
+        },
+        character: {
+          ...loadedSystem.character,
+          schemaPath
+        }
+      }
+    });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    const advancementDerivedState = createAdvancementDerivedStateServiceStub({
+    const campaign = charactersCampaign(campaignId, {
+      advancementDerivedStateLookup: advancementLookup
+    });
+    const advancementDerivedState = stubAdvancementDerivedState(advancementDerivedStateService, {
       caps: {
         reserveSlots: 2
       }
     });
-    const schemaPath = path.join(dataDir, 'static-state-character.yaml');
 
     writeFileSync(
       schemaPath,
@@ -458,35 +518,7 @@ describe('CharacterService', () => {
       'utf8'
     );
 
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      advancementDerivedStateLookup: advancementLookup,
-      advancementDerivedStateService: advancementDerivedState.service,
-      projectionService: new CharacterStateProjectionService({
-        resourceRepo,
-        effectRepo,
-        resources: {
-          resources: [],
-          recoveries: []
-        },
-        effects: {
-          effects: []
-        }
-      }),
-      system: {
-        ...system,
-        character: {
-          ...system.character,
-          schemaPath
-        }
-      },
-      validator: createCharacterSchemaValidator(schemaPath)
-    });
-
-    const persisted = service.persistCompletedDraft({
-      campaignId,
+    const persisted = service.persistCompletedDraft(campaign, {
       draft: {
         draftId: 'draft-1',
         sheet: {
@@ -518,6 +550,7 @@ describe('CharacterService', () => {
       })
     );
     expect(advancementDerivedState.compile).toHaveBeenCalledWith(
+      campaign,
       expect.objectContaining({
         lookup: advancementLookup
       })
@@ -526,59 +559,24 @@ describe('CharacterService', () => {
 
   it('revalidates owned collections before projection refresh on reload', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    let grantedPowerRefs: PackScopedRef[] = [{ kind: 'spell', id: 'bless' }];
+    const { db, repo, projectionService, ownedRuntimeCollections, service } =
+      createCharacterService({
+        dataDir,
+        system,
+        listGrantedPowerRefs: () => grantedPowerRefs
+      });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    let grantedPowerRefs = [{ kind: 'spell' as const, id: 'bless' }];
-    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
-      ownedItems: new SqliteOwnedItemRepository(db),
-      preparedPowers: new SqlitePreparedPowerRepository(db),
-      grantedPowers: { listGrantedPowerRefs: () => grantedPowerRefs }
-    });
-    const projectionService = {
-      reconcileCharacterState: vi.fn((input: { character: { id: string }; trigger: string }) => {
-        if (input.trigger === 'reloaded') {
-          expect(
-            ownedRuntimeCollections.listOwnedItems({ kind: 'character', id: input.character.id })
-          ).toEqual([
-            expect.objectContaining({
-              location: 'carried'
-            })
-          ]);
-          expect(
-            ownedRuntimeCollections.listPowerState({ kind: 'character', id: input.character.id })
-          ).toEqual({
-            granted: [],
-            prepared: []
-          });
-        }
-
-        return {
-          trigger: input.trigger as 'created' | 'imported' | 'reloaded' | 'startup',
-          initializedResources: [],
-          clampedResources: [],
-          maxValueChangedResources: [],
-          visibilityChangedResources: []
-        };
-      })
-    };
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      projectionService,
-      ownedRuntimeCollections,
+    const campaign = charactersCampaign(campaignId, {
       ownedRuntimeCollectionsLookup: {
         isItemAssignmentLegal: ({ character, item }) =>
           item.assignmentKey !== 'armor' ||
@@ -592,13 +590,40 @@ describe('CharacterService', () => {
             (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
               ?.core?.blessAllowed
           )
-      },
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
+      }
     });
+    const reconcileCharacterState = vi
+      .spyOn(projectionService, 'reconcileCharacterState')
+      .mockImplementation((_campaign, input) => {
+        if (input.trigger === 'reloaded') {
+          expect(
+            ownedRuntimeCollections.listOwnedItems({ kind: 'character', id: input.character.id })
+          ).toEqual([
+            expect.objectContaining({
+              location: 'carried'
+            })
+          ]);
+          expect(
+            ownedRuntimeCollections.listPowerState(campaign, {
+              kind: 'character',
+              id: input.character.id
+            })
+          ).toEqual({
+            granted: [],
+            prepared: []
+          });
+        }
 
-    const persisted = service.persistCompletedDraft({
-      campaignId,
+        return {
+          trigger: input.trigger,
+          initializedResources: [],
+          clampedResources: [],
+          maxValueChangedResources: [],
+          visibilityChangedResources: []
+        };
+      });
+
+    const persisted = service.persistCompletedDraft(campaign, {
       draft: {
         draftId: 'draft-1',
         sheet: {
@@ -625,17 +650,17 @@ describe('CharacterService', () => {
       quantity: 1
     });
 
-    ownedRuntimeCollections.setItemLocation({
+    ownedRuntimeCollections.setItemLocation(campaign, {
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
     });
-    ownedRuntimeCollections.preparePower({
+    ownedRuntimeCollections.preparePower(campaign, {
       owner,
       powerRef: { kind: 'spell', id: 'bless' }
     });
 
-    const exported = service.exportCharacter({ campaignId, characterId });
+    const exported = service.exportCharacter(campaign, { characterId });
     writeFileSync(
       exported.filePath,
       [
@@ -652,7 +677,7 @@ describe('CharacterService', () => {
     );
     grantedPowerRefs = [];
 
-    expect(service.reloadCharacter({ campaignId, characterId })).toEqual({
+    expect(service.reloadCharacter(campaign, { characterId })).toEqual({
       reconciliation: {
         trigger: 'reloaded',
         initializedResources: [],
@@ -672,8 +697,9 @@ describe('CharacterService', () => {
       }
     });
 
-    expect(projectionService.reconcileCharacterState).toHaveBeenCalledTimes(2);
-    expect(projectionService.reconcileCharacterState).toHaveBeenLastCalledWith(
+    expect(reconcileCharacterState).toHaveBeenCalledTimes(2);
+    expect(reconcileCharacterState).toHaveBeenLastCalledWith(
+      campaign,
       expect.objectContaining({
         character: expect.objectContaining({
           id: characterId
@@ -688,7 +714,7 @@ describe('CharacterService', () => {
         location: 'carried'
       })
     ]);
-    expect(ownedRuntimeCollections.listPowerState(owner)).toEqual({
+    expect(ownedRuntimeCollections.listPowerState(campaign, owner)).toEqual({
       granted: [],
       prepared: []
     });
@@ -696,52 +722,29 @@ describe('CharacterService', () => {
 
   it('seeds canonical owned collections from dnd5e-basic starter sheets on import', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const { db, ownedRuntimeCollections, service } = createCharacterService({
+      dataDir,
+      system
+    });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
-      ownedItems: new SqliteOwnedItemRepository(db),
-      preparedPowers: new SqlitePreparedPowerRepository(db),
-      grantedPowers: new AdvancementGrantedPowers(derivedRepo)
-    });
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      projectionService: new CharacterStateProjectionService({
-        resourceRepo,
-        effectRepo,
-        resources: system.resources,
-        effects: system.effects
-      }),
-      advancementDerivedStateService: new AdvancementDerivedStateService({
-        system,
-        repo: derivedRepo,
-        providers: builtInAdvancementProviders,
-        now: () => '2026-04-24T00:00:00.000Z'
-      }),
-      advancementDerivedStateLookup: createDnd5eBasicLookup(),
-      ownedRuntimeCollections,
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
+    const campaign = charactersCampaign(campaignId, {
+      system: dnd5eBasicPin,
+      advancementDerivedStateLookup: createDnd5eBasicLookup()
     });
 
-    const imported = service.importLibraryCharacter({
-      campaignId,
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
+
+    const imported = service.importLibraryCharacter(campaign, {
       templateId: 'briarbridge-cleric'
     });
     const owner = { kind: 'character' as const, id: imported.characterId };
@@ -776,7 +779,7 @@ describe('CharacterService', () => {
     ]);
     expect(
       ownedRuntimeCollections
-        .listPowerState(owner)
+        .listPowerState(campaign, owner)
         .prepared.map((power) => power.powerRef)
         .sort((left, right) => left.id.localeCompare(right.id))
     ).toEqual([
@@ -791,51 +794,28 @@ describe('CharacterService', () => {
 
   it('refreshes dnd5e-basic derived mechanics from canonical owned collection mutations', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const { db, repo, ownedRuntimeCollections, service } = createCharacterService({
+      dataDir,
+      system
+    });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
-      ownedItems: new SqliteOwnedItemRepository(db),
-      preparedPowers: new SqlitePreparedPowerRepository(db),
-      grantedPowers: new AdvancementGrantedPowers(derivedRepo)
+    const campaign = charactersCampaign(campaignId, {
+      system: dnd5eBasicPin,
+      advancementDerivedStateLookup: createDnd5eBasicLookup()
     });
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      projectionService: new CharacterStateProjectionService({
-        resourceRepo,
-        effectRepo,
-        resources: system.resources,
-        effects: system.effects
-      }),
-      advancementDerivedStateService: new AdvancementDerivedStateService({
-        system,
-        repo: derivedRepo,
-        providers: builtInAdvancementProviders,
-        now: () => '2026-04-24T00:00:00.000Z'
-      }),
-      advancementDerivedStateLookup: createDnd5eBasicLookup(),
-      ownedRuntimeCollections,
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
-    });
-    const imported = service.importLibraryCharacter({
-      campaignId,
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
+    const imported = service.importLibraryCharacter(campaign, {
       templateId: 'briarbridge-cleric'
     });
     const owner = { kind: 'character' as const, id: imported.characterId };
@@ -844,7 +824,7 @@ describe('CharacterService', () => {
       .find((item) => item.itemRef.id === 'chain_shirt');
 
     expect(chainShirt).toBeDefined();
-    ownedRuntimeCollections.setItemLocation({
+    ownedRuntimeCollections.setItemLocation(campaign, {
       itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
@@ -853,14 +833,13 @@ describe('CharacterService', () => {
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
-    ownedRuntimeCollections.setItemLocation({
+    ownedRuntimeCollections.setItemLocation(campaign, {
       itemInstanceId: chainMail.id,
       location: 'equipped',
       assignmentKey: 'armor'
     });
 
-    service.refreshCharacterProjection({
-      campaignId,
+    service.refreshCharacterProjection(campaign, {
       characterId: imported.characterId,
       trigger: 'runtime_collection_mutated'
     });
@@ -876,45 +855,37 @@ describe('CharacterService', () => {
 
   it('rolls back character and runtime resource writes when reconciliation fails', () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
-    const db = createDatabase(path.join(dataDir, 'game.sqlite'));
-    runMigrations(db);
-
-    const repo = new SqliteCharacterRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const { db, resourceRepo, projectionService, service } = createCharacterService({
+      dataDir,
+      system
+    });
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
-    const service = new CharacterService({
-      dataDir,
-      repo,
-      transaction: transactionRunnerOn(db),
-      projectionService: {
-        reconcileCharacterState(input: { character: { id: string } }) {
-          resourceRepo.upsert({
-            subject: { kind: 'character', id: input.character.id },
-            resourceId: 'focus',
-            currentValue: 1,
-            maxValue: 1,
-            visibility: 'public'
-          });
 
-          throw new Error('reconciliation failed');
-        }
-      },
-      system,
-      validator: createCharacterSchemaValidator(system.character.schemaPath)
-    });
+    vi.spyOn(projectionService, 'reconcileCharacterState').mockImplementation(
+      (_campaign, input) => {
+        resourceRepo.upsert({
+          subject: { kind: 'character', id: input.character.id },
+          resourceId: 'focus',
+          currentValue: 1,
+          maxValue: 1,
+          visibility: 'public'
+        });
+
+        throw new Error('reconciliation failed');
+      }
+    );
 
     expect(() =>
-      service.importLibraryCharacter({
-        campaignId,
+      service.importLibraryCharacter(charactersCampaign(campaignId), {
         templateId: 'apprentice-scout'
       })
     ).toThrow('reconciliation failed');

@@ -1,12 +1,16 @@
 import * as z from 'zod';
-import { visibilitySchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
+import {
+  visibilitySchema,
+  type RuntimeSubjectRef,
+  type SessionContext
+} from '@storywarden/shared/domain';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { EffectStateService } from '../../application/state/effect-state.service';
 import type {
   ResourceMutationResult,
   ResourceStateService
 } from '../../application/state/resource-state.service';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import {
@@ -100,16 +104,15 @@ function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null
 }
 
 /**
- * What the runtime-state tools use: the campaign's character scope, the session's event log and
- * transaction runner, and the resource and effect state services.
+ * What the runtime-state tools use: the session of each call, the character scope, the event log
+ * and transaction runner, and the resource and effect state services.
  */
 export type RuntimeStateToolsDeps = {
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   characterScope: Pick<CharacterScope, 'require'>;
-  sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;
-  /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: () => EventMetadata | undefined;
   resourceStateService: Pick<
     ResourceStateService,
     'listResources' | 'restoreResource' | 'setResourceValue' | 'spendResource'
@@ -212,27 +215,31 @@ export class RuntimeStateTools {
    * The tools pass a character subject; it runs in the caller's transaction.
    */
   private spendSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
-    return this.mutateSubjectResource(input.subject, () =>
-      this.deps.resourceStateService.spendResource(input)
+    return this.mutateSubjectResource(input.subject, (session) =>
+      this.deps.resourceStateService.spendResource(session, input)
     );
   }
 
   /** Like `spendSubjectResource`, for restoring a resource. */
   private restoreSubjectResource(input: ResourceAmountInput): ResourceMutationResult {
-    return this.mutateSubjectResource(input.subject, () =>
-      this.deps.resourceStateService.restoreResource(input)
+    return this.mutateSubjectResource(input.subject, (session) =>
+      this.deps.resourceStateService.restoreResource(session, input)
     );
   }
 
   /** Like `spendSubjectResource`, for setting a resource to an exact value. */
   private setSubjectResourceValue(input: ResourceValueInput): ResourceMutationResult {
-    return this.mutateSubjectResource(input.subject, () =>
-      this.deps.resourceStateService.setResourceValue(input)
+    return this.mutateSubjectResource(input.subject, (session) =>
+      this.deps.resourceStateService.setResourceValue(session, input)
     );
   }
 
   private getSubjectRuntimeState(subject: RuntimeSubjectRef) {
-    const scopedSubject = assertScopedSubject(this.deps.characterScope, subject);
+    const scopedSubject = assertScopedSubject(
+      this.deps.characterScope,
+      this.deps.session(),
+      subject
+    );
 
     return {
       subject: scopedSubject,
@@ -260,19 +267,19 @@ export class RuntimeStateTools {
 
   private mutateSubjectResource(
     subject: RuntimeSubjectRef,
-    mutate: () => ResourceMutationResult
+    mutate: (session: SessionContext) => ResourceMutationResult
   ): ResourceMutationResult {
-    const metadata = this.deps.getEventMetadata();
+    const session = this.deps.session();
 
-    assertScopedSubject(this.deps.characterScope, subject);
+    assertScopedSubject(this.deps.characterScope, session, subject);
 
-    const result = mutate();
+    const result = mutate(session);
 
     appendResourceStateChangedEvent({
       eventLog: this.deps.eventLog,
-      metadata,
+      metadata: session.turn,
       result,
-      sessionId: this.deps.sessionId,
+      sessionId: session.sessionId,
       source: 'runtime_tool'
     });
 

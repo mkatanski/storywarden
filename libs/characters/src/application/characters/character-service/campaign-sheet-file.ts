@@ -1,26 +1,22 @@
-import {
-  buildCampaignCharacterPath,
-  readYamlFile,
-  writeYamlFile
-} from '../../../infrastructure/character-files';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../../domain/character-summary';
+import type { CharactersCampaignContext } from '../../characters-context.types';
 import type { DerivedStateCompiler } from './derived-state';
 import type { CharacterServiceDeps, ReloadCharacterResult } from './types';
 
 export type CampaignSheetFilesDeps = Pick<
   CharacterServiceDeps,
-  | 'dataDir'
   | 'repo'
   | 'transaction'
   | 'projectionService'
   | 'advancementDerivedStateService'
   | 'ownedRuntimeCollections'
-  | 'ownedRuntimeCollectionsLookup'
-  | 'system'
-  | 'validator'
+  | 'systems'
+  | 'schemas'
+  | 'files'
 > & {
   derivedState: DerivedStateCompiler;
 };
@@ -30,48 +26,49 @@ export class CampaignSheetFiles {
   constructor(private readonly deps: CampaignSheetFilesDeps) {}
 
   /** Writes the character's module sheet to its campaign YAML file. */
-  exportCharacter(input: { campaignId: string; characterId: string }): { filePath: string } {
+  exportCharacter(campaign: CampaignContext, input: { characterId: string }): { filePath: string } {
     const character = this.deps.repo.get(input.characterId);
 
-    if (!character || character.campaignId !== input.campaignId) {
+    if (!character || character.campaignId !== campaign.campaignId) {
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    const filePath = buildCampaignCharacterPath(
-      this.deps.dataDir,
-      input.campaignId,
-      input.characterId
-    );
-
-    writeYamlFile(filePath, character.moduleSheet);
-    return { filePath };
+    return {
+      filePath: this.deps.files.writeCampaignSheet(
+        campaign.campaignId,
+        input.characterId,
+        character.moduleSheet
+      )
+    };
   }
 
   /**
    * Reads the campaign YAML file back as the next sheet version, then reconciles the owned
    * runtime collections and the runtime state in one transaction.
    */
-  reloadCharacter(input: { campaignId: string; characterId: string }): ReloadCharacterResult {
+  reloadCharacter(
+    campaign: CharactersCampaignContext,
+    input: { characterId: string }
+  ): ReloadCharacterResult {
     const character = this.deps.repo.get(input.characterId);
 
-    if (!character || character.campaignId !== input.campaignId) {
+    if (!character || character.campaignId !== campaign.campaignId) {
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    const filePath = buildCampaignCharacterPath(
-      this.deps.dataDir,
-      input.campaignId,
-      input.characterId
+    const system = this.deps.systems.get(campaign.system);
+    const validator = this.deps.schemas.validatorFor(campaign.system);
+    const moduleSheet = validator.validate(
+      this.deps.files.readCampaignSheet(campaign.campaignId, input.characterId)
     );
-    const moduleSheet = this.deps.validator.validate(readYamlFile(filePath));
     const summary = summarizeModuleSheet(
       {
         ...character,
         moduleSheet
       },
-      this.deps.system.character.mappings
+      system.character.mappings
     );
-    const compiled = this.deps.derivedState.compileIfEnabled({
+    const compiled = this.deps.derivedState.compileIfEnabled(campaign, {
       characterId: character.id,
       sheetVersion: character.sheetVersion + 1,
       moduleSheet
@@ -87,10 +84,10 @@ export class CampaignSheetFiles {
       })
     };
 
-    const reconciliation = this.deps.transaction.run(() => {
+    return this.deps.transaction.run(() => {
       this.deps.repo.upsert(nextRecord);
 
-      if (compiled && this.deps.advancementDerivedStateService) {
+      if (compiled) {
         this.deps.advancementDerivedStateService.upsert({
           characterId: nextRecord.id,
           compiled
@@ -98,31 +95,22 @@ export class CampaignSheetFiles {
       }
 
       const owner = { kind: 'character' as const, id: nextRecord.id };
+      const lookup = campaign.ownedRuntimeCollectionsLookup;
       const collectionReconciliation =
-        this.deps.ownedRuntimeCollections?.reconcileCharacterCollections({
+        this.deps.ownedRuntimeCollections.reconcileCharacterCollections({
           owner,
-          grantedPowerRefs: this.deps.ownedRuntimeCollections.listGrantedPowerRefs(owner),
+          grantedPowerRefs: this.deps.ownedRuntimeCollections.listGrantedPowerRefs(campaign, owner),
           isItemAssignmentLegal: (item) =>
-            this.deps.ownedRuntimeCollectionsLookup?.isItemAssignmentLegal?.({
-              character: nextRecord,
-              item
-            }) ?? true,
+            lookup?.isItemAssignmentLegal?.({ character: nextRecord, item }) ?? true,
           isPreparationLegal: (powerRef) =>
-            this.deps.ownedRuntimeCollectionsLookup?.isPreparationLegal?.({
-              character: nextRecord,
-              powerRef
-            }) ?? true
+            lookup?.isPreparationLegal?.({ character: nextRecord, powerRef }) ?? true
         });
-      const reconciliation = this.deps.projectionService.reconcileCharacterState({
+      const reconciliation = this.deps.projectionService.reconcileCharacterState(campaign, {
         character: nextRecord,
         trigger: 'reloaded'
       });
 
-      return collectionReconciliation
-        ? { reconciliation, collectionReconciliation }
-        : { reconciliation };
+      return { reconciliation, collectionReconciliation };
     });
-
-    return reconciliation;
   }
 }

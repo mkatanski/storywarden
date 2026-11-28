@@ -1,4 +1,4 @@
-import type { ActorsModule } from '@storywarden/characters';
+import type { CharacterRepository } from '@storywarden/characters';
 import type { CampaignModule } from '@storywarden/campaigns';
 import { NarrativeContextService } from './application/narrative-context.service';
 import type { NarrativeModule } from './narrative.module';
@@ -16,7 +16,7 @@ export type NarrativeCampaignScope = {
 export type NarrativeCampaignModuleDeps = {
   scope: NarrativeCampaignScope;
   narrative: NarrativeModule;
-  actors: ActorsModule;
+  characters: CharacterRepository;
   campaign: CampaignModule;
 };
 
@@ -28,7 +28,7 @@ export class NarrativeCampaignModule {
   readonly narrativeStateService: NarrativeStateService;
   readonly narrativeContextService: NarrativeContextService;
 
-  constructor({ scope, narrative, actors, campaign }: NarrativeCampaignModuleDeps) {
+  constructor({ scope, narrative, characters, campaign }: NarrativeCampaignModuleDeps) {
     const { campaignId } = scope;
 
     this.narrativeStateService = new NarrativeStateService({
@@ -37,7 +37,7 @@ export class NarrativeCampaignModule {
       resolver: new NarrativeRefResolver({
         campaignId,
         campaigns: campaign.campaigns,
-        characters: actors.characters,
+        characters,
         narrativeRefs: narrative.narrativeRefs
       }),
       refs: narrative.narrativeRefs,

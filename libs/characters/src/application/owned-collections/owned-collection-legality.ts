@@ -1,6 +1,7 @@
+import { Injectable } from '@nestjs/common';
 import type { PackScopedRef } from '@storywarden/shared/domain';
-import type { CharacterScope } from '../characters/character-scope';
-import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
+import { CharacterScope } from '../characters/character-scope';
+import type { CharactersCampaignContext } from '../characters-context.types';
 import type {
   CharacterOwnerRef,
   OwnedItemInstance,
@@ -22,23 +23,26 @@ export type PowerPreparation = {
 };
 
 /**
- * Checks item moves and power preparations against the system's legality lookup, for a character
- * in the campaign's scope. A rule the lookup does not have allows everything, and then the
- * character is not looked up at all.
+ * Checks item moves and power preparations against the legality lookup the campaign's caller
+ * supplies, for a character in the campaign's scope. Without a lookup, or for a rule the lookup
+ * does not have, everything is legal, and then the character is not looked up at all.
  */
+@Injectable()
 export class OwnedCollectionLegality {
-  constructor(
-    private readonly characters: Pick<CharacterScope, 'require'>,
-    private readonly lookup: OwnedRuntimeCollectionsLookup
-  ) {}
+  constructor(private readonly characters: CharacterScope) {}
 
   /** Throws when the item may not move to the location (and assignment key). */
-  validateItemLocation({ owner, item, location, assignmentKey }: ItemLocationChange): void {
-    if (!this.lookup.isItemAssignmentLegal) {
+  validateItemLocation(
+    campaign: CharactersCampaignContext,
+    { owner, item, location, assignmentKey }: ItemLocationChange
+  ): void {
+    const lookup = campaign.ownedRuntimeCollectionsLookup;
+
+    if (!lookup?.isItemAssignmentLegal) {
       return;
     }
 
-    const character = this.characters.require(owner.id);
+    const character = this.characters.require(campaign, owner.id);
     const nextItem = {
       ...item,
       location,
@@ -49,7 +53,7 @@ export class OwnedCollectionLegality {
           : {})
     };
 
-    if (!this.lookup.isItemAssignmentLegal({ character, item: nextItem })) {
+    if (!lookup.isItemAssignmentLegal({ character, item: nextItem })) {
       throw new Error(
         `Illegal item assignment for ${item.itemRef.kind}:${item.itemRef.id} at ${location}`
       );
@@ -57,21 +61,19 @@ export class OwnedCollectionLegality {
   }
 
   /** Throws when the character may not prepare the power. */
-  validatePreparedPower({
-    owner,
-    powerRef,
-    grantedPowerRefs,
-    preparedPowerRefs
-  }: PowerPreparation): void {
-    if (!this.lookup.isPreparationLegal) {
+  validatePreparedPower(
+    campaign: CharactersCampaignContext,
+    { owner, powerRef, grantedPowerRefs, preparedPowerRefs }: PowerPreparation
+  ): void {
+    const lookup = campaign.ownedRuntimeCollectionsLookup;
+
+    if (!lookup?.isPreparationLegal) {
       return;
     }
 
-    const character = this.characters.require(owner.id);
+    const character = this.characters.require(campaign, owner.id);
 
-    if (
-      !this.lookup.isPreparationLegal({ character, powerRef, grantedPowerRefs, preparedPowerRefs })
-    ) {
+    if (!lookup.isPreparationLegal({ character, powerRef, grantedPowerRefs, preparedPowerRefs })) {
       throw new Error(`Illegal power preparation: ${powerRef.kind}:${powerRef.id}`);
     }
   }

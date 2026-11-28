@@ -1,75 +1,31 @@
-import type { CharacterRepository } from '../../../infrastructure/persistence/sqlite-character.repository';
-import type { CharacterSchemaValidator } from '../../../infrastructure/character-schema-validator';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { CharacterRepository } from '../../ports/character.repository';
+import type { CharacterSchemas } from '../../ports/character-schemas.port';
+import type { CharacterSheetFiles } from '../../ports/character-sheet-files.port';
+import type { CharactersSystemSource } from '../../ports/characters-system-source.port';
 import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
 } from '../../state/character-state-projection.service';
 import type { AdvancementDerivedStateService } from '../../advancement/advancement-derived-state.service';
-import type { TransactionRunner } from '@storywarden/core/database';
-import type { OwnedItemLocation } from '../../../domain/owned-collection.types';
-import type { OwnedRuntimeCollectionsService } from '../../owned-collections/owned-runtime-collections.service';
-import type { OwnedRuntimeCollectionsLookup } from '../../ports/characters.ports';
+import type {
+  CharacterCollectionsReconciliation,
+  OwnedRuntimeCollectionsService
+} from '../../owned-collections/owned-runtime-collections.service';
 
-export type RuntimeCharacterRecord = {
-  id: string;
-  campaignId: string;
-  systemModuleId: string;
-  systemModuleVersion: string;
-  kind: string;
-  sheetVersion: number;
-  sourceLibraryId?: string;
-  moduleSheet: Record<string, unknown>;
-  derivedCache?: Record<string, unknown>;
-};
-
-/** What `CharacterService` works with: its stores, the other actor services, and the system. */
+/**
+ * What `CharacterService` and its collaborators work with: the stores, the other character
+ * services, the pinned modules' definitions and character schemas, and the sheet files.
+ */
 export type CharacterServiceDeps = {
-  dataDir: string;
   repo: CharacterRepository;
   transaction: TransactionRunner;
-  projectionService: Pick<CharacterStateProjectionService, 'reconcileCharacterState'>;
-  advancementDerivedStateService?: Pick<AdvancementDerivedStateService, 'compile' | 'upsert'>;
-  advancementDerivedStateLookup?: Record<string, unknown>;
-  ownedRuntimeCollections?: Pick<
-    OwnedRuntimeCollectionsService,
-    | 'grantItem'
-    | 'listGrantedPowerRefs'
-    | 'listOwnedItems'
-    | 'listPowerState'
-    | 'preparePower'
-    | 'reconcileCharacterCollections'
-    | 'setItemLocation'
-  >;
-  /** The system's legality rules, which reloading a sheet reconciles the collections against. */
-  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
-  system: {
-    id: string;
-    version: string;
-    character: {
-      schemaPath: string;
-      mappings: {
-        displayName: string;
-        summary: string[];
-      };
-      runtimeCollections?: {
-        itemSeeds: Array<{
-          path: string;
-          kind: string;
-          location: OwnedItemLocation;
-          assignmentKey?: string;
-        }>;
-        preparedPowerSeeds: Array<{
-          path: string;
-          kind: string;
-        }>;
-      };
-    };
-    templates?: {
-      charactersRoot: string;
-    };
-  };
-  /** Checks sheets against the system's character schema (`system.character.schemaPath`). */
-  validator: Pick<CharacterSchemaValidator, 'validate'>;
+  projectionService: CharacterStateProjectionService;
+  advancementDerivedStateService: AdvancementDerivedStateService;
+  ownedRuntimeCollections: OwnedRuntimeCollectionsService;
+  systems: CharactersSystemSource;
+  schemas: CharacterSchemas;
+  files: CharacterSheetFiles;
 };
 
 export type NewCharacterResult = {
@@ -79,7 +35,5 @@ export type NewCharacterResult = {
 
 export type ReloadCharacterResult = {
   reconciliation: CharacterStateReconciliation;
-  collectionReconciliation?: ReturnType<
-    NonNullable<CharacterServiceDeps['ownedRuntimeCollections']>['reconcileCharacterCollections']
-  >;
+  collectionReconciliation: CharacterCollectionsReconciliation;
 };

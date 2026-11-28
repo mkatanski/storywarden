@@ -17,14 +17,7 @@ const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
  * issue moves its library's repository interfaces to `application/ports/`, adds the library to
  * `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and removes it here. This list only shrinks.
  */
-const LIBRARIES_WITHOUT_PORTS = [
-  'campaigns',
-  'characters',
-  'checks',
-  'combat',
-  'narrative',
-  'play'
-];
+const LIBRARIES_WITHOUT_PORTS = ['campaigns', 'checks', 'combat', 'narrative', 'play'];
 
 /**
  * The files at the root of a library's `src/` besides `index.ts`, the module files and their specs.

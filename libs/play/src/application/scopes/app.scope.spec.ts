@@ -7,7 +7,12 @@ import { expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
-import { AdvancementProviders } from '@storywarden/characters';
+import {
+  AdvancementProviders,
+  CharacterRepository,
+  CharacterScope,
+  CharacterService
+} from '@storywarden/characters';
 import { GameSystemRegistry } from '@storywarden/game-systems';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createPlayApplication } from '../../play-application';
@@ -70,6 +75,15 @@ describe('AppScope', () => {
     expect(appScope.advancementProviders).toBe(
       app.get<AdvancementProviders>(AdvancementProviders).registry
     );
+  });
+
+  it('reads the providers of the characters context from the application context', async () => {
+    const { app } = await createContext();
+    const { characters } = AppScope.fromContext(app);
+
+    expect(characters.characters).toBe(app.get<CharacterRepository>(CharacterRepository));
+    expect(characters.characterScope).toBe(app.get(CharacterScope));
+    expect(characters.characterService).toBe(app.get(CharacterService));
   });
 
   it("rolls back a failed transaction of the context's transaction runner", async () => {

@@ -28,7 +28,7 @@ describe('SessionScope', () => {
       '0.1.0'
     );
     const seedMarkedCharacter = (id: string, systemModuleVersion: string) => {
-      storage.actors.characters.upsert({
+      storage.characters.characters.upsert({
         id,
         campaignId,
         systemModuleId: 'reference-adventure',
@@ -37,14 +37,15 @@ describe('SessionScope', () => {
         sheetVersion: 1,
         moduleSheet: {}
       });
-      campaignScope.actors.effectStateService.applyEffect({
+      storage.characters.effectStateService.applyEffect(campaignScope.campaignContext, {
         subject: { kind: 'character', id },
         effectId: 'signal_mark',
         reasonCode: 'test_setup'
       });
     };
     const activeEffectCount = (id: string) =>
-      storage.actors.runtimeSubjectEffects.listActiveBySubject({ kind: 'character', id }).length;
+      storage.characters.runtimeSubjectEffects.listActiveBySubject({ kind: 'character', id })
+        .length;
 
     seedMarkedCharacter('pc-current', '0.1.0');
     seedMarkedCharacter('pc-old', '0.0.9');

@@ -1,16 +1,18 @@
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   advancementStateSchema,
   derivedOutputDocumentSchema,
-  type AdvancementState,
-  type DerivedOutputDocument
+  type CharacterDerivedStateRecord
 } from '../../domain/advancement.types';
 import {
+  GameDatabase,
   type GameDb,
   parseJsonColumn,
   prepareRowQuery,
   type RowQuery
 } from '@storywarden/core/database';
+import { CharacterDerivedStateRepository } from '../../application/ports/character-derived-state.repository';
 
 const characterDerivedStateRowSchema = z.object({
   characterId: z.string(),
@@ -20,25 +22,16 @@ const characterDerivedStateRowSchema = z.object({
 
 type CharacterDerivedStateRow = z.infer<typeof characterDerivedStateRowSchema>;
 
-/** One character's compiled advancement state and derived output document. */
-export type CharacterDerivedStateRecord = {
-  characterId: string;
-  advancementState: AdvancementState;
-  document: DerivedOutputDocument;
-};
-
-/** The derived state an advancement provider compiled for each runtime character, one per character. */
-export interface CharacterDerivedStateRepository {
-  /** Stores the character's derived state, replacing the one stored before. */
-  upsert(input: CharacterDerivedStateRecord): void;
-  get(characterId: string): CharacterDerivedStateRecord | null;
-}
-
-export class SqliteCharacterDerivedStateRepository implements CharacterDerivedStateRepository {
+/** The derived state of each character in `character_derived_state_documents`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteCharacterDerivedStateRepository extends CharacterDerivedStateRepository {
+  private readonly db: GameDb;
   private readonly selectByCharacter: RowQuery<CharacterDerivedStateRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectByCharacter = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectByCharacter = prepareRowQuery(this.db, {
       label: 'character derived state',
       row: characterDerivedStateRowSchema,
       sql: `
@@ -52,7 +45,7 @@ export class SqliteCharacterDerivedStateRepository implements CharacterDerivedSt
     });
   }
 
-  upsert(input: CharacterDerivedStateRecord): void {
+  override upsert(input: CharacterDerivedStateRecord): void {
     this.db
       .prepare(
         `
@@ -78,7 +71,7 @@ export class SqliteCharacterDerivedStateRepository implements CharacterDerivedSt
       });
   }
 
-  get(characterId: string): CharacterDerivedStateRecord | null {
+  override get(characterId: string): CharacterDerivedStateRecord | null {
     const row = this.selectByCharacter.get(characterId);
 
     if (!row) {

@@ -31,11 +31,11 @@ export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) 
   const db = createDatabase(':memory:');
   runMigrations(db);
 
+  const database = gameDatabaseOn(db);
   const campaigns = new SqliteCampaignRepository(db);
-  const characters = new SqliteCharacterRepository(db);
+  const characters = new SqliteCharacterRepository(database);
   const narrativeRefs = new SqliteNarrativeRefRepository(db);
   const sessions = new SqliteSessionRepository(db);
-  const database = gameDatabaseOn(db);
   const turns = new SqliteTurnRepository(database);
   const explanations = new SqliteExplanationRepository(database);
   const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);

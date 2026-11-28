@@ -1,5 +1,5 @@
 import type { ScopeCoordinates } from '../domain/scope-coordinates';
-import type { StoredRuntimeCharacter } from '../infrastructure/persistence/sqlite-character.repository';
+import type { StoredRuntimeCharacter } from '../domain/character.types';
 
 /**
  * A stored character for fakes of `characters.get` and `characterScope.require`, which return what

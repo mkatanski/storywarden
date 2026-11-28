@@ -1,7 +1,14 @@
 import {
-  type ActorsCampaignModule,
-  type ActorsModule,
-  type ActorsSessionModule,
+  type CharacterReconciliationRecorder,
+  type CharacterScope,
+  type CharacterService,
+  type CharactersSessionContext,
+  type EffectStateService,
+  type EntityInstantiationService,
+  type OwnedRuntimeCollectionsService,
+  type RecoveryStateService,
+  type ResourceStateService,
+  type RuntimeSubjectEffectRepository,
   CharacterTools,
   EffectTools,
   EncounterEntityTools,
@@ -27,9 +34,8 @@ import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
 
-/** The session the tools module is built for: its campaign, rules pack and turn context. */
+/** The session the tools module is built for: its rules pack and turn context. */
 export type ToolsScope = {
-  campaignId: string;
   sessionId: string;
   rulesPackId: string;
   /** Whether a turn context is configured; gates `record_narrative_influence`. */
@@ -37,8 +43,23 @@ export type ToolsScope = {
   transaction: TransactionRunner;
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => Required<EventMetadata> | undefined;
+  /** The session as the character services take it, built at each call with the current turn. */
+  session: () => CharactersSessionContext;
   /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
   saveCheckpoint: (label: string) => Promise<string>;
+};
+
+/** The providers of `CharactersModule` that the character tools take. */
+export type ToolCharacterProviders = {
+  characterScope: CharacterScope;
+  characterService: CharacterService;
+  reconciliationRecorder: CharacterReconciliationRecorder;
+  ownedRuntimeCollections: OwnedRuntimeCollectionsService;
+  entityInstantiation: EntityInstantiationService;
+  resourceStateService: ResourceStateService;
+  effectStateService: EffectStateService;
+  recoveryService: RecoveryStateService;
+  runtimeSubjectEffects: RuntimeSubjectEffectRepository;
 };
 
 /**
@@ -50,13 +71,11 @@ export type ToolsModuleDeps = {
   scope: ToolsScope;
   eventLog: EventLogRepository;
   rules: RulesRepository;
-  actors: ActorsModule;
+  characters: ToolCharacterProviders;
   campaign: CampaignModule;
   narrative: NarrativeModule;
-  actorsCampaign: ActorsCampaignModule;
   narrativeCampaign: NarrativeCampaignModule;
   resolutionCampaign: ResolutionCampaignModule;
-  actorsSession: ActorsSessionModule;
   narrativeSession: NarrativeSessionModule;
   cadenceSession: CadenceSessionModule;
 };
@@ -72,10 +91,10 @@ export class ToolsModule {
   readonly registry: ToolRegistry;
 
   constructor(deps: ToolsModuleDeps) {
-    const { scope, eventLog, actors, actorsCampaign, actorsSession, narrativeCampaign } = deps;
-    const { characterScope } = actorsCampaign;
-    // The tools that change actor or narrative state run in the session's transactions and append
-    // their events, with the turn metadata, to the session's event log. Scene, rules and resolution
+    const { scope, eventLog, characters, narrativeCampaign } = deps;
+    const { characterScope } = characters;
+    // The tools that change narrative state run in the session's transactions and append their
+    // events, with the turn metadata, to the session's event log. Scene, rules and resolution
     // tools take only what they use.
     const sessionEvents = {
       sessionId: scope.sessionId,
@@ -83,19 +102,25 @@ export class ToolsModule {
       eventLog,
       getEventMetadata: scope.getEventMetadata
     };
+    // The character tools take the session of each call: the services read the campaign, its pin
+    // and lookups from it, and the events its session and turn.
+    const characterEvents = {
+      session: scope.session,
+      transaction: scope.transaction,
+      eventLog
+    };
     // The owned item and power tools take the same services: both mutate a character's owned
     // runtime collections and refresh its projection afterwards.
     const ownedCollections: OwnedItemToolsDeps & PowerToolsDeps = {
-      ...sessionEvents,
+      ...characterEvents,
       characterScope,
-      ownedRuntimeCollections: actorsCampaign.ownedRuntimeCollections,
-      refreshCharacterProjection: ({ characterId }) =>
-        actorsCampaign.characterService.refreshCharacterProjection({
-          campaignId: scope.campaignId,
+      ownedRuntimeCollections: characters.ownedRuntimeCollections,
+      refreshCharacterProjection: (session, { characterId }) =>
+        characters.characterService.refreshCharacterProjection(session, {
           characterId,
           trigger: 'runtime_collection_mutated'
         }),
-      reconciliationRecorder: actorsSession.reconciliationRecorder
+      reconciliationRecorder: characters.reconciliationRecorder
     };
 
     this.registry = createToolRegistry([
@@ -107,10 +132,10 @@ export class ToolsModule {
         eventLog
       }),
       new CharacterTools({
-        campaignId: scope.campaignId,
+        session: scope.session,
         characterScope,
-        characterService: actorsCampaign.characterService,
-        reconciliationRecorder: actorsSession.reconciliationRecorder,
+        characterService: characters.characterService,
+        reconciliationRecorder: characters.reconciliationRecorder,
         transaction: scope.transaction
       }),
       new SceneTools({
@@ -123,26 +148,26 @@ export class ToolsModule {
       new OwnedItemTools(ownedCollections),
       new PowerTools(ownedCollections),
       new EncounterEntityTools({
-        ...sessionEvents,
-        entityInstantiation: actorsCampaign.entityInstantiation
+        ...characterEvents,
+        entityInstantiation: characters.entityInstantiation
       }),
       new RuntimeStateTools({
-        ...sessionEvents,
+        ...characterEvents,
         characterScope,
-        resourceStateService: actorsCampaign.resourceStateService,
-        effectStateService: actorsCampaign.effectStateService
+        resourceStateService: characters.resourceStateService,
+        effectStateService: characters.effectStateService
       }),
       new EffectTools({
-        ...sessionEvents,
+        ...characterEvents,
         characterScope,
-        runtimeSubjectEffects: actors.runtimeSubjectEffects,
-        effectStateService: actorsCampaign.effectStateService
+        runtimeSubjectEffects: characters.runtimeSubjectEffects,
+        effectStateService: characters.effectStateService
       }),
       new RecoveryTools({
-        ...sessionEvents,
+        ...characterEvents,
         characterScope,
-        runtimeSubjectEffects: actors.runtimeSubjectEffects,
-        recoveryService: actorsCampaign.recoveryService
+        runtimeSubjectEffects: characters.runtimeSubjectEffects,
+        recoveryService: characters.recoveryService
       }),
       new NarrativeStateTools({
         ...sessionEvents,

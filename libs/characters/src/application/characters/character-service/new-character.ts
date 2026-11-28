@@ -1,111 +1,86 @@
-import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { CharacterCreationDraft } from '../../../domain/character-creation.types';
-import {
-  buildBundledTemplateCharacterPath,
-  buildLibraryCharacterPath,
-  readYamlFile
-} from '../../../infrastructure/character-files';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../../domain/character-summary';
+import type { CharactersSystem } from '../../ports/characters-system-source.port';
+import type { CharactersCampaignContext } from '../../characters-context.types';
 import type { DerivedStateCompiler } from './derived-state';
 import type { RuntimeCollectionSeeder } from './runtime-collection-seeds';
 import type { CharacterServiceDeps, NewCharacterResult } from './types';
 
 export type NewCharactersDeps = Pick<
   CharacterServiceDeps,
-  | 'dataDir'
   | 'repo'
   | 'transaction'
   | 'projectionService'
   | 'advancementDerivedStateService'
-  | 'system'
-  | 'validator'
+  | 'systems'
+  | 'schemas'
+  | 'files'
 > & {
   derivedState: DerivedStateCompiler;
   seeder: RuntimeCollectionSeeder;
 };
 
-function requireReadableFile(filePath: string) {
-  try {
-    return fs.statSync(filePath).isFile();
-  } catch {
-    return false;
-  }
-}
-
 /** Writes new player characters: completed creation drafts, and copies of character templates. */
 export class NewCharacters {
   constructor(private readonly deps: NewCharactersDeps) {}
 
-  persistCompletedDraft(input: {
-    campaignId: string;
-    draft: CharacterCreationDraft;
-  }): NewCharacterResult {
+  persistCompletedDraft(
+    campaign: CharactersCampaignContext,
+    input: { draft: CharacterCreationDraft }
+  ): NewCharacterResult {
     const id = randomUUID();
-    const moduleSheet = this.deps.validator.validate(input.draft.sheet);
+    const moduleSheet = this.deps.schemas.validatorFor(campaign.system).validate(input.draft.sheet);
 
-    return this.persistNewCharacter({
+    return this.persistNewCharacter(campaign, {
       id,
-      campaignId: input.campaignId,
       moduleSheet,
       trigger: 'created'
     });
   }
 
   /** Copies a template from the system's bundled templates or the data library. */
-  importLibraryCharacter(input: { campaignId: string; templateId: string }): NewCharacterResult {
-    const filePath = this.resolveTemplatePath(input.templateId);
-    const moduleSheet = this.deps.validator.validate(readYamlFile(filePath));
+  importLibraryCharacter(
+    campaign: CharactersCampaignContext,
+    input: { templateId: string }
+  ): NewCharacterResult {
+    const system = this.deps.systems.get(campaign.system);
+    const validator = this.deps.schemas.validatorFor(campaign.system);
+    const moduleSheet = validator.validate(
+      this.deps.files.readTemplate({
+        charactersRoot: system.templates?.charactersRoot,
+        systemModuleId: system.id,
+        templateId: input.templateId
+      })
+    );
     const id = randomUUID();
 
-    return this.persistNewCharacter({
+    return this.persistNewCharacter(campaign, {
       id,
-      campaignId: input.campaignId,
       moduleSheet,
       sourceLibraryId: input.templateId,
       trigger: 'imported'
     });
   }
 
-  private resolveTemplatePath(templateId: string) {
-    const bundledTemplatePath = this.deps.system.templates?.charactersRoot
-      ? buildBundledTemplateCharacterPath(this.deps.system.templates.charactersRoot, templateId)
-      : null;
-
-    if (bundledTemplatePath && requireReadableFile(bundledTemplatePath)) {
-      return bundledTemplatePath;
-    }
-
-    const libraryTemplatePath = buildLibraryCharacterPath(
-      this.deps.dataDir,
-      this.deps.system.id,
-      templateId
-    );
-
-    if (requireReadableFile(libraryTemplatePath)) {
-      return libraryTemplatePath;
-    }
-
-    throw new Error(
-      `Character template not found: ${templateId} (checked system templates and data library)`
-    );
-  }
-
   /**
    * Writes a new player character at sheet version 1, seeds its runtime collections from
    * the sheet and reconciles its runtime state, all in one transaction.
    */
-  private persistNewCharacter(input: {
-    id: string;
-    campaignId: string;
-    moduleSheet: Record<string, unknown>;
-    sourceLibraryId?: string;
-    trigger: 'created' | 'imported';
-  }): NewCharacterResult {
+  private persistNewCharacter(
+    campaign: CharactersCampaignContext,
+    input: {
+      id: string;
+      moduleSheet: Record<string, unknown>;
+      sourceLibraryId?: string;
+      trigger: 'created' | 'imported';
+    }
+  ): NewCharacterResult {
     const { id, moduleSheet } = input;
+    const system: CharactersSystem = this.deps.systems.get(campaign.system);
     const libraryOrigin =
       input.sourceLibraryId === undefined ? {} : { sourceLibraryId: input.sourceLibraryId };
     const summary = summarizeModuleSheet(
@@ -115,9 +90,9 @@ export class NewCharacters {
         ...libraryOrigin,
         moduleSheet
       },
-      this.deps.system.character.mappings
+      system.character.mappings
     );
-    const compiled = this.deps.derivedState.compileIfEnabled({
+    const compiled = this.deps.derivedState.compileIfEnabled(campaign, {
       characterId: id,
       sheetVersion: 1,
       moduleSheet
@@ -125,9 +100,9 @@ export class NewCharacters {
 
     let record = {
       id,
-      campaignId: input.campaignId,
-      systemModuleId: this.deps.system.id,
-      systemModuleVersion: this.deps.system.version,
+      campaignId: campaign.campaignId,
+      systemModuleId: system.id,
+      systemModuleVersion: system.version,
       kind: 'player',
       sheetVersion: 1,
       ...libraryOrigin,
@@ -141,25 +116,32 @@ export class NewCharacters {
     const reconciliation = this.deps.transaction.run(() => {
       this.deps.repo.upsert(record);
 
-      if (compiled && this.deps.advancementDerivedStateService) {
+      if (compiled) {
         this.deps.advancementDerivedStateService.upsert({
           characterId: record.id,
           compiled
         });
       }
 
-      if (this.deps.seeder.seedFromSheet(record)) {
-        const seededCompiled = this.deps.derivedState.compileIfEnabled({
+      if (this.deps.seeder.seedFromSheet(campaign, system, record)) {
+        const seededCompiled = this.deps.derivedState.compileIfEnabled(campaign, {
           characterId: record.id,
           sheetVersion: record.sheetVersion,
           moduleSheet: record.moduleSheet,
-          runtimeCollections: this.deps.derivedState.buildRuntimeCollectionsView(record.id)
+          runtimeCollections: this.deps.derivedState.buildRuntimeCollectionsView(
+            campaign,
+            record.id
+          )
         });
 
-        if (seededCompiled && this.deps.advancementDerivedStateService) {
+        if (seededCompiled) {
           record = {
             ...record,
-            derivedCache: this.deps.derivedState.mergeCompiledDerivedCache(record, seededCompiled)
+            derivedCache: this.deps.derivedState.mergeCompiledDerivedCache(
+              system,
+              record,
+              seededCompiled
+            )
           };
           this.deps.repo.upsert(record);
           this.deps.advancementDerivedStateService.upsert({
@@ -169,7 +151,7 @@ export class NewCharacters {
         }
       }
 
-      return this.deps.projectionService.reconcileCharacterState({
+      return this.deps.projectionService.reconcileCharacterState(campaign, {
         character: record,
         trigger: input.trigger
       });

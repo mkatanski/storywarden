@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { normalizeReasonCode } from './resource-state.service';
-import type {
-  RuntimeSubjectEffectRepository,
-  RuntimeSubjectEffectStateRow
-} from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
+import { CharactersSystemSource } from '../ports/characters-system-source.port';
+import type { RuntimeSubjectEffectStateRow } from '../../domain/runtime-subject-state.types';
 import {
   buildDefinitionMap,
   buildRuntimeDuration,
@@ -47,35 +47,29 @@ export type {
   RuntimeDuration
 } from './effect-state-service/types';
 
-/** The effect rows `EffectStateService` reads and writes. */
-type EffectRows = Pick<
-  RuntimeSubjectEffectRepository,
-  'create' | 'get' | 'listActiveBySubject' | 'updateStatus' | 'updateDuration'
->;
-
 /**
- * Applies, removes and expires the effects of runtime subjects against the campaign's effect
- * definitions. Each definition's exclusive slot and duration decide what an apply supersedes and
- * when an effect expires.
+ * Applies, removes and expires the effects of runtime subjects against the effect definitions of
+ * the campaign's pinned module. Each definition's exclusive slot and duration decide what an apply
+ * supersedes and when an effect expires.
  */
+@Injectable()
 export class EffectStateService {
-  private readonly definitions: Map<string, EffectDefinition>;
-
   constructor(
-    private readonly effectRepo: EffectRows,
-    effectDefinitions: EffectDefinition[]
-  ) {
-    this.definitions = buildDefinitionMap(effectDefinitions);
-  }
+    private readonly effectRepo: RuntimeSubjectEffectRepository,
+    private readonly systems: CharactersSystemSource
+  ) {}
 
   listEffects(subject: RuntimeSubjectRef): RuntimeSubjectEffectStateRow[] {
     return this.effectRepo.listActiveBySubject(subject);
   }
 
   /** Applies an effect, superseding or rejecting on an occupied exclusive slot. */
-  applyEffect({ subject, effectId, reasonCode, state }: ApplyEffectInput): ApplyEffectResult {
+  applyEffect(
+    campaign: CampaignContext,
+    { subject, effectId, reasonCode, state }: ApplyEffectInput
+  ): ApplyEffectResult {
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
-    const definition = getEffectDefinition(this.definitions, effectId);
+    const definition = getEffectDefinition(this.definitions(campaign), effectId);
     const activeEffects = this.effectRepo.listActiveBySubject(subject);
     const conflictingEffect = definition.exclusiveSlotKey
       ? (activeEffects.find((effect) => effect.exclusiveSlotKey === definition.exclusiveSlotKey) ??
@@ -154,14 +148,14 @@ export class EffectStateService {
   }
 
   /** Validates every target first, then writes duration updates and expiries. */
-  expireEffects({
-    effectStateIds,
-    durationUpdates,
-    reasonCode
-  }: ExpireEffectsInput): ExpireEffectsResult {
+  expireEffects(
+    campaign: CampaignContext,
+    { effectStateIds, durationUpdates, reasonCode }: ExpireEffectsInput
+  ): ExpireEffectsResult {
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
     const endedAt = nowIso();
     const targets = normalizeExpiryTargets({ effectStateIds, durationUpdates });
+    const definitions = this.definitions(campaign);
 
     for (const effectStateId of targets.effectStateIds) {
       assertActiveEffect(this.effectRepo.get(effectStateId), effectStateId);
@@ -175,7 +169,7 @@ export class EffectStateService {
       assertValidDurationUpdate({
         effect,
         duration: durationUpdate.duration,
-        definitions: this.definitions
+        definitions
       });
     }
 
@@ -199,5 +193,9 @@ export class EffectStateService {
       durationUpdates: targets.durationUpdates,
       reasonCode: normalizedReasonCode
     };
+  }
+
+  private definitions(campaign: CampaignContext): Map<string, EffectDefinition> {
+    return buildDefinitionMap(this.systems.get(campaign.system).effects.effects);
   }
 }

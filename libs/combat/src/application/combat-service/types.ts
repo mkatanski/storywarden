@@ -1,4 +1,11 @@
-import type { EffectStateService, RecoveryStateService } from '@storywarden/characters';
+import type {
+  ApplyRecoveryInput,
+  EffectExpiryEvaluation,
+  EvaluateEffectExpiryInput,
+  ExpireEffectsInput,
+  ExpireEffectsResult,
+  RecoveryApplicationResult
+} from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
@@ -20,9 +27,16 @@ export type CadenceServiceDeps = {
   cadenceDefinitions: CadenceDefinitionsDocument;
   eventLog: Pick<EventLogRepository, 'append'>;
   listCharacterIds: () => string[];
-  effectService: Pick<EffectStateService, 'evaluateEffectExpiry' | 'expireEffects'>;
-  /** Applies a completed rest's recoveries; `rest_completed` subjects are always characters. */
-  recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
+  /** The character effect expiry, on the session's campaign. */
+  effectService: {
+    evaluateEffectExpiry: (input: EvaluateEffectExpiryInput) => EffectExpiryEvaluation;
+    expireEffects: (input: ExpireEffectsInput) => ExpireEffectsResult;
+  };
+  /**
+   * Applies a completed rest's recoveries, on the session's campaign; `rest_completed` subjects
+   * are always characters.
+   */
+  recoveryService: { applyRecovery: (input: ApplyRecoveryInput) => RecoveryApplicationResult };
   getEventMetadata: () => { turnId: string; policyVersionId: number } | undefined;
   transaction: TransactionRunner;
 };

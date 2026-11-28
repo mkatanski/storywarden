@@ -321,7 +321,8 @@ dynamic import today, and review keeps it that way.
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
 `presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
-`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules, SW-79 game-systems. Each
+`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules, SW-79 game-systems, SW-80
+characters. Each
 phase 2 issue moves its context's repository interfaces to `application/ports/` and puts its
 loaders behind ports or providers, then adds its library to the list. SW-83 adds the last one and
 deletes the list, so the rule applies to every library. Every other part of the layer rule applies
@@ -701,6 +702,16 @@ export interface SessionContext extends CampaignContext {
 - Repositories keep taking plain ids, as today.
 - In phase 4 these values travel inside commands and queries:
   `new StartCombatCommand(session, input)`.
+
+The rule for what a context value holds, set after SW-80 (see "How SW-80 applied it", section 14):
+
+- **A context value carries only identity:** the campaign id, the pin, the session id and the
+  turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
+- **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
+  system definitions do (5.3).
+- **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
+  `CharacterCreationService.startDraft`.
+- **Tests override such data through the port binding**, never through the context.
 
 ### 5.3 `GameSystemRegistry` and the system ports
 
@@ -1943,6 +1954,95 @@ leave open, or had to deviate:
   application context until SW-84, so its `main` builds `FileSystemModuleInspector` and
   `BuiltInAdvancementProviders` itself, and specs take `builtInModuleCheck` from game-systems'
   `testing/`. The output of `npm run module:check` is unchanged.
+
+### How SW-80 applied it
+
+Converting characters, the largest context, with the checklist of 5.8. Where it forced a choice the
+sections above leave open, or had to deviate:
+
+- **One module.** `CharactersModule` provides the seven repository ports, bound to their SQLite
+  adapters, three file ports (below), and the services and rule classes that `ActorsModule`,
+  `ActorsCampaignModule` and `ActorsSessionModule` built; those three files are gone. It imports
+  `AuditModule` (the reconciliation recorder appends to the event log) and `RulesModule` (encounter
+  blueprints come from the compendium), and exports the services other libraries use and the
+  character, effect and resource repository ports. The rule classes of SW-66 are injectable
+  providers; `OwnedCollectionLegality`, `CompendiumBlueprints` and `AdvancementGrantedPowers` stay
+  inside the module.
+- **The caller's lookups travel with the campaign, for now.** Besides the campaign and its pin, a
+  campaign scope held three values its caller supplies and no module holds: the advancement
+  lookup, the legality lookup for owned items and powers, and the draft agent's character
+  suggestion. A singleton cannot hold them. The suggestion is an input of
+  `CharacterCreationService.startDraft`, the one call that uses it. The two lookups ride in
+  `CharactersCampaignContext`, a characters type that extends `CampaignContext` (and
+  `CharactersSessionContext`, which extends `SessionContext` as well), with both keys required.
+  `CampaignScope.campaignContext` builds the value once, and `SessionScope.sessionContext()` adds
+  the session and the turn current at the call. These two types are **transitional** and break the
+  rule of 5.2: in production the advancement lookup is always the default lookup of the pinned
+  module's provider, and no production caller sets the legality lookup; only specs inject other
+  ones, through the entry points' options. SW-83 replaces both types with a port bound in
+  `ContextPortsModule` (for example `CharacterRulesLookups.get(pin)`, served by a game-systems
+  adapter that returns the provider's default lookup), which specs override through the binding.
+  Doing it here would have changed the options and the errors of every runtime entry point. No
+  other library adds such a type.
+- **Services take the context.** A method that read the campaign, its pinned module or the session
+  takes the context first: `characterScope.require(campaign, id)`,
+  `resourceStateService.spendResource(campaign, input)`, `reconciliationRecorder.record(session,
+input)`, whose event carries `session.turn`. A method that reads neither keeps its signature
+  (`effectStateService.removeEffect`, `ownedRuntimeCollections.grantItem`). Definitions come from
+  `CharactersSystemSource.get(campaign.system)` at the call, so what the hand-built module decided
+  at construction is decided per call: `AdvancementDerivedStateService` always exists and
+  `isEnabled(campaign)` says whether the pinned module compiles advancement, and a recovery that
+  names an unknown resource or effect is refused when it is applied, not when the campaign scope is
+  built. `GameSystemRegistry` validates every module on load, so neither difference reaches the
+  runtime.
+- **File reads behind ports, once per pin.** characters joins `LIBRARIES_WITH_PORTS` (5.8, step 8).
+  Its services read the pinned module's character schema and creation config, and the YAML sheets:
+  templates and campaign sheets. They sit behind `CharacterSchemas`, `CharacterCreationConfigs` and
+  `CharacterSheetFiles` in `application/ports/`. `FileSystemCharacterSchemas` and
+  `FileSystemCharacterCreationConfigs` read a pin's file on its first use and keep the result, as
+  `GameSystemRegistry` keeps modules; a campaign scope read both each time it was built.
+  `FileSystemCharacterSheetFiles` takes the data directory from `DatabaseOptions`, as the app scope
+  does. Importing, exporting and reloading a sheet reads and writes the same files in the same
+  order. The creation config schema moved to `domain/character-creation.types.ts`.
+- **Ports.** `characters.ports.ts` lost `ActorsSystem`, now `CharactersSystem` in
+  `characters-system-source.port.ts`, and `CombatantRemoval`, now an abstract class in
+  `combatant-removal.port.ts` that combat's `CombatantRemover` extends. It keeps the contracts no
+  provider is injected as: the advancement provider contract, the system shape the advancement
+  checks read, and the legality lookup. The optional `EncounterEntitySeeder` became a port too.
+  Nothing binds it, as nothing passed one before, so `EntityInstantiationService` injects it with
+  `@Optional()` and an explicit `@Inject`: an optional parameter's type is a union with `undefined`,
+  which the decorator metadata cannot name.
+- **Bindings.** `ContextPortsModule` binds `CharactersSystemSource` to game-systems' delegating
+  adapter `RegistryCharactersSystemSource`, and `CombatantRemoval` to a stopgap factory:
+  `new CadenceModule(database.connection).combatantRemover`, the remover the app scope's combat
+  module builds. The snippet in 5.4 names classes combat gets in SW-81, which replaces the factory
+  with `useExisting: CombatantRemover`.
+- **Injectables take their dependencies one by one.** A deps object above three parameters (see
+  "Constructors" in `classes-and-modules.md`) cannot be injected, so an `@Injectable()` takes each
+  dependency positionally, typed as its class or port. `CharacterService` takes eight and hands them
+  to its collaborators as one `CharacterServiceDeps`. `AdvancementDerivedStateService` lost its
+  clock option; its specs fake `Date` instead.
+- **Scopes.** `AppScope` reads the providers into `characters` (`CharacterProviders`), and
+  `openAppScope` builds them with `createCharacterProviders` from `@storywarden/characters/testing`.
+  The scope modules of combat, checks and narrative take the providers they use and bind the
+  campaign in one-expression arrows
+  (`expireEffects: (input) => characterEffectExpiry.expireEffects(campaign, input)`), so their
+  services keep their signatures until SW-81 and SW-82.
+- **Tools.** The seven character tool classes take `session: () => CharactersSessionContext` (or
+  `SessionContext`) instead of the session id, `getEventMetadata` and the campaign id, and
+  `ToolsModule` passes `SessionScope.sessionContext`: each call reads the turn current at that
+  moment, as before.
+- **Module examples.** `runModuleExamples(pin, examples, systemsRoot)` takes the pin instead of a
+  loaded module, and each example's runtime reads the module from its context's registry, so every
+  service plays the module installed under `systemsRoot`, and a pin without one fails. The specs
+  pass pins of the repository's `systems/` with `REPO_SYSTEMS_ROOT`.
+- **Specs.** A service's spec builds its collaborators for real on an in-memory database, with
+  `StaticCharactersSystemSource`, `charactersSystem`, `StaticAdvancementProviders`,
+  `charactersCampaign` and `charactersSession` from characters' `testing/`, and replaces one method
+  with `vi.spyOn` where it needs a fake: `no-unsafe-class-instance-assignment` rejects a literal
+  where a class is expected. `CharactersModule` has two module specs: `characters.module.spec.ts`
+  on those fakes, and `bundled-systems/characters/characters.module.spec.ts` in game-systems on
+  real modules.
 
 ### Where this spec adds to the spike
 

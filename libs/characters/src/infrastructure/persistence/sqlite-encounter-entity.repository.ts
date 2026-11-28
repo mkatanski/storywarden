@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type {
-  EntityBlueprintRef,
-  InstantiatedEncounterEntity
-} from '../../domain/encounter-entity.types';
+import { Injectable } from '@nestjs/common';
+import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import {
+  GameDatabase,
   type GameDb,
   parseJsonColumn,
   prepareRowQuery,
   type RowQuery
 } from '@storywarden/core/database';
+import {
+  EncounterEntityRepository,
+  type CreateEncounterEntityInput
+} from '../../application/ports/encounter-entity.repository';
 
 const encounterEntityRowSchema = z.object({
   id: z.string(),
@@ -30,28 +33,6 @@ type EncounterEntitySqlRow = z.infer<typeof encounterEntityRowSchema>;
 const storedSummarySchema = z.array(z.string());
 // Module state belongs to the system module, so only "a JSON object" is checked here.
 const storedModuleStateSchema = z.record(z.string(), z.unknown());
-
-export type CreateEncounterEntityInput = {
-  id?: string;
-  encounterId: string;
-  blueprintRef: EntityBlueprintRef;
-  displayName: string;
-  summary: string[];
-  sideKey?: string;
-  moduleState?: Record<string, unknown>;
-  status: InstantiatedEncounterEntity['status'];
-};
-
-/** The entities instantiated into encounters from compendium blueprints, active or removed. */
-export interface EncounterEntityRepository {
-  /** Inserts the entity under `id`, or a new id, and returns the stored row. */
-  create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity;
-  get(id: string): InstantiatedEncounterEntity | null;
-  /** Oldest first, removed entities included. */
-  listByEncounter(encounterId: string): InstantiatedEncounterEntity[];
-  /** Marks the entity removed and returns it, or `null` for an unknown id. */
-  markRemoved(id: string): InstantiatedEncounterEntity | null;
-}
 
 function hydrateEncounterEntity(row: EncounterEntitySqlRow): InstantiatedEncounterEntity {
   const owner = `encounter entity ${row.id}`;
@@ -79,12 +60,17 @@ function hydrateEncounterEntity(row: EncounterEntitySqlRow): InstantiatedEncount
   };
 }
 
-export class SqliteEncounterEntityRepository implements EncounterEntityRepository {
+/** The encounter entities in `instantiated_encounter_entities`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteEncounterEntityRepository extends EncounterEntityRepository {
+  private readonly db: GameDb;
   private readonly selectById: RowQuery<EncounterEntitySqlRow>;
   private readonly selectByEncounter: RowQuery<EncounterEntitySqlRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectById = prepareRowQuery(this.db, {
       label: 'encounter entity',
       row: encounterEntityRowSchema,
       sql: `SELECT
@@ -102,7 +88,7 @@ export class SqliteEncounterEntityRepository implements EncounterEntityRepositor
            FROM instantiated_encounter_entities
            WHERE id = ?`
     });
-    this.selectByEncounter = prepareRowQuery(db, {
+    this.selectByEncounter = prepareRowQuery(this.db, {
       label: 'encounter entity',
       row: encounterEntityRowSchema,
       sql: `SELECT
@@ -123,7 +109,7 @@ export class SqliteEncounterEntityRepository implements EncounterEntityRepositor
     });
   }
 
-  create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity {
+  override create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity {
     const id = input.id ?? randomUUID();
     this.db
       .prepare(
@@ -160,17 +146,17 @@ export class SqliteEncounterEntityRepository implements EncounterEntityRepositor
     return entity;
   }
 
-  get(id: string): InstantiatedEncounterEntity | null {
+  override get(id: string): InstantiatedEncounterEntity | null {
     const row = this.selectById.get(id);
 
     return row ? hydrateEncounterEntity(row) : null;
   }
 
-  listByEncounter(encounterId: string): InstantiatedEncounterEntity[] {
+  override listByEncounter(encounterId: string): InstantiatedEncounterEntity[] {
     return this.selectByEncounter.all(encounterId).map(hydrateEncounterEntity);
   }
 
-  markRemoved(id: string): InstantiatedEncounterEntity | null {
+  override markRemoved(id: string): InstantiatedEncounterEntity | null {
     this.db
       .prepare(
         `UPDATE instantiated_encounter_entities
