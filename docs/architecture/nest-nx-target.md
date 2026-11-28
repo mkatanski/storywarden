@@ -2596,13 +2596,13 @@ Rules on Drizzle, written to 8.2:
   relationships use the builders. The raw inserts bind every value with `sql.param` (`valuesOf`):
   a bare `${undefined}` in a `sql` template renders nothing, while better-sqlite3 binds `undefined`
   as NULL, which `INSERT OR REPLACE` replaces with the column's default, so a section built in
-  code without `source` still stores `[]`. `indexPack` keeps its one transaction.
+  code without `source` still stores `[]`, which a spec pins. `indexPack` keeps its one transaction.
 - **One diagnostic changed.** Drizzle decodes an INTEGER column with `Number`, so text stored in
   one (a corrupt `play_bundle_recipes.max_records`) is read as `NaN`, and the row check reports
-  `expected number, received NaN` instead of `received string`; the label and the path stay.
-  Audit's integer columns have read this way since SW-86.
+  `expected number, received NaN` instead of `received string`; the label and the path stay, and
+  the corrupt-row spec pins the new text. Audit's integer columns have read this way since SW-86.
 - **Specs.** The spec for a non-FTS search error drops the FTS5 table before searching, with no
-  prepared statement involved. The spec lines with `it(` (1312) and `expect(` (2736) are unchanged.
+  prepared statement involved. No assertion was dropped.
 
 ### Where this spec adds to the spike
 

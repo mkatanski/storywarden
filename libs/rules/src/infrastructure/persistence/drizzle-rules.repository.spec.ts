@@ -415,6 +415,48 @@ describe('DrizzleRulesRepository', () => {
     });
   });
 
+  it('stores the column defaults for what a section built in code leaves out', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
+    const pack = createCompendiumPack();
+
+    // Only id, title and text: no summary, section type, tags, relationships or source.
+    pack.sections = [
+      {
+        id: 'spellcasting_basics',
+        title: 'Spellcasting Basics',
+        text: 'Casting a spell uses an action unless a rule says otherwise.'
+      }
+    ];
+    service.indexPack(pack);
+
+    expect(
+      db
+        .prepare(
+          'SELECT summary, section_type AS sectionType, source_json AS sourceJson FROM rules_sections'
+        )
+        .get()
+    ).toEqual({ summary: null, sectionType: null, sourceJson: '[]' });
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })?.rulesSections
+    ).toEqual([
+      {
+        id: 'spellcasting_basics',
+        title: 'Spellcasting Basics',
+        text: 'Casting a spell uses an action unless a rule says otherwise.',
+        tags: [],
+        linkedRules: [],
+        relationships: [],
+        source: []
+      }
+    ]);
+  });
+
   it('returns null when a play bundle recipe is missing', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
@@ -982,7 +1024,9 @@ describe('DrizzleRulesRepository', () => {
         recipeId: 'spell_use',
         focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
       })
-    ).toThrow(/Unexpected play bundle recipe row read from the database[\s\S]*maxRecords/);
+    ).toThrow(
+      /Unexpected play bundle recipe row read from the database[\s\S]*expected number, received NaN[\s\S]*maxRecords/
+    );
   });
 
   it('rejects malformed rules section and recipe JSON read back from the database', () => {
