@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { ResolutionResult } from '../../domain/check.types';
 import type { ResolutionService } from '../../application/checks.service';
 import {
@@ -150,7 +150,7 @@ export class ResolutionTools {
       ResolutionService,
       'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
     >,
-    private readonly eventLog: Pick<EventLog, 'append'>
+    private readonly eventLog: Pick<EventLogRepository, 'append'>
   ) {}
 
   @Tool({

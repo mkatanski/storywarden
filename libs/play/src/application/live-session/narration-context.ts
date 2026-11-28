@@ -1,5 +1,5 @@
 import type { CharacterScope } from '@storywarden/characters';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { CadenceService } from '@storywarden/combat';
 import {
   type PlayMode,
@@ -10,7 +10,7 @@ import {
   toDirectoryUrl
 } from '@storywarden/campaigns';
 import type { NarrativeContextService } from '@storywarden/narrative';
-import type { RulesService } from '@storywarden/rules';
+import type { RulesRepository } from '@storywarden/rules';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
 import { buildContextPacket } from './gm/context-packet';
 import { resolvePromptBundle } from '../../infrastructure/prompt-bundle.loader';
@@ -25,8 +25,8 @@ export type NarrationContextDeps = {
   campaignDir: string;
   rulesPackId: string;
   sessions: SessionRepository;
-  eventLog: EventLog;
-  rules: RulesService;
+  eventLog: EventLogRepository;
+  rules: RulesRepository;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
   cadenceService: CadenceService;
@@ -46,7 +46,7 @@ export type LifecycleContextInput = {
   openingKind?: 'new_session' | 'resume';
 };
 
-function buildRulesContext(rules: RulesService, input: string, packId: string) {
+function buildRulesContext(rules: RulesRepository, input: string, packId: string) {
   const directHits = rules.search(input, { packId }).slice(0, 5);
 
   if (directHits.length > 0) {

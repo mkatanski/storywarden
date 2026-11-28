@@ -7,7 +7,11 @@ import {
   type CompendiumRecordRow,
   type FacetMatchRow
 } from './rows';
-import type { CompendiumFilter, CompendiumRecord, SearchCompendiumInput } from './types';
+import type {
+  CompendiumFilter,
+  CompendiumRecord,
+  SearchCompendiumInput
+} from '../../../domain/rules-lookup.types';
 
 type FacetValueColumn = 'string_value' | 'number_value' | 'boolean_value';
 

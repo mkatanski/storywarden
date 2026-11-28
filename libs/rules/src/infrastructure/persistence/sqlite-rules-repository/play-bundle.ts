@@ -17,7 +17,7 @@ import type {
   PlayBundle,
   PlayBundleRecipe,
   RulesSectionRecord
-} from './types';
+} from '../../../domain/rules-lookup.types';
 
 /** The database to prepare the recipe query on, and the collaborators a bundle reads through. */
 export type PlayBundleBuilderDeps = {
@@ -41,7 +41,7 @@ type PlayBundleState = {
 
 /**
  * Builds play bundles from the recipes indexed for a pack. It reads records, rules sections and
- * relationships through the rules service's other collaborators.
+ * relationships through the rules repository's other collaborators.
  */
 export class PlayBundleBuilder {
   private readonly selectRecipe: RowQuery<PlayBundleRecipeRow>;

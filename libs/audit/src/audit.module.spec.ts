@@ -1,14 +1,62 @@
-import { describe, it } from 'vitest';
+import { Injectable } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { AuditModule } from './audit.module';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { AuditModule } from './audit.module';
+import { EventLogRepository } from './application/ports/event-log.repository';
+import { ExplanationRepository } from './application/ports/explanation.repository';
+import { TurnRepository } from './application/ports/turn.repository';
+import { SqliteEventLogRepository } from './infrastructure/persistence/sqlite-event-log.repository';
+import { SqliteExplanationRepository } from './infrastructure/persistence/sqlite-explanation.repository';
+import { SqliteTurnRepository } from './infrastructure/persistence/sqlite-turn.repository';
+
+/**
+ * A provider outside `AuditModule` that injects every port the module exports. `moduleRef.get`
+ * finds a provider the module does not export too, so only an importer proves the exports: a
+ * missing one fails the compile with "Nest can't resolve dependencies".
+ */
+@Injectable()
+class AuditConsumer {
+  constructor(
+    readonly eventLog: EventLogRepository,
+    readonly turns: TurnRepository,
+    readonly explanations: ExplanationRepository
+  ) {}
+}
+
+const openModules: TestingModule[] = [];
+
+async function compileAuditModule() {
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
+      AuditModule
+    ],
+    providers: [AuditConsumer]
+  }).compile();
+  openModules.push(moduleRef);
+  return moduleRef;
+}
+
+afterEach(async () => {
+  await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
+});
 
 describe('AuditModule', () => {
-  it('exports an event log, turns and explanations over one database', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-    const audit = new AuditModule(db);
+  it('exports each repository port, bound to its SQLite adapter', async () => {
+    const { eventLog, turns, explanations } = (await compileAuditModule()).get(AuditConsumer);
+
+    expect(eventLog).toBeInstanceOf(SqliteEventLogRepository);
+    expect(turns).toBeInstanceOf(SqliteTurnRepository);
+    expect(explanations).toBeInstanceOf(SqliteExplanationRepository);
+  });
+
+  it('exports an event log, turns and explanations over one database', async () => {
+    const moduleRef = await compileAuditModule();
+    const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
+    const { eventLog, turns, explanations } = moduleRef.get(AuditConsumer);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -17,11 +65,11 @@ describe('AuditModule', () => {
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
 
-    const turn = audit.turns.start({ sessionId, policyVersionId: 1 });
-    const eventId = audit.eventLog.append(sessionId, 'dc_assigned', { dc: 15 }, 'owner_audit', {
+    const turn = turns.start({ sessionId, policyVersionId: 1 });
+    const eventId = eventLog.append(sessionId, 'dc_assigned', { dc: 15 }, 'owner_audit', {
       turnId: turn.id
     });
-    audit.explanations.create({
+    explanations.create({
       explanationRef: 'exp-1',
       eventId,
       turnId: turn.id,
@@ -32,10 +80,10 @@ describe('AuditModule', () => {
       summary: 'Kept the DC hidden.'
     });
 
-    expect(audit.eventLog.listOwnerAudit(sessionId)).toEqual([
+    expect(eventLog.listOwnerAudit(sessionId)).toEqual([
       expect.objectContaining({ eventId, turnId: turn.id, policyVersionId: 1 })
     ]);
-    expect(audit.explanations.listByTurn(turn.id)).toEqual([
+    expect(explanations.listByTurn(turn.id)).toEqual([
       expect.objectContaining({ explanationRef: 'exp-1', eventId, turnId: turn.id })
     ]);
   });

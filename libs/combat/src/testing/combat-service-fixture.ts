@@ -1,7 +1,12 @@
 import { vi } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
-import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+import {
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn,
+  gameDatabaseOn
+} from '@storywarden/core/testing';
+import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
 import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 import { CadenceService } from '../application/combat.service';
@@ -35,8 +40,9 @@ export function seedCadenceService(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const turns = new SqliteTurnRepository(db);
-  const eventLog = new SqliteEventLog(db);
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
+  const eventLog = new SqliteEventLogRepository(database);
   const progression = new SqliteProgressionRepository(db);
   const cadenceState = new SqliteCadenceStateRepository(db);
   const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();

@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import { coerceSceneState, DEFAULT_SCENE_STATE } from '../../application/session-records';
 import type { CheckpointService } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
 import type { SessionRepository } from '../../infrastructure/persistence/sqlite-session.repository';
@@ -63,7 +63,7 @@ const loadCheckpointOutput = z.object({
 export type SceneToolsDeps = {
   sessionId: string;
   sessions: Pick<SessionRepository, 'getSceneState' | 'setSceneState'>;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   checkpoints: Pick<CheckpointService, 'load'>;
   /** Saves a checkpoint of the session; the use case `save_checkpoint` runs. */
   saveCheckpoint: (label: string) => Promise<string>;

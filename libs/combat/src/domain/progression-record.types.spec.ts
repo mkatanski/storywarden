@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
 import {
@@ -150,7 +150,7 @@ function seedProgression() {
     campaignId,
     title: 'Session 1'
   });
-  const turn = new SqliteTurnRepository(db).start({
+  const turn = new SqliteTurnRepository(gameDatabaseOn(db)).start({
     sessionId,
     policyVersionId: 1
   });

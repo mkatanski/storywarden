@@ -44,7 +44,7 @@ export type {
   PendingNarrativeInfluenceRow
 } from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 export { NarrativeSessionModule } from './narrative-session.module';
-export type { NarrativeSessionScope } from './narrative-session.module';
+export type { NarrativeSessionModuleDeps, NarrativeSessionScope } from './narrative-session.module';
 export type { NarrativeSystem } from './application/ports/narrative-system-source.port';
 export type {
   NarrativeRefResolver,

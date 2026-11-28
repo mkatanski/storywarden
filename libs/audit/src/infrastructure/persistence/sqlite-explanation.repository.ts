@@ -1,40 +1,36 @@
-import { runInTransaction, type GameDb } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
 import type { OwnerAuditEntry } from '../../domain/audit.types';
 import {
-  ExplanationCommands,
+  ExplanationRepository,
   type CreateExplanationInput
-} from './sqlite-explanation-repository/commands';
+} from '../../application/ports/explanation.repository';
+import { ExplanationCommands } from './sqlite-explanation-repository/commands';
 import { ExplanationQueries } from './sqlite-explanation-repository/queries';
 
-export type { CreateExplanationInput } from './sqlite-explanation-repository/commands';
-
-/** Structured explanations of hidden mechanics, each linked to one event of a recorded turn. */
-export interface ExplanationRepository {
-  create(input: CreateExplanationInput): OwnerAuditEntry;
-  /** Newest first. */
-  listBySession(sessionId: string): OwnerAuditEntry[];
-  /** Oldest first. */
-  listByTurn(turnId: string): OwnerAuditEntry[];
-}
-
-export class SqliteExplanationRepository implements ExplanationRepository {
+/** The turn explanations in `turn_explanations`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteExplanationRepository extends ExplanationRepository {
+  private readonly db: GameDb;
   private readonly queries: ExplanationQueries;
   private readonly commands: ExplanationCommands;
 
-  constructor(private readonly db: GameDb) {
-    this.queries = new ExplanationQueries(db);
-    this.commands = new ExplanationCommands(db);
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.queries = new ExplanationQueries(this.db);
+    this.commands = new ExplanationCommands(this.db);
   }
 
-  create(input: CreateExplanationInput): OwnerAuditEntry {
+  override create(input: CreateExplanationInput): OwnerAuditEntry {
     return runInTransaction(this.db, () => this.commands.create(input));
   }
 
-  listBySession(sessionId: string): OwnerAuditEntry[] {
+  override listBySession(sessionId: string): OwnerAuditEntry[] {
     return this.queries.listBySession(sessionId);
   }
 
-  listByTurn(turnId: string): OwnerAuditEntry[] {
+  override listByTurn(turnId: string): OwnerAuditEntry[] {
     return this.queries.listByTurn(turnId);
   }
 }

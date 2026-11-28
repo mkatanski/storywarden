@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { RulesPackSource } from './ports/rules-system-source.port';
+import type { RulesSystem } from './ports/rules-system-source.port';
 import {
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
@@ -55,7 +55,7 @@ export type RulesPack = z.input<typeof rulesPackSchema>;
 export type ParsedRulesPack = z.output<typeof rulesPackSchema>;
 
 /**
- * Checks a rules pack against the pack schema. The rules service runs this before it indexes a
+ * Checks a rules pack against the pack schema. The rules repository runs this before it indexes a
  * pack, so a pack built in code, which never went through module validation, still cannot store
  * a `linkedRules` entry that is not a rules_section ref.
  */
@@ -71,7 +71,7 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
   return result.data;
 }
 
-export function createRulesPackFromModule(input: RulesPackSource): RulesPack {
+export function createRulesPackFromModule(input: RulesSystem): RulesPack {
   return {
     id: `${input.id}@${input.version}`,
     system: input.id,

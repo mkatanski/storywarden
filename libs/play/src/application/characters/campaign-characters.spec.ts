@@ -63,7 +63,7 @@ async function createFixture(options: { withSession: boolean }) {
     });
     session = {
       sessionId: SESSION_ID,
-      eventLog: storage.audit.eventLog,
+      eventLog: storage.eventLog,
       reconciliationRecorder: sessionScope.actors.reconciliationRecorder
     };
   }
@@ -74,8 +74,7 @@ async function createFixture(options: { withSession: boolean }) {
     runtime: campaignScope.actors,
     session
   });
-  const eventKinds = () =>
-    storage.audit.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
+  const eventKinds = () => storage.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
 
   return { storage, characters, eventKinds };
 }
@@ -107,7 +106,7 @@ describe('createCampaignCharacters', () => {
 
     expect(characters.hasPlayableCharacter()).toBe(true);
     expect(characters.list()).toHaveLength(1);
-    expect(storage.audit.eventLog.listRecent(SESSION_ID, 100)).toEqual([]);
+    expect(storage.eventLog.listRecent(SESSION_ID, 100)).toEqual([]);
     const rows = storage.db.prepare('SELECT COUNT(*) AS count FROM event_log').get() as {
       count: number;
     };

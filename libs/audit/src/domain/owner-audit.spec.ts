@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { collectOwnerAuditEntries } from './owner-audit';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteExplanationRepository } from '../infrastructure/persistence/sqlite-explanation.repository';
-import { SqliteEventLog } from '../infrastructure/persistence/sqlite-event-log.repository';
+import { SqliteEventLogRepository } from '../infrastructure/persistence/sqlite-event-log.repository';
 import { SqliteTurnRepository } from '../infrastructure/persistence/sqlite-turn.repository';
 
 describe('collectOwnerAuditEntries', () => {
@@ -118,9 +118,10 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const turns = new SqliteTurnRepository(db);
-    const events = new SqliteEventLog(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
+    const explanations = new SqliteExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -212,9 +213,10 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const turns = new SqliteTurnRepository(db);
-    const events = new SqliteEventLog(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
+    const explanations = new SqliteExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',

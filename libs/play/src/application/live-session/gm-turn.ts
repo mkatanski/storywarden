@@ -1,4 +1,4 @@
-import type { EventLog, TurnRepository } from '@storywarden/audit';
+import type { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { appendRecap, type SessionRepository } from '@storywarden/campaigns';
 import type { NarrativeInfluenceService } from '@storywarden/narrative';
 import type { Narration } from '../api/views.types';
@@ -12,7 +12,7 @@ export type GmTurnDeps = {
   sessionId: string;
   sessions: SessionRepository;
   turns: TurnRepository;
-  eventLog: EventLog;
+  eventLog: EventLogRepository;
   narrativeInfluenceService: NarrativeInfluenceService;
   state: LiveSessionState;
   gm: GmSession;

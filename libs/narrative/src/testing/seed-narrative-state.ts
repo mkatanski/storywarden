@@ -1,11 +1,11 @@
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn } from '@storywarden/core/testing';
+import { transactionRunnerOn, gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import {
   SqliteExplanationRepository,
   SqliteTurnRepository,
-  SqliteEventLog
+  SqliteEventLogRepository
 } from '@storywarden/audit/testing';
 import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
 import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
@@ -35,10 +35,11 @@ export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) 
   const characters = new SqliteCharacterRepository(db);
   const narrativeRefs = new SqliteNarrativeRefRepository(db);
   const sessions = new SqliteSessionRepository(db);
-  const turns = new SqliteTurnRepository(db);
-  const explanations = new SqliteExplanationRepository(db);
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
+  const explanations = new SqliteExplanationRepository(database);
   const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
-  const eventLog = new SqliteEventLog(db);
+  const eventLog = new SqliteEventLogRepository(database);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',

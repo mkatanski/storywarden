@@ -5,7 +5,7 @@ import {
   type CharacterReconciliationRecorder,
   type CharacterStateReconciliation
 } from '@storywarden/characters';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { CampaignCharacters } from '../api/handles.types';
 import type { CharacterDraftView } from '../api/views.types';
@@ -13,7 +13,7 @@ import { commitCharacterReconciliation } from './character-persistence';
 
 export type CharacterSessionContext = {
   sessionId: string;
-  eventLog: EventLog;
+  eventLog: EventLogRepository;
   reconciliationRecorder: CharacterReconciliationRecorder;
 };
 

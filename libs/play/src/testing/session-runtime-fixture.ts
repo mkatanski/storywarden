@@ -38,7 +38,7 @@ export async function createSessionFixture(
     systemModuleVersion
   });
   storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-  const turn = storage.audit.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
+  const turn = storage.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
   const campaignScope = new CampaignScope(storage, {
     campaign: { id: campaignId, systemModuleId, systemModuleVersion },
     system: loadPinnedSystemModule(
@@ -78,7 +78,7 @@ export function seedCharactersNeedingReconciliation({
 }
 
 export function listEvents(storage: AppScope, kind: string) {
-  return storage.audit.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
+  return storage.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
 }
 
 /** Closes every fixture's storage and removes its temp dir; register it with `afterEach`. */

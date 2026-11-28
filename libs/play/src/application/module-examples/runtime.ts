@@ -40,7 +40,7 @@ export async function createExampleRuntime(
   try {
     const appScope = AppScope.fromContext(app);
     const { campaigns, sessions } = appScope.campaign;
-    const { turns } = appScope.audit;
+    const { turns } = appScope;
     const characterRepo = appScope.actors.characters;
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',

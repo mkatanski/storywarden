@@ -46,7 +46,7 @@ export function runSessionStartup(sessionScope: SessionScope): void {
   const { appScope, system, actors } = campaignScope;
   const { reconciliationRecorder } = sessionScope.actors;
 
-  appScope.rules.rules.indexPack(campaignScope.rulesPack);
+  appScope.rules.indexPack(campaignScope.rulesPack);
 
   appScope.transaction.run(() => {
     for (const character of actors.characterScope.list()) {

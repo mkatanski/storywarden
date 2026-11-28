@@ -2,11 +2,11 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession } from '../bootstrap';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
-import { SqliteEventLog, SqliteTurnRepository } from '@storywarden/audit/testing';
+import { SqliteEventLogRepository, SqliteTurnRepository } from '@storywarden/audit/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -76,7 +76,9 @@ describe('createLiveSession', () => {
       text: 'resolved'
     });
 
-    const events = new SqliteEventLog(db).listOwnerAudit(session.session.id);
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db)).listOwnerAudit(
+      session.session.id
+    );
 
     expect(events).toEqual(
       expect.arrayContaining([
@@ -195,7 +197,7 @@ describe('createLiveSession', () => {
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const campaigns = new SqliteCampaignRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
 
     campaigns.ensure({
       id: 'other-campaign',

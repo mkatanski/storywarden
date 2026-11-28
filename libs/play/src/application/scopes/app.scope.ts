@@ -7,7 +7,7 @@ import {
   type GameDb
 } from '@storywarden/core/database';
 import { ActorsModule } from '@storywarden/characters';
-import { AuditModule } from '@storywarden/audit';
+import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { CadenceModule } from '@storywarden/combat';
 import {
   CampaignModule,
@@ -15,13 +15,25 @@ import {
   type CampaignStudioScope
 } from '@storywarden/campaigns';
 import { NarrativeModule } from '@storywarden/narrative';
-import { RulesModule } from '@storywarden/rules';
+import { RulesRepository } from '@storywarden/rules';
+
+/** The providers of the application context that the app scope takes. */
+export type AppScopeProviders = {
+  readonly database: GameDatabase;
+  readonly databaseOptions: DatabaseOptions;
+  readonly transaction: TransactionRunner;
+  readonly eventLog: EventLogRepository;
+  readonly turns: TurnRepository;
+  readonly explanations: ExplanationRepository;
+  readonly rules: RulesRepository;
+};
 
 /**
  * The app scope: the database connection, its transaction runner, the database file and its
- * directory, and the app-scope module of each domain, which hold every repository on the
- * connection. It builds what is not a Nest provider yet on what the application context provides;
- * the context owns the connection, and closing the context closes it.
+ * directory, the providers of the context libraries that are Nest modules already, and the
+ * app-scope module of each other domain, which hold every other repository on the connection. It
+ * builds what is not a Nest provider yet on what the application context provides; the context
+ * owns the connection, and closing the context closes it.
  */
 export class AppScope {
   readonly db: GameDb;
@@ -29,36 +41,44 @@ export class AppScope {
   readonly dataDir: string;
   /** Runs work in one transaction on `db`; a field, because it is handed on as a scope input. */
   readonly transaction: TransactionRunner;
-  readonly audit: AuditModule;
-  readonly rules: RulesModule;
+  readonly eventLog: EventLogRepository;
+  readonly turns: TurnRepository;
+  readonly explanations: ExplanationRepository;
+  readonly rules: RulesRepository;
   readonly actors: ActorsModule;
   readonly cadence: CadenceModule;
   readonly campaign: CampaignModule;
   readonly narrative: NarrativeModule;
 
-  /** Builds the app-scope modules on an open, migrated database at `dataFile`. */
-  constructor(database: GameDatabase, transaction: TransactionRunner, dataFile: string) {
-    const db = database.connection;
+  /** Builds the app-scope modules of the other domains on the connection the providers share. */
+  constructor(providers: AppScopeProviders) {
+    const db = providers.database.connection;
 
     this.db = db;
-    this.dataFile = dataFile;
-    this.dataDir = path.dirname(dataFile);
-    this.transaction = transaction;
-    this.audit = new AuditModule(db);
-    this.rules = new RulesModule(db);
+    this.dataFile = providers.databaseOptions.file;
+    this.dataDir = path.dirname(this.dataFile);
+    this.transaction = providers.transaction;
+    this.eventLog = providers.eventLog;
+    this.turns = providers.turns;
+    this.explanations = providers.explanations;
+    this.rules = providers.rules;
     this.actors = new ActorsModule(db);
     this.cadence = new CadenceModule(db);
     this.campaign = new CampaignModule(db);
     this.narrative = new NarrativeModule(db);
   }
 
-  /** The app scope on the connection, the transaction runner and the database file of `app`. */
+  /** The app scope on the providers of `app`. */
   static fromContext(app: INestApplicationContext): AppScope {
-    return new AppScope(
-      app.get<GameDatabase>(GameDatabase),
-      app.get<TransactionRunner>(TransactionRunner),
-      app.get<DatabaseOptions>(DatabaseOptions).file
-    );
+    return new AppScope({
+      database: app.get<GameDatabase>(GameDatabase),
+      databaseOptions: app.get<DatabaseOptions>(DatabaseOptions),
+      transaction: app.get<TransactionRunner>(TransactionRunner),
+      eventLog: app.get<EventLogRepository>(EventLogRepository),
+      turns: app.get<TurnRepository>(TurnRepository),
+      explanations: app.get<ExplanationRepository>(ExplanationRepository),
+      rules: app.get<RulesRepository>(RulesRepository)
+    });
   }
 
   /**

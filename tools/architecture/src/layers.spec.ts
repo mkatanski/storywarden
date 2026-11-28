@@ -18,15 +18,13 @@ const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
  * `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and removes it here. This list only shrinks.
  */
 const LIBRARIES_WITHOUT_PORTS = [
-  'audit',
   'campaigns',
   'characters',
   'checks',
   'combat',
   'game-systems',
   'narrative',
-  'play',
-  'rules'
+  'play'
 ];
 
 /**

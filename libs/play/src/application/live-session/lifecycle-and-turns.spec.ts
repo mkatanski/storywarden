@@ -11,11 +11,11 @@ import {
   SqliteRelationshipStateRepository,
   SqliteNarrativeThreadRepository
 } from '@storywarden/narrative/testing';
-import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { listCheckpointLabels } from '@storywarden/campaigns';
 import { gmSessionPaths } from './gm/paths';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -27,7 +27,7 @@ function readCheckpointLabels(dataDir: string, sessionId: string) {
   runMigrations(db);
 
   try {
-    return listCheckpointLabels(new SqliteEventLog(db), sessionId, 20);
+    return listCheckpointLabels(new SqliteEventLogRepository(gameDatabaseOn(db)), sessionId, 20);
   } finally {
     db.close();
   }
@@ -503,7 +503,7 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {

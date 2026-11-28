@@ -42,23 +42,24 @@ export class SessionScope {
     this.actors = new ActorsSessionModule(
       { sessionId, getEventMetadata },
       appScope.actors,
-      appScope.audit
+      appScope.eventLog
     );
-    this.narrative = new NarrativeSessionModule(
-      { sessionId, transaction: appScope.transaction },
-      appScope.narrative,
-      appScope.audit
-    );
+    this.narrative = new NarrativeSessionModule({
+      scope: { sessionId, transaction: appScope.transaction },
+      narrative: appScope.narrative,
+      eventLog: appScope.eventLog,
+      explanations: appScope.explanations
+    });
     this.cadence = new CadenceSessionModule({
       scope: { sessionId, getEventMetadata, transaction: appScope.transaction, system },
       cadence: appScope.cadence,
-      audit: appScope.audit,
+      eventLog: appScope.eventLog,
       actors: campaignScope.actors
     });
     this.campaign = new CampaignSessionModule(
       { sessionId, campaignId: campaign.id, dataDir: appScope.dataDir },
       appScope.campaign,
-      appScope.audit
+      appScope.eventLog
     );
     this.tools = new ToolsModule({
       scope: {
@@ -70,7 +71,7 @@ export class SessionScope {
         getEventMetadata,
         saveCheckpoint: input.saveCheckpoint
       },
-      audit: appScope.audit,
+      eventLog: appScope.eventLog,
       rules: appScope.rules,
       actors: appScope.actors,
       campaign: appScope.campaign,

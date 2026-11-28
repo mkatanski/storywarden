@@ -1,15 +1,15 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from './sqlite-turn.repository';
-import { SqliteEventLog } from './sqlite-event-log.repository';
+import { SqliteEventLogRepository } from './sqlite-event-log.repository';
 
-describe('SqliteEventLog', () => {
+describe('SqliteEventLogRepository', () => {
   it('returns parsed recent events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLog(db);
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     events.append('session_1', 'scene:update', {
       locationId: 'hall',
@@ -42,7 +42,7 @@ describe('SqliteEventLog', () => {
   it('returns owner audit entries in chronological order for audit rendering', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLog(db);
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     events.append('session_1', 'gm_response', { text: 'Visible narration' });
     events.append('session_1', 'dc_assigned', { dc: 15 }, 'owner_audit');
@@ -65,8 +65,9 @@ describe('SqliteEventLog', () => {
   it('auto-populates policy version id for turn-linked events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const events = new SqliteEventLog(db);
+    const database = gameDatabaseOn(db);
+    const turns = new SqliteTurnRepository(database);
+    const events = new SqliteEventLogRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -106,7 +107,7 @@ describe('SqliteEventLog', () => {
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLog(db);
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
     db.prepare(`UPDATE event_log SET visibility = 'secret' WHERE id = 1`).run();
@@ -122,7 +123,7 @@ describe('SqliteEventLog', () => {
   it('names the event when its stored payload is not valid JSON', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const events = new SqliteEventLog(db);
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
     db.prepare(`UPDATE event_log SET payload_json = '{not json' WHERE id = 1`).run();

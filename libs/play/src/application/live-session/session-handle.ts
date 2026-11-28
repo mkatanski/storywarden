@@ -28,7 +28,7 @@ async function draftCampaign(setup: LiveSessionSetup, theme: string): Promise<Ca
     playMode
   });
 
-  setup.appScope.audit.eventLog.append(sessionId, 'campaign_drafted', {
+  setup.appScope.eventLog.append(sessionId, 'campaign_drafted', {
     canonEntryId: result.canonEntryId,
     canonPromoted: result.canonPromoted,
     files: result.files,
@@ -55,9 +55,8 @@ export function createSessionHandle(
   narration: LiveNarration
 ): SessionHandle {
   const { appScope, campaignScope, sessionScope, activeCampaign, campaignId, sessionId } = setup;
-  const { eventLog, turns, explanations } = appScope.audit;
+  const { eventLog, turns, explanations, rules } = appScope;
   const { campaigns } = appScope.campaign;
-  const { rules } = appScope.rules;
   const audit = createSessionAudit({
     campaignId,
     sessionId,

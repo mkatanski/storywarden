@@ -1,5 +1,5 @@
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-import { turnRecordSchema, type TurnRecord } from './rows';
+import { turnRecordSchema, type TurnRecord } from '../../../domain/turn.types';
 
 const TURN_COLUMNS = `
   id,

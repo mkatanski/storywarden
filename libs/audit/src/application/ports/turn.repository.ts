@@ -1,0 +1,31 @@
+import type { StartedTurn, TurnRecord } from '../../domain/turn.types';
+
+export type StartTurnInput = { sessionId: string; policyVersionId: number };
+
+export type CompleteTurnInput = {
+  id: string;
+  playerInputEventId: number;
+  gmResponseEventId: number;
+};
+
+export type RecordGmResponseEventIdInput = { id: string; gmResponseEventId: number };
+
+export type FailTurnInput = {
+  id: string;
+  playerInputEventId?: number | null;
+  gmResponseEventId?: number | null;
+};
+
+/**
+ * The turns of every session. A turn links the player input and the GM response events, and pins
+ * the policy version that was active when it started.
+ */
+export abstract class TurnRepository {
+  abstract start(input: StartTurnInput): StartedTurn;
+  abstract complete(input: CompleteTurnInput): void;
+  abstract recordGmResponseEventId(input: RecordGmResponseEventIdInput): void;
+  /** Marks an in-progress turn failed; a string is the turn id. */
+  abstract fail(input: string | FailTurnInput): void;
+  abstract get(id: string): TurnRecord | null;
+  abstract getLatestForSession(sessionId: string): TurnRecord | null;
+}

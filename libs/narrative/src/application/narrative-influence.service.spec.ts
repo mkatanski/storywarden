@@ -2,10 +2,10 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn } from '@storywarden/core/testing';
+import { transactionRunnerOn, gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import {
-  SqliteEventLog,
+  SqliteEventLogRepository,
   SqliteExplanationRepository,
   SqliteTurnRepository
 } from '@storywarden/audit/testing';
@@ -35,10 +35,11 @@ function seedPendingInfluence() {
     activePolicyVersion: 1
   });
   const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
-  const turns = new SqliteTurnRepository(db);
+  const database = gameDatabaseOn(db);
+  const turns = new SqliteTurnRepository(database);
   const turn = turns.start({ sessionId, policyVersionId: 1 });
-  const eventLog = new SqliteEventLog(db);
-  const explanations = new SqliteExplanationRepository(db);
+  const eventLog = new SqliteEventLogRepository(database);
+  const explanations = new SqliteExplanationRepository(database);
   const pending = new SqlitePendingNarrativeInfluenceRepository(db);
   const service = new NarrativeInfluenceService({
     sessionId,

@@ -7,7 +7,7 @@ import type {
   relationshipEdgeSchema,
   rulesSectionSchema,
   sourceAttributionSchema
-} from '../../../domain/rules.types';
+} from './rules.types';
 
 export type SourceAttribution = z.infer<typeof sourceAttributionSchema>;
 

@@ -25,7 +25,7 @@ export type LiveNarration = {
 export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
   const { appScope, campaignScope, sessionScope } = setup;
   const { campaignId, dataDir, sessionId } = setup;
-  const { eventLog, turns } = appScope.audit;
+  const { eventLog, turns, rules } = appScope;
   const { campaigns, sessions } = appScope.campaign;
   const gm = createGmSession({
     runtime: setup.agentRuntime,
@@ -47,7 +47,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     rulesPackId: campaignScope.rulesPack.id,
     sessions,
     eventLog,
-    rules: appScope.rules.rules,
+    rules,
     characterScope: campaignScope.actors.characterScope,
     narrativeContextService: campaignScope.narrative.narrativeContextService,
     cadenceService: sessionScope.cadence.cadenceService,

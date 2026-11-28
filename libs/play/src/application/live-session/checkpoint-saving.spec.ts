@@ -14,7 +14,7 @@ describe('saveSessionCheckpoint', () => {
     const { storage, campaignScope } = await createSessionFixture();
 
     const checkpointId = await saveSessionCheckpoint(campaignScope, SESSION_ID, 'camp');
-    const latest = defined(storage.audit.eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
+    const latest = defined(storage.eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
 
     expect(checkpointId).toEqual(expect.any(String));
     expect(latest.kind).toBe('checkpoint_saved');

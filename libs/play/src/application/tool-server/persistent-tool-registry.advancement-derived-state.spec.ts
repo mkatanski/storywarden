@@ -24,6 +24,7 @@ import {
 } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -193,7 +194,7 @@ describe('createPersistentToolRegistry', () => {
     const effects = new SqliteRuntimeSubjectEffectRepository(db);
     const policyVersions = new SqlitePolicyVersionRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
