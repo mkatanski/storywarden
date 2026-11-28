@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteEventLog, SqliteTurnRepository } from '@storywarden/audit/testing';
 import { CharacterReconciliationRecorder } from './character-reconciliation-recorder';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
@@ -21,13 +21,13 @@ function seedRecorder(getEventMetadata: () => EventMetadata | undefined = () => 
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0'
   });
-  const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+  const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
   const turns = new SqliteTurnRepository(db);
   const eventLog = new SqliteEventLog(db);
   const resources = new SqliteRuntimeSubjectResourceRepository(db);

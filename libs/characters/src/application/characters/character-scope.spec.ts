@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { CharacterScope } from './character-scope';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
@@ -11,16 +11,15 @@ const SYSTEM_MODULE_VERSION = '0.2.0';
 function createSeededScope() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const campaigns = new SqliteCampaignRepository(db);
   const characters = new SqliteCharacterRepository(db);
 
-  const campaignId = campaigns.create({
+  const campaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     name: 'Scoped',
     playMode: 'solo'
   });
-  const otherCampaignId = campaigns.create({
+  const otherCampaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     name: 'Other',

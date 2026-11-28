@@ -5,7 +5,7 @@ import { EffectStateService } from '../application/state/effect-state.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
 import { ResourceStateService } from '../application/state/resource-state.service';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
 import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
 import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
@@ -26,24 +26,22 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
   const characters = new SqliteCharacterRepository(db);
   const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
   const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-  const sessions = new SqliteSessionRepository(db);
-  const campaignId = campaigns.create({
+  const campaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     name: 'Ashfall',
     playMode: 'solo'
   });
-  const otherCampaignId = campaigns.create({
+  const otherCampaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     name: 'Blackglass',
     playMode: 'solo'
   });
-  const sessionId = sessions.ensure({ id: 'session_1', campaignId, title: 'Runtime Session' });
+  const sessionId = seedSession(db, { id: 'session_1', campaignId, title: 'Runtime Session' });
 
   characters.upsert({
     id: 'pc_1',

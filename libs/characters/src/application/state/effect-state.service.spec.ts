@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
@@ -16,9 +16,8 @@ function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
   const characters = new SqliteCharacterRepository(db);
-  const campaignId = campaigns.create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',

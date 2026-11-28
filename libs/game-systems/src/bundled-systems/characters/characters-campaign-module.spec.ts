@@ -9,7 +9,7 @@ import {
   ActorsModule,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { loadPinnedSystemModule } from '../../infrastructure/system-module.loader';
 import { REPO_SYSTEMS_ROOT } from '../../testing/systems-root';
 import { RulesModule } from '@storywarden/rules';
@@ -35,7 +35,7 @@ function buildModule(
   tempDirs.push(dataDir);
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: system.id,

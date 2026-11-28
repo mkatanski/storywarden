@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { AuditModule } from './audit.module';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 describe('AuditModule', () => {
@@ -9,13 +9,13 @@ describe('AuditModule', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const audit = new AuditModule(db);
-    const campaignId = new SqliteCampaignRepository(db).create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+    const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
 
     const turn = audit.turns.start({ sessionId, policyVersionId: 1 });
     const eventId = audit.eventLog.append(sessionId, 'dc_assigned', { dc: 15 }, 'owner_audit', {

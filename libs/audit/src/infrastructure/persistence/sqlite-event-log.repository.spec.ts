@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from './sqlite-turn.repository';
 import { SqliteEventLog } from './sqlite-event-log.repository';
 
@@ -65,12 +65,10 @@ describe('SqliteEventLog', () => {
   it('auto-populates policy version id for turn-linked events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
 
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -78,7 +76,7 @@ describe('SqliteEventLog', () => {
       activePolicyVersion: 1
     });
 
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 1'
     });
