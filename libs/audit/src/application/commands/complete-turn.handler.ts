@@ -11,6 +11,7 @@ import { CompleteTurnCommand } from './complete-turn.command';
 export class CompleteTurnHandler implements ICommandHandler<CompleteTurnCommand> {
   constructor(private readonly turns: TurnRepository) {}
 
+  // The turn id alone names the turn; the command carries the session as every command does.
   execute({ request }: CompleteTurnCommand): Promise<void> {
     return promiseTry(() => {
       this.turns.complete(request);

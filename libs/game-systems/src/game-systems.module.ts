@@ -16,13 +16,12 @@ export type GameSystemsModuleOptions = {
 };
 
 /**
- * The game systems context: the systems root the app passes in (`GameSystemsOptions`), the
- * built-in advancement providers, the registry of the installed system modules, which discovers,
- * validates and loads them under that root, and the module inspector the authoring checker reads
- * module folders with. Listing the
- * installed modules, loading a pinned one and checking them for module:check are queries, whose
- * handlers the buses of the root module's `CqrsModule` find here. It imports no context module, so
- * module-check can boot it on its own.
+ * The game systems context: the systems root the app passes in (`GameSystemsOptions`), the built-in
+ * advancement providers, the registry of the installed system modules, which discovers, validates
+ * and loads them under that root, and the module inspector the authoring checker reads module
+ * folders with. Listing the installed modules, loading a pinned one and checking them for
+ * module:check are queries, whose handlers the buses of the root module's `CqrsModule` find here.
+ * It imports no context module, so module-check can boot it on its own.
  */
 @Module({})
 export class GameSystemsModule {

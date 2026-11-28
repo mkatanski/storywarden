@@ -11,6 +11,7 @@ import { RecordGmResponseCommand } from './record-gm-response.command';
 export class RecordGmResponseHandler implements ICommandHandler<RecordGmResponseCommand> {
   constructor(private readonly turns: TurnRepository) {}
 
+  // The turn id alone names the turn; the command carries the session as every command does.
   execute({ request }: RecordGmResponseCommand): Promise<void> {
     return promiseTry(() => {
       this.turns.recordGmResponseEventId(request);

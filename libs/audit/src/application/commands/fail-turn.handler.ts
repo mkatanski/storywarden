@@ -11,6 +11,7 @@ import { FailTurnCommand } from './fail-turn.command';
 export class FailTurnHandler implements ICommandHandler<FailTurnCommand> {
   constructor(private readonly turns: TurnRepository) {}
 
+  // The turn id alone names the turn; the command carries the session as every command does.
   execute({ request }: FailTurnCommand): Promise<void> {
     return promiseTry(() => {
       this.turns.fail(request);

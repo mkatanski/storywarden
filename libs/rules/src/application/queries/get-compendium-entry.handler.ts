@@ -6,7 +6,10 @@ import { RulesSystemSource } from '../ports/rules-system-source.port';
 import { pinnedRulesPackId } from '../rules-pack';
 import { GetCompendiumEntryQuery } from './get-compendium-entry.query';
 
-/** Looks the record up in the pinned pack only. */
+/**
+ * Looks the record up in the pinned pack only. The pinned pack id is set after the request, so a
+ * request that carries a `packId` of its own cannot override it.
+ */
 @QueryHandler(GetCompendiumEntryQuery)
 export class GetCompendiumEntryHandler implements IQueryHandler<GetCompendiumEntryQuery> {
   constructor(
@@ -17,8 +20,8 @@ export class GetCompendiumEntryHandler implements IQueryHandler<GetCompendiumEnt
   execute({ campaign, request }: GetCompendiumEntryQuery): Promise<CompendiumRecord | null> {
     return promiseTry(() =>
       this.rules.getCompendiumEntry({
-        packId: pinnedRulesPackId(this.systems, campaign),
-        ...request
+        ...request,
+        packId: pinnedRulesPackId(this.systems, campaign)
       })
     );
   }

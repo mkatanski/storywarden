@@ -6,7 +6,10 @@ import { RulesSystemSource } from '../ports/rules-system-source.port';
 import { pinnedRulesPackId } from '../rules-pack';
 import { GetPlayBundleQuery } from './get-play-bundle.query';
 
-/** Builds the bundle from the pinned pack only. */
+/**
+ * Builds the bundle from the pinned pack only. The pinned pack id is set after the request, so a
+ * request that carries a `packId` of its own cannot override it.
+ */
 @QueryHandler(GetPlayBundleQuery)
 export class GetPlayBundleHandler implements IQueryHandler<GetPlayBundleQuery> {
   constructor(
@@ -16,7 +19,7 @@ export class GetPlayBundleHandler implements IQueryHandler<GetPlayBundleQuery> {
 
   execute({ campaign, request }: GetPlayBundleQuery): Promise<PlayBundle | null> {
     return promiseTry(() =>
-      this.rules.buildPlayBundle({ packId: pinnedRulesPackId(this.systems, campaign), ...request })
+      this.rules.buildPlayBundle({ ...request, packId: pinnedRulesPackId(this.systems, campaign) })
     );
   }
 }

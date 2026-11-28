@@ -129,6 +129,66 @@ describe('the compendium queries', () => {
     });
   });
 
+  it('read the pinned pack even when a request carries a pack id of its own', async () => {
+    const fixture = await setup();
+    const { queryBus } = fixture;
+    // Not literals, so TypeScript lets each request carry a property its type does not name.
+    const entryRequest = { kind: 'spell', idOrName: 'Ember Dart', packId: 'other@1.0.0' };
+    const recordsRequest = { kind: 'spell', packId: 'other@1.0.0' };
+    const relatedRequest = { ref: { kind: 'class', id: 'mage' }, packId: 'other@1.0.0' };
+    const bundleRequest = { recipeId: 'spell_use', focusRefs: [], packId: 'other@1.0.0' };
+
+    await queryBus.execute(new GetCompendiumEntryQuery(campaign, entryRequest));
+    await queryBus.execute(new GetCompendiumRecordsQuery(campaign, recordsRequest));
+    await queryBus.execute(new GetRelatedRecordsQuery(campaign, relatedRequest));
+    await queryBus.execute(new GetPlayBundleQuery(campaign, bundleRequest));
+
+    expect(fixture.getCompendiumEntry).toHaveBeenCalledWith({ ...entryRequest, packId });
+    expect(fixture.searchCompendium).toHaveBeenCalledWith({ ...recordsRequest, packId });
+    expect(fixture.getRelated).toHaveBeenCalledWith({ ...relatedRequest, packId });
+    expect(fixture.buildPlayBundle).toHaveBeenCalledWith({ ...bundleRequest, packId });
+  });
+
+  it("return the pinned pack's record, not another pack's, for a request that names the other pack", async () => {
+    const { queryBus, rules } = await openRules();
+    const mage = (summary: string) => ({
+      kind: 'class',
+      id: 'mage',
+      name: 'Mage',
+      aliases: [],
+      summary,
+      tags: [],
+      facets: [],
+      linkedRules: [],
+      relationships: [],
+      source: [{ sourceId: 'core', citation: 'Core Rules' }],
+      data: {}
+    });
+    const definitions = {
+      kinds: [{ id: 'class', dataSchema: 'schemas/class.yaml' }],
+      relationshipKinds: []
+    };
+    rules.indexPack({
+      id: packId,
+      system: 'example-fantasy',
+      version: '0.2.0',
+      sections: [],
+      compendium: { definitions, records: [mage('The pinned mage.')], recipes: [] }
+    });
+    rules.indexPack({
+      id: 'other@1.0.0',
+      system: 'other',
+      version: '1.0.0',
+      sections: [],
+      compendium: { definitions, records: [mage("The other pack's mage.")], recipes: [] }
+    });
+    const request = { kind: 'class', idOrName: 'mage', packId: 'other@1.0.0' };
+
+    await expect(
+      queryBus.execute(new GetCompendiumEntryQuery(campaign, request))
+    ).resolves.toMatchObject({ summary: 'The pinned mage.' });
+  });
+
   it('answer null when the pack has no such entry or recipe', async () => {
     const fixture = await setup();
     fixture.getCompendiumEntry.mockReturnValue(null);

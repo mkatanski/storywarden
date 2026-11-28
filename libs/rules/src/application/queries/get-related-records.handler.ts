@@ -6,7 +6,10 @@ import { RulesSystemSource } from '../ports/rules-system-source.port';
 import { pinnedRulesPackId } from '../rules-pack';
 import { GetRelatedRecordsQuery } from './get-related-records.query';
 
-/** Follows the relationships of the pinned pack only. */
+/**
+ * Follows the relationships of the pinned pack only. The pinned pack id is set after the request,
+ * so a request that carries a `packId` of its own cannot override it.
+ */
 @QueryHandler(GetRelatedRecordsQuery)
 export class GetRelatedRecordsHandler implements IQueryHandler<GetRelatedRecordsQuery> {
   constructor(
@@ -16,7 +19,7 @@ export class GetRelatedRecordsHandler implements IQueryHandler<GetRelatedRecords
 
   execute({ campaign, request }: GetRelatedRecordsQuery): Promise<RelatedRecordResult[]> {
     return promiseTry(() =>
-      this.rules.getRelated({ packId: pinnedRulesPackId(this.systems, campaign), ...request })
+      this.rules.getRelated({ ...request, packId: pinnedRulesPackId(this.systems, campaign) })
     );
   }
 }

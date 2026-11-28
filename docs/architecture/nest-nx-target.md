@@ -2969,7 +2969,8 @@ open, or had to deviate:
   `{ packId, term }` with a required `packId`, as every compendium lookup does, and the FTS query
   lost its unscoped branch. A type-level spec pins that every lookup's pack id is a required
   string, and the spec that showed an unscoped search return both packs now shows a search read
-  only its own. The handlers take the pack from the pin, so no tool can name another pack.
+  only its own. The handlers take the pack from the pin and set it after the request's fields, so
+  neither a tool nor a request that carries a `packId` of its own can name another pack.
 - **`rules_lookup` carries its turn (SW-42's part).** The handler appends with `session.turn`, read
   at the append, so a lookup during a GM turn belongs to that turn, and a failed search never reads
   the turn. With a corrupt turn context file `lookup_rules` now fails at its append and logs
