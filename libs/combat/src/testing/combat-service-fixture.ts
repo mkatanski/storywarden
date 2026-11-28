@@ -4,7 +4,6 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
@@ -41,7 +40,6 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
   const turns = new DrizzleTurnRepository(drizzle);
