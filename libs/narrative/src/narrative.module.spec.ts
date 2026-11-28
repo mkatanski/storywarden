@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { CqrsModule } from '@nestjs/cqrs';
+import { CommandBus, CqrsModule, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
+import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
@@ -17,14 +18,14 @@ import {
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { NarrativeModule } from './narrative.module';
-import { NarrativeContextService } from './application/narrative-context.service';
+import { RegisterNarrativeRefCommand } from './application/commands/register-narrative-ref.command';
 import { NarrativeInfluenceService } from './application/narrative-influence.service';
-import { NarrativeStateService } from './application/narrative-state.service';
 import { NarrativeConsequenceRepository } from './application/ports/narrative-consequence.repository';
 import { NarrativeRefRepository } from './application/ports/narrative-ref.repository';
 import { NarrativeThreadRepository } from './application/ports/narrative-thread.repository';
 import { PendingNarrativeInfluenceRepository } from './application/ports/pending-narrative-influence.repository';
 import { RelationshipStateRepository } from './application/ports/relationship-state.repository';
+import { GetNarrativeContextQuery } from './application/queries/get-narrative-context.query';
 import { DrizzleNarrativeConsequenceRepository } from './infrastructure/persistence/drizzle-narrative-consequence.repository';
 import { DrizzleNarrativeRefRepository } from './infrastructure/persistence/drizzle-narrative-ref.repository';
 import { DrizzleNarrativeThreadRepository } from './infrastructure/persistence/drizzle-narrative-thread.repository';
@@ -47,8 +48,6 @@ class NarrativeConsumer {
     readonly consequences: NarrativeConsequenceRepository,
     readonly threads: NarrativeThreadRepository,
     readonly pendingInfluences: PendingNarrativeInfluenceRepository,
-    readonly narrativeState: NarrativeStateService,
-    readonly narrativeContext: NarrativeContextService,
     readonly narrativeInfluence: NarrativeInfluenceService,
     readonly narrativeStateTools: NarrativeStateTools,
     readonly narrativeInfluenceTools: NarrativeInfluenceTools
@@ -62,12 +61,15 @@ class NoCombatants extends CombatantRemoval {
   }
 }
 
+const idSchema = z.object({ id: z.string() });
+
 const openModules: TestingModule[] = [];
 
 async function compileNarrativeModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The root module's buses, which the rules tools of the imported `RulesModule` inject.
+      // The buses the narrative handlers register on, as `PlayModule` imports them; the rules tools
+      // of the imported `RulesModule` inject them too.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({
@@ -100,6 +102,8 @@ async function compileNarrativeModule() {
     providers: [NarrativeConsumer]
   }).compile();
   openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps.
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -108,7 +112,7 @@ afterEach(async () => {
 });
 
 describe('NarrativeModule', () => {
-  it('exports each repository port, bound to its Drizzle adapter, its services and its tools', async () => {
+  it('exports each repository port, bound to its Drizzle adapter, the influence service and its tools', async () => {
     const consumer = (await compileNarrativeModule()).get(NarrativeConsumer);
 
     expect(consumer.narrativeRefs).toBeInstanceOf(DrizzleNarrativeRefRepository);
@@ -116,14 +120,12 @@ describe('NarrativeModule', () => {
     expect(consumer.consequences).toBeInstanceOf(DrizzleNarrativeConsequenceRepository);
     expect(consumer.threads).toBeInstanceOf(DrizzleNarrativeThreadRepository);
     expect(consumer.pendingInfluences).toBeInstanceOf(DrizzlePendingNarrativeInfluenceRepository);
-    expect(consumer.narrativeState).toBeInstanceOf(NarrativeStateService);
-    expect(consumer.narrativeContext).toBeInstanceOf(NarrativeContextService);
     expect(consumer.narrativeInfluence).toBeInstanceOf(NarrativeInfluenceService);
     expect(consumer.narrativeStateTools).toBeInstanceOf(NarrativeStateTools);
     expect(consumer.narrativeInfluenceTools).toBeInstanceOf(NarrativeInfluenceTools);
   });
 
-  it("plays one campaign's narrative state, context and influence through the exported services and tools", async () => {
+  it("plays one campaign's narrative state, context and influence through the buses, the influence service and the tools", async () => {
     const moduleRef = await compileNarrativeModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const consumer = moduleRef.get(NarrativeConsumer);
@@ -138,19 +140,25 @@ describe('NarrativeModule', () => {
     const session: SessionContext = { ...campaign, sessionId };
     const eventLog = moduleRef.get<EventLogRepository>(EventLogRepository);
 
+    const commandBus = moduleRef.get(CommandBus);
+    const tools = createToolRegistry(
+      [consumer.narrativeStateTools, consumer.narrativeInfluenceTools],
+      { turnContextAvailable: true }
+    ).forSession({ ...session, turn: { turnId: turn.id, policyVersionId: 1 } });
+
     for (const refId of ['seer', 'oracle']) {
-      consumer.narrativeState.registerNarrativeRef(campaign, {
-        refKind: 'npc',
-        refId,
-        displayName: refId
-      });
+      await commandBus.execute(
+        new RegisterNarrativeRefCommand(session, { refKind: 'npc', refId, displayName: refId })
+      );
     }
-    const relationship = consumer.narrativeState.upsertRelationshipState(campaign, {
-      kind: 'trust',
-      source: { kind: 'npc', id: 'seer' },
-      target: { kind: 'npc', id: 'oracle' },
-      summary: 'The seer trusts the oracle.'
-    });
+    const relationship = idSchema.parse(
+      await tools.execute('upsert_relationship_state', {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'seer' },
+        target: { kind: 'npc', id: 'oracle' },
+        summary: 'The seer trusts the oracle.'
+      })
+    );
     consumer.pendingInfluences.enqueue({
       explanationRef: 'influence-1',
       turnId: turn.id,
@@ -170,20 +178,24 @@ describe('NarrativeModule', () => {
       }
     );
 
-    expect(() =>
-      consumer.narrativeState.upsertRelationshipState(campaign, {
+    await expect(
+      tools.execute('upsert_relationship_state', {
         kind: 'rivalry',
         source: { kind: 'npc', id: 'seer' },
         target: { kind: 'npc', id: 'oracle' },
         summary: 'Unknown kind.'
       })
-    ).toThrow('Unknown relationship kind: rivalry');
+    ).rejects.toThrow('Unknown relationship kind: rivalry');
     expect(
-      consumer.narrativeContext.buildNarrativeContext(campaign, {
-        sceneRefIds: { npcIds: ['seer'], locationId: null },
-        partyCharacterIds: [],
-        perCategoryLimit: 3
-      }).relationships
+      (
+        await moduleRef.get(QueryBus).execute(
+          new GetNarrativeContextQuery(campaign, {
+            sceneRefIds: { npcIds: ['seer'], locationId: null },
+            partyCharacterIds: [],
+            perCategoryLimit: 3
+          })
+        )
+      ).relationships
     ).toEqual([expect.objectContaining({ id: relationship.id })]);
     expect(
       consumer.narrativeInfluence.finalizePending(session, {
@@ -193,11 +205,6 @@ describe('NarrativeModule', () => {
       })
     ).toEqual([expect.objectContaining({ explanationRef: 'influence-1', outcomeEventId })]);
     expect(consumer.pendingInfluences.listByTurn(turn.id)).toEqual([]);
-
-    const tools = createToolRegistry(
-      [consumer.narrativeStateTools, consumer.narrativeInfluenceTools],
-      { turnContextAvailable: true }
-    ).forSession({ ...session, turn: { turnId: turn.id, policyVersionId: 1 } });
 
     await expect(tools.execute('list_narrative_state', {})).resolves.toMatchObject({
       relationships: [expect.objectContaining({ id: relationship.id })]
