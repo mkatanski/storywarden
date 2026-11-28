@@ -119,3 +119,52 @@ describe('@nx/enforce-module-boundaries', () => {
     ).toEqual([]);
   });
 });
+
+describe('imports of other projects', () => {
+  const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports';
+  const restricted = (source: string) =>
+    `'${source}' import is restricted from being used by a pattern. Import another project only through an entry point its package.json exports; apps and e2e projects export none.`;
+  const importFrom = (source: string) => `import { probe } from '${source}';`;
+
+  // The boundary rule stops at an import it cannot resolve to a project, so these fall to the
+  // entry-point patterns of eslint/layers.mjs.
+  it.each([
+    [
+      'libs/combat/src/application/probe.ts',
+      '@storywarden/characters/src/domain/advancement.types'
+    ],
+    ['libs/combat/src/application/probe.ts', '@storywarden/characters/domain'],
+    ['libs/combat/src/domain/probe.ts', '@storywarden/characters/src'],
+    ['libs/play/src/application/probe.ts', '@storywarden/mcp-server'],
+    ['libs/play/src/application/probe.ts', '@storywarden/tui'],
+    ['libs/combat/src/testing/probe.ts', '@storywarden/core/src/database'],
+    ['libs/combat/src/application/probe.spec.ts', '@storywarden/characters/src/index'],
+    ['apps/mcp-server-e2e/src/support/probe.ts', '@storywarden/mcp-server'],
+    ['tools/architecture/src/probe.ts', '@storywarden/tui']
+  ])('reject %s importing %s', async (file, source) => {
+    expect(await lintWithRule(RESTRICTED_IMPORTS, file, importFrom(source))).toEqual([
+      restricted(source)
+    ]);
+  });
+
+  it('reject a deep import from a domain even with import type', async () => {
+    const source = '@storywarden/characters/src/domain/advancement.types';
+
+    expect(
+      await lintWithRule(
+        RESTRICTED_IMPORTS,
+        'libs/combat/src/domain/probe.ts',
+        `import type { Probe } from '${source}';`
+      )
+    ).toEqual([restricted(source)]);
+  });
+
+  it.each([
+    ['libs/combat/src/application/probe.ts', '@storywarden/characters'],
+    ['libs/combat/src/application/probe.ts', '@storywarden/core/database'],
+    ['libs/combat/src/application/probe.spec.ts', '@storywarden/audit/testing'],
+    ['apps/mcp-server-e2e/src/support/probe.ts', '@storywarden/play/testing']
+  ])('accept %s importing the entry point %s', async (file, source) => {
+    expect(await lintWithRule(RESTRICTED_IMPORTS, file, importFrom(source))).toEqual([]);
+  });
+});

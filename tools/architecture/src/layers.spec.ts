@@ -72,6 +72,24 @@ describe('the layer rule', () => {
   });
 
   it.each([
+    ['libs/combat/src/domain/probe.ts', '..'],
+    ['libs/combat/src/domain/probe.ts', '../'],
+    ['libs/combat/src/domain/nested/probe.ts', '../..'],
+    ['libs/combat/src/domain/probe.ts', '../index'],
+    ['libs/combat/src/domain/probe.ts', '../combat.module'],
+    ['libs/combat/src/application/probe.ts', '../combat-session.module'],
+    ['libs/combat/src/infrastructure/persistence/probe.ts', '../../index'],
+    ['libs/combat/src/presenters/mcp/probe.ts', '../../combat.module']
+  ])('rejects %s importing the root file %s', async (file, source) => {
+    const messages = await lint(file, importFrom(source));
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(
+      /^'.+' import is restricted from being used by a pattern\. \w+\/ imports no file at the root of its library: index\.ts and the module files reach every layer\.$/
+    );
+  });
+
+  it.each([
     ['libs/combat/src/domain/probe.ts', './combat.types'],
     ['libs/combat/src/domain/nested/probe.ts', '../combat.types'],
     ['libs/combat/src/application/probe.ts', '../domain/combat.types'],
@@ -140,19 +158,35 @@ describe('the layer rule', () => {
     expect(withoutPorts.sort()).toEqual(LIBRARIES_WITHOUT_PORTS);
   });
 
-  it('matches relative paths exactly, because no folder inside a layer carries the name of a layer or testing', () => {
-    const libraries = workspaceProjects().filter((project) => project.root.startsWith('libs/'));
-    const misnamed = libraries.flatMap((library) =>
-      LAYERS.map((layer) => path.join(library.root, 'src', layer))
-        .filter((layerRoot) => existsSync(path.join(workspaceRoot, layerRoot)))
-        .flatMap((layerRoot) =>
-          foldersUnder(layerRoot).filter((folder) =>
-            [...LAYERS, 'testing'].includes(path.basename(folder))
-          )
-        )
-    );
+  describe('matches relative paths exactly', () => {
+    const layerRoots = workspaceProjects()
+      .filter((project) => project.root.startsWith('libs/'))
+      .flatMap((library) => LAYERS.map((layer) => path.join(library.root, 'src', layer)))
+      .filter((layerRoot) => existsSync(path.join(workspaceRoot, layerRoot)));
 
-    expect(misnamed).toEqual([]);
+    it('because no folder inside a layer carries the name of a layer or testing', () => {
+      const misnamed = layerRoots.flatMap((layerRoot) =>
+        foldersUnder(layerRoot).filter((folder) =>
+          [...LAYERS, 'testing'].includes(path.basename(folder))
+        )
+      );
+
+      expect(misnamed).toEqual([]);
+    });
+
+    it('because no index or module file inside a layer has a folder next to it', () => {
+      const climbable = layerRoots.flatMap((layerRoot) =>
+        foldersUnder(layerRoot).filter((folder) => {
+          const entries = readdirSync(path.join(workspaceRoot, folder), { withFileTypes: true });
+          return (
+            entries.some((entry) => entry.isDirectory()) &&
+            entries.some((entry) => /^(?:index|[\w.-]+\.module)\.tsx?$/.test(entry.name))
+          );
+        })
+      );
+
+      expect(climbable).toEqual([]);
+    });
   });
 });
 
