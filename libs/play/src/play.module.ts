@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
 import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import type { ToolProvider } from '@storywarden/core/mcp';
 import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
@@ -60,13 +61,13 @@ export type PlayModuleOptions = {
 };
 
 /**
- * The root module of the runtime: the configuration, the database and the agent runtime, every
- * context library, the context port bindings, and play's own providers: the facade, the live
- * sessions, the session startup and the tool registries. The apps' root modules import it (the
- * TUI's `TuiModule`, the MCP server's `McpServerModule`), and play's `testing/` creates an
- * application context of it for specs (`createPlayApplication`). It exports what the MCP server
- * needs to serve the tools of one session: the game system registry, the tool registries, the
- * session startup and the turn context files.
+ * The root module of the runtime: the configuration, the database and the agent runtime, the
+ * command, query and event buses, every context library, the context port bindings, and play's own
+ * providers: the facade, the live sessions, the session startup and the tool registries. The apps'
+ * root modules import it (the TUI's `TuiModule`, the MCP server's `McpServerModule`), and play's
+ * `testing/` creates an application context of it for specs (`createPlayApplication`). It exports
+ * what the MCP server needs to serve the tools of one session: the game system registry, the tool
+ * registries, the session startup and the turn context files.
  */
 @Module({})
 export class PlayModule {
@@ -94,6 +95,9 @@ export class PlayModule {
           useFactory: (config: AppConfig) =>
             new DatabaseOptions(dataFile ?? databaseFileIn(path.resolve(config.dataDir)))
         }),
+        // Global, and imported once per application context: every context module's handlers
+        // register on these buses when the context bootstraps.
+        CqrsModule.forRoot(),
         AuditModule,
         RulesModule,
         CharactersModule,

@@ -38,7 +38,8 @@ async function runSingleExample(
   try {
     runtime = await createExampleRuntime(pin, example.characters, openContext);
 
-    // Await before `finally` closes the runtime: cadence examples resolve asynchronously.
+    // Await before `finally` closes the runtime: cadence and resolution examples resolve
+    // asynchronously.
     const actual = await executeExample(runtime, example);
 
     return {

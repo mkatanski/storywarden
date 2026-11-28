@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import { TurnRepository } from '@storywarden/audit';
 import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
@@ -13,7 +14,6 @@ import {
 import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
 import { CombatService } from '@storywarden/combat';
 import { GameSystemRegistry, type ModuleExample } from '@storywarden/game-systems';
-import { ChecksService } from '@storywarden/checks';
 import { campaignContextOf } from '../play-contexts';
 
 /**
@@ -24,13 +24,14 @@ import { campaignContextOf } from '../play-contexts';
 export type OpenExampleContext = () => Promise<INestApplicationContext>;
 
 export type ExampleRuntime = {
-  /** The example's campaign, which the check, resource, effect and recovery services take. */
+  /** The example's campaign, which the resource, effect and recovery services take. */
   campaign: CampaignContext;
-  /** The example's session, in its turn, which the combat service takes. */
+  /** The example's session, in its turn, which the check commands and the combat service take. */
   session: SessionContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
-  checksService: ChecksService;
+  /** The context's command bus, which dispatches the check commands. */
+  commandBus: CommandBus;
   resourceService: ResourceStateService;
   effectService: EffectStateService;
   recoveryService: RecoveryStateService;
@@ -119,7 +120,7 @@ export async function createExampleRuntime(
       session,
       characterSchemaValidator,
       characterRepo,
-      checksService: app.get(ChecksService),
+      commandBus: app.get(CommandBus),
       resourceService: app.get(ResourceStateService),
       effectService: app.get(EffectStateService),
       recoveryService: app.get(RecoveryStateService),

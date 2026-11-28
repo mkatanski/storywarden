@@ -1,4 +1,4 @@
-import type { CampaignContext, SystemModulePin } from '@storywarden/shared/domain';
+import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
 import {
   ChecksSystemSource,
   type ChecksSystem
@@ -12,6 +12,13 @@ export const checksPin: SystemModulePin = {
 
 /** The campaign a spec resolves checks in, pinned to `checksPin`. */
 export const checksCampaign: CampaignContext = { campaignId: 'campaign-1', system: checksPin };
+
+/** A session of `checksCampaign`, in a turn. */
+export const checksSession: SessionContext = {
+  ...checksCampaign,
+  sessionId: 'session-1',
+  turn: { turnId: 'turn-1', policyVersionId: 1 }
+};
 
 /**
  * The system source game-systems binds, over one module a spec hands in: it answers `pin` (by

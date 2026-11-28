@@ -1,19 +1,20 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createFakeEventLog } from '@storywarden/audit/testing';
-import type { SessionContext } from '@storywarden/shared/domain';
-import type { CheckResolutionResult } from '../../domain/check.types';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { createChecksService } from '../../testing/checks-service-fixture';
+import { ResolveAttackCommand } from '../../application/commands/resolve-attack.command';
+import { ResolveAttackHandler } from '../../application/commands/resolve-attack.handler';
+import { ResolveCheckCommand } from '../../application/commands/resolve-check.command';
+import { ResolveCheckHandler } from '../../application/commands/resolve-check.handler';
+import { ResolveContestCommand } from '../../application/commands/resolve-contest.command';
+import { ResolveContestHandler } from '../../application/commands/resolve-contest.handler';
+import { ResolveSaveCommand } from '../../application/commands/resolve-save.command';
+import { ResolveSaveHandler } from '../../application/commands/resolve-save.handler';
+import { closeChecks, openChecks } from '../../testing/checks-fixture';
+import { checksSession as session } from '../../testing/checks-systems';
 import { ChecksTools } from './checks.tools';
 
-/** The session the tools serve, in a turn: a check's event still carries no turn metadata. */
-const session: SessionContext = {
-  campaignId: 'campaign-1',
-  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
-  sessionId: 'session-1',
-  turn: { turnId: 'turn-1', policyVersionId: 1 }
-};
+afterEach(closeChecks);
+
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };
 const roll = {
@@ -36,32 +37,33 @@ const baseResult = {
   specialFlags: []
 };
 
-/** A real checks service with no profiles and no subjects, whose four resolutions are canned. */
-function stubChecksService() {
-  const service = createChecksService([], () => null);
-
-  return {
-    service,
-    resolveCheck: vi.spyOn(service, 'resolveCheck').mockReturnValue({
+/**
+ * The real command handlers on the bus, with no profiles and no subjects, whose four resolutions
+ * are canned: the tools only map their input to a command and dispatch it.
+ */
+async function setup() {
+  const { moduleRef, commandBus } = await openChecks([], () => null);
+  const handlers = {
+    resolveCheck: vi.spyOn(moduleRef.get(ResolveCheckHandler), 'execute').mockResolvedValue({
       ...baseResult,
       kind: 'check',
       profileId: 'stealth',
       target: { kind: 'dc', value: 12, visibility: 'public' }
     }),
-    resolveSave: vi.spyOn(service, 'resolveSave').mockReturnValue({
+    resolveSave: vi.spyOn(moduleRef.get(ResolveSaveHandler), 'execute').mockResolvedValue({
       ...baseResult,
       kind: 'save',
       profileId: 'dex-save',
       target: { kind: 'dc', value: 13, visibility: 'public' }
     }),
-    resolveAttack: vi.spyOn(service, 'resolveAttack').mockReturnValue({
+    resolveAttack: vi.spyOn(moduleRef.get(ResolveAttackHandler), 'execute').mockResolvedValue({
       ...baseResult,
       kind: 'attack',
       profileId: 'longsword',
       opponentSubject,
       target: { kind: 'armor_class', value: 13, visibility: 'public' }
     }),
-    resolveContest: vi.spyOn(service, 'resolveContest').mockReturnValue({
+    resolveContest: vi.spyOn(moduleRef.get(ResolveContestHandler), 'execute').mockResolvedValue({
       ...baseResult,
       kind: 'contest',
       profileId: 'grapple',
@@ -70,23 +72,18 @@ function stubChecksService() {
       target: { kind: 'opposed_total', participant: 'opponent', value: 11, visibility: 'public' }
     })
   };
-}
-
-function setup() {
-  const checksService = stubChecksService();
-  const eventLog = createFakeEventLog();
-  const tools = new ChecksTools(checksService.service, eventLog);
 
   return {
-    eventLog,
-    checksService,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
+    handlers,
+    registry: createToolRegistry([new ChecksTools(commandBus)], {
+      turnContextAvailable: true
+    }).forSession(session)
   };
 }
 
 describe('resolution tools', () => {
-  it('registers its tools in declaration order', () => {
-    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+  it('registers its tools in declaration order', async () => {
+    expect((await setup()).registry.tools.map((tool) => tool.name)).toEqual([
       'resolve_check',
       'resolve_save',
       'resolve_attack',
@@ -94,8 +91,8 @@ describe('resolution tools', () => {
     ]);
   });
 
-  it('routes resolution tools to the checks service and logs resolution_resolved', async () => {
-    const { eventLog, registry, checksService } = setup();
+  it("dispatches each tool's command with the parsed input and the call's session", async () => {
+    const { registry, handlers } = await setup();
 
     await expect(
       registry.execute('resolve_check', {
@@ -132,37 +129,45 @@ describe('resolution tools', () => {
       })
     ).resolves.toMatchObject({ kind: 'contest' });
 
-    expect(checksService.resolveCheck).toHaveBeenCalledWith(session, {
-      profileId: 'stealth',
-      actorSubject,
-      actor: { source: 'rolled', seed: 7 },
-      target: { kind: 'dc', value: 12, visibility: 'public' }
-    });
-    expect(checksService.resolveSave).toHaveBeenCalledWith(session, {
-      profileId: 'dex-save',
-      actorSubject,
-      actor: { source: 'rolled', seed: 8 },
-      target: { kind: 'dc', value: 13, visibility: 'public' },
-      requestedClassification: 'success_with_cost'
-    });
-    expect(checksService.resolveContest).toHaveBeenCalledWith(session, {
-      profileId: 'grapple',
-      actorSubject,
-      opponentSubject,
-      actor: { source: 'rolled', seed: 10 },
-      opponent: { source: 'passive', reasonCode: 'prone' }
-    });
-    expect(eventLog.events.map((event) => [event.kind, event.visibility])).toEqual([
-      ['resolution_resolved', 'public'],
-      ['resolution_resolved', 'public'],
-      ['resolution_resolved', 'public'],
-      ['resolution_resolved', 'public']
-    ]);
+    expect(handlers.resolveCheck).toHaveBeenCalledWith(
+      new ResolveCheckCommand(session, {
+        profileId: 'stealth',
+        actorSubject,
+        actor: { source: 'rolled', seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'public' }
+      })
+    );
+    expect(handlers.resolveSave).toHaveBeenCalledWith(
+      new ResolveSaveCommand(session, {
+        profileId: 'dex-save',
+        actorSubject,
+        actor: { source: 'rolled', seed: 8 },
+        target: { kind: 'dc', value: 13, visibility: 'public' },
+        requestedClassification: 'success_with_cost'
+      })
+    );
+    expect(handlers.resolveAttack).toHaveBeenCalledWith(
+      new ResolveAttackCommand(session, {
+        profileId: 'longsword',
+        actorSubject,
+        opponentSubject,
+        actor: { source: 'rolled', seed: 9 }
+      })
+    );
+    expect(handlers.resolveContest).toHaveBeenCalledWith(
+      new ResolveContestCommand(session, {
+        profileId: 'grapple',
+        actorSubject,
+        opponentSubject,
+        actor: { source: 'rolled', seed: 10 },
+        opponent: { source: 'passive', reasonCode: 'prone' }
+      })
+    );
   });
 
   it('does not forward an absent requestedClassification', async () => {
-    const { registry, checksService } = setup();
-    checksService.resolveAttack.mockReturnValue({
+    const { registry, handlers } = await setup();
+    handlers.resolveAttack.mockResolvedValue({
       ...baseResult,
       kind: 'attack',
       profileId: 'longsword',
@@ -175,67 +180,31 @@ describe('resolution tools', () => {
       actor: { source: 'rolled', seed: 9 }
     });
 
-    expect(checksService.resolveAttack.mock.calls[0]).toStrictEqual([
-      session,
-      {
+    expect(handlers.resolveAttack.mock.calls[0]).toStrictEqual([
+      new ResolveAttackCommand(session, {
         profileId: 'longsword',
         actorSubject,
         actor: { source: 'rolled', seed: 9 }
-      }
+      })
     ]);
   });
 
-  it('logs a hidden-roll resolution with hidden visibility', async () => {
-    const hiddenCheck: CheckResolutionResult = {
-      ...baseResult,
-      kind: 'check',
-      profileId: 'stealth',
-      sourceOfResolution: 'hidden_roll',
-      rollVisibility: 'hidden',
-      target: { kind: 'dc', value: 12, visibility: 'public' }
-    };
-    const { eventLog, registry, checksService } = setup();
-    checksService.resolveCheck.mockReturnValue(hiddenCheck);
+  it('returns the rejection of a command unchanged', async () => {
+    const { registry, handlers } = await setup();
+    handlers.resolveCheck.mockRejectedValue(new Error('Resolution profile not found: stealth'));
 
-    await registry.execute('resolve_check', {
-      profileId: 'stealth',
-      actorSubject,
-      actor: { source: 'hidden_roll', seed: 7 },
-      target: { kind: 'dc', value: 12, visibility: 'public' }
-    });
-
-    expect(eventLog.events).toEqual([
-      {
-        sessionId: 'session-1',
-        kind: 'resolution_resolved',
-        payload: hiddenCheck,
-        visibility: 'gm_hidden',
-        metadata: undefined
-      }
-    ]);
+    await expect(
+      registry.execute('resolve_check', {
+        profileId: 'stealth',
+        actorSubject,
+        actor: { source: 'rolled', seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'public' }
+      })
+    ).rejects.toThrow(/^Resolution profile not found: stealth$/);
   });
 
-  it('logs a resolution against a hidden target with hidden visibility', async () => {
-    const { eventLog, registry, checksService } = setup();
-    checksService.resolveSave.mockReturnValue({
-      ...baseResult,
-      kind: 'save',
-      profileId: 'dex-save',
-      target: { kind: 'dc', value: 13, visibility: 'hidden' }
-    });
-
-    await registry.execute('resolve_save', {
-      profileId: 'dex-save',
-      actorSubject,
-      actor: { source: 'rolled', seed: 8 },
-      target: { kind: 'dc', value: 13, visibility: 'hidden' }
-    });
-
-    expect(eventLog.events.map((event) => event.visibility)).toEqual(['gm_hidden']);
-  });
-
-  it('rejects an unknown participant source before calling the checks service', async () => {
-    const { registry, checksService } = setup();
+  it('rejects an unknown participant source before dispatching a command', async () => {
+    const { registry, handlers } = await setup();
 
     await expect(
       registry.execute('resolve_check', {
@@ -254,7 +223,7 @@ describe('resolution tools', () => {
         opponent: { source: 'rolled', seed: 11 }
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool resolve_contest: /);
-    expect(checksService.resolveCheck).not.toHaveBeenCalled();
-    expect(checksService.resolveContest).not.toHaveBeenCalled();
+    expect(handlers.resolveCheck).not.toHaveBeenCalled();
+    expect(handlers.resolveContest).not.toHaveBeenCalled();
   });
 });

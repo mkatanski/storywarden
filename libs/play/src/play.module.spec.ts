@@ -3,6 +3,7 @@ import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Injectable, type INestApplicationContext } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -21,7 +22,7 @@ import {
 } from '@storywarden/characters';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
-import { ChecksService, ChecksSystemSource } from '@storywarden/checks';
+import { ChecksSystemSource, ResolveCheckCommand } from '@storywarden/checks';
 import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
@@ -211,7 +212,7 @@ describe('PlayModule', () => {
     ).toMatchObject({ campaignId, refId: 'seer', status: 'active' });
   });
 
-  it('provides the combat and checks services, with their system sources on the registry', async () => {
+  it('provides the combat service and the check commands, with their system sources on the registry', async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
     const { connection } = app.get<GameDatabase>(GameDatabase);
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
@@ -225,7 +226,19 @@ describe('PlayModule', () => {
     expect(combatSystems.get(pin)).toBe(loaded);
     expect(checksSystems).toBeInstanceOf(RegistryChecksSystemSource);
     expect(checksSystems.get(pin)).toBe(loaded);
-    expect(app.get(ChecksService)).toBeInstanceOf(ChecksService);
+    await expect(
+      app.get(CommandBus).execute(
+        new ResolveCheckCommand(
+          { campaignId, system: pin, sessionId },
+          {
+            profileId: 'nope',
+            actorSubject: { kind: 'character', id: 'pc-1' },
+            actor: { source: 'rolled', seed: 7 },
+            target: { kind: 'dc', value: 12, visibility: 'public' }
+          }
+        )
+      )
+    ).rejects.toThrow('Resolution profile not found: nope');
     expect(
       app.get(CombatService).getCombatState({ campaignId, system: pin, sessionId })
     ).toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });

@@ -1,13 +1,15 @@
 // Public API of the checks library. Code outside libs/checks/ imports only from here.
-// It exports the module, its port (as a value: it is an injection token), the injectable service,
-// the data types, pure functions, the profiles loader, and the tool classes, providers of the
+// It exports the module, its port (as a value: it is an injection token), the commands other
+// projects dispatch, the data types, the profiles loader, and the tool classes, providers of the
 // module that play registers.
-export { rollDice } from './domain/dice';
 export { loadCheckProfiles } from './infrastructure/check-profiles.loader';
 export { ChecksSystemSource } from './application/ports/checks-system-source.port';
 export type { ChecksSystem } from './application/ports/checks-system-source.port';
 export { ChecksModule } from './checks.module';
-export { ChecksService } from './application/checks.service';
+export { ResolveAttackCommand } from './application/commands/resolve-attack.command';
+export { ResolveCheckCommand } from './application/commands/resolve-check.command';
+export { ResolveContestCommand } from './application/commands/resolve-contest.command';
+export { ResolveSaveCommand } from './application/commands/resolve-save.command';
 export type {
   AttackResolutionRequest,
   AttackResolutionResult,

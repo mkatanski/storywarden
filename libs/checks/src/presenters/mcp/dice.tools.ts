@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import { rollDice } from '../../domain/dice';
+import { DiceExpression } from '../../domain/value-objects/dice-expression';
 import { Tool } from '@storywarden/core/mcp';
 
 const rollDiceInput = z.object({
@@ -16,7 +16,10 @@ const rollDiceOutput = z.object({
   total: z.number().int()
 });
 
-/** The dice tools. They roll from the seed alone, so they use no service and no session. */
+/**
+ * The dice tools. A roll is a pure function of the notation and the seed, which reads and writes
+ * nothing, so the tool asks the domain directly instead of dispatching a query or a command.
+ */
 @Injectable()
 export class DiceTools {
   @Tool({
@@ -29,6 +32,6 @@ export class DiceTools {
     notation,
     seed
   }: z.output<typeof rollDiceInput>): Promise<z.output<typeof rollDiceOutput>> {
-    return promiseTry(() => rollDice(notation, seed));
+    return promiseTry(() => DiceExpression.parse(notation).roll(seed));
   }
 }

@@ -18,7 +18,7 @@ afterEach(cleanupTempDirs);
 
 /**
  * The registry of a session of an `example-fantasy@0.2.0` campaign without characters, whose turn
- * context file holds no JSON.
+ * context file holds no JSON, with the database file and the campaign it serves.
  */
 async function openRegistryWithCorruptTurnContext() {
   const dataDir = await createTempDir();
@@ -50,7 +50,7 @@ async function openRegistryWithCorruptTurnContext() {
   const turnContextFile = path.join(dataDir, 'turn-context.json');
   await fs.writeFile(turnContextFile, '{not json', 'utf8');
 
-  return openToolRegistry({
+  const registry = await openToolRegistry({
     campaignId,
     dataFile,
     systemsRoot: REPO_SYSTEMS_ROOT,
@@ -59,11 +59,13 @@ async function openRegistryWithCorruptTurnContext() {
     sessionId,
     turnContextFile
   });
+
+  return { registry, dataFile, campaignId };
 }
 
 describe('SessionTools with a corrupt turn context file', () => {
   it('runs the tools that ignore the turn, and reports their own errors', async () => {
-    const registry = await openRegistryWithCorruptTurnContext();
+    const { registry } = await openRegistryWithCorruptTurnContext();
 
     await expect(registry.execute('roll_dice', { notation: '1d20', seed: 7 })).resolves.toEqual(
       expect.objectContaining({ notation: '1d20' })
@@ -109,7 +111,24 @@ describe('SessionTools with a corrupt turn context file', () => {
   });
 
   it('reads the turn only when a mutation commits, and fails there', async () => {
-    const registry = await openRegistryWithCorruptTurnContext();
+    const { registry, dataFile, campaignId } = await openRegistryWithCorruptTurnContext();
+    // Seeded after the registry opened: its startup reconciliation would read the turn.
+    const db = createDatabase(dataFile);
+    db.prepare(
+      `INSERT INTO runtime_characters (
+         id, campaign_id, system_module_id, system_module_version, kind, sheet_version,
+         module_sheet_json, derived_cache_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      'pc-1',
+      campaignId,
+      'example-fantasy',
+      '0.2.0',
+      'player',
+      1,
+      '{}',
+      JSON.stringify({ checks: { stealth: { total: 5 } } })
+    );
 
     await expect(registry.execute('advance_time', { unit: 'minute', amount: 10 })).rejects.toThrow(
       SyntaxError
@@ -121,5 +140,18 @@ describe('SessionTools with a corrupt turn context file', () => {
         displayName: 'The Seer'
       })
     ).rejects.toThrow(SyntaxError);
+    // A check that resolves logs its result in the turn, so it fails at the append and writes nothing.
+    await expect(
+      registry.execute('resolve_check', {
+        profileId: 'stealth',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        actor: { source: 'rolled', seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'public' }
+      })
+    ).rejects.toThrow(SyntaxError);
+    expect(
+      db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'resolution_resolved'`).get()
+    ).toEqual({ count: 0 });
+    db.close();
   });
 });

@@ -13,8 +13,6 @@ import {
 import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
-import { ChecksService } from '@storywarden/checks';
-import { CheckLookup } from '@storywarden/checks/testing';
 import { CombatantRemover, CombatService } from '@storywarden/combat';
 import {
   CombatProjector,
@@ -25,7 +23,6 @@ import {
   BuiltInAdvancementProviders,
   RegistryCharacterRulesLookups,
   RegistryCharactersSystemSource,
-  RegistryChecksSystemSource,
   RegistryCombatSystemSource,
   RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
@@ -90,9 +87,6 @@ export function openPlayStorage(dataFile: string) {
       characters.characterEffectExpiry,
       characters.recoveryService,
       transaction
-    ),
-    checksService: new ChecksService(
-      new CheckLookup(new RegistryChecksSystemSource(systems), characters.subjectSheets)
     ),
     campaign,
     narrative: createNarrativeProviders({

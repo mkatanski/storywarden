@@ -1,13 +1,21 @@
-import { describe, expectTypeOf, it } from 'vitest';
+import { afterEach, describe, expectTypeOf, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createChecksService } from '../testing/checks-service-fixture';
-import { checksCampaign } from '../testing/checks-systems';
+import { closeChecks, openChecks } from '../../testing/checks-fixture';
+import { checksSession } from '../../testing/checks-systems';
 import type {
   AttackResolutionRequest,
+  CheckProfile,
   CheckResolutionRequest,
   ContestResolutionRequest,
   SaveResolutionRequest
-} from '../domain/check.types';
+} from '../../domain/check.types';
+import type { FindSubjectSheet } from '../../testing/checks-fixture';
+import { ResolveAttackCommand } from './resolve-attack.command';
+import { ResolveCheckCommand } from './resolve-check.command';
+import { ResolveContestCommand } from './resolve-contest.command';
+import { ResolveSaveCommand } from './resolve-save.command';
+
+afterEach(closeChecks);
 
 expectTypeOf<CheckResolutionRequest>().toExtend<{ actorSubject: unknown }>();
 expectTypeOf<SaveResolutionRequest>().toExtend<{ actorSubject: unknown }>();
@@ -76,8 +84,27 @@ const opponent = {
   }
 };
 
+/**
+ * The four resolutions of `checksSession`, each dispatched as its command through the command bus,
+ * over `profiles` and the subjects `findSubject` hands out.
+ */
+async function createResolver(profiles: CheckProfile[], findSubject: FindSubjectSheet) {
+  const { commandBus } = await openChecks(profiles, findSubject);
+
+  return {
+    resolveCheck: (request: CheckResolutionRequest) =>
+      commandBus.execute(new ResolveCheckCommand(checksSession, request)),
+    resolveSave: (request: SaveResolutionRequest) =>
+      commandBus.execute(new ResolveSaveCommand(checksSession, request)),
+    resolveAttack: (request: AttackResolutionRequest) =>
+      commandBus.execute(new ResolveAttackCommand(checksSession, request)),
+    resolveContest: (request: ContestResolutionRequest) =>
+      commandBus.execute(new ResolveContestCommand(checksSession, request))
+  };
+}
+
 function createService() {
-  return createChecksService(
+  return createResolver(
     [
       {
         id: 'stealth',
@@ -193,11 +220,11 @@ function createService() {
   );
 }
 
-describe('ChecksService', () => {
-  it('resolves a public check and returns success_with_cost only on success', () => {
-    const service = createService();
+describe('the resolution commands', () => {
+  it('resolves a public check and returns success_with_cost only on success', async () => {
+    const service = await createService();
 
-    const result = service.resolveCheck(checksCampaign, {
+    const result = await service.resolveCheck({
       profileId: 'stealth',
       actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 7 },
@@ -224,10 +251,10 @@ describe('ChecksService', () => {
     });
   });
 
-  it('resolves a public save', () => {
-    const service = createService();
+  it('resolves a public save', async () => {
+    const service = await createService();
 
-    const result = service.resolveSave(checksCampaign, {
+    const result = await service.resolveSave({
       profileId: 'dex_save',
       actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 11 },
@@ -253,11 +280,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('rejects requests that name the actor by character id', () => {
-    const service = createService();
+  it('rejects requests that name the actor by character id', async () => {
+    const service = await createService();
 
-    expect(() =>
-      service.resolveCheck(checksCampaign, {
+    await expect(
+      service.resolveCheck({
         profileId: 'stealth',
         // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
@@ -268,23 +295,23 @@ describe('ChecksService', () => {
           visibility: 'public'
         }
       })
-    ).toThrow(/invalid subject reference/);
+    ).rejects.toThrow(/invalid subject reference/);
 
-    expect(() =>
-      service.resolveAttack(checksCampaign, {
+    await expect(
+      service.resolveAttack({
         profileId: 'longsword_attack',
         // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
         opponentCharacterId: 'npc-1',
         actor: { source: 'rolled', seed: 7 }
       })
-    ).toThrow(/invalid subject reference/);
+    ).rejects.toThrow(/invalid subject reference/);
   });
 
-  it('resolves hidden attacks and stores hidden targets separately from roll facts', () => {
-    const service = createService();
+  it('resolves hidden attacks and stores hidden targets separately from roll facts', async () => {
+    const service = await createService();
 
-    const result = service.resolveAttack(checksCampaign, {
+    const result = await service.resolveAttack({
       profileId: 'longsword_attack',
       actorSubject: { kind: 'character', id: 'pc-1' },
       opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -305,10 +332,10 @@ describe('ChecksService', () => {
     });
   });
 
-  it('uses attack targetOverride instead of the profile-derived opponent target', () => {
-    const service = createService();
+  it('uses attack targetOverride instead of the profile-derived opponent target', async () => {
+    const service = await createService();
 
-    const result = service.resolveAttack(checksCampaign, {
+    const result = await service.resolveAttack({
       profileId: 'longsword_attack',
       actorSubject: { kind: 'character', id: 'pc-1' },
       actor: { source: 'rolled', seed: 7 },
@@ -331,10 +358,10 @@ describe('ChecksService', () => {
     });
   });
 
-  it('resolves contests with actor-centric totals and aggregate hidden visibility', () => {
-    const service = createService();
+  it('resolves contests with actor-centric totals and aggregate hidden visibility', async () => {
+    const service = await createService();
 
-    const result = service.resolveContest(checksCampaign, {
+    const result = await service.resolveContest({
       profileId: 'grapple_contest',
       actorSubject: { kind: 'character', id: 'pc-1' },
       opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -355,11 +382,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('applies advantage and disadvantage and records kept and dropped rolls', () => {
-    const service = createService();
+  it('applies advantage and disadvantage and records kept and dropped rolls', async () => {
+    const service = await createService();
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -393,7 +420,7 @@ describe('ChecksService', () => {
     });
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -427,7 +454,7 @@ describe('ChecksService', () => {
     });
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -459,11 +486,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('supports passive checks without dice rolls', () => {
-    const service = createService();
+  it('supports passive checks without dice rolls', async () => {
+    const service = await createService();
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -492,8 +519,8 @@ describe('ChecksService', () => {
     });
   });
 
-  it('supports passive checks when the rolled modifier path is invalid but the passive path is valid', () => {
-    const service = createChecksService(
+  it('supports passive checks when the rolled modifier path is invalid but the passive path is valid', async () => {
+    const service = await createResolver(
       [
         {
           id: 'stealth',
@@ -524,7 +551,7 @@ describe('ChecksService', () => {
     );
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -546,11 +573,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('supports mixed contest passive and rolled participants and keeps hidden visibility aggregated', () => {
-    const service = createService();
+  it('supports mixed contest passive and rolled participants and keeps hidden visibility aggregated', async () => {
+    const service = await createService();
 
     expect(
-      service.resolveContest(checksCampaign, {
+      await service.resolveContest({
         profileId: 'grapple_contest',
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -586,11 +613,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('supports auto check, save, and attack success paths', () => {
-    const service = createService();
+  it('supports auto check, save, and attack success paths', async () => {
+    const service = await createService();
 
     expect(
-      service.resolveCheck(checksCampaign, {
+      await service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -619,7 +646,7 @@ describe('ChecksService', () => {
     });
 
     expect(
-      service.resolveSave(checksCampaign, {
+      await service.resolveSave({
         profileId: 'dex_save',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
@@ -647,7 +674,7 @@ describe('ChecksService', () => {
     });
 
     expect(
-      service.resolveAttack(checksCampaign, {
+      await service.resolveAttack({
         profileId: 'longsword_attack',
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -672,11 +699,11 @@ describe('ChecksService', () => {
     });
   });
 
-  it('rejects auto contests', () => {
-    const service = createService();
+  it('rejects auto contests', async () => {
+    const service = await createService();
 
-    expect(() =>
-      service.resolveContest(checksCampaign, {
+    await expect(
+      service.resolveContest({
         profileId: 'grapple_contest',
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -689,11 +716,11 @@ describe('ChecksService', () => {
           seed: 7
         }
       })
-    ).toThrow(/auto.*contest/i);
+    ).rejects.toThrow(/auto.*contest/i);
   });
 
-  it('rejects auto contests before evaluating invalid contest modifiers', () => {
-    const service = createChecksService(
+  it('rejects auto contests before evaluating invalid contest modifiers', async () => {
+    const service = await createResolver(
       [
         {
           id: 'broken_contest',
@@ -729,8 +756,8 @@ describe('ChecksService', () => {
             : null
     );
 
-    expect(() =>
-      service.resolveContest(checksCampaign, {
+    await expect(
+      service.resolveContest({
         profileId: 'broken_contest',
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -743,10 +770,10 @@ describe('ChecksService', () => {
           seed: 7
         }
       })
-    ).toThrow('Auto resolution is not supported for contests');
+    ).rejects.toThrow('Auto resolution is not supported for contests');
 
-    expect(() =>
-      service.resolveContest(checksCampaign, {
+    await expect(
+      service.resolveContest({
         profileId: 'broken_contest',
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
@@ -759,14 +786,14 @@ describe('ChecksService', () => {
           reasonCode: 'not_supported'
         }
       })
-    ).toThrow('Auto resolution is not supported for contests');
+    ).rejects.toThrow('Auto resolution is not supported for contests');
   });
 
-  it('rejects success_with_cost when the roll fails', () => {
-    const service = createService();
+  it('rejects success_with_cost when the roll fails', async () => {
+    const service = await createService();
 
-    expect(() =>
-      service.resolveCheck(checksCampaign, {
+    await expect(
+      service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: { source: 'rolled', seed: 19 },
@@ -777,36 +804,40 @@ describe('ChecksService', () => {
         },
         requestedClassification: 'success_with_cost'
       })
-    ).toThrow('success_with_cost is only valid on a successful resolution');
+    ).rejects.toThrow('success_with_cost is only valid on a successful resolution');
   });
 
-  it('records nat_1 and nat_20 flags on rolled outcomes', () => {
-    const service = createService();
+  it('records nat_1 and nat_20 flags on rolled outcomes', async () => {
+    const service = await createService();
 
     expect(
-      service.resolveCheck(checksCampaign, {
-        profileId: 'stealth',
-        actorSubject: { kind: 'character', id: 'pc-1' },
-        actor: { source: 'rolled', seed: 19 },
-        target: {
-          kind: 'dc',
-          value: 1,
-          visibility: 'public'
-        }
-      }).specialFlags
+      (
+        await service.resolveCheck({
+          profileId: 'stealth',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          actor: { source: 'rolled', seed: 19 },
+          target: {
+            kind: 'dc',
+            value: 1,
+            visibility: 'public'
+          }
+        })
+      ).specialFlags
     ).toEqual(['nat_1']);
 
     expect(
-      service.resolveCheck(checksCampaign, {
-        profileId: 'stealth',
-        actorSubject: { kind: 'character', id: 'pc-1' },
-        actor: { source: 'rolled', seed: 21 },
-        target: {
-          kind: 'dc',
-          value: 25,
-          visibility: 'public'
-        }
-      }).specialFlags
+      (
+        await service.resolveCheck({
+          profileId: 'stealth',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          actor: { source: 'rolled', seed: 21 },
+          target: {
+            kind: 'dc',
+            value: 25,
+            visibility: 'public'
+          }
+        })
+      ).specialFlags
     ).toEqual(['nat_20']);
   });
 });

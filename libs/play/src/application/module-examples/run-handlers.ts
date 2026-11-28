@@ -1,3 +1,9 @@
+import {
+  ResolveAttackCommand,
+  ResolveCheckCommand,
+  ResolveContestCommand,
+  ResolveSaveCommand
+} from '@storywarden/checks';
 import type { ExampleRuntime } from './runtime';
 import type {
   ModuleExample,
@@ -30,13 +36,15 @@ function runResolutionExample(runtime: ExampleRuntime, example: ExampleOfKind<'r
   const method = example.request.method;
   const payload = asRecord(example.request.payload);
 
+  const { commandBus, session } = runtime;
+
   return method === 'check'
-    ? runtime.checksService.resolveCheck(runtime.campaign, payload as never)
+    ? commandBus.execute(new ResolveCheckCommand(session, payload as never))
     : method === 'save'
-      ? runtime.checksService.resolveSave(runtime.campaign, payload as never)
+      ? commandBus.execute(new ResolveSaveCommand(session, payload as never))
       : method === 'attack'
-        ? runtime.checksService.resolveAttack(runtime.campaign, payload as never)
-        : runtime.checksService.resolveContest(runtime.campaign, payload as never);
+        ? commandBus.execute(new ResolveAttackCommand(session, payload as never))
+        : commandBus.execute(new ResolveContestCommand(session, payload as never));
 }
 
 function runResourceExample(runtime: ExampleRuntime, example: ExampleOfKind<'resource'>) {

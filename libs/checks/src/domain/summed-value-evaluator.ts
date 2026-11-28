@@ -1,14 +1,10 @@
 import { getPointer } from '@storywarden/shared/util';
-import type { CheckModifier, SummedValue } from './check.types';
-
-type CheckCharacter = {
-  moduleSheet: Record<string, unknown>;
-  derivedCache: Record<string, unknown>;
-};
+import type { CheckModifier, CheckSubject, NumericTerm, SummedValue } from './check.types';
+import { Modifier } from './value-objects/modifier';
 
 type EvaluationContext = {
-  actor: CheckCharacter;
-  opponent: CheckCharacter | null;
+  actor: CheckSubject;
+  opponent: CheckSubject | null;
 };
 
 function resolvePointerValue(
@@ -17,47 +13,37 @@ function resolvePointerValue(
   path: string,
   context: EvaluationContext
 ) {
-  const character = scope === 'actor' ? context.actor : context.opponent;
+  const subject = scope === 'actor' ? context.actor : context.opponent;
 
-  if (!character) {
+  if (!subject) {
     return undefined;
   }
 
-  return getPointer(
-    source === 'module_sheet' ? character.moduleSheet : character.derivedCache,
-    path
-  );
+  return getPointer(source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache, path);
 }
 
-export function evaluateSummedValue(input: SummedValue, context: EvaluationContext) {
-  const modifiers: CheckModifier[] = [];
-
-  for (const term of input.terms) {
-    if (term.source === 'constant') {
-      modifiers.push({
-        label: term.label,
-        value: term.value,
-        source: 'profile'
-      });
-      continue;
-    }
-
-    const value = resolvePointerValue(term.source, term.scope, term.path, context);
-    const numericValue = value === undefined ? term.default : value;
-
-    if (typeof numericValue !== 'number' || Number.isNaN(numericValue)) {
-      throw new Error(`Resolution term "${term.label}" did not resolve to a number`);
-    }
-
-    modifiers.push({
-      label: term.label,
-      value: numericValue,
-      source: term.source
-    });
+function termModifier(term: NumericTerm, context: EvaluationContext): Modifier {
+  if (term.source === 'constant') {
+    return Modifier.of(term.label, term.value, 'profile');
   }
 
+  const value = resolvePointerValue(term.source, term.scope, term.path, context);
+
+  return Modifier.of(term.label, value === undefined ? term.default : value, term.source);
+}
+
+/**
+ * Evaluates each term of `input` against the actor's and the opponent's sheets, in order, and sums
+ * them. A term that reads no number fails with `UnresolvedTermError`.
+ */
+export function evaluateSummedValue(
+  input: SummedValue,
+  context: EvaluationContext
+): { total: number; modifiers: CheckModifier[] } {
+  const modifiers = input.terms.map((term) => termModifier(term, context));
+
   return {
-    total: modifiers.reduce((sum, modifier) => sum + modifier.value, 0),
-    modifiers
+    total: Modifier.total(modifiers),
+    modifiers: modifiers.map((modifier) => modifier.toData())
   };
 }

@@ -1,6 +1,7 @@
 // Public API of @storywarden/shared/domain: the shared kernel several contexts use as their common
 // language, and the domain base classes.
 export { AggregateRoot } from './aggregate-root';
+export { Entity } from './entity';
 export type { PackScopedRef } from './pack-scoped-ref';
 export { packScopedRefSchema } from './pack-scoped-ref';
 export type {

@@ -13,7 +13,7 @@ import { testAppPaths } from '../../testing/app-paths';
 afterEach(cleanupTempDirs);
 
 describe('createLiveSession', () => {
-  it('persists resolution_resolved events from the live registry', async () => {
+  it("persists resolution_resolved events from the live registry, in the GM's turn", async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
     const session = await createLiveSession(
@@ -79,12 +79,19 @@ describe('createLiveSession', () => {
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db)).listOwnerAudit(
       session.session.id
     );
+    const turn = new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(
+      session.session.id
+    );
 
+    // A hidden check rolled during a GM turn belongs to that turn, so its audit can name the turn.
+    expect(turn?.id).toEqual(expect.any(String));
     expect(events).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           kind: 'resolution_resolved',
-          visibility: 'gm_hidden'
+          visibility: 'gm_hidden',
+          turnId: turn?.id,
+          policyVersionId: turn?.policyVersionId
         })
       ])
     );

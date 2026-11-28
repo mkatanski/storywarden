@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { closeChecks, openChecks } from '../../testing/checks-fixture';
+import { checksSession } from '../../testing/checks-systems';
+import type { CheckProfile, CheckSubject, SaveResolutionRequest } from '../../domain/check.types';
+import { SaveResolvedEvent } from '../../domain/events/save-resolved.event';
+import { ResolveSaveCommand } from './resolve-save.command';
+import { ResolveSaveHandler } from './resolve-save.handler';
+
+afterEach(closeChecks);
+
+const dexSave: CheckProfile = {
+  id: 'dex_save',
+  kind: 'save',
+  modifier: {
+    terms: [{ label: 'Dex save', source: 'derived_cache', scope: 'actor', path: '/dex' }]
+  }
+};
+const hero: CheckSubject = { moduleSheet: {}, derivedCache: { dex: 3 } };
+
+function saveRequest(targetVisibility: 'public' | 'hidden'): SaveResolutionRequest {
+  return {
+    profileId: 'dex_save',
+    actorSubject: { kind: 'character', id: 'pc-1' },
+    actor: { source: 'rolled', seed: 11 },
+    target: { kind: 'dc', value: 10, visibility: targetVisibility }
+  };
+}
+
+function openSaves() {
+  return openChecks([dexSave], (subject) => (subject.id === 'pc-1' ? hero : null));
+}
+
+describe('ResolveSaveHandler', () => {
+  it("resolves the save, logs it in the session's turn, then publishes SaveResolvedEvent", async () => {
+    const { moduleRef, eventLog, published } = await openSaves();
+
+    const result = await moduleRef
+      .get(ResolveSaveHandler)
+      .execute(new ResolveSaveCommand(checksSession, saveRequest('public')));
+
+    expect(result).toMatchObject({ kind: 'save', profileId: 'dex_save', total: 12 });
+    expect(eventLog.events).toEqual([
+      {
+        sessionId: 'session-1',
+        kind: 'resolution_resolved',
+        payload: result,
+        visibility: 'public',
+        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+      }
+    ]);
+    expect(published).toEqual([new SaveResolvedEvent('session-1', result)]);
+  });
+
+  it('logs a resolution against a hidden target with hidden visibility', async () => {
+    const { commandBus, eventLog } = await openSaves();
+
+    const result = await commandBus.execute(
+      new ResolveSaveCommand(checksSession, saveRequest('hidden'))
+    );
+
+    expect(result.rollVisibility).toBe('public');
+    expect(eventLog.events.map((event) => event.visibility)).toEqual(['gm_hidden']);
+  });
+});
