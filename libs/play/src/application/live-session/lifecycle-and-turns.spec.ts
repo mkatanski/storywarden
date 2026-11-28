@@ -12,7 +12,10 @@ import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   DrizzleNarrativeConsequenceRepository,
   DrizzleRelationshipStateRepository,
-  DrizzleNarrativeThreadRepository
+  DrizzleNarrativeThreadRepository,
+  NarrativeConsequence,
+  NarrativeThread,
+  RelationshipState
 } from '@storywarden/narrative/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { listCheckpointLabels } from '@storywarden/campaigns';
@@ -378,52 +381,58 @@ describe('createLiveSession', () => {
       }
     });
 
-    relationships.upsert({
-      id: 'rel-1',
-      campaignId,
-      kind: 'trust',
-      sourceRefKind: 'character',
-      sourceRefId: 'pc_1',
-      targetRefKind: 'npc',
-      targetRefId: 'keeper',
-      summary: 'The keeper trusts Nim.',
-      visibility: 'public',
-      promotion: 'gm_context',
-      status: 'active',
-      strengthValue: 2,
-      rankKey: null
-    });
+    relationships.save(
+      RelationshipState.restore({
+        id: 'rel-1',
+        campaignId,
+        kind: 'trust',
+        sourceRefKind: 'character',
+        sourceRefId: 'pc_1',
+        targetRefKind: 'npc',
+        targetRefId: 'keeper',
+        summary: 'The keeper trusts Nim.',
+        visibility: 'public',
+        promotion: 'gm_context',
+        status: 'active',
+        strengthValue: 2,
+        rankKey: null
+      })
+    );
 
-    consequences.create({
-      id: 'con-1',
-      campaignId,
-      kind: 'campaign_clock',
-      subjectRefKind: 'campaign',
-      subjectRefId: campaignId,
-      targetRefKind: 'campaign',
-      targetRefId: campaignId,
-      scope: 'campaign',
-      summary: 'The floodwaters keep rising.',
-      detailJson: JSON.stringify({ clock: 2 }),
-      visibility: 'owner_audit',
-      promotion: 'mechanical_candidate',
-      status: 'active'
-    });
+    consequences.add(
+      NarrativeConsequence.restore({
+        id: 'con-1',
+        campaignId,
+        kind: 'campaign_clock',
+        subjectRefKind: 'campaign',
+        subjectRefId: campaignId,
+        targetRefKind: 'campaign',
+        targetRefId: campaignId,
+        scope: 'campaign',
+        summary: 'The floodwaters keep rising.',
+        detailJson: JSON.stringify({ clock: 2 }),
+        visibility: 'owner_audit',
+        promotion: 'mechanical_candidate',
+        status: 'active'
+      })
+    );
 
-    threads.create({
-      id: 'thread-1',
-      campaignId,
-      kind: 'mystery',
-      title: 'Who sealed the door?',
-      subjectRefKind: 'location',
-      subjectRefId: 'flooded-ruins',
-      targetRefKind: 'npc',
-      targetRefId: 'keeper',
-      summary: 'The sealed door matters to the keeper.',
-      visibility: 'public',
-      promotion: 'none',
-      status: 'open'
-    });
+    threads.add(
+      NarrativeThread.restore({
+        id: 'thread-1',
+        campaignId,
+        kind: 'mystery',
+        title: 'Who sealed the door?',
+        subjectRefKind: 'location',
+        subjectRefId: 'flooded-ruins',
+        targetRefKind: 'npc',
+        targetRefId: 'keeper',
+        summary: 'The sealed door matters to the keeper.',
+        visibility: 'public',
+        promotion: 'none',
+        status: 'open'
+      })
+    );
 
     const packets: ParsedContextPacket[] = [];
     const restartedSession = await createLiveSession(

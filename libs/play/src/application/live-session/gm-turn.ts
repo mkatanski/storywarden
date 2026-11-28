@@ -20,7 +20,7 @@ export type GmTurnDeps = {
   state: LiveSessionState;
   gm: GmSession;
   loadRuntimeResources: () => CampaignRuntimeResources;
-  buildNarrationContext: (input: NarrationContextInput) => GmRunContext;
+  buildNarrationContext: (input: NarrationContextInput) => Promise<GmRunContext>;
 };
 
 function failTurnSafely(
@@ -76,7 +76,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       turnId: turn.id,
       policyVersionId: turn.policyVersionId
     };
-    const context = buildNarrationContext({
+    const context = await buildNarrationContext({
       prompt: input,
       recap: session.recap,
       turnId: turn.id,

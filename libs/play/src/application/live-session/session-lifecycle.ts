@@ -12,7 +12,7 @@ export type SessionLifecycleDeps = {
   sessions: SessionRepository;
   eventLog: EventLogRepository;
   gm: GmSession;
-  buildLifecycleContext: (input: LifecycleContextInput) => GmLifecycleContext;
+  buildLifecycleContext: (input: LifecycleContextInput) => Promise<GmLifecycleContext>;
 };
 
 /** Narrates the session opening (or the resume briefing) without starting a normal turn. */
@@ -37,7 +37,7 @@ export async function runSessionOpening(
     ].join('\n');
     const text = await gm.runLifecycle(
       prompt,
-      buildLifecycleContext({
+      await buildLifecycleContext({
         recap: session.recap,
         lifecycleKind: 'session_opening',
         openingKind
@@ -80,7 +80,7 @@ async function runSessionWrapUp(deps: SessionLifecycleDeps): Promise<Narration> 
   try {
     const text = await gm.runLifecycle(
       'Close the session, summarize what changed, and apply any system-guided wrap-up through deterministic tools if needed.',
-      buildLifecycleContext({
+      await buildLifecycleContext({
         recap: session.recap,
         lifecycleKind: 'session_wrap_up'
       })

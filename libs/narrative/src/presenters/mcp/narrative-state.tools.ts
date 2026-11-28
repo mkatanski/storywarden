@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { EventLogRepository } from '@storywarden/audit';
-import { NarrativeStateService } from '../../application/narrative-state.service';
-import { TransactionRunner } from '@storywarden/core/database';
+import { AdvanceNarrativeThreadCommand } from '../../application/commands/advance-narrative-thread.command';
+import { PromoteNarrativeStateCommand } from '../../application/commands/promote-narrative-state.command';
+import { RecordNarrativeConsequenceCommand } from '../../application/commands/record-narrative-consequence.command';
+import { RegisterNarrativeRefCommand } from '../../application/commands/register-narrative-ref.command';
+import { ResolveNarrativeStateCommand } from '../../application/commands/resolve-narrative-state.command';
+import { UpsertRelationshipStateCommand } from '../../application/commands/upsert-relationship-state.command';
+import { ListNarrativeStateQuery } from '../../application/queries/list-narrative-state.query';
 import {
   assertToolOutput,
   Tool,
@@ -98,26 +102,17 @@ const resolveNarrativeStateInput = z
 
 const listNarrativeStateInput = z.object({}).strict();
 
-function parseDetailJson(detailJson: string): unknown {
-  try {
-    const detail: unknown = JSON.parse(detailJson);
-    return detail;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The tools that register narrative refs and change or list the campaign's narrative state:
- * relationships, consequences and threads. Each change appends one event with the state's
- * visibility.
+ * relationships, consequences and threads. Each change is a command, whose handler appends one
+ * event with the state's visibility; the listing is a query. A tool narrows its result, read from
+ * loosely typed rows, to its output schema.
  */
 @Injectable()
 export class NarrativeStateTools {
   constructor(
-    private readonly narrativeStateService: NarrativeStateService,
-    private readonly eventLog: EventLogRepository,
-    private readonly transaction: TransactionRunner
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -127,35 +122,10 @@ export class NarrativeStateTools {
     output: narrativeRefRowSchema
   })
   registerNarrativeRef(
-    { refKind, refId, displayName, metadata }: z.output<typeof registerNarrativeRefInput>,
+    input: z.output<typeof registerNarrativeRefInput>,
     session: SessionContext
   ): Promise<z.output<typeof narrativeRefRowSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const result = this.narrativeStateService.registerNarrativeRef(session, {
-          refKind,
-          refId,
-          displayName,
-          ...(metadata ? { metadata } : {})
-        });
-
-        this.eventLog.append(
-          session.sessionId,
-          'narrative_ref_registered',
-          {
-            refKind: result.refKind,
-            refId: result.refId,
-            displayName: result.displayName,
-            status: result.status,
-            metadata: metadata ?? {}
-          },
-          'owner_audit',
-          session.turn
-        );
-
-        return result;
-      })
-    );
+    return this.commandBus.execute(new RegisterNarrativeRefCommand(session, input));
   }
 
   @Tool({
@@ -164,39 +134,14 @@ export class NarrativeStateTools {
     input: upsertRelationshipStateInput,
     output: relationshipStateRowSchema
   })
-  upsertRelationshipState(
+  async upsertRelationshipState(
     input: z.output<typeof upsertRelationshipStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof relationshipStateRowSchema>> {
-    return promiseTry(() => {
-      const committed = this.transaction.run(() => {
-        const result = this.narrativeStateService.upsertRelationshipState(session, input);
+    const row = await this.commandBus.execute(new UpsertRelationshipStateCommand(session, input));
 
-        this.appendNarrativeEvent(
-          session,
-          'relationship_state_changed',
-          {
-            stateId: result.id,
-            kind: result.kind,
-            source: { kind: result.sourceRefKind, id: result.sourceRefId },
-            target: { kind: result.targetRefKind, id: result.targetRefId },
-            summary: result.summary,
-            visibility: result.visibility,
-            promotion: result.promotion,
-            status: result.status,
-            strengthValue: result.strengthValue,
-            rankKey: result.rankKey
-          },
-          result
-        );
-
-        return result;
-      });
-
-      assertToolOutput('upsert_relationship_state', relationshipStateRowSchema, committed);
-
-      return committed;
-    });
+    assertToolOutput('upsert_relationship_state', relationshipStateRowSchema, row);
+    return row;
   }
 
   @Tool({
@@ -205,43 +150,16 @@ export class NarrativeStateTools {
     input: recordNarrativeConsequenceInput,
     output: narrativeConsequenceRowSchema
   })
-  recordNarrativeConsequence(
+  async recordNarrativeConsequence(
     input: z.output<typeof recordNarrativeConsequenceInput>,
     session: SessionContext
   ): Promise<z.output<typeof narrativeConsequenceRowSchema>> {
-    return promiseTry(() => {
-      const committed = this.transaction.run(() => {
-        const result = this.narrativeStateService.recordNarrativeConsequence(session, input);
+    const row = await this.commandBus.execute(
+      new RecordNarrativeConsequenceCommand(session, input)
+    );
 
-        this.appendNarrativeEvent(
-          session,
-          'narrative_consequence_recorded',
-          {
-            stateId: result.id,
-            kind: result.kind,
-            subject: result.subjectRefKind
-              ? { kind: result.subjectRefKind, id: result.subjectRefId }
-              : undefined,
-            target: result.targetRefKind
-              ? { kind: result.targetRefKind, id: result.targetRefId }
-              : undefined,
-            scope: result.scope,
-            summary: result.summary,
-            detail: parseDetailJson(result.detailJson),
-            visibility: result.visibility,
-            promotion: result.promotion,
-            status: result.status
-          },
-          result
-        );
-
-        return result;
-      });
-
-      assertToolOutput('record_narrative_consequence', narrativeConsequenceRowSchema, committed);
-
-      return committed;
-    });
+    assertToolOutput('record_narrative_consequence', narrativeConsequenceRowSchema, row);
+    return row;
   }
 
   @Tool({
@@ -250,42 +168,14 @@ export class NarrativeStateTools {
     input: advanceNarrativeThreadInput,
     output: narrativeThreadRowSchema
   })
-  advanceNarrativeThread(
+  async advanceNarrativeThread(
     input: z.output<typeof advanceNarrativeThreadInput>,
     session: SessionContext
   ): Promise<z.output<typeof narrativeThreadRowSchema>> {
-    return promiseTry(() => {
-      const committed = this.transaction.run(() => {
-        const result = this.narrativeStateService.advanceNarrativeThread(session, input);
+    const row = await this.commandBus.execute(new AdvanceNarrativeThreadCommand(session, input));
 
-        this.appendNarrativeEvent(
-          session,
-          'narrative_thread_changed',
-          {
-            stateId: result.id,
-            kind: result.kind,
-            title: result.title,
-            subject: result.subjectRefKind
-              ? { kind: result.subjectRefKind, id: result.subjectRefId }
-              : undefined,
-            target: result.targetRefKind
-              ? { kind: result.targetRefKind, id: result.targetRefId }
-              : undefined,
-            summary: result.summary,
-            visibility: result.visibility,
-            promotion: result.promotion,
-            status: result.status
-          },
-          result
-        );
-
-        return result;
-      });
-
-      assertToolOutput('advance_narrative_thread', narrativeThreadRowSchema, committed);
-
-      return committed;
-    });
+    assertToolOutput('advance_narrative_thread', narrativeThreadRowSchema, row);
+    return row;
   }
 
   @Tool({
@@ -294,34 +184,16 @@ export class NarrativeStateTools {
     input: promoteNarrativeStateInput,
     output: promoteNarrativeStateOutputSchema
   })
-  promoteNarrativeState(
+  async promoteNarrativeState(
     input: z.output<typeof promoteNarrativeStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof promoteNarrativeStateOutputSchema>> {
-    return promiseTry(() => {
-      const committed = this.transaction.run(() => {
-        const row = this.narrativeStateService.promoteNarrativeState(session, input);
+    const promoted = {
+      row: await this.commandBus.execute(new PromoteNarrativeStateCommand(session, input))
+    };
 
-        this.appendNarrativeEvent(
-          session,
-          'narrative_state_promoted',
-          {
-            stateType: input.stateType,
-            stateId: input.stateId,
-            promotion: input.promotion,
-            visibility: row.visibility,
-            status: row.status
-          },
-          row
-        );
-
-        return { row };
-      });
-
-      assertToolOutput('promote_narrative_state', promoteNarrativeStateOutputSchema, committed);
-
-      return committed;
-    });
+    assertToolOutput('promote_narrative_state', promoteNarrativeStateOutputSchema, promoted);
+    return promoted;
   }
 
   @Tool({
@@ -330,36 +202,16 @@ export class NarrativeStateTools {
     input: resolveNarrativeStateInput,
     output: resolveNarrativeStateOutputSchema
   })
-  resolveNarrativeState(
+  async resolveNarrativeState(
     input: z.output<typeof resolveNarrativeStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof resolveNarrativeStateOutputSchema>> {
-    return promiseTry(() => {
-      const committed = this.transaction.run(() => {
-        const result = this.narrativeStateService.resolveNarrativeState(session, input);
+    const resolution = await this.commandBus.execute(
+      new ResolveNarrativeStateCommand(session, input)
+    );
 
-        this.appendNarrativeEvent(
-          session,
-          'narrative_state_resolved',
-          {
-            stateType: result.stateType,
-            stateId: result.stateId,
-            fromStatus: result.fromStatus,
-            toStatus: result.toStatus,
-            reasonCode: result.reasonCode,
-            replacementStateId: result.replacementStateId,
-            visibility: result.row.visibility
-          },
-          result.row
-        );
-
-        return result;
-      });
-
-      assertToolOutput('resolve_narrative_state', resolveNarrativeStateOutputSchema, committed);
-
-      return committed;
-    });
+    assertToolOutput('resolve_narrative_state', resolveNarrativeStateOutputSchema, resolution);
+    return resolution;
   }
 
   @Tool({
@@ -368,25 +220,13 @@ export class NarrativeStateTools {
     input: listNarrativeStateInput,
     output: listNarrativeStateOutputSchema
   })
-  listNarrativeState(
+  async listNarrativeState(
     _input: z.output<typeof listNarrativeStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof listNarrativeStateOutputSchema>> {
-    return promiseTry(() => {
-      const snapshot = this.narrativeStateService.listNarrativeState(session);
+    const snapshot = await this.queryBus.execute(new ListNarrativeStateQuery(session));
 
-      assertToolOutput('list_narrative_state', listNarrativeStateOutputSchema, snapshot);
-
-      return snapshot;
-    });
-  }
-
-  private appendNarrativeEvent(
-    session: SessionContext,
-    kind: string,
-    payload: unknown,
-    state: { visibility: z.output<typeof visibilitySchema> }
-  ) {
-    this.eventLog.append(session.sessionId, kind, payload, state.visibility, session.turn);
+    assertToolOutput('list_narrative_state', listNarrativeStateOutputSchema, snapshot);
+    return snapshot;
   }
 }

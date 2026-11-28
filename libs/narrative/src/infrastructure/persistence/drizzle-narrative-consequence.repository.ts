@@ -9,14 +9,14 @@ import {
   type DrizzleDb
 } from '@storywarden/core/database';
 import {
+  NarrativeConsequence,
+  type NarrativeConsequenceData
+} from '../../domain/narrative-consequence';
+import {
   narrativeConsequenceRowSchema,
   type NarrativeConsequenceRow
 } from '../../domain/narrative-consequence.types';
-import type { NarrativePromotion } from '../../domain/relationship-state.types';
-import {
-  NarrativeConsequenceRepository,
-  type CreateNarrativeConsequenceInput
-} from '../../application/ports/narrative-consequence.repository';
+import { NarrativeConsequenceRepository } from '../../application/ports/narrative-consequence.repository';
 
 const narrativeConsequenceRow = {
   label: 'narrative consequence',
@@ -41,6 +41,25 @@ const NARRATIVE_CONSEQUENCE_COLUMNS = {
   updatedAt: narrativeConsequences.updatedAt
 };
 
+/** A stored consequence without its timestamps, as the aggregate holds it. */
+function consequenceDataOf(row: NarrativeConsequenceRow): NarrativeConsequenceData {
+  return {
+    id: row.id,
+    campaignId: row.campaignId,
+    kind: row.kind,
+    subjectRefKind: row.subjectRefKind,
+    subjectRefId: row.subjectRefId,
+    targetRefKind: row.targetRefKind,
+    targetRefId: row.targetRefId,
+    scope: row.scope,
+    summary: row.summary,
+    detailJson: row.detailJson,
+    visibility: row.visibility,
+    promotion: row.promotion,
+    status: row.status
+  };
+}
+
 /**
  * The consequences in the `narrative_consequences` table, on the Drizzle client `DatabaseModule`
  * provides.
@@ -52,26 +71,6 @@ export class DrizzleNarrativeConsequenceRepository extends NarrativeConsequenceR
   constructor(database: DrizzleDatabase) {
     super();
     this.db = database.db;
-  }
-
-  override create(input: CreateNarrativeConsequenceInput): void {
-    runStatement(
-      this.db.insert(narrativeConsequences).values({
-        id: input.id,
-        campaignId: input.campaignId,
-        kind: input.kind,
-        subjectRefKind: input.subjectRefKind ?? null,
-        subjectRefId: input.subjectRefId ?? null,
-        targetRefKind: input.targetRefKind ?? null,
-        targetRefId: input.targetRefId ?? null,
-        scope: input.scope,
-        summary: input.summary,
-        detailJson: input.detailJson,
-        visibility: input.visibility,
-        promotion: input.promotion,
-        status: input.status
-      })
-    );
   }
 
   override get(id: string): NarrativeConsequenceRow | null {
@@ -97,24 +96,42 @@ export class DrizzleNarrativeConsequenceRepository extends NarrativeConsequenceR
     );
   }
 
-  override updatePromotion(id: string, promotion: NarrativePromotion): void {
+  override load(id: string): NarrativeConsequence | null {
+    const row = this.get(id);
+
+    return row && NarrativeConsequence.restore(consequenceDataOf(row));
+  }
+
+  override add(consequence: NarrativeConsequence): void {
+    const data = consequence.toData();
+
     runStatement(
-      this.db
-        .update(narrativeConsequences)
-        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(narrativeConsequences.id, id))
+      this.db.insert(narrativeConsequences).values({
+        id: data.id,
+        campaignId: data.campaignId,
+        kind: data.kind,
+        subjectRefKind: data.subjectRefKind,
+        subjectRefId: data.subjectRefId,
+        targetRefKind: data.targetRefKind,
+        targetRefId: data.targetRefId,
+        scope: data.scope,
+        summary: data.summary,
+        detailJson: data.detailJson,
+        visibility: data.visibility,
+        promotion: data.promotion,
+        status: data.status
+      })
     );
   }
 
-  override updateStatus(
-    id: string,
-    status: 'active' | 'resolved' | 'superseded' | 'retired'
-  ): void {
+  override save(consequence: NarrativeConsequence): void {
+    const data = consequence.toData();
+
     runStatement(
       this.db
         .update(narrativeConsequences)
-        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(narrativeConsequences.id, id))
+        .set({ promotion: data.promotion, status: data.status, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(narrativeConsequences.id, data.id))
     );
   }
 }

@@ -10,10 +10,10 @@ import {
 } from '@storywarden/core/database';
 import { narrativeRefRowSchema, type NarrativeRefRow } from '../../domain/narrative-ref.types';
 import {
-  NarrativeRefRepository,
-  type UpdateNarrativeRefStatusInput,
-  type UpsertNarrativeRefInput
-} from '../../application/ports/narrative-ref.repository';
+  RegisteredNarrativeRef,
+  type RegisteredNarrativeRefData
+} from '../../domain/registered-narrative-ref';
+import { NarrativeRefRepository } from '../../application/ports/narrative-ref.repository';
 
 const narrativeRefRow = { label: 'narrative ref', row: narrativeRefRowSchema };
 
@@ -28,6 +28,18 @@ const NARRATIVE_REF_COLUMNS = {
   updatedAt: campaignNarrativeRefs.updatedAt
 };
 
+/** A stored ref without its timestamps, as the aggregate holds it. */
+function refDataOf(row: NarrativeRefRow): RegisteredNarrativeRefData {
+  return {
+    campaignId: row.campaignId,
+    refKind: row.refKind,
+    refId: row.refId,
+    displayName: row.displayName,
+    status: row.status,
+    metadataJson: row.metadataJson
+  };
+}
+
 /**
  * The narrative refs in the `campaign_narrative_refs` table, on the Drizzle client
  * `DatabaseModule` provides.
@@ -39,34 +51,6 @@ export class DrizzleNarrativeRefRepository extends NarrativeRefRepository {
   constructor(database: DrizzleDatabase) {
     super();
     this.db = database.db;
-  }
-
-  override upsert(input: UpsertNarrativeRefInput): void {
-    runStatement(
-      this.db
-        .insert(campaignNarrativeRefs)
-        .values({
-          campaignId: input.campaignId,
-          refKind: input.refKind,
-          refId: input.refId,
-          displayName: input.displayName,
-          status: input.status,
-          metadataJson: input.metadataJson
-        })
-        .onConflictDoUpdate({
-          target: [
-            campaignNarrativeRefs.campaignId,
-            campaignNarrativeRefs.refKind,
-            campaignNarrativeRefs.refId
-          ],
-          set: {
-            displayName: sql`excluded.display_name`,
-            status: sql`excluded.status`,
-            metadataJson: sql`excluded.metadata_json`,
-            updatedAt: sql`CURRENT_TIMESTAMP`
-          }
-        })
-    );
   }
 
   override get(
@@ -102,18 +86,43 @@ export class DrizzleNarrativeRefRepository extends NarrativeRefRepository {
     );
   }
 
-  override updateStatus(input: UpdateNarrativeRefStatusInput): void {
+  override load(
+    campaignId: string,
+    refKind: 'npc' | 'location',
+    refId: string
+  ): RegisteredNarrativeRef | null {
+    const row = this.get(campaignId, refKind, refId);
+
+    return row && RegisteredNarrativeRef.restore(refDataOf(row));
+  }
+
+  override save(ref: RegisteredNarrativeRef): void {
+    const data = ref.toData();
+
     runStatement(
       this.db
-        .update(campaignNarrativeRefs)
-        .set({ status: input.status, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(
-          and(
-            eq(campaignNarrativeRefs.campaignId, input.campaignId),
-            eq(campaignNarrativeRefs.refKind, input.refKind),
-            eq(campaignNarrativeRefs.refId, input.refId)
-          )
-        )
+        .insert(campaignNarrativeRefs)
+        .values({
+          campaignId: data.campaignId,
+          refKind: data.refKind,
+          refId: data.refId,
+          displayName: data.displayName,
+          status: data.status,
+          metadataJson: data.metadataJson
+        })
+        .onConflictDoUpdate({
+          target: [
+            campaignNarrativeRefs.campaignId,
+            campaignNarrativeRefs.refKind,
+            campaignNarrativeRefs.refId
+          ],
+          set: {
+            displayName: sql`excluded.display_name`,
+            status: sql`excluded.status`,
+            metadataJson: sql`excluded.metadata_json`,
+            updatedAt: sql`CURRENT_TIMESTAMP`
+          }
+        })
     );
   }
 }
