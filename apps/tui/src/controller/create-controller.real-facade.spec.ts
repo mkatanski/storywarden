@@ -6,7 +6,7 @@ import { expect } from '@storywarden/shared/testing';
 import { createTuiController, type TuiController } from './create-controller';
 import type { Reply } from './state';
 import {
-  AppScope,
+  openAppScope,
   testAppPaths,
   parseGmInput,
   createScriptedAgentRuntime
@@ -26,9 +26,12 @@ const NO_ACTIVE_CAMPAIGN =
 const system = (text: string): Reply => ({ role: 'system', text });
 const gm = (text: string): Reply => ({ role: 'gm', text });
 
+/** A second connection to the facade's database. */
+type Storage = ReturnType<typeof openAppScope>;
+
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
-const openStorages: AppScope[] = [];
+const openStorages: Storage[] = [];
 
 async function createTempDir() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-real-facade-'));
@@ -37,8 +40,8 @@ async function createTempDir() {
 }
 
 /** The facade on the repository's systems and MCP server bundle, with the test's injections. */
-function open(dataDir: string, injected: Omit<StorywardenOptions, keyof AppPaths>) {
-  const storywarden = openStorywarden(
+async function open(dataDir: string, injected: Omit<StorywardenOptions, keyof AppPaths>) {
+  const storywarden = await openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
   );
@@ -48,7 +51,7 @@ function open(dataDir: string, injected: Omit<StorywardenOptions, keyof AppPaths
 
 /** A second connection to the same database, to read what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -68,7 +71,7 @@ function onlyCampaignId(storywarden: Storywarden): string {
   return only(storywarden.listCampaigns(), 'campaign').id;
 }
 
-function onlyCharacterId(storage: AppScope, campaignId: string): string {
+function onlyCharacterId(storage: Storage, campaignId: string): string {
   return only(storage.actors.characters.listSummaries(campaignId), 'character').id;
 }
 
@@ -89,9 +92,7 @@ async function createCampaignThroughDialog(controller: TuiController, name: stri
 }
 
 afterEach(async () => {
-  for (const storywarden of openFacades.splice(0)) {
-    storywarden.dispose();
-  }
+  await Promise.all(openFacades.splice(0).map((storywarden) => storywarden.dispose()));
 
   for (const storage of openStorages.splice(0)) {
     storage.db.close();
@@ -117,7 +118,7 @@ describe('the TUI controller on the real facade', () => {
           : `Opening: ${String(parsed.openingKind)}`;
       }
     });
-    const { storywarden, controller } = open(dataDir, { agentRuntime: scripted.runtime });
+    const { storywarden, controller } = await open(dataDir, { agentRuntime: scripted.runtime });
 
     await expect(controller.submit('/systems')).resolves.toEqual([
       {
@@ -194,7 +195,7 @@ describe('the TUI controller on the real facade', () => {
           ? Promise.reject(new Error('opening failed'))
           : `Opening: ${String(parseGmInput(input).openingKind)}`
     });
-    const { storywarden, controller } = open(dataDir, { agentRuntime: scripted.runtime });
+    const { storywarden, controller } = await open(dataDir, { agentRuntime: scripted.runtime });
 
     await createCampaignThroughDialog(controller, 'Ashfall');
 

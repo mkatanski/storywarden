@@ -56,9 +56,11 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
+A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
+
 ### Local database
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server process the GM's tools run in write to it at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 
 ### Default model
 

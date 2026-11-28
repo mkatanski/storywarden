@@ -8,21 +8,24 @@ import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
-// Records every app scope the use cases open, so a test can check that it was closed again.
-const openAppScope = vi.spyOn(AppScope, 'open');
+// Records the app scope of every application context the use cases create, so a test can check
+// that the context closed its connection again.
+const appScopeFromContext = vi.spyOn(AppScope, 'fromContext');
 
 function openedAppScopes(): AppScope[] {
-  return openAppScope.mock.results.flatMap((result) =>
+  return appScopeFromContext.mock.results.flatMap((result) =>
     result.type === 'return' ? [result.value] : []
   );
 }
 
 afterEach(async () => {
   for (const appScope of openedAppScopes()) {
-    appScope.close();
+    if (appScope.db.open) {
+      appScope.db.close();
+    }
   }
 
-  openAppScope.mockClear();
+  appScopeFromContext.mockClear();
   await cleanupTempDirs();
 });
 
@@ -31,9 +34,9 @@ function env(dataDir: string) {
 }
 
 describe('createLiveSession', () => {
-  it('opens one app scope of its own, which close() closes once', async () => {
+  it('creates one application context of its own, which close() closes', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(env(dataDir), {
+    const session = await createLiveSession(env(dataDir), {
       ...testAppPaths,
       agentRuntime: createScriptedAgentRuntime().runtime
     });
@@ -43,24 +46,22 @@ describe('createLiveSession', () => {
     ]);
     expect(session.listEvents()).toEqual(expect.any(Array));
 
-    session.close();
+    await session.close();
 
     expect(openedAppScopes()[0]?.db.open).toBe(false);
     expect(() => session.listEvents()).toThrow('The database connection is not open');
-    expect(() => {
-      session.close();
-    }).not.toThrow();
+    await expect(session.close()).resolves.toBeUndefined();
   });
 
-  it('closes its app scope when the session setup fails', async () => {
+  it('closes its application context when the session setup fails', async () => {
     const dataDir = await createTempDir();
-    const seed = createLiveSession(env(dataDir), {
+    const seed = await createLiveSession(env(dataDir), {
       ...testAppPaths,
       campaignId: 'campaign-missing-policy',
       agentRuntime: createScriptedAgentRuntime().runtime
     });
 
-    seed.close();
+    await seed.close();
     // The policy file of an existing campaign is required; without it the setup fails.
     const policyFile = path.join(
       dataDir,
@@ -71,13 +72,13 @@ describe('createLiveSession', () => {
     );
     await fs.rm(policyFile);
 
-    expect(() =>
+    await expect(
       createLiveSession(env(dataDir), {
         ...testAppPaths,
         campaignId: 'campaign-missing-policy',
         agentRuntime: createScriptedAgentRuntime().runtime
       })
-    ).toThrow(/policy\.v1\.yaml/);
+    ).rejects.toThrow(/policy\.v1\.yaml/);
     expect(openedAppScopes()).toHaveLength(2);
     expect(openedAppScopes()[1]?.db.open).toBe(false);
   });
@@ -85,14 +86,14 @@ describe('createLiveSession', () => {
   it('checks the session id before it opens anything', async () => {
     const dataDir = await createTempDir();
 
-    expect(() =>
+    await expect(
       createLiveSession(env(dataDir), {
         ...testAppPaths,
         sessionId: '../escape',
         agentRuntime: createScriptedAgentRuntime().runtime
       })
-    ).toThrow(/sessionId must be a single safe path segment/);
-    expect(openAppScope).not.toHaveBeenCalled();
+    ).rejects.toThrow(/sessionId must be a single safe path segment/);
+    expect(appScopeFromContext).not.toHaveBeenCalled();
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 });

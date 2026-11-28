@@ -1,7 +1,8 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
-import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { transactionRunnerOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import {
   SqliteEventLog,
@@ -41,7 +42,7 @@ function seedPendingInfluence() {
   const pending = new SqlitePendingNarrativeInfluenceRepository(db);
   const service = new NarrativeInfluenceService({
     sessionId,
-    transaction: (work) => runInTransaction(db, work),
+    transaction: transactionRunnerOn(db),
     eventLog,
     explanations,
     pending

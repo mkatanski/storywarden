@@ -47,7 +47,7 @@ function readSessionStatus(dataDir: string, sessionId: string) {
 describe('createLiveSession', () => {
   it('exposes the campaign and session it plays', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -70,7 +70,7 @@ describe('createLiveSession', () => {
 
   it('emits a GM-first session opening without creating a normal turn', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -120,7 +120,7 @@ describe('createLiveSession', () => {
   it('runs session openings on the GM agent session without turn metadata', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -159,7 +159,7 @@ describe('createLiveSession', () => {
   it('ends the session with a wrap-up: lifecycle events, no normal turn, and a closed session row', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -194,7 +194,7 @@ describe('createLiveSession', () => {
   it('closes the session row and returns wrap_up_failed when the wrap-up narration throws', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -234,7 +234,7 @@ describe('createLiveSession', () => {
           : `Narrated: ${gmInput.request}`;
       }
     });
-    const firstSession = createLiveSession(
+    const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -273,7 +273,7 @@ describe('createLiveSession', () => {
     ]);
     await expect(fs.stat(path.join(dataDir, 'codex-dm.sqlite'))).resolves.toBeDefined();
 
-    const restartedSession = createLiveSession(
+    const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -324,7 +324,7 @@ describe('createLiveSession', () => {
   it('restores persisted scene state into the next GM context packet', async () => {
     const dataDir = await createTempDir();
     const campaignId = 'default-campaign';
-    const firstSession = createLiveSession(
+    const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -418,7 +418,7 @@ describe('createLiveSession', () => {
     });
 
     const packets: ParsedContextPacket[] = [];
-    const restartedSession = createLiveSession(
+    const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -484,7 +484,7 @@ describe('createLiveSession', () => {
 
   it('retains player input linkage when a recorded turn fails', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -521,7 +521,7 @@ describe('createLiveSession', () => {
 
   it('isolates scene context and checkpoint labels across campaigns in the same data directory', async () => {
     const dataDir = await createTempDir();
-    const firstSession = createLiveSession(
+    const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -549,7 +549,7 @@ describe('createLiveSession', () => {
     await firstSession.saveCheckpoint('alpha');
 
     const packets: ParsedContextPacket[] = [];
-    const secondSession = createLiveSession(
+    const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -586,7 +586,7 @@ describe('createLiveSession', () => {
   it('runs a turn with an in-process tool call that carries the turn id', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -617,7 +617,7 @@ describe('createLiveSession', () => {
   it('narrates through the injected agent runtime', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

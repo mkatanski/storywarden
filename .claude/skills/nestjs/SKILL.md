@@ -47,8 +47,10 @@ The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`)
 the target document's section 14, and is in place since SW-74: ESM, rolldown with Oxc per app,
 legacy decorators with metadata, Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`
 (SW-85), and `parseArgs` instead of `nest-commander` (SW-84). `references/toolchain.md` has the
-details. The code sits in its target layout since SW-75 but is not on Nest yet; `CLAUDE.md` and
-the other files in `docs/architecture/` describe it as it is.
+details. The code sits in its target layout since SW-75. Since SW-77 the core is on Nest
+(`ConfigModule`, `DatabaseModule`, `AiModule`, and one application context of `PlayModule` behind
+every runtime entry point); the context libraries follow, one phase 2 issue each. `CLAUDE.md` and
+the other files in `docs/architecture/` describe the code as it is.
 
 A trap in today's code that phase 2 must handle: library indexes export services with
 `export type` so outsiders cannot construct them. A class that Nest injects by type must be
@@ -57,7 +59,8 @@ exported and imported as a value.
 ## Rules that prevent most bugs
 
 1. **Ports are abstract classes**, bound with `{ provide: Port, useClass: Impl }` and
-   injected by type. An interface cannot be a token. → `references/modules-and-di.md`
+   injected by type, and adapters `extends` them: this repo's lint rejects anything else where
+   the port is expected. An interface cannot be a token. → `references/modules-and-di.md`
 2. **Value-import every injected class.** `import type` erases it from decorator metadata and
    DI fails with "argument Function at index [n]". → `references/modules-and-di.md`
 3. **Compile Nest code with decorator metadata**: the repo's rolldown bundles and Vitest 5 on

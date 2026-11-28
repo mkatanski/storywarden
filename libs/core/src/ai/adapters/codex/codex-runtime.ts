@@ -2,11 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { CodexOptions, ThreadOptions, TurnOptions } from '@openai/codex-sdk';
 import type * as z from 'zod';
-import type {
+import {
   AgentRuntime,
-  AgentSession,
-  AgentSessionSpec,
-  StructuredRequest
+  type AgentSession,
+  type AgentSessionSpec,
+  type StructuredRequest
 } from '../../agent-runtime.port';
 import { createCodexClient } from './codex-client';
 import type { CodexAiConfig } from './config';
@@ -99,13 +99,22 @@ async function generateWithCodex<S extends z.ZodType>(
  * the tools through the session's stdio MCP server; `generate` runs a fresh thread with an output
  * schema.
  */
-export function createCodexAgentRuntime(
-  config: CodexAiConfig,
-  createClient: CreateCodexClient = createCodexClient
-): AgentRuntime {
-  return {
-    description: { provider: 'codex', model: config.model },
-    openSession: (spec) => openCodexSession(config, createClient, spec),
-    generate: (request) => generateWithCodex(config, createClient, request)
-  };
+export class CodexRuntime extends AgentRuntime {
+  readonly description: { readonly provider: string; readonly model: string };
+
+  constructor(
+    private readonly config: CodexAiConfig,
+    private readonly createClient: CreateCodexClient = createCodexClient
+  ) {
+    super();
+    this.description = { provider: 'codex', model: config.model };
+  }
+
+  override openSession(spec: AgentSessionSpec): AgentSession {
+    return openCodexSession(this.config, this.createClient, spec);
+  }
+
+  override generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>> {
+    return generateWithCodex(this.config, this.createClient, request);
+  }
 }

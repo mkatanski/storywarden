@@ -18,14 +18,10 @@ import {
   AdvancementDerivedStateService
 } from '@storywarden/characters/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign } from '@storywarden/core/testing';
+import { seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
 import { createCharacterSchemaValidator } from '@storywarden/characters';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
-
-function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
-  return <T>(work: () => T) => db.transaction(work)();
-}
 
 function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<string, unknown>) {
   const compile = vi.fn(
@@ -120,7 +116,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       advancementDerivedStateLookup: advancementLookup,
       projectionService: new CharacterStateProjectionService({
         resourceRepo,
@@ -260,7 +256,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       advancementDerivedStateLookup: advancementLookup,
       advancementDerivedStateService: advancementDerivedState.service,
       projectionService: new CharacterStateProjectionService({
@@ -465,7 +461,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       advancementDerivedStateLookup: advancementLookup,
       advancementDerivedStateService: advancementDerivedState.service,
       projectionService: new CharacterStateProjectionService({
@@ -580,7 +576,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       projectionService,
       ownedRuntimeCollections,
       ownedRuntimeCollectionsLookup: {
@@ -725,7 +721,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
@@ -820,7 +816,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       projectionService: new CharacterStateProjectionService({
         resourceRepo,
         effectRepo,
@@ -898,7 +894,7 @@ describe('CharacterService', () => {
     const service = new CharacterService({
       dataDir,
       repo,
-      transaction: createTransactionRunner(db),
+      transaction: transactionRunnerOn(db),
       projectionService: {
         reconcileCharacterState(input: { character: { id: string } }) {
           resourceRepo.upsert({

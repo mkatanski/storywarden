@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { seedCampaign } from '@storywarden/core/testing';
+import {
+  PassThroughTransactionRunner,
+  seedCampaign,
+  transactionRunnerOn
+} from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
@@ -9,10 +13,6 @@ import { RecoveryStateService } from './recovery-state.service';
 import { ResourceStateService } from './resource-state.service';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
-
-function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
-  return <T>(work: () => T) => db.transaction(work)();
-}
 
 function seedService() {
   const db = createDatabase(':memory:');
@@ -223,7 +223,7 @@ function seedService() {
         }
       }
     ]),
-    transaction: createTransactionRunner(db)
+    transaction: transactionRunnerOn(db)
   });
 
   return {
@@ -386,7 +386,7 @@ describe('RecoveryStateService', () => {
               throw new Error('not used');
             }
           },
-          transaction: (work) => work()
+          transaction: new PassThroughTransactionRunner()
         })
     ).toThrow(/Unknown resource definition: missing_resource/);
   });
@@ -443,7 +443,7 @@ describe('RecoveryStateService', () => {
               throw new Error('not used');
             }
           },
-          transaction: (work) => work()
+          transaction: new PassThroughTransactionRunner()
         })
     ).toThrow(/Unknown effect definition: missing_effect/);
   });
@@ -657,7 +657,7 @@ describe('RecoveryStateService', () => {
           throw new Error('remove effect failed');
         }
       },
-      transaction: createTransactionRunner(db)
+      transaction: transactionRunnerOn(db)
     });
 
     expect(() =>

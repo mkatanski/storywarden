@@ -9,6 +9,7 @@ import {
   createTempDir,
   FIGHTER_TEMPLATE_ID,
   importCharacter,
+  type LiveSession,
   parseMcpLaunchConfig,
   readOwnerAudit,
   releaseStdioResources,
@@ -16,7 +17,7 @@ import {
   stdioAdvancementDerivedStateLookup
 } from './support/mcp-stdio';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { createCodexAgentRuntime } from '@storywarden/core/ai';
+import { CodexRuntime } from '@storywarden/core/ai';
 import { loadConfig } from '@storywarden/core/config';
 import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
@@ -55,12 +56,12 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   let launchConfig: unknown;
 
   const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
-  const session = createLiveSession(env, {
+  const session = await createLiveSession(env, {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
     advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
-    agentRuntime: createCodexAgentRuntime(loadConfig(env).ai, (_config, overrides) => {
+    agentRuntime: new CodexRuntime(loadConfig(env).ai, (_config, overrides) => {
       launchConfig = overrides?.config;
 
       return {
@@ -83,8 +84,7 @@ async function readHitPoints(client: Client, characterId: string) {
   return state.resources.find((resource) => resource.resourceId === 'hit_points');
 }
 
-const importFighter = (session: ReturnType<typeof createLiveSession>) =>
-  importCharacter(session, FIGHTER_TEMPLATE_ID);
+const importFighter = (session: LiveSession) => importCharacter(session, FIGHTER_TEMPLATE_ID);
 
 describe('MCP server over stdio', () => {
   it('lists every tool with an object input schema', async () => {

@@ -45,7 +45,7 @@ describe('createLiveSession', () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
 
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -312,7 +312,7 @@ describe('createLiveSession', () => {
     });
 
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -352,12 +352,13 @@ describe('createLiveSession', () => {
     });
     // The MCP server process, the GM's other way to the tools, serves the temporary module too.
     const mcpArgs = scripted.sessions[0]?.toolAccess.mcpStdio?.args ?? [];
-    const mcpRegistry = openSessionToolRegistry(
+    const mcpTools = await openSessionToolRegistry(
       parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))
     );
     await expect(
-      mcpRegistry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
+      mcpTools.registry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
     ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
+    await mcpTools.close();
     expect(scripted.toolCalls.map((call) => call.result)).toEqual([
       {
         granted: [
@@ -507,7 +508,7 @@ describe('createLiveSession', () => {
     });
 
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -637,7 +638,7 @@ describe('createLiveSession', () => {
     });
 
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

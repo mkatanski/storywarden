@@ -76,7 +76,7 @@ export class NarrativeInfluenceService {
    * transaction. Refuses influences recorded under another policy version.
    */
   finalizePending(input: FinalizePendingNarrativeInfluencesInput): OwnerAuditEntry[] {
-    return this.deps.transaction(() => {
+    return this.deps.transaction.run(() => {
       const finalized: OwnerAuditEntry[] = [];
 
       for (const record of this.deps.pending.listByTurn(input.turnId)) {
@@ -106,7 +106,7 @@ export class NarrativeInfluenceService {
    * influences a crash left pending.
    */
   drainPending(): OwnerAuditEntry[] {
-    return this.deps.transaction(() => {
+    return this.deps.transaction.run(() => {
       const finalized: OwnerAuditEntry[] = [];
       const drainedTurnIds = new Set<string>();
 

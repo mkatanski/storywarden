@@ -21,7 +21,7 @@ describe('createPersistentToolRegistry system path containment', () => {
     tempDirs.push(tempDir);
     const dataFile = path.join(tempDir, 'nested', 'codex-dm.sqlite');
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'campaign-1',
         dataFile,
@@ -30,7 +30,7 @@ describe('createPersistentToolRegistry system path containment', () => {
         systemVersion: '0.2.0',
         sessionId: 'session-1'
       })
-    ).toThrow(/escapes systems root/);
+    ).rejects.toThrow(/escapes systems root/);
     expect(fs.existsSync(path.dirname(dataFile))).toBe(false);
   });
 });

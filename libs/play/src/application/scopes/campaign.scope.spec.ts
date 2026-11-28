@@ -5,7 +5,8 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { AppScope } from './app.scope';
+import type { AppScope } from './app.scope';
+import { openAppScope } from '../../testing/app-scope';
 import { CampaignScope } from './campaign.scope';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
@@ -18,7 +19,7 @@ async function createCampaignWithoutSession() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-campaign-scope-'));
   tempDirs.push(dir);
 
-  const appScope = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
+  const appScope = openAppScope(path.join(dir, 'codex-dm.sqlite'));
   openAppScopes.push(appScope);
 
   const campaignId = appScope.campaign.campaigns.create({
@@ -51,7 +52,7 @@ function countRows(appScope: AppScope, table: 'event_log' | 'rules_sections') {
 
 afterEach(async () => {
   for (const appScope of openAppScopes.splice(0)) {
-    appScope.close();
+    appScope.db.close();
   }
 
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));

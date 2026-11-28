@@ -5,7 +5,7 @@ import { EffectStateService } from '../application/state/effect-state.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
 import { ResourceStateService } from '../application/state/resource-state.service';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
 import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
 import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
@@ -113,7 +113,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     appliedAt: '2026-04-19T10:03:00.000Z'
   });
 
-  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const transaction = transactionRunnerOn(db);
   const resourceStateService = new ResourceStateService(resourceRepo, [
     {
       id: 'stamina',

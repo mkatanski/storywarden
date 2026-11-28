@@ -64,7 +64,7 @@ export class NarrativeInfluenceTools {
     z.output<typeof narrativeInfluenceExplanationSchema>
   > {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
 
         if (!metadata) {

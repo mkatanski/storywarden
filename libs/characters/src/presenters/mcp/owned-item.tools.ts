@@ -101,7 +101,7 @@ export class OwnedItemTools {
     quantity
   }: z.output<typeof grantOwnedItemInput>): Promise<z.output<typeof ownedItemInstanceSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const item = this.deps.ownedRuntimeCollections.grantItem({
           owner: assertScopedCollectionOwner(this.deps.characterScope, owner),
@@ -142,7 +142,7 @@ export class OwnedItemTools {
     z.output<typeof ownedItemInstanceSchema>
   > {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const existing = this.deps.ownedRuntimeCollections.getOwnedItem(itemInstanceId);
 

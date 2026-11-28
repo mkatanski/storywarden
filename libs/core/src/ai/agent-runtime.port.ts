@@ -2,8 +2,7 @@ import type * as z from 'zod';
 
 /**
  * A tool the model may call, already bound to its context. The tool registry's `RegisteredTool`
- * fits it structurally, so the port does not import `tools/` and `infra/` keeps depending only
- * on `shared/`.
+ * fits it structurally, so the port does not depend on the registry in `../mcp/`.
  */
 export type AgentTool = {
   readonly name: string;
@@ -56,15 +55,18 @@ export type StructuredRequest<S extends z.ZodType> = {
   readonly output: S;
 };
 
-/** Runs agents on one AI provider. Adapters live in `infra/ai/adapters/<provider>/`. */
-export type AgentRuntime = {
+/**
+ * Runs agents on one AI provider. An abstract class, so it is also the token `AiModule` provides
+ * the configured runtime under. Adapters live in `adapters/<provider>/` and implement it.
+ */
+export abstract class AgentRuntime {
   /** Provider and model, for display (`LiveSession.model`). */
-  readonly description: { readonly provider: string; readonly model: string };
-  openSession(spec: AgentSessionSpec): AgentSession;
+  abstract readonly description: { readonly provider: string; readonly model: string };
+  abstract openSession(spec: AgentSessionSpec): AgentSession;
   /**
    * One-shot structured generation without tools. The adapter sends `request.output` to the
    * provider in its schema format, then parses and validates the reply with it; it throws when
    * the reply does not validate.
    */
-  generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>>;
-};
+  abstract generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>>;
+}

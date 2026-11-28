@@ -1,4 +1,3 @@
-import type { GameDb } from '@storywarden/core/database';
 import {
   type AdvancementDerivedStateProviderRegistry,
   type CharacterRepository,
@@ -11,11 +10,11 @@ import {
 import type { CadenceService } from '@storywarden/combat';
 import type { LoadedSystemModule, ModuleExample } from '@storywarden/game-systems';
 import type { ResolutionService } from '@storywarden/checks';
+import { createPlayApplication } from '../../play-application';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 
 export type ExampleRuntime = {
-  db: GameDb;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
   resolutionService: ResolutionService;
@@ -23,20 +22,23 @@ export type ExampleRuntime = {
   effectService: EffectStateService;
   recoveryService: RecoveryStateService;
   cadenceService: CadenceService;
+  /** Closes the runtime's application context and its in-memory database. */
+  close(): Promise<void>;
 };
 
-export function closeExampleDatabase(db: GameDb | undefined) {
-  db?.close();
-}
-
-export function createExampleRuntime(
+/**
+ * A runtime for one example: an application context of its own on a fresh in-memory database,
+ * with a campaign pinned to `system`, a session, a turn and the example's characters.
+ */
+export async function createExampleRuntime(
   system: LoadedSystemModule,
   characters: ModuleExample['characters'],
   advancementProviders: AdvancementDerivedStateProviderRegistry
-): ExampleRuntime {
-  const appScope = AppScope.open(':memory:');
+): Promise<ExampleRuntime> {
+  const app = await createPlayApplication({ env: {}, dataFile: ':memory:' });
 
   try {
+    const appScope = AppScope.fromContext(app);
     const { campaigns, sessions } = appScope.campaign;
     const { turns } = appScope.audit;
     const characterRepo = appScope.actors.characters;
@@ -105,17 +107,17 @@ export function createExampleRuntime(
     }
 
     return {
-      db: appScope.db,
       characterSchemaValidator,
       characterRepo,
       resolutionService: resolution.resolutionService,
       resourceService: actors.resourceStateService,
       effectService: actors.effectStateService,
       recoveryService: actors.recoveryService,
-      cadenceService
+      cadenceService,
+      close: () => app.close()
     };
   } catch (error) {
-    appScope.close();
+    await app.close();
     throw error;
   }
 }

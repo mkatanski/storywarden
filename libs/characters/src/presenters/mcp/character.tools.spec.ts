@@ -5,8 +5,8 @@ import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import { CharacterScope } from '../../application/characters/character-scope';
 import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import { CharacterTools, type CharacterToolsDeps } from './character.tools';
-import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
@@ -46,7 +46,7 @@ function setup(overrides: Partial<CharacterToolsDeps> = {}) {
   const eventLog = createFakeEventLog();
   const tools = new CharacterTools({
     campaignId: 'campaign-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     characterScope,
     characterService: { exportCharacter, reloadCharacter },
     reconciliationRecorder: new CharacterReconciliationRecorder({
@@ -122,17 +122,14 @@ describe('character tools', () => {
   });
 
   it('appends character_state_reconciled when reload changes runtime state', async () => {
-    let transactions = 0;
-    const transaction: TransactionRunner = (work) => {
-      transactions += 1;
-      return work();
-    };
+    const transaction = new PassThroughTransactionRunner();
+    const run = vi.spyOn(transaction, 'run');
     const { eventLog, registry, reloadCharacter } = setup({ transaction });
 
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
     ).resolves.toEqual({ ok: true });
-    expect(transactions).toBe(1);
+    expect(run).toHaveBeenCalledTimes(1);
     expect(reloadCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
     expect(eventLog.events).toEqual([
       {

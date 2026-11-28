@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
 import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
 import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
@@ -95,7 +95,7 @@ export function seedCadenceService(
       turnId: turn.id,
       policyVersionId: 1
     }),
-    transaction: <T>(work: () => T) => db.transaction(work)()
+    transaction: transactionRunnerOn(db)
   });
 
   return {

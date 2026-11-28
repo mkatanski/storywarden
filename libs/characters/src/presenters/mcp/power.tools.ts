@@ -95,7 +95,7 @@ export class PowerTools {
     powerRef
   }: z.output<typeof powerInputSchema>): Promise<z.output<typeof preparedPowerStateSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const prepared = this.deps.ownedRuntimeCollections.preparePower({
           owner: assertScopedCollectionOwner(this.deps.characterScope, owner),
@@ -130,7 +130,7 @@ export class PowerTools {
     powerRef
   }: z.output<typeof powerInputSchema>): Promise<z.output<typeof unpreparePowerOutput>> {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const scopedOwner = assertScopedCollectionOwner(this.deps.characterScope, owner);
 

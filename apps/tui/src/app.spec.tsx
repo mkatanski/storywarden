@@ -34,7 +34,7 @@ function makeIdleController(overrides: Partial<StubController> = {}): StubContro
     }),
     getAvailableCommands: () => COMMAND_CATALOG.idle,
     submit: vi.fn<TuiController['submit']>(() => Promise.resolve([system('ok')])),
-    dispose: () => {},
+    dispose: () => Promise.resolve(),
     ...overrides
   };
 }
@@ -52,7 +52,7 @@ function makeSessionController(overrides: Partial<StubController> = {}): StubCon
     }),
     getAvailableCommands: () => COMMAND_CATALOG.session,
     submit: vi.fn<TuiController['submit']>(() => Promise.resolve([gm('ok')])),
-    dispose: () => {},
+    dispose: () => Promise.resolve(),
     ...overrides
   };
 }

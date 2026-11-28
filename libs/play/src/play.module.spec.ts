@@ -1,0 +1,94 @@
+import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { afterEach, describe, it, vi } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
+import { AgentRuntime, AiModule, CodexRuntime } from '@storywarden/core/ai';
+import { AppConfig } from '@storywarden/core/config';
+import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/core/database';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createPlayApplication } from './play-application';
+
+const tempDirs: string[] = [];
+const openApps: INestApplicationContext[] = [];
+
+async function createTempDir() {
+  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-play-module-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function create(options: Parameters<typeof createPlayApplication>[0]) {
+  const app = await createPlayApplication(options);
+  openApps.push(app);
+  return app;
+}
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(openApps.splice(0).map((app) => app.close()));
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => fsPromises.rm(dir, { recursive: true, force: true }))
+  );
+});
+
+describe('PlayModule', () => {
+  it('provides the configuration, the database, its transaction runner and the agent runtime', async () => {
+    const dataDir = await createTempDir();
+    const app = await create({ env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_MODEL: 'gpt-test' } });
+
+    expect(app.get<AppConfig>(AppConfig).dataDir).toBe(dataDir);
+    expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
+      path.join(dataDir, 'codex-dm.sqlite')
+    );
+    expect(app.get<GameDatabase>(GameDatabase).connection.open).toBe(true);
+    expect(app.get<TransactionRunner>(TransactionRunner).run(() => 'done')).toBe('done');
+    expect(app.get<AgentRuntime>(AgentRuntime)).toBeInstanceOf(CodexRuntime);
+    expect(app.get<AgentRuntime>(AgentRuntime).description.model).toBe('gpt-test');
+  });
+
+  it('opens the database file and serves the agent runtime it is given', async () => {
+    const dataFile = path.join(await createTempDir(), 'elsewhere.sqlite');
+    const { runtime } = createScriptedAgentRuntime();
+    const app = await create({ env: {}, dataFile, agentRuntime: runtime });
+
+    expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(dataFile);
+    expect(fs.existsSync(dataFile)).toBe(true);
+    expect(app.get<AgentRuntime>(AgentRuntime)).toBe(runtime);
+  });
+
+  it('fails with the configuration error and opens no database for an invalid environment', async () => {
+    const dataDir = await createTempDir();
+
+    await expect(
+      createPlayApplication({
+        env: { CODEX_DM_DATA_DIR: dataDir, CODEX_DM_PROVIDER: 'openai_api' }
+      })
+    ).rejects.toThrow('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
+    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+  });
+
+  it('opens no database when building the agent runtime fails', async () => {
+    const dataDir = await createTempDir();
+
+    vi.spyOn(AiModule, 'forRoot').mockReturnValueOnce({
+      module: AiModule,
+      providers: [
+        {
+          provide: AgentRuntime,
+          useFactory: () => {
+            throw new Error('provider unavailable');
+          }
+        }
+      ],
+      exports: [AgentRuntime]
+    });
+
+    await expect(createPlayApplication({ env: { CODEX_DM_DATA_DIR: dataDir } })).rejects.toThrow(
+      'provider unavailable'
+    );
+    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+  });
+});

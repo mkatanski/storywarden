@@ -4,9 +4,10 @@ import path from 'node:path';
 import { defined } from '@storywarden/shared/testing';
 import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { AppScope } from '../application/scopes/app.scope';
+import type { AppScope } from '../application/scopes/app.scope';
 import { CampaignScope } from '../application/scopes/campaign.scope';
 import type { SessionScopeInput } from '../application/scopes/session.scope';
+import { openAppScope } from './app-scope';
 
 /**
  * A campaign and a session on a temp database, with the campaign scope built and a turn started,
@@ -27,7 +28,7 @@ export async function createSessionFixture(
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-session-runtime-'));
   tempDirs.push(dir);
 
-  const storage = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
+  const storage = openAppScope(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({

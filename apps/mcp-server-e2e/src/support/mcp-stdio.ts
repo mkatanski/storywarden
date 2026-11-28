@@ -20,7 +20,7 @@ import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game
  * in `afterEach`.
  */
 
-export type LiveSession = ReturnType<typeof createLiveSession>;
+export type LiveSession = Awaited<ReturnType<typeof createLiveSession>>;
 
 export const STDIO_CAMPAIGN_ID = 'campaign-stdio';
 export const STDIO_SYSTEM_MODULE_ID = 'dnd5e-basic';

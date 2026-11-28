@@ -147,7 +147,7 @@ export class NarrativeStateTools {
     metadata
   }: z.output<typeof registerNarrativeRefInput>): Promise<z.output<typeof narrativeRefRowSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const result = this.deps.narrativeStateService.registerNarrativeRef({
           refKind,
           refId,
@@ -184,7 +184,7 @@ export class NarrativeStateTools {
     input: z.output<typeof upsertRelationshipStateInput>
   ): Promise<z.output<typeof relationshipStateRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction(() => {
+      const committed = this.deps.transaction.run(() => {
         const result = this.deps.narrativeStateService.upsertRelationshipState(input);
 
         this.appendNarrativeEvent(
@@ -223,7 +223,7 @@ export class NarrativeStateTools {
     input: z.output<typeof recordNarrativeConsequenceInput>
   ): Promise<z.output<typeof narrativeConsequenceRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction(() => {
+      const committed = this.deps.transaction.run(() => {
         const result = this.deps.narrativeStateService.recordNarrativeConsequence(input);
 
         this.appendNarrativeEvent(
@@ -266,7 +266,7 @@ export class NarrativeStateTools {
     input: z.output<typeof advanceNarrativeThreadInput>
   ): Promise<z.output<typeof narrativeThreadRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction(() => {
+      const committed = this.deps.transaction.run(() => {
         const result = this.deps.narrativeStateService.advanceNarrativeThread(input);
 
         this.appendNarrativeEvent(
@@ -308,7 +308,7 @@ export class NarrativeStateTools {
     input: z.output<typeof promoteNarrativeStateInput>
   ): Promise<z.output<typeof promoteNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction(() => {
+      const committed = this.deps.transaction.run(() => {
         const row = this.deps.narrativeStateService.promoteNarrativeState(input);
 
         this.appendNarrativeEvent(
@@ -342,7 +342,7 @@ export class NarrativeStateTools {
     input: z.output<typeof resolveNarrativeStateInput>
   ): Promise<z.output<typeof resolveNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction(() => {
+      const committed = this.deps.transaction.run(() => {
         const result = this.deps.narrativeStateService.resolveNarrativeState(input);
 
         this.appendNarrativeEvent(

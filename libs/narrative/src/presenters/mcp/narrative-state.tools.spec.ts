@@ -7,6 +7,7 @@ import { NarrativeStateTools } from './narrative-state.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { narrativeToolOutputs } from '../../testing/narrative-tool-outputs';
 import { seedNarrativeState, type NarrativeToolsDeps } from '../../testing/seed-narrative-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const idSchema = z.object({ id: z.string() });
 
@@ -32,7 +33,7 @@ function fakeNarrativeDeps(overrides: Partial<NarrativeToolsDeps> = {}): Narrati
   return {
     sessionId: 'session-1',
     turnContextAvailable: true,
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     narrativeStateService: fakeNarrativeStateService(),

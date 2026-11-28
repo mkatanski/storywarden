@@ -1,12 +1,10 @@
-// Public API of @storywarden/core/ai: the provider-neutral AgentRuntime port, the AI config and the
-// Codex adapter.
+// Public API of @storywarden/core/ai: the provider-neutral AgentRuntime port, the module that
+// provides the configured runtime, the AI config and the Codex adapter.
+export { CodexRuntime } from './adapters/codex/codex-runtime';
 export type { CreateCodexClient } from './adapters/codex/codex-runtime';
-export { createCodexAgentRuntime } from './adapters/codex/codex-runtime';
 export { toCodexOutputSchema } from './adapters/codex/output-schema';
-export type {
-  AgentRuntime,
-  AgentSessionSpec,
-  AgentToolAccess,
-  McpStdioServer
-} from './agent-runtime.port';
+export { AgentRuntime } from './agent-runtime.port';
+export type { AgentSessionSpec, AgentToolAccess, McpStdioServer } from './agent-runtime.port';
+export { AiModule } from './ai.module';
+export type { AiModuleOptions } from './ai.module';
 export { createAgentRuntime } from './create-agent-runtime';

@@ -1,4 +1,5 @@
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { transactionRunnerOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import {
@@ -96,7 +97,7 @@ export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) 
     consequences: new SqliteNarrativeConsequenceRepository(db),
     threads: new SqliteNarrativeThreadRepository(db)
   });
-  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const transaction = transactionRunnerOn(db);
   const narrativeInfluenceService = new NarrativeInfluenceService({
     sessionId,
     transaction,

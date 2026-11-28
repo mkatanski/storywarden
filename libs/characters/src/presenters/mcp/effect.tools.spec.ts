@@ -5,6 +5,7 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { EffectTools, type EffectToolsDeps } from './effect.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();
@@ -39,7 +40,7 @@ function setupFake(overrides: Partial<EffectToolsDeps> = {}) {
   const tools = new EffectTools({
     characterScope: { require: notStubbed('characterScope.require') },
     sessionId: 'session-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },

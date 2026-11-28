@@ -36,6 +36,15 @@ try {
   It opens no port.
 - `abortOnError: false` makes bootstrap errors reject the promise, so the app can print a
   proper message and set its own exit code; the default exits the process.
+- The options parameter is typed as the class `NestApplicationContextOptions`, so this repo's
+  lint (`no-unsafe-class-instance-assignment`) rejects an options literal. `@nestjs/common`
+  exports the class from its index only as a type; build an instance from
+  `@nestjs/common/interfaces/nest-application-context-options.interface`, as
+  `libs/play/src/play-application.ts` does. In specs, `Test.createTestingModule` needs no options.
+- When a provider fails at bootstrap, Nest closes nothing it already built, and the rejected
+  promise gives no context to close. Make the provider that holds a resource (a connection) inject
+  the providers that can fail, so they are built first, and keep fallible work out of the
+  constructors and factories of the providers built after it.
 - `bufferLogs: true` holds log lines until a custom logger is attached with `app.useLogger(...)`.
 - Other options: `logger` (`LoggerService`, `LogLevel[]` or `false`), `autoFlushLogs`,
   `forceConsole`, `snapshot`, `preview`.

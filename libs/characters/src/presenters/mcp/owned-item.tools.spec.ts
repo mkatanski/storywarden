@@ -5,6 +5,7 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { OwnedItemTools, type OwnedItemToolsDeps } from './owned-item.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const ownedItemListSchema = z.object({ items: z.array(z.object({ id: z.string() })) });
 
@@ -48,7 +49,7 @@ function setupFake(overrides: Partial<OwnedItemToolsDeps> = {}) {
   const tools = new OwnedItemTools({
     characterScope: { require: notStubbed('characterScope.require') },
     sessionId: 'session-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     ownedRuntimeCollections: fakeOwnedRuntimeCollections(),

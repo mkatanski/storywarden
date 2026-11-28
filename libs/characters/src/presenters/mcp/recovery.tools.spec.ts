@@ -6,6 +6,7 @@ import type { EventLog } from '@storywarden/audit';
 import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
@@ -32,7 +33,7 @@ function setupFake(overrides: Partial<RecoveryToolsDeps> = {}) {
   const tools = new RecoveryTools({
     characterScope: { require: notStubbed('characterScope.require') },
     sessionId: 'session-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },

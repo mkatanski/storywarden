@@ -21,7 +21,9 @@ import {
 import { SqlitePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
+import { closeToolRegistries } from '../../testing/tool-registries';
 
+afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 /** A GM that answers every run with the player input, as the old narration callbacks did. */
@@ -34,7 +36,7 @@ function createEchoGm() {
 describe('createLiveSession', () => {
   it('returns no audit entries when no hidden mechanics exist', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -47,7 +49,7 @@ describe('createLiveSession', () => {
 
   it('returns structured explanation entries from getAudit', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -91,7 +93,7 @@ describe('createLiveSession', () => {
 
   it('returns owner-audit events without an explanation alongside structured explanations', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -144,7 +146,7 @@ describe('createLiveSession', () => {
 
   it('keeps older hidden audit entries visible after more than 20 public events', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -193,7 +195,7 @@ describe('createLiveSession', () => {
 
   it('explains the latest turn against the captured policy version after activation moves on', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -250,7 +252,7 @@ describe('createLiveSession', () => {
     scripted.queueRuns(async ({ spec }) => {
       // The tools as the MCP server process serves them: it attributes tool events to the turn in
       // the turn context file the GM session wrote before this run.
-      const { registry } = openMcpProcessRegistry(spec);
+      const { registry } = await openMcpProcessRegistry(spec);
 
       await registry.execute('register_narrative_ref', {
         refKind: 'npc',
@@ -286,7 +288,7 @@ describe('createLiveSession', () => {
 
       return 'Narrative influence recorded';
     });
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -418,7 +420,7 @@ describe('createLiveSession', () => {
       summary: 'The omen redirects the party.'
     });
 
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -449,7 +451,7 @@ describe('createLiveSession', () => {
 
   it('returns a dossier with no explanations when a turn has none', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -472,7 +474,7 @@ describe('createLiveSession', () => {
 
   it('explains a turn of this session by id but not a turn of another session', async () => {
     const dataDir = await createTempDir();
-    const firstSession = createLiveSession(
+    const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -483,7 +485,7 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime({ respond: () => 'A' }).runtime
       }
     );
-    const secondSession = createLiveSession(
+    const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

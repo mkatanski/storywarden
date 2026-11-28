@@ -179,7 +179,7 @@ export class RecoveryStateService {
       throw new Error(`Recovery interrupted: ${recoveryId}`);
     }
 
-    return this.deps.transaction(() => {
+    return this.deps.transaction.run(() => {
       const resourceChanges = recovery.resourceChanges.map((change) =>
         this.applyResourceChange(subject, normalizedReasonCode, change)
       );

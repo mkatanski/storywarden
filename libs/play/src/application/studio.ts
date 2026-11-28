@@ -1,6 +1,5 @@
-import { loadConfig, type EnvInput } from '@storywarden/core/config';
 import type { PlayMode, StudioService } from '@storywarden/campaigns';
-import { createAgentRuntime, type AgentRuntime } from '@storywarden/core/ai';
+import type { AgentRuntime } from '@storywarden/core/ai';
 import { createDraftGenerator } from './studio/draft-agent';
 import {
   DEFAULT_CAMPAIGN_ID,
@@ -14,8 +13,8 @@ type LocalStudioOptions = {
   autoPromote?: boolean;
   campaignId?: string;
   campaignName?: string;
-  /** The runtime the draft agent runs on; defaults to the configured provider. */
-  agentRuntime?: AgentRuntime;
+  /** The runtime the draft agent runs on. */
+  agentRuntime: AgentRuntime;
   playMode?: PlayMode;
 };
 
@@ -24,12 +23,7 @@ type LocalStudioOptions = {
  * and, unless `autoPromote` is false, promotes it to the campaign's canon. Ensures the campaign
  * row first, pinned to the live session's default module when it is new.
  */
-export function createLocalStudio(
-  appScope: AppScope,
-  env: EnvInput,
-  options: LocalStudioOptions
-): StudioService {
-  const config = loadConfig(env);
+export function createLocalStudio(appScope: AppScope, options: LocalStudioOptions): StudioService {
   const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
 
   // An existing campaign keeps its pinned module; a new one gets the live session's default.
@@ -43,7 +37,7 @@ export function createLocalStudio(
 
   return appScope.createCampaignStudio({
     campaignId,
-    generateDraft: createDraftGenerator(options.agentRuntime ?? createAgentRuntime(config.ai)),
+    generateDraft: createDraftGenerator(options.agentRuntime),
     autoPromote: options.autoPromote !== false
   }).studioService;
 }

@@ -36,12 +36,16 @@ describe('loadConfig', () => {
     }
   });
 
-  it('rejects a reasoning effort the Codex SDK does not know', () => {
-    expect(() => loadConfig({ OPENAI_REASONING_EFFORT: 'extreme' })).toThrow();
+  it('rejects a reasoning effort the Codex SDK does not know, naming the variable', () => {
+    expect(() => loadConfig({ OPENAI_REASONING_EFFORT: 'extreme' })).toThrow(
+      'OPENAI_REASONING_EFFORT must be one of minimal, low, medium, high, xhigh, max, ultra, persistent; got "extreme"'
+    );
   });
 
-  it('rejects an unknown provider', () => {
-    expect(() => loadConfig({ CODEX_DM_PROVIDER: 'claude' })).toThrow();
+  it('rejects an unknown provider, naming the variable and its values', () => {
+    expect(() => loadConfig({ CODEX_DM_PROVIDER: ' claude ' })).toThrow(
+      'CODEX_DM_PROVIDER must be one of codex_subscription, openai_api; got "claude"'
+    );
   });
 
   it('requires OPENAI_API_KEY when the explicit API provider is selected', () => {

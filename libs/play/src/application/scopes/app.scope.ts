@@ -1,10 +1,10 @@
 import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
 import {
-  createDatabase,
-  runInTransaction,
-  runMigrations,
-  type GameDb,
-  type TransactionRunner
+  DatabaseOptions,
+  GameDatabase,
+  TransactionRunner,
+  type GameDb
 } from '@storywarden/core/database';
 import { ActorsModule } from '@storywarden/characters';
 import { AuditModule } from '@storywarden/audit';
@@ -18,9 +18,10 @@ import { NarrativeModule } from '@storywarden/narrative';
 import { RulesModule } from '@storywarden/rules';
 
 /**
- * The app scope: the database, its transaction runner, the database file and its directory, and
- * the app-scope module of each domain, which hold every repository on the database. One process
- * opens one app scope on a database file and shares it; whoever opened it closes it.
+ * The app scope: the database connection, its transaction runner, the database file and its
+ * directory, and the app-scope module of each domain, which hold every repository on the
+ * connection. It builds what is not a Nest provider yet on what the application context provides;
+ * the context owns the connection, and closing the context closes it.
  */
 export class AppScope {
   readonly db: GameDb;
@@ -35,12 +36,14 @@ export class AppScope {
   readonly campaign: CampaignModule;
   readonly narrative: NarrativeModule;
 
-  /** Builds the app-scope modules on an open, migrated database; `AppScope.open` opens one. */
-  constructor(db: GameDb, dataFile: string) {
+  /** Builds the app-scope modules on an open, migrated database at `dataFile`. */
+  constructor(database: GameDatabase, transaction: TransactionRunner, dataFile: string) {
+    const db = database.connection;
+
     this.db = db;
     this.dataFile = dataFile;
     this.dataDir = path.dirname(dataFile);
-    this.transaction = (work) => runInTransaction(db, work);
+    this.transaction = transaction;
     this.audit = new AuditModule(db);
     this.rules = new RulesModule(db);
     this.actors = new ActorsModule(db);
@@ -49,22 +52,13 @@ export class AppScope {
     this.narrative = new NarrativeModule(db);
   }
 
-  /**
-   * Opens and migrates the database at `dataFile`, then builds the app scope on it. This is the
-   * only side effect any scope construction has. When a migration fails, the database is closed
-   * again before the error is rethrown.
-   */
-  static open(dataFile: string): AppScope {
-    const db = createDatabase(dataFile);
-
-    try {
-      runMigrations(db);
-    } catch (error) {
-      db.close();
-      throw error;
-    }
-
-    return new AppScope(db, dataFile);
+  /** The app scope on the connection, the transaction runner and the database file of `app`. */
+  static fromContext(app: INestApplicationContext): AppScope {
+    return new AppScope(
+      app.get<GameDatabase>(GameDatabase),
+      app.get<TransactionRunner>(TransactionRunner),
+      app.get<DatabaseOptions>(DatabaseOptions).file
+    );
   }
 
   /**
@@ -73,12 +67,5 @@ export class AppScope {
    */
   createCampaignStudio(scope: CampaignStudioScope): CampaignStudioModule {
     return new CampaignStudioModule(scope, this.campaign);
-  }
-
-  /** Closes the database connection; closing it again does nothing. */
-  close(): void {
-    if (this.db.open) {
-      this.db.close();
-    }
   }
 }

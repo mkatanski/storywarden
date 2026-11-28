@@ -2,15 +2,17 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
+import { GameDatabase } from '@storywarden/core/database';
 import { AppScope } from './scopes/app.scope';
 import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
-import { createAgentRuntime } from '@storywarden/core/ai';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { parseGmInput } from '../testing/gm-input';
 import { testAppPaths } from '../testing/app-paths';
+import { openAppScope } from '../testing/app-scope';
 import { openStorywarden, type StorywardenOptions } from './storywarden';
 import type { AppPaths } from './api/app-paths.types';
 import type {
@@ -20,13 +22,6 @@ import type {
   Storywarden
 } from './api/handles.types';
 import type { UseCaseResult } from './api/results.types';
-
-// The configured provider's runtime, unchanged unless a test makes building it fail.
-vi.mock('@storywarden/core/ai', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@storywarden/core/ai')>();
-
-  return { ...actual, createAgentRuntime: vi.fn(actual.createAgentRuntime) };
-});
 
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
@@ -48,8 +43,8 @@ async function createTempDir() {
 }
 
 /** The facade on the repository's systems and MCP server bundle, with the test's injections. */
-function open(dataDir: string, injected?: Omit<StorywardenOptions, keyof AppPaths>) {
-  const facade = openStorywarden(
+async function open(dataDir: string, injected?: Omit<StorywardenOptions, keyof AppPaths>) {
+  const facade = await openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
   );
@@ -59,7 +54,7 @@ function open(dataDir: string, injected?: Omit<StorywardenOptions, keyof AppPath
 
 /** A second connection to the same database, to seed rows and check what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -124,9 +119,7 @@ function unusedRuntime() {
 const sceneTitleSchema = z.looseObject({ title: z.string() });
 
 afterEach(async () => {
-  for (const facade of openFacades.splice(0)) {
-    facade.dispose();
-  }
+  await Promise.all(openFacades.splice(0).map((facade) => facade.dispose()));
 
   for (const storage of openStorages.splice(0)) {
     storage.db.close();
@@ -139,7 +132,7 @@ afterEach(async () => {
 
 describe('openStorywarden', () => {
   it('lists installed systems as summaries', async () => {
-    const facade = open(await createTempDir());
+    const facade = await open(await createTempDir());
     const systems = facade.listSystems();
 
     expect(systems).toContainEqual({
@@ -175,7 +168,7 @@ describe('openStorywarden', () => {
     sessions.close(sessions.create({ campaignId: played, title: 'Session 6' }));
     sessions.create({ campaignId: played, title: 'Session 7' });
 
-    const facade = open(dataDir);
+    const facade = await open(dataDir);
     const listed = facade.listCampaigns();
 
     expect(listed).toHaveLength(2);
@@ -202,7 +195,7 @@ describe('openStorywarden', () => {
   });
 
   it('returns system_not_installed and empty_campaign_name from createCampaign', async () => {
-    const facade = open(await createTempDir());
+    const facade = await open(await createTempDir());
 
     expect(
       facade.createCampaign({
@@ -228,7 +221,7 @@ describe('openStorywarden', () => {
 
   it('creates a campaign with its policy file and returns an onboarding handle', async () => {
     const dataDir = await createTempDir();
-    const facade = open(dataDir);
+    const facade = await open(dataDir);
     const onboarding = unwrap(
       facade.createCampaign({
         systemId: 'example-fantasy',
@@ -257,7 +250,7 @@ describe('openStorywarden', () => {
 
   it('refuses startSession without a playable character', async () => {
     const dataDir = await createTempDir();
-    const facade = open(dataDir, { agentRuntime: unusedRuntime() });
+    const facade = await open(dataDir, { agentRuntime: unusedRuntime() });
     const onboarding = createExampleCampaign(facade);
 
     await expect(onboarding.startSession()).resolves.toEqual({
@@ -274,7 +267,7 @@ describe('openStorywarden', () => {
       inputIncludes: ['Lifecycle kind: session_opening'],
       reply: 'Injected opening.'
     });
-    const facade = open(dataDir, { agentRuntime: scripted.runtime });
+    const facade = await open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
@@ -289,7 +282,7 @@ describe('openStorywarden', () => {
   it('starts the first session after a template import during onboarding', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, {
+    const facade = await open(dataDir, {
       agentRuntime: replyingRuntime('GM opening: Briarbridge waits.')
     });
     const onboarding = unwrap(
@@ -330,7 +323,7 @@ describe('openStorywarden', () => {
   it('starts the first session after a character draft completes during onboarding', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, {
+    const facade = await open(dataDir, {
       agentRuntime: replyingRuntime('GM opening: The campfire gutters in the rain.'),
       generateCharacterSuggestion: () =>
         Promise.resolve({
@@ -393,7 +386,7 @@ describe('openStorywarden', () => {
   });
 
   it('returns campaign_not_found for an unknown id', async () => {
-    const facade = open(await createTempDir());
+    const facade = await open(await createTempDir());
 
     await expect(facade.resumeCampaign('missing-campaign')).resolves.toEqual({
       ok: false,
@@ -411,7 +404,7 @@ describe('openStorywarden', () => {
       activePolicyVersion: 1
     });
 
-    await expect(open(dataDir).resumeCampaign(campaignId)).rejects.toThrow(
+    await expect((await open(dataDir)).resumeCampaign(campaignId)).rejects.toThrow(
       'Installed system not found: missing-system@9.9.9'
     );
   });
@@ -426,7 +419,7 @@ describe('openStorywarden', () => {
       activePolicyVersion: 1
     });
     // With a lookup injected, nothing resolves the default lookup; the installed check still runs.
-    const facade = open(dataDir, { advancementDerivedStateLookup: {} });
+    const facade = await open(dataDir, { advancementDerivedStateLookup: {} });
 
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow(
       'Installed system not found: missing-system@9.9.9'
@@ -451,7 +444,7 @@ describe('openStorywarden', () => {
       buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 }),
       'utf8'
     );
-    const facade = open(dataDir, { agentRuntime: replyingRuntime('GM opening: The road.') });
+    const facade = await open(dataDir, { agentRuntime: replyingRuntime('GM opening: The road.') });
 
     const onboarding = expectOnboarding(unwrap(await facade.resumeCampaign(campaignId)));
 
@@ -492,7 +485,7 @@ describe('openStorywarden', () => {
       }
     });
     scripted.queueOutputs({ title: 'Storm Frontier', synopsis: 'Built from storm frontier.' });
-    const facade = open(dataDir, { agentRuntime: scripted.runtime });
+    const facade = await open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = unwrap(
       facade.createCampaign({
         systemId: 'example-fantasy',
@@ -548,7 +541,7 @@ describe('openStorywarden', () => {
   it('closes a session it created when the opening fails, and rethrows', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, {
+    const facade = await open(dataDir, {
       agentRuntime: createScriptedAgentRuntime({
         respond: () => Promise.reject(new Error('opening failed'))
       }).runtime
@@ -574,7 +567,7 @@ describe('openStorywarden', () => {
   it('closes a session it created when the session setup fails, and rethrows', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, { agentRuntime: unusedRuntime() });
+    const facade = await open(dataDir, { agentRuntime: unusedRuntime() });
     const onboarding = createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
@@ -599,7 +592,7 @@ describe('openStorywarden', () => {
   it('closes the session on end() even when the wrap-up fails', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
-    const facade = open(dataDir, {
+    const facade = await open(dataDir, {
       agentRuntime: createScriptedAgentRuntime({
         respond: ({ input }) =>
           parseGmInput(input).lifecycleKind === 'session_wrap_up'
@@ -620,50 +613,43 @@ describe('openStorywarden', () => {
   });
 
   it('shares its app scope with the sessions it opens, and closes it on dispose', async () => {
-    const facade = open(await createTempDir(), { agentRuntime: replyingRuntime('You arrive.') });
+    const facade = await open(await createTempDir(), {
+      agentRuntime: replyingRuntime('You arrive.')
+    });
     const onboarding = createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());
 
     expect(session.getAudit()).toEqual(expect.any(Array));
-    facade.dispose();
+    await facade.dispose();
 
     // The session has no connection of its own, so the facade's dispose releases it too.
     expect(() => session.getAudit()).toThrow('The database connection is not open');
   });
 
-  it('closes its own app scope on dispose', async () => {
-    const facade = open(await createTempDir());
-
-    expect(facade.listCampaigns()).toEqual([]);
-    facade.dispose();
-
-    expect(() => facade.listCampaigns()).toThrow();
-    expect(() => {
-      facade.dispose();
-    }).not.toThrow();
-  });
-
-  it('closes its app scope when building the agent runtime fails', async () => {
-    const dataDir = await createTempDir();
-    const openAppScope = vi.spyOn(AppScope, 'open');
-
-    vi.mocked(createAgentRuntime).mockImplementationOnce(() => {
-      throw new Error('provider unavailable');
+  it('closes its application context when building the facade on it fails', async () => {
+    let created: INestApplicationContext | undefined;
+    const fromContext = vi.spyOn(AppScope, 'fromContext').mockImplementationOnce((app) => {
+      created = app;
+      throw new Error('scope failed');
     });
 
     try {
-      expect(() => open(dataDir)).toThrow('provider unavailable');
-
-      const opened = openAppScope.mock.results.flatMap((result) =>
-        result.type === 'return' ? [result.value] : []
-      );
-
-      expect(opened).toHaveLength(1);
-      expect(opened[0]?.db.open).toBe(false);
+      await expect(open(await createTempDir())).rejects.toThrow('scope failed');
+      expect(created?.get<GameDatabase>(GameDatabase).connection.open).toBe(false);
     } finally {
-      openAppScope.mockRestore();
+      fromContext.mockRestore();
     }
+  });
+
+  it('closes its application context on dispose, and disposing twice is safe', async () => {
+    const facade = await open(await createTempDir());
+
+    expect(facade.listCampaigns()).toEqual([]);
+    await facade.dispose();
+
+    expect(() => facade.listCampaigns()).toThrow('The database connection is not open');
+    await expect(facade.dispose()).resolves.toBeUndefined();
   });
 });

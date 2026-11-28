@@ -22,7 +22,8 @@ The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Whi
 
 - `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden.ts` (`openStorywarden`, the `Storywarden` facade)
 - `libs/play/src/application/bootstrap.ts` and `libs/play/src/application/live-session/`
-- `libs/play/src/application/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they open the database and build the domain modules of each scope, and the session scope builds the `ToolsModule`)
+- `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules and the context port bindings) and `libs/play/src/play-application.ts` (`createPlayApplication`, which creates its application context for each runtime entry point)
+- `libs/play/src/application/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they build the domain modules of each scope on the connection and the transaction runner of the application context, and the session scope builds the `ToolsModule`)
 - `libs/play/src/application/characters/` (`CampaignCharacters`)
 - `libs/play/src/application/studio.ts`
 - `libs/play/src/application/api/` (contract types)
@@ -56,7 +57,7 @@ Responsibilities:
 ### AI Runtime And Agents
 
 - `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
-- `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice)
+- `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
 - `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent)
@@ -124,7 +125,8 @@ Responsibilities:
 
 ### Persistence And Audit
 
-- `libs/core/src/database/` (connection, row parsing, migrations)
+- `libs/core/src/database/` (`DatabaseModule`, which opens and migrates the one connection of an application context and closes it with the context; the transaction runner, row parsing, migrations)
+- `libs/core/src/config/` (`ConfigModule`, which provides the configuration read from the environment)
 - repositories, each in the library that owns it
 - `libs/audit/` (event log, turns, explanations, owner audit)
 - `libs/play/src/application/live-session/gm/context-packet.ts` (context packet)
