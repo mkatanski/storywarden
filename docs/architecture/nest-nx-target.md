@@ -2977,20 +2977,26 @@ reconciliation), then owned collections and encounter entities. The first, by 7.
   definitions, with the `Unknown … definition` errors. Nine error classes keep every text.
 - **State is stored; events say what to write.** The aggregate applies `ResourceStateChangedEvent`,
   `EffectAppliedEvent`, `EffectEndedEvent` (superseded, removed or expired),
-  `EffectDurationChangedEvent` and `RecoveryAppliedEvent`, and `DrizzleRuntimeSubjectStateRepository`
-  saves it by writing one statement per uncommitted event, in order, through the two tables'
-  adapters. So the statements are the old ones in the old order (a superseded effect leaves its slot
-  before the new one takes it, which the unique index needs), a restore by a recovery that adds
+  `EffectDurationChangedEvent` and `RecoveryAppliedEvent`. The issue's `EffectStateChangedEvent`
+  became the three effect events, because an application, an ending and a countdown each carry
+  what their own write needs. `RecoveryAppliedEvent` changes nothing and writes nothing; its changes
+  are events of their own. `DrizzleRuntimeSubjectStateRepository` saves the aggregate by writing
+  one statement per uncommitted event, in order, through the two tables' adapters. So the
+  statements are the old ones in the old order (a superseded effect leaves its slot before the new
+  one takes it, which the unique index needs), a restore by a recovery that adds
   nothing writes nothing, and an effect no rule touches keeps its stored duration text. An effect's
   duration is parsed only when a rule reads it, as before. The handler commits the events after
-  its transaction. The tables' row ports stay as the read side: the queries and the lookups by
-  effect id use them.
+  its transaction. The tables' row ports stay: the queries and the lookups by effect id read
+  through them, and until the second pull request moves reconciliation onto the aggregate,
+  `CharacterStateProjectionService` still writes resource rows through
+  `RuntimeSubjectResourceRepository.upsert`.
 - **Commands and queries.** The resource, effect and recovery tools dispatch `SpendResourceCommand`,
   `RestoreResourceCommand`, `SetResourceValueCommand`, `ApplyEffectCommand`,
   `RemoveEffectCommand`, `ExpireEffectsCommand` and `ApplyRecoveryCommand`, and
   `GetRuntimeStateQuery` and `EvaluateEffectExpiryQuery`. Each handler checks the scope, runs the
-  rules and writes in one synchronous segment, in the old order of checks, inside the transaction
-  the tool opened before. `ResourceStateService` and `EffectStateService` are gone.
+  rules and writes in one synchronous segment, in the old order of checks, inside a transaction
+  of its own where the tool opened one before. `ResourceStateService` and `EffectStateService`
+  are gone.
 - **Combat's two entry points stay.** `CharacterEffectExpiry` and `RecoveryStateService` keep their
   methods and run on the aggregate inside combat's transaction; their `expire` and `recover` also
   hand back the saved states, which the expire and recovery commands commit. Through combat they
@@ -2998,7 +3004,9 @@ reconciliation), then owned collections and encounter entities. The first, by 7.
   events record the progression that caused the change.
 - **One intended change.** `apply_effect` and `apply_recovery` read the turn at the append, as 7.7
   asks, instead of before the scope check, so a refused application with a corrupt turn context
-  file reports its own error; the handler specs pin that a refused command never reads the turn.
+  file reports its own error; the handler specs pin that a refused command never reads the turn,
+  and the MCP server's corrupt turn context spec that a refused `apply_effect` reports its own
+  error and one that applies fails at the append and writes nothing, as `resolve_check` does.
 - **One difference in statement order.** An `expire_effects` call whose effects belong to several
   subjects writes each subject's statements together, in the order the call first names the
   subject; the rows, the result and the `effects_expired` entry are unchanged.

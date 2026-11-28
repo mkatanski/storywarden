@@ -5,6 +5,7 @@ import { RuntimeSubjectStateRepository } from '../../application/ports/runtime-s
 import { EffectAppliedEvent } from '../../domain/events/effect-applied.event';
 import { EffectDurationChangedEvent } from '../../domain/events/effect-duration-changed.event';
 import { EffectEndedEvent } from '../../domain/events/effect-ended.event';
+import { RecoveryAppliedEvent } from '../../domain/events/recovery-applied.event';
 import { ResourceStateChangedEvent } from '../../domain/events/resource-state-changed.event';
 import {
   RuntimeSubjectState,
@@ -44,7 +45,7 @@ export class DrizzleRuntimeSubjectStateRepository extends RuntimeSubjectStateRep
     }
   }
 
-  /** The one statement that stores what `event` changed; a recovery's changes are events of their own. */
+  /** The one statement that stores what `event` changed, if it changed anything. */
   private write(event: RuntimeSubjectStateEvent): void {
     if (event instanceof ResourceStateChangedEvent) {
       const { change } = event;
@@ -85,6 +86,12 @@ export class DrizzleRuntimeSubjectStateRepository extends RuntimeSubjectStateRep
         id: event.effectStateId,
         durationJson: JSON.stringify(event.duration)
       });
+    } else if (event instanceof RecoveryAppliedEvent) {
+      // A recovery writes nothing of its own: its resource and effect changes came first.
+    } else {
+      // An event the state applies says here what it writes, or this does not compile.
+      const unwritten: never = event;
+      return unwritten;
     }
   }
 }
