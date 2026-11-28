@@ -2253,7 +2253,10 @@ choice the sections above leave open, or had to deviate:
   in the options. `AppScope`, `CampaignScope`, `SessionScope` and `application/scopes/` are gone.
 - **Ports for play's file reads.** `PromptBundles` and `TurnContextFiles`
   (`application/ports/`), bound to `FileSystemPromptBundles` and `FileSystemTurnContextFiles`,
-  keep `application/` out of `infrastructure/`, so `LIBRARIES_WITH_PORTS` is gone (1.6).
+  keep `application/` out of `infrastructure/`, so `LIBRARIES_WITH_PORTS` is gone (1.6). A new
+  campaign's default policy file goes through campaigns' `CampaignPolicyFiles` port, which
+  `CampaignsModule` now exports and which gained `ensureDefault`; campaigns no longer exports
+  `ensureCampaignPolicyFile`.
 - **Entry files** (5.7). The functions that create a context sit at play's root as
   `<name>.entry.ts`: `play-application.entry.ts` (`createPlayApplication`), `storywarden.entry.ts`,
   `live-session.entry.ts` and `tool-server.entry.ts`. `.entry.ts` joined the suffix list (3.1),
@@ -2269,9 +2272,10 @@ choice the sections above leave open, or had to deviate:
 - **SW-56's leftovers.** `openSessionForCampaign` only handed on to `openCampaignSession`, so it
   is gone and the resume path and the onboarding handle call `openCampaignSession` in
   `session-opening.ts`. `createCampaign` checks the system, which loads the module, before it
-  writes the campaign row and the policy file, and building the onboarding handle afterwards reads
-  and writes nothing (the resume path checks the installed module itself), so no failure after the
-  write can make a retry create a second campaign.
+  writes anything; it writes the campaign row and the policy file in one transaction, so the row
+  rolls back when the file cannot be written; and building the onboarding handle afterwards reads
+  and writes nothing (the resume path checks the installed module itself). No failure can leave a
+  campaign behind that a retry would create again (`storywarden.entry.spec.ts`).
 - **Specs.** `openAppScope` became `openPlayStorage` in play's `testing/`, a plain object of the
   context libraries' providers on a connection of its own. The scope specs' behaviours moved to
   `play.module.spec.ts` (the one connection, the rollback, closing twice),

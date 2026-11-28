@@ -8,7 +8,7 @@ import type { Narration } from '../api/views.types';
 
 export type OpeningKind = 'new_session' | 'resume';
 
-/** What `openLiveSession` returns: the session handle plus what the facade and tests use. */
+/** What `LiveSessions.open` returns: the session handle plus what the facade and tests use. */
 export type LiveSession = SessionHandle & {
   readonly dataFile: string;
   readonly model: string;

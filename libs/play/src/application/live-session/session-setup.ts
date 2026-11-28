@@ -8,13 +8,13 @@ import {
 import { loadConfig, type EnvInput } from '@storywarden/core/config';
 import { DatabaseOptions } from '@storywarden/core/database';
 import {
+  CampaignPolicyFiles,
   CampaignRepository,
   SessionRepository,
   type CampaignRecord,
   type PlayMode,
   DEFAULT_SCENE_STATE,
-  buildCampaignDir,
-  ensureCampaignPolicyFile
+  buildCampaignDir
 } from '@storywarden/campaigns';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { AgentRuntime, type AgentToolAccess } from '@storywarden/core/ai';
@@ -71,7 +71,7 @@ export type LiveSessionTarget = ReturnType<typeof resolveLiveSessionTarget>;
  * default policy file only for a campaign this call created.
  */
 function ensureLiveCampaign(
-  campaigns: CampaignRepository,
+  { campaigns, policyFiles }: { campaigns: CampaignRepository; policyFiles: CampaignPolicyFiles },
   input: {
     campaignId: string;
     campaignName: string;
@@ -100,8 +100,7 @@ function ensureLiveCampaign(
   }
   const activeCampaign = persistedCampaign;
   if (input.isNewCampaign) {
-    ensureCampaignPolicyFile({
-      campaignDir,
+    policyFiles.ensureDefault(campaignId, {
       locale: activeCampaign.locale,
       version: activeCampaign.activePolicyVersion
     });
@@ -181,6 +180,7 @@ export class LiveSessionSetups {
   constructor(
     private readonly database: DatabaseOptions,
     private readonly campaigns: CampaignRepository,
+    private readonly policyFiles: CampaignPolicyFiles,
     private readonly sessions: SessionRepository,
     private readonly systems: GameSystemRegistry,
     private readonly rulesLookups: CharacterRulesLookups,
@@ -210,13 +210,16 @@ export class LiveSessionSetups {
       agentRuntime,
       playMode
     });
-    const { activeCampaign, campaignDir } = ensureLiveCampaign(campaigns, {
-      campaignId,
-      campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-      playMode,
-      dataDir,
-      isNewCampaign: !existingCampaign
-    });
+    const { activeCampaign, campaignDir } = ensureLiveCampaign(
+      { campaigns, policyFiles: this.policyFiles },
+      {
+        campaignId,
+        campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+        playMode,
+        dataDir,
+        isNewCampaign: !existingCampaign
+      }
+    );
     const { system } = loadCampaignRuntimeResources({
       campaign: activeCampaign,
       campaignId,

@@ -442,7 +442,7 @@ A gated tool passes `isAvailable`, a predicate over the registry's options (`Too
   provide: ToolRegistries,
   // Every tool class is a provider of its context's module; the registry lists their tools
   // in `TOOL_PROVIDERS` order.
-  useFactory: (...tools: object[]) => new ToolRegistries(tools),
+  useFactory: (...tools: ToolProvider[]) => new ToolRegistries(tools),
   inject: [...TOOL_PROVIDERS]
 }
 ```

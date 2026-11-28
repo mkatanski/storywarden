@@ -5,7 +5,7 @@ import { runtimeToolOutputs } from './runtime-tool-outputs';
 import type { ToolFixture } from './types';
 
 /**
- * One input and one output fixture per MCP tool. `tools.module.spec.ts` checks every tool in the
+ * One input and one output fixture per MCP tool. `tool-providers.spec.ts` checks every tool in the
  * table against its fixture. Outputs are the MCP reply shape, i.e. what `structuredContent`
  * carries.
  */

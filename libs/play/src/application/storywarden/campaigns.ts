@@ -14,9 +14,9 @@ import type { StorywardenContext } from './storywarden.types';
 /**
  * Creates a campaign pinned to an installed system, with its policy file, and returns its
  * onboarding handle. Nothing is created when the name is blank or the system is not installed.
- * The system check loads the module before anything is written, and building the onboarding
- * handle afterwards reads and writes nothing, so a failure never leaves a campaign behind that a
- * retry would create again.
+ * The system check loads the module before anything is written, the campaign row rolls back when
+ * its policy file cannot be written, and building the onboarding handle afterwards reads and
+ * writes nothing, so a failure never leaves a campaign behind that a retry would create again.
  */
 export function createCampaign(
   context: StorywardenContext,
@@ -33,10 +33,12 @@ export function createCampaign(
     return { ok: false, error: { kind: 'empty_campaign_name' } };
   }
 
-  const campaign = createCampaignWithPolicy(
-    { dataDir: context.dataDir, campaigns: context.campaigns },
-    { name, playMode, systemModuleId: systemId, systemModuleVersion: systemVersion }
-  );
+  const campaign = createCampaignWithPolicy(context, {
+    name,
+    playMode,
+    systemModuleId: systemId,
+    systemModuleVersion: systemVersion
+  });
 
   return { ok: true, value: createCampaignOnboarding(context, campaign) };
 }

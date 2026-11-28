@@ -1,8 +1,7 @@
-import path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
+import { CampaignPolicyFiles, CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import type { EnvInput } from '@storywarden/core/config';
-import { DatabaseOptions } from '@storywarden/core/database';
+import { TransactionRunner } from '@storywarden/core/database';
 import { GameSystemRegistry } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
 import { CharacterHandles } from '../characters/campaign-characters';
@@ -23,9 +22,10 @@ export type StorywardenOperations = Omit<Storywarden, 'dispose'>;
 @Injectable()
 export class StorywardenService {
   constructor(
-    private readonly database: DatabaseOptions,
+    private readonly transaction: TransactionRunner,
     private readonly systems: GameSystemRegistry,
     private readonly campaigns: CampaignRepository,
+    private readonly policyFiles: CampaignPolicyFiles,
     private readonly sessions: SessionRepository,
     private readonly characterHandles: CharacterHandles,
     private readonly liveSessions: LiveSessions
@@ -36,9 +36,10 @@ export class StorywardenService {
     const context: StorywardenContext = {
       env,
       options,
-      dataDir: path.dirname(this.database.file),
+      transaction: this.transaction,
       systems: this.systems,
       campaigns: this.campaigns,
+      policyFiles: this.policyFiles,
       sessions: this.sessions,
       characterHandles: this.characterHandles,
       liveSessions: this.liveSessions

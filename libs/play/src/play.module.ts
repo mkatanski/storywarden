@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AgentRuntime, AiModule } from '@storywarden/core/ai';
+import type { ToolProvider } from '@storywarden/core/mcp';
 import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
@@ -99,7 +100,7 @@ export class PlayModule {
           provide: ToolRegistries,
           // Every tool class is a provider of its context's module; the registry lists their tools
           // in `TOOL_PROVIDERS` order.
-          useFactory: (...tools: object[]) => new ToolRegistries(tools),
+          useFactory: (...tools: ToolProvider[]) => new ToolRegistries(tools),
           inject: [...TOOL_PROVIDERS]
         },
         SessionStartup,

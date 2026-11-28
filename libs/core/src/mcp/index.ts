@@ -17,6 +17,7 @@ export type {
   RegisteredTool,
   SessionTool,
   SessionToolRegistry,
+  ToolProvider,
   ToolRegistry
 } from './tool-registry';
 export { createToolRegistry } from './tool-registry';

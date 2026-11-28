@@ -17,10 +17,11 @@ import { ChecksService } from '@storywarden/checks';
 import { campaignContextOf } from '../play-contexts';
 
 /**
- * Creates the application context of one example: a fresh in-memory database on the systems root
- * the example's module is installed under. Specs take it from play's `testing/`.
+ * Opens the application context one example runs in, on a fresh database and the systems root its
+ * module is installed under; the harness closes it after the example. Specs pass
+ * `inMemoryPlayContexts(systemsRoot)` from play's `testing/`.
  */
-export type ExampleContexts = () => Promise<INestApplicationContext>;
+export type OpenExampleContext = () => Promise<INestApplicationContext>;
 
 export type ExampleRuntime = {
   /** The example's campaign, which the check, resource, effect and recovery services take. */
@@ -47,7 +48,7 @@ export type ExampleRuntime = {
 export async function createExampleRuntime(
   pin: SystemModulePin,
   exampleCharacters: ModuleExample['characters'],
-  openContext: ExampleContexts
+  openContext: OpenExampleContext
 ): Promise<ExampleRuntime> {
   const app = await openContext();
 

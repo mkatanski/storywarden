@@ -9,6 +9,7 @@ export {
   type CampaignInput,
   type SetActivePolicyInput
 } from './application/ports/campaign.repository';
+export { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
 export { CanonRepository, type PromoteCanonEntryInput } from './application/ports/canon.repository';
 export { CheckpointRepository } from './application/ports/checkpoint.repository';
 export {
@@ -31,11 +32,7 @@ export type { CanonEntry } from './domain/canon.types';
 export type { CheckpointSummary } from './domain/checkpoint.types';
 export type { PolicyVersionRow, PolicyVersionStatus } from './domain/policy/policy-version.types';
 export type { SessionRecord } from './domain/session.types';
-export {
-  buildCampaignDir,
-  ensureCampaignPolicyFile,
-  toDirectoryUrl
-} from './infrastructure/campaign-files';
+export { buildCampaignDir, toDirectoryUrl } from './infrastructure/campaign-files';
 export type { PolicyDiffEntry } from './domain/policy/policy-diff';
 export { loadCampaignPolicy } from './infrastructure/campaign-policy.loader';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/policy-summary';

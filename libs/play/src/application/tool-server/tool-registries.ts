@@ -1,11 +1,9 @@
 import {
   createToolRegistry,
+  type ToolProvider,
   type ToolRegistry,
   type ToolRegistryOptions
 } from '@storywarden/core/mcp';
-
-/** An instance of a tool class: a class whose tool methods carry `@Tool`. */
-type ToolProvider = object;
 
 /**
  * The tools of every context, one instance of each tool class in `TOOL_PROVIDERS` order, as

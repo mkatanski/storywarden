@@ -26,7 +26,8 @@ import { CheckpointRepository } from './application/ports/checkpoint.repository'
 import { PolicyVersionRepository } from './application/ports/policy-version.repository';
 import { SessionRepository } from './application/ports/session.repository';
 import { StudioService } from './application/studio.service';
-import { buildCampaignDir, ensureCampaignPolicyFile } from './infrastructure/campaign-files';
+import { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
+import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
 import { SqliteCampaignRepository } from './infrastructure/persistence/sqlite-campaign.repository';
 import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon.repository';
 import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
@@ -46,6 +47,7 @@ class CampaignsConsumer {
     readonly canon: CanonRepository,
     readonly sessions: SessionRepository,
     readonly policyVersions: PolicyVersionRepository,
+    readonly policyFiles: CampaignPolicyFiles,
     readonly checkpoints: CheckpointRepository,
     readonly policyService: PolicyService,
     readonly studioService: StudioService,
@@ -101,6 +103,7 @@ describe('CampaignsModule', () => {
     expect(consumer.canon).toBeInstanceOf(SqliteCanonRepository);
     expect(consumer.sessions).toBeInstanceOf(SqliteSessionRepository);
     expect(consumer.policyVersions).toBeInstanceOf(SqlitePolicyVersionRepository);
+    expect(consumer.policyFiles).toBeInstanceOf(FileSystemCampaignPolicyFiles);
     expect(consumer.checkpoints).toBeInstanceOf(SqliteCheckpointRepository);
     expect(consumer.policyService).toBeInstanceOf(PolicyService);
     expect(consumer.studioService).toBeInstanceOf(StudioService);
@@ -116,11 +119,7 @@ describe('CampaignsModule', () => {
     const sessionId = consumer.sessions.create({ campaignId, title: 'Session 1' });
     const session: SessionContext = { campaignId, system, sessionId };
 
-    ensureCampaignPolicyFile({
-      campaignDir: buildCampaignDir(dataDir, campaignId),
-      locale: 'en',
-      version: 1
-    });
+    consumer.policyFiles.ensureDefault(campaignId, { locale: 'en', version: 1 });
     const draft = consumer.policyService.setValue(session, 'tone.npcWarmth', 'warm');
     const drafted = await consumer.studioService.generateCampaign({
       rootDir: path.join(dataDir, 'drafts'),

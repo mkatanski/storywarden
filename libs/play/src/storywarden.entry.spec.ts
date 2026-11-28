@@ -286,6 +286,23 @@ describe('openStorywarden', () => {
     expect(facade.listCampaigns()).toEqual([{ ...onboarding.campaign, latestSession: null }]);
   });
 
+  it('rolls the campaign back when its policy file cannot be written, so a retry creates it once', async () => {
+    const dataDir = await createTempDir();
+    const facade = await open(dataDir);
+    const blocker = path.join(dataDir, 'campaigns');
+
+    // A file where the campaigns folder belongs makes the policy file unwritable.
+    fs.writeFileSync(blocker, 'not a folder');
+
+    expect(() => createExampleCampaign(facade)).toThrow();
+    expect(facade.listCampaigns()).toEqual([]);
+
+    fs.rmSync(blocker);
+    const onboarding = createExampleCampaign(facade);
+
+    expect(facade.listCampaigns()).toEqual([{ ...onboarding.campaign, latestSession: null }]);
+  });
+
   it('refuses startSession without a playable character', async () => {
     const dataDir = await createTempDir();
     const facade = await open(dataDir, { agentRuntime: unusedRuntime() });

@@ -46,6 +46,7 @@ import { SceneTools } from './presenters/mcp/scene.tools';
     CanonRepository,
     SessionRepository,
     PolicyVersionRepository,
+    CampaignPolicyFiles,
     CheckpointRepository,
     PolicyService,
     StudioService,

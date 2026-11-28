@@ -2,7 +2,7 @@ import { toErrorMessage } from '@storywarden/shared/util';
 import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { ModuleExample, ModuleExampleRunResult } from '@storywarden/game-systems';
 import { executeExample } from './run-handlers';
-import { createExampleRuntime, type ExampleContexts, type ExampleRuntime } from './runtime';
+import { createExampleRuntime, type OpenExampleContext, type ExampleRuntime } from './runtime';
 
 function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
   if (expected === null || typeof expected !== 'object') {
@@ -31,7 +31,7 @@ function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
 async function runSingleExample(
   pin: SystemModulePin,
   example: ModuleExample,
-  openContext: ExampleContexts
+  openContext: OpenExampleContext
 ): Promise<ModuleExampleRunResult> {
   let runtime: ExampleRuntime | undefined;
 
@@ -62,7 +62,7 @@ async function runSingleExample(
 export async function runModuleExamples(
   pin: SystemModulePin,
   examples: ModuleExample[],
-  openContext: ExampleContexts
+  openContext: OpenExampleContext
 ) {
   const results: ModuleExampleRunResult[] = [];
 
