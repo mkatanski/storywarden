@@ -856,8 +856,8 @@ Decision: **explicit values everywhere, no async-local context.**
 
   Each path supplies the session when it invokes a tool:
   - the MCP server process builds it from its arguments (campaign, pin, session) and reads the
-    turn metadata from the turn context file at each call, as `createPersistentToolRegistry` does
-    today. The session's `turn` is read when it is accessed, not when the session is built, so a
+    turn metadata from the turn context file at each call, as `SessionTools` in
+    `apps/mcp-server` does (SW-85). The session's `turn` is read when it is accessed, not when the session is built, so a
     tool that ignores the turn never reads the turn context file (SW-81's
     `SessionScope.sessionContext()`; SW-83 keeps it);
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
@@ -2284,6 +2284,64 @@ choice the sections above leave open, or had to deviate:
   standalone-session and lifecycle specs record each context the entry points create through a
   mock of `play-application.entry.ts`. Across the workspace `it` went from 1088 to 1096 and
   `expect` from 2616 to 2644.
+
+### How SW-85 applied it
+
+Serving the GM's tools from the MCP server app (sections 5.6 and 6.3). Where it forced a choice the
+sections above leave open:
+
+- **The app is the composition root.** `McpServerModule.forSession(args)`
+  (`apps/mcp-server/src/mcp-server.module.ts`) imports `PlayModule.forRoot` on the arguments' data
+  file and systems root, with an empty environment, and `CampaignsModule`, whose repositories the
+  session checks read. It provides `McpServerArgs` (the arguments, an instance under a class token),
+  `SessionTools` and `StdioServer`. `PlayModule` exports what the app injects: its
+  `GameSystemsModule.forRoot` (re-exported, so the registry stays the instance the context ports
+  use), `ToolRegistries`, `SessionStartup` and `TurnContextFiles`; play's index exports them with
+  `PlayModule`, `campaignContextOf` and `sessionContextOf`. `tool-server.entry.ts`,
+  `openSessionToolRegistry`, `createPersistentToolRegistry` and `PersistentToolRegistries` are gone;
+  the launch and `parseMcpServerArgs` stay in play (2.2).
+- **Two providers.** The wrapper of 6.3 is `StdioServer`: it registers each tool of the session's
+  registry in order with its zod schemas, wraps each result, connects `StdioServerTransport`, and
+  closes the SDK server in `onModuleDestroy`. The root module's destroy hooks run first, so no call
+  reaches a closed database. The session part of the old persistent registry is
+  `SessionTools.open()`: the campaign, pin and session checks, the advancement lookup check, the
+  startup step, and the session value whose turn is read from the turn context file at each access
+  (5.5). Both do their fallible work after bootstrap (5.7): `startMcpServer` (`server.ts`) creates
+  the context with `createMcpServer`, which checks the ids that name folders before anything opens,
+  calls `serve()`, and closes the context before rethrowing when the session cannot be served.
+- **Logging.** The context's logger is `StderrLogger`, Nest's `ConsoleLogger` with every level on
+  stderr, at `fatal`, `error` and `warn` and without colours. A normal start prints only the line it
+  printed before; a failed bootstrap now prints Nest's error with its stack before the message.
+- **Signals** (from SW-77). `main.ts` calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`
+  next to the stdin close, once the server serves; Nest 12 shares one shutdown between a signal and
+  an explicit `close()`, then re-raises the signal. `apps/mcp-server-e2e/src/shutdown.spec.ts`
+  starts the built server and checks, for stdin, SIGTERM, SIGHUP and SIGINT, that the database's
+  `-wal` file is gone once the process ended: SQLite deletes it when the last connection closes,
+  and a process that ends without closing leaves it behind, as the server on `main` did on each of
+  these signals.
+- **Specs.** `persistent-tool-registry.*.spec.ts` became `session-tools.*.spec.ts` next to
+  `SessionTools`, except the lifecycle and path specs, which test `server.ts`
+  (`server.lifecycle.spec.ts`, `server.paths.spec.ts`). The helpers moved to
+  `apps/mcp-server/src/testing/`: `openToolRegistry` (a context from `createMcpServer`, without
+  stdio), `openMcpProcessRegistry` and `session-fixture.ts`. `McpServerModule.forSession` takes
+  `characterRulesLookups` as an option that only specs pass, as `PlayModule.forRoot` does.
+  `server.spec.ts` mocks only the MCP SDK, no longer play's registry by file path, and starts the
+  server on a seeded database. `audit-and-explain-turn.spec.ts` calls the tools in process through
+  the scripted runtime's `callTool` (6.3). The runtime-state spec in play no longer opens the MCP
+  process's registry: it checks that the launch names the temporary module's systems root, and the
+  app's advancement spec checks that the server serves that module's compendium.
+  `mcp-server.module.spec.ts` creates the app's root module (4.3), and `play.module.spec.ts` proves
+  play's exports with a consumer provider. Across the workspace `it` went from 1308 to 1314 and
+  `expect` from 2654 to 2673.
+- **One error text changed.** The advancement lookup check names its consumer `the MCP server`
+  instead of `createPersistentToolRegistry`, a function that no longer exists.
+- **Unchanged.** The `tools/list` snapshot, the built server's raw `tools/list` replies with and
+  without a turn context (byte for byte against `main`'s build), the tool order (57 and 56), the
+  corrupt turn context spec's assertions, the arguments and the launch.
+- **Startup.** From spawn to the first `tools/list` reply, with Codex's opening (spike, section 5),
+  20 runs after 2 warm-ups, `main`'s build and this one interleaved twice at a load average of
+  about 4: `main` 248 and 299 ms median (237 ms minimum), this build 238 and 243 ms median (232 ms
+  minimum). The spike estimated about 250 ms; the app's root module adds nothing measurable.
 
 ### Where this spec adds to the spike
 

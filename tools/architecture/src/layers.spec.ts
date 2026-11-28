@@ -21,8 +21,7 @@ const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
 const ENTRY_FILES = [
   'libs/play/src/live-session.entry.ts',
   'libs/play/src/play-application.entry.ts',
-  'libs/play/src/storywarden.entry.ts',
-  'libs/play/src/tool-server.entry.ts'
+  'libs/play/src/storywarden.entry.ts'
 ];
 
 const contextLibraries = workspaceProjects().filter((project) =>

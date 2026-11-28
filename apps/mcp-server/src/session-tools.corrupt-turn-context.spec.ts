@@ -10,8 +10,8 @@ import {
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
+import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -61,7 +61,7 @@ async function openRegistryWithCorruptTurnContext() {
   });
 }
 
-describe('createPersistentToolRegistry with a corrupt turn context file', () => {
+describe('SessionTools with a corrupt turn context file', () => {
   it('runs the tools that ignore the turn, and reports their own errors', async () => {
     const registry = await openRegistryWithCorruptTurnContext();
 

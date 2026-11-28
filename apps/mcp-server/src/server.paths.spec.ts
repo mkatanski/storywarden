@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createPersistentToolRegistry } from '../../tool-server.entry';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { createMcpServer } from './server';
 
 const tempDirs: string[] = [];
 
@@ -15,14 +15,14 @@ afterEach(async () => {
   );
 });
 
-describe('createPersistentToolRegistry path containment', () => {
+describe('createMcpServer path containment', () => {
   it('rejects an escaping system id before creating the database', async () => {
     const tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-registry-paths-'));
     tempDirs.push(tempDir);
     const dataFile = path.join(tempDir, 'nested', 'codex-dm.sqlite');
 
     await expect(
-      createPersistentToolRegistry({
+      createMcpServer({
         campaignId: 'campaign-1',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,
@@ -40,7 +40,7 @@ describe('createPersistentToolRegistry path containment', () => {
     const dataFile = path.join(tempDir, 'nested', 'codex-dm.sqlite');
 
     await expect(
-      createPersistentToolRegistry({
+      createMcpServer({
         campaignId: '../campaign-1',
         dataFile,
         systemsRoot: REPO_SYSTEMS_ROOT,

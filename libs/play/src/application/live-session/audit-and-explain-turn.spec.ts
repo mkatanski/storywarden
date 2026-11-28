@@ -4,7 +4,6 @@ import { afterEach, describe, it } from 'vitest';
 import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
-import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
 import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -21,9 +20,7 @@ import {
 import { SqlitePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
-import { closeToolRegistries } from '../../testing/tool-registries';
 
-afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 /** A GM that answers every run with the player input, as the old narration callbacks did. */
@@ -253,24 +250,22 @@ describe('createLiveSession', () => {
     const dataDir = await createTempDir();
     let relationshipStateId = '';
     const scripted = createScriptedAgentRuntime();
-    scripted.queueRuns(async ({ spec }) => {
-      // The tools as the MCP server process serves them: it attributes tool events to the turn in
-      // the turn context file the GM session wrote before this run.
-      const { registry } = await openMcpProcessRegistry(spec);
-
-      await registry.execute('register_narrative_ref', {
+    scripted.queueRuns(async ({ callTool }) => {
+      // The session's own tools, in process: they attribute tool events to the GM turn in progress.
+      // The MCP server's specs cover the same calls through the turn context file.
+      await callTool('register_narrative_ref', {
         refKind: 'npc',
         refId: 'seer',
         displayName: 'The Seer'
       });
-      await registry.execute('register_narrative_ref', {
+      await callTool('register_narrative_ref', {
         refKind: 'npc',
         refId: 'oracle',
         displayName: 'The Oracle'
       });
 
       const relationship = z.looseObject({ id: z.string() }).parse(
-        await registry.execute('upsert_relationship_state', {
+        await callTool('upsert_relationship_state', {
           kind: 'trust',
           source: {
             kind: 'npc',
@@ -285,7 +280,7 @@ describe('createLiveSession', () => {
       );
       relationshipStateId = relationship.id;
 
-      await registry.execute('record_narrative_influence', {
+      await callTool('record_narrative_influence', {
         stateIds: [relationship.id],
         summary: 'The omen redirects the party toward the sanctum.'
       });
@@ -326,7 +321,7 @@ describe('createLiveSession', () => {
       throw new Error('Expected a recorded turn');
     }
 
-    // The MCP server process read the turn from the file, not from the model input.
+    // The tools read the turn from the session, not from the model input.
     expect(
       session.listEvents().filter((event) => event.kind === 'relationship_state_changed')
     ).toEqual([
