@@ -1,5 +1,5 @@
-export { openStorywarden } from './application/storywarden';
-export type { StorywardenOptions } from './application/storywarden';
+export { openStorywarden } from './storywarden.entry';
+export type { StorywardenOptions } from './application/storywarden/storywarden.types';
 export type { AppPaths } from './application/api/app-paths.types';
 export { PLAY_MODES, parsePlayMode } from './application/api/play-modes';
 export type {
@@ -44,7 +44,7 @@ export type {
   PlayMode,
   PolicyDiffEntry
 } from '@storywarden/campaigns';
-export { openSessionToolRegistry } from './application/tool-server/session-tool-registry';
+export { openSessionToolRegistry } from './tool-server.entry';
 export type { SessionTools } from './application/tool-server/persistent-tool-registry';
 export { parseMcpServerArgs } from './application/tool-server/launch';
 export type { McpServerProcessOptions } from './application/tool-server/launch';

@@ -13,9 +13,11 @@ import {
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
   RegistryCombatSystemSource,
-  RegistryNarrativeSystemSource
+  RegistryNarrativeSystemSource,
+  RegistryRulesSystemSource
 } from '@storywarden/game-systems';
 import { NarrativeSystemSource } from '@storywarden/narrative';
+import { RulesSystemSource } from '@storywarden/rules';
 
 /**
  * The bindings of the ports that point up the dependency graph: a port one context owns and a
@@ -47,6 +49,7 @@ export class ContextPortsModule {
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
         { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
         { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
+        { provide: RulesSystemSource, useClass: RegistryRulesSystemSource },
         rulesLookups
           ? { provide: CharacterRulesLookups, useValue: rulesLookups }
           : { provide: CharacterRulesLookups, useClass: RegistryCharacterRulesLookups }
@@ -58,6 +61,7 @@ export class ContextPortsModule {
         CombatSystemSource,
         ChecksSystemSource,
         NarrativeSystemSource,
+        RulesSystemSource,
         CharacterRulesLookups
       ]
     };

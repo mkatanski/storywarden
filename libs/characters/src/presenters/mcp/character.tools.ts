@@ -1,10 +1,11 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
-import type { CharacterScope } from '../../application/characters/character-scope';
-import type { CharacterService } from '../../application/characters/character.service';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import { CharacterScope } from '../../application/characters/character-scope';
+import { CharacterService } from '../../application/characters/character.service';
+import { TransactionRunner } from '@storywarden/core/database';
 import {
   characterSummaryOutputSchema,
   nonEmptyStringInputSchema,
@@ -34,22 +35,18 @@ const reloadCharacterYamlOutput = z.object({
 });
 
 /**
- * What the character tools use: the session of each call, the character scope, which lists the
- * summaries and checks each character a tool names, the character service that writes and reads
- * the YAML files, and the reconciliation recorder, inside one transaction with the reload.
+ * The tools for the campaign's characters: their summaries, checked through the character scope,
+ * and their YAML export and reload through the character service, which records the reload's
+ * reconciliation in the same transaction.
  */
-export type CharacterToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  characterScope: Pick<CharacterScope, 'listSummaries' | 'require'>;
-  characterService: Pick<CharacterService, 'exportCharacter' | 'reloadCharacter'>;
-  reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
-  transaction: TransactionRunner;
-};
-
-/** The tools for the campaign's characters: their summaries and their YAML export and reload. */
+@Injectable()
 export class CharacterTools {
-  constructor(private readonly deps: CharacterToolsDeps) {}
+  constructor(
+    private readonly characterScope: CharacterScope,
+    private readonly characterService: CharacterService,
+    private readonly reconciliationRecorder: CharacterReconciliationRecorder,
+    private readonly transaction: TransactionRunner
+  ) {}
 
   @Tool({
     name: 'list_characters',
@@ -57,9 +54,12 @@ export class CharacterTools {
     input: listCharactersInput,
     output: listCharactersOutput
   })
-  listCharacters(): Promise<z.output<typeof listCharactersOutput>> {
+  listCharacters(
+    _input: z.output<typeof listCharactersInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof listCharactersOutput>> {
     return promiseTry(() => ({
-      characters: this.deps.characterScope.listSummaries(this.deps.session())
+      characters: this.characterScope.listSummaries(session)
     }));
   }
 
@@ -69,17 +69,14 @@ export class CharacterTools {
     input: exportCharacterYamlInput,
     output: exportCharacterYamlOutput
   })
-  exportCharacterYaml({
-    characterId
-  }: z.output<typeof exportCharacterYamlInput>): Promise<
-    z.output<typeof exportCharacterYamlOutput>
-  > {
+  exportCharacterYaml(
+    { characterId }: z.output<typeof exportCharacterYamlInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof exportCharacterYamlOutput>> {
     return promiseTry(() => {
-      const session = this.deps.session();
+      this.characterScope.require(session, characterId);
 
-      this.deps.characterScope.require(session, characterId);
-
-      return this.deps.characterService.exportCharacter(session, { characterId });
+      return this.characterService.exportCharacter(session, { characterId });
     });
   }
 
@@ -89,21 +86,18 @@ export class CharacterTools {
     input: reloadCharacterYamlInput,
     output: reloadCharacterYamlOutput
   })
-  reloadCharacterYaml({
-    characterId
-  }: z.output<typeof reloadCharacterYamlInput>): Promise<
-    z.output<typeof reloadCharacterYamlOutput>
-  > {
+  reloadCharacterYaml(
+    { characterId }: z.output<typeof reloadCharacterYamlInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof reloadCharacterYamlOutput>> {
     return promiseTry(() => {
-      const session = this.deps.session();
-
-      this.deps.characterScope.require(session, characterId);
-      this.deps.transaction.run(() => {
-        const { reconciliation } = this.deps.characterService.reloadCharacter(session, {
+      this.characterScope.require(session, characterId);
+      this.transaction.run(() => {
+        const { reconciliation } = this.characterService.reloadCharacter(session, {
           characterId
         });
 
-        this.deps.reconciliationRecorder.record(session, { characterId, reconciliation });
+        this.reconciliationRecorder.record(session, { characterId, reconciliation });
       });
 
       return { ok: true as const };

@@ -1,34 +1,41 @@
 import type * as z from 'zod';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { invokeTool, type ToolContract } from './tool-contract';
 
+/** What a registry is built with, for the process or the session it serves. */
+export type ToolRegistryOptions = {
+  /** Whether the caller records the turn in progress, so a tool may attach its effects to it. */
+  readonly turnContextAvailable: boolean;
+};
+
 /** What `@Tool` declares about one tool method. */
-export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject, This extends object> = {
+export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject> = {
   name: string;
   description: string;
   input: I;
   output: O;
   /**
-   * Whether the registry lists the tool, asked of the instance when the registry is built.
-   * Defaults to always available. The predicate sits inside the class body, so it may read the
-   * instance's private fields, such as a scope flag the constructor received.
+   * Whether the registry lists the tool, asked with the registry's options when the registry is
+   * built. Defaults to always available.
    */
-  isAvailable?: (instance: This) => boolean;
+  isAvailable?: (options: ToolRegistryOptions) => boolean;
 };
 
 /**
- * The method signature `@Tool` accepts: the parsed input of the input schema, and a promise of the
- * output of the output schema. A method may take fewer fields than the schema parses, or no
- * parameter at all.
+ * The method signature `@Tool` accepts: the parsed input of the input schema and the session of the
+ * call, and a promise of the output of the output schema. A method may take fewer fields than the
+ * schema parses, or fewer parameters: a tool that needs no session takes only its input.
  */
 export type ToolMethod<I extends z.ZodObject, O extends z.ZodObject, This> = (
   this: This,
-  input: z.output<I>
+  input: z.output<I>,
+  session: SessionContext
 ) => Promise<z.output<O>>;
 
 /** One `@Tool` method of one instance: its contract and availability, and `invoke` bound to it. */
 export type BoundTool = ToolContract & {
-  isAvailable(): boolean;
-  invoke(rawInput: unknown): Promise<Record<string, unknown>>;
+  isAvailable(options: ToolRegistryOptions): boolean;
+  invoke(rawInput: unknown, session: SessionContext): Promise<Record<string, unknown>>;
 };
 
 /** Only `value`: `TypedPropertyDescriptor` also has `set`, which would make the check invariant. */
@@ -47,17 +54,15 @@ const toolsByInstance = new WeakMap<object, readonly BoundTool[]>();
  * Marks a method of a tool class as one deterministic tool. The decorator runs once, when the class
  * is defined, and records the method on the class's prototype; `toolsOf(instance)` binds the
  * recorded methods to the instance and lists them in the order they are declared. `invoke` runs
- * the tool's contract (`invokeTool`).
+ * the tool's contract (`invokeTool`) and hands the method the session of the call.
  *
  * The types make the method match the schemas: it takes `z.output<typeof input>` and returns
  * `Promise<z.output<typeof output>>`, and TypeScript rejects the decorator on any other method.
  * They also reject a `static` method, which belongs to the class instead of each instance, so
  * `toolsOf(instance)` would never list it.
  */
-export function Tool<I extends z.ZodObject, O extends z.ZodObject, This extends object = object>(
-  options: ToolOptions<I, O, This>
-) {
-  return function <T extends This>(
+export function Tool<I extends z.ZodObject, O extends z.ZodObject>(options: ToolOptions<I, O>) {
+  return function <T extends object>(
     prototype: InstancePrototype<T>,
     _propertyKey: string | symbol,
     descriptor: ToolDescriptor<ToolMethod<I, O, T>>
@@ -85,8 +90,9 @@ export function Tool<I extends z.ZodObject, O extends z.ZodObject, This extends 
         description: options.description,
         input: options.input,
         output: options.output,
-        isAvailable: () => options.isAvailable?.(instance) ?? true,
-        invoke: (rawInput) => invokeTool(options, rawInput, (input) => method.call(instance, input))
+        isAvailable: (registryOptions) => options.isAvailable?.(registryOptions) ?? true,
+        invoke: (rawInput, session) =>
+          invokeTool(options, rawInput, (input) => method.call(instance, input, session))
       };
     });
     definitionsByPrototype.set(prototype, definitions);

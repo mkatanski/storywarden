@@ -1,27 +1,15 @@
 import type { PackScopedRef } from '@storywarden/shared/domain';
-import { AdvancementDerivedStateService } from '../application/advancement/advancement-derived-state.service';
-import { CharacterScope } from '../application/characters/character-scope';
-import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
-import { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
-import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
-import { EffectStateService } from '../application/state/effect-state.service';
-import { RecoveryStateService } from '../application/state/recovery-state.service';
-import { ResourceStateService } from '../application/state/resource-state.service';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
 import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
   gameDatabaseOn
 } from '@storywarden/core/testing';
-import { SqliteCharacterDerivedStateRepository } from '../infrastructure/persistence/sqlite-character-derived-state.repository';
-import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
-import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
-import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
-import { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 import { SqliteEventLogRepository } from '@storywarden/audit/testing';
-import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
+import { SqliteRulesRepository } from '@storywarden/rules/testing';
+import { CombatantRemoval } from '../application/ports/combatant-removal.port';
+import { createCharacterProviders } from './character-providers';
 import { charactersCampaign, charactersSession } from './characters-contexts';
 import {
   charactersSystem,
@@ -44,22 +32,117 @@ const grantingProviders = new StaticAdvancementProviders({
   }
 });
 
+/** Combat implements the port; no seeded subject is in an encounter. */
+class NoCombatants extends CombatantRemoval {
+  override removeSubjectCombatants(): string[] {
+    return [];
+  }
+}
+
+/**
+ * `example-fantasy@0.2.0` with the `stamina` resource, the `breather` recovery and five effects,
+ * three of which share the `stance` slot.
+ */
+const seededSystem = charactersSystem({
+  advancementDerivedActorState: {
+    provider: 'granted_powers',
+    configPath: 'capabilities/advancement-derived-state.yaml',
+    config: { canonicalAdvancementPath: '/mechanics/advancement' }
+  },
+  resources: {
+    resources: [
+      {
+        id: 'stamina',
+        visibility: 'public',
+        initialValue: { kind: 'fixed', value: 2 },
+        maxValue: { kind: 'fixed', value: 6 }
+      }
+    ],
+    recoveries: [
+      {
+        id: 'breather',
+        requirements: {
+          minimumElapsed: { unit: 'minute', amount: 10 },
+          interruptionsInvalidate: true
+        },
+        resourceChanges: [{ resourceId: 'stamina', mode: 'restore_by_amount', amount: 2 }],
+        effectChanges: [{ effectId: 'lingering_silence', mode: 'remove_active' }]
+      }
+    ]
+  },
+  effects: {
+    effects: [
+      {
+        id: 'brief_haste',
+        visibility: 'public',
+        exclusiveBehavior: 'reject',
+        duration: { kind: 'elapsed_time', unit: 'minute', amount: 2 }
+      },
+      {
+        id: 'shadow_clock',
+        visibility: 'gm_hidden',
+        exclusiveSlotKey: 'stance',
+        exclusiveBehavior: 'supersede',
+        duration: { kind: 'step_count', counter: 'round', amount: 2 }
+      },
+      {
+        id: 'silver_guard',
+        visibility: 'public',
+        exclusiveSlotKey: 'stance',
+        exclusiveBehavior: 'supersede',
+        duration: { kind: 'step_count', counter: 'round', amount: 2 }
+      },
+      {
+        id: 'veil_guard',
+        visibility: 'gm_hidden',
+        exclusiveSlotKey: 'stance',
+        exclusiveBehavior: 'supersede',
+        duration: { kind: 'step_count', counter: 'round', amount: 2 }
+      },
+      {
+        id: 'lingering_silence',
+        visibility: 'gm_hidden',
+        exclusiveBehavior: 'reject',
+        duration: { kind: 'indefinite' }
+      }
+    ]
+  }
+});
+
 /**
  * Character runtime state over a real in-memory database: one campaign with character `pc_1`, a
  * second campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
  * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Each character's stored
- * derived state grants `options.grantedPowerRefs`. It returns the real repositories and services, the
- * first campaign and a session of it without a turn, in which reconciliations are recorded in the
- * real event log; each tool test builds its tool class's deps from the ones that class takes.
+ * derived state grants `options.grantedPowerRefs`. It returns every provider of `CharactersModule`
+ * (`createCharacterProviders`), with the effect and resource repositories also as `effectRepo` and
+ * `resourceRepo`, the first campaign and a session of it without a turn, and the real event log
+ * the tools and the reconciliation recorder append to.
  */
 export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
   const database = gameDatabaseOn(db);
-  const characters = new SqliteCharacterRepository(database);
-  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
+  const transaction = transactionRunnerOn(db);
+  const eventLog = new SqliteEventLogRepository(database);
+  const providers = createCharacterProviders({
+    database,
+    // Sheet files sit next to the database file; no spec over this seed reads or writes one.
+    databaseOptions: new DatabaseOptions(':memory:'),
+    transaction,
+    eventLog,
+    rules: new SqliteRulesRepository(database),
+    systems: new StaticCharactersSystemSource(seededSystem),
+    advancementProviders: grantingProviders,
+    rulesLookups: new StaticCharacterRulesLookups(),
+    combatantRemoval: new NoCombatants()
+  });
+  const {
+    characters,
+    characterDerivedState,
+    runtimeSubjectResources: resourceRepo,
+    runtimeSubjectEffects: effectRepo
+  } = providers;
   const campaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
@@ -144,88 +227,8 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     appliedAt: '2026-04-19T10:03:00.000Z'
   });
 
-  const transaction = transactionRunnerOn(db);
-  const systems = new StaticCharactersSystemSource(
-    charactersSystem({
-      advancementDerivedActorState: {
-        provider: 'granted_powers',
-        configPath: 'capabilities/advancement-derived-state.yaml',
-        config: { canonicalAdvancementPath: '/mechanics/advancement' }
-      },
-      resources: {
-        resources: [
-          {
-            id: 'stamina',
-            visibility: 'public',
-            initialValue: { kind: 'fixed', value: 2 },
-            maxValue: { kind: 'fixed', value: 6 }
-          }
-        ],
-        recoveries: [
-          {
-            id: 'breather',
-            requirements: {
-              minimumElapsed: { unit: 'minute', amount: 10 },
-              interruptionsInvalidate: true
-            },
-            resourceChanges: [{ resourceId: 'stamina', mode: 'restore_by_amount', amount: 2 }],
-            effectChanges: [{ effectId: 'lingering_silence', mode: 'remove_active' }]
-          }
-        ]
-      },
-      effects: {
-        effects: [
-          {
-            id: 'brief_haste',
-            visibility: 'public',
-            exclusiveBehavior: 'reject',
-            duration: { kind: 'elapsed_time', unit: 'minute', amount: 2 }
-          },
-          {
-            id: 'shadow_clock',
-            visibility: 'gm_hidden',
-            exclusiveSlotKey: 'stance',
-            exclusiveBehavior: 'supersede',
-            duration: { kind: 'step_count', counter: 'round', amount: 2 }
-          },
-          {
-            id: 'silver_guard',
-            visibility: 'public',
-            exclusiveSlotKey: 'stance',
-            exclusiveBehavior: 'supersede',
-            duration: { kind: 'step_count', counter: 'round', amount: 2 }
-          },
-          {
-            id: 'veil_guard',
-            visibility: 'gm_hidden',
-            exclusiveSlotKey: 'stance',
-            exclusiveBehavior: 'supersede',
-            duration: { kind: 'step_count', counter: 'round', amount: 2 }
-          },
-          {
-            id: 'lingering_silence',
-            visibility: 'gm_hidden',
-            exclusiveBehavior: 'reject',
-            duration: { kind: 'indefinite' }
-          }
-        ]
-      }
-    })
-  );
-  const resourceStateService = new ResourceStateService(resourceRepo, systems);
-  const effectStateService = new EffectStateService(effectRepo, systems);
-  const recoveryService = new RecoveryStateService(
-    systems,
-    resourceStateService,
-    effectStateService,
-    transaction
-  );
-  const eventLog = new SqliteEventLogRepository(database);
-  const characterScope = new CharacterScope(characters);
-  const derivedState = new SqliteCharacterDerivedStateRepository(database);
-
   for (const characterId of ['pc_1', 'pc_2']) {
-    derivedState.upsert({
+    characterDerivedState.upsert({
       characterId,
       advancementState: { tracks: [] },
       document: {
@@ -242,19 +245,11 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     });
   }
 
-  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
-    new SqliteOwnedItemRepository(database),
-    new SqlitePreparedPowerRepository(database),
-    new AdvancementGrantedPowers(
-      new AdvancementDerivedStateService(derivedState, grantingProviders, systems)
-    ),
-    new OwnedCollectionLegality(characterScope, new StaticCharacterRulesLookups())
-  );
-  const reconciliationRecorder = new CharacterReconciliationRecorder(eventLog, resourceRepo);
   const campaign = charactersCampaign(campaignId);
   const session = charactersSession(campaign, sessionId);
 
   return {
+    ...providers,
     db,
     campaignId,
     sessionId,
@@ -262,13 +257,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     session,
     transaction,
     eventLog,
-    characterScope,
     effectRepo,
-    resourceRepo,
-    resourceStateService,
-    effectStateService,
-    recoveryService,
-    ownedRuntimeCollections,
-    reconciliationRecorder
+    resourceRepo
   };
 }

@@ -2,62 +2,118 @@ import { describe, it, vi } from 'vitest';
 import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
+import { EventLogRepository } from '@storywarden/audit';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import { TransactionRunner } from '@storywarden/core/database';
+import { NarrativeInfluenceService } from '../../application/narrative-influence.service';
+import { NarrativeStateService } from '../../application/narrative-state.service';
+import { PendingNarrativeInfluenceRepository } from '../../application/ports/pending-narrative-influence.repository';
 import { NarrativeInfluenceTools } from './narrative-influence.tools';
 import { NarrativeStateTools } from './narrative-state.tools';
-import { createToolRegistry } from '@storywarden/core/mcp';
+import {
+  createToolRegistry,
+  type SessionToolRegistry,
+  type ToolRegistryOptions
+} from '@storywarden/core/mcp';
 import { narrativeToolOutputs } from '../../testing/narrative-tool-outputs';
-import { seedNarrativeState, type NarrativeToolsDeps } from '../../testing/seed-narrative-state';
+import { seedNarrativeState } from '../../testing/seed-narrative-state';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const idSchema = z.object({ id: z.string() });
 
-/** The session of the fake deps, without a turn. */
+/** The session of the stubbed services, without a turn. */
 const fakeSession: SessionContext = {
   campaignId: 'campaign-1',
   system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
   sessionId: 'session-1'
 };
 
-/** The registry of the narrative tool classes over `deps`, in registration order. */
-function narrativeRegistry(deps: NarrativeToolsDeps) {
-  return createToolRegistry([new NarrativeStateTools(deps), new NarrativeInfluenceTools(deps)]);
+/** What the two narrative tool classes take. */
+type NarrativeToolServices = {
+  narrativeStateService: NarrativeStateService;
+  pendingNarrativeInfluences: PendingNarrativeInfluenceRepository;
+  narrativeInfluenceService: NarrativeInfluenceService;
+  eventLog: EventLogRepository;
+  transaction: TransactionRunner;
+};
+
+/** The registry of the narrative tool classes over `services`, in registration order. */
+function narrativeRegistry(
+  services: NarrativeToolServices,
+  options: ToolRegistryOptions = { turnContextAvailable: true }
+) {
+  const { narrativeStateService, eventLog, transaction } = services;
+
+  return createToolRegistry(
+    [
+      new NarrativeStateTools(narrativeStateService, eventLog, transaction),
+      new NarrativeInfluenceTools(
+        narrativeStateService,
+        services.pendingNarrativeInfluences,
+        services.narrativeInfluenceService,
+        transaction
+      )
+    ],
+    options
+  );
 }
 
-function fakeNarrativeStateService(): NarrativeToolsDeps['narrativeStateService'] {
-  return {
-    registerNarrativeRef: notStubbed('narrativeStateService.registerNarrativeRef'),
-    upsertRelationshipState: notStubbed('narrativeStateService.upsertRelationshipState'),
-    recordNarrativeConsequence: notStubbed('narrativeStateService.recordNarrativeConsequence'),
-    advanceNarrativeThread: notStubbed('narrativeStateService.advanceNarrativeThread'),
-    promoteNarrativeState: notStubbed('narrativeStateService.promoteNarrativeState'),
-    resolveNarrativeState: notStubbed('narrativeStateService.resolveNarrativeState'),
-    listNarrativeState: notStubbed('narrativeStateService.listNarrativeState')
+/**
+ * The seeded services, with every method the tools reach replaced by one that throws until a test
+ * stubs it, an event log that keeps its appends, and a transaction that runs the work as it is.
+ * `stateMethods` holds the spies of the narrative state service.
+ */
+function stubbedNarrativeServices() {
+  const { narrativeStateService, pendingNarrativeInfluences, narrativeInfluenceService } =
+    seedNarrativeState();
+  const stateMethods = {
+    registerNarrativeRef: vi
+      .spyOn(narrativeStateService, 'registerNarrativeRef')
+      .mockImplementation(notStubbed('narrativeStateService.registerNarrativeRef')),
+    upsertRelationshipState: vi
+      .spyOn(narrativeStateService, 'upsertRelationshipState')
+      .mockImplementation(notStubbed('narrativeStateService.upsertRelationshipState')),
+    recordNarrativeConsequence: vi
+      .spyOn(narrativeStateService, 'recordNarrativeConsequence')
+      .mockImplementation(notStubbed('narrativeStateService.recordNarrativeConsequence')),
+    advanceNarrativeThread: vi
+      .spyOn(narrativeStateService, 'advanceNarrativeThread')
+      .mockImplementation(notStubbed('narrativeStateService.advanceNarrativeThread')),
+    promoteNarrativeState: vi
+      .spyOn(narrativeStateService, 'promoteNarrativeState')
+      .mockImplementation(notStubbed('narrativeStateService.promoteNarrativeState')),
+    resolveNarrativeState: vi
+      .spyOn(narrativeStateService, 'resolveNarrativeState')
+      .mockImplementation(notStubbed('narrativeStateService.resolveNarrativeState')),
+    listNarrativeState: vi
+      .spyOn(narrativeStateService, 'listNarrativeState')
+      .mockImplementation(notStubbed('narrativeStateService.listNarrativeState'))
   };
-}
-
-/** Fake deps whose every service method throws until a test overrides it. */
-function fakeNarrativeDeps(overrides: Partial<NarrativeToolsDeps> = {}): NarrativeToolsDeps {
-  return {
-    session: () => fakeSession,
-    turnContextAvailable: true,
-    transaction: new PassThroughTransactionRunner(),
+  vi.spyOn(pendingNarrativeInfluences, 'enqueue').mockImplementation(
+    notStubbed('pendingNarrativeInfluences.enqueue')
+  );
+  vi.spyOn(narrativeInfluenceService, 'persist').mockImplementation(
+    notStubbed('narrativeInfluenceService.persist')
+  );
+  const services: NarrativeToolServices = {
+    narrativeStateService,
+    pendingNarrativeInfluences,
+    narrativeInfluenceService,
     eventLog: createFakeEventLog(),
-    narrativeStateService: fakeNarrativeStateService(),
-    pendingNarrativeInfluences: { enqueue: notStubbed('pendingNarrativeInfluences.enqueue') },
-    narrativeInfluenceService: { persist: notStubbed('narrativeInfluenceService.persist') },
-    ...overrides
+    transaction: new PassThroughTransactionRunner()
   };
+
+  return { services, stateMethods };
 }
 
 function toolNamed(name: string) {
   return defined(
-    narrativeRegistry(fakeNarrativeDeps()).tools.find((tool) => tool.name === name),
+    narrativeRegistry(seedNarrativeState()).tools.find((tool) => tool.name === name),
     `${name} tool`
   );
 }
 
-async function seedTrustRelationship(registry: ReturnType<typeof createToolRegistry>) {
+async function seedTrustRelationship(registry: SessionToolRegistry) {
   await registry.execute('register_narrative_ref', {
     refKind: 'npc',
     refId: 'seer',
@@ -81,7 +137,7 @@ async function seedTrustRelationship(registry: ReturnType<typeof createToolRegis
 
 describe('narrative tools', () => {
   it('registers its tools in declaration order', () => {
-    expect(narrativeRegistry(fakeNarrativeDeps()).tools.map((tool) => tool.name)).toEqual([
+    expect(narrativeRegistry(seedNarrativeState()).tools.map((tool) => tool.name)).toEqual([
       'register_narrative_ref',
       'upsert_relationship_state',
       'record_narrative_consequence',
@@ -94,8 +150,9 @@ describe('narrative tools', () => {
   });
 
   it('mirrors narrative mutations into visibility-aware event-log entries', async () => {
-    const { deps, campaignId, eventLog, sessionId } = seedNarrativeState();
-    const registry = narrativeRegistry(deps);
+    const seed = seedNarrativeState();
+    const { campaignId, eventLog, sessionId } = seed;
+    const registry = narrativeRegistry(seed).forSession(seed.session);
 
     await registry.execute('register_narrative_ref', {
       refKind: 'npc',
@@ -219,8 +276,9 @@ describe('narrative tools', () => {
   });
 
   it('records narrative influence explanations with state ids and outcome links', async () => {
-    const { deps, eventLog, explanations, sessionId, turn } = seedNarrativeState();
-    const registry = narrativeRegistry(deps);
+    const seed = seedNarrativeState();
+    const { eventLog, explanations, sessionId, turn } = seed;
+    const registry = narrativeRegistry(seed).forSession(seed.session);
     const relationship = await seedTrustRelationship(registry);
     const outcomeEventId = eventLog.append(
       sessionId,
@@ -259,8 +317,9 @@ describe('narrative tools', () => {
   });
 
   it('defers an influence without a guessed outcome event id', async () => {
-    const { deps, eventLog, sessionId } = seedNarrativeState();
-    const registry = narrativeRegistry(deps);
+    const seed = seedNarrativeState();
+    const { eventLog, sessionId } = seed;
+    const registry = narrativeRegistry(seed).forSession(seed.session);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -282,8 +341,9 @@ describe('narrative tools', () => {
   });
 
   it('requires turn metadata for record_narrative_influence', async () => {
-    const { deps, campaign, sessionId } = seedNarrativeState();
-    const registry = narrativeRegistry({ ...deps, session: () => ({ ...campaign, sessionId }) });
+    const seed = seedNarrativeState();
+    const { campaign, sessionId } = seed;
+    const registry = narrativeRegistry(seed).forSession({ ...campaign, sessionId });
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -295,7 +355,9 @@ describe('narrative tools', () => {
   });
 
   it('is unavailable without a turn context', async () => {
-    const registry = narrativeRegistry(fakeNarrativeDeps({ turnContextAvailable: false }));
+    const registry = narrativeRegistry(stubbedNarrativeServices().services, {
+      turnContextAvailable: false
+    }).forSession(fakeSession);
 
     expect(registry.tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
     await expect(
@@ -305,25 +367,18 @@ describe('narrative tools', () => {
 
   it('passes numeric state id 0 as "0" to promote and resolve', async () => {
     const row = narrativeToolOutputs.upsert_relationship_state;
-    const promoteNarrativeState = vi.fn(() => row);
-    const resolveNarrativeState = vi.fn(() => ({
-      stateType: 'relationship' as const,
+    const { services, stateMethods } = stubbedNarrativeServices();
+    const promoteNarrativeState = stateMethods.promoteNarrativeState.mockReturnValue(row);
+    const resolveNarrativeState = stateMethods.resolveNarrativeState.mockReturnValue({
+      stateType: 'relationship',
       stateId: '0',
-      fromStatus: 'active' as const,
-      toStatus: 'superseded' as const,
+      fromStatus: 'active',
+      toStatus: 'superseded',
       reasonCode: 'replaced',
-      row: { ...row, status: 'superseded' as const },
+      row: { ...row, status: 'superseded' },
       replacementStateId: '0'
-    }));
-    const registry = narrativeRegistry(
-      fakeNarrativeDeps({
-        narrativeStateService: {
-          ...fakeNarrativeStateService(),
-          promoteNarrativeState,
-          resolveNarrativeState
-        }
-      })
-    );
+    });
+    const registry = narrativeRegistry(services).forSession(fakeSession);
 
     await registry.execute('promote_narrative_state', {
       stateType: 'relationship',
@@ -353,12 +408,9 @@ describe('narrative tools', () => {
   });
 
   it('rejects a whitespace-only summary before calling the narrative service', async () => {
-    const upsertRelationshipState = vi.fn();
-    const registry = narrativeRegistry(
-      fakeNarrativeDeps({
-        narrativeStateService: { ...fakeNarrativeStateService(), upsertRelationshipState }
-      })
-    );
+    const { services, stateMethods } = stubbedNarrativeServices();
+    const { upsertRelationshipState } = stateMethods;
+    const registry = narrativeRegistry(services).forSession(fakeSession);
 
     await expect(
       registry.execute('upsert_relationship_state', {
@@ -374,16 +426,8 @@ describe('narrative tools', () => {
   });
 
   it('rejects invalid narrative enum values and malformed state ids before calling services', async () => {
-    const narrativeStateService = {
-      registerNarrativeRef: vi.fn(),
-      upsertRelationshipState: vi.fn(),
-      recordNarrativeConsequence: vi.fn(),
-      advanceNarrativeThread: vi.fn(),
-      promoteNarrativeState: vi.fn(),
-      resolveNarrativeState: vi.fn(),
-      listNarrativeState: vi.fn()
-    };
-    const registry = narrativeRegistry(fakeNarrativeDeps({ narrativeStateService }));
+    const { services, stateMethods } = stubbedNarrativeServices();
+    const registry = narrativeRegistry(services).forSession(fakeSession);
     const npc = { kind: 'npc', id: 'seer' };
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['register_narrative_ref', { refKind: 'campaign', refId: 'seer', displayName: 'The Seer' }],
@@ -420,7 +464,7 @@ describe('narrative tools', () => {
       );
     }
 
-    for (const method of Object.values(narrativeStateService)) {
+    for (const method of Object.values(stateMethods)) {
       expect(method).not.toHaveBeenCalled();
     }
   });

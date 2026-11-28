@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign } from '@storywarden/core/testing';
 import { CharacterRepository, CombatantRemoval } from '@storywarden/characters';
 import {
@@ -14,6 +15,8 @@ import {
 } from '@storywarden/characters/testing';
 import { ChecksModule } from './checks.module';
 import { ChecksService } from './application/checks.service';
+import { ChecksTools } from './presenters/mcp/checks.tools';
+import { DiceTools } from './presenters/mcp/dice.tools';
 import { ChecksPortsModule } from './testing/checks-ports';
 import { checksPin, StaticChecksSystemSource } from './testing/checks-systems';
 
@@ -24,7 +27,11 @@ import { checksPin, StaticChecksSystemSource } from './testing/checks-systems';
  */
 @Injectable()
 class ChecksConsumer {
-  constructor(readonly checksService: ChecksService) {}
+  constructor(
+    readonly checksService: ChecksService,
+    readonly diceTools: DiceTools,
+    readonly checksTools: ChecksTools
+  ) {}
 }
 
 /** Combat implements the port `CharactersModule` injects; no subject here is in an encounter. */
@@ -119,5 +126,23 @@ describe('ChecksModule', () => {
     expect(() =>
       checksService.resolveCheck({ campaignId: seedCampaign(db), system: checksPin }, request)
     ).toThrow('Resolution character not found: pc_1');
+  });
+
+  it('exports the dice tools', async () => {
+    const { diceTools } = (await compileChecksModule()).get(ChecksConsumer);
+
+    expect(
+      createToolRegistry([diceTools], { turnContextAvailable: true }).tools.map((tool) => tool.name)
+    ).toEqual(['roll_dice']);
+  });
+
+  it('exports the check tools', async () => {
+    const { checksTools } = (await compileChecksModule()).get(ChecksConsumer);
+
+    expect(
+      createToolRegistry([checksTools], { turnContextAvailable: true }).tools.map(
+        (tool) => tool.name
+      )
+    ).toEqual(['resolve_check', 'resolve_save', 'resolve_attack', 'resolve_contest']);
   });
 });

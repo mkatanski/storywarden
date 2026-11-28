@@ -8,11 +8,13 @@ import { CombatStateRepository } from './application/ports/combat-state.reposito
 import { ProgressionRepository } from './application/ports/progression.repository';
 import { SqliteCombatStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
 import { SqliteProgressionRepository } from './infrastructure/persistence/sqlite-progression.repository';
+import { CombatTools } from './presenters/mcp/combat.tools';
 
 /**
  * The combat context: the progression records of every session and the combat state projected
  * from them, the combat service that runs combat, time, travel and rest commands in the session
- * of each call, and the combatant removal characters calls through its `CombatantRemoval` port.
+ * of each call, the combatant removal characters calls through its `CombatantRemoval` port, and the
+ * combat tools.
  * It injects `CombatSystemSource`, which game-systems implements and the application binds.
  */
 @Module({
@@ -24,8 +26,9 @@ import { SqliteProgressionRepository } from './infrastructure/persistence/sqlite
     { provide: ProgressionRepository, useClass: SqliteProgressionRepository },
     CombatProjector,
     CombatService,
-    CombatantRemover
+    CombatantRemover,
+    CombatTools
   ],
-  exports: [CombatService, CombatantRemover]
+  exports: [CombatService, CombatantRemover, CombatTools]
 })
 export class CombatModule {}

@@ -1,14 +1,18 @@
 import { describe, it, vi } from 'vitest';
-import { expect, notStubbed } from '@storywarden/shared/testing';
+import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import { CharacterScope } from '@storywarden/characters';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { SceneState } from '../../domain/scene.types';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { CheckpointService } from '../../application/checkpoint.service';
 import { SqliteCheckpointRepository } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
+import { SqliteSessionRepository } from '../../infrastructure/persistence/sqlite-session.repository';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { SceneTools, type SceneToolsDeps } from './scene.tools';
+import { SceneTools } from './scene.tools';
 import { DEFAULT_SCENE_STATE } from '../../application/session-records';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -19,38 +23,40 @@ const ruins: SceneState = {
   round: 0
 };
 
-function createSceneStore(initial: SceneState | null) {
-  let scene = initial;
-
-  return {
-    getSceneState: vi.fn(() => scene),
-    setSceneState: vi.fn((_sessionId: string, next: SceneState) => {
-      scene = next;
-    })
-  };
-}
-
 const session: SessionContext = {
   campaignId: 'campaign-1',
   system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
   sessionId: 'session-1'
 };
 
-function setup(overrides: Partial<SceneToolsDeps> = {}) {
+/**
+ * The scene tools over real repositories on an in-memory database that holds the session's
+ * campaign and session row, with an event log that keeps its appends.
+ */
+function setup() {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const database = gameDatabaseOn(db);
+  seedCampaign(db, { id: session.campaignId });
+  seedSession(db, { campaignId: session.campaignId, id: session.sessionId });
+  const sessions = new SqliteSessionRepository(database);
+  const checkpoints = new SqliteCheckpointRepository(database);
   const eventLog = createFakeEventLog();
-  const tools = new SceneTools({
-    session: () => session,
-    sessions: {
-      getSceneState: notStubbed('sessions.getSceneState'),
-      setSceneState: notStubbed('sessions.setSceneState')
-    },
+  const checkpointService = new CheckpointService(
+    sessions,
+    checkpoints,
     eventLog,
-    checkpointService: { save: notStubbed('checkpointService.save') },
-    checkpoints: { load: notStubbed('checkpoints.load') },
-    ...overrides
-  });
+    new CharacterScope(new SqliteCharacterRepository(database))
+  );
+  const tools = new SceneTools(sessions, checkpointService, checkpoints, eventLog);
 
-  return { eventLog, registry: createToolRegistry([tools]) };
+  return {
+    sessions,
+    checkpoints,
+    checkpointService,
+    eventLog,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
+  };
 }
 
 describe('scene tools', () => {
@@ -64,23 +70,25 @@ describe('scene tools', () => {
   });
 
   it('loads the persisted scene or the default one', async () => {
-    await expect(
-      setup({ sessions: createSceneStore(ruins) }).registry.execute('get_scene_state', {})
-    ).resolves.toEqual(ruins);
-    await expect(
-      setup({ sessions: createSceneStore(null) }).registry.execute('get_scene_state', {})
-    ).resolves.toEqual(DEFAULT_SCENE_STATE);
+    const persisted = setup();
+    persisted.sessions.setSceneState(session.sessionId, ruins);
+
+    await expect(persisted.registry.execute('get_scene_state', {})).resolves.toEqual(ruins);
+    await expect(setup().registry.execute('get_scene_state', {})).resolves.toEqual(
+      DEFAULT_SCENE_STATE
+    );
   });
 
   it('returns the saved scene from update_scene_state', async () => {
-    const sessions = createSceneStore(ruins);
-    const { eventLog, registry } = setup({ sessions });
+    const { sessions, eventLog, registry } = setup();
+    sessions.setSceneState(session.sessionId, ruins);
+    const setSceneState = vi.spyOn(sessions, 'setSceneState');
     const expected = { ...ruins, title: 'Flooded Ruins', round: 1 };
 
     await expect(
       registry.execute('update_scene_state', { title: ' Flooded Ruins ', round: 1 })
     ).resolves.toEqual({ ok: true, scene: expected });
-    expect(sessions.setSceneState).toHaveBeenCalledWith('session-1', expected);
+    expect(setSceneState).toHaveBeenCalledWith('session-1', expected);
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
@@ -93,8 +101,8 @@ describe('scene tools', () => {
   });
 
   it('saves a checkpoint of the session', async () => {
-    const save = vi.fn(() => 'cp_1');
-    const { registry } = setup({ checkpointService: { save } });
+    const { checkpointService, registry } = setup();
+    const save = vi.spyOn(checkpointService, 'save').mockReturnValue('cp_1');
 
     await expect(registry.execute('save_checkpoint', { label: ' before boss ' })).resolves.toEqual({
       checkpointId: 'cp_1'
@@ -103,8 +111,8 @@ describe('scene tools', () => {
   });
 
   it('rejects a whitespace-only checkpoint label', async () => {
-    const save = vi.fn(() => 'cp_1');
-    const { registry } = setup({ checkpointService: { save } });
+    const { checkpointService, registry } = setup();
+    const save = vi.spyOn(checkpointService, 'save').mockReturnValue('cp_1');
 
     await expect(registry.execute('save_checkpoint', { label: '   ' })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool save_checkpoint: /
@@ -113,10 +121,7 @@ describe('scene tools', () => {
   });
 
   it('round-trips checkpoints through the database', async () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-    const checkpoints = new SqliteCheckpointRepository(gameDatabaseOn(db));
-    const { registry } = setup({ checkpoints });
+    const { checkpoints, registry } = setup();
     const snapshot = {
       party: [],
       recap: 'They rested.',
@@ -134,8 +139,8 @@ describe('scene tools', () => {
   });
 
   it('rejects a stored checkpoint that does not match the snapshot schema', async () => {
-    const load = vi.fn(() => ({ recap: 'Only a recap.' }));
-    const { registry } = setup({ checkpoints: { load } });
+    const { checkpoints, registry } = setup();
+    vi.spyOn(checkpoints, 'load').mockReturnValue({ recap: 'Only a recap.' });
 
     await expect(registry.execute('load_checkpoint', { checkpointId: 'cp_1' })).rejects.toThrow(
       'Invalid checkpoint snapshot: cp_1'
@@ -143,8 +148,8 @@ describe('scene tools', () => {
   });
 
   it('ignores an id alias for load_checkpoint', async () => {
-    const load = vi.fn(() => null);
-    const { registry } = setup({ checkpoints: { load } });
+    const { checkpoints, registry } = setup();
+    const load = vi.spyOn(checkpoints, 'load').mockReturnValue(null);
 
     await expect(registry.execute('load_checkpoint', { id: 'cp_1' })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool load_checkpoint: /

@@ -1,8 +1,9 @@
-import type { ToolRegistry } from '@storywarden/core/mcp';
+import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import {
-  createPersistentToolRegistry,
+  type PersistentToolRegistryOptions,
   type SessionTools
 } from '../application/tool-server/persistent-tool-registry';
+import { createPersistentToolRegistry } from '../tool-server.entry';
 
 const openTools: SessionTools[] = [];
 
@@ -11,8 +12,8 @@ const openTools: SessionTools[] = [];
  * builds it. `closeToolRegistries` closes its application context.
  */
 export async function openToolRegistry(
-  options: Parameters<typeof createPersistentToolRegistry>[0]
-): Promise<ToolRegistry> {
+  options: PersistentToolRegistryOptions
+): Promise<SessionToolRegistry> {
   const tools = await createPersistentToolRegistry(options);
   openTools.push(tools);
   return tools.registry;

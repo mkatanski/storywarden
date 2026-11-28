@@ -1,7 +1,7 @@
 // Public API of the combat library. Code outside libs/combat/ imports only from here.
 // It exports the module, its ports (as values: they are injection tokens) and the types of their
 // signatures, the injectable services, the definitions loader and the data types, and the tool
-// class that play's tools module builds. The `Sqlite*` adapters are not exported; specs import
+// class, a provider of the module that play registers. The `Sqlite*` adapters are not exported; specs import
 // them from the `testing` entry point.
 export { CombatModule } from './combat.module';
 export { CombatStateRepository } from './application/ports/combat-state.repository';

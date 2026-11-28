@@ -13,21 +13,17 @@ const RULE = '@typescript-eslint/no-restricted-imports';
 const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
 
 /**
- * The libraries whose `application/` and `presenters/` may still import `infrastructure/`. A phase 2
- * issue moves its library's repository interfaces to `application/ports/`, adds the library to
- * `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and removes it here. This list only shrinks.
+ * The entry files at the root of a library's `src/`: play's functions that create the application
+ * context of `PlayModule` for callers outside Nest, until SW-84 and SW-85 hand the context creation
+ * to the apps' root modules (docs/architecture/nest-nx-target.md, section 5.7). This list only
+ * shrinks.
  */
-const LIBRARIES_WITHOUT_PORTS = ['play'];
-
-/**
- * The files at the root of a library's `src/` besides `index.ts`, the module files and their specs.
- * The root-file pattern names only `index` and module files, so a layer may import such a file:
- * each one is staged here. play's `play-application.ts` creates the application context of
- * `PlayModule` for play's runtime entry points, which sit in `application/`, until SW-83 moves the
- * context creation out of `application/` (docs/architecture/nest-nx-target.md, section 5.7). This
- * list only shrinks.
- */
-const STAGED_ROOT_FILES = ['libs/play/src/play-application.ts'];
+const ENTRY_FILES = [
+  'libs/play/src/live-session.entry.ts',
+  'libs/play/src/play-application.entry.ts',
+  'libs/play/src/storywarden.entry.ts',
+  'libs/play/src/tool-server.entry.ts'
+];
 
 const contextLibraries = workspaceProjects().filter((project) =>
   project.tags.includes('type:feature')
@@ -86,13 +82,15 @@ describe('the layer rule', () => {
     ['libs/combat/src/infrastructure/persistence/probe.ts', '../../index'],
     ['libs/combat/src/presenters/mcp/probe.ts', '../../combat.module'],
     ['libs/play/src/application/probe.ts', '../play.module'],
-    ['libs/play/src/application/storywarden/probe.ts', '../../context-ports.module']
+    ['libs/play/src/application/storywarden/probe.ts', '../../context-ports.module'],
+    ['libs/play/src/application/probe.ts', '../play-application.entry'],
+    ['libs/play/src/application/live-session/probe.ts', '../../live-session.entry']
   ])('rejects %s importing the root file %s', async (file, source) => {
     const messages = await lint(file, importFrom(source));
 
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatch(
-      /^'.+' import is restricted from being used by a pattern\. \w+\/ imports no file at the root of its library: index\.ts and the module files reach every layer\.$/
+      /^'.+' import is restricted from being used by a pattern\. \w+\/ imports no file at the root of its library: index\.ts, the module files and the entry files reach every layer\.$/
     );
   });
 
@@ -109,8 +107,8 @@ describe('the layer rule', () => {
       './infrastructure/persistence/sqlite-progression.repository'
     ],
     ['libs/combat/src/index.ts', './presenters/mcp/combat.tools'],
-    ['libs/play/src/application/probe.ts', '../play-application'],
-    ['libs/play/src/play-application.ts', './play.module'],
+    ['libs/play/src/play-application.entry.ts', './play.module'],
+    ['libs/play/src/storywarden.entry.ts', './application/storywarden/storywarden.service'],
     [
       'libs/combat/src/testing/probe.ts',
       '../infrastructure/persistence/sqlite-progression.repository'
@@ -147,8 +145,8 @@ describe('the layer rule', () => {
     expect(await lint(file, importFrom('@nestjs/cqrs'))).toEqual([]);
   });
 
-  it('holds back only the libraries without ports from application/ and presenters/ importing infrastructure/', async () => {
-    const withoutPorts: string[] = [];
+  it('holds every library back from application/ and presenters/ importing infrastructure/', async () => {
+    const reachingInfrastructure: string[] = [];
     for (const library of contextLibraries) {
       const application = await lint(
         `${library.root}/src/application/probe.ts`,
@@ -161,13 +159,13 @@ describe('the layer rule', () => {
       expect(application.length, `${library.name}: application/ and presenters/ agree`).toBe(
         presenters.length
       );
-      if (application.length === 0) withoutPorts.push(path.basename(library.root));
+      if (application.length === 0) reachingInfrastructure.push(path.basename(library.root));
     }
 
-    expect(withoutPorts.sort()).toEqual(LIBRARIES_WITHOUT_PORTS);
+    expect(reachingInfrastructure).toEqual([]);
   });
 
-  it('finds nothing at the root of a library but index.ts, module files, specs and the staged files', () => {
+  it('finds nothing at the root of a library but index.ts, module files, specs and the entry files', () => {
     const rootFiles = layeredLibraries.flatMap((library) =>
       readdirSync(path.join(workspaceRoot, library.root, 'src'), { withFileTypes: true })
         .filter((entry) => entry.isFile())
@@ -176,7 +174,7 @@ describe('the layer rule', () => {
         .map((name) => `${library.root}/src/${name}`)
     );
 
-    expect(rootFiles).toEqual(STAGED_ROOT_FILES);
+    expect(rootFiles.sort()).toEqual(ENTRY_FILES);
   });
 
   describe('matches relative paths exactly', () => {
@@ -195,13 +193,13 @@ describe('the layer rule', () => {
       expect(misnamed).toEqual([]);
     });
 
-    it('because no index or module file inside a layer has a folder next to it', () => {
+    it('because no index, module or entry file inside a layer has a folder next to it', () => {
       const climbable = layerRoots.flatMap((layerRoot) =>
         foldersUnder(layerRoot).filter((folder) => {
           const entries = readdirSync(path.join(workspaceRoot, folder), { withFileTypes: true });
           return (
             entries.some((entry) => entry.isDirectory()) &&
-            entries.some((entry) => /^(?:index|[\w.-]+\.module)\.tsx?$/.test(entry.name))
+            entries.some((entry) => /^(?:index|[\w.-]+\.(?:module|entry))\.tsx?$/.test(entry.name))
           );
         })
       );
@@ -272,7 +270,7 @@ describe('the module example harness', () => {
     expect(
       await lint('libs/play/src/application/probe.ts', importFrom('../presenters/probe.tools'))
     ).toEqual([
-      "'../presenters/probe.tools' import is restricted from being used by a pattern. application/ may import only application/, domain/, infrastructure/ of its library."
+      "'../presenters/probe.tools' import is restricted from being used by a pattern. application/ may import only application/, domain/ of its library."
     ]);
   });
 });

@@ -1,19 +1,32 @@
 import path from 'node:path';
-import { assertAdvancementDerivedStateLookupConfigured } from '@storywarden/characters';
-import { loadConfig, type EnvInput } from '@storywarden/core/config';
+import { Injectable } from '@nestjs/common';
 import {
-  type CampaignRepository,
+  assertAdvancementDerivedStateLookupConfigured,
+  CharacterRulesLookups,
+  type SuggestCharacterCreation
+} from '@storywarden/characters';
+import { loadConfig, type EnvInput } from '@storywarden/core/config';
+import { DatabaseOptions } from '@storywarden/core/database';
+import {
+  CampaignRepository,
+  SessionRepository,
+  type CampaignRecord,
   type PlayMode,
-  type SessionRepository,
   DEFAULT_SCENE_STATE,
   buildCampaignDir,
   ensureCampaignPolicyFile
 } from '@storywarden/campaigns';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { AgentRuntime, type AgentToolAccess } from '@storywarden/core/ai';
+import { GameSystemRegistry } from '@storywarden/game-systems';
+import { NarrativeInfluenceService } from '@storywarden/narrative';
+import { rulesPackIdOf } from '@storywarden/rules';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
+import { campaignContextOf, sessionContextOf } from '../play-contexts';
+import { PromptBundles } from '../ports/prompt-bundles.port';
 import { buildMcpServerLaunch } from '../tool-server/launch';
-import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
-import { CampaignScope, SessionScope, type AppScope } from '../scopes';
-import { createLocalStudio } from '../studio';
+import { ToolRegistries } from '../tool-server/tool-registries';
+import { LocalStudios, type LocalStudio } from '../studio';
 import {
   DEFAULT_CAMPAIGN_ID,
   DEFAULT_CAMPAIGN_LOCALE,
@@ -25,7 +38,7 @@ import {
 } from './defaults';
 import { gmSessionPaths } from './gm/paths';
 import { loadCampaignRuntimeResources } from './runtime-resources';
-import { runSessionStartup } from './session-startup';
+import { SessionStartup } from './session-startup';
 import type { LiveSessionOptions, LiveSessionState } from './live-session.types';
 
 function defaultSessionIdForCampaign(campaignId: string) {
@@ -127,109 +140,144 @@ function ensureLiveSessionRecord(
   }
 }
 
-/** The live session options, with the agent runtime of the caller's application context. */
-export type LiveSessionSetupOptions = LiveSessionOptions & { agentRuntime: AgentRuntime };
+/**
+ * The live session options a setup reads. The data directory, the agent runtime and the rules
+ * lookups are the application context's.
+ */
+export type LiveSessionSetupOptions = Omit<
+  LiveSessionOptions,
+  'dataDir' | 'agentRuntime' | 'characterRulesLookups'
+>;
+
+/** Everything a live session needs before it can take input. */
+export type LiveSessionSetup = {
+  dataDir: string;
+  dataFile: string;
+  campaignId: string;
+  campaignDir: string;
+  activeCampaign: CampaignRecord;
+  playMode: PlayMode;
+  sessionId: string;
+  studio: LocalStudio;
+  /** The campaign and its pin, as the services take them. */
+  campaign: CampaignContext;
+  /** The session as the services and tools take it, with the turn of the GM turn in progress. */
+  session: SessionContext;
+  /** The rules pack of the pinned module, which scopes every rules lookup. */
+  rulesPackId: string;
+  generateCharacterSuggestion: SuggestCharacterCreation | undefined;
+  state: LiveSessionState;
+  agentRuntime: AgentRuntime;
+  gmToolAccess: AgentToolAccess;
+  gmPaths: LiveSessionTarget['gmPaths'];
+};
 
 /**
- * On the caller's app scope: ensures the campaign and session, builds the campaign and session
- * scopes, runs the startup step, and builds the GM's tool access. Everything a live session needs
- * before it can take input. The target's data directory is the app scope's.
+ * Sets up live sessions in the application context's data directory: ensures the campaign and
+ * session, runs the startup step, and builds the GM's tool access.
  */
-export function setUpLiveSession(
-  appScope: AppScope,
-  target: LiveSessionTarget,
-  options: LiveSessionSetupOptions
-) {
-  const { dataDir, campaignId, sessionId, gmPaths } = target;
-  const { dataFile } = appScope;
-  const playMode = options.playMode ?? 'solo';
-  const { campaigns, sessions } = appScope.campaign;
-  const { agentRuntime } = options;
-  const { systemsRoot } = options;
-  const existingCampaign = campaigns.get(campaignId);
-  const studio = createLocalStudio(appScope, {
-    campaignId,
-    campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-    agentRuntime,
-    playMode
-  });
-  const { activeCampaign, campaignDir } = ensureLiveCampaign(campaigns, {
-    campaignId,
-    campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-    playMode,
-    dataDir,
-    isNewCampaign: !existingCampaign
-  });
-  const initialResources = loadCampaignRuntimeResources({
-    campaign: activeCampaign,
-    campaignId,
-    dataDir,
-    systems: appScope.systems
-  });
-  assertAdvancementDerivedStateLookupConfigured({
-    system: initialResources.system,
-    advancementDerivedStateLookup:
-      appScope.rulesLookups.advancementDerivedStateLookup(activeCampaign),
-    consumer: 'createLiveSession'
-  });
-  const campaignScope = new CampaignScope(appScope, {
-    campaign: activeCampaign,
-    system: initialResources.system,
-    generateCharacterSuggestion: options.generateCharacterSuggestion
-  });
-  const state: LiveSessionState = { activeRuntimeTurnMetadata: null };
+@Injectable()
+export class LiveSessionSetups {
+  constructor(
+    private readonly database: DatabaseOptions,
+    private readonly campaigns: CampaignRepository,
+    private readonly sessions: SessionRepository,
+    private readonly systems: GameSystemRegistry,
+    private readonly rulesLookups: CharacterRulesLookups,
+    private readonly narrativeInfluenceService: NarrativeInfluenceService,
+    private readonly startup: SessionStartup,
+    private readonly toolRegistries: ToolRegistries,
+    private readonly studios: LocalStudios,
+    private readonly promptBundles: PromptBundles,
+    private readonly agentRuntime: AgentRuntime
+  ) {}
 
-  ensureLiveSessionRecord(sessions, {
-    sessionId,
-    campaignId,
-    title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
-  });
+  /** The context's data directory, the folder of its database file. */
+  get dataDir(): string {
+    return path.dirname(this.database.file);
+  }
 
-  const sessionScope = new SessionScope(campaignScope, {
-    sessionId,
-    getEventMetadata: () => state.activeRuntimeTurnMetadata ?? undefined,
-    turnContextAvailable: true
-  });
-  const saveCheckpoint = (label: string) =>
-    appScope.campaign.checkpointService.save(sessionScope.sessionContext(), label);
-
-  appScope.narrative.narrativeInfluenceService.drainPending(sessionScope.sessionContext());
-  runSessionStartup(sessionScope);
-
-  const { registry } = sessionScope.tools;
-  // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
-  // supports.
-  const gmToolAccess: AgentToolAccess = {
-    tools: registry.tools,
-    mcpStdio: buildMcpServerLaunch(options.mcpServerEntry, {
+  /** Sets up the live session of `target`, whose data directory is the context's. */
+  setUp(target: LiveSessionTarget, options: LiveSessionSetupOptions): LiveSessionSetup {
+    const { dataDir, campaignId, sessionId, gmPaths } = target;
+    const { campaigns, sessions, agentRuntime } = this;
+    const dataFile = this.database.file;
+    const playMode = options.playMode ?? 'solo';
+    const existingCampaign = campaigns.get(campaignId);
+    const studio = this.studios.create({
       campaignId,
-      dataFile,
-      systemsRoot,
-      systemId: activeCampaign.systemModuleId,
-      systemVersion: activeCampaign.systemModuleVersion,
+      campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+      agentRuntime,
+      playMode
+    });
+    const { activeCampaign, campaignDir } = ensureLiveCampaign(campaigns, {
+      campaignId,
+      campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+      playMode,
+      dataDir,
+      isNewCampaign: !existingCampaign
+    });
+    const { system } = loadCampaignRuntimeResources({
+      campaign: activeCampaign,
+      campaignId,
+      dataDir,
+      systems: this.systems,
+      promptBundles: this.promptBundles
+    });
+    assertAdvancementDerivedStateLookupConfigured({
+      system,
+      advancementDerivedStateLookup:
+        this.rulesLookups.advancementDerivedStateLookup(activeCampaign),
+      consumer: 'createLiveSession'
+    });
+    const campaign = campaignContextOf(activeCampaign);
+    const state: LiveSessionState = { activeRuntimeTurnMetadata: null };
+    const session = sessionContextOf(
+      campaign,
       sessionId,
-      turnContextFile: gmPaths.turnContextFile
-    })
-  };
+      () => state.activeRuntimeTurnMetadata ?? undefined
+    );
 
-  return {
-    dataDir,
-    dataFile,
-    appScope,
-    campaignId,
-    campaignDir,
-    activeCampaign,
-    playMode,
-    sessionId,
-    studio,
-    campaignScope,
-    sessionScope,
-    saveCheckpoint,
-    state,
-    agentRuntime,
-    gmToolAccess,
-    gmPaths
-  };
+    ensureLiveSessionRecord(sessions, {
+      sessionId,
+      campaignId,
+      title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
+    });
+    this.narrativeInfluenceService.drainPending(session);
+    this.startup.run(session);
+
+    // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
+    // supports.
+    const gmToolAccess: AgentToolAccess = {
+      tools: this.toolRegistries.create({ turnContextAvailable: true }).forSession(session).tools,
+      mcpStdio: buildMcpServerLaunch(options.mcpServerEntry, {
+        campaignId,
+        dataFile,
+        systemsRoot: options.systemsRoot,
+        systemId: activeCampaign.systemModuleId,
+        systemVersion: activeCampaign.systemModuleVersion,
+        sessionId,
+        turnContextFile: gmPaths.turnContextFile
+      })
+    };
+
+    return {
+      dataDir,
+      dataFile,
+      campaignId,
+      campaignDir,
+      activeCampaign,
+      playMode,
+      sessionId,
+      studio,
+      campaign,
+      session,
+      rulesPackId: rulesPackIdOf(system),
+      generateCharacterSuggestion: options.generateCharacterSuggestion,
+      state,
+      agentRuntime,
+      gmToolAccess,
+      gmPaths
+    };
+  }
 }
-
-export type LiveSessionSetup = ReturnType<typeof setUpLiveSession>;

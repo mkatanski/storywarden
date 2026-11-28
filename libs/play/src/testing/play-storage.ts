@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { DatabaseOptions } from '@storywarden/core/database';
 import { SqliteGameDatabase, transactionRunnerOn } from '@storywarden/core/testing';
 import {
@@ -26,15 +27,14 @@ import {
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
 import { createNarrativeProviders } from '@storywarden/narrative/testing';
-import { AppScope } from '../application/scopes/app.scope';
 
 /**
- * An app scope on a connection of its own to the database at `dataFile`, opened and migrated
- * without an application context, for specs that seed rows or check what the code under test
- * wrote. It builds the providers the context would bind, on that connection and the repository's
- * `systems/`. The spec closes it with `appScope.db.close()`.
+ * The providers of `PlayModule`'s context libraries on a connection of their own to the database at
+ * `dataFile`, opened and migrated without an application context, for specs that seed rows or
+ * check what the code under test wrote. It builds the providers the context would bind, on that
+ * connection and the repository's `systems/`. The spec closes it with `storage.db.close()`.
  */
-export function openAppScope(dataFile: string): AppScope {
+export function openPlayStorage(dataFile: string) {
   const database = SqliteGameDatabase.open(dataFile);
   const databaseOptions = new DatabaseOptions(dataFile);
   const transaction = transactionRunnerOn(database.connection);
@@ -63,9 +63,10 @@ export function openAppScope(dataFile: string): AppScope {
     characterScope: characters.characterScope
   });
 
-  return new AppScope({
-    database,
-    databaseOptions,
+  return {
+    db: database.connection,
+    dataFile,
+    dataDir: path.dirname(dataFile),
     transaction,
     eventLog,
     turns: new SqliteTurnRepository(database),
@@ -98,5 +99,8 @@ export function openAppScope(dataFile: string): AppScope {
       characters: characters.characters,
       systems: new RegistryNarrativeSystemSource(systems)
     })
-  });
+  };
 }
+
+/** What `openPlayStorage` builds. */
+export type PlayStorage = ReturnType<typeof openPlayStorage>;

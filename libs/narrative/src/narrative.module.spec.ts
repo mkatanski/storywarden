@@ -4,6 +4,7 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CombatantRemoval } from '@storywarden/characters';
@@ -28,6 +29,8 @@ import { SqliteNarrativeRefRepository } from './infrastructure/persistence/sqlit
 import { SqliteNarrativeThreadRepository } from './infrastructure/persistence/sqlite-narrative-thread.repository';
 import { SqlitePendingNarrativeInfluenceRepository } from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 import { SqliteRelationshipStateRepository } from './infrastructure/persistence/sqlite-relationship-state.repository';
+import { NarrativeInfluenceTools } from './presenters/mcp/narrative-influence.tools';
+import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
 import { NarrativePortsModule, StaticNarrativeSystemSource } from './testing/narrative-systems';
 
 /**
@@ -45,7 +48,9 @@ class NarrativeConsumer {
     readonly pendingInfluences: PendingNarrativeInfluenceRepository,
     readonly narrativeState: NarrativeStateService,
     readonly narrativeContext: NarrativeContextService,
-    readonly narrativeInfluence: NarrativeInfluenceService
+    readonly narrativeInfluence: NarrativeInfluenceService,
+    readonly narrativeStateTools: NarrativeStateTools,
+    readonly narrativeInfluenceTools: NarrativeInfluenceTools
   ) {}
 }
 
@@ -68,6 +73,7 @@ async function compileNarrativeModule() {
         rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
+      // The rules tools of `CharactersModule`'s `RulesModule` read each pinned module's rules pack.
       // `trust` relates two NPCs; any other relationship kind is unknown.
       NarrativePortsModule.forSpec(
         new StaticNarrativeSystemSource({
@@ -99,7 +105,7 @@ afterEach(async () => {
 });
 
 describe('NarrativeModule', () => {
-  it('exports each repository port, bound to its SQLite adapter, and its services', async () => {
+  it('exports each repository port, bound to its SQLite adapter, its services and its tools', async () => {
     const consumer = (await compileNarrativeModule()).get(NarrativeConsumer);
 
     expect(consumer.narrativeRefs).toBeInstanceOf(SqliteNarrativeRefRepository);
@@ -110,9 +116,11 @@ describe('NarrativeModule', () => {
     expect(consumer.narrativeState).toBeInstanceOf(NarrativeStateService);
     expect(consumer.narrativeContext).toBeInstanceOf(NarrativeContextService);
     expect(consumer.narrativeInfluence).toBeInstanceOf(NarrativeInfluenceService);
+    expect(consumer.narrativeStateTools).toBeInstanceOf(NarrativeStateTools);
+    expect(consumer.narrativeInfluenceTools).toBeInstanceOf(NarrativeInfluenceTools);
   });
 
-  it("plays one campaign's narrative state, context and influence through the exported services", async () => {
+  it("plays one campaign's narrative state, context and influence through the exported services and tools", async () => {
     const moduleRef = await compileNarrativeModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const consumer = moduleRef.get(NarrativeConsumer);
@@ -182,5 +190,25 @@ describe('NarrativeModule', () => {
       })
     ).toEqual([expect.objectContaining({ explanationRef: 'influence-1', outcomeEventId })]);
     expect(consumer.pendingInfluences.listByTurn(turn.id)).toEqual([]);
+
+    const tools = createToolRegistry(
+      [consumer.narrativeStateTools, consumer.narrativeInfluenceTools],
+      { turnContextAvailable: true }
+    ).forSession({ ...session, turn: { turnId: turn.id, policyVersionId: 1 } });
+
+    await expect(tools.execute('list_narrative_state', {})).resolves.toMatchObject({
+      relationships: [expect.objectContaining({ id: relationship.id })]
+    });
+    await expect(
+      tools.execute('record_narrative_influence', {
+        stateIds: [relationship.id],
+        outcomeEventId,
+        summary: 'The trust steadies the party.'
+      })
+    ).resolves.toMatchObject({
+      decisionKind: 'narrative_influence',
+      outcomeEventId,
+      stateIds: [relationship.id]
+    });
   });
 });

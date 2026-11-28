@@ -52,15 +52,18 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: mcpHarness.StdioServerTransport
 }));
 
-// The session registry inside play imports this module itself, so the mock names its file.
-vi.mock('../../../libs/play/src/application/tool-server/persistent-tool-registry', () => ({
-  createPersistentToolRegistry: vi.fn(() =>
+// play's index re-exports this file, so the mock names it. `openSessionToolRegistry` hands the
+// process options to `createPersistentToolRegistry` unchanged, so one mock serves both.
+vi.mock('../../../libs/play/src/tool-server.entry', () => {
+  const createPersistentToolRegistry = vi.fn(() =>
     Promise.resolve({
       registry: { tools: mcpHarness.tableTools, execute: mcpHarness.execute },
       close: mcpHarness.close
     })
-  )
-}));
+  );
+
+  return { createPersistentToolRegistry, openSessionToolRegistry: createPersistentToolRegistry };
+});
 
 import { createPersistentToolRegistry } from '@storywarden/play/testing';
 import { startMcpServer } from './server';

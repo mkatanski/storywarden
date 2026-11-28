@@ -40,7 +40,7 @@ try {
   lint (`no-unsafe-class-instance-assignment`) rejects an options literal. `@nestjs/common`
   exports the class from its index only as a type; build an instance from
   `@nestjs/common/interfaces/nest-application-context-options.interface`, as
-  `libs/play/src/play-application.ts` does. In specs, `Test.createTestingModule` needs no options.
+  `libs/play/src/play-application.entry.ts` does. In specs, `Test.createTestingModule` needs no options.
 - When a provider fails at bootstrap, Nest closes nothing it already built, and the rejected
   promise gives no context to close. Make the provider that holds a resource (a connection) inject
   the providers that can fail, so they are built first, and keep fallible work out of the

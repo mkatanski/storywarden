@@ -1,22 +1,17 @@
 import { afterAll, describe, it } from 'vitest';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
-import {
-  closeSessionFixtures,
-  createSessionFixture,
-  sessionInput
-} from '../../testing/session-runtime-fixture';
-import { SessionScope } from '../scopes/session.scope';
+import { closeSessionFixtures, createSessionFixture } from '../../testing/session-runtime-fixture';
 import { toolFixtures } from '../../testing/tool-fixtures';
+import { TOOL_PROVIDERS } from './tool-providers';
+import { ToolRegistries } from './tool-registries';
 
-// Every tool of a session with a turn context, in registration order, as the tools module lists
-// them. The table holds tool-class instances, so it needs a session to be built.
-const { campaignScope } = await createSessionFixture();
-const toolTable = new SessionScope(campaignScope, sessionInput()).tools.registry.tools;
-const toolTableWithoutTurnContext = new SessionScope(
-  campaignScope,
-  sessionInput({ turnContextAvailable: false })
-).tools.registry.tools;
+// Every tool of a session with a turn context, in registration order, as the registry over the
+// tool providers of an application context lists them.
+const { app } = await createSessionFixture();
+const toolRegistries = app.get(ToolRegistries);
+const toolTable = toolRegistries.create({ turnContextAvailable: true }).tools;
+const toolTableWithoutTurnContext = toolRegistries.create({ turnContextAvailable: false }).tools;
 
 /**
  * The registration order, which is what `tools/list` returns. This test is the one that pins it:
@@ -91,6 +86,13 @@ function fixtureFor(name: string) {
 describe('tool table contract', () => {
   it('registers every tool in the pinned order', () => {
     expect(toolTable.map((tool) => tool.name)).toEqual(registrationOrder);
+  });
+
+  it('lists one provider per tool class, each resolved from the application context', () => {
+    expect(new Set(TOOL_PROVIDERS).size).toBe(TOOL_PROVIDERS.length);
+    expect(TOOL_PROVIDERS.map((provider) => app.get<object>(provider))).toEqual(
+      TOOL_PROVIDERS.map((provider) => expect.any(provider))
+    );
   });
 
   it('leaves out only record_narrative_influence without a turn context', () => {

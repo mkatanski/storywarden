@@ -2,32 +2,31 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { INestApplicationContext } from '@nestjs/common';
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
-import { GameDatabase } from '@storywarden/core/database';
-import { AppScope } from './scopes/app.scope';
 import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
-import { parseGmInput } from '../testing/gm-input';
-import { testAppPaths } from '../testing/app-paths';
+import { createScriptedAgentRuntime, SqliteGameDatabase } from '@storywarden/core/testing';
+import { parseGmInput } from './testing/gm-input';
+import { testAppPaths } from './testing/app-paths';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { openAppScope } from '../testing/app-scope';
-import { openStorywarden, type StorywardenOptions } from './storywarden';
-import type { AppPaths } from './api/app-paths.types';
+import { openPlayStorage, type PlayStorage } from './testing/play-storage';
+import { openStorywarden } from './storywarden.entry';
+import { StorywardenService } from './application/storywarden/storywarden.service';
+import type { StorywardenOptions } from './application/storywarden/storywarden.types';
+import type { AppPaths } from './application/api/app-paths.types';
 import type {
   CampaignOnboarding,
   ResumeOutcome,
   SessionOpened,
   Storywarden
-} from './api/handles.types';
-import type { UseCaseResult } from './api/results.types';
+} from './application/api/handles.types';
+import type { UseCaseResult } from './application/api/results.types';
 
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
-const openStorages: AppScope[] = [];
+const openStorages: PlayStorage[] = [];
 
 const SHRINE_SCENE = {
   locationId: 'shrine-threshold',
@@ -56,7 +55,7 @@ async function open(dataDir: string, injected?: Omit<StorywardenOptions, keyof A
 
 /** A second connection to the same database, to seed rows and check what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -96,7 +95,7 @@ function createExampleCampaign(facade: Storywarden, name = 'Ashfall') {
   );
 }
 
-function countEvents(storage: AppScope) {
+function countEvents(storage: PlayStorage) {
   const row = storage.db.prepare('SELECT COUNT(*) AS count FROM event_log').get() as {
     count: number;
   };
@@ -104,7 +103,7 @@ function countEvents(storage: AppScope) {
   return row.count;
 }
 
-function sessionStatuses(storage: AppScope, campaignId: string) {
+function sessionStatuses(storage: PlayStorage, campaignId: string) {
   return storage.campaign.sessions.listByCampaign(campaignId).map((session) => session.status);
 }
 
@@ -670,17 +669,24 @@ describe('openStorywarden', () => {
   });
 
   it('closes its application context when building the facade on it fails', async () => {
-    let created: INestApplicationContext | undefined;
-    const fromContext = vi.spyOn(AppScope, 'fromContext').mockImplementationOnce((app) => {
-      created = app;
-      throw new Error('scope failed');
+    // The context's one connection, recorded where `DatabaseModule` opens it.
+    const databases: SqliteGameDatabase[] = [];
+    const openDatabase = SqliteGameDatabase.open.bind(SqliteGameDatabase);
+    const opened = vi.spyOn(SqliteGameDatabase, 'open').mockImplementation((file) => {
+      const database = openDatabase(file);
+      databases.push(database);
+      return database;
+    });
+    const facadeOpen = vi.spyOn(StorywardenService.prototype, 'open').mockImplementationOnce(() => {
+      throw new Error('facade failed');
     });
 
     try {
-      await expect(open(await createTempDir())).rejects.toThrow('scope failed');
-      expect(created?.get<GameDatabase>(GameDatabase).connection.open).toBe(false);
+      await expect(open(await createTempDir())).rejects.toThrow('facade failed');
+      expect(databases.map((database) => database.connection.open)).toEqual([false]);
     } finally {
-      fromContext.mockRestore();
+      facadeOpen.mockRestore();
+      opened.mockRestore();
     }
   });
 

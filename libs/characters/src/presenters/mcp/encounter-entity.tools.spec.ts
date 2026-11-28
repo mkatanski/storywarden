@@ -1,16 +1,19 @@
 import { describe, it, vi } from 'vitest';
-import type { CampaignContext } from '@storywarden/shared/domain';
 import { expect, notStubbed } from '@storywarden/shared/testing';
-import { EncounterEntityTools, type EncounterEntityToolsDeps } from './encounter-entity.tools';
+import type { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
+import { EncounterEntityTools } from './encounter-entity.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
-type InstantiateInput = Parameters<
-  EncounterEntityToolsDeps['entityInstantiation']['instantiate']
->[1];
+/** What the spec puts in place of the entity instantiation service's instantiate and remove. */
+type EntityInstantiationStubs = {
+  instantiate: EntityInstantiationService['instantiate'];
+  remove: EntityInstantiationService['remove'];
+};
 
-function createEntityInstantiation() {
-  const instantiate = vi.fn((_campaign: CampaignContext, input: InstantiateInput) => ({
+/** A wolf in the encounter the input names, removed with its one combatant. */
+const wolfStubs: EntityInstantiationStubs = {
+  instantiate: (_campaign, input) => ({
     entity: {
       id: 'wolf_1',
       encounterId: input.encounterId,
@@ -19,35 +22,39 @@ function createEntityInstantiation() {
       summary: ['Beast', 'Fast hunter'],
       ...(input.sideKey ? { sideKey: input.sideKey } : {}),
       moduleState: {},
-      status: 'active' as const,
+      status: 'active',
       createdAt: '2026-04-22T10:00:00.000Z',
       updatedAt: '2026-04-22T10:00:00.000Z'
     }
-  }));
-  const remove = vi.fn(() => ({ entityId: 'wolf_1', removedCombatantIds: ['wolf_1'] }));
-
-  return { instantiate, remove };
-}
+  }),
+  remove: () => ({ entityId: 'wolf_1', removedCombatantIds: ['wolf_1'] })
+};
 
 /**
- * The encounter entity tools over the seeded session's event log and transactions, and the given
- * entity instantiation.
+ * The encounter entity tools over the seeded session's event log and transactions, and the real
+ * entity instantiation service with `stubs` in place of its instantiate and remove, whose spies it
+ * returns.
  */
 function setup(
-  entityInstantiation: EncounterEntityToolsDeps['entityInstantiation'] = {
+  stubs: EntityInstantiationStubs = {
     instantiate: notStubbed('entityInstantiation.instantiate'),
     remove: notStubbed('entityInstantiation.remove')
   }
 ) {
   const seed = seedRuntimeState();
-  const tools = new EncounterEntityTools({
-    session: () => seed.session,
-    transaction: seed.transaction,
-    eventLog: seed.eventLog,
-    entityInstantiation
-  });
+  const { entityInstantiation } = seed;
+  const instantiate = vi
+    .spyOn(entityInstantiation, 'instantiate')
+    .mockImplementation(stubs.instantiate);
+  const remove = vi.spyOn(entityInstantiation, 'remove').mockImplementation(stubs.remove);
+  const tools = new EncounterEntityTools(entityInstantiation, seed.eventLog, seed.transaction);
 
-  return { ...seed, registry: createToolRegistry([tools]) };
+  return {
+    ...seed,
+    instantiate,
+    remove,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+  };
 }
 
 describe('encounter entity tools', () => {
@@ -61,8 +68,7 @@ describe('encounter entity tools', () => {
   });
 
   it('records encounter entity instantiation and removal through the runtime event log', async () => {
-    const entityInstantiation = createEntityInstantiation();
-    const { registry, eventLog, sessionId, session } = setup(entityInstantiation);
+    const { registry, eventLog, sessionId, session, instantiate, remove } = setup(wolfStubs);
 
     await expect(
       registry.execute('instantiate_encounter_entity', {
@@ -87,13 +93,13 @@ describe('encounter entity tools', () => {
       registry.execute('remove_encounter_entity', { entityId: ' wolf_1 ', reasonCode: ' fled ' })
     ).resolves.toEqual({ entityId: 'wolf_1', removedCombatantIds: ['wolf_1'] });
 
-    expect(entityInstantiation.instantiate).toHaveBeenCalledWith(session, {
+    expect(instantiate).toHaveBeenCalledWith(session, {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
       displayNameOverride: 'Hungry Wolf',
       sideKey: 'foes'
     });
-    expect(entityInstantiation.remove).toHaveBeenCalledWith({
+    expect(remove).toHaveBeenCalledWith({
       entityId: 'wolf_1',
       reasonCode: 'fled'
     });
@@ -117,29 +123,27 @@ describe('encounter entity tools', () => {
   });
 
   it('omits absent optional fields from the instantiation request', async () => {
-    const entityInstantiation = createEntityInstantiation();
-    const { registry, session } = setup(entityInstantiation);
+    const { registry, session, instantiate } = setup(wolfStubs);
 
     await registry.execute('instantiate_encounter_entity', {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' }
     });
 
-    expect(entityInstantiation.instantiate).toHaveBeenCalledWith(session, {
+    expect(instantiate).toHaveBeenCalledWith(session, {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' }
     });
   });
 
   it('rejects a whitespace-only reasonCode for remove_encounter_entity', async () => {
-    const entityInstantiation = createEntityInstantiation();
-    const { registry } = setup(entityInstantiation);
+    const { registry, remove } = setup(wolfStubs);
 
     await expect(
       registry.execute('remove_encounter_entity', { entityId: 'wolf_1', reasonCode: '   ' })
     ).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool remove_encounter_entity: /
     );
-    expect(entityInstantiation.remove).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
   });
 });

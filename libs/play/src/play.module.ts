@@ -11,8 +11,23 @@ import { ChecksModule } from '@storywarden/checks';
 import { CombatModule } from '@storywarden/combat';
 import { RulesModule } from '@storywarden/rules';
 import { GameSystemsModule } from '@storywarden/game-systems';
-import { databaseFileIn } from './application/live-session/session-setup';
+import { CharacterHandles } from './application/characters/campaign-characters';
+import { LiveSessions } from './application/live-session/live-sessions';
+import { LiveNarrations } from './application/live-session/narration';
+import { SessionAudits } from './application/live-session/session-audit';
+import { SessionHandles } from './application/live-session/session-handle';
+import { databaseFileIn, LiveSessionSetups } from './application/live-session/session-setup';
+import { SessionStartup } from './application/live-session/session-startup';
+import { PromptBundles } from './application/ports/prompt-bundles.port';
+import { TurnContextFiles } from './application/ports/turn-context-files.port';
+import { StorywardenService } from './application/storywarden/storywarden.service';
+import { LocalStudios } from './application/studio';
+import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
+import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
+import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
+import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
+import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
 
 export type PlayModuleOptions = {
   /** The environment the configuration is read from. */
@@ -37,8 +52,9 @@ export type PlayModuleOptions = {
 };
 
 /**
- * The root module of the runtime: the configuration, the database and the agent runtime, the
- * context libraries that are Nest modules, and the context port bindings. Every runtime entry
+ * The root module of the runtime: the configuration, the database and the agent runtime, every
+ * context library, the context port bindings, and play's own providers: the facade, the live
+ * sessions, the session startup, the tool registries and the MCP tool server. Every runtime entry
  * point creates one application context of it.
  */
 @Module({})
@@ -75,6 +91,27 @@ export class PlayModule {
         NarrativeModule,
         gameSystems,
         ContextPortsModule.forRoot(gameSystems, characterRulesLookups)
+      ],
+      providers: [
+        { provide: PromptBundles, useClass: FileSystemPromptBundles },
+        { provide: TurnContextFiles, useClass: FileSystemTurnContextFiles },
+        {
+          provide: ToolRegistries,
+          // Every tool class is a provider of its context's module; the registry lists their tools
+          // in `TOOL_PROVIDERS` order.
+          useFactory: (...tools: object[]) => new ToolRegistries(tools),
+          inject: [...TOOL_PROVIDERS]
+        },
+        SessionStartup,
+        LocalStudios,
+        CharacterHandles,
+        SessionAudits,
+        SessionHandles,
+        LiveNarrations,
+        LiveSessionSetups,
+        LiveSessions,
+        StorywardenService,
+        PersistentToolRegistries
       ]
     };
   }

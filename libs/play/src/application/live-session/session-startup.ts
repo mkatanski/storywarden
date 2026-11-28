@@ -1,10 +1,19 @@
+import { Injectable } from '@nestjs/common';
 import {
+  AdvancementDerivedStateService,
+  CharacterReconciliationRecorder,
+  CharacterRepository,
+  CharacterRulesLookups,
+  CharacterScope,
+  CharacterStateProjectionService,
+  OwnedRuntimeCollectionsService,
   rebuildCharacterDerivedStateIfStale,
-  type CharacterStateReconciliation,
-  type OwnedRuntimeCollectionsService
+  type CharacterStateReconciliation
 } from '@storywarden/characters';
-import type { CampaignContext } from '@storywarden/shared/domain';
-import type { SessionScope } from '../scopes';
+import { TransactionRunner } from '@storywarden/core/database';
+import { GameSystemRegistry } from '@storywarden/game-systems';
+import { createRulesPackFromModule, RulesRepository } from '@storywarden/rules';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
   return (
@@ -38,44 +47,59 @@ function buildRuntimeCollectionsView(
 }
 
 /**
- * The explicit startup step: indexes the pinned rules pack, then repairs stale derived state and
- * reconciles every scoped character. It never touches pending narrative influences; only the live
- * session drains them. The live session and the MCP server process run it once, after building the
- * session scope.
+ * The explicit startup step of a session: indexes the pinned rules pack, then repairs stale derived
+ * state and reconciles every scoped character. It never touches pending narrative influences; only
+ * the live session drains them. The live session and the MCP server process run it once, when they
+ * open the session.
  */
-export function runSessionStartup(sessionScope: SessionScope): void {
-  const { campaignScope } = sessionScope;
-  const { appScope, system, campaignContext: campaign } = campaignScope;
-  const { characters } = appScope;
+@Injectable()
+export class SessionStartup {
+  constructor(
+    private readonly systems: GameSystemRegistry,
+    private readonly rules: RulesRepository,
+    private readonly transaction: TransactionRunner,
+    private readonly characters: CharacterRepository,
+    private readonly characterScope: CharacterScope,
+    private readonly advancementDerivedStateService: AdvancementDerivedStateService,
+    private readonly rulesLookups: CharacterRulesLookups,
+    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
+    private readonly projectionService: CharacterStateProjectionService,
+    private readonly reconciliationRecorder: CharacterReconciliationRecorder
+  ) {}
 
-  appScope.rules.indexPack(campaignScope.rulesPack);
+  /** Runs the startup step for `session`; its events carry the turn current at each append. */
+  run(session: SessionContext): void {
+    const system = this.systems.get(session.system);
 
-  appScope.transaction.run(() => {
-    for (const character of characters.characterScope.list(campaign)) {
-      const repaired = rebuildCharacterDerivedStateIfStale({
-        campaign,
-        character,
-        advancementDerivedStateService: characters.advancementDerivedStateService,
-        rulesLookups: appScope.rulesLookups,
-        runtimeCollections: buildRuntimeCollectionsView(
-          characters.ownedRuntimeCollections,
-          campaign,
-          character.id
-        ),
-        characterRepo: characters.characters,
-        mappings: system.character.mappings
-      });
-      const reconciliation = characters.projectionService.reconcileCharacterState(campaign, {
-        character: repaired.character,
-        trigger: 'startup'
-      });
+    this.rules.indexPack(createRulesPackFromModule(system));
 
-      if (reconciliationChanged(reconciliation)) {
-        characters.reconciliationRecorder.record(sessionScope.sessionContext(), {
-          characterId: character.id,
-          reconciliation
+    this.transaction.run(() => {
+      for (const character of this.characterScope.list(session)) {
+        const repaired = rebuildCharacterDerivedStateIfStale({
+          campaign: session,
+          character,
+          advancementDerivedStateService: this.advancementDerivedStateService,
+          rulesLookups: this.rulesLookups,
+          runtimeCollections: buildRuntimeCollectionsView(
+            this.ownedRuntimeCollections,
+            session,
+            character.id
+          ),
+          characterRepo: this.characters,
+          mappings: system.character.mappings
         });
+        const reconciliation = this.projectionService.reconcileCharacterState(session, {
+          character: repaired.character,
+          trigger: 'startup'
+        });
+
+        if (reconciliationChanged(reconciliation)) {
+          this.reconciliationRecorder.record(session, {
+            characterId: character.id,
+            reconciliation
+          });
+        }
       }
-    }
-  });
+    });
+  }
 }

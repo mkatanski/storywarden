@@ -101,7 +101,7 @@ In this repo the implementation `extends` the port. typescript-eslint's
 where an instance of a class is expected unless that class or a subclass created it, so an
 implementation that only `implements` the port fails wherever it is passed as the port, and so
 does an object literal (a fake in a spec included: write a small subclass). Nest's own wiring
-never trips it, but the scope classes and specs hand instances over by hand. The rules
+never trips it, but specs hand instances over by hand. The rules
 (`docs/architecture/nest-nx-target.md`, section 4.2):
 
 - A port has abstract members only: no constructor, no fields, no concrete methods.

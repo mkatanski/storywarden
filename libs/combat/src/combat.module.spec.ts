@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CombatantRemoval } from '@storywarden/characters';
@@ -17,6 +18,7 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import { CombatModule } from './combat.module';
 import { CombatService } from './application/combat.service';
 import { CombatantRemover } from './application/combatant-remover';
+import { CombatTools } from './presenters/mcp/combat.tools';
 import { CombatPortsModule } from './testing/combat-ports';
 import {
   combatPin,
@@ -33,7 +35,8 @@ import {
 class CombatConsumer {
   constructor(
     readonly combatService: CombatService,
-    readonly combatantRemover: CombatantRemover
+    readonly combatantRemover: CombatantRemover,
+    readonly combatTools: CombatTools
   ) {}
 }
 
@@ -146,5 +149,31 @@ describe('CombatModule', () => {
         sessionId: 'session_1'
       })
     ).toThrow('No system module example-fantasy@0.1.0 in this spec');
+  });
+
+  it('exports the combat tools', async () => {
+    const { combatTools } = (await compileCombatModule()).get(CombatConsumer);
+
+    expect(
+      createToolRegistry([combatTools], { turnContextAvailable: true }).tools.map(
+        (tool) => tool.name
+      )
+    ).toEqual([
+      'get_cadence_state',
+      'start_combat',
+      'end_combat',
+      'add_combatant',
+      'remove_combatant',
+      'set_initiative_order',
+      'advance_round',
+      'start_combat_turn',
+      'end_combat_turn',
+      'consume_action_slot',
+      'advance_time',
+      'set_travel_pace',
+      'start_rest',
+      'complete_rest',
+      'interrupt_rest'
+    ]);
   });
 });

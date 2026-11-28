@@ -15,6 +15,7 @@ export { RegistryCharactersSystemSource } from './infrastructure/system-sources/
 export { RegistryChecksSystemSource } from './infrastructure/system-sources/registry-checks-system-source';
 export { RegistryCombatSystemSource } from './infrastructure/system-sources/registry-combat-system-source';
 export { RegistryNarrativeSystemSource } from './infrastructure/system-sources/registry-narrative-system-source';
+export { RegistryRulesSystemSource } from './infrastructure/system-sources/registry-rules-system-source';
 export {
   ModuleInspector,
   type InstalledModuleFolder,

@@ -20,14 +20,14 @@ The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Whi
 
 ### Use Cases
 
-- `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden.ts` (`openStorywarden`, the `Storywarden` facade)
-- `libs/play/src/application/bootstrap.ts` and `libs/play/src/application/live-session/`
-- `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules and the context port bindings) and `libs/play/src/play-application.ts` (`createPlayApplication`, which creates its application context for each runtime entry point)
-- `libs/play/src/application/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they build the domain modules of each scope on the connection and the transaction runner of the application context, and the session scope builds the `ToolsModule`)
-- `libs/play/src/application/characters/` (`CampaignCharacters`)
-- `libs/play/src/application/studio.ts`
+- `libs/play/src/index.ts` (public API), `libs/play/src/storywarden.entry.ts` (`openStorywarden`, the `Storywarden` facade) and `libs/play/src/application/storywarden/` (`StorywardenService`, the facade's operations)
+- `libs/play/src/live-session.entry.ts` (`createLiveSession`) and `libs/play/src/application/live-session/` (`LiveSessions`, the session setup, startup, narration and handle)
+- `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers) and `libs/play/src/play-application.entry.ts` (`createPlayApplication`, which creates its application context for each runtime entry point)
+- `libs/play/src/application/play-contexts.ts` (the campaign and session context values the services and tools take)
+- `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
+- `libs/play/src/application/studio.ts` (`LocalStudios`)
 - `libs/play/src/application/api/` (contract types)
-- `libs/play/src/application/tool-server/` (the MCP server process launch and the persistent tool registry of one session) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
+- `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS`, `ToolRegistries` and the persistent tool registry of one session), `libs/play/src/tool-server.entry.ts` (`openSessionToolRegistry`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
@@ -78,8 +78,8 @@ Responsibilities:
 - `libs/narrative/`
 - `libs/rules/`
 - `libs/campaigns/src/infrastructure/persistence/sqlite-checkpoint.repository.ts`
-- each library's `src/presenters/mcp/` (one tool class per area, whose `@Tool` methods are the MCP tools) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
-- `libs/play/src/application/tool-server/` (`ToolsModule`, which builds the tool classes at session scope with the registry over every tool, and `openSessionToolRegistry` and the persistent tool registry for the MCP server process)
+- each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and the persistent tool registry of one session for the MCP server process)
 - `apps/mcp-server/src/` (`server.ts` and the `main.ts` process entry point)
 
 Responsibilities:

@@ -13,6 +13,12 @@ export {
   stringOrNumberIdInputSchema
 } from './common.dto';
 export { assertToolOutput } from './tool-contract';
-export type { RegisteredTool, ToolRegistry } from './tool-registry';
+export type {
+  RegisteredTool,
+  SessionTool,
+  SessionToolRegistry,
+  ToolRegistry
+} from './tool-registry';
 export { createToolRegistry } from './tool-registry';
 export { Tool } from './tool.decorator';
+export type { ToolRegistryOptions } from './tool.decorator';

@@ -7,8 +7,8 @@ import {
   buildCampaignDir,
   toDirectoryUrl
 } from '@storywarden/campaigns';
+import type { PromptBundles } from '../ports/prompt-bundles.port';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
-import { resolvePromptBundle } from '../../infrastructure/prompt-bundle.loader';
 
 type PersistedCampaignConfig = {
   systemModuleId: string;
@@ -26,6 +26,7 @@ export function loadCampaignRuntimeResources(input: {
   campaignId: string;
   dataDir: string;
   systems: GameSystemRegistry;
+  promptBundles: PromptBundles;
 }) {
   const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
   const { systemModuleId, systemModuleVersion } = input.campaign;
@@ -40,7 +41,7 @@ export function loadCampaignRuntimeResources(input: {
     policy,
     enginePolicy: buildGmEnginePolicy(policy),
     policySummary: buildGmPolicySummary(policy),
-    promptBundle: resolvePromptBundle({
+    promptBundle: input.promptBundles.resolve({
       campaignDir: toDirectoryUrl(campaignDir),
       locale: policy.engine.locale,
       modulePromptsRoot: toDirectoryUrl(system.promptsRoot),
@@ -58,21 +59,17 @@ export type CurrentCampaignResourcesDeps = {
   campaignId: string;
   dataDir: string;
   systems: GameSystemRegistry;
+  promptBundles: PromptBundles;
 };
 
 /** Reloads the resources from the campaign row as it is now, so policy activation takes effect. */
 export function loadCurrentCampaignRuntimeResources(deps: CurrentCampaignResourcesDeps) {
-  const { campaigns, campaignId, dataDir, systems } = deps;
+  const { campaigns, campaignId } = deps;
   const campaign = campaigns.get(campaignId);
 
   if (!campaign) {
     throw new Error(`Missing campaign: ${campaignId}`);
   }
 
-  return loadCampaignRuntimeResources({
-    campaign,
-    campaignId,
-    dataDir,
-    systems
-  });
+  return loadCampaignRuntimeResources({ ...deps, campaign });
 }

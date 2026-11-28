@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import {
   mostRestrictiveVisibility,
@@ -5,17 +6,17 @@ import {
   type RuntimeSubjectRef,
   type SessionContext
 } from '@storywarden/shared/domain';
-import type {
-  ApplyEffectResult,
-  EffectExpiryContext,
-  EffectExpiryEvaluation,
+import {
   EffectStateService,
-  RuntimeDuration
+  type ApplyEffectResult,
+  type EffectExpiryContext,
+  type EffectExpiryEvaluation,
+  type RuntimeDuration
 } from '../../application/state/effect-state.service';
-import type { CharacterScope } from '../../application/characters/character-scope';
-import type { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { CharacterScope } from '../../application/characters/character-scope';
+import { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import {
   nonEmptyStringInputSchema,
@@ -163,25 +164,18 @@ function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId
 }
 
 /**
- * What the effect tools use: the session of each call, the character scope, the event log and
- * transaction runner, the stored effect states, and the effect state service.
+ * The tools that apply, remove and expire the live runtime effects of a character in the campaign's
+ * character scope, through the effect state service; each change is logged.
  */
-export type EffectToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  characterScope: Pick<CharacterScope, 'require'>;
-  transaction: TransactionRunner;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
-  effectStateService: Pick<
-    EffectStateService,
-    'applyEffect' | 'evaluateEffectExpiry' | 'expireEffects' | 'removeEffect'
-  >;
-};
-
-/** The tools that apply, remove and expire a character's live runtime effects. */
+@Injectable()
 export class EffectTools {
-  constructor(private readonly deps: EffectToolsDeps) {}
+  constructor(
+    private readonly characterScope: CharacterScope,
+    private readonly runtimeSubjectEffects: RuntimeSubjectEffectRepository,
+    private readonly effectStateService: EffectStateService,
+    private readonly eventLog: EventLogRepository,
+    private readonly transaction: TransactionRunner
+  ) {}
 
   @Tool({
     name: 'apply_effect',
@@ -189,15 +183,13 @@ export class EffectTools {
     input: applyEffectInput,
     output: applyEffectResultSchema
   })
-  applyEffect({
-    characterId,
-    effectId,
-    reasonCode,
-    state
-  }: z.output<typeof applyEffectInput>): Promise<z.output<typeof applyEffectResultSchema>> {
+  applyEffect(
+    { characterId, effectId, reasonCode, state }: z.output<typeof applyEffectInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof applyEffectResultSchema>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() =>
-        this.applySubjectEffect({
+      this.transaction.run(() =>
+        this.applySubjectEffect(session, {
           subject: characterSubject(characterId),
           effectId,
           reasonCode,
@@ -213,18 +205,17 @@ export class EffectTools {
     input: removeEffectInput,
     output: removeEffectResultSchema
   })
-  removeEffect({
-    effectStateId,
-    reasonCode
-  }: z.output<typeof removeEffectInput>): Promise<z.output<typeof removeEffectResultSchema>> {
+  removeEffect(
+    { effectStateId, reasonCode }: z.output<typeof removeEffectInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof removeEffectResultSchema>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
+      this.transaction.run(() => {
         const existingEffect = this.getScopedEffectState(session, effectStateId);
-        const removed = this.deps.effectStateService.removeEffect({ effectStateId, reasonCode });
+        const removed = this.effectStateService.removeEffect({ effectStateId, reasonCode });
 
         appendEffectStateChangedEvent({
-          eventLog: this.deps.eventLog,
+          eventLog: this.eventLog,
           metadata: session.turn,
           sessionId: session.sessionId,
           effectStateId: removed.effectStateId,
@@ -250,14 +241,12 @@ export class EffectTools {
     input: evaluateEffectExpiryInput,
     output: evaluateEffectExpiryOutput
   })
-  evaluateEffectExpiry({
-    characterId,
-    context
-  }: z.output<typeof evaluateEffectExpiryInput>): Promise<
-    z.output<typeof evaluateEffectExpiryOutput>
-  > {
+  evaluateEffectExpiry(
+    { characterId, context }: z.output<typeof evaluateEffectExpiryInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof evaluateEffectExpiryOutput>> {
     return promiseTry(() =>
-      this.evaluateSubjectEffectExpiry({ subject: characterSubject(characterId), context })
+      this.evaluateSubjectEffectExpiry(session, { subject: characterSubject(characterId), context })
     );
   }
 
@@ -267,16 +256,14 @@ export class EffectTools {
     input: expireEffectsInput,
     output: expireEffectsOutput
   })
-  expireEffects({
-    effectStateIds,
-    durationUpdates,
-    reasonCode
-  }: z.output<typeof expireEffectsInput>): Promise<z.output<typeof expireEffectsOutput>> {
+  expireEffects(
+    { effectStateIds, durationUpdates, reasonCode }: z.output<typeof expireEffectsInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof expireEffectsOutput>> {
     return promiseTry(() => {
       assertNoDuplicateDurationUpdates(durationUpdates);
 
-      return this.deps.transaction.run(() => {
-        const session = this.deps.session();
+      return this.transaction.run(() => {
         const existingEffects = effectStateIds.map((effectStateId) =>
           this.getScopedEffectState(session, effectStateId)
         );
@@ -297,7 +284,7 @@ export class EffectTools {
             ].map((effect) => [effect.id, effect] as const)
           ).values()
         );
-        const result = this.deps.effectStateService.expireEffects(session, {
+        const result = this.effectStateService.expireEffects(session, {
           effectStateIds,
           durationUpdates: scopedDurationUpdates,
           reasonCode
@@ -312,7 +299,7 @@ export class EffectTools {
           return effect;
         });
 
-        this.deps.eventLog.append(
+        this.eventLog.append(
           session.sessionId,
           'effects_expired',
           {
@@ -338,29 +325,31 @@ export class EffectTools {
   }
 
   private getScopedEffectState(session: SessionContext, effectStateId: string) {
-    const effect = this.deps.runtimeSubjectEffects.get(effectStateId);
+    const effect = this.runtimeSubjectEffects.get(effectStateId);
 
     if (!effect) {
       throw new Error(`Effect state not found: ${effectStateId}`);
     }
 
-    assertScopedSubject(this.deps.characterScope, session, effect.subject);
+    assertScopedSubject(this.characterScope, session, effect.subject);
     return effect;
   }
 
-  private applySubjectEffect(input: {
-    subject: RuntimeSubjectRef;
-    effectId: string;
-    reasonCode: string;
-    state?: Record<string, unknown>;
-  }): ApplyEffectResult {
+  private applySubjectEffect(
+    session: SessionContext,
+    input: {
+      subject: RuntimeSubjectRef;
+      effectId: string;
+      reasonCode: string;
+      state?: Record<string, unknown>;
+    }
+  ): ApplyEffectResult {
     const { subject, effectId, reasonCode, state } = input;
-    const session = this.deps.session();
     const metadata = session.turn;
 
-    assertScopedSubject(this.deps.characterScope, session, subject);
+    assertScopedSubject(this.characterScope, session, subject);
 
-    const result = this.deps.effectStateService.applyEffect(session, {
+    const result = this.effectStateService.applyEffect(session, {
       subject,
       effectId,
       reasonCode,
@@ -376,7 +365,7 @@ export class EffectTools {
 
     if (supersededEffect) {
       appendEffectStateChangedEvent({
-        eventLog: this.deps.eventLog,
+        eventLog: this.eventLog,
         metadata,
         sessionId: session.sessionId,
         effectStateId: supersededEffect.id,
@@ -394,7 +383,7 @@ export class EffectTools {
     }
 
     appendEffectStateChangedEvent({
-      eventLog: this.deps.eventLog,
+      eventLog: this.eventLog,
       metadata,
       sessionId: session.sessionId,
       effectStateId: result.effectStateId,
@@ -415,12 +404,12 @@ export class EffectTools {
     return result;
   }
 
-  private evaluateSubjectEffectExpiry(input: {
-    subject: RuntimeSubjectRef;
-    context: EffectExpiryContext;
-  }): EffectExpiryEvaluation {
-    assertScopedSubject(this.deps.characterScope, this.deps.session(), input.subject);
+  private evaluateSubjectEffectExpiry(
+    session: SessionContext,
+    input: { subject: RuntimeSubjectRef; context: EffectExpiryContext }
+  ): EffectExpiryEvaluation {
+    assertScopedSubject(this.characterScope, session, input.subject);
 
-    return this.deps.effectStateService.evaluateEffectExpiry(input);
+    return this.effectStateService.evaluateEffectExpiry(input);
   }
 }

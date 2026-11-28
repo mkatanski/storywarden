@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
-import { OwnedItemTools, type OwnedItemToolsDeps } from './owned-item.tools';
+import { OwnedItemTools } from './owned-item.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
@@ -20,46 +20,67 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
-/** The owned item tools over seeded runtime state, with `overrides` replacing some of their deps. */
-function setupSeeded(overrides: Partial<OwnedItemToolsDeps> = {}) {
+/** The owned item tools over seeded runtime state. */
+function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new OwnedItemTools({
-    session: () => seed.session,
-    characterScope: seed.characterScope,
-    transaction: seed.transaction,
-    eventLog: seed.eventLog,
-    ownedRuntimeCollections: seed.ownedRuntimeCollections,
-    refreshCharacterProjection: () => null,
-    reconciliationRecorder: seed.reconciliationRecorder,
-    ...overrides
-  });
+  const tools = new OwnedItemTools(
+    seed.characterScope,
+    seed.ownedRuntimeCollections,
+    seed.characterService,
+    seed.reconciliationRecorder,
+    seed.eventLog,
+    seed.transaction
+  );
 
-  return { ...seed, registry: createToolRegistry([tools]) };
-}
-
-function fakeOwnedRuntimeCollections(): OwnedItemToolsDeps['ownedRuntimeCollections'] {
   return {
-    getOwnedItem: notStubbed('ownedRuntimeCollections.getOwnedItem'),
-    grantItem: notStubbed('ownedRuntimeCollections.grantItem'),
-    setItemLocation: notStubbed('ownedRuntimeCollections.setItemLocation'),
-    listOwnedItems: notStubbed('ownedRuntimeCollections.listOwnedItems')
+    ...seed,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
   };
 }
 
-/** The owned item tools over fakes whose every method throws until `overrides` replaces it. */
-function setupFake(overrides: Partial<OwnedItemToolsDeps> = {}) {
-  const tools = new OwnedItemTools({
-    session: () => fakeSession,
-    characterScope: { require: notStubbed('characterScope.require') },
-    transaction: new PassThroughTransactionRunner(),
-    eventLog: createFakeEventLog(),
-    ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
-    refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
-    reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
-    ...overrides
-  });
+/**
+ * The owned item tools over real services whose every method a tool could reach throws until a
+ * test replaces it; it returns those methods' spies.
+ */
+function setupFake() {
+  const { characterScope, ownedRuntimeCollections, characterService, reconciliationRecorder } =
+    seedRuntimeState();
+  const stubs = {
+    require: vi
+      .spyOn(characterScope, 'require')
+      .mockImplementation(notStubbed('characterScope.require')),
+    getOwnedItem: vi
+      .spyOn(ownedRuntimeCollections, 'getOwnedItem')
+      .mockImplementation(notStubbed('ownedRuntimeCollections.getOwnedItem')),
+    grantItem: vi
+      .spyOn(ownedRuntimeCollections, 'grantItem')
+      .mockImplementation(notStubbed('ownedRuntimeCollections.grantItem')),
+    setItemLocation: vi
+      .spyOn(ownedRuntimeCollections, 'setItemLocation')
+      .mockImplementation(notStubbed('ownedRuntimeCollections.setItemLocation')),
+    listOwnedItems: vi
+      .spyOn(ownedRuntimeCollections, 'listOwnedItems')
+      .mockImplementation(notStubbed('ownedRuntimeCollections.listOwnedItems')),
+    refreshCharacterProjection: vi
+      .spyOn(characterService, 'refreshCharacterProjection')
+      .mockImplementation(notStubbed('characterService.refreshCharacterProjection')),
+    record: vi
+      .spyOn(reconciliationRecorder, 'record')
+      .mockImplementation(notStubbed('reconciliationRecorder.record'))
+  };
+  const tools = new OwnedItemTools(
+    characterScope,
+    ownedRuntimeCollections,
+    characterService,
+    reconciliationRecorder,
+    createFakeEventLog(),
+    new PassThroughTransactionRunner()
+  );
 
-  return { registry: createToolRegistry([tools]) };
+  return {
+    stubs,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+  };
 }
 
 describe('owned item tools', () => {
@@ -74,8 +95,10 @@ describe('owned item tools', () => {
   });
 
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
-    const refreshCharacterProjection = vi.fn(() => reconciliation);
-    const { registry, eventLog, sessionId, session } = setupSeeded({ refreshCharacterProjection });
+    const { registry, eventLog, sessionId, session, characterService } = setupSeeded();
+    const refreshCharacterProjection = vi
+      .spyOn(characterService, 'refreshCharacterProjection')
+      .mockReturnValue(reconciliation);
 
     const item = await registry.execute('grant_owned_item', {
       owner: { kind: 'character', id: ' pc_1 ' },
@@ -107,8 +130,8 @@ describe('owned item tools', () => {
     ).resolves.toMatchObject({ id, location: 'equipped', assignmentKey: 'armor' });
 
     expect(refreshCharacterProjection.mock.calls).toEqual([
-      [session, { characterId: 'pc_1', reason: 'owned_item_granted' }],
-      [session, { characterId: 'pc_1', reason: 'owned_item_location_changed' }]
+      [session, { characterId: 'pc_1', trigger: 'runtime_collection_mutated' }],
+      [session, { characterId: 'pc_1', trigger: 'runtime_collection_mutated' }]
     ]);
     expect(eventLog.listRecent(sessionId, 4).map((event) => event.kind)).toEqual([
       'character_state_reconciled',
@@ -147,10 +170,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects a non-positive quantity before calling the collection service', async () => {
-    const grantItem = vi.fn();
-    const { registry } = setupFake({
-      ownedRuntimeCollections: { ...fakeOwnedRuntimeCollections(), grantItem }
-    });
+    const { registry, stubs } = setupFake();
 
     await expect(
       registry.execute('grant_owned_item', {
@@ -159,19 +179,18 @@ describe('owned item tools', () => {
         quantity: 0
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool grant_owned_item: /);
-    expect(grantItem).not.toHaveBeenCalled();
+    expect(stubs.grantItem).not.toHaveBeenCalled();
   });
 
   it('rejects unknown owner kinds before calling the collection service', async () => {
-    const listOwnedItems = vi.fn(() => []);
-    const { registry } = setupFake({
-      ownedRuntimeCollections: { ...fakeOwnedRuntimeCollections(), listOwnedItems }
-    });
+    const { registry, stubs } = setupFake();
+
+    stubs.listOwnedItems.mockReturnValue([]);
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'npc', id: 'pc_1' } })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool list_owned_items: /);
-    expect(listOwnedItems).not.toHaveBeenCalled();
+    expect(stubs.listOwnedItems).not.toHaveBeenCalled();
   });
 
   it('rejects encounter-entity owners for collections', async () => {

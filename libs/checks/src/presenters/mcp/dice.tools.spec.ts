@@ -1,10 +1,22 @@
 import { describe, it } from 'vitest';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { DiceTools } from './dice.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 
+/** Any session: the dice read nothing from it. */
+const session: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1'
+};
+
 function setup() {
-  return { registry: createToolRegistry([new DiceTools()]) };
+  return {
+    registry: createToolRegistry([new DiceTools()], { turnContextAvailable: true }).forSession(
+      session
+    )
+  };
 }
 
 describe('dice tools', () => {

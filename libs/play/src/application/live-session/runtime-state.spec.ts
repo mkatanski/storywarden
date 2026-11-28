@@ -3,9 +3,9 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../bootstrap';
+import { createLiveSession } from '../../live-session.entry';
 import { parseMcpServerArgs } from '../tool-server/launch';
-import { openSessionToolRegistry } from '../tool-server/session-tool-registry';
+import { openSessionToolRegistry } from '../../tool-server.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,

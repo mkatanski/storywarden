@@ -1,7 +1,7 @@
 // Public API of the narrative library. Code outside libs/narrative/ imports only from here.
 // It exports the module, its ports (as values: they are injection tokens), the injectable services,
-// the data types, and the tool classes that play's tools module builds. Only the module binds the
-// adapters, so no `Sqlite*` class is exported; specs import them from the `testing` entry point.
+// the data types, and the tool classes, providers of the module that play registers. Only the
+// module binds the adapters, so no `Sqlite*` class is exported; specs import them from the `testing` entry point.
 export { NarrativeModule } from './narrative.module';
 export {
   NarrativeConsequenceRepository,

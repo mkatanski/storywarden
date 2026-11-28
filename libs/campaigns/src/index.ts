@@ -1,7 +1,7 @@
 // Public API of the campaigns library. Code outside libs/campaigns/ imports only from here.
 // It exports the module, its ports (as values: they are injection tokens), the injectable services,
-// the data types, pure functions, and the tool class that play's tools module builds. Only the
-// module binds the adapters, so no `Sqlite*` or file-system class is exported; specs import them
+// the data types, pure functions, and the tool class, a provider of the module that play
+// registers. Only the module binds the adapters, so no `Sqlite*` or file-system class is exported; specs import them
 // from the `testing` entry point.
 export { CampaignsModule } from './campaigns.module';
 export {

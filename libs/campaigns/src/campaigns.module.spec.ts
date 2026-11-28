@@ -7,6 +7,7 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { EventLogRepository } from '@storywarden/audit';
 import { CombatantRemoval } from '@storywarden/characters';
 import {
@@ -31,6 +32,7 @@ import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon
 import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
 import { SqlitePolicyVersionRepository } from './infrastructure/persistence/sqlite-policy-version.repository';
 import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-session.repository';
+import { SceneTools } from './presenters/mcp/scene.tools';
 
 /**
  * A provider outside `CampaignsModule` that injects every provider the module exports.
@@ -47,7 +49,8 @@ class CampaignsConsumer {
     readonly checkpoints: CheckpointRepository,
     readonly policyService: PolicyService,
     readonly studioService: StudioService,
-    readonly checkpointService: CheckpointService
+    readonly checkpointService: CheckpointService,
+    readonly sceneTools: SceneTools
   ) {}
 }
 
@@ -76,6 +79,7 @@ async function compileCampaignsModule() {
         rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
+      // The rules tools of `CharactersModule`'s `RulesModule` read each pinned module's rules pack.
       CampaignsModule
     ],
     providers: [CampaignsConsumer]
@@ -90,7 +94,7 @@ afterEach(async () => {
 });
 
 describe('CampaignsModule', () => {
-  it('exports each repository port, bound to its SQLite adapter, and its services', async () => {
+  it('exports each repository port, bound to its SQLite adapter, its services and its tools', async () => {
     const consumer = (await compileCampaignsModule()).moduleRef.get(CampaignsConsumer);
 
     expect(consumer.campaigns).toBeInstanceOf(SqliteCampaignRepository);
@@ -101,9 +105,10 @@ describe('CampaignsModule', () => {
     expect(consumer.policyService).toBeInstanceOf(PolicyService);
     expect(consumer.studioService).toBeInstanceOf(StudioService);
     expect(consumer.checkpointService).toBeInstanceOf(CheckpointService);
+    expect(consumer.sceneTools).toBeInstanceOf(SceneTools);
   });
 
-  it("plays one campaign's policy, draft and checkpoint through the exported services", async () => {
+  it("plays one campaign's policy, draft and checkpoint through the exported services and tools", async () => {
     const { moduleRef, dataDir } = await compileCampaignsModule();
     const consumer = moduleRef.get(CampaignsConsumer);
     const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
@@ -147,5 +152,10 @@ describe('CampaignsModule', () => {
         .listRecent(sessionId)
         .map((event) => event.kind)
     ).toEqual(['checkpoint_saved', 'policy_change']);
+    await expect(
+      createToolRegistry([consumer.sceneTools], { turnContextAvailable: true })
+        .forSession(session)
+        .execute('load_checkpoint', { checkpointId })
+    ).resolves.toEqual({ checkpoint: expect.objectContaining({ party: [], recap: '' }) });
   });
 });

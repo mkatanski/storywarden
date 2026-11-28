@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadModuleExampleEntries } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
+import { inMemoryPlayContexts } from '../../testing/example-contexts';
 import { REPO_SYSTEMS_ROOT, examplesRoot } from '@storywarden/game-systems/testing';
 
 describe('dnd5e-basic module', () => {
@@ -50,7 +51,7 @@ describe('dnd5e-basic module', () => {
     const results = await runModuleExamples(
       { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' },
       examples,
-      REPO_SYSTEMS_ROOT
+      inMemoryPlayContexts(REPO_SYSTEMS_ROOT)
     );
 
     expect(

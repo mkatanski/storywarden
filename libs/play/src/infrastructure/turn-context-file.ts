@@ -1,23 +1,22 @@
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import path from 'node:path';
-
-/** The turn the MCP server process attributes its events to, read from a file per session. */
-export type TurnContextMetadata = { turnId: string; policyVersionId: number };
+import type { TurnMetadata } from '@storywarden/shared/domain';
 
 /**
  * Writes the turn the next tool calls belong to; `null` writes `{}`, which means no turn. The
  * session's GM runtime writes it before each run, and the MCP server process reads it back.
  */
-export async function writeTurnContext(
-  file: string,
-  metadata: TurnContextMetadata | null
-): Promise<void> {
+export async function writeTurnContext(file: string, metadata: TurnMetadata | null): Promise<void> {
   await fsPromises.mkdir(path.dirname(file), { recursive: true });
   await fsPromises.writeFile(file, JSON.stringify(metadata ?? {}), 'utf8');
 }
 
-export function readTurnContextMetadata(turnContextFile?: string) {
+/**
+ * Reads the turn back; `undefined` without a file, for a missing file, or for a file that names no
+ * turn. A file that names a malformed turn fails with `Invalid turn context file: <file>`.
+ */
+export function readTurnContextMetadata(turnContextFile?: string): TurnMetadata | undefined {
   if (!turnContextFile) {
     return undefined;
   }

@@ -2,7 +2,7 @@ import { toErrorMessage } from '@storywarden/shared/util';
 import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { ModuleExample, ModuleExampleRunResult } from '@storywarden/game-systems';
 import { executeExample } from './run-handlers';
-import { createExampleRuntime, type ExampleRuntime } from './runtime';
+import { createExampleRuntime, type ExampleContexts, type ExampleRuntime } from './runtime';
 
 function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
   if (expected === null || typeof expected !== 'object') {
@@ -31,12 +31,12 @@ function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
 async function runSingleExample(
   pin: SystemModulePin,
   example: ModuleExample,
-  systemsRoot: string
+  openContext: ExampleContexts
 ): Promise<ModuleExampleRunResult> {
   let runtime: ExampleRuntime | undefined;
 
   try {
-    runtime = await createExampleRuntime(pin, example.characters, systemsRoot);
+    runtime = await createExampleRuntime(pin, example.characters, openContext);
 
     // Await before `finally` closes the runtime: cadence examples resolve asynchronously.
     const actual = await executeExample(runtime, example);
@@ -54,20 +54,21 @@ async function runSingleExample(
 }
 
 /**
- * Runs each example against a fresh in-memory runtime of the module of `pin` installed under
- * `systemsRoot`, loaded against the built-in advancement providers. Each runtime is an application
- * context on `systemsRoot`, which specs take from `@storywarden/game-systems/testing`.
+ * Runs each example against a fresh runtime of the module of `pin`, loaded against the built-in
+ * advancement providers. Each runtime is an application context `openContext` creates; specs take
+ * `inMemoryPlayContexts(systemsRoot)` from play's `testing/`, with the systems root from
+ * `@storywarden/game-systems/testing`.
  */
 export async function runModuleExamples(
   pin: SystemModulePin,
   examples: ModuleExample[],
-  systemsRoot: string
+  openContext: ExampleContexts
 ) {
   const results: ModuleExampleRunResult[] = [];
 
   for (const example of examples) {
     try {
-      results.push(await runSingleExample(pin, example, systemsRoot));
+      results.push(await runSingleExample(pin, example, openContext));
     } catch (error) {
       results.push({
         id: example.id,

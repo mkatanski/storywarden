@@ -16,12 +16,14 @@ import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon
 import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
 import { SqlitePolicyVersionRepository } from './infrastructure/persistence/sqlite-policy-version.repository';
 import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-session.repository';
+import { SceneTools } from './presenters/mcp/scene.tools';
 
 /**
  * The campaigns context: every campaign, its canon, policy versions and policy files, its
  * sessions with their recaps and scene states, and the checkpoints saved during play. Its services
  * are singletons that take the campaign or session of each call: the policy service, the studio
- * service that writes campaign drafts and promotes them to canon, and the checkpoint service.
+ * service that writes campaign drafts and promotes them to canon, and the checkpoint service; and
+ * the scene tools.
  */
 @Module({
   // Policy changes and saved checkpoints are recorded in the event log; a checkpoint holds the
@@ -36,7 +38,8 @@ import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-ses
     { provide: CampaignPolicyFiles, useClass: FileSystemCampaignPolicyFiles },
     PolicyService,
     StudioService,
-    CheckpointService
+    CheckpointService,
+    SceneTools
   ],
   exports: [
     CampaignRepository,
@@ -46,7 +49,8 @@ import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-ses
     CheckpointRepository,
     PolicyService,
     StudioService,
-    CheckpointService
+    CheckpointService,
+    SceneTools
   ]
 })
 export class CampaignsModule {}

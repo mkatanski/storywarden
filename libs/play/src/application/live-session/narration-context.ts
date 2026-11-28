@@ -12,9 +12,9 @@ import {
 } from '@storywarden/campaigns';
 import type { NarrativeContextService } from '@storywarden/narrative';
 import type { RulesRepository } from '@storywarden/rules';
+import type { PromptBundles } from '../ports/prompt-bundles.port';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
 import { buildContextPacket } from './gm/context-packet';
-import { resolvePromptBundle } from '../../infrastructure/prompt-bundle.loader';
 import type { GmLifecycleContext, GmRunContext } from './gm/gm.types';
 import type { CampaignRuntimeResources } from './runtime-resources';
 
@@ -36,6 +36,7 @@ export type NarrationContextDeps = {
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
   combatService: CombatService;
+  promptBundles: PromptBundles;
   loadRuntimeResources: () => CampaignRuntimeResources;
 };
 
@@ -158,7 +159,7 @@ export function buildLifecycleContext(
     }),
     enginePolicy: runtimeResources.enginePolicy,
     policySummary: runtimeResources.policySummary,
-    promptBundle: resolvePromptBundle({
+    promptBundle: deps.promptBundles.resolve({
       campaignDir: toDirectoryUrl(deps.campaignDir),
       locale: runtimeResources.policy.engine.locale,
       modulePromptsRoot: toDirectoryUrl(runtimeResources.system.promptsRoot),

@@ -1,10 +1,10 @@
 import { describe, it, vi } from 'vitest';
 import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { expect, notStubbed } from '@storywarden/shared/testing';
-import { EventLogRepository, type AuditEventEntry } from '@storywarden/audit';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { CharacterScope } from '../../application/characters/character-scope';
 import type { ReloadCharacterResult } from '../../application/characters/character-service/types';
 import { CharacterRepository } from '../../application/ports/character.repository';
@@ -16,7 +16,7 @@ import type {
   StoredRuntimeCharacter
 } from '../../domain/character.types';
 import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
-import { CharacterTools, type CharacterToolsDeps } from './character.tools';
+import { CharacterTools } from './character.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
@@ -59,27 +59,6 @@ class RecordedCharacters extends CharacterRepository {
   }
 }
 
-/** An event log that keeps its appends in `events`, as the fake event log does. */
-class RecordingEventLog extends EventLogRepository {
-  private readonly log = createFakeEventLog();
-
-  get events() {
-    return this.log.events;
-  }
-
-  override append(...event: Parameters<EventLogRepository['append']>): number {
-    return this.log.append(...event);
-  }
-
-  override listRecent(): AuditEventEntry[] {
-    return notStubbed('eventLog.listRecent')();
-  }
-
-  override listOwnerAudit(): AuditEventEntry[] {
-    return notStubbed('eventLog.listOwnerAudit')();
-  }
-}
-
 /** Every resource a reconciliation names is hidden from the player. */
 class HiddenResources extends RuntimeSubjectResourceRepository {
   override get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow {
@@ -107,35 +86,43 @@ class HiddenResources extends RuntimeSubjectResourceRepository {
   }
 }
 
-// The real character scope, over the records above, and the session of campaign-1 it serves.
-const characterScope = new CharacterScope(new RecordedCharacters());
+// The session of campaign-1, which the character scope over the records above serves.
 const session = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
-function setup(overrides: Partial<CharacterToolsDeps> = {}) {
-  const exportCharacter = vi.fn(
-    (_campaign: CampaignContext, { characterId }: { characterId: string }) => ({
+/**
+ * The character tools over the real character scope on the records above, and a real character
+ * service whose YAML export and reload write no files: the spec replaces both.
+ */
+function setup() {
+  const characterScope = new CharacterScope(new RecordedCharacters());
+  const { characterService } = seedRuntimeState();
+  const exportCharacter = vi
+    .spyOn(characterService, 'exportCharacter')
+    .mockImplementation((_campaign: CampaignContext, { characterId }: { characterId: string }) => ({
       filePath: `/tmp/campaign-1/${characterId}.yaml`
-    })
-  );
-  const reloadCharacter = vi.fn((): ReloadCharacterResult => ({
-    reconciliation,
-    collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
-  }));
-  const eventLog = new RecordingEventLog();
-  const tools = new CharacterTools({
-    session: () => session,
-    transaction: new PassThroughTransactionRunner(),
+    }));
+  const reloadCharacter = vi
+    .spyOn(characterService, 'reloadCharacter')
+    .mockImplementation((): ReloadCharacterResult => ({
+      reconciliation,
+      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
+    }));
+  const eventLog = createFakeEventLog();
+  const transaction = new PassThroughTransactionRunner();
+  const tools = new CharacterTools(
     characterScope,
-    characterService: { exportCharacter, reloadCharacter },
-    reconciliationRecorder: new CharacterReconciliationRecorder(eventLog, new HiddenResources()),
-    ...overrides
-  });
+    characterService,
+    new CharacterReconciliationRecorder(eventLog, new HiddenResources()),
+    transaction
+  );
 
   return {
+    characterScope,
+    transaction,
     eventLog,
     exportCharacter,
     reloadCharacter,
-    registry: createToolRegistry([tools])
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
   };
 }
 
@@ -149,13 +136,13 @@ describe('character tools', () => {
   });
 
   it('lists scoped character summaries wrapped in characters', async () => {
-    const summaries = [{ id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }];
-    const { registry } = setup({
-      characterScope: {
-        listSummaries: () => summaries,
-        require: notStubbed('characterScope.require')
-      }
-    });
+    const summaries: CharacterSummary[] = [
+      { id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }
+    ];
+    const { registry, characterScope } = setup();
+
+    vi.spyOn(characterScope, 'listSummaries').mockReturnValue(summaries);
+    vi.spyOn(characterScope, 'require').mockImplementation(notStubbed('characterScope.require'));
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({
       characters: summaries
@@ -185,9 +172,8 @@ describe('character tools', () => {
   });
 
   it('appends character_state_reconciled when reload changes runtime state', async () => {
-    const transaction = new PassThroughTransactionRunner();
+    const { eventLog, registry, reloadCharacter, transaction } = setup();
     const run = vi.spyOn(transaction, 'run');
-    const { eventLog, registry, reloadCharacter } = setup({ transaction });
 
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })

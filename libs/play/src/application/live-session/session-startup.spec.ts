@@ -1,56 +1,57 @@
 import { afterEach, describe, it } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
-import { SessionScope } from '../scopes/session.scope';
-import type { EventMetadata } from '@storywarden/audit';
-import { runSessionStartup } from './session-startup';
+import type { TurnMetadata } from '@storywarden/shared/domain';
+import { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import { PendingNarrativeInfluenceRepository } from '@storywarden/narrative';
+import { RulesRepository } from '@storywarden/rules';
+import { SessionStartup } from './session-startup';
 import {
   closeSessionFixtures,
   createSessionFixture,
+  fixtureSession,
   listEvents,
   seedCharactersNeedingReconciliation,
-  SESSION_ID,
-  sessionInput
+  SESSION_ID
 } from '../../testing/session-runtime-fixture';
 
 afterEach(closeSessionFixtures);
 
-describe('runSessionStartup', () => {
+describe('SessionStartup', () => {
   it('indexes rules and reconciles only scoped characters at startup', async () => {
     const fixture = await createSessionFixture();
-    const { storage, campaignScope } = fixture;
+    const { app } = fixture;
     const characterId = seedCharactersNeedingReconciliation(fixture);
-    const runtime = new SessionScope(campaignScope, sessionInput());
+    const startup = app.get(SessionStartup);
 
-    runSessionStartup(runtime);
+    startup.run(fixtureSession(fixture));
 
-    const reconciled = listEvents(storage, 'character_state_reconciled');
+    const reconciled = listEvents(fixture, 'character_state_reconciled');
 
-    expect(storage.rules.search('initiative', { packId: campaignScope.rulesPack.id })).not.toEqual(
-      []
-    );
+    expect(
+      app.get<RulesRepository>(RulesRepository).search('initiative', {
+        packId: 'example-fantasy@0.2.0'
+      })
+    ).not.toEqual([]);
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
 
-    runSessionStartup(runtime);
+    startup.run(fixtureSession(fixture));
 
-    expect(listEvents(storage, 'character_state_reconciled')).toHaveLength(1);
+    expect(listEvents(fixture, 'character_state_reconciled')).toHaveLength(1);
   });
 
   it('stamps startup events with the metadata current at append time', async () => {
     const fixture = await createSessionFixture();
-    const { storage, turn, campaignScope } = fixture;
-    let current: Required<EventMetadata> | undefined = undefined;
-    const runtime = new SessionScope(
-      campaignScope,
-      sessionInput({ getEventMetadata: () => current })
-    );
+    const { app, turn } = fixture;
+    let current: TurnMetadata | undefined = undefined;
+    const session = fixtureSession(fixture, () => current);
 
     seedCharactersNeedingReconciliation(fixture);
     current = { turnId: turn.id, policyVersionId: 1 };
-    runSessionStartup(runtime);
+    app.get(SessionStartup).run(session);
 
     const reconciled = defined(
-      listEvents(storage, 'character_state_reconciled').at(0),
+      listEvents(fixture, 'character_state_reconciled').at(0),
       'reconciled event'
     );
 
@@ -58,19 +59,24 @@ describe('runSessionStartup', () => {
   });
 
   it('leaves pending narrative influences alone', async () => {
-    const { storage, turn, campaignScope } = await createSessionFixture();
-    const runtime = new SessionScope(campaignScope, sessionInput());
-    // A GM response makes the influence finalizable, so a drain at startup would remove it.
-    const gmResponseEventId = storage.eventLog.append(
-      SESSION_ID,
-      'gm_response',
-      { text: 'The door creaks open.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+    const fixture = await createSessionFixture();
+    const { app, turn } = fixture;
+    const pendingNarrativeInfluences = app.get<PendingNarrativeInfluenceRepository>(
+      PendingNarrativeInfluenceRepository
     );
+    // A GM response makes the influence finalizable, so a drain at startup would remove it.
+    const gmResponseEventId = app
+      .get<EventLogRepository>(EventLogRepository)
+      .append(SESSION_ID, 'gm_response', { text: 'The door creaks open.' }, 'public', {
+        turnId: turn.id,
+        policyVersionId: 1
+      });
 
-    storage.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
-    storage.narrative.pendingNarrativeInfluences.enqueue({
+    app.get<TurnRepository>(TurnRepository).recordGmResponseEventId({
+      id: turn.id,
+      gmResponseEventId
+    });
+    pendingNarrativeInfluences.enqueue({
       explanationRef: 'x',
       turnId: turn.id,
       policyVersionId: 1,
@@ -78,8 +84,8 @@ describe('runSessionStartup', () => {
       visibility: 'owner_audit',
       summary: 's'
     });
-    runSessionStartup(runtime);
+    app.get(SessionStartup).run(fixtureSession(fixture));
 
-    expect(storage.narrative.pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
+    expect(pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
   });
 });

@@ -71,9 +71,14 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
   return result.data;
 }
 
+/** The id of the rules pack built from a system module: `<id>@<version>`. */
+export function rulesPackIdOf(system: Pick<RulesSystem, 'id' | 'version'>): string {
+  return `${system.id}@${system.version}`;
+}
+
 export function createRulesPackFromModule(input: RulesSystem): RulesPack {
   return {
-    id: `${input.id}@${input.version}`,
+    id: rulesPackIdOf(input),
     system: input.id,
     version: input.version,
     sections: input.rules,

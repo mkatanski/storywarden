@@ -17,19 +17,14 @@ import { NarrativeInfluenceService } from '../application/narrative-influence.se
 import { NarrativeRefResolver } from '../application/narrative-ref-resolver';
 import { NarrativeStateService } from '../application/narrative-state.service';
 import { StaticNarrativeSystemSource } from './narrative-systems';
-import type { NarrativeInfluenceToolsDeps } from '../presenters/mcp/narrative-influence.tools';
-import type { NarrativeStateToolsDeps } from '../presenters/mcp/narrative-state.tools';
-
-/** What the narrative tool classes take together: the deps of both. */
-export type NarrativeToolsDeps = NarrativeStateToolsDeps & NarrativeInfluenceToolsDeps;
 
 /**
  * Narrative state over a real in-memory database with narrative definitions for `trust`
  * relationships (npc ↔ npc), `favor_owed` consequences (npc → campaign), and `unresolved_debt`
- * threads (npc → location). `deps` holds what both narrative tool classes take, over the real
- * services; `overrides` replaces some of them. The session's turn is one started turn.
+ * threads (npc → location), with the real services both narrative tool classes take. The
+ * session's turn is one started turn.
  */
-export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) {
+export function seedNarrativeState() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
@@ -116,24 +111,15 @@ export function seedNarrativeState(overrides: Partial<NarrativeToolsDeps> = {}) 
     explanations,
     pendingNarrativeInfluences
   );
-  const deps: NarrativeToolsDeps = {
-    session: () => session,
-    turnContextAvailable: true,
-    transaction,
-    eventLog,
-    narrativeStateService,
-    pendingNarrativeInfluences,
-    narrativeInfluenceService,
-    ...overrides
-  };
-
   return {
-    deps,
     db,
     campaign,
     campaignId,
+    session,
+    transaction,
     eventLog,
     explanations,
+    narrativeStateService,
     pendingNarrativeInfluences,
     narrativeInfluenceService,
     sessionId,

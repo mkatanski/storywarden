@@ -29,11 +29,28 @@ import {
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
   RegistryCombatSystemSource,
-  RegistryNarrativeSystemSource
+  RegistryNarrativeSystemSource,
+  RegistryRulesSystemSource
 } from '@storywarden/game-systems';
 import { NarrativeStateService, NarrativeSystemSource } from '@storywarden/narrative';
+import { RulesSystemSource } from '@storywarden/rules';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { createPlayApplication } from './play-application';
+import { CharacterHandles } from './application/characters/campaign-characters';
+import { LiveSessions } from './application/live-session/live-sessions';
+import { LiveNarrations } from './application/live-session/narration';
+import { SessionAudits } from './application/live-session/session-audit';
+import { SessionHandles } from './application/live-session/session-handle';
+import { LiveSessionSetups } from './application/live-session/session-setup';
+import { SessionStartup } from './application/live-session/session-startup';
+import { PromptBundles } from './application/ports/prompt-bundles.port';
+import { TurnContextFiles } from './application/ports/turn-context-files.port';
+import { StorywardenService } from './application/storywarden/storywarden.service';
+import { LocalStudios } from './application/studio';
+import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
+import { ToolRegistries } from './application/tool-server/tool-registries';
+import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
+import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
+import { createPlayApplication } from './play-application.entry';
 import type { PlayModuleOptions } from './play.module';
 
 const tempDirs: string[] = [];
@@ -184,6 +201,95 @@ describe('PlayModule', () => {
     expect(
       app.get(CombatService).getCombatState({ campaignId, system: pin, sessionId })
     ).toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
+  });
+
+  it('provides the rules tools their system source on the registry', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+    const systems = app.get<RulesSystemSource>(RulesSystemSource);
+
+    expect(systems).toBeInstanceOf(RegistryRulesSystemSource);
+    expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
+  });
+
+  it("provides play's own use cases, and binds its prompt bundles and turn context files to the file system", async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+
+    expect(app.get<PromptBundles>(PromptBundles)).toBeInstanceOf(FileSystemPromptBundles);
+    expect(app.get<TurnContextFiles>(TurnContextFiles)).toBeInstanceOf(FileSystemTurnContextFiles);
+    for (const provider of [
+      ToolRegistries,
+      SessionStartup,
+      LocalStudios,
+      CharacterHandles,
+      SessionAudits,
+      SessionHandles,
+      LiveNarrations,
+      LiveSessionSetups,
+      LiveSessions,
+      StorywardenService,
+      PersistentToolRegistries
+    ]) {
+      expect(app.get<object>(provider)).toBeInstanceOf(provider);
+    }
+    expect(
+      app
+        .get(ToolRegistries)
+        .create({ turnContextAvailable: true })
+        .tools.map((tool) => tool.name)
+    ).toHaveLength(57);
+  });
+
+  it("keeps the campaigns in the context's database file, on its one connection", async () => {
+    const dataDir = await createTempDir();
+    const app = await create({ env: { CODEX_DM_DATA_DIR: dataDir } });
+    const campaigns = app.get<CampaignRepository>(CampaignRepository);
+    const campaignId = campaigns.create({
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      name: 'Storage',
+      playMode: 'solo'
+    });
+    const { connection } = app.get<GameDatabase>(GameDatabase);
+
+    expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
+      path.join(dataDir, 'codex-dm.sqlite')
+    );
+    expect(campaigns.get(campaignId)?.name).toBe('Storage');
+    expect(connection.prepare('SELECT name FROM campaigns WHERE id = ?').get(campaignId)).toEqual({
+      name: 'Storage'
+    });
+  });
+
+  it("rolls back a failed transaction of the context's transaction runner", async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const campaigns = app.get<CampaignRepository>(CampaignRepository);
+    let campaignId = '';
+
+    expect(() =>
+      app.get<TransactionRunner>(TransactionRunner).run(() => {
+        campaignId = campaigns.create({
+          systemModuleId: 'example-fantasy',
+          systemModuleVersion: '0.2.0',
+          name: 'Rolled back',
+          playMode: 'solo'
+        });
+        throw new Error('abort');
+      })
+    ).toThrow('abort');
+
+    expect(campaignId).not.toBe('');
+    expect(campaigns.get(campaignId)).toBeNull();
+  });
+
+  it('closes its one connection when the context closes, and closing twice is safe', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const { connection } = app.get<GameDatabase>(GameDatabase);
+
+    await app.close();
+
+    expect(connection.open).toBe(false);
+    await expect(app.close()).resolves.toBeUndefined();
   });
 
   it('opens the database file and serves the agent runtime it is given', async () => {

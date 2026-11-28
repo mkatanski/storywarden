@@ -7,6 +7,7 @@ import { expect } from '@storywarden/shared/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { loadModuleExampleEntries, loadModuleExamples } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
+import { inMemoryPlayContexts } from '../../testing/example-contexts';
 
 function createExamplesDir() {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-examples-'));
@@ -69,7 +70,7 @@ describe('module examples', () => {
     );
 
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(pin, examples, REPO_SYSTEMS_ROOT);
+    const results = await runModuleExamples(pin, examples, inMemoryPlayContexts(REPO_SYSTEMS_ROOT));
 
     expect(examples).toHaveLength(1);
     expect(results).toEqual([
@@ -86,7 +87,7 @@ describe('module examples', () => {
       new URL('../../../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
     );
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(pin, examples, REPO_SYSTEMS_ROOT);
+    const results = await runModuleExamples(pin, examples, inMemoryPlayContexts(REPO_SYSTEMS_ROOT));
 
     expect(examples).toHaveLength(9);
     expect(new Set(examples.map((example) => example.kind))).toEqual(
@@ -553,7 +554,7 @@ describe('module examples', () => {
           }
         }
       ],
-      REPO_SYSTEMS_ROOT
+      inMemoryPlayContexts(REPO_SYSTEMS_ROOT)
     );
 
     expect(results).toHaveLength(2);

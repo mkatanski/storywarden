@@ -18,7 +18,7 @@ import {
 } from '@storywarden/characters/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { createPersistentToolRegistry } from '../../tool-server.entry';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups

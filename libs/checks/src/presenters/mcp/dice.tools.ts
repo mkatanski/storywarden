@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import { rollDice } from '../../domain/dice';
@@ -15,7 +16,8 @@ const rollDiceOutput = z.object({
   total: z.number().int()
 });
 
-/** The dice tools. They roll from the seed alone, so they use no service. */
+/** The dice tools. They roll from the seed alone, so they use no service and no session. */
+@Injectable()
 export class DiceTools {
   @Tool({
     name: 'roll_dice',
