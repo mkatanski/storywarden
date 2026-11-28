@@ -18,7 +18,7 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 ## Requirements
 
-- Node.js. `.nvmrc` pins the version that development and CI use (26), so `nvm use` picks it up; `package.json` declares `>=22`.
+- Node.js 26 or newer. `.nvmrc` pins the version that development and CI use, so `nvm use` picks it up, and `package.json` declares it in `engines`.
 - Your own OpenAI authentication: a ChatGPT login for Codex (the default, `codex_subscription`) or an API key (`openai_api`). The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
 - A real terminal: the TUI needs a TTY.
 

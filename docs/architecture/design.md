@@ -663,8 +663,7 @@ holds for every port. The rules:
   `Pick<SomeClass, …>`) as an instance, so such a value gets through without being one; do not
   rely on that, build the instance.
 - **An optional dependency** is an optional parameter with `@Optional()`: `McpServerEntry` in
-  `OpenLiveSessionHandler`, which the MCP server process's own context does not provide, and
-  `EncounterEntitySeeder` in `InstantiateEncounterEntityHandler`, which nothing binds. Add an
+  `OpenLiveSessionHandler`, which the MCP server process's own context does not provide. Add an
   explicit `@Inject(Port)` where the parameter's declared type is not the class alone: the
   decorator metadata cannot name a union with `undefined`.
 
