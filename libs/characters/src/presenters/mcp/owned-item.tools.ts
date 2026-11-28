@@ -1,13 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { CharacterScope } from '../../application/characters/character-scope';
-import { CharacterProjections } from '../../application/characters/character-projections';
-import { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
-import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
-import { EventLogRepository } from '@storywarden/audit';
-import { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -16,11 +10,9 @@ import {
   runtimeSubjectRefOutputSchema,
   Tool
 } from '@storywarden/core/mcp';
-import {
-  refreshCharacterProjection,
-  type CharacterProjectionRefresh
-} from './character-projection';
-import { assertScopedCollectionOwner } from '../../application/runtime-subjects';
+import { GrantOwnedItemCommand } from '../../application/commands/grant-owned-item.command';
+import { SetOwnedItemLocationCommand } from '../../application/commands/set-owned-item-location.command';
+import { ListOwnedItemsQuery } from '../../application/queries/list-owned-items.query';
 
 const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
 
@@ -58,23 +50,15 @@ const setOwnedItemLocationInput = z.object({
 
 /**
  * The tools for the owned item instances of a character in the campaign, whose owner must be in
- * the campaign's character scope. Each mutation is logged and refreshes the character's projection.
+ * the campaign's character scope. Each mutation is a command that logs it and refreshes the
+ * character's projection.
  */
 @Injectable()
 export class OwnedItemTools {
-  /** Refreshes a character's projection after each mutation, and records the reconciliation. */
-  private readonly projection: CharacterProjectionRefresh;
-
   constructor(
-    private readonly characterScope: CharacterScope,
-    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
-    characterProjections: CharacterProjections,
-    reconciliationRecorder: CharacterReconciliationRecorder,
-    private readonly eventLog: EventLogRepository,
-    private readonly transaction: TransactionRunner
-  ) {
-    this.projection = { characterProjections, reconciliationRecorder };
-  }
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
+  ) {}
 
   @Tool({
     name: 'list_owned_items',
@@ -82,15 +66,11 @@ export class OwnedItemTools {
     input: listOwnedItemsInput,
     output: listOwnedItemsOutput
   })
-  listOwnedItems(
+  async listOwnedItems(
     { owner }: z.output<typeof listOwnedItemsInput>,
     session: SessionContext
   ): Promise<z.output<typeof listOwnedItemsOutput>> {
-    return promiseTry(() => ({
-      items: this.ownedRuntimeCollections.listOwnedItems(
-        assertScopedCollectionOwner(this.characterScope, session, owner)
-      )
-    }));
+    return { items: await this.queryBus.execute(new ListOwnedItemsQuery(session, owner)) };
   }
 
   @Tool({
@@ -103,30 +83,8 @@ export class OwnedItemTools {
     { owner, itemRef, quantity }: z.output<typeof grantOwnedItemInput>,
     session: SessionContext
   ): Promise<z.output<typeof ownedItemInstanceSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const item = this.ownedRuntimeCollections.grantItem({
-          owner: assertScopedCollectionOwner(this.characterScope, session, owner),
-          itemRef,
-          quantity
-        });
-
-        this.eventLog.append(
-          session.sessionId,
-          'owned_item_granted',
-          {
-            itemInstanceId: item.id,
-            owner: item.owner,
-            itemRef: item.itemRef,
-            quantity: item.quantity
-          },
-          'public',
-          session.turn
-        );
-        refreshCharacterProjection(this.projection, session, item.owner.id);
-
-        return item;
-      })
+    return this.commandBus.execute(
+      new GrantOwnedItemCommand(session, { owner, itemRef, quantity })
     );
   }
 
@@ -140,40 +98,11 @@ export class OwnedItemTools {
     { itemInstanceId, location, assignmentKey }: z.output<typeof setOwnedItemLocationInput>,
     session: SessionContext
   ): Promise<z.output<typeof ownedItemInstanceSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const existing = this.ownedRuntimeCollections.getOwnedItem(itemInstanceId);
-
-        if (!existing) {
-          throw new Error(`Owned item not found: ${itemInstanceId}`);
-        }
-
-        assertScopedCollectionOwner(this.characterScope, session, existing.owner);
-
-        const updated = this.ownedRuntimeCollections.setItemLocation(session, {
-          itemInstanceId,
-          location,
-          ...(assignmentKey !== undefined ? { assignmentKey } : {})
-        });
-
-        this.eventLog.append(
-          session.sessionId,
-          'owned_item_location_changed',
-          {
-            itemInstanceId: updated.id,
-            owner: updated.owner,
-            itemRef: updated.itemRef,
-            fromLocation: existing.location,
-            toLocation: updated.location,
-            ...(existing.assignmentKey ? { fromAssignmentKey: existing.assignmentKey } : {}),
-            ...(updated.assignmentKey ? { toAssignmentKey: updated.assignmentKey } : {})
-          },
-          'public',
-          session.turn
-        );
-        refreshCharacterProjection(this.projection, session, updated.owner.id);
-
-        return updated;
+    return this.commandBus.execute(
+      new SetOwnedItemLocationCommand(session, {
+        itemInstanceId,
+        location,
+        ...(assignmentKey !== undefined ? { assignmentKey } : {})
       })
     );
   }

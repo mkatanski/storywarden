@@ -1,13 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { CharacterScope } from '../../application/characters/character-scope';
-import { CharacterProjections } from '../../application/characters/character-projections';
-import { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
-import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
-import { EventLogRepository } from '@storywarden/audit';
-import { TransactionRunner } from '@storywarden/core/database';
 import {
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
@@ -15,11 +9,9 @@ import {
   runtimeSubjectRefOutputSchema,
   Tool
 } from '@storywarden/core/mcp';
-import {
-  refreshCharacterProjection,
-  type CharacterProjectionRefresh
-} from './character-projection';
-import { assertScopedCollectionOwner } from '../../application/runtime-subjects';
+import { PreparePowerCommand } from '../../application/commands/prepare-power.command';
+import { UnpreparePowerCommand } from '../../application/commands/unprepare-power.command';
+import { GetPowerStateQuery } from '../../application/queries/get-power-state.query';
 
 const grantedPowerStateSchema = z.object({
   owner: runtimeSubjectRefOutputSchema,
@@ -53,24 +45,15 @@ const unpreparePowerOutput = z.object({
 
 /**
  * The tools for the granted and prepared powers of a character in the campaign, whose owner must
- * be in the campaign's character scope. Each mutation is logged and refreshes the character's
- * projection.
+ * be in the campaign's character scope. Each mutation is a command that logs it and refreshes the
+ * character's projection.
  */
 @Injectable()
 export class PowerTools {
-  /** Refreshes a character's projection after each mutation, and records the reconciliation. */
-  private readonly projection: CharacterProjectionRefresh;
-
   constructor(
-    private readonly characterScope: CharacterScope,
-    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
-    characterProjections: CharacterProjections,
-    reconciliationRecorder: CharacterReconciliationRecorder,
-    private readonly eventLog: EventLogRepository,
-    private readonly transaction: TransactionRunner
-  ) {
-    this.projection = { characterProjections, reconciliationRecorder };
-  }
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
+  ) {}
 
   @Tool({
     name: 'list_power_state',
@@ -82,12 +65,7 @@ export class PowerTools {
     { owner }: z.output<typeof listPowerStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof listPowerStateOutput>> {
-    return promiseTry(() => {
-      return this.ownedRuntimeCollections.listPowerState(
-        session,
-        assertScopedCollectionOwner(this.characterScope, session, owner)
-      );
-    });
+    return this.queryBus.execute(new GetPowerStateQuery(session, owner));
   }
 
   @Tool({
@@ -100,28 +78,7 @@ export class PowerTools {
     { owner, powerRef }: z.output<typeof powerInputSchema>,
     session: SessionContext
   ): Promise<z.output<typeof preparedPowerStateSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const prepared = this.ownedRuntimeCollections.preparePower(session, {
-          owner: assertScopedCollectionOwner(this.characterScope, session, owner),
-          powerRef
-        });
-
-        this.eventLog.append(
-          session.sessionId,
-          'power_prepared',
-          {
-            owner: prepared.owner,
-            powerRef: prepared.powerRef
-          },
-          'public',
-          session.turn
-        );
-        refreshCharacterProjection(this.projection, session, prepared.owner.id);
-
-        return prepared;
-      })
-    );
+    return this.commandBus.execute(new PreparePowerCommand(session, { owner, powerRef }));
   }
 
   @Tool({
@@ -130,29 +87,11 @@ export class PowerTools {
     input: powerInputSchema,
     output: unpreparePowerOutput
   })
-  unpreparePower(
+  async unpreparePower(
     { owner, powerRef }: z.output<typeof powerInputSchema>,
     session: SessionContext
   ): Promise<z.output<typeof unpreparePowerOutput>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const scopedOwner = assertScopedCollectionOwner(this.characterScope, session, owner);
-
-        this.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
-        this.eventLog.append(
-          session.sessionId,
-          'power_unprepared',
-          {
-            owner: scopedOwner,
-            powerRef
-          },
-          'public',
-          session.turn
-        );
-        refreshCharacterProjection(this.projection, session, scopedOwner.id);
-
-        return { ok: true as const };
-      })
-    );
+    await this.commandBus.execute(new UnpreparePowerCommand(session, { owner, powerRef }));
+    return { ok: true as const };
   }
 }

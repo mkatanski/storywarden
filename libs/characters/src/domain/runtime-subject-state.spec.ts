@@ -6,6 +6,7 @@ import { EffectDurationChangedEvent } from './events/effect-duration-changed.eve
 import { EffectEndedEvent } from './events/effect-ended.event';
 import { RecoveryAppliedEvent } from './events/recovery-applied.event';
 import { ResourceStateChangedEvent } from './events/resource-state-changed.event';
+import { RuntimeSubjectStateDiscardedEvent } from './events/runtime-subject-state-discarded.event';
 import { RuntimeSubjectState } from './runtime-subject-state';
 import { EffectDuration } from './value-objects/effect-duration';
 import { ExpiryContext } from './value-objects/expiry-context';
@@ -211,5 +212,17 @@ describe('RuntimeSubjectState', () => {
       EffectEndedEvent,
       RecoveryAppliedEvent
     ]);
+  });
+
+  it('discards every resource and effect of a subject that leaves play', () => {
+    const subject = state();
+
+    subject.discard();
+
+    expect(subject.activeEffects()).toEqual([]);
+    expect(() => subject.resource('stamina')).toThrow(
+      'Missing runtime resource row for subject character:pc_1 and resource stamina'
+    );
+    expect(subject.getUncommittedEvents()).toEqual([new RuntimeSubjectStateDiscardedEvent(pc1)]);
   });
 });

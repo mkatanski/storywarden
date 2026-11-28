@@ -1,3 +1,4 @@
+import type { EncounterEntity } from '../../domain/encounter-entity';
 import type {
   EntityBlueprintRef,
   InstantiatedEncounterEntity
@@ -15,8 +16,15 @@ export type CreateEncounterEntityInput = {
   status: InstantiatedEncounterEntity['status'];
 };
 
-/** The entities instantiated into encounters from compendium blueprints, active or removed. */
+/**
+ * The entities instantiated into encounters from compendium blueprints, active or removed: the
+ * `EncounterEntity` aggregate it loads and saves, and the rows it reads.
+ */
 export abstract class EncounterEntityRepository {
+  /** The entity, or `null` for an unknown id. */
+  abstract load(id: string): EncounterEntity | null;
+  /** Writes one statement per uncommitted event, in order. */
+  abstract save(entity: EncounterEntity): void;
   /** Inserts the entity under `id`, or a new id, and returns the stored row. */
   abstract create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity;
   abstract get(id: string): InstantiatedEncounterEntity | null;

@@ -3,7 +3,8 @@ import type { CampaignContext } from '@storywarden/shared/domain';
 import { getPointer } from '@storywarden/shared/util';
 import type { CharactersSystem } from '../ports/characters-system-source.port';
 import type { RuntimeCharacterRecord } from '../../domain/character.types';
-import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runtime-collections.service';
+import type { OwnedCollection } from '../../domain/owned-collection';
+import { OwnedCollections } from '../owned-collections/owned-collections';
 
 function readSeedStringValues(input: unknown) {
   if (typeof input === 'string' && input.trim().length > 0) {
@@ -19,57 +20,63 @@ function readSeedStringValues(input: unknown) {
   );
 }
 
-/** Grants the items and prepares the powers the system's seed paths name on the sheet. */
+/**
+ * Grants the items and prepares the powers the system's seed paths name on the sheet, one change
+ * of the character's owned collection at a time, in the order the seeds name them.
+ */
 @Injectable()
 export class RuntimeCollectionSeeder {
-  constructor(private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService) {}
+  constructor(private readonly ownedCollections: OwnedCollections) {}
 
-  /** Whether anything was seeded. */
+  /** The collections each change saved, whose events the caller publishes; none when nothing was seeded. */
   seedFromSheet(
     campaign: CampaignContext,
     system: CharactersSystem,
     character: RuntimeCharacterRecord
-  ): boolean {
-    const { ownedRuntimeCollections } = this;
+  ): OwnedCollection[] {
+    const { ownedCollections } = this;
     const seedConfig = system.character.runtimeCollections;
+    const changed: OwnedCollection[] = [];
 
     if (!seedConfig) {
-      return false;
+      return changed;
     }
 
-    let seeded = false;
     const owner = { kind: 'character' as const, id: character.id };
 
     for (const seed of seedConfig.itemSeeds) {
       for (const itemId of readSeedStringValues(getPointer(character.moduleSheet, seed.path))) {
-        const granted = ownedRuntimeCollections.grantItem({
+        const granted = ownedCollections.grantItem({
           owner,
           itemRef: { kind: seed.kind, id: itemId },
           quantity: 1
         });
 
-        if (seed.location !== 'carried') {
-          ownedRuntimeCollections.setItemLocation(campaign, {
-            itemInstanceId: granted.id,
-            location: seed.location,
-            ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
-          });
-        }
+        changed.push(granted.collection);
 
-        seeded = true;
+        if (seed.location !== 'carried') {
+          changed.push(
+            ownedCollections.setItemLocation(campaign, {
+              itemInstanceId: granted.item.id,
+              location: seed.location,
+              ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
+            }).collection
+          );
+        }
       }
     }
 
     for (const seed of seedConfig.preparedPowerSeeds) {
       for (const powerId of readSeedStringValues(getPointer(character.moduleSheet, seed.path))) {
-        ownedRuntimeCollections.preparePower(campaign, {
-          owner,
-          powerRef: { kind: seed.kind, id: powerId }
-        });
-        seeded = true;
+        changed.push(
+          ownedCollections.preparePower(campaign, {
+            owner,
+            powerRef: { kind: seed.kind, id: powerId }
+          }).collection
+        );
       }
     }
 
-    return seeded;
+    return changed;
   }
 }

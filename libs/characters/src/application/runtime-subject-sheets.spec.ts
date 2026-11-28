@@ -2,6 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { CharacterScope } from './characters/character-scope';
 import { CharacterRepository } from './ports/character.repository';
+import type { EncounterEntity } from '../domain/encounter-entity';
 import { EncounterEntityRepository } from './ports/encounter-entity.repository';
 import type {
   CharacterIdRow,
@@ -64,6 +65,14 @@ class HeroRepository extends CharacterRepository {
 
 /** The stored encounter entities: `wolf_1`, active, and `wolf_2`, removed. */
 class WolfRepository extends EncounterEntityRepository {
+  override load(): EncounterEntity | null {
+    throw new Error('The sheets only read encounter entities.');
+  }
+
+  override save(): void {
+    throw new Error('The sheets only read encounter entities.');
+  }
+
   override create(): InstantiatedEncounterEntity {
     throw new Error('The sheets only read encounter entities.');
   }

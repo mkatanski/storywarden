@@ -3455,6 +3455,62 @@ The second, by 7.7:
   only the errors' classes differ. The lines with `it(` went from 1651 to 1675 and `expect(` from
   3649 to 3716, on top of SW-92.
 
+The third, by 7.7:
+
+- **`OwnedCollection`, one aggregate per character, not part of `Character`.** The issue asked to
+  decide. A character's items and prepared powers share their rules (an item moves only where the
+  module allows, only a granted power is prepared, and a reconciliation after a sheet reload moves
+  illegal assignments back to carried and unprepares what is no longer granted or legal), and none
+  of them needs the sheet's invariants, nor the sheet theirs: a reload changes both in one
+  transaction, which the reload command holds. So `OwnedCollection` (`domain/owned-collection.ts`)
+  holds the `OwnedItem` entities and the prepared power refs, and `ItemLocation`
+  (`domain/value-objects/item-location.ts`) the rule that a carried item keeps no assignment key.
+  Its events are `OwnedItemGrantedEvent`, `OwnedItemLocationChangedEvent`, `PowerPreparedEvent`,
+  `PowerUnpreparedEvent` and `OwnedCollectionReconciledEvent`; `DrizzleOwnedCollectionRepository`
+  saves it by writing one statement per event through the two tables' adapters, the statements
+  the service wrote before, in its order. The legality rules stay with the module's lookup:
+  `OwnedCollectionLegality` judges each move and preparation, and the aggregate takes its verdict
+  as a callback. The item and prepared power row ports stay the read side.
+- **`OwnedCollections` instead of `OwnedRuntimeCollectionsService`.** Each change (grant, move,
+  prepare, unprepare, reconcile) loads the collection, runs the aggregate's rule, saves it and hands
+  it back with the stored rows, inside the caller's transaction: the owned item and power commands,
+  a new character's seeding and a sheet reload, which publish its events after the commit. It
+  reads the stored row back after a write, so a change reads a little more than before; the writes
+  are unchanged. The legality lookup still judges a reconciliation's stored rows.
+- **Commands and queries for the owned item, power and encounter entity tools.**
+  `GrantOwnedItemCommand`, `SetOwnedItemLocationCommand`, `PreparePowerCommand` and
+  `UnpreparePowerCommand` run through `CollectionChanges` (`application/commands/`): the change
+  and its audit entry, then the refresh of the character's projection and its recorded
+  reconciliation, in one transaction, then the events of the collection, the character and its
+  state. So the owned item and power tools publish events now, which the second pull request left
+  for this one. `list_owned_items` and `list_power_state` ask `ListOwnedItemsQuery` and
+  `GetPowerStateQuery`. The character commands also publish the collections a seeding or a reload
+  saved, between the character's events and its state's.
+- **`EncounterEntity`.** `domain/encounter-entity.ts` holds an entity's blueprint, name, side,
+  module state and status; `instantiate` and `remove` apply `EncounterEntityInstantiatedEvent` and
+  `EncounterEntityRemovedEvent`, and `EncounterEntityRepository` gained `load` and `save`.
+  `InstantiateEncounterEntityCommand` resolves the blueprint, saves the entity, seeds its state
+  when a seeder is bound and logs it; `RemoveEncounterEntityCommand` removes its combatants
+  through combat's port, discards its runtime state (`RuntimeSubjectState.discard`,
+  `RuntimeSubjectStateDiscardedEvent`, the two deletes of before) and marks it removed, in the old
+  order. A removed entity can still be removed again, as before. `EntityInstantiationService` is
+  gone.
+- **Errors.** `OwnedItemNotFoundError`, `InvalidOwnedCollectionChangeError` and
+  `EncounterEntityNotFoundError` keep the old texts.
+- **Specs.** The collection service's spec runs on `OwnedCollections` with its assertions
+  (`owned-collections.spec.ts`), the entity service's on the commands
+  (`encounter-entity-commands.spec.ts`), and `owned-collection-commands.spec.ts` pins the order of
+  the published events, that a refused change writes, logs and publishes nothing, and that a
+  failed refresh rolls the change back. The tool specs spy on the handlers; the domain has
+  `owned-collection.spec.ts`, `item-location.spec.ts`, `encounter-entity.spec.ts` and a discard
+  case. A throwaway harness ran the same calls on `main` and on this branch over `dnd5e-basic`: a
+  seeded cleric's items and powers, grants, moves (with and without a key, and of an unknown item),
+  refused owners, preparations (twice, and of a power not granted), unpreparations (twice), a
+  reload, and instantiations and removals of encounter entities (twice, and of an unknown one);
+  every result, every error text, the 23 event log rows and every table were equal, apart from the
+  order of two items created in the same second, which their random ids decide on either branch.
+  The lines with `it(` went from 1675 to 1697 and `expect(` from 3716 to 3790.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

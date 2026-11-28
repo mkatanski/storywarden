@@ -12,7 +12,7 @@ import {
 } from '../../domain/character-summary';
 import type { RuntimeCharacterRecord } from '../../domain/character.types';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
-import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runtime-collections.service';
+import { OwnedCollections } from '../owned-collections/owned-collections';
 
 /**
  * Compiles a character's advancement-derived state when the campaign's pinned module enables it,
@@ -22,7 +22,7 @@ import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runti
 export class DerivedStateCompiler {
   constructor(
     private readonly advancementDerivedStateService: AdvancementDerivedStateService,
-    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
+    private readonly ownedCollections: OwnedCollections,
     private readonly rulesLookups: CharacterRulesLookups
   ) {}
 
@@ -64,16 +64,16 @@ export class DerivedStateCompiler {
     campaign: CampaignContext,
     characterId: string
   ): DerivedRuntimeCollectionsView {
-    const { ownedRuntimeCollections } = this;
+    const { ownedCollections } = this;
     const owner = { kind: 'character' as const, id: characterId };
 
     return {
-      ownedItems: ownedRuntimeCollections.listOwnedItems(owner).map((item) => ({
+      ownedItems: ownedCollections.listOwnedItems(owner).map((item) => ({
         itemRef: item.itemRef,
         location: item.location,
         ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
       })),
-      preparedPowerRefs: ownedRuntimeCollections
+      preparedPowerRefs: ownedCollections
         .listPowerState(campaign, owner)
         .prepared.map((prepared) => prepared.powerRef)
     };

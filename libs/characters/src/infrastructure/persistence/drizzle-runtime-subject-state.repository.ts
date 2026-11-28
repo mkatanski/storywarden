@@ -9,6 +9,7 @@ import { EffectEndedEvent } from '../../domain/events/effect-ended.event';
 import { RecoveryAppliedEvent } from '../../domain/events/recovery-applied.event';
 import { ResourceReconciledEvent } from '../../domain/events/resource-reconciled.event';
 import { ResourceStateChangedEvent } from '../../domain/events/resource-state-changed.event';
+import { RuntimeSubjectStateDiscardedEvent } from '../../domain/events/runtime-subject-state-discarded.event';
 import {
   RuntimeSubjectState,
   type RuntimeSubjectStateEvent
@@ -101,6 +102,9 @@ export class DrizzleRuntimeSubjectStateRepository extends RuntimeSubjectStateRep
       event instanceof CharacterStateReconciledEvent
     ) {
       // A recovery or a reconciliation writes nothing of its own: its changes came first.
+    } else if (event instanceof RuntimeSubjectStateDiscardedEvent) {
+      this.resources.deleteBySubject(event.subject);
+      this.effects.deleteBySubject(event.subject);
     } else {
       // An event the state applies says here what it writes, or this does not compile.
       const unwritten: never = event;

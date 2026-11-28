@@ -1,6 +1,10 @@
 import { Entity, type Visibility } from '@storywarden/shared/domain';
 import { InvalidEffectRequestError } from './invalid-effect-request.error';
-import type { RuntimeDuration, RuntimeSubjectEffectStatus } from './runtime-subject-state.types';
+import type {
+  ApplyEffectResult,
+  RuntimeDuration,
+  RuntimeSubjectEffectStatus
+} from './runtime-subject-state.types';
 import { EffectDuration } from './value-objects/effect-duration';
 
 /** One applied effect, as its state is stored. */
@@ -81,3 +85,10 @@ export class AppliedEffect extends Entity {
     return new AppliedEffect({ ...this.state, durationJson: JSON.stringify(duration) });
   }
 }
+
+/** An applied effect, with the active effect it superseded in its exclusive slot. */
+export type EffectApplicationOutcome = {
+  result: ApplyEffectResult;
+  applied: AppliedEffect;
+  superseded: AppliedEffect | null;
+};

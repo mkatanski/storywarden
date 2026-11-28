@@ -12,8 +12,6 @@ import { AdvancementDerivedStateService } from './application/advancement/advanc
 import { CharacterScope } from './application/characters/character-scope';
 import { ApplyEffectCommand } from './application/commands/apply-effect.command';
 import { SpendResourceCommand } from './application/commands/spend-resource.command';
-import { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
-import { OwnedRuntimeCollectionsService } from './application/owned-collections/owned-runtime-collections.service';
 import { CharacterRepository } from './application/ports/character.repository';
 import { CombatantRemoval } from './application/ports/combatant-removal.port';
 import { RuntimeSubjectEffectRepository } from './application/ports/runtime-subject-effect.repository';
@@ -59,8 +57,6 @@ class CharactersConsumer {
     readonly recovery: RecoveryStateService,
     readonly characterEffectExpiry: CharacterEffectExpiry,
     readonly reconciliationRecorder: CharacterReconciliationRecorder,
-    readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
-    readonly entityInstantiation: EntityInstantiationService,
     readonly subjectSheets: RuntimeSubjectSheets,
     readonly characterTools: CharacterTools,
     readonly ownedItemTools: OwnedItemTools,

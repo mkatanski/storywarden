@@ -167,9 +167,11 @@ describe('character commands', () => {
     ]);
     expect(publishedNames()).toEqual([
       'CharacterSheetReloadedEvent',
+      'OwnedCollectionReconciledEvent',
       'ResourceReconciledEvent',
       'CharacterStateReconciledEvent',
       'CharacterSheetReloadedEvent',
+      'OwnedCollectionReconciledEvent',
       'ResourceReconciledEvent',
       'CharacterStateReconciledEvent'
     ]);

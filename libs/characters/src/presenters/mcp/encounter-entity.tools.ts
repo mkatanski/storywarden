@@ -1,16 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import * as z from 'zod';
-import { promiseTry } from '@storywarden/shared/util';
-import { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { EventLogRepository } from '@storywarden/audit';
-import { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
   Tool
 } from '@storywarden/core/mcp';
+import { InstantiateEncounterEntityCommand } from '../../application/commands/instantiate-encounter-entity.command';
+import { RemoveEncounterEntityCommand } from '../../application/commands/remove-encounter-entity.command';
 
 const instantiatedEncounterEntitySchema = z.object({
   id: z.string().min(1),
@@ -43,17 +42,12 @@ const removeEncounterEntityOutput = z.object({
 });
 
 /**
- * The tools that bring creature blueprints into an encounter and take them out again, through the
- * entity instantiation service, and log each change.
+ * The tools that bring creature blueprints into an encounter and take them out again, each a
+ * command that logs the change.
  */
 @Injectable()
 export class EncounterEntityTools {
-  constructor(
-    /** Removal also removes the entity's combatants, through the combatant removal port. */
-    private readonly entityInstantiation: EntityInstantiationService,
-    private readonly eventLog: EventLogRepository,
-    private readonly transaction: TransactionRunner
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   @Tool({
     name: 'instantiate_encounter_entity',
@@ -70,31 +64,12 @@ export class EncounterEntityTools {
     }: z.output<typeof instantiateEncounterEntityInput>,
     session: SessionContext
   ): Promise<z.output<typeof instantiatedEncounterEntitySchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const { entity } = this.entityInstantiation.instantiate(session, {
-          encounterId,
-          blueprintRef,
-          ...(displayNameOverride ? { displayNameOverride } : {}),
-          ...(sideKey ? { sideKey } : {})
-        });
-
-        this.eventLog.append(
-          session.sessionId,
-          'encounter_entity_instantiated',
-          {
-            entityId: entity.id,
-            encounterId: entity.encounterId,
-            blueprintRef: entity.blueprintRef,
-            displayName: entity.displayName,
-            summary: entity.summary,
-            ...(entity.sideKey ? { sideKey: entity.sideKey } : {})
-          },
-          'public',
-          session.turn
-        );
-
-        return entity;
+    return this.commandBus.execute(
+      new InstantiateEncounterEntityCommand(session, {
+        encounterId,
+        blueprintRef,
+        ...(displayNameOverride ? { displayNameOverride } : {}),
+        ...(sideKey ? { sideKey } : {})
       })
     );
   }
@@ -110,20 +85,8 @@ export class EncounterEntityTools {
     { entityId, reasonCode }: z.output<typeof removeEncounterEntityInput>,
     session: SessionContext
   ): Promise<z.output<typeof removeEncounterEntityOutput>> {
-    return promiseTry(() =>
-      this.transaction.run(() => {
-        const result = this.entityInstantiation.remove({ entityId, reasonCode });
-
-        this.eventLog.append(
-          session.sessionId,
-          'encounter_entity_removed',
-          { ...result, reasonCode },
-          'public',
-          session.turn
-        );
-
-        return result;
-      })
+    return this.commandBus.execute(
+      new RemoveEncounterEntityCommand(session, { entityId, reasonCode })
     );
   }
 }

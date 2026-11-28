@@ -37,8 +37,8 @@ export class ReloadCharacterHandler implements ICommandHandler<ReloadCharacterCo
   }: ReloadCharacterCommand): ReloadCharacterResult {
     this.scope.require(campaign, characterId);
 
-    const { reconciliation, collectionReconciliation, character, state } = this.transactions.run(
-      () => {
+    const { reconciliation, collectionReconciliation, character, collection, state } =
+      this.transactions.run(() => {
         const reloaded = this.sheets.reload(campaign, characterId);
 
         if (session && requestedBy === 'player') {
@@ -50,10 +50,9 @@ export class ReloadCharacterHandler implements ICommandHandler<ReloadCharacterCo
         }
 
         return reloaded;
-      }
-    );
+      });
 
-    commitCharacterEvents(this.publisher, character, state);
+    commitCharacterEvents(this.publisher, character, state, [collection]);
     return { reconciliation, collectionReconciliation };
   }
 }

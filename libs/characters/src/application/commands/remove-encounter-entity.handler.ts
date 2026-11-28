@@ -1,0 +1,72 @@
+import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
+import { promiseTry } from '@storywarden/shared/util';
+import { EncounterEntityNotFoundError } from '../../domain/encounter-entity-not-found.error';
+import { CombatantRemoval } from '../ports/combatant-removal.port';
+import { EncounterEntityRepository } from '../ports/encounter-entity.repository';
+import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
+import {
+  RemoveEncounterEntityCommand,
+  type EncounterEntityRemoval
+} from './remove-encounter-entity.command';
+
+/**
+ * Removes the entity's combatants through combat's port, discards its runtime state, marks it
+ * removed and logs `encounter_entity_removed`, in one transaction; then publishes the events of its
+ * state and of the entity.
+ */
+@CommandHandler(RemoveEncounterEntityCommand)
+export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncounterEntityCommand> {
+  constructor(
+    private readonly entities: EncounterEntityRepository,
+    private readonly combatants: CombatantRemoval,
+    private readonly states: RuntimeSubjectStateRepository,
+    private readonly eventLog: EventLogRepository,
+    private readonly transactions: TransactionRunner,
+    private readonly publisher: EventPublisher
+  ) {}
+
+  // The work is synchronous: `promiseTry` turns its throw into the rejection the bus returns.
+  execute(command: RemoveEncounterEntityCommand): Promise<EncounterEntityRemoval> {
+    return promiseTry(() => this.remove(command));
+  }
+
+  private remove({ session, request }: RemoveEncounterEntityCommand): EncounterEntityRemoval {
+    const { entityId, reasonCode } = request;
+    const { entity, state, removal } = this.transactions.run(() => {
+      const loaded = this.entities.load(entityId);
+
+      if (!loaded) {
+        throw new EncounterEntityNotFoundError(entityId);
+      }
+
+      const removedCombatantIds = this.combatants.removeSubjectCombatants(
+        loaded.encounterId,
+        loaded.subject
+      );
+      const discarded = this.states.load(loaded.subject);
+
+      discarded.discard();
+      this.states.save(discarded);
+      loaded.remove(reasonCode, removedCombatantIds);
+      this.entities.save(loaded);
+
+      const result = { entityId, removedCombatantIds };
+
+      this.eventLog.append(
+        session.sessionId,
+        'encounter_entity_removed',
+        { ...result, reasonCode },
+        'public',
+        session.turn
+      );
+
+      return { entity: loaded, state: discarded, removal: result };
+    });
+
+    this.publisher.mergeObjectContext(state).commit();
+    this.publisher.mergeObjectContext(entity).commit();
+    return removal;
+  }
+}

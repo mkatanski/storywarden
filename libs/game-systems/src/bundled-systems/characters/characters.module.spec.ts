@@ -7,21 +7,22 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
-import { seedCampaign } from '@storywarden/core/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
   CharacterRulesLookups,
   CharactersModule,
   CombatantRemoval,
   EncounterEntityRepository,
-  EntityInstantiationService,
   ImportCharacterCommand,
-  OwnedRuntimeCollectionsService,
+  RemoveEncounterEntityCommand,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
 import {
   charactersCampaign,
   CharactersPortsModule,
+  charactersSession,
+  OwnedCollections,
   StaticCharacterRulesLookups
 } from '@storywarden/characters/testing';
 import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
@@ -118,18 +119,18 @@ describe('CharactersModule', () => {
         new StaticCharacterRulesLookups({ ownedRuntimeCollectionsLookup: lookup })
       );
       const campaign = charactersCampaign(campaignId);
-      const ownedRuntimeCollections = moduleRef.get(OwnedRuntimeCollectionsService);
+      const ownedCollections = moduleRef.get(OwnedCollections);
       const { characterId } = await moduleRef
         .get(CommandBus)
         .execute(new ImportCharacterCommand(campaign, null, 'apprentice-scout'));
-      const item = ownedRuntimeCollections.grantItem({
+      const { item } = ownedCollections.grantItem({
         owner: { kind: 'character', id: characterId },
         itemRef: { kind: 'item', id: 'shield' },
         quantity: 1
       });
 
       return () =>
-        ownedRuntimeCollections.setItemLocation(campaign, {
+        ownedCollections.setItemLocation(campaign, {
           itemInstanceId: item.id,
           location: 'equipped'
         });
@@ -142,7 +143,11 @@ describe('CharactersModule', () => {
   });
 
   it("removes an encounter entity's combatants through the combatant removal port", async () => {
-    const { moduleRef, removeSubjectCombatants } = await compileCharactersModule();
+    const { moduleRef, campaignId, removeSubjectCombatants } = await compileCharactersModule();
+    const session = charactersSession(
+      charactersCampaign(campaignId),
+      seedSession(moduleRef.get<GameDatabase>(GameDatabase).connection, { campaignId })
+    );
     const entity = moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).create({
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
@@ -152,9 +157,13 @@ describe('CharactersModule', () => {
       status: 'active'
     });
 
-    expect(
-      moduleRef.get(EntityInstantiationService).remove({ entityId: entity.id, reasonCode: 'fled' })
-    ).toEqual({
+    await expect(
+      moduleRef
+        .get(CommandBus)
+        .execute(
+          new RemoveEncounterEntityCommand(session, { entityId: entity.id, reasonCode: 'fled' })
+        )
+    ).resolves.toEqual({
       entityId: entity.id,
       removedCombatantIds: ['wolf']
     });
