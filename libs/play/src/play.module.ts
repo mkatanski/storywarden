@@ -23,6 +23,7 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { LocalStudios } from './application/studio';
+import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
@@ -42,6 +43,13 @@ export type PlayModuleOptions = {
    * pass the repository's.
    */
   readonly systemsRoot: string;
+  /**
+   * The built MCP server that the GM's runtime launches for each live session, which the app
+   * resolves (`AppPaths`). An application context whose sessions no runtime plays through an MCP
+   * server, such as the MCP server process's own, leaves it out; its live sessions offer the GM
+   * the in-process tools only.
+   */
+  readonly mcpServerEntry?: string;
   /** Replaces the configured provider's agent runtime; specs pass a scripted one. */
   readonly agentRuntime?: AgentRuntime;
   /**
@@ -54,10 +62,11 @@ export type PlayModuleOptions = {
 /**
  * The root module of the runtime: the configuration, the database and the agent runtime, every
  * context library, the context port bindings, and play's own providers: the facade, the live
- * sessions, the session startup and the tool registries. Every runtime entry point creates one
- * application context of it, or of an app's root module that imports it. It exports what the MCP
- * server needs to serve the tools of one session: the game system registry, the tool registries,
- * the session startup and the turn context files.
+ * sessions, the session startup and the tool registries. The apps' root modules import it (the
+ * TUI's `TuiModule`, the MCP server's `McpServerModule`), and the remaining entry files create an
+ * application context of it for specs. It exports what the MCP server needs to serve the tools of
+ * one session: the game system registry, the tool registries, the session startup and the turn
+ * context files.
  */
 @Module({})
 export class PlayModule {
@@ -65,6 +74,7 @@ export class PlayModule {
     env,
     dataFile,
     systemsRoot,
+    mcpServerEntry,
     agentRuntime,
     characterRulesLookups
   }: PlayModuleOptions): DynamicModule {
@@ -95,6 +105,9 @@ export class PlayModule {
         ContextPortsModule.forRoot(gameSystems, characterRulesLookups)
       ],
       providers: [
+        ...(mcpServerEntry
+          ? [{ provide: McpServerEntry, useValue: new McpServerEntry(mcpServerEntry) }]
+          : []),
         { provide: PromptBundles, useClass: FileSystemPromptBundles },
         { provide: TurnContextFiles, useClass: FileSystemTurnContextFiles },
         {

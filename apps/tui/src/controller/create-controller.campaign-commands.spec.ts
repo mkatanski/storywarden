@@ -117,16 +117,6 @@ describe('the TUI controller outside a session', () => {
       )
     ]);
   });
-
-  it('disposes the facade', async () => {
-    const storywarden = createFakeStorywarden();
-    const controller = createTuiController(storywarden);
-
-    await controller.dispose();
-    await controller.dispose();
-
-    expect(storywarden.dispose).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe('/campaign during a session', () => {

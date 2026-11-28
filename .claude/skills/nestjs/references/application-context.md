@@ -3,9 +3,10 @@
 Source: docs.nestjs.com, "Standalone applications", "Fundamentals > Lifecycle events",
 "Techniques > Logger"; `packages/common/services/console-logger.service.ts` in nestjs/nest.
 
-None of this repo's apps serves HTTP. The terminal app and the MCP server run on a
-standalone application context; the module-check CLI runs on `nest-commander`, which builds
-one for you (see `cli-and-mcp.md`).
+None of this repo's apps serves HTTP. Each runs on a standalone application context of its
+root module: the terminal app (`TuiModule`), the module-check CLI (`ModuleCheckModule`, which
+parses its arguments with `node:util` `parseArgs`, not `nest-commander`; see `cli-and-mcp.md`)
+and the MCP server.
 
 ## Contents
 
@@ -108,6 +109,15 @@ process; open handles (intervals, child processes, sockets) keep it alive.
 For a CLI or a terminal app, an explicit `await app.close()` in a `finally` block (or on the
 "quit" action) is usually clearer than signal listeners. An MCP stdio server should close the
 context when its transport closes (stdin ends) as well as on signals.
+
+In this repo (SW-84): the TUI (`apps/tui/src/main.tsx`) closes its context in a `finally`
+block, on its forced exit, and through `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`.
+Ink reads the terminal in raw mode, so Ctrl+C arrives as a key press, not as SIGINT. Ink's
+`signal-exit` listener acts only when it is the last listener of a signal, so on the first
+delivery Nest closes the context, removes its listeners and raises the signal again, and on
+that second delivery ink restores the terminal and the process ends with the signal (exit code
+143 for SIGTERM, 129 for SIGHUP). module-check closes its context in a `finally` block and
+listens to no signal: its check runs synchronously, so no handler could run before it ends.
 
 ## Logging in a terminal app or a stdio server
 

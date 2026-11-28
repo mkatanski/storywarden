@@ -297,7 +297,6 @@ export function createFakeStorywarden(
           ? { ok: true, value: outcome }
           : { ok: false, error: { kind: 'campaign_not_found', campaignId } }
       );
-    }),
-    dispose: vi.fn<Storywarden['dispose']>(() => Promise.resolve())
+    })
   };
 }
