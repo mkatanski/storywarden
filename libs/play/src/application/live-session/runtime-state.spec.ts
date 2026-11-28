@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { parseMcpServerArgs } from '../tool-server/launch';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {

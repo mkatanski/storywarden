@@ -52,7 +52,7 @@ import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
 import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
-import { createPlayApplication } from './play-application.entry';
+import { createPlayApplication } from './testing/play-application';
 import { PlayModule, type PlayModuleOptions } from './play.module';
 
 /**
