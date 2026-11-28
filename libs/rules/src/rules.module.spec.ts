@@ -6,7 +6,7 @@ import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { RulesModule } from './rules.module';
 import { RulesRepository } from './application/ports/rules.repository';
-import { SqliteRulesRepository } from './infrastructure/persistence/sqlite-rules.repository';
+import { DrizzleRulesRepository } from './infrastructure/persistence/drizzle-rules.repository';
 import { RulesTools } from './presenters/mcp/rules.tools';
 import { RulesPortsModule } from './testing/rules-ports';
 import { StaticRulesSystemSource } from './testing/rules-systems';
@@ -44,10 +44,10 @@ afterEach(async () => {
 });
 
 describe('RulesModule', () => {
-  it('exports the rules repository port, bound to its SQLite adapter, which indexes and searches a pack', async () => {
+  it('exports the rules repository port, bound to its Drizzle adapter, which indexes and searches a pack', async () => {
     const { rules } = (await compileRulesModule()).get(RulesConsumer);
 
-    expect(rules).toBeInstanceOf(SqliteRulesRepository);
+    expect(rules).toBeInstanceOf(DrizzleRulesRepository);
 
     rules.indexPack({
       id: 'demo@0.1.0',

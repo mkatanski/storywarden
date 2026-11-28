@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { type RulesPack, loadRulesPack } from '../../application/rules-pack';
-import { SqliteRulesRepository } from './sqlite-rules.repository';
+import { DrizzleRulesRepository } from './drizzle-rules.repository';
 import type { LinkedRuleRef } from '../../domain/rules.types';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 type CompendiumRulesPack = RulesPack & {
   compendium: NonNullable<RulesPack['compendium']>;
@@ -178,7 +178,7 @@ function requireCompendium(pack: CompendiumRulesPack) {
   };
 }
 
-describe('SqliteRulesRepository', () => {
+describe('DrizzleRulesRepository', () => {
   it('loads a pack and finds sections with exact term search', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
     const file = path.join(dir, 'rules.json');
@@ -199,7 +199,7 @@ describe('SqliteRulesRepository', () => {
     runMigrations(db);
 
     const pack = loadRulesPack(file);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     service.indexPack(pack);
 
     expect(service.search('stealth')).toEqual([
@@ -210,7 +210,7 @@ describe('SqliteRulesRepository', () => {
   it('replaces removed sections when re-indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'demo',
@@ -241,7 +241,7 @@ describe('SqliteRulesRepository', () => {
   it('scopes search results to a specific indexed pack when requested', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'demo@0.1.0',
@@ -271,7 +271,7 @@ describe('SqliteRulesRepository', () => {
   it('indexes enriched rules metadata and exact compendium lookup by id, name, and alias', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
 
@@ -317,7 +317,7 @@ describe('SqliteRulesRepository', () => {
   it('searches rules sections across title, summary, and text', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
 
@@ -333,7 +333,7 @@ describe('SqliteRulesRepository', () => {
   it('filters compendium records by scalar facets and traverses relationships separately', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
 
@@ -381,7 +381,7 @@ describe('SqliteRulesRepository', () => {
   it('builds a bounded play bundle from a recipe and seed refs', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
 
@@ -415,10 +415,52 @@ describe('SqliteRulesRepository', () => {
     });
   });
 
+  it('stores the column defaults for what a section built in code leaves out', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
+    const pack = createCompendiumPack();
+
+    // Only id, title and text: no summary, section type, tags, relationships or source.
+    pack.sections = [
+      {
+        id: 'spellcasting_basics',
+        title: 'Spellcasting Basics',
+        text: 'Casting a spell uses an action unless a rule says otherwise.'
+      }
+    ];
+    service.indexPack(pack);
+
+    expect(
+      db
+        .prepare(
+          'SELECT summary, section_type AS sectionType, source_json AS sourceJson FROM rules_sections'
+        )
+        .get()
+    ).toEqual({ summary: null, sectionType: null, sourceJson: '[]' });
+    expect(
+      service.buildPlayBundle({
+        packId: 'demo@0.1.0',
+        recipeId: 'spell_use',
+        focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
+      })?.rulesSections
+    ).toEqual([
+      {
+        id: 'spellcasting_basics',
+        title: 'Spellcasting Basics',
+        text: 'Casting a spell uses an action unless a rule says otherwise.',
+        tags: [],
+        linkedRules: [],
+        relationships: [],
+        source: []
+      }
+    ]);
+  });
+
   it('returns null when a play bundle recipe is missing', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
 
@@ -434,7 +476,7 @@ describe('SqliteRulesRepository', () => {
   it('includes linked rules from records added by relationship traversal', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -480,7 +522,7 @@ describe('SqliteRulesRepository', () => {
   it('includes linked rules from relationship-added records even when direct seed linked rules are disabled', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -520,7 +562,7 @@ describe('SqliteRulesRepository', () => {
   it('does not follow a second relationship hop when the recipe disables it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -594,7 +636,7 @@ describe('SqliteRulesRepository', () => {
   it('follows one additional bounded hop when the recipe allows it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
     const mage = compendium.records.find(
@@ -726,7 +768,7 @@ describe('SqliteRulesRepository', () => {
   it('treats search terms as literal phrases', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'demo',
@@ -755,7 +797,7 @@ describe('SqliteRulesRepository', () => {
   it('does not match pack ids or section ids unless they appear in content', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'pack-demo',
@@ -784,7 +826,7 @@ describe('SqliteRulesRepository', () => {
   it('returns no results for blank search terms', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'demo',
@@ -800,7 +842,7 @@ describe('SqliteRulesRepository', () => {
   it('returns no results for punctuation-only search terms', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack({
       id: 'demo',
@@ -816,10 +858,9 @@ describe('SqliteRulesRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
-    // The search statements are prepared already; SQLite prepares them again on the next run,
-    // which fails with an error that is not an FTS syntax error.
+    // Without its FTS5 table the search fails with an error that is not an FTS syntax error.
     db.exec('DROP TABLE rules_sections_fts');
 
     expect(() => service.search('stealth')).toThrow('no such table: rules_sections_fts');
@@ -837,7 +878,7 @@ describe('SqliteRulesRepository', () => {
       END;
     `);
 
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = {
       id: 'demo',
       system: 'demo20',
@@ -862,7 +903,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects duplicate compendium record ids while indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
 
@@ -879,7 +920,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects duplicate play bundle recipe ids while indexing a pack', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = structuredClone(createCompendiumPack());
     const compendium = requireCompendium(pack);
 
@@ -896,7 +937,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects a pack built in code whose linkedRules hold another kind, before indexing it', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const sectionPack = structuredClone(createCompendiumPack());
     const recordPack = structuredClone(createCompendiumPack());
     const featureRef = { kind: 'feature', id: 'power_strike' };
@@ -926,7 +967,7 @@ describe('SqliteRulesRepository', () => {
   it('returns every JSON column of a stored record exactly as it was indexed', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const pack = createCompendiumPack();
 
     service.indexPack(pack);
@@ -939,7 +980,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects malformed JSON read back from the database', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
     db.prepare(
@@ -960,7 +1001,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects rows whose columns do not have the types the queries expect', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
     // A blob is not text, and text that is not a number keeps its type in an INTEGER column.
@@ -983,13 +1024,15 @@ describe('SqliteRulesRepository', () => {
         recipeId: 'spell_use',
         focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
       })
-    ).toThrow(/Unexpected play bundle recipe row read from the database[\s\S]*maxRecords/);
+    ).toThrow(
+      /Unexpected play bundle recipe row read from the database[\s\S]*expected number, received NaN[\s\S]*maxRecords/
+    );
   });
 
   it('rejects malformed rules section and recipe JSON read back from the database', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
     service.indexPack(createCompendiumPack());
     db.prepare(`UPDATE rules_sections SET source_json = ? WHERE pack_id = ?`).run(
@@ -1022,7 +1065,7 @@ describe('SqliteRulesRepository', () => {
   it('rejects a stored linkedRules entry that is not a rules_section ref', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const service = new SqliteRulesRepository(gameDatabaseOn(db));
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     const featureRefs = JSON.stringify([{ kind: 'feature', id: 'power_strike' }]);
 
     service.indexPack(createCompendiumPack());

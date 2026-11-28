@@ -1,13 +1,14 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { and, eq } from 'drizzle-orm';
+import { playBundleRecipes, selectRow, type DrizzleDb } from '@storywarden/core/database';
 import type { PackScopedRef } from '@storywarden/shared/domain';
 import type { CompendiumLookup } from './compendium-lookup';
 import type { RelatedRecords } from './related-records';
 import {
+  PLAY_BUNDLE_RECIPE_COLUMNS,
   materializeRecipe,
   materializeRecord,
   materializeRulesSection,
-  playBundleRecipeRowSchema,
-  type PlayBundleRecipeRow
+  playBundleRecipeRow
 } from './rows';
 import type { RulesSections } from './rules-sections';
 import type {
@@ -19,9 +20,9 @@ import type {
   RulesSectionRecord
 } from '../../../domain/rules-lookup.types';
 
-/** The database to prepare the recipe query on, and the collaborators a bundle reads through. */
+/** The database the recipes are read from, and the collaborators a bundle reads through. */
 export type PlayBundleBuilderDeps = {
-  db: GameDb;
+  db: DrizzleDb;
   lookup: CompendiumLookup;
   sections: RulesSections;
   related: RelatedRecords;
@@ -44,26 +45,13 @@ type PlayBundleState = {
  * relationships through the rules repository's other collaborators.
  */
 export class PlayBundleBuilder {
-  private readonly selectRecipe: RowQuery<PlayBundleRecipeRow>;
+  private readonly db: DrizzleDb;
   private readonly lookup: CompendiumLookup;
   private readonly sections: RulesSections;
   private readonly related: RelatedRecords;
 
   constructor(deps: PlayBundleBuilderDeps) {
-    this.selectRecipe = prepareRowQuery(deps.db, {
-      label: 'play bundle recipe',
-      row: playBundleRecipeRowSchema,
-      sql: `SELECT recipe_id AS id,
-                   seed_kinds_json AS seedKindsJson,
-                   include_direct_linked_rules AS includeDirectLinkedRules,
-                   relationship_kinds_json AS relationshipKindsJson,
-                   allow_followup_hop AS allowFollowupHop,
-                   max_records AS maxRecords,
-                   max_rules_sections AS maxRulesSections,
-                   max_relationships AS maxRelationships
-            FROM play_bundle_recipes
-            WHERE pack_id = ? AND recipe_id = ?`
-    });
+    this.db = deps.db;
     this.lookup = deps.lookup;
     this.sections = deps.sections;
     this.related = deps.related;
@@ -75,7 +63,18 @@ export class PlayBundleBuilder {
    * to, each capped by the recipe's limits.
    */
   build(input: BuildPlayBundleInput): PlayBundle | null {
-    const recipeRow = this.selectRecipe.get(input.packId, input.recipeId);
+    const recipeRow = selectRow(
+      this.db
+        .select(PLAY_BUNDLE_RECIPE_COLUMNS)
+        .from(playBundleRecipes)
+        .where(
+          and(
+            eq(playBundleRecipes.packId, input.packId),
+            eq(playBundleRecipes.recipeId, input.recipeId)
+          )
+        ),
+      playBundleRecipeRow
+    );
 
     if (!recipeRow) {
       return null;

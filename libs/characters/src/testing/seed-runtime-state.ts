@@ -4,11 +4,10 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
-import { SqliteRulesRepository } from '@storywarden/rules/testing';
+import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 import { createCharacterProviders } from './character-providers';
 import { charactersCampaign, charactersSession } from './characters-contexts';
@@ -123,7 +122,6 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
@@ -133,7 +131,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     databaseOptions: new DatabaseOptions(':memory:'),
     transaction,
     eventLog,
-    rules: new SqliteRulesRepository(database),
+    rules: new DrizzleRulesRepository(drizzle),
     systems: new StaticCharactersSystemSource(seededSystem),
     advancementProviders: grantingProviders,
     rulesLookups: new StaticCharacterRulesLookups(),

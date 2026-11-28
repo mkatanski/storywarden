@@ -4,8 +4,8 @@ import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteRulesRepository } from '../../infrastructure/persistence/sqlite-rules.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleRulesRepository } from '../../infrastructure/persistence/drizzle-rules.repository';
 import { StaticRulesSystemSource } from '../../testing/rules-systems';
 import { RulesTools } from './rules.tools';
 
@@ -36,7 +36,7 @@ const emberDart = {
 function stubRules() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const repository = new SqliteRulesRepository(gameDatabaseOn(db));
+  const repository = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
   return {
     repository,
