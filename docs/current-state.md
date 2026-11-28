@@ -122,6 +122,7 @@ The repo is therefore in this state:
   - `none`
   - `gm_context`
   - `mechanical_candidate`
+- guard each record's lifecycle: a record in a terminal status never changes again, a record cannot replace itself, an existing relationship keeps its visibility and promotion, and a retired ref is not registered again
 - project bounded narrative context into the GM packet
 - record explicit narrative influence links for later audit/explanation
 

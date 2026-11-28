@@ -2952,6 +2952,95 @@ Campaigns' and narrative's ten adapters on Drizzle, written to 8.2. Where it for
 - **Specs.** Across the workspace the lines with `it(` went from 1312 to 1318 and `expect(` from
   2736 to 2747, the new transaction spec.
 
+### How SW-93 applied it
+
+Narrative on CQRS, by 7.7, with aggregates that guard their lifecycle (SW-38). Where it forced a
+choice the sections above leave open, or had to deviate:
+
+- **Aggregates.** `RelationshipState`, `NarrativeConsequence` and `NarrativeThread` extend
+  `NarrativeState` (`domain/narrative-state.ts`), an `AggregateRoot` that holds what every state
+  shares: promotion, which changes only by `promote`, and the lifecycle, a status that ends in one
+  of the terminal statuses of its type (`resolve`), after which the state does not change again.
+  A thread opens and advances, a relationship is created and updated, a consequence is recorded and
+  never edited. The issue offered an entity or a value object for a registered NPC or location;
+  it has a repository and a lifecycle of its own, so `RegisteredNarrativeRef` is an aggregate root
+  too, with `<refKind>:<refId>` as its id inside its campaign. Each aggregate stores its state:
+  `restore` builds it from a row, `toData()` hands its state to the repository.
+- **Typed refs and kinds.** A typed ref is the value object `TypedRef`; the plain union keeps its
+  name, `NarrativeRef`, as 7.7 asks. The kind catalog is the domain service `NarrativeKindCatalog`,
+  which hands out a `RelationshipKind`, `ConsequenceKind` or `ThreadKind` with the rules its
+  definition sets (role ref kinds, endpoint order, value modes, scopes, detail schema, visibility).
+  `NarrativeKindCatalogs`, which compiles a pin's catalog once, became an application provider.
+- **Repositories speak aggregates.** Each port keeps its row reads (`get`, `listByCampaign`), which
+  the queries and the handlers' read-backs use, and loads and stores the aggregate: `load` (and
+  `loadByNaturalKey` for relationships) and `save`, plus `add` for a new consequence or thread. The
+  ref and relationship saves are the upserts they were; a thread's save updates its title, summary,
+  promotion and status in one statement, a consequence's its promotion and status, where the
+  targeted updates wrote the same values before. `NarrativeRefRepository.updateStatus`, which no
+  production code called, is gone; specs store a retired ref by saving a restored one.
+- **Commands and queries.** The eight narrative tools dispatch `RegisterNarrativeRefCommand`,
+  `UpsertRelationshipStateCommand`, `RecordNarrativeConsequenceCommand`,
+  `AdvanceNarrativeThreadCommand`, `PromoteNarrativeStateCommand`, `ResolveNarrativeStateCommand`
+  and `RecordNarrativeInfluenceCommand`, and the query `ListNarrativeStateQuery`; they keep
+  `assertToolOutput`, which narrows a loosely typed row to the output schema with the registry's
+  own message. Each handler runs its reads, rules and writes in one synchronous segment inside
+  `transactions.run`, with no `await` (7.7, step 2): the kind catalog is read there too, because a
+  missing module must not win over a ref that does not resolve, as before. The context packet is
+  `GetNarrativeContextQuery`, over the pure projection `projectNarrativeContext` in
+  `domain/read-models/narrative-context.read-model.ts`; play's context builders dispatch it, so
+  `buildNarrationContext` and `buildLifecycleContext` became asynchronous and the turn and the
+  lifecycle await them, the one change in play's code. `NarrativeStateService` and
+  `NarrativeContextService` are gone.
+- **Audit entries from the events.** Each change records one event whose payload is what its
+  event-log entry stored before, key for key: `NarrativeRefRegisteredEvent`,
+  `RelationshipStateChangedEvent`, `NarrativeConsequenceRecordedEvent`,
+  `NarrativeThreadChangedEvent` (opening and advancing share `narrative_thread_changed`, so the
+  event is not named `ThreadAdvancedEvent`), `NarrativeStatePromotedEvent` and
+  `NarrativeStateResolvedEvent`. A handler saves the aggregate, reads the row back, appends one
+  entry per uncommitted event with the state's visibility and `session.turn`
+  (`append-narrative-audit.ts`), all in its transaction, and commits the aggregate after it (7.3,
+  7.5). `RecordNarrativeInfluenceHandler` has no aggregate and publishes
+  `NarrativeInfluenceRecordedEvent` with `EventBus.publish`.
+- **Pending influences stay a service.** Play's session setup drains them and its turn flow
+  finalizes and discards them, synchronously; turning those calls into commands would make the
+  session setup asynchronous, which is SW-97's turn flow. `NarrativeInfluenceService` keeps
+  `finalizePending`, `drainPending`, `discardPending` and `persist`, which the influence command
+  shares, with their semantics and audit linkage.
+- **Errors.** Domain classes with today's texts: `NarrativeStateNotFoundError`,
+  `NarrativeRefNotFoundError`, `UnknownNarrativeKindError`, `NarrativeKindViolationError`,
+  `NarrativeLifecycleError` and `NarrativeInfluenceError`, with a factory per rule.
+- **Intended changes, from SW-38**, each a `NarrativeLifecycleError`. Every new check runs after
+  all the checks that existed, so a request that failed before fails with the same text.
+  - Advancing a thread that is `resolved`, `closed` or `superseded`, with or without a next status:
+    `Cannot advance thread <id>: it is <status>`.
+  - Upserting a relationship that is `retired` or `superseded`:
+    `Cannot update relationship <id>: it is <status>`.
+  - Upserting a stored relationship with another visibility or promotion, which the upsert ignored:
+    `Cannot change relationship visibility for <id>` and `Cannot change relationship promotion for
+<id>`, the texts a thread advance uses.
+  - Resolving a state that is already terminal: `Cannot resolve <stateType> <id>: it is <status>`.
+  - Naming a state as its own replacement:
+    `Cannot resolve <stateType> <id>: a state cannot replace itself`.
+  - Registering a retired NPC or location ref again, which made it active (the owner's decision):
+    `Cannot register narrative ref <refKind>:<refId>: it is retired`.
+    Promoting a terminal state and moving a thread between `open` and `advanced` stay allowed.
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every other error text,
+  and every tool output, event payload and stored row: a throwaway harness made the same 76 calls
+  of the eight narrative tools through the MCP server's registry on `main` and on this branch (35
+  results and 41 errors, every existing rule and error), and compared the outputs, the error texts,
+  the event log and the narrative tables, with ids and timestamps normalized. They were equal, except
+  for the order of two relationships updated in the same second, whose tie-break is their random
+  ids.
+- **Specs.** narrative's `testing/` has `openNarrative`, the handlers on real buses over an
+  in-memory database, and `closeNarrative`; `createNarrativeProviders` keeps the repositories and
+  the influence service, and `testing/index.ts` exports the aggregates, which play's specs seed
+  rows with. The old service spec runs through the buses as `narrative-state-commands.spec.ts`;
+  its one changed assertion is the upsert that asked a promoted relationship for promotion `none`,
+  which now fails. `narrative-state-commands.lifecycle.spec.ts` covers each SW-38 rejection through
+  the buses, the aggregate specs every lifecycle transition, and a spec per handler the audit
+  entries, the published events and that a failed command logs and publishes nothing. Across the
+  workspace the lines with `it(` went from 1392 to 1449 and `expect(` from 2922 to 3107.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

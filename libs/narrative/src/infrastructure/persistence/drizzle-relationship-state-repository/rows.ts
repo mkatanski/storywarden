@@ -1,5 +1,9 @@
 import { relationshipStates } from '@storywarden/core/database';
-import { relationshipStateRowSchema } from '../../../domain/relationship-state.types';
+import type { RelationshipStateData } from '../../../domain/relationship-state';
+import {
+  relationshipStateRowSchema,
+  type RelationshipStateRow
+} from '../../../domain/relationship-state.types';
 
 /** A `relationship_states` row selected with `RELATIONSHIP_STATE_COLUMNS`. */
 export const relationshipStateRow = {
@@ -24,3 +28,22 @@ export const RELATIONSHIP_STATE_COLUMNS = {
   createdAt: relationshipStates.createdAt,
   updatedAt: relationshipStates.updatedAt
 };
+
+/** A stored relationship without its timestamps, as the aggregate holds it. */
+export function relationshipDataOf(row: RelationshipStateRow): RelationshipStateData {
+  return {
+    id: row.id,
+    campaignId: row.campaignId,
+    kind: row.kind,
+    sourceRefKind: row.sourceRefKind,
+    sourceRefId: row.sourceRefId,
+    targetRefKind: row.targetRefKind,
+    targetRefId: row.targetRefId,
+    summary: row.summary,
+    visibility: row.visibility,
+    promotion: row.promotion,
+    status: row.status,
+    strengthValue: row.strengthValue,
+    rankKey: row.rankKey
+  };
+}

@@ -7,6 +7,7 @@ import {
   type OwnerAuditEntry
 } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
+import { NarrativeInfluenceError } from '../domain/narrative-influence.error';
 import type { PendingNarrativeInfluenceRow } from '../domain/pending-narrative-influence.types';
 import { PendingNarrativeInfluenceRepository } from './ports/pending-narrative-influence.repository';
 
@@ -82,9 +83,7 @@ export class NarrativeInfluenceService {
 
       for (const record of this.pending.listByTurn(input.turnId)) {
         if (record.policyVersionId !== input.policyVersionId) {
-          throw new Error(
-            `Cannot finalize pending narrative influence for turn ${input.turnId} from policy version ${String(record.policyVersionId)}`
-          );
+          throw NarrativeInfluenceError.otherPolicyVersion(input.turnId, record.policyVersionId);
         }
 
         finalized.push(
