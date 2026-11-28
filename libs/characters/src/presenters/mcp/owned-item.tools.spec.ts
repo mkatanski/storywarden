@@ -2,6 +2,8 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import { Character } from '../../domain/character';
+import { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import { OwnedItemTools } from './owned-item.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
@@ -26,7 +28,7 @@ function setupSeeded() {
   const tools = new OwnedItemTools(
     seed.characterScope,
     seed.ownedRuntimeCollections,
-    seed.characterService,
+    seed.characterProjections,
     seed.reconciliationRecorder,
     seed.eventLog,
     seed.transaction
@@ -43,7 +45,7 @@ function setupSeeded() {
  * test replaces it; it returns those methods' spies.
  */
 function setupFake() {
-  const { characterScope, ownedRuntimeCollections, characterService, reconciliationRecorder } =
+  const { characterScope, ownedRuntimeCollections, characterProjections, reconciliationRecorder } =
     seedRuntimeState();
   const stubs = {
     require: vi
@@ -62,8 +64,8 @@ function setupFake() {
       .spyOn(ownedRuntimeCollections, 'listOwnedItems')
       .mockImplementation(notStubbed('ownedRuntimeCollections.listOwnedItems')),
     refreshCharacterProjection: vi
-      .spyOn(characterService, 'refreshCharacterProjection')
-      .mockImplementation(notStubbed('characterService.refreshCharacterProjection')),
+      .spyOn(characterProjections, 'refresh')
+      .mockImplementation(notStubbed('characterProjections.refresh')),
     record: vi
       .spyOn(reconciliationRecorder, 'record')
       .mockImplementation(notStubbed('reconciliationRecorder.record'))
@@ -71,7 +73,7 @@ function setupFake() {
   const tools = new OwnedItemTools(
     characterScope,
     ownedRuntimeCollections,
-    characterService,
+    characterProjections,
     reconciliationRecorder,
     createFakeEventLog(),
     new PassThroughTransactionRunner()
@@ -95,10 +97,17 @@ describe('owned item tools', () => {
   });
 
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
-    const { registry, eventLog, sessionId, session, characterService } = setupSeeded();
+    const { registry, eventLog, sessionId, session, characterProjections, characters } =
+      setupSeeded();
     const refreshCharacterProjection = vi
-      .spyOn(characterService, 'refreshCharacterProjection')
-      .mockReturnValue(reconciliation);
+      .spyOn(characterProjections, 'refresh')
+      .mockImplementation((_campaign, { characterId }) => ({
+        reconciliation,
+        character: Character.restore(
+          defined(characters.get(characterId), 'the refreshed character')
+        ),
+        state: RuntimeSubjectState.restore({ kind: 'character', id: characterId }, [], [])
+      }));
 
     const item = await registry.execute('grant_owned_item', {
       owner: { kind: 'character', id: ' pc_1 ' },

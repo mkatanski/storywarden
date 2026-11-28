@@ -8,20 +8,20 @@ import { EffectEndedEvent } from '../../domain/events/effect-ended.event';
 import { charactersSession } from '../../testing/characters-contexts';
 import { charactersSystem } from '../../testing/characters-systems';
 import {
-  closeRuntimeState,
-  openRuntimeStateSpec,
-  type RuntimeStateSpec
-} from '../../testing/runtime-state-fixture';
+  closeCharacters,
+  openCharactersSpec,
+  type CharactersSpec
+} from '../../testing/characters-fixture';
 import { ApplyEffectCommand } from './apply-effect.command';
 import { ApplyEffectHandler } from './apply-effect.handler';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const pc1 = { kind: 'character', id: 'pc_1' } as const;
 
 /** Two effects that share the `stance` slot, the second hidden from the players. */
 function openSpec() {
-  return openRuntimeStateSpec(
+  return openCharactersSpec(
     charactersSystem({
       effects: {
         effects: [
@@ -46,7 +46,7 @@ function openSpec() {
 }
 
 /** The spec's session in a turn it started. */
-function inTurn(spec: RuntimeStateSpec): SessionContext {
+function inTurn(spec: CharactersSpec): SessionContext {
   const turn = new DrizzleTurnRepository(drizzleDatabaseOn(spec.db)).start({
     sessionId: spec.session.sessionId,
     policyVersionId: 1
@@ -59,7 +59,7 @@ function inTurn(spec: RuntimeStateSpec): SessionContext {
 }
 
 /** The spec's session, counting how often its turn is read. */
-function countingTurnReads(spec: RuntimeStateSpec) {
+function countingTurnReads(spec: CharactersSpec) {
   const reads = { count: 0 };
   const session: SessionContext = {
     ...spec.session,

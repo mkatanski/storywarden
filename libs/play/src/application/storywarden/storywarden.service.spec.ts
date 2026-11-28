@@ -284,8 +284,8 @@ describe('StorywardenService', () => {
     expect(
       fs.existsSync(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'))
     ).toBe(true);
-    expect(onboarding.characters.list()).toEqual([]);
-    expect(onboarding.characters.hasPlayableCharacter()).toBe(false);
+    expect(await onboarding.characters.list()).toEqual([]);
+    expect(await onboarding.characters.hasPlayableCharacter()).toBe(false);
     expect(onboarding.characters.activeDraft()).toBeNull();
     await expect(facade.listCampaigns()).resolves.toEqual([
       { ...onboarding.campaign, latestSession: null }
@@ -333,7 +333,7 @@ describe('StorywardenService', () => {
     const facade = await open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = await createExampleCampaign(facade);
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
 
     const { opening } = unwrap(await onboarding.startSession());
 
@@ -357,9 +357,9 @@ describe('StorywardenService', () => {
       })
     );
 
-    const { characterId } = onboarding.characters.importTemplate('ironvale-fighter');
+    const { characterId } = await onboarding.characters.importTemplate('ironvale-fighter');
 
-    expect(onboarding.characters.hasPlayableCharacter()).toBe(true);
+    expect(await onboarding.characters.hasPlayableCharacter()).toBe(true);
     expect(countEvents(storage)).toBe(0);
 
     const { session, opening } = unwrap(await onboarding.startSession());
@@ -367,7 +367,7 @@ describe('StorywardenService', () => {
     expect(opening).toEqual({ text: 'GM opening: Briarbridge waits.' });
     expect(session.campaign).toEqual(onboarding.campaign);
     expect(session.session).toEqual({ id: expect.any(String), title: 'Session 1' });
-    expect(session.characters.list()).toEqual([
+    expect(await session.characters.list()).toEqual([
       expect.objectContaining({
         id: characterId,
         displayName: 'Rowan Ironvale',
@@ -418,7 +418,7 @@ describe('StorywardenService', () => {
         nextPrompt: expect.stringContaining('learned their craft')
       }
     });
-    expect(characters.hasPlayableCharacter()).toBe(false);
+    expect(await characters.hasPlayableCharacter()).toBe(false);
     await expect(onboarding.startSession()).resolves.toEqual({
       ok: false,
       error: { kind: 'no_playable_character', campaignId }
@@ -431,7 +431,7 @@ describe('StorywardenService', () => {
     }
 
     expect(characters.activeDraft()).toBeNull();
-    expect(characters.hasPlayableCharacter()).toBe(true);
+    expect(await characters.hasPlayableCharacter()).toBe(true);
     expect(storage.characters.characters.listSummaries(campaignId)).toEqual([
       expect.objectContaining({ id: completed.characterId })
     ]);
@@ -442,7 +442,7 @@ describe('StorywardenService', () => {
 
     expect(opening).toEqual({ text: 'GM opening: The campfire gutters in the rain.' });
     expect(session.session).toEqual({ id: expect.any(String), title: 'Session 1' });
-    expect(session.characters.list()).toEqual([
+    expect(await session.characters.list()).toEqual([
       expect.objectContaining({ id: completed.characterId })
     ]);
     expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
@@ -520,10 +520,10 @@ describe('StorywardenService', () => {
       systemModuleVersion: '0.2.0',
       playMode: 'solo'
     });
-    expect(onboarding.characters.hasPlayableCharacter()).toBe(false);
+    expect(await onboarding.characters.hasPlayableCharacter()).toBe(false);
     expect(sessionStatuses(storage, campaignId)).toEqual([]);
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
 
     await expect(onboarding.startSession()).resolves.toEqual({
       ok: true,
@@ -561,7 +561,7 @@ describe('StorywardenService', () => {
     );
     const campaignId = onboarding.campaign.id;
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
     const first = unwrap(await onboarding.startSession());
 
     expect(first.session.session.title).toBe('Session 1');
@@ -614,7 +614,7 @@ describe('StorywardenService', () => {
     const onboarding = await createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
 
     await expect(onboarding.startSession()).rejects.toThrow('opening failed');
     expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
@@ -636,7 +636,7 @@ describe('StorywardenService', () => {
     const onboarding = await createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
     // A campaign whose pinned policy file is missing cannot set up a live session.
     await fsPromises.rm(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'));
 
@@ -667,7 +667,7 @@ describe('StorywardenService', () => {
     });
     const onboarding = await createExampleCampaign(facade);
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());
 
     await expect(session.end()).resolves.toEqual({
@@ -683,7 +683,7 @@ describe('StorywardenService', () => {
     });
     const onboarding = await createExampleCampaign(facade);
 
-    onboarding.characters.importTemplate('apprentice-scout');
+    await onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());
 
     await expect(session.getAudit()).resolves.toEqual(expect.any(Array));

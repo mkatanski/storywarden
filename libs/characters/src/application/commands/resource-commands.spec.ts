@@ -6,7 +6,7 @@ import type {
   SetResourceValueInput
 } from '../../domain/runtime-subject-state.types';
 import { charactersSystem } from '../../testing/characters-systems';
-import { closeRuntimeState, openRuntimeStateSpec } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
 import { GetRuntimeStateQuery } from '../queries/get-runtime-state.query';
 import { RestoreResourceCommand } from './restore-resource.command';
 import { SetResourceValueCommand } from './set-resource-value.command';
@@ -15,7 +15,7 @@ import { SpendResourceCommand } from './spend-resource.command';
 // The behaviour specs of the resource commands, through the buses: spend, restore and set a
 // subject's resources against the resource definitions of the campaign's pinned module.
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 /** A module that defines `resources`. */
 function systemWith(resources: ResourceDefinition[]) {
@@ -32,7 +32,7 @@ const characterSubject: RuntimeSubjectRef = {
  * scope without resources.
  */
 async function createContext() {
-  const spec = await openRuntimeStateSpec(
+  const spec = await openCharactersSpec(
     systemWith([
       {
         id: 'stamina',
@@ -79,7 +79,7 @@ async function createContext() {
 }
 
 /** The resource commands and the state query, dispatched on the spec's buses in its session. */
-function commandsOf(spec: Awaited<ReturnType<typeof openRuntimeStateSpec>>) {
+function commandsOf(spec: Awaited<ReturnType<typeof openCharactersSpec>>) {
   const { commandBus, queryBus, session } = spec;
 
   return {
@@ -172,7 +172,7 @@ describe('resource commands', () => {
   });
 
   it('stores runtime resource state by encounter-entity subject ref', async () => {
-    const spec = await openRuntimeStateSpec(
+    const spec = await openCharactersSpec(
       systemWith([
         {
           id: 'hit_points',
@@ -208,7 +208,7 @@ describe('resource commands', () => {
   });
 
   it('spends a resource of an encounter-entity subject', async () => {
-    const spec = await openRuntimeStateSpec(
+    const spec = await openCharactersSpec(
       systemWith([
         {
           id: 'stamina',

@@ -16,9 +16,9 @@ import { CharacterEffectExpiry } from '../../application/state/character-effect-
 import { EffectTools } from './effect.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();
@@ -27,7 +27,7 @@ const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session
 /** The effect tools over seeded runtime state, through the real handlers. */
 async function setupSeeded() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState(seed);
+  const { moduleRef } = await openCharacters(seed);
 
   return {
     ...seed,
@@ -44,7 +44,7 @@ async function setupSeeded() {
  */
 async function setupFake() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState({
+  const { moduleRef } = await openCharacters({
     ...seed,
     eventLog: createFakeEventLog(),
     transaction: new PassThroughTransactionRunner()

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { CharacterRepository } from '../ports/character.repository';
+import { CharacterNotFoundError } from '../../domain/character-not-found.error';
 import { isCharacterInScope, type ScopeCoordinates } from '../../domain/scope-coordinates';
 import type { CharacterSummary, StoredRuntimeCharacter } from '../../domain/character.types';
 
@@ -38,7 +39,7 @@ export class CharacterScope {
     const character = this.find(campaign, id);
 
     if (!character) {
-      throw new Error(`Character not found: ${id}`);
+      throw new CharacterNotFoundError(id);
     }
 
     return character;

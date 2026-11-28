@@ -69,7 +69,7 @@ export async function resumeCampaign(
 
   const onboarding = createCampaignOnboarding(context, campaign);
 
-  if (!onboarding.characters.hasPlayableCharacter()) {
+  if (!(await onboarding.characters.hasPlayableCharacter())) {
     return { ok: true, value: { kind: 'onboarding', onboarding } };
   }
 

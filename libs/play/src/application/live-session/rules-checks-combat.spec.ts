@@ -327,7 +327,7 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
-    characterId = session.characters.importTemplate('apprentice-scout').characterId;
+    characterId = (await session.characters.importTemplate('apprentice-scout')).characterId;
     expect(characterId).toBeTruthy();
 
     await expect(session.runGmTurn('Advance cadence.')).resolves.toEqual({

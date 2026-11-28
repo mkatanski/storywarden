@@ -123,8 +123,8 @@ export async function callTool(client: Client, name: string, args: Record<string
 }
 
 /** Imports a bundled character template through the live session's characters. */
-export function importCharacter(session: LiveSession, templateId: string) {
-  return session.characters.importTemplate(templateId).characterId;
+export async function importCharacter(session: LiveSession, templateId: string) {
+  return (await session.characters.importTemplate(templateId)).characterId;
 }
 
 /**

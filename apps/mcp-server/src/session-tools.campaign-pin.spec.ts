@@ -50,7 +50,7 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -105,7 +105,8 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const mismatchedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
+    const mismatchedCharacterId = (await session.characters.importTemplate('apprentice-scout'))
+      .characterId;
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -115,7 +116,8 @@ describe('SessionTools', () => {
        WHERE id = ?`
     ).run(mismatchedCharacterId);
 
-    const matchingCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
+    const matchingCharacterId = (await session.characters.importTemplate('apprentice-scout'))
+      .characterId;
 
     const registry = await openToolRegistry({
       campaignId: 'default-campaign',

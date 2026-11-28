@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { DrizzleDatabase } from '@storywarden/core/database';
 import { RuntimeSubjectStateRepository } from '../../application/ports/runtime-subject-state.repository';
+import { CharacterStateReconciledEvent } from '../../domain/events/character-state-reconciled.event';
 import { EffectAppliedEvent } from '../../domain/events/effect-applied.event';
 import { EffectDurationChangedEvent } from '../../domain/events/effect-duration-changed.event';
 import { EffectEndedEvent } from '../../domain/events/effect-ended.event';
 import { RecoveryAppliedEvent } from '../../domain/events/recovery-applied.event';
+import { ResourceReconciledEvent } from '../../domain/events/resource-reconciled.event';
 import { ResourceStateChangedEvent } from '../../domain/events/resource-state-changed.event';
 import {
   RuntimeSubjectState,
@@ -57,6 +59,14 @@ export class DrizzleRuntimeSubjectStateRepository extends RuntimeSubjectStateRep
         maxValue: change.after.maxValue,
         visibility: change.visibility
       });
+    } else if (event instanceof ResourceReconciledEvent) {
+      this.resources.upsert({
+        subject: event.subject,
+        resourceId: event.resourceId,
+        currentValue: event.currentValue,
+        maxValue: event.maxValue,
+        visibility: event.visibility
+      });
     } else if (event instanceof EffectAppliedEvent) {
       const { application } = event;
 
@@ -86,8 +96,11 @@ export class DrizzleRuntimeSubjectStateRepository extends RuntimeSubjectStateRep
         id: event.effectStateId,
         durationJson: JSON.stringify(event.duration)
       });
-    } else if (event instanceof RecoveryAppliedEvent) {
-      // A recovery writes nothing of its own: its resource and effect changes came first.
+    } else if (
+      event instanceof RecoveryAppliedEvent ||
+      event instanceof CharacterStateReconciledEvent
+    ) {
+      // A recovery or a reconciliation writes nothing of its own: its changes came first.
     } else {
       // An event the state applies says here what it writes, or this does not compile.
       const unwritten: never = event;

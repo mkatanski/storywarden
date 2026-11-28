@@ -6,9 +6,12 @@ import type {
 import type { EventLogRepository } from '@storywarden/audit';
 import type { RulesRepository } from '@storywarden/rules';
 import { AdvancementDerivedStateService } from '../application/advancement/advancement-derived-state.service';
-import { CharacterCreationService } from '../application/characters/character-creation.service';
+import { CampaignSheets } from '../application/characters/campaign-sheets';
+import { CharacterProjections } from '../application/characters/character-projections';
+import { DerivedStateCompiler } from '../application/characters/derived-state-compiler';
+import { NewCharacters } from '../application/characters/new-characters';
+import { RuntimeCollectionSeeder } from '../application/characters/runtime-collection-seeder';
 import { CharacterScope } from '../application/characters/character-scope';
-import { CharacterService } from '../application/characters/character.service';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 import { EntityInstantiationService } from '../application/encounter-entities/entity-instantiation.service';
 import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
@@ -51,7 +54,7 @@ export type CharacterProviderInputs = {
 
 /**
  * Every provider of `CharactersModule` but its command and query handlers, built with `new` in the
- * order Nest resolves them, for specs without an application context. `openRuntimeState` builds
+ * order Nest resolves them, for specs without an application context. `openCharacters` builds
  * the handlers on real buses.
  */
 export function createCharacterProviders(inputs: CharacterProviderInputs) {
@@ -69,17 +72,19 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     inputs.advancementProviders,
     systems
   );
-  const projectionService = new CharacterStateProjectionService(
-    runtimeSubjectResources,
-    runtimeSubjectEffects,
-    systems
-  );
+  const projectionService = new CharacterStateProjectionService(runtimeSubjectStates, systems);
   const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
     new DrizzleOwnedItemRepository(database),
     new DrizzlePreparedPowerRepository(database),
     new AdvancementGrantedPowers(advancementDerivedStateService),
     new OwnedCollectionLegality(characterScope, rulesLookups)
   );
+  const derivedStateCompiler = new DerivedStateCompiler(
+    advancementDerivedStateService,
+    ownedRuntimeCollections,
+    rulesLookups
+  );
+  const sheetFiles = new FileSystemCharacterSheetFiles(inputs.databaseOptions);
 
   return {
     characters,
@@ -110,7 +115,22 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       runtimeSubjectEffects
     ),
     subjectSheets: new RuntimeSubjectSheets(characterScope, encounterEntities),
-    characterService: new CharacterService(
+    creationConfigs: new FileSystemCharacterCreationConfigs(systems),
+    schemas,
+    sheetFiles,
+    derivedStateCompiler,
+    newCharacters: new NewCharacters(
+      characters,
+      inputs.transaction,
+      projectionService,
+      advancementDerivedStateService,
+      systems,
+      schemas,
+      sheetFiles,
+      derivedStateCompiler,
+      new RuntimeCollectionSeeder(ownedRuntimeCollections)
+    ),
+    campaignSheets: new CampaignSheets(
       characters,
       inputs.transaction,
       projectionService,
@@ -119,11 +139,16 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       systems,
       rulesLookups,
       schemas,
-      new FileSystemCharacterSheetFiles(inputs.databaseOptions)
+      sheetFiles,
+      derivedStateCompiler
     ),
-    creationService: new CharacterCreationService(
-      schemas,
-      new FileSystemCharacterCreationConfigs(systems)
+    characterProjections: new CharacterProjections(
+      characters,
+      inputs.transaction,
+      projectionService,
+      advancementDerivedStateService,
+      systems,
+      derivedStateCompiler
     )
   };
 }

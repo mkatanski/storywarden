@@ -91,7 +91,7 @@ async function startGoldenSession() {
 describe('golden session', () => {
   it('plays a session through the real live session and MCP server', async () => {
     const { session, codex } = await startGoldenSession();
-    const characterId = importCharacter(session, FIGHTER_TEMPLATE_ID);
+    const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
 
     codex.queueRuns(...buildScript(characterId));
 

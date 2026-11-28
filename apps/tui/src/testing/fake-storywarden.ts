@@ -103,14 +103,14 @@ export function createFakeCharacters(
   }
 
   return {
-    list: vi.fn<CampaignCharacters['list']>(() => [...characters]),
-    hasPlayableCharacter: vi.fn<CampaignCharacters['hasPlayableCharacter']>(
-      () => characters.length > 0
+    list: vi.fn<CampaignCharacters['list']>(() => Promise.resolve([...characters])),
+    hasPlayableCharacter: vi.fn<CampaignCharacters['hasPlayableCharacter']>(() =>
+      Promise.resolve(characters.length > 0)
     ),
     activeDraft: vi.fn<CampaignCharacters['activeDraft']>(() => draft),
-    importTemplate: vi.fn<CampaignCharacters['importTemplate']>((templateId) => ({
-      characterId: addCharacter(templateId)
-    })),
+    importTemplate: vi.fn<CampaignCharacters['importTemplate']>((templateId) =>
+      Promise.resolve({ characterId: addCharacter(templateId) })
+    ),
     startDraft: vi.fn<CampaignCharacters['startDraft']>(() => {
       step = 0;
       draft = draftAt(step);
@@ -140,16 +140,20 @@ export function createFakeCharacters(
     exportFirst: vi.fn<CampaignCharacters['exportFirst']>(() => {
       const first = characters.at(0);
 
-      return first
-        ? { ok: true, value: { characterId: first.id, filePath: `/data/${first.id}.yaml` } }
-        : { ok: false, error: { kind: 'no_characters' } };
+      return Promise.resolve(
+        first
+          ? { ok: true, value: { characterId: first.id, filePath: `/data/${first.id}.yaml` } }
+          : { ok: false, error: { kind: 'no_characters' } }
+      );
     }),
     reloadFirst: vi.fn<CampaignCharacters['reloadFirst']>(() => {
       const first = characters.at(0);
 
-      return first
-        ? { ok: true, value: { characterId: first.id, displayName: first.displayName } }
-        : { ok: false, error: { kind: 'no_characters' } };
+      return Promise.resolve(
+        first
+          ? { ok: true, value: { characterId: first.id, displayName: first.displayName } }
+          : { ok: false, error: { kind: 'no_characters' } }
+      );
     })
   };
 }
@@ -226,12 +230,10 @@ export function createFakeOnboarding(
   return {
     campaign,
     characters,
-    startSession: vi.fn<CampaignOnboarding['startSession']>(() =>
-      Promise.resolve(
-        characters.hasPlayableCharacter()
-          ? { ok: true, value: { session, opening: { text: options.opening ?? 'GM opening.' } } }
-          : { ok: false, error: { kind: 'no_playable_character', campaignId: campaign.id } }
-      )
+    startSession: vi.fn<CampaignOnboarding['startSession']>(async () =>
+      (await characters.hasPlayableCharacter())
+        ? { ok: true, value: { session, opening: { text: options.opening ?? 'GM opening.' } } }
+        : { ok: false, error: { kind: 'no_playable_character', campaignId: campaign.id } }
     )
   };
 }

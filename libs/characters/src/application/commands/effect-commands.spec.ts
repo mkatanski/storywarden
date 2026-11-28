@@ -9,7 +9,7 @@ import type {
   RemoveEffectInput
 } from '../../domain/runtime-subject-state.types';
 import { charactersSystem } from '../../testing/characters-systems';
-import { closeRuntimeState, openRuntimeStateSpec } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
 import { EvaluateEffectExpiryQuery } from '../queries/evaluate-effect-expiry.query';
 import { ApplyEffectCommand } from './apply-effect.command';
 import { RemoveEffectCommand } from './remove-effect.command';
@@ -18,7 +18,7 @@ import { RemoveEffectCommand } from './remove-effect.command';
 // expiry the expire command runs (`CharacterEffectExpiry.expireEffects`), against the effect
 // definitions of the campaign's pinned module.
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const characterSubject: RuntimeSubjectRef = {
   kind: 'character',
@@ -79,7 +79,7 @@ const effects: EffectDefinition[] = [
 
 /** The effect commands and the expiry over `pc_1`, in scope without effects. */
 async function seedService() {
-  const spec = await openRuntimeStateSpec(charactersSystem({ effects: { effects } }));
+  const spec = await openCharactersSpec(charactersSystem({ effects: { effects } }));
   const { commandBus, queryBus, session, campaign, providers } = spec;
   const service = {
     applyEffect: (input: ApplyEffectInput) =>

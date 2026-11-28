@@ -16,14 +16,14 @@ export type CharacterAction = (
 ) => string | Promise<string>;
 
 /** `/character import <template-id>` */
-function importTemplate(characters: CampaignCharacters, rest: string[]): string {
+async function importTemplate(characters: CampaignCharacters, rest: string[]): Promise<string> {
   const templateId = rest.join(' ').trim();
 
   if (!templateId) {
     return 'Usage: /character import <template-id>';
   }
 
-  return presentCharacterImported(characters.importTemplate(templateId).characterId);
+  return presentCharacterImported((await characters.importTemplate(templateId)).characterId);
 }
 
 /** `/character create <prompt>` */
@@ -53,20 +53,20 @@ async function choose(characters: CampaignCharacters, rest: string[]): Promise<s
 }
 
 /** `/character list` */
-function list(characters: CampaignCharacters): string {
-  return presentCharacterList(characters.list());
+async function list(characters: CampaignCharacters): Promise<string> {
+  return presentCharacterList(await characters.list());
 }
 
 /** `/character export` */
-function exportFirst(characters: CampaignCharacters): string {
-  const result = characters.exportFirst();
+async function exportFirst(characters: CampaignCharacters): Promise<string> {
+  const result = await characters.exportFirst();
 
   return result.ok ? presentCharacterExported(result.value) : presentNoCharacters('export');
 }
 
 /** `/character reload` */
-function reloadFirst(characters: CampaignCharacters): string {
-  const result = characters.reloadFirst();
+async function reloadFirst(characters: CampaignCharacters): Promise<string> {
+  const result = await characters.reloadFirst();
 
   return result.ok ? presentCharacterReloaded(result.value) : presentNoCharacters('reload');
 }

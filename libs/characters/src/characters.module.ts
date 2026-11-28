@@ -2,7 +2,18 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '@storywarden/audit';
 import { RulesModule } from '@storywarden/rules';
 import { AdvancementDerivedStateService } from './application/advancement/advancement-derived-state.service';
-import { CharacterCreationService } from './application/characters/character-creation.service';
+import { CampaignSheets } from './application/characters/campaign-sheets';
+import { CharacterProjections } from './application/characters/character-projections';
+import { DerivedStateCompiler } from './application/characters/derived-state-compiler';
+import { NewCharacters } from './application/characters/new-characters';
+import { RuntimeCollectionSeeder } from './application/characters/runtime-collection-seeder';
+import { AnswerCreationStepHandler } from './application/commands/answer-creation-step.handler';
+import { CreateCharacterHandler } from './application/commands/create-character.handler';
+import { ExportCharacterHandler } from './application/commands/export-character.handler';
+import { ImportCharacterHandler } from './application/commands/import-character.handler';
+import { ReconcileCharactersHandler } from './application/commands/reconcile-characters.handler';
+import { ReloadCharacterHandler } from './application/commands/reload-character.handler';
+import { StartCharacterDraftHandler } from './application/commands/start-character-draft.handler';
 import { ApplyEffectHandler } from './application/commands/apply-effect.handler';
 import { ApplyRecoveryHandler } from './application/commands/apply-recovery.handler';
 import { ExpireEffectsHandler } from './application/commands/expire-effects.handler';
@@ -11,7 +22,6 @@ import { RestoreResourceHandler } from './application/commands/restore-resource.
 import { SetResourceValueHandler } from './application/commands/set-resource-value.handler';
 import { SpendResourceHandler } from './application/commands/spend-resource.handler';
 import { CharacterScope } from './application/characters/character-scope';
-import { CharacterService } from './application/characters/character.service';
 import { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
 import { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
 import { AdvancementGrantedPowers } from './application/owned-collections/advancement-granted-powers';
@@ -30,6 +40,7 @@ import { RuntimeSubjectResourceRepository } from './application/ports/runtime-su
 import { RuntimeSubjectStateRepository } from './application/ports/runtime-subject-state.repository';
 import { EvaluateEffectExpiryHandler } from './application/queries/evaluate-effect-expiry.handler';
 import { GetRuntimeStateHandler } from './application/queries/get-runtime-state.handler';
+import { ListCharactersHandler } from './application/queries/list-characters.handler';
 import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
@@ -58,9 +69,9 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
  * The characters context: every campaign's characters, their creation, YAML sheets and derived
  * state, the runtime resources, effects and recoveries of every runtime subject, owned items and
  * prepared powers, and encounter entities; and their tools. Its services are singletons that take
- * the campaign or session of each call. Each change of a subject's resources and effects is a
- * command, and each read of them a query, whose handlers the buses of the root module's
- * `CqrsModule` find here. It injects four ports other contexts implement, which the application
+ * the campaign or session of each call. Each change of a character or of a subject's resources and
+ * effects is a command, and each read of them a query, whose handlers the buses of the root
+ * module's `CqrsModule` find here. It injects four ports other contexts implement, which the application
  * binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
  * (game-systems) and `CombatantRemoval` (combat).
  */
@@ -104,8 +115,19 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     CompendiumBlueprints,
     EntityInstantiationService,
     RuntimeSubjectSheets,
-    CharacterService,
-    CharacterCreationService,
+    DerivedStateCompiler,
+    RuntimeCollectionSeeder,
+    NewCharacters,
+    CampaignSheets,
+    CharacterProjections,
+    ListCharactersHandler,
+    ImportCharacterHandler,
+    CreateCharacterHandler,
+    ExportCharacterHandler,
+    ReloadCharacterHandler,
+    ReconcileCharactersHandler,
+    StartCharacterDraftHandler,
+    AnswerCreationStepHandler,
     CharacterTools,
     OwnedItemTools,
     PowerTools,
@@ -127,8 +149,6 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     OwnedRuntimeCollectionsService,
     EntityInstantiationService,
     RuntimeSubjectSheets,
-    CharacterService,
-    CharacterCreationService,
     CharacterTools,
     OwnedItemTools,
     PowerTools,
