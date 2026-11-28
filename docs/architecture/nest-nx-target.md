@@ -2865,7 +2865,7 @@ leave open, or had to deviate:
   command bus as `resolution-commands.spec.ts` with its assertions; the lookup spec split into
   `check-subjects.spec.ts` and `get-check-profile.handler.spec.ts`; the logging assertions of the
   tool spec moved to the handler specs, and the tool spec checks the dispatched commands. Across the
-  workspace the lines with `it(` went from 1137 to 1168 and `expect(` from 2827 to 2907.
+  workspace the lines with `it(` went from 1144 to 1175 and `expect(` from 2840 to 2922.
 
 ### How SW-103 applied it
 
