@@ -713,7 +713,7 @@ The rule for what a context value holds, set after SW-80 (see "How SW-80 applied
 - **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
   system definitions do (5.3).
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
-  `CharacterCreationService.startDraft`.
+  `StartCharacterDraftCommand`.
 - **Tests override such data through the port binding**, never through the context.
 
 ### 5.3 `GameSystemRegistry` and the system ports
@@ -3384,6 +3384,71 @@ reconciliation), then owned collections and encounter entities. The first, by 7.
   resource and effect row: equal. Only the errors' classes differ, as in SW-91. Across the
   workspace the lines with `it(` went from 1552 to 1600 and `expect(` from 3337 to 3498, on top of
   SW-93, SW-95 and SW-96.
+
+The second, by 7.7:
+
+- **A `Character` aggregate, stored as it stands.** `Character` (`domain/character.ts`) holds a
+  character's module sheet, its sheet version and its derived cache. `create` starts a player
+  character at sheet version 1 (`CharacterCreatedEvent`, completed from a draft or imported),
+  `reloadSheet` takes the next sheet version (`CharacterSheetReloadedEvent`), and
+  `refreshDerivedCache` keeps the version (`CharacterDerivedCacheRefreshedEvent`); its state
+  changes only in the handlers of those events. The table holds the whole sheet, so
+  `CharacterRepository` saves the aggregate as it stands (`toRecord()`), at the points the service
+  saved it, and the derived-state document is still written through
+  `AdvancementDerivedStateService.upsert`: the statements and their order are the old ones.
+- **Reconciliation moved onto `RuntimeSubjectState`.** `reconcile(definitions, sheet, trigger)`
+  refuses a state that holds resources or active effects the module no longer defines
+  (`UnreconcilableStateError`, with the old texts), works out every defined resource
+  (`domain/state-reconciliation.ts`), and applies one `ResourceReconciledEvent` per defined
+  resource, which the repository writes as the upsert it was, and then
+  `CharacterStateReconciledEvent`, which writes nothing. `CharacterStateProjectionService.project`
+  loads the state, reconciles and saves it inside the caller's transaction, and hands it back for
+  the caller to commit; the resource row port no longer writes.
+- **Commands and a query.** Play's `CharacterHandles`, `SessionStartup` and the character tools
+  dispatch `ImportCharacterCommand`, `StartCharacterDraftCommand`, `AnswerCreationStepCommand`,
+  `CreateCharacterCommand`, `ExportCharacterCommand`, `ReloadCharacterCommand` and
+  `ReconcileCharactersCommand`, and ask `ListCharactersQuery` (all characters, or the playable
+  ones). Each writing handler runs, in one transaction, the write (`NewCharacters`,
+  `CampaignSheets`), its audit entry and the reconciliation's `character_state_reconciled` when
+  there is a session, and commits the character's and the state's events after it. The export
+  and reload commands carry `requestedBy` (`'player'` or `'gm'`): the GM's tools never logged
+  `character_exported` or `character_reloaded`, the player's commands did, and both still do so.
+  `CharacterService`, `CharacterCreationService` and `rebuildCharacterDerivedStateIfStale` left
+  the public API; a character outside the campaign is `CharacterNotFoundError`, with the old text.
+- **The creation rules are domain.** `CharacterCreation` (`domain/character-creation.ts`, the old
+  service's rules) opens a draft, takes an option or a freeform value at its current step, and
+  `answer` takes the option a selection names or, at a step without options, the selection itself,
+  which play did by catching `CreationStepHasNoOptionsError`. `CreationStepError` keeps the texts.
+  The start command awaits the draft agent's suggestion before its synchronous segment (7.7), and
+  drafts stay unsaved: the campaign's handle keeps its active draft, as before.
+- **The startup repair is a command.** `SessionStartup` dispatches `IndexRulesPackCommand` and then
+  `ReconcileCharactersCommand`, which rebuilds each stale derived state, reconciles each character
+  and logs only the reconciliations that changed something, in one transaction, and then
+  publishes the states' events.
+- **SW-56's item.** The transaction, audit entry and reconciliation sequence that play's
+  `character-persistence.ts` repeated for import, creation and reload now lives once in each
+  handler; the file is gone and `CharacterHandles` only dispatches.
+- **One intended change.** The `CampaignCharacters` handle's `list`, `hasPlayableCharacter`,
+  `importTemplate`, `exportFirst` and `reloadFirst` return promises, as the campaign and session
+  handles' operations did once they dispatched (SW-95, SW-96); the TUI and the specs await them.
+- **The owned item and power tools publish nothing yet.** They refresh a character's projection
+  through `CharacterProjections.refresh` inside their own transaction, which hands back the saved
+  aggregates; the third pull request turns those tools into commands that commit them.
+- **Specs.** The character service's behaviour specs run through the commands on `CharactersModule`
+  over the bundled modules (`bundled-systems/characters/character-commands.spec.ts`, every
+  assertion kept), and `character-commands.audit.spec.ts` pins each command's audit entries and
+  published events, and that a refused command writes and publishes nothing. The domain has specs
+  of its own (`character.spec.ts`, `character-creation.spec.ts`,
+  `runtime-subject-state.reconcile.spec.ts`). `openRuntimeState` became `openCharacters`
+  (`testing/characters-fixture.ts`), since it opens the character handlers too, and
+  `ModuleCharacterCreation` runs the creation rules over a module's files for game-systems' specs.
+  A throwaway harness ran the same calls on `main` and on this branch: the facade's character
+  operations on an empty and a filled campaign, a draft with a refused option, export and reload
+  with an edited, a broken and an invalid sheet, the startup repair over a missing and an
+  over-the-maximum resource, the GM's list, export and reload with refusals, and an owned item
+  grant; every result, every error text, the 13 event log rows and every table were equal, and
+  only the errors' classes differ. The lines with `it(` went from 1651 to 1673 and `expect(` from
+  3649 to 3711, on top of SW-92.
 
 ### Where this spec adds to the spike
 
