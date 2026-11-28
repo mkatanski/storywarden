@@ -2,9 +2,9 @@ import { describe, it } from 'vitest';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { DrizzleNarrativeConsequenceRepository } from '../infrastructure/persistence/drizzle-narrative-consequence.repository';
 import { DrizzleNarrativeRefRepository } from '../infrastructure/persistence/drizzle-narrative-ref.repository';
 import { DrizzleNarrativeThreadRepository } from '../infrastructure/persistence/drizzle-narrative-thread.repository';
@@ -67,11 +67,10 @@ function createServiceHarness(
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
 
   const campaigns = new DrizzleCampaignRepository(drizzle);
-  const characters = new SqliteCharacterRepository(database);
+  const characters = new DrizzleCharacterRepository(drizzle);
   const refs = new DrizzleNarrativeRefRepository(drizzle);
   const relationships = new DrizzleRelationshipStateRepository(drizzle);
   const consequences = new DrizzleNarrativeConsequenceRepository(drizzle);

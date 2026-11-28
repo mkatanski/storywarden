@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { DrizzleSessionRepository } from './drizzle-session.repository';
 
 // Repositories check every row they read against a schema, so a column that holds something the
@@ -10,7 +10,6 @@ import { DrizzleSessionRepository } from './drizzle-session.repository';
 function seedCampaign() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const campaigns = new DrizzleCampaignRepository(drizzle);
   const campaignId = campaigns.create({
@@ -20,7 +19,7 @@ function seedCampaign() {
     systemModuleVersion: '0.2.0'
   });
 
-  return { db, database, drizzle, campaigns, campaignId };
+  return { db, drizzle, campaigns, campaignId };
 }
 
 describe('repository row parsing', () => {
@@ -53,8 +52,8 @@ describe('repository row parsing', () => {
   });
 
   it('rejects a runtime character whose module sheet is not a JSON object', () => {
-    const { db, database, campaignId } = seedCampaign();
-    const characters = new SqliteCharacterRepository(database);
+    const { db, campaignId } = seedCampaign();
+    const characters = new DrizzleCharacterRepository(drizzleDatabaseOn(db));
 
     characters.upsert({
       id: 'pc_1',

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { drizzleDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { ResourceStateService } from './resource-state.service';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { ResourceDefinition } from '../../domain/character-state.types';
@@ -28,9 +28,9 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
-  const characters = new SqliteCharacterRepository(database);
-  const resources = new SqliteRuntimeSubjectResourceRepository(database);
+  const drizzle = drizzleDatabaseOn(db);
+  const characters = new DrizzleCharacterRepository(drizzle);
+  const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -167,7 +167,7 @@ describe('ResourceStateService', () => {
   it('stores runtime resource state by encounter-entity subject ref', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(gameDatabaseOn(db));
+    const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzleDatabaseOn(db));
     const service = new ResourceStateService(
       resourceRepo,
       systemWith([
@@ -206,7 +206,7 @@ describe('ResourceStateService', () => {
   it('spends a resource of an encounter-entity subject', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(gameDatabaseOn(db));
+    const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzleDatabaseOn(db));
     const service = new ResourceStateService(
       resourceRepo,
       systemWith([

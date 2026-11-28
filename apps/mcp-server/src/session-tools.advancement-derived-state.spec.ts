@@ -10,11 +10,11 @@ import {
 } from '@storywarden/campaigns/testing';
 import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
-  SqliteCharacterRepository,
-  SqliteCharacterDerivedStateRepository,
-  SqliteEncounterEntityRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository
+  DrizzleCharacterRepository,
+  DrizzleCharacterDerivedStateRepository,
+  DrizzleEncounterEntityRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
@@ -24,7 +24,7 @@ import {
 } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -108,11 +108,10 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new DrizzleCampaignRepository(drizzle);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
     const sessions = new DrizzleSessionRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -224,16 +223,15 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new DrizzleCampaignRepository(drizzle);
     const combatState = new DrizzleCombatStateRepository(drizzle);
-    const characters = new SqliteCharacterRepository(database);
-    const derivedState = new SqliteCharacterDerivedStateRepository(database);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
-    const effects = new SqliteRuntimeSubjectEffectRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
+    const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const sessions = new DrizzleSessionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);

@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
 import { CharacterEffectExpiry } from './character-effect-expiry';
@@ -25,7 +25,7 @@ function expiryOver() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const effects = new EffectStateService(
-    new SqliteRuntimeSubjectEffectRepository(gameDatabaseOn(db)),
+    new DrizzleRuntimeSubjectEffectRepository(drizzleDatabaseOn(db)),
     new StaticCharactersSystemSource(charactersSystem())
   );
   const evaluateEffectExpiry = vi

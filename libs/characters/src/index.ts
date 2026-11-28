@@ -1,7 +1,7 @@
 // Public API of the characters library. Code outside libs/characters/ imports only from here.
 // It exports the Nest module, its ports and injectable services as values (Nest injects them by
 // class), the interfaces and data types, functions, and the tool classes, providers of the module
-// that play registers. Specs import the `Sqlite*` adapters from the `testing` entry point.
+// that play registers. Specs import the `Drizzle*` adapters from the `testing` entry point.
 export { CharactersModule } from './characters.module';
 export { CharacterRepository } from './application/ports/character.repository';
 export type { UpsertRuntimeCharacterInput } from './application/ports/character.repository';

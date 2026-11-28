@@ -2,10 +2,10 @@ import { describe, it } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { CharacterScope } from '@storywarden/characters';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
 import { DrizzleCheckpointRepository } from '../infrastructure/persistence/drizzle-checkpoint.repository';
 import { DrizzleSessionRepository } from '../infrastructure/persistence/drizzle-session.repository';
@@ -17,7 +17,6 @@ const SESSION_ID = 'session-1';
 function createCheckpointFixture() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const sessions = new DrizzleSessionRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
@@ -32,7 +31,7 @@ function createCheckpointFixture() {
     sessions,
     new DrizzleCheckpointRepository(drizzle),
     eventLog,
-    new CharacterScope(new SqliteCharacterRepository(database))
+    new CharacterScope(new DrizzleCharacterRepository(drizzle))
   );
   const session = (sessionId: string): SessionContext => ({ campaignId, system, sessionId });
 

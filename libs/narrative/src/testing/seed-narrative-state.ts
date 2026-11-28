@@ -1,11 +1,11 @@
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn, gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { transactionRunnerOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
   DrizzleCampaignRepository,
   DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   DrizzleExplanationRepository,
   DrizzleTurnRepository,
@@ -30,11 +30,10 @@ import { StaticNarrativeSystemSource } from './narrative-systems';
 export function seedNarrativeState() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
 
   const campaigns = new DrizzleCampaignRepository(drizzle);
-  const characters = new SqliteCharacterRepository(database);
+  const characters = new DrizzleCharacterRepository(drizzle);
   const narrativeRefs = new DrizzleNarrativeRefRepository(drizzle);
   const sessions = new DrizzleSessionRepository(drizzle);
   const turns = new DrizzleTurnRepository(drizzle);

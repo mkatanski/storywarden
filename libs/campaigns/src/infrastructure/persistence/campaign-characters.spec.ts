@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { DrizzleSessionRepository } from './drizzle-session.repository';
 
 describe('game repositories', () => {
   it('stores runtime characters with module-owned sheets and derived cache', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new DrizzleCampaignRepository(drizzle);
     const sessions = new DrizzleSessionRepository(drizzle);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -88,11 +87,10 @@ describe('game repositories', () => {
   it('rejects orphan sessions and characters', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
     const sessions = new DrizzleSessionRepository(drizzle);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
 
     expect(() =>
       sessions.create({

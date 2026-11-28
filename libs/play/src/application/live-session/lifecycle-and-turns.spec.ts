@@ -8,7 +8,7 @@ import {
   DrizzleCampaignRepository,
   DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   DrizzleNarrativeConsequenceRepository,
   DrizzleRelationshipStateRepository,
@@ -18,11 +18,7 @@ import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/a
 import { listCheckpointLabels } from '@storywarden/campaigns';
 import { gmSessionPaths } from './gm/paths';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import {
-  createScriptedAgentRuntime,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -362,9 +358,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
     const relationships = new DrizzleRelationshipStateRepository(drizzle);
     const consequences = new DrizzleNarrativeConsequenceRepository(drizzle);
     const threads = new DrizzleNarrativeThreadRepository(drizzle);

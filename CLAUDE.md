@@ -189,7 +189,7 @@ Runnable programs live in `apps/`, one library per bounded context in `libs/`, e
   - `libs/play/src/application/module-examples/runner*.spec.ts`
 - If you change a plugin, the advancement provider contract or the provider registry, inspect:
   - `libs/plugins/**/*.spec.ts`
-  - `libs/characters/src/application/advancement/*.spec.ts` and `libs/characters/src/infrastructure/persistence/sqlite-character-derived-state.repository.spec.ts`
+  - `libs/characters/src/application/advancement/*.spec.ts` and `libs/characters/src/infrastructure/persistence/drizzle-character-derived-state.repository.spec.ts`
   - `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`, `game-system-registry.spec.ts` and `libs/game-systems/src/game-systems.module.spec.ts`
   - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
   - `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
