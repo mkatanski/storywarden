@@ -135,7 +135,7 @@ describe('SessionTools', () => {
     });
   });
 
-  it('routes narrative tools through the persistent registry and records influence explanations', async () => {
+  it("routes narrative tools through the session's tools and records influence explanations", async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);

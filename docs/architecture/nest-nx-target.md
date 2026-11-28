@@ -2312,12 +2312,13 @@ sections above leave open:
 - **Logging.** The context's logger is `StderrLogger`, Nest's `ConsoleLogger` with every level on
   stderr, at `fatal`, `error` and `warn` and without colours. A normal start prints only the line it
   printed before; a failed bootstrap now prints Nest's error with its stack before the message.
-- **Signals** (from SW-77). `main.ts` calls `enableShutdownHooks(['SIGTERM', 'SIGHUP'])` next to
-  the stdin close, once the server serves; Nest 12 shares one shutdown between a signal and an
-  explicit `close()`, then re-raises the signal. `apps/mcp-server-e2e/src/shutdown.spec.ts` starts
-  the built server and checks, for stdin, SIGTERM and SIGHUP, that the database's `-wal` file is
-  gone once the process ended: SQLite deletes it when the last connection closes, and a process that
-  ends without closing leaves it behind, as the server on `main` did on both signals.
+- **Signals** (from SW-77). `main.ts` calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`
+  next to the stdin close, once the server serves; Nest 12 shares one shutdown between a signal and
+  an explicit `close()`, then re-raises the signal. `apps/mcp-server-e2e/src/shutdown.spec.ts`
+  starts the built server and checks, for stdin, SIGTERM, SIGHUP and SIGINT, that the database's
+  `-wal` file is gone once the process ended: SQLite deletes it when the last connection closes,
+  and a process that ends without closing leaves it behind, as the server on `main` did on each of
+  these signals.
 - **Specs.** `persistent-tool-registry.*.spec.ts` became `session-tools.*.spec.ts` next to
   `SessionTools`, except the lifecycle and path specs, which test `server.ts`
   (`server.lifecycle.spec.ts`, `server.paths.spec.ts`). The helpers moved to

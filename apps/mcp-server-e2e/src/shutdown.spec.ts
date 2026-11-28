@@ -96,7 +96,7 @@ async function startServer() {
 }
 
 describe('the MCP server process', () => {
-  it.each(['SIGTERM', 'SIGHUP'] as const)(
+  it.each(['SIGTERM', 'SIGHUP', 'SIGINT'] as const)(
     'closes its database before it ends on %s',
     async (signal) => {
       const { server, exited, walFile } = await startServer();
