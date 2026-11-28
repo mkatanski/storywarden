@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createProjectGraphAsync } from '@nx/devkit';
 import { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { z } from 'zod';
@@ -10,6 +11,8 @@ import { z } from 'zod';
 // so they pin what `npm run lint` applies, and they import nothing across project folders.
 
 export const workspaceRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+
+const BOUNDARY_RULE = '@nx/enforce-module-boundaries';
 
 const manifestSchema = z.object({
   name: z.string(),
@@ -63,13 +66,24 @@ const depConstraintSchema = z
 
 export type DepConstraint = z.infer<typeof depConstraintSchema>;
 
-/** The `depConstraints` of `@nx/enforce-module-boundaries`, as ESLint applies them to `file`. */
+/** The `depConstraints` of the boundary rule, as ESLint applies them to `file`. */
 export async function depConstraintsFor(file: string): Promise<DepConstraint[]> {
   const { rules } = await configFor(file);
   const [, options] = z
     .tuple([z.number(), z.object({ depConstraints: z.array(depConstraintSchema) }).strict()])
-    .parse(rules['@nx/enforce-module-boundaries']);
+    .parse(rules[BOUNDARY_RULE]);
   return options.depConstraints;
+}
+
+let projectGraph: Promise<unknown> | undefined;
+
+/**
+ * Builds the project graph once per run. The boundary rule reads the graph Nx caches, which may be
+ * missing (a fresh clone, plain `vitest`) or out of date; building it writes a current one.
+ */
+function refreshProjectGraph() {
+  projectGraph ??= createProjectGraphAsync({ exitOnError: false });
+  return projectGraph;
 }
 
 /**
@@ -87,6 +101,7 @@ export async function lintWithRule(ruleId: string, file: string, code: string): 
   if (plugin === undefined) {
     throw new Error(`ESLint applies ${ruleId} to ${file} without its plugin.`);
   }
+  if (ruleId === BOUNDARY_RULE) await refreshProjectGraph();
 
   const linter = new Linter({ cwd: workspaceRoot });
   const messages = linter.verify(
