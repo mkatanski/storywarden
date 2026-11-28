@@ -10,7 +10,9 @@ import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarde
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { testAppPaths } from '../../testing/app-paths';
+import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
 
+afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 function loadBundledSystem(systemId: string, systemVersion: string) {
@@ -26,7 +28,7 @@ describe('createPersistentToolRegistry', () => {
   it('uses the module the caller already loaded instead of loading it again', async () => {
     const dataDir = await createTempDir();
     const emptySystemsRoot = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -40,9 +42,9 @@ describe('createPersistentToolRegistry', () => {
       sessionId: session.session.id
     };
 
-    expect(() => createPersistentToolRegistry(options)).toThrow(/ENOENT/);
+    await expect(createPersistentToolRegistry(options)).rejects.toThrow(/ENOENT/);
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       ...options,
       system: loadBundledSystem('example-fantasy', '0.2.0')
     });
@@ -52,12 +54,12 @@ describe('createPersistentToolRegistry', () => {
 
   it('refuses a passed module whose id or version differs from the requested pin', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile: path.join(dataDir, 'codex-dm.sqlite'),
@@ -67,14 +69,14 @@ describe('createPersistentToolRegistry', () => {
         sessionId: session.session.id,
         system: loadBundledSystem('dnd5e-basic', '1.0.0')
       })
-    ).toThrow(
+    ).rejects.toThrow(
       'createPersistentToolRegistry was given the module dnd5e-basic@1.0.0, but registry requested example-fantasy@0.2.0'
     );
   });
 
   it('skips startup backfill for campaign characters outside the pinned module coordinates', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -97,7 +99,7 @@ describe('createPersistentToolRegistry', () => {
     ).run(characterId);
     db.prepare('DELETE FROM event_log').run();
 
-    createPersistentToolRegistry({
+    await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -129,7 +131,7 @@ describe('createPersistentToolRegistry', () => {
 
   it('scopes registry character surfaces to the pinned module coordinates', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -149,7 +151,7 @@ describe('createPersistentToolRegistry', () => {
 
     const matchingCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -201,7 +203,7 @@ describe('createPersistentToolRegistry', () => {
 
   it('fails fast when requested module coordinates do not match the campaign pin even if the requested module is missing', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -211,7 +213,7 @@ describe('createPersistentToolRegistry', () => {
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
@@ -220,7 +222,7 @@ describe('createPersistentToolRegistry', () => {
         systemVersion: '9.9.9',
         sessionId: session.session.id
       })
-    ).toThrow(
+    ).rejects.toThrow(
       /Campaign default-campaign is pinned to example-fantasy@0\.2\.0, but registry requested example-fantasy@9\.9\.9/
     );
   });
@@ -232,7 +234,7 @@ describe('createPersistentToolRegistry', () => {
     runMigrations(db);
     db.close();
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'campaign-1',
         dataFile,
@@ -241,12 +243,12 @@ describe('createPersistentToolRegistry', () => {
         systemVersion: '../../outside',
         sessionId: 'session-1'
       })
-    ).toThrow(/escapes systems root/);
+    ).rejects.toThrow(/escapes systems root/);
   });
 
   it('fails fast when the requested campaign does not exist', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -256,7 +258,7 @@ describe('createPersistentToolRegistry', () => {
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'missing-campaign',
         dataFile,
@@ -265,18 +267,20 @@ describe('createPersistentToolRegistry', () => {
         systemVersion: '0.2.0',
         sessionId: session.session.id
       })
-    ).toThrow(/Missing campaign: missing-campaign/);
+    ).rejects.toThrow(/Missing campaign: missing-campaign/);
   });
 
   it('fails fast when the requested session belongs to a different campaign', async () => {
     const dataDir = await createTempDir();
-    createLiveSession(
+    // Only seeds the default campaign and its session.
+    const seed = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
+    await seed.close();
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
@@ -295,7 +299,7 @@ describe('createPersistentToolRegistry', () => {
       title: 'Other Session'
     });
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
@@ -304,7 +308,7 @@ describe('createPersistentToolRegistry', () => {
         systemVersion: '0.2.0',
         sessionId: otherSessionId
       })
-    ).toThrow(
+    ).rejects.toThrow(
       new RegExp(
         `Session ${otherSessionId} belongs to campaign ${otherCampaignId}, but registry requested campaign default-campaign`
       )
@@ -313,17 +317,19 @@ describe('createPersistentToolRegistry', () => {
 
   it('fails fast when the requested session does not exist', async () => {
     const dataDir = await createTempDir();
-    createLiveSession(
+    // Only seeds the default campaign and its session.
+    const seed = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
+    await seed.close();
 
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
@@ -332,12 +338,12 @@ describe('createPersistentToolRegistry', () => {
         systemVersion: '0.2.0',
         sessionId: 'missing-session'
       })
-    ).toThrow(/Missing session: missing-session/);
+    ).rejects.toThrow(/Missing session: missing-session/);
   });
 
   it('scopes compendium tools to the campaign pinned module pack', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -345,7 +351,7 @@ describe('createPersistentToolRegistry', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,

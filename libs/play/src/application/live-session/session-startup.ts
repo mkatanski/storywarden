@@ -48,7 +48,7 @@ export function runSessionStartup(sessionScope: SessionScope): void {
 
   appScope.rules.rules.indexPack(campaignScope.rulesPack);
 
-  appScope.transaction(() => {
+  appScope.transaction.run(() => {
     for (const character of actors.characterScope.list()) {
       const repaired = rebuildCharacterDerivedStateIfStale({
         character,

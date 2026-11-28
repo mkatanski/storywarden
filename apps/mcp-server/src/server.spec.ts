@@ -23,6 +23,7 @@ const mcpHarness = vi.hoisted(() => {
     }
   );
   const connect = vi.fn().mockResolvedValue(undefined);
+  const close = vi.fn(() => Promise.resolve());
   // `startMcpServer` calls both with `new`, which an arrow function cannot serve.
   const McpServer = vi.fn().mockImplementation(function () {
     return { registerTool, connect };
@@ -32,6 +33,7 @@ const mcpHarness = vi.hoisted(() => {
   });
 
   return {
+    close,
     connect,
     execute,
     McpServer,
@@ -52,10 +54,12 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
 
 // The session registry inside play imports this module itself, so the mock names its file.
 vi.mock('../../../libs/play/src/application/tool-server/persistent-tool-registry', () => ({
-  createPersistentToolRegistry: vi.fn(() => ({
-    tools: mcpHarness.tableTools,
-    execute: mcpHarness.execute
-  }))
+  createPersistentToolRegistry: vi.fn(() =>
+    Promise.resolve({
+      registry: { tools: mcpHarness.tableTools, execute: mcpHarness.execute },
+      close: mcpHarness.close
+    })
+  )
 }));
 
 import { createPersistentToolRegistry } from '@storywarden/play/testing';
@@ -187,6 +191,7 @@ function resetMcpHarness() {
   mcpHarness.tableTools.splice(0);
   mcpHarness.registerTool.mockClear();
   mcpHarness.connect.mockClear();
+  mcpHarness.close.mockClear();
   mcpHarness.McpServer.mockClear();
   mcpHarness.StdioServerTransport.mockClear();
   vi.mocked(createPersistentToolRegistry).mockClear();
@@ -222,6 +227,14 @@ describe('startMcpServer', () => {
     });
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
+    expect(mcpHarness.close).not.toHaveBeenCalled();
+  });
+
+  it('closes the session tools again when the transport fails to connect', async () => {
+    mcpHarness.connect.mockRejectedValueOnce(new Error('stdio unavailable'));
+
+    await expect(startMcpServerQuietly(serverOptions)).rejects.toThrow('stdio unavailable');
+    expect(mcpHarness.close).toHaveBeenCalledTimes(1);
   });
 
   it('registers every registry tool through the loop and wraps its result', async () => {

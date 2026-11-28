@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
 import { SqliteCadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
@@ -244,7 +244,7 @@ describe('CadenceService', () => {
         turnId: turn.id,
         policyVersionId: 1
       }),
-      transaction: <T>(work: () => T) => db.transaction(work)()
+      transaction: transactionRunnerOn(db)
     });
 
     await expect(

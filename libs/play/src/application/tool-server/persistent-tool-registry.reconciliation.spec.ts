@@ -4,18 +4,19 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../bootstrap';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { createPersistentToolRegistry } from './persistent-tool-registry';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
 
+afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 describe('createPersistentToolRegistry', () => {
   it('reconciles existing campaign characters into runtime state on registry startup without repeating unchanged events', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -32,7 +33,7 @@ describe('createPersistentToolRegistry', () => {
        WHERE subject_kind = 'character' AND subject_id = ?`
     ).run(characterId);
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -70,7 +71,7 @@ describe('createPersistentToolRegistry', () => {
       count: 1
     });
 
-    createPersistentToolRegistry({
+    await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -96,7 +97,7 @@ describe('createPersistentToolRegistry', () => {
 
   it('emits startup reconciliation when only resource visibility changed', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -114,7 +115,7 @@ describe('createPersistentToolRegistry', () => {
        WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
-    createPersistentToolRegistry({
+    await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -153,7 +154,7 @@ describe('createPersistentToolRegistry', () => {
 
   it('rolls back reload reconciliation writes when reconciliation audit append fails', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -228,7 +229,7 @@ resources:
       END;
     `);
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,

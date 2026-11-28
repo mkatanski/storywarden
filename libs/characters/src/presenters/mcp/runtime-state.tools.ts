@@ -148,7 +148,7 @@ export class RuntimeStateTools {
     reasonCode
   }: z.output<typeof resourceAmountInput>): Promise<z.output<typeof resourceMutationSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() =>
+      this.deps.transaction.run(() =>
         this.spendSubjectResource({
           subject: characterSubject(characterId),
           resourceId,
@@ -172,7 +172,7 @@ export class RuntimeStateTools {
     reasonCode
   }: z.output<typeof resourceAmountInput>): Promise<z.output<typeof resourceMutationSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() =>
+      this.deps.transaction.run(() =>
         this.restoreSubjectResource({
           subject: characterSubject(characterId),
           resourceId,
@@ -196,7 +196,7 @@ export class RuntimeStateTools {
     reasonCode
   }: z.output<typeof setResourceValueInput>): Promise<z.output<typeof resourceMutationSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() =>
+      this.deps.transaction.run(() =>
         this.setSubjectResourceValue({
           subject: characterSubject(characterId),
           resourceId,

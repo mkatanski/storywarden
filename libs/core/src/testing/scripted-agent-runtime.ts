@@ -1,5 +1,10 @@
 import type * as z from 'zod';
-import type { AgentRuntime, AgentSessionSpec, StructuredRequest } from '../ai/agent-runtime.port';
+import {
+  AgentRuntime,
+  type AgentSession,
+  type AgentSessionSpec,
+  type StructuredRequest
+} from '../ai/agent-runtime.port';
 
 export type ScriptedToolCall = {
   name: string;
@@ -58,6 +63,29 @@ export type ScriptedAgentRuntime = {
   generateRequests: ScriptedGenerateRequest[];
   remainingRuns(): number;
 };
+
+type ScriptedRuntimeHandlers = {
+  openSession(spec: AgentSessionSpec): AgentSession;
+  generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>>;
+};
+
+/** The runtime `createScriptedAgentRuntime` hands out; the harness below scripts what it does. */
+class ScriptedRuntime extends AgentRuntime {
+  constructor(
+    readonly description: { readonly provider: string; readonly model: string },
+    private readonly handlers: ScriptedRuntimeHandlers
+  ) {
+    super();
+  }
+
+  override openSession(spec: AgentSessionSpec): AgentSession {
+    return this.handlers.openSession(spec);
+  }
+
+  override generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>> {
+    return this.handlers.generate(request);
+  }
+}
 
 /**
  * An `AgentRuntime` with no model. Sessions replay queued runs and call their tools in process
@@ -145,15 +173,17 @@ export function createScriptedAgentRuntime(
     return request.output.parse(value);
   }
 
-  const runtime: AgentRuntime = {
-    description: { provider: 'scripted', model: options.model ?? 'scripted-model' },
-    openSession: (spec) => {
-      sessions.push(spec);
+  const runtime = new ScriptedRuntime(
+    { provider: 'scripted', model: options.model ?? 'scripted-model' },
+    {
+      openSession: (spec) => {
+        sessions.push(spec);
 
-      return { run: (input) => run(spec, input) };
-    },
-    generate
-  };
+        return { run: (input) => run(spec, input) };
+      },
+      generate
+    }
+  );
 
   return {
     runtime,

@@ -79,7 +79,7 @@ export class RecoveryTools {
     reasonCode
   }: z.output<typeof applyRecoveryInput>): Promise<z.output<typeof applyRecoveryOutput>> {
     return promiseTry(() =>
-      this.deps.transaction(() =>
+      this.deps.transaction.run(() =>
         this.applySubjectRecovery({
           subject: characterSubject(characterId),
           recoveryId,

@@ -16,7 +16,7 @@ describe('createLiveSession', () => {
   it('persists resolution_resolved events from the live registry', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -109,7 +109,7 @@ describe('createLiveSession', () => {
 
       return 'passive-ok';
     });
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -161,7 +161,7 @@ describe('createLiveSession', () => {
 
   it('rejects resolution characters outside the active campaign or pinned module version', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -309,7 +309,7 @@ describe('createLiveSession', () => {
       return 'Cadence updated';
     });
 
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -339,7 +339,7 @@ describe('createLiveSession', () => {
       ])
     );
 
-    const restartedSession = createLiveSession(
+    const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -375,7 +375,7 @@ describe('createLiveSession', () => {
 
   it('keeps searchRules pack-scoped after compendium indexing is enabled', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

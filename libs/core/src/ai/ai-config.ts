@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readEnvChoice } from '../config/env-choice';
 import type { EnvInput } from '../config/env-input';
 import {
   CODEX_PROVIDER_ENV_VALUES,
@@ -16,9 +17,9 @@ export type AiConfig = CodexAiConfig;
 
 export const aiConfigSchema = z.discriminatedUnion('provider', [codexAiConfigSchema]);
 
-const providerEnvSchema = z.enum([...CODEX_PROVIDER_ENV_VALUES]);
+const PROVIDER_ENV_VALUES = [...CODEX_PROVIDER_ENV_VALUES];
 
-type ProviderEnvValue = z.infer<typeof providerEnvSchema>;
+type ProviderEnvValue = (typeof PROVIDER_ENV_VALUES)[number];
 
 /** The env reader of the adapter that owns each `CODEX_DM_PROVIDER` value. */
 const ENV_READERS: Record<ProviderEnvValue, (env: EnvInput) => AiConfig> = {
@@ -27,8 +28,11 @@ const ENV_READERS: Record<ProviderEnvValue, (env: EnvInput) => AiConfig> = {
 };
 
 export function loadAiConfig(env: EnvInput): AiConfig {
-  const providerEnvValue = providerEnvSchema.parse(
-    env.CODEX_DM_PROVIDER?.trim() || 'codex_subscription'
+  const providerEnvValue = readEnvChoice(
+    env,
+    'CODEX_DM_PROVIDER',
+    PROVIDER_ENV_VALUES,
+    'codex_subscription'
   );
 
   return ENV_READERS[providerEnvValue](env);

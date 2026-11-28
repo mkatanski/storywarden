@@ -52,7 +52,7 @@ export class ProgressionCommitter {
   constructor(private readonly deps: ProgressionCommitterDeps) {}
 
   commit(records: Array<ProgressionRecordDraft>): CadenceMutationResult {
-    return this.deps.transaction(() => {
+    return this.deps.transaction.run(() => {
       const metadata = this.getMetadata();
       const committed = this.deps.progression.appendBatch({
         sessionId: this.deps.sessionId,

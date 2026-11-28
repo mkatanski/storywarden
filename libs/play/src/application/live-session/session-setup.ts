@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { assertAdvancementDerivedStateLookupConfigured } from '@storywarden/characters';
-import { loadConfig, type EnvInput, type AppConfig } from '@storywarden/core/config';
+import { loadConfig, type EnvInput } from '@storywarden/core/config';
 import {
   type CampaignRepository,
   type PlayMode,
@@ -11,7 +11,7 @@ import {
 } from '@storywarden/campaigns';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { buildMcpServerLaunch } from '../tool-server/launch';
-import { createAgentRuntime, type AgentToolAccess } from '@storywarden/core/ai';
+import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
 import { builtInAdvancementProviders } from '@storywarden/game-systems';
 import { CampaignScope, SessionScope, type AppScope } from '../scopes';
 import { createLocalStudio } from '../studio';
@@ -34,24 +34,23 @@ function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
 }
 
-/** The database file in a data directory; one process opens one app scope on it. */
+/** The database file in a data directory; one process opens one connection to it. */
 export function databaseFileIn(dataDir: string) {
   return path.join(dataDir, 'codex-dm.sqlite');
 }
 
 /**
- * What a live session plays and where: the config, the data directory, the campaign and session
- * ids, and the GM's paths. Checks both ids as path segments; opens and writes nothing, so a caller
- * that opens an app scope for the session runs it first.
+ * What a live session plays and where: the data directory, the campaign and session ids, and the
+ * GM's paths. Checks both ids as path segments; opens and writes nothing, so a caller that creates
+ * an application context for the session runs it first.
  */
 export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
-  const config: AppConfig = loadConfig(env);
-  const dataDir = path.resolve(options.dataDir ?? config.dataDir);
+  const dataDir = path.resolve(options.dataDir ?? loadConfig(env).dataDir);
   const campaignId = assertSafePathSegment(options.campaignId ?? DEFAULT_CAMPAIGN_ID, 'campaignId');
   const sessionId = options.sessionId ?? defaultSessionIdForCampaign(campaignId);
   const gmPaths = gmSessionPaths(dataDir, campaignId, sessionId);
 
-  return { config, dataDir, campaignId, sessionId, gmPaths };
+  return { dataDir, campaignId, sessionId, gmPaths };
 }
 
 export type LiveSessionTarget = ReturnType<typeof resolveLiveSessionTarget>;
@@ -130,26 +129,28 @@ function ensureLiveSessionRecord(
   }
 }
 
+/** The live session options, with the agent runtime of the caller's application context. */
+export type LiveSessionSetupOptions = LiveSessionOptions & { agentRuntime: AgentRuntime };
+
 /**
  * On the caller's app scope: ensures the campaign and session, builds the campaign and session
- * scopes, runs the startup step, and builds the GM's tool access and agent runtime. Everything a
- * live session needs before it can take input. The target's data directory is the app scope's.
+ * scopes, runs the startup step, and builds the GM's tool access. Everything a live session needs
+ * before it can take input. The target's data directory is the app scope's.
  */
 export function setUpLiveSession(
   appScope: AppScope,
   target: LiveSessionTarget,
-  env: EnvInput,
-  options: LiveSessionOptions
+  options: LiveSessionSetupOptions
 ) {
-  const { config, dataDir, campaignId, sessionId, gmPaths } = target;
+  const { dataDir, campaignId, sessionId, gmPaths } = target;
   const { dataFile } = appScope;
   const playMode = options.playMode ?? 'solo';
   const { campaigns, sessions } = appScope.campaign;
-  const agentRuntime = options.agentRuntime ?? createAgentRuntime(config.ai);
+  const { agentRuntime } = options;
   const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
   const { systemsRoot } = options;
   const existingCampaign = campaigns.get(campaignId);
-  const studio = createLocalStudio(appScope, env, {
+  const studio = createLocalStudio(appScope, {
     campaignId,
     campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
     agentRuntime,
@@ -218,7 +219,6 @@ export function setUpLiveSession(
   };
 
   return {
-    config,
     dataDir,
     dataFile,
     appScope,

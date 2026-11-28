@@ -23,7 +23,9 @@ import {
   createSpellGrantLookup
 } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
+import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
 
+afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 describe('createPersistentToolRegistry', () => {
@@ -50,7 +52,7 @@ describe('createPersistentToolRegistry', () => {
       title: 'Current Session'
     });
 
-    expect(() =>
+    await expect(
       createPersistentToolRegistry({
         campaignId,
         dataFile,
@@ -59,7 +61,7 @@ describe('createPersistentToolRegistry', () => {
         systemVersion,
         sessionId
       })
-    ).toThrow(/advancementDerivedStateLookup is required/);
+    ).rejects.toThrow(/advancementDerivedStateLookup is required/);
   });
 
   it('derives granted power access for collection tools from advancement outputs at registry startup', async () => {
@@ -118,7 +120,7 @@ describe('createPersistentToolRegistry', () => {
       }
     });
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId,
       dataFile,
       systemsRoot,
@@ -278,7 +280,7 @@ describe('createPersistentToolRegistry', () => {
       'utf8'
     );
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId,
       dataFile,
       systemsRoot,

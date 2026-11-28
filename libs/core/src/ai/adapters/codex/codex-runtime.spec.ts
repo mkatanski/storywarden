@@ -5,7 +5,7 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import type { CodexAiConfig } from './config';
-import { createCodexAgentRuntime, type CreateCodexClient } from './codex-runtime';
+import { CodexRuntime, type CreateCodexClient } from './codex-runtime';
 import { CODEX_PREAMBLE } from './preamble';
 import type { AgentSessionSpec } from '../../agent-runtime.port';
 
@@ -48,7 +48,7 @@ describe('createCodexAgentRuntime sessions', () => {
   it('opens a session with the preamble, the instructions and the MCP server in the client config', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient([]);
-    const runtime = createCodexAgentRuntime(config, createClient);
+    const runtime = new CodexRuntime(config, createClient);
 
     expect(createClient).not.toHaveBeenCalled();
 
@@ -66,7 +66,7 @@ describe('createCodexAgentRuntime sessions', () => {
   it("starts one thread lazily with today's thread options and reuses it", async () => {
     const workDir = await createTempDir();
     const { run, startThread, createClient } = fakeClient(['first', 'second']);
-    const session = createCodexAgentRuntime(config, createClient).openSession(sessionSpec(workDir));
+    const session = new CodexRuntime(config, createClient).openSession(sessionSpec(workDir));
 
     expect(startThread).not.toHaveBeenCalled();
 
@@ -86,7 +86,7 @@ describe('createCodexAgentRuntime sessions', () => {
   it('writes AGENTS.md with the same text as the developer instructions', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient(['ok']);
-    const session = createCodexAgentRuntime(config, createClient).openSession(
+    const session = new CodexRuntime(config, createClient).openSession(
       sessionSpec(workDir, 'GM rules\nRespond in plain text.')
     );
 
@@ -100,7 +100,7 @@ describe('createCodexAgentRuntime sessions', () => {
   it('returns the final response as is, including an empty one', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient(['  The bridge holds.\n', '']);
-    const session = createCodexAgentRuntime(config, createClient).openSession(sessionSpec(workDir));
+    const session = new CodexRuntime(config, createClient).openSession(sessionSpec(workDir));
 
     await expect(session.run('One.')).resolves.toBe('  The bridge holds.\n');
     await expect(session.run('Two.')).resolves.toBe('');
@@ -109,7 +109,7 @@ describe('createCodexAgentRuntime sessions', () => {
   it('throws when the session has no stdio MCP server', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient([]);
-    const runtime = createCodexAgentRuntime(config, createClient);
+    const runtime = new CodexRuntime(config, createClient);
 
     expect(() =>
       runtime.openSession({ instructions: 'GM rules', toolAccess: { tools: [] }, workDir })
@@ -117,7 +117,7 @@ describe('createCodexAgentRuntime sessions', () => {
   });
 
   it('describes provider and model', () => {
-    const runtime = createCodexAgentRuntime(config, fakeClient([]).createClient);
+    const runtime = new CodexRuntime(config, fakeClient([]).createClient);
 
     expect(runtime.description).toEqual({ provider: 'codex', model: 'gpt-6.2-sol' });
   });
@@ -130,7 +130,7 @@ describe('createCodexAgentRuntime generate', () => {
     const { run, startThread, createClient } = fakeClient([
       JSON.stringify({ title: 'The Bell of Tides', synopsis: 'A drowned bell rings.' })
     ]);
-    const runtime = createCodexAgentRuntime(config, createClient);
+    const runtime = new CodexRuntime(config, createClient);
 
     const draft = await runtime.generate({ input: 'Theme: ruins', output: draftSchema });
 
@@ -157,7 +157,7 @@ describe('createCodexAgentRuntime generate', () => {
 
   it('prepends instructions to the input for generate', async () => {
     const { run, createClient } = fakeClient([JSON.stringify({ title: 'T', synopsis: 'S' })]);
-    const runtime = createCodexAgentRuntime(config, createClient);
+    const runtime = new CodexRuntime(config, createClient);
 
     await runtime.generate({ instructions: 'A', input: 'B', output: draftSchema });
 
@@ -165,8 +165,8 @@ describe('createCodexAgentRuntime generate', () => {
   });
 
   it('rejects a generated reply that is not JSON or does not match the schema', async () => {
-    const notJson = createCodexAgentRuntime(config, fakeClient(['not json']).createClient);
-    const missingField = createCodexAgentRuntime(
+    const notJson = new CodexRuntime(config, fakeClient(['not json']).createClient);
+    const missingField = new CodexRuntime(
       config,
       fakeClient([JSON.stringify({ title: 'Only a title' })]).createClient
     );

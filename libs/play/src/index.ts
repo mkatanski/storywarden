@@ -45,5 +45,6 @@ export type {
   PolicyDiffEntry
 } from '@storywarden/campaigns';
 export { openSessionToolRegistry } from './application/tool-server/session-tool-registry';
+export type { SessionTools } from './application/tool-server/persistent-tool-registry';
 export { parseMcpServerArgs } from './application/tool-server/launch';
 export type { McpServerProcessOptions } from './application/tool-server/launch';

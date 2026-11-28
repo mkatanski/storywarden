@@ -72,7 +72,7 @@ export class EncounterEntityTools {
     z.output<typeof instantiatedEncounterEntitySchema>
   > {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const { entity } = this.deps.entityInstantiation.instantiate({
           encounterId,
@@ -115,7 +115,7 @@ export class EncounterEntityTools {
     z.output<typeof removeEncounterEntityOutput>
   > {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const result = this.deps.entityInstantiation.remove({ entityId, reasonCode });
 

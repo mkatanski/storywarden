@@ -11,7 +11,7 @@ import {
 } from './support/mcp-stdio';
 import { createScriptedCodexClient, type ScriptedGmRun } from './support/scripted-codex';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { createCodexAgentRuntime } from '@storywarden/core/ai';
+import { CodexRuntime } from '@storywarden/core/ai';
 import { loadConfig } from '@storywarden/core/config';
 
 /**
@@ -79,12 +79,12 @@ async function startGoldenSession() {
   const dataDir = await createCampaignDataDir('Flooded ruins');
   const codex = createScriptedCodexClient();
   const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
-  const session = createLiveSession(env, {
+  const session = await createLiveSession(env, {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
     advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
-    agentRuntime: createCodexAgentRuntime(loadConfig(env).ai, codex.createClient)
+    agentRuntime: new CodexRuntime(loadConfig(env).ai, codex.createClient)
   });
 
   return { session, codex };

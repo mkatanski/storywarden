@@ -1,10 +1,13 @@
+import { AgentRuntime } from '@storywarden/core/ai';
 import type { EnvInput } from '@storywarden/core/config';
+import { createPlayApplication } from '../play-application';
 import { createLiveNarration } from './live-session/narration';
 import { createSessionHandle } from './live-session/session-handle';
 import {
   databaseFileIn,
   resolveLiveSessionTarget,
   setUpLiveSession,
+  type LiveSessionSetupOptions,
   type LiveSessionTarget
 } from './live-session/session-setup';
 import type {
@@ -19,10 +22,9 @@ export type { LiveSession, StandaloneLiveSession } from './live-session/live-ses
 function buildLiveSession(
   appScope: AppScope,
   target: LiveSessionTarget,
-  env: EnvInput,
-  options: LiveSessionOptions
+  options: LiveSessionSetupOptions
 ): LiveSession {
-  const setup = setUpLiveSession(appScope, target, env, options);
+  const setup = setUpLiveSession(appScope, target, options);
   const { agentRuntime, dataFile, sessionId } = setup;
   const narration = createLiveNarration(setup);
 
@@ -38,42 +40,47 @@ function buildLiveSession(
 }
 
 /**
- * Opens (or resumes) a campaign session on an app scope the caller owns, and returns its typed
- * handle. The facade passes its own app scope, so every session it opens shares that one
- * connection, and the facade closes it. The session plays in the app scope's data directory.
+ * Opens (or resumes) a campaign session on an app scope the caller owns, with the caller's agent
+ * runtime, and returns its typed handle. The facade passes its own app scope and runtime, so every
+ * session it opens shares that one connection, and the facade closes it. The session plays in the
+ * app scope's data directory.
  */
 export function openLiveSession(
   appScope: AppScope,
   env: EnvInput,
-  options: Omit<LiveSessionOptions, 'dataDir'>
+  options: Omit<LiveSessionSetupOptions, 'dataDir'>
 ): LiveSession {
   const target = resolveLiveSessionTarget(env, { ...options, dataDir: appScope.dataDir });
 
-  return buildLiveSession(appScope, target, env, options);
+  return buildLiveSession(appScope, target, options);
 }
 
 /**
- * Opens (or resumes) a campaign session backed by SQLite with an app scope of its own, for a
- * caller without a facade (tests and scripts). The handle owns that app scope: `close()` closes
- * it, and a failed setup closes it before the error is rethrown. The ids are checked before
- * anything opens.
+ * Opens (or resumes) a campaign session backed by SQLite in an application context of its own, for
+ * a caller without a facade (specs and scripts). The handle owns that context: `close()` closes it,
+ * and a failed setup closes it before the error is rethrown. The ids are checked before anything
+ * opens.
  */
-export function createLiveSession(
+export async function createLiveSession(
   env: EnvInput,
   options: LiveSessionOptions
-): StandaloneLiveSession {
+): Promise<StandaloneLiveSession> {
   const target = resolveLiveSessionTarget(env, options);
-  const appScope = AppScope.open(databaseFileIn(target.dataDir));
+  const app = await createPlayApplication({
+    env,
+    dataFile: databaseFileIn(target.dataDir),
+    agentRuntime: options.agentRuntime
+  });
 
   try {
+    const agentRuntime = app.get<AgentRuntime>(AgentRuntime);
+
     return {
-      ...buildLiveSession(appScope, target, env, options),
-      close() {
-        appScope.close();
-      }
+      ...buildLiveSession(AppScope.fromContext(app), target, { ...options, agentRuntime }),
+      close: () => app.close()
     };
   } catch (error) {
-    appScope.close();
+    await app.close();
     throw error;
   }
 }

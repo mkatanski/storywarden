@@ -8,7 +8,7 @@ import {
   type ModuleExampleRunResult
 } from '@storywarden/game-systems';
 import { executeExample } from './run-handlers';
-import { closeExampleDatabase, createExampleRuntime, type ExampleRuntime } from './runtime';
+import { createExampleRuntime, type ExampleRuntime } from './runtime';
 
 function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
   if (expected === null || typeof expected !== 'object') {
@@ -42,9 +42,9 @@ async function runSingleExample(
   let runtime: ExampleRuntime | undefined;
 
   try {
-    runtime = createExampleRuntime(system, example.characters, advancementProviders);
+    runtime = await createExampleRuntime(system, example.characters, advancementProviders);
 
-    // Await before `finally` closes the database: cadence examples resolve asynchronously.
+    // Await before `finally` closes the runtime: cadence examples resolve asynchronously.
     const actual = await executeExample(runtime, example);
 
     return {
@@ -55,7 +55,7 @@ async function runSingleExample(
       actual
     };
   } finally {
-    closeExampleDatabase(runtime?.db);
+    await runtime?.close();
   }
 }
 

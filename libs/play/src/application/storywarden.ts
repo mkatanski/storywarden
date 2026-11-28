@@ -1,10 +1,9 @@
-import path from 'node:path';
-import { loadConfig, type EnvInput, type AppConfig } from '@storywarden/core/config';
-import { createAgentRuntime, type AgentRuntime } from '@storywarden/core/ai';
-import type { Storywarden } from './api/handles.types';
-import { databaseFileIn } from './live-session/session-setup';
-import { AppScope } from './scopes';
+import type { EnvInput } from '@storywarden/core/config';
+import { AgentRuntime } from '@storywarden/core/ai';
 import { builtInAdvancementProviders } from '@storywarden/game-systems';
+import { createPlayApplication } from '../play-application';
+import type { Storywarden } from './api/handles.types';
+import { AppScope } from './scopes';
 import { listCampaignSummaries } from './storywarden/campaign-records';
 import { createCampaign, resumeCampaign } from './storywarden/campaigns';
 import { listSystemSummaries } from './storywarden/systems';
@@ -13,39 +12,24 @@ import type { StorywardenContext, StorywardenOptions } from './storywarden/story
 export type { StorywardenOptions } from './storywarden/storywarden.types';
 
 /**
- * The facade's one agent runtime: the injected one, or the configured provider's. When building
- * it fails, the app scope the facade opened is closed before the error is rethrown.
- */
-function facadeAgentRuntime(
-  appScope: AppScope,
-  config: AppConfig,
-  options: StorywardenOptions
-): AgentRuntime {
-  try {
-    return options.agentRuntime ?? createAgentRuntime(config.ai);
-  } catch (error) {
-    appScope.close();
-    throw error;
-  }
-}
-
-/**
  * Opens the use-cases facade on the configured data directory, with the system modules and the
- * built MCP server at the paths the app passes in. The facade opens the process's one app scope,
- * and every onboarding handle, session handle and studio it opens shares it. `dispose()` closes
- * it, after which none of them can be used.
+ * built MCP server at the paths the app passes in. The facade creates the process's one
+ * application context, with its database connection and agent runtime, and every onboarding
+ * handle, session handle and studio it opens shares them. `dispose()` closes the context, after
+ * which none of them can be used; disposing twice is safe.
  */
-export function openStorywarden(env: EnvInput, options: StorywardenOptions): Storywarden {
-  const config = loadConfig(env);
-  const dataDir = path.resolve(config.dataDir);
-  const appScope = AppScope.open(databaseFileIn(dataDir));
-  // One runtime per facade, shared by every session and studio it opens.
-  const agentRuntime = facadeAgentRuntime(appScope, config, options);
+export async function openStorywarden(
+  env: EnvInput,
+  options: StorywardenOptions
+): Promise<Storywarden> {
+  const app = await createPlayApplication({ env, agentRuntime: options.agentRuntime });
+  const appScope = AppScope.fromContext(app);
   const context: StorywardenContext = {
     env,
-    options: { ...options, agentRuntime },
+    // The context's runtime: the injected one, or the configured provider's.
+    options: { ...options, agentRuntime: app.get<AgentRuntime>(AgentRuntime) },
     appScope,
-    // Built once per process in `scopes/`; every module this facade loads is checked against it.
+    // Built once per process in game-systems; every module this facade loads is checked against it.
     advancementProviders: builtInAdvancementProviders
   };
 
@@ -54,8 +38,6 @@ export function openStorywarden(env: EnvInput, options: StorywardenOptions): Sto
     listCampaigns: () => listCampaignSummaries(appScope.campaign),
     createCampaign: (input) => createCampaign(context, input),
     resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),
-    dispose() {
-      appScope.close();
-    }
+    dispose: () => app.close()
   };
 }

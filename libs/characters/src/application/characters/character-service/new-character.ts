@@ -138,7 +138,7 @@ export class NewCharacters {
       })
     };
 
-    const reconciliation = this.deps.transaction(() => {
+    const reconciliation = this.deps.transaction.run(() => {
       this.deps.repo.upsert(record);
 
       if (compiled && this.deps.advancementDerivedStateService) {

@@ -5,11 +5,11 @@ import type { Narration } from '../api/views.types';
 import { openLiveSession, type LiveSession } from '../bootstrap';
 import type { AppScope } from '../scopes';
 import { loadInstalledSystem, resolveAdvancementLookup } from './systems';
-import type { CampaignRecord, StorywardenOptions } from './storywarden.types';
+import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
 export type SessionOpeningDeps = {
   env: EnvInput;
-  options: StorywardenOptions;
+  options: StorywardenContext['options'];
   /** The facade's app scope, which the live session shares. */
   appScope: AppScope;
   advancementProviders: AdvancementDerivedStateProviderRegistry;

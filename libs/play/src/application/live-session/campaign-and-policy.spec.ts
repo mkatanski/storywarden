@@ -79,7 +79,7 @@ tone:
     );
 
     const scripted = createScriptedAgentRuntime({ respond: () => 'ok' });
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -136,7 +136,7 @@ tone:
       activePolicyVersion: 2
     });
 
-    expect(() =>
+    await expect(
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
@@ -144,7 +144,7 @@ tone:
         },
         { ...testAppPaths, campaignId }
       )
-    ).toThrow(/policy\.v2\.yaml/);
+    ).rejects.toThrow(/policy\.v2\.yaml/);
   });
 
   it('rejects campaign system module ids that escape the systems root during bootstrap', async () => {
@@ -164,7 +164,7 @@ tone:
       activePolicyVersion: 1
     });
 
-    expect(() =>
+    await expect(
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
@@ -172,13 +172,13 @@ tone:
         },
         { ...testAppPaths, campaignId }
       )
-    ).toThrow(/escapes systems root/);
+    ).rejects.toThrow(/escapes systems root/);
   });
 
   it('rejects campaign ids that are not a single safe path segment', async () => {
     const dataDir = await createTempDir();
 
-    expect(() =>
+    await expect(
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
@@ -186,13 +186,13 @@ tone:
         },
         { ...testAppPaths, campaignId: '../escape' }
       )
-    ).toThrow(/campaignId must be a single safe path segment/);
+    ).rejects.toThrow(/campaignId must be a single safe path segment/);
   });
 
   it('rejects session ids that are not a single safe path segment before opening storage', async () => {
     const dataDir = await createTempDir();
 
-    expect(() =>
+    await expect(
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
@@ -200,7 +200,7 @@ tone:
         },
         { ...testAppPaths, sessionId: '../escape' }
       )
-    ).toThrow(/sessionId must be a single safe path segment/);
+    ).rejects.toThrow(/sessionId must be a single safe path segment/);
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 
@@ -236,7 +236,7 @@ tone:
       'utf8'
     );
 
-    expect(() =>
+    await expect(
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
@@ -244,12 +244,12 @@ tone:
         },
         { ...testAppPaths, campaignId, systemsRoot }
       )
-    ).toThrow(/advancementDerivedStateLookup is required/);
+    ).rejects.toThrow(/advancementDerivedStateLookup is required/);
   });
 
   it('drafts a campaign from the live session, promotes it to canon and records campaign_drafted', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -314,7 +314,7 @@ tone:
     const dataDir = await createTempDir();
     const seenVersions: number[] = [];
     const seenPacketVersions: unknown[] = [];
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -367,7 +367,7 @@ tone:
 
   it('shows the active policy as a compact summary', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -404,14 +404,14 @@ tone:
         synopsis: 'A shared story seed.'
       })
     });
-    const firstSession = createLiveSession(
+    const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
       },
       { ...testAppPaths, campaignId: 'campaign-a', agentRuntime: sharedDraft.runtime }
     );
-    const secondSession = createLiveSession(
+    const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

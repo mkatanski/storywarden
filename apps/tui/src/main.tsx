@@ -22,12 +22,16 @@ const appPaths: AppPaths = {
 /**
  * Leaves the TUI while a GM turn is still running. The Codex SDK call cannot be cancelled and would
  * keep the process alive until the GM answers, so restore the terminal, dispose the facade (which
- * closes the app scope it shares with its sessions) and end the process now.
+ * closes the application context its sessions share) and end the process now.
  */
-function forceExit(instance: Instance, storywarden: Storywarden): void {
+async function forceExit(instance: Instance, storywarden: Storywarden): Promise<void> {
   instance.unmount();
-  storywarden.dispose();
-  process.exit(FORCED_EXIT_CODE);
+
+  try {
+    await storywarden.dispose();
+  } finally {
+    process.exit(FORCED_EXIT_CODE);
+  }
 }
 
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -41,12 +45,12 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     return;
   }
 
-  const storywarden = openStorywarden(env, appPaths);
+  const storywarden = await openStorywarden(env, appPaths);
   const instance: Instance = render(
     <App
       controller={createTuiController(storywarden)}
       onForceExit={() => {
-        forceExit(instance, storywarden);
+        void forceExit(instance, storywarden);
       }}
     />,
     // The App handles Ctrl+C itself, so that a press while the GM is thinking can ask for a second.
@@ -55,7 +59,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   try {
     await instance.waitUntilExit();
   } finally {
-    storywarden.dispose();
+    await storywarden.dispose();
   }
 }
 

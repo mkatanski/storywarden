@@ -7,7 +7,8 @@ import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarde
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { CampaignScope } from '../scopes/campaign.scope';
 import { SessionScope } from '../scopes/session.scope';
-import { AppScope } from '../scopes/app.scope';
+import type { AppScope } from '../scopes/app.scope';
+import { openAppScope } from '../../testing/app-scope';
 import { createCampaignCharacters } from './campaign-characters';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
@@ -21,7 +22,7 @@ async function createFixture(options: { withSession: boolean }) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-characters-'));
   tempDirs.push(dir);
 
-  const storage = AppScope.open(path.join(dir, 'codex-dm.sqlite'));
+  const storage = openAppScope(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({

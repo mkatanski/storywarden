@@ -118,12 +118,12 @@ describe('the TUI controller outside a session', () => {
     ]);
   });
 
-  it('disposes the facade', () => {
+  it('disposes the facade', async () => {
     const storywarden = createFakeStorywarden();
     const controller = createTuiController(storywarden);
 
-    controller.dispose();
-    controller.dispose();
+    await controller.dispose();
+    await controller.dispose();
 
     expect(storywarden.dispose).toHaveBeenCalledTimes(2);
   });

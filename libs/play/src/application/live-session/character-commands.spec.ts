@@ -14,7 +14,7 @@ afterEach(cleanupTempDirs);
 describe('createLiveSession', () => {
   it('imports, creates, exports and reloads characters through the handle, recording their events', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -131,7 +131,7 @@ describe('createLiveSession', () => {
   it('scopes live-session character surfaces to the pinned module coordinates', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -217,7 +217,7 @@ describe('createLiveSession', () => {
 
   it('rolls back imported character writes when reconciliation audit append fails', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -264,7 +264,7 @@ describe('createLiveSession', () => {
 
   it('rolls back completed draft writes when reconciliation audit append fails', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -336,7 +336,7 @@ describe('createLiveSession', () => {
   it('reconciles existing campaign characters into runtime state on startup without spamming repeat events', async () => {
     const dataDir = await createTempDir();
 
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -355,7 +355,7 @@ describe('createLiveSession', () => {
     ).run(characterId);
 
     const restartScripted = createScriptedAgentRuntime();
-    const restartedSession = createLiveSession(
+    const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -407,7 +407,7 @@ describe('createLiveSession', () => {
       })
     ]);
 
-    const secondRestart = createLiveSession(
+    const secondRestart = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -428,7 +428,7 @@ describe('createLiveSession', () => {
 
   it('skips startup reconciliation for campaign characters outside the active module version', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -451,7 +451,7 @@ describe('createLiveSession', () => {
        WHERE subject_kind = 'character' AND subject_id = ?`
     ).run(characterId);
 
-    const restartedSession = createLiveSession(
+    const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir

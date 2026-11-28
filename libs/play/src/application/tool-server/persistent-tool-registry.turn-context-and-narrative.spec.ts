@@ -14,20 +14,21 @@ import {
   SqliteExplanationRepository,
   SqliteTurnRepository
 } from '@storywarden/audit/testing';
-import { createPersistentToolRegistry } from './persistent-tool-registry';
 import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
 
+afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
 describe('createPersistentToolRegistry', () => {
   it('attributes runtime mutations using the session turn-context file', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -40,7 +41,7 @@ describe('createPersistentToolRegistry', () => {
     // The GM session writes this turn's metadata to the turn context file before the run; the
     // MCP-side registry reads it back when the run calls a tool.
     scripted.queueRuns(async ({ spec }) => {
-      const { registry } = openMcpProcessRegistry(spec);
+      const { registry } = await openMcpProcessRegistry(spec);
 
       await registry.execute('spend_resource', {
         characterId,
@@ -79,7 +80,7 @@ describe('createPersistentToolRegistry', () => {
   it('allows deterministic tool use with an empty turn-context file', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -93,7 +94,7 @@ describe('createPersistentToolRegistry', () => {
 
     // A lifecycle run has no turn, so the GM session writes an empty turn context file before it.
     scripted.queueRuns(async ({ spec }) => {
-      const { registry, turnContextFile } = openMcpProcessRegistry(spec);
+      const { registry, turnContextFile } = await openMcpProcessRegistry(spec);
 
       turnContextContents = await fs.readFile(turnContextFile, 'utf8');
       spent = await registry.execute('spend_resource', {
@@ -182,7 +183,7 @@ describe('createPersistentToolRegistry', () => {
       'utf8'
     );
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId,
       dataFile,
       systemsRoot: REPO_SYSTEMS_ROOT,
@@ -280,7 +281,7 @@ describe('createPersistentToolRegistry', () => {
 
   it('omits record_narrative_influence without a turn-context file', async () => {
     const dataDir = await createTempDir();
-    const session = createLiveSession(
+    const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
         CODEX_DM_DATA_DIR: dataDir
@@ -288,7 +289,7 @@ describe('createPersistentToolRegistry', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const registry = createPersistentToolRegistry({
+    const registry = await openToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT,

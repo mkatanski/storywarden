@@ -196,7 +196,7 @@ export class EffectTools {
     state
   }: z.output<typeof applyEffectInput>): Promise<z.output<typeof applyEffectResultSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() =>
+      this.deps.transaction.run(() =>
         this.applySubjectEffect({
           subject: characterSubject(characterId),
           effectId,
@@ -218,7 +218,7 @@ export class EffectTools {
     reasonCode
   }: z.output<typeof removeEffectInput>): Promise<z.output<typeof removeEffectResultSchema>> {
     return promiseTry(() =>
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const existingEffect = this.getScopedEffectState(effectStateId);
         const removed = this.deps.effectStateService.removeEffect({ effectStateId, reasonCode });
@@ -275,7 +275,7 @@ export class EffectTools {
     return promiseTry(() => {
       assertNoDuplicateDurationUpdates(durationUpdates);
 
-      return this.deps.transaction(() => {
+      return this.deps.transaction.run(() => {
         const metadata = this.deps.getEventMetadata();
         const existingEffects = effectStateIds.map((effectStateId) =>
           this.getScopedEffectState(effectStateId)

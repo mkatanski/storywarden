@@ -9,11 +9,12 @@ import {
   type LoadedSystemModule,
   builtInAdvancementProviders
 } from '@storywarden/game-systems';
+import type { ToolRegistry } from '@storywarden/core/mcp';
+import { createPlayApplication } from '../../play-application';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { runSessionStartup } from '../live-session/session-startup';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 import { readTurnContextMetadata } from '../../infrastructure/turn-context-file';
-import type { ToolRegistry } from '@storywarden/core/mcp';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;
@@ -55,10 +56,21 @@ function resolvePinnedSystem(
   return system;
 }
 
-export function createPersistentToolRegistry(options: PersistentToolRegistryOptions): ToolRegistry {
-  assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
+/** The tools of one session, served from an application context of their own. */
+export type SessionTools = {
+  readonly registry: ToolRegistry;
+  /** Closes the application context, and with it the database connection; twice is safe. */
+  close(): Promise<void>;
+};
 
-  const appScope = AppScope.open(options.dataFile);
+/**
+ * Checks that the campaign and the session exist and fit the requested pin, then builds the
+ * session's scopes on `appScope`, runs the startup step and returns the session's tool registry.
+ */
+function buildSessionToolRegistry(
+  appScope: AppScope,
+  options: PersistentToolRegistryOptions
+): ToolRegistry {
   const campaign = appScope.campaign.campaigns.get(options.campaignId);
 
   if (!campaign) {
@@ -111,4 +123,28 @@ export function createPersistentToolRegistry(options: PersistentToolRegistryOpti
   runSessionStartup(sessionScope);
 
   return sessionScope.tools.registry;
+}
+
+/**
+ * The tools of one session on the database at `dataFile`, in an application context that the
+ * returned `close()` closes. When a check or the startup step fails, the context is closed before
+ * the error is rethrown. The context reads no environment: the database file comes from the
+ * options, and nothing here runs an agent.
+ */
+export async function createPersistentToolRegistry(
+  options: PersistentToolRegistryOptions
+): Promise<SessionTools> {
+  assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
+
+  const app = await createPlayApplication({ env: {}, dataFile: options.dataFile });
+
+  try {
+    return {
+      registry: buildSessionToolRegistry(AppScope.fromContext(app), options),
+      close: () => app.close()
+    };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
 }

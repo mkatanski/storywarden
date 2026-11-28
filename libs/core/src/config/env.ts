@@ -1,9 +1,14 @@
 import { loadAiConfig } from '../ai/ai-config';
+import type { AppConfig } from './app-config';
+import { appConfigSchema } from './app-config.types';
 import type { EnvInput } from './env-input';
-import { appConfigSchema, type AppConfig } from './app-config.types';
 
 export type { EnvInput } from './env-input';
 
+/**
+ * Reads the configuration from `env`. A variable with a value it does not take fails with an
+ * error that names the variable.
+ */
 export function loadConfig(env: EnvInput): AppConfig {
   return appConfigSchema.parse({
     ai: loadAiConfig(env),

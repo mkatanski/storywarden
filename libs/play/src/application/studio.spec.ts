@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppScope } from './scopes/app.scope';
+import type { AppScope } from './scopes/app.scope';
+import { openAppScope } from '../testing/app-scope';
 import { createLocalStudio } from './studio';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
@@ -12,7 +13,7 @@ const openStorages: AppScope[] = [];
 async function openTempStorage() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-studio-'));
   tempDirs.push(dataDir);
-  const storage = AppScope.open(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   return { dataDir, storage };
@@ -39,14 +40,7 @@ afterEach(async () => {
 describe('createLocalStudio', () => {
   it('promotes generated campaign drafts into local canon by default', async () => {
     const { dataDir, storage } = await openTempStorage();
-    const studio = createLocalStudio(
-      storage,
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { agentRuntime: scriptedDraft() }
-    );
+    const studio = createLocalStudio(storage, { agentRuntime: scriptedDraft() });
 
     const result = await studio.generateCampaign({
       rootDir: path.join(dataDir, 'campaigns'),
@@ -66,14 +60,10 @@ describe('createLocalStudio', () => {
 
   it('writes the draft without promoting it when auto-promotion is off', async () => {
     const { dataDir, storage } = await openTempStorage();
-    const studio = createLocalStudio(
-      storage,
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { agentRuntime: scriptedDraft(), autoPromote: false }
-    );
+    const studio = createLocalStudio(storage, {
+      agentRuntime: scriptedDraft(),
+      autoPromote: false
+    });
 
     const result = await studio.generateCampaign({
       rootDir: path.join(dataDir, 'campaigns'),

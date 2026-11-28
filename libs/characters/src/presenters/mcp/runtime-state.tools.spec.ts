@@ -5,6 +5,7 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { RuntimeStateTools, type RuntimeStateToolsDeps } from './runtime-state.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const subjectSchema = z.object({ kind: z.string(), id: z.string() });
 
@@ -48,7 +49,7 @@ function setupFake(overrides: Partial<RuntimeStateToolsDeps> = {}) {
   const tools = new RuntimeStateTools({
     characterScope: { require: notStubbed('characterScope.require') },
     sessionId: 'session-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     resourceStateService: fakeResourceStateService(),

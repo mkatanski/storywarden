@@ -87,7 +87,7 @@ export class CharacterService {
         }
       : character;
 
-    return this.deps.transaction(() => {
+    return this.deps.transaction.run(() => {
       if (compiled && this.deps.advancementDerivedStateService) {
         this.deps.repo.upsert(nextRecord);
         this.deps.advancementDerivedStateService.upsert({

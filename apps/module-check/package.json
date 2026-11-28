@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@nestjs/common": "^12.6.3",
     "@openai/codex-sdk": "^0.172.0",
     "ajv": "^8.17.1",
     "better-sqlite3": "^13.2.0",

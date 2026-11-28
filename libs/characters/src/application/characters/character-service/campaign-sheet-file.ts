@@ -87,7 +87,7 @@ export class CampaignSheetFiles {
       })
     };
 
-    const reconciliation = this.deps.transaction(() => {
+    const reconciliation = this.deps.transaction.run(() => {
       this.deps.repo.upsert(nextRecord);
 
       if (compiled && this.deps.advancementDerivedStateService) {

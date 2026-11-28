@@ -93,7 +93,7 @@ export class CharacterTools {
   > {
     return promiseTry(() => {
       this.deps.characterScope.require(characterId);
-      this.deps.transaction(() => {
+      this.deps.transaction.run(() => {
         const { reconciliation } = this.deps.characterService.reloadCharacter({
           campaignId: this.deps.campaignId,
           characterId

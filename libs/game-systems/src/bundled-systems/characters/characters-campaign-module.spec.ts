@@ -9,11 +9,11 @@ import {
   ActorsModule,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
-import { seedCampaign } from '@storywarden/core/testing';
+import { seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
 import { loadPinnedSystemModule } from '../../infrastructure/system-module.loader';
 import { REPO_SYSTEMS_ROOT } from '../../testing/systems-root';
 import { RulesModule } from '@storywarden/rules';
-import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const tempDirs: string[] = [];
 
@@ -49,7 +49,7 @@ function buildModule(
       system,
       rulesPackId: `${system.id}@${system.version}`,
       dataDir,
-      transaction: (work) => runInTransaction(db, work),
+      transaction: transactionRunnerOn(db),
       advancementProviders: builtInAdvancementProviders,
       ownedRuntimeCollectionsLookup
     },

@@ -5,6 +5,7 @@ import type { PackScopedRef } from '@storywarden/shared/domain';
 import { PowerTools, type PowerToolsDeps } from './power.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 /**
  * The power tools over seeded runtime state, with `overrides` replacing some of their deps. Every
@@ -43,7 +44,7 @@ function setupFake(overrides: Partial<PowerToolsDeps> = {}) {
   const tools = new PowerTools({
     characterScope: { require: notStubbed('characterScope.require') },
     sessionId: 'session-1',
-    transaction: (work) => work(),
+    transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
     getEventMetadata: () => undefined,
     ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
