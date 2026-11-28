@@ -7,7 +7,7 @@ import type { RuntimeSubjectResourceStateRow } from '@storywarden/characters';
 import { loadSystemModule } from '../infrastructure/system-module.loader';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { defined } from '@storywarden/shared/testing';
-import { builtInAdvancementProviders } from '../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from './providers';
 
 // Shared fixtures for the dnd5e-basic module tests: module paths, starter templates,
 // derived-cache compilation, and compendium lookups.

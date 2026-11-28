@@ -6,6 +6,7 @@ import { describe, it } from 'vitest';
 import { parseDocument } from 'yaml';
 import { expect } from '@storywarden/shared/testing';
 import { checkSystemModuleRoot } from './module-check';
+import { builtInModuleCheck } from '../../testing/providers';
 
 type LinkedRuleRef = {
   kind: string;
@@ -59,7 +60,7 @@ function checkWithLinkedRules(owner: LinkedRulesOwner, linkedRules: LinkedRuleRe
   document.setIn(owner.documentPath, document.createNode(linkedRules));
   writeFileSync(filePath, document.toString(), 'utf8');
 
-  return checkSystemModuleRoot(pathToFileURL(rootDir + path.sep)).diagnostics;
+  return checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck).diagnostics;
 }
 
 describe.each(owners)('linkedRules on a $label', (owner) => {

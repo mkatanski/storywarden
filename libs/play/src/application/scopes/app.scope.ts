@@ -6,7 +6,11 @@ import {
   TransactionRunner,
   type GameDb
 } from '@storywarden/core/database';
-import { ActorsModule } from '@storywarden/characters';
+import {
+  ActorsModule,
+  AdvancementProviders,
+  type AdvancementDerivedStateProviderRegistry
+} from '@storywarden/characters';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { CadenceModule } from '@storywarden/combat';
 import {
@@ -14,6 +18,7 @@ import {
   CampaignStudioModule,
   type CampaignStudioScope
 } from '@storywarden/campaigns';
+import { GameSystemRegistry } from '@storywarden/game-systems';
 import { NarrativeModule } from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
 
@@ -26,6 +31,8 @@ export type AppScopeProviders = {
   readonly turns: TurnRepository;
   readonly explanations: ExplanationRepository;
   readonly rules: RulesRepository;
+  readonly systems: GameSystemRegistry;
+  readonly advancementProviders: AdvancementProviders;
 };
 
 /**
@@ -45,6 +52,10 @@ export class AppScope {
   readonly turns: TurnRepository;
   readonly explanations: ExplanationRepository;
   readonly rules: RulesRepository;
+  /** The installed system modules; a campaign's pinned module comes from here. */
+  readonly systems: GameSystemRegistry;
+  /** The registry the campaign scopes resolve a pinned module's advancement provider in. */
+  readonly advancementProviders: AdvancementDerivedStateProviderRegistry;
   readonly actors: ActorsModule;
   readonly cadence: CadenceModule;
   readonly campaign: CampaignModule;
@@ -62,6 +73,8 @@ export class AppScope {
     this.turns = providers.turns;
     this.explanations = providers.explanations;
     this.rules = providers.rules;
+    this.systems = providers.systems;
+    this.advancementProviders = providers.advancementProviders.registry;
     this.actors = new ActorsModule(db);
     this.cadence = new CadenceModule(db);
     this.campaign = new CampaignModule(db);
@@ -77,7 +90,9 @@ export class AppScope {
       eventLog: app.get<EventLogRepository>(EventLogRepository),
       turns: app.get<TurnRepository>(TurnRepository),
       explanations: app.get<ExplanationRepository>(ExplanationRepository),
-      rules: app.get<RulesRepository>(RulesRepository)
+      rules: app.get<RulesRepository>(RulesRepository),
+      systems: app.get<GameSystemRegistry>(GameSystemRegistry),
+      advancementProviders: app.get<AdvancementProviders>(AdvancementProviders)
     });
   }
 

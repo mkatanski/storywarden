@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 import {
   ActorsCampaignModule,
   ActorsModule,

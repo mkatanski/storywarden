@@ -1,5 +1,4 @@
 import type { EnvInput } from '@storywarden/core/config';
-import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
 import type { SessionRepository } from '@storywarden/campaigns';
 import type { Narration } from '../api/views.types';
 import { openLiveSession, type LiveSession } from '../bootstrap';
@@ -12,7 +11,6 @@ export type SessionOpeningDeps = {
   options: StorywardenContext['options'];
   /** The facade's app scope, which the live session shares. */
   appScope: AppScope;
-  advancementProviders: AdvancementDerivedStateProviderRegistry;
 };
 
 export type OpenedLiveSession = { session: LiveSession; opening: Narration };
@@ -45,7 +43,7 @@ export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
 ): Promise<OpenedLiveSession> {
-  const { env, options, appScope, advancementProviders } = deps;
+  const { env, options, appScope } = deps;
   const { sessions } = appScope.campaign;
   const openSession = sessions.getLatestOpenByCampaign(campaign.id);
   const previousSessions = openSession ? [] : sessions.listByCampaign(campaign.id);
@@ -69,11 +67,10 @@ export async function openCampaignSession(
       sessionId,
       sessionTitle,
       agentRuntime: options.agentRuntime,
-      advancementProviders,
       advancementDerivedStateLookup: resolveAdvancementLookup(
         options.advancementDerivedStateLookup,
-        () => loadInstalledSystem(options.systemsRoot, campaign, advancementProviders),
-        advancementProviders
+        () => loadInstalledSystem(appScope.systems, campaign),
+        appScope.advancementProviders
       ),
       generateCharacterSuggestion: options.generateCharacterSuggestion
     });

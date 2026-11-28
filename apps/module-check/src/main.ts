@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  BuiltInAdvancementProviders,
   checkInstalledModules,
+  FileSystemModuleInspector,
   createModuleDiagnostic,
   formatModuleDiagnostics,
   parseModuleTarget
@@ -36,7 +38,13 @@ export function main(argv = process.argv.slice(2)) {
       }
     }
 
-    const result = checkInstalledModules({ systemsRoot: SYSTEMS_ROOT, target });
+    // module-check runs without an application context, so it builds the providers it uses itself.
+    const result = checkInstalledModules({
+      systemsRoot: SYSTEMS_ROOT,
+      target,
+      inspector: new FileSystemModuleInspector(),
+      advancementProviders: new BuiltInAdvancementProviders().registry
+    });
 
     if (result.hasErrors) {
       console.error(formatModuleDiagnostics(result.diagnostics));

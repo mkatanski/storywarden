@@ -69,6 +69,7 @@ export async function createLiveSession(
   const app = await createPlayApplication({
     env,
     dataFile: databaseFileIn(target.dataDir),
+    systemsRoot: options.systemsRoot,
     agentRuntime: options.agentRuntime
   });
 

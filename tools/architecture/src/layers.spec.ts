@@ -22,7 +22,6 @@ const LIBRARIES_WITHOUT_PORTS = [
   'characters',
   'checks',
   'combat',
-  'game-systems',
   'narrative',
   'play'
 ];

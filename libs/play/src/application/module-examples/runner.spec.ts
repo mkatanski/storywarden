@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import {
-  loadSystemModule,
-  loadModuleExampleEntries,
-  loadModuleExamples,
-  builtInAdvancementProviders
-} from '@storywarden/game-systems';
+  REPO_SYSTEMS_ROOT,
+  builtInAdvancementProviders,
+  loadSystemModule
+} from '@storywarden/game-systems/testing';
+import { loadModuleExampleEntries, loadModuleExamples } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
 
 function createExamplesDir() {
@@ -76,7 +76,7 @@ describe('module examples', () => {
     );
 
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(system, examplesDir, examples);
+    const results = await runModuleExamples(system, examples, REPO_SYSTEMS_ROOT);
 
     expect(examples).toHaveLength(1);
     expect(results).toEqual([
@@ -96,7 +96,7 @@ describe('module examples', () => {
       new URL('../../../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
     );
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(system, examplesDir, examples);
+    const results = await runModuleExamples(system, examples, REPO_SYSTEMS_ROOT);
 
     expect(examples).toHaveLength(9);
     expect(new Set(examples.map((example) => example.kind))).toEqual(
@@ -487,83 +487,87 @@ describe('module examples', () => {
       builtInAdvancementProviders
     );
 
-    const results = await runModuleExamples(system, '/tmp/unused', [
-      {
-        id: 'good_resolution',
-        kind: 'resolution',
-        ruleIds: ['ability_checks'],
-        characters: [
-          {
-            id: 'scout_1',
-            role: 'actor',
-            moduleSheet: {
-              identity: { name: 'Nim', archetype: 'Scout' },
-              narrative: { origin: 'Road camp' },
-              mechanics: { core: { focus: 'awareness' } }
-            },
-            derivedCache: {
-              checks: {
-                stealth: {
-                  total: 5,
-                  passive: 15
+    const results = await runModuleExamples(
+      system,
+      [
+        {
+          id: 'good_resolution',
+          kind: 'resolution',
+          ruleIds: ['ability_checks'],
+          characters: [
+            {
+              id: 'scout_1',
+              role: 'actor',
+              moduleSheet: {
+                identity: { name: 'Nim', archetype: 'Scout' },
+                narrative: { origin: 'Road camp' },
+                mechanics: { core: { focus: 'awareness' } }
+              },
+              derivedCache: {
+                checks: {
+                  stealth: {
+                    total: 5,
+                    passive: 15
+                  }
                 }
               }
             }
-          }
-        ],
-        request: {
-          method: 'check',
-          payload: {
-            profileId: 'stealth',
-            actorSubject: { kind: 'character', id: 'scout_1' },
-            actor: {
-              source: 'passive',
-              reasonCode: 'passive_threshold_met'
-            },
-            target: {
-              kind: 'dc',
-              value: 14,
-              visibility: 'hidden'
+          ],
+          request: {
+            method: 'check',
+            payload: {
+              profileId: 'stealth',
+              actorSubject: { kind: 'character', id: 'scout_1' },
+              actor: {
+                source: 'passive',
+                reasonCode: 'passive_threshold_met'
+              },
+              target: {
+                kind: 'dc',
+                value: 14,
+                visibility: 'hidden'
+              }
             }
+          },
+          expect: {
+            classification: 'success',
+            total: 15,
+            reasonCode: 'passive_threshold_met'
           }
         },
-        expect: {
-          classification: 'success',
-          total: 15,
-          reasonCode: 'passive_threshold_met'
-        }
-      },
-      {
-        id: 'bad_resource_spend',
-        kind: 'resource',
-        ruleIds: ['ability_checks'],
-        characters: [
-          {
-            id: 'scout_2',
-            role: 'actor',
-            moduleSheet: {
-              identity: { name: 'Nim', archetype: 'Scout' },
-              narrative: { origin: 'Road camp' },
-              mechanics: { core: { focus: 'awareness' } }
-            },
-            derivedCache: {}
-          }
-        ],
-        request: {
-          method: 'spend',
-          payload: {
-            characterId: 'scout_2',
+        {
+          id: 'bad_resource_spend',
+          kind: 'resource',
+          ruleIds: ['ability_checks'],
+          characters: [
+            {
+              id: 'scout_2',
+              role: 'actor',
+              moduleSheet: {
+                identity: { name: 'Nim', archetype: 'Scout' },
+                narrative: { origin: 'Road camp' },
+                mechanics: { core: { focus: 'awareness' } }
+              },
+              derivedCache: {}
+            }
+          ],
+          request: {
+            method: 'spend',
+            payload: {
+              characterId: 'scout_2',
+              resourceId: 'stamina',
+              amount: 99,
+              reasonCode: 'overreach'
+            }
+          },
+          expect: {
             resourceId: 'stamina',
-            amount: 99,
-            reasonCode: 'overreach'
+            changeKind: 'spent'
           }
-        },
-        expect: {
-          resourceId: 'stamina',
-          changeKind: 'spent'
         }
-      }
-    ]);
+      ],
+      REPO_SYSTEMS_ROOT
+    );
 
     expect(results).toHaveLength(2);
     expect(results).toEqual(

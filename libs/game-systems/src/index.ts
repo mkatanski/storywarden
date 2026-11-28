@@ -1,6 +1,20 @@
 // Public API of the game-systems library. Code outside libs/game-systems/ imports only from here.
-// It exports the data types and pure functions, the diagnostics sink class, the module checker, the
-// loading and validation of authoring examples, and the built-in advancement providers.
+// It exports the module and its providers (the built-in advancement providers, the registry of the
+// installed modules, and the module inspector port with its filesystem adapter, which module-check
+// builds until it has an application context), the data types and pure functions, the diagnostics
+// sink class, the module checker, and the loading and validation of authoring examples. The runtime
+// loads modules only through the registry, so the loader functions are not exported here; specs
+// import them from the `testing` entry point.
+export { GameSystemsModule } from './game-systems.module';
+export type { GameSystemsModuleOptions } from './game-systems.module';
+export { BuiltInAdvancementProviders } from './infrastructure/built-in-advancement-providers';
+export { GameSystemRegistry } from './infrastructure/game-system-registry';
+export {
+  ModuleInspector,
+  type InstalledModuleFolder,
+  type SystemModuleInspection
+} from './application/ports/module-inspector.port';
+export { FileSystemModuleInspector } from './infrastructure/filesystem-module-inspector';
 export {
   ModuleDiagnosticsSink,
   createModuleDiagnostic,
@@ -8,13 +22,8 @@ export {
   hasModuleErrors
 } from './domain/module-diagnostics';
 export type { ModuleDiagnostic, ModuleDiagnosticIdentity } from './domain/module-diagnostics';
-export { discoverInstalledModules } from './infrastructure/module-discovery';
-export { loadPinnedSystemModule, loadSystemModule } from './infrastructure/system-module.loader';
 export { assertContainedSegments } from './infrastructure/module-root';
 export type { LoadedSystemModule } from './application/system-module.types';
-export { inspectSystemModule } from './infrastructure/system-module-inspection';
-export type { SystemModuleInspection } from './infrastructure/system-module-inspection';
-export { resolveOptionalReadableModulePath } from './infrastructure/system-module-inspection/module-paths';
 export {
   loadModuleExampleEntries,
   loadModuleExamples
@@ -29,4 +38,4 @@ export type {
 } from './application/authoring/examples/types';
 export { validateModuleExamples } from './application/authoring/examples/validation';
 export { checkInstalledModules, parseModuleTarget } from './application/authoring/module-check';
-export { builtInAdvancementProviders } from './infrastructure/built-in-advancement-providers';
+export type { ModuleCheckDeps } from './application/authoring/module-check';

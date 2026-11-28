@@ -1,7 +1,7 @@
 import { createCharacterSchemaValidator } from '@storywarden/characters';
 import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../../../domain/module-diagnostics';
 import type { LoadedSystemModule } from '../../system-module.types';
-import { resolveOptionalReadableModulePath } from '../../../infrastructure/system-module-inspection/module-paths';
+import type { ModuleInspector } from '../../ports/module-inspector.port';
 import type { ExampleKnownIds } from './types';
 import { validateModuleExamples } from './validation';
 
@@ -35,13 +35,16 @@ function collectKnownIds(module: LoadedSystemModule): ExampleKnownIds {
  * document's shape, its character sheets against the module's character schema, and every id it
  * references against the module's rules, state definitions, resolution profiles and cadence.
  */
-export function validateLoadedModuleExamples(module: LoadedSystemModule): ModuleDiagnostic[] {
+export function validateLoadedModuleExamples(
+  module: LoadedSystemModule,
+  inspector: ModuleInspector
+): ModuleDiagnostic[] {
   const sink = new ModuleDiagnosticsSink({
     rootDir: module.rootDir,
     moduleId: module.id,
     moduleVersion: module.version
   });
-  const examplesDir = resolveOptionalReadableModulePath(sink, 'examples', 'directory', 'examples');
+  const examplesDir = inspector.resolveExamplesDir(sink);
 
   if (!examplesDir) {
     return sink.diagnostics;

@@ -1,6 +1,5 @@
 import type { AgentRuntime } from '@storywarden/core/ai';
 import type { EnvInput } from '@storywarden/core/config';
-import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
 import type { LiveSessionOptions } from '../live-session/live-session.types';
 import type { AppScope } from '../scopes';
 
@@ -25,8 +24,9 @@ export type StorywardenContext = {
   env: EnvInput;
   /** The app's options, with the application context's agent runtime. */
   options: StorywardenOptions & { agentRuntime: AgentRuntime };
-  /** The process's one app scope; its `dataDir` is the facade's data directory. */
+  /**
+   * The process's one app scope; its `dataDir` is the facade's data directory, and its registries
+   * serve every module load and campaign scope of this facade.
+   */
   appScope: AppScope;
-  /** The provider registry every module load and campaign scope of this facade uses. */
-  advancementProviders: AdvancementDerivedStateProviderRegistry;
 };

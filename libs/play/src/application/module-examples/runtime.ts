@@ -1,5 +1,4 @@
 import {
-  type AdvancementDerivedStateProviderRegistry,
   type CharacterRepository,
   type CharacterSchemaValidator,
   createCharacterSchemaValidator,
@@ -27,15 +26,17 @@ export type ExampleRuntime = {
 };
 
 /**
- * A runtime for one example: an application context of its own on a fresh in-memory database,
- * with a campaign pinned to `system`, a session, a turn and the example's characters.
+ * A runtime for one example: an application context of its own on a fresh in-memory database and
+ * `systemsRoot`, with a campaign pinned to `system`, a session, a turn and the example's
+ * characters. The campaign scope takes `system` as it is handed in, not from the context's
+ * registry, so `system` may live outside `systemsRoot`.
  */
 export async function createExampleRuntime(
   system: LoadedSystemModule,
   characters: ModuleExample['characters'],
-  advancementProviders: AdvancementDerivedStateProviderRegistry
+  systemsRoot: string
 ): Promise<ExampleRuntime> {
-  const app = await createPlayApplication({ env: {}, dataFile: ':memory:' });
+  const app = await createPlayApplication({ env: {}, dataFile: ':memory:', systemsRoot });
 
   try {
     const appScope = AppScope.fromContext(app);
@@ -81,7 +82,7 @@ export async function createExampleRuntime(
         systemModuleVersion: system.version
       },
       system,
-      advancementProviders
+      advancementProviders: appScope.advancementProviders
     });
     const { cadenceService } = new SessionScope(campaignScope, {
       sessionId,

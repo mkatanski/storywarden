@@ -1,8 +1,5 @@
 import type { AgentRuntime } from '@storywarden/core/ai';
-import type {
-  AdvancementDerivedStateProviderRegistry,
-  OwnedRuntimeCollectionsLookup
-} from '@storywarden/characters';
+import type { OwnedRuntimeCollectionsLookup } from '@storywarden/characters';
 import type { AuditEventEntry } from '@storywarden/audit';
 import type { PlayMode } from '@storywarden/campaigns';
 import type { AppPaths } from '../api/app-paths.types';
@@ -28,8 +25,9 @@ export type StandaloneLiveSession = LiveSession & {
 };
 
 /**
- * The campaign's pinned module is loaded from `systemsRoot`, here and in the MCP server process,
- * and the GM's runtime launches the MCP server from `mcpServerEntry`.
+ * The campaign's pinned module is loaded from `systemsRoot`: here through the registry of the
+ * application context (the facade's, or the one `createLiveSession` creates on `systemsRoot`), and
+ * in the MCP server process, which the GM's runtime launches from `mcpServerEntry`.
  */
 export type LiveSessionOptions = AppPaths & {
   campaignId?: string;
@@ -40,13 +38,6 @@ export type LiveSessionOptions = AppPaths & {
     stepPrompt?: string;
     suggestedStepId?: string;
   }>;
-  /**
-   * The registry the session's module is validated against and its advancement provider is
-   * resolved in; defaults to the built-in providers. It applies only in this process: the MCP
-   * server process the GM reaches the tools through always uses the built-in registry, so a custom
-   * registry here only fits a runtime that takes the tools in process.
-   */
-  advancementProviders?: AdvancementDerivedStateProviderRegistry;
   advancementDerivedStateLookup?: Record<string, unknown>;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   playMode?: PlayMode;

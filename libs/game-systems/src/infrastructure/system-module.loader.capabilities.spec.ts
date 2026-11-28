@@ -5,7 +5,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { loadSystemModule } from './system-module.loader';
 import { createModuleRoot, writeCompendiumBundle } from '../testing/module-loader-fixtures';
-import { builtInAdvancementProviders } from './built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../testing/providers';
 import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
 
 describe('loadSystemModule', () => {

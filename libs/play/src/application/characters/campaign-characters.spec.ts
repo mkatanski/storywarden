@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import {
+  REPO_SYSTEMS_ROOT,
+  loadPinnedSystemModule,
+  builtInAdvancementProviders
+} from '@storywarden/game-systems/testing';
 import { CampaignScope } from '../scopes/campaign.scope';
 import { SessionScope } from '../scopes/session.scope';
 import type { AppScope } from '../scopes/app.scope';

@@ -14,7 +14,7 @@ import {
 } from '@storywarden/characters/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { promiseTry } from '@storywarden/shared/util';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 function writeFile(filePath: string, content: string) {
   mkdirSync(path.dirname(filePath), { recursive: true });

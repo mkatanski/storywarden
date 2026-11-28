@@ -9,7 +9,7 @@ import { loadPinnedSystemModule, loadSystemModule } from './system-module.loader
 import { assertContainedSegments } from './module-root';
 import { REPO_SYSTEMS_ROOT } from '../testing/systems-root';
 import { createModuleRoot, writeCadenceDefinitions } from '../testing/module-loader-fixtures';
-import { builtInAdvancementProviders } from './built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../testing/providers';
 
 describe('loadSystemModule', () => {
   it('loads a declarative module with prompt roots and rules text', () => {

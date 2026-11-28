@@ -13,7 +13,7 @@ import {
   writeCadenceDefinitions,
   writeResolutionProfiles
 } from '../testing/module-loader-fixtures';
-import { builtInAdvancementProviders } from './built-in-advancement-providers';
+import { builtInAdvancementProviders, builtInModuleCheck } from '../testing/providers';
 
 /** Makes `examples` something the authoring checker rejects, so any read of it would surface. */
 const unreadableExamples = {
@@ -40,7 +40,7 @@ describe('inspectSystemModule and loadSystemModule', () => {
 
       makeExamples(moduleRoot);
 
-      expect(checkSystemModuleRoot(root).diagnostics).toEqual([
+      expect(checkSystemModuleRoot(root, builtInModuleCheck).diagnostics).toEqual([
         expect.objectContaining({ code: 'module_directory_invalid', file: 'examples' })
       ]);
 

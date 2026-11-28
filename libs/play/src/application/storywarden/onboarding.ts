@@ -12,9 +12,10 @@ import type { CampaignRecord, StorywardenContext } from './storywarden.types';
  * provider.
  */
 function createOnboardingScope(context: StorywardenContext, campaign: CampaignRecord) {
-  const { appScope, options, advancementProviders } = context;
+  const { appScope, options } = context;
+  const { advancementProviders } = appScope;
   // A campaign pinned to a missing system fails with `Installed system not found: <id>@<version>`.
-  const system = loadInstalledSystem(options.systemsRoot, campaign, advancementProviders);
+  const system = loadInstalledSystem(appScope.systems, campaign);
 
   return new CampaignScope(appScope, {
     campaign,
@@ -34,9 +35,9 @@ export function openSessionForCampaign(
   context: StorywardenContext,
   campaign: CampaignRecord
 ): Promise<SessionOpened> {
-  const { env, options, appScope, advancementProviders } = context;
+  const { env, options, appScope } = context;
 
-  return openCampaignSession({ env, options, appScope, advancementProviders }, campaign);
+  return openCampaignSession({ env, options, appScope }, campaign);
 }
 
 /**

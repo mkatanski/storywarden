@@ -27,7 +27,7 @@ export const LAYER_IMPORTS = {
  * moves its library's interfaces to `application/ports/` and adds the library here; SW-83 adds the
  * last one and deletes the list.
  */
-export const LIBRARIES_WITH_PORTS = ['audit', 'rules'];
+export const LIBRARIES_WITH_PORTS = ['audit', 'game-systems', 'rules'];
 
 /**
  * Folders that only specs import, by library. Module examples are authoring-only: nothing on the

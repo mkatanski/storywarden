@@ -5,6 +5,7 @@ import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
 import { RulesModule } from '@storywarden/rules';
+import { GameSystemsModule } from '@storywarden/game-systems';
 import { databaseFileIn } from './application/live-session/session-setup';
 import { ContextPortsModule } from './context-ports.module';
 
@@ -16,6 +17,11 @@ export type PlayModuleOptions = {
    * resolved against the working directory.
    */
   readonly dataFile?: string;
+  /**
+   * The folder of the installed system modules, which the entry point resolves (`AppPaths`); specs
+   * pass the repository's.
+   */
+  readonly systemsRoot: string;
   /** Replaces the configured provider's agent runtime; specs pass a scripted one. */
   readonly agentRuntime?: AgentRuntime;
 };
@@ -27,8 +33,9 @@ export type PlayModuleOptions = {
  */
 @Module({})
 export class PlayModule {
-  static forRoot({ env, dataFile, agentRuntime }: PlayModuleOptions): DynamicModule {
+  static forRoot({ env, dataFile, systemsRoot, agentRuntime }: PlayModuleOptions): DynamicModule {
     const ai = AiModule.forRoot({ agentRuntime });
+    const gameSystems = GameSystemsModule.forRoot({ systemsRoot });
 
     return {
       module: PlayModule,
@@ -45,7 +52,8 @@ export class PlayModule {
         }),
         AuditModule,
         RulesModule,
-        ContextPortsModule
+        gameSystems,
+        ContextPortsModule.forRoot(gameSystems)
       ]
     };
   }

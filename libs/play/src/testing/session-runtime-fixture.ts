@@ -2,8 +2,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { defined } from '@storywarden/shared/testing';
-import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import {
+  REPO_SYSTEMS_ROOT,
+  loadPinnedSystemModule,
+  builtInAdvancementProviders
+} from '@storywarden/game-systems/testing';
 import type { AppScope } from '../application/scopes/app.scope';
 import { CampaignScope } from '../application/scopes/campaign.scope';
 import type { SessionScopeInput } from '../application/scopes/session.scope';

@@ -1,11 +1,8 @@
 import { toErrorMessage } from '@storywarden/shared/util';
-import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
-import {
-  type LoadedSystemModule,
-  builtInAdvancementProviders,
-  loadModuleExamples,
-  type ModuleExample,
-  type ModuleExampleRunResult
+import type {
+  LoadedSystemModule,
+  ModuleExample,
+  ModuleExampleRunResult
 } from '@storywarden/game-systems';
 import { executeExample } from './run-handlers';
 import { createExampleRuntime, type ExampleRuntime } from './runtime';
@@ -37,12 +34,12 @@ function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
 async function runSingleExample(
   system: LoadedSystemModule,
   example: ModuleExample,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
+  systemsRoot: string
 ): Promise<ModuleExampleRunResult> {
   let runtime: ExampleRuntime | undefined;
 
   try {
-    runtime = await createExampleRuntime(system, example.characters, advancementProviders);
+    runtime = await createExampleRuntime(system, example.characters, systemsRoot);
 
     // Await before `finally` closes the runtime: cadence examples resolve asynchronously.
     const actual = await executeExample(runtime, example);
@@ -60,20 +57,20 @@ async function runSingleExample(
 }
 
 /**
- * Runs each example against a fresh in-memory runtime of `system`. `advancementProviders` should
- * be the registry `system` was loaded against; it defaults to the built-in one.
+ * Runs each example against a fresh in-memory runtime of `system`, loaded against the built-in
+ * advancement providers. Each runtime is an application context on `systemsRoot`, which specs take
+ * from `@storywarden/game-systems/testing`.
  */
 export async function runModuleExamples(
   system: LoadedSystemModule,
-  examplesDir: string,
-  examples = loadModuleExamples(examplesDir),
-  advancementProviders: AdvancementDerivedStateProviderRegistry = builtInAdvancementProviders
+  examples: ModuleExample[],
+  systemsRoot: string
 ) {
   const results: ModuleExampleRunResult[] = [];
 
   for (const example of examples) {
     try {
-      results.push(await runSingleExample(system, example, advancementProviders));
+      results.push(await runSingleExample(system, example, systemsRoot));
     } catch (error) {
       results.push({
         id: example.id,

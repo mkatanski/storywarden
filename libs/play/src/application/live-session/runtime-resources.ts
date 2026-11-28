@@ -1,5 +1,4 @@
-import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
-import { loadPinnedSystemModule } from '@storywarden/game-systems';
+import type { GameSystemRegistry } from '@storywarden/game-systems';
 import {
   type CampaignRepository,
   loadCampaignPolicy,
@@ -18,21 +17,19 @@ type PersistedCampaignConfig = {
   activePolicyVersion: number;
 };
 
-/** Loads the pinned system module, the active policy file and the prompt bundle of a campaign. */
+/**
+ * The pinned system module (from the registry, which loads it once), the active policy file and
+ * the prompt bundle of a campaign.
+ */
 export function loadCampaignRuntimeResources(input: {
   campaign: PersistedCampaignConfig;
   campaignId: string;
   dataDir: string;
-  systemsRoot: string;
-  advancementProviders: AdvancementDerivedStateProviderRegistry;
+  systems: GameSystemRegistry;
 }) {
   const campaignDir = buildCampaignDir(input.dataDir, input.campaignId);
-  const system = loadPinnedSystemModule(
-    input.systemsRoot,
-    input.campaign.systemModuleId,
-    input.campaign.systemModuleVersion,
-    input.advancementProviders
-  );
+  const { systemModuleId, systemModuleVersion } = input.campaign;
+  const system = input.systems.get({ systemModuleId, systemModuleVersion });
 
   const policy = loadCampaignPolicy({
     campaignDir: toDirectoryUrl(campaignDir),
@@ -60,13 +57,12 @@ export type CurrentCampaignResourcesDeps = {
   campaigns: CampaignRepository;
   campaignId: string;
   dataDir: string;
-  systemsRoot: string;
-  advancementProviders: AdvancementDerivedStateProviderRegistry;
+  systems: GameSystemRegistry;
 };
 
 /** Reloads the resources from the campaign row as it is now, so policy activation takes effect. */
 export function loadCurrentCampaignRuntimeResources(deps: CurrentCampaignResourcesDeps) {
-  const { campaigns, campaignId, dataDir, systemsRoot, advancementProviders } = deps;
+  const { campaigns, campaignId, dataDir, systems } = deps;
   const campaign = campaigns.get(campaignId);
 
   if (!campaign) {
@@ -77,7 +73,6 @@ export function loadCurrentCampaignRuntimeResources(deps: CurrentCampaignResourc
     campaign,
     campaignId,
     dataDir,
-    systemsRoot,
-    advancementProviders
+    systems
   });
 }

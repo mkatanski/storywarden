@@ -1,14 +1,9 @@
 import {
-  type AdvancementDerivedStateProviderRegistry,
   assertAdvancementDerivedStateLookupConfigured,
+  createDefaultAdvancementLookup,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
-import {
-  loadPinnedSystemModule,
-  assertContainedSegments,
-  type LoadedSystemModule,
-  builtInAdvancementProviders
-} from '@storywarden/game-systems';
+import { assertContainedSegments } from '@storywarden/game-systems';
 import type { ToolRegistry } from '@storywarden/core/mcp';
 import { createPlayApplication } from '../../play-application';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
@@ -19,42 +14,21 @@ import { readTurnContextMetadata } from '../../infrastructure/turn-context-file'
 type PersistentToolRegistryOptions = {
   campaignId: string;
   dataFile: string;
+  /** The folder the pinned module `systemId@systemVersion` is loaded from. */
   systemsRoot: string;
   systemId: string;
   systemVersion: string;
   sessionId: string;
   turnContextFile?: string;
-  /** The registry the pinned module is validated against; defaults to the built-in providers. */
-  advancementProviders?: AdvancementDerivedStateProviderRegistry;
   /**
-   * The module `systemId@systemVersion` under `systemsRoot`, when the caller has loaded it with
-   * the same registry already. Otherwise it is loaded here, after the campaign and session checks.
-   * A module with another id or version is refused.
+   * The lookup the derived-state service reads. A module with an advancement provider needs one:
+   * without it the registry is refused, unless `defaultAdvancementLookup` asks for the default
+   * lookup of the module's provider, as the MCP server process does.
    */
-  system?: LoadedSystemModule;
   advancementDerivedStateLookup?: Record<string, unknown>;
+  defaultAdvancementLookup?: boolean;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
 };
-
-/** The module the caller passed, checked against the requested pin, or else the loaded one. */
-function resolvePinnedSystem(
-  options: PersistentToolRegistryOptions,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
-): LoadedSystemModule {
-  const { system, systemsRoot, systemId, systemVersion } = options;
-
-  if (!system) {
-    return loadPinnedSystemModule(systemsRoot, systemId, systemVersion, advancementProviders);
-  }
-
-  if (system.id !== systemId || system.version !== systemVersion) {
-    throw new Error(
-      `createPersistentToolRegistry was given the module ${system.id}@${system.version}, but registry requested ${systemId}@${systemVersion}`
-    );
-  }
-
-  return system;
-}
 
 /** The tools of one session, served from an application context of their own. */
 export type SessionTools = {
@@ -98,11 +72,19 @@ function buildSessionToolRegistry(
     );
   }
 
-  const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
-  const system = resolvePinnedSystem(options, advancementProviders);
+  const { advancementProviders } = appScope;
+  const system = appScope.systems.get({
+    systemModuleId: options.systemId,
+    systemModuleVersion: options.systemVersion
+  });
+  const advancementDerivedStateLookup =
+    options.advancementDerivedStateLookup ??
+    (options.defaultAdvancementLookup
+      ? createDefaultAdvancementLookup(system, advancementProviders)
+      : undefined);
   assertAdvancementDerivedStateLookupConfigured({
     system,
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    advancementDerivedStateLookup,
     consumer: 'createPersistentToolRegistry'
   });
 
@@ -110,7 +92,7 @@ function buildSessionToolRegistry(
     campaign,
     system,
     advancementProviders,
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
+    advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
   });
   const sessionScope = new SessionScope(campaignScope, {
@@ -136,7 +118,11 @@ export async function createPersistentToolRegistry(
 ): Promise<SessionTools> {
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
 
-  const app = await createPlayApplication({ env: {}, dataFile: options.dataFile });
+  const app = await createPlayApplication({
+    env: {},
+    dataFile: options.dataFile,
+    systemsRoot: options.systemsRoot
+  });
 
   try {
     return {

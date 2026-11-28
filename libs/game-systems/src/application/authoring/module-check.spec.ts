@@ -15,6 +15,7 @@ import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
 } from '../../testing/module-check-fixtures';
+import { builtInModuleCheck } from '../../testing/providers';
 
 function writeModuleManifest(rootDir: string, lines: string[]) {
   writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
@@ -117,7 +118,10 @@ describe('module diagnostics', () => {
   });
 
   it('returns structured diagnostics for invalid module roots', () => {
-    const result = checkSystemModuleRoot(pathToFileURL(createBrokenModuleRoot() + path.sep));
+    const result = checkSystemModuleRoot(
+      pathToFileURL(createBrokenModuleRoot() + path.sep),
+      builtInModuleCheck
+    );
 
     expect(result.diagnostics.length).toBeGreaterThan(0);
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
@@ -135,8 +139,8 @@ describe('module diagnostics', () => {
     );
 
     const root = pathToFileURL(rootDir + path.sep);
-    const first = checkSystemModuleRoot(root);
-    const second = checkSystemModuleRoot(root);
+    const first = checkSystemModuleRoot(root, builtInModuleCheck);
+    const second = checkSystemModuleRoot(root, builtInModuleCheck);
 
     expect(formatModuleDiagnostics(first.diagnostics)).toBe('');
     expect(formatModuleDiagnostics(second.diagnostics)).toBe('');
@@ -173,7 +177,7 @@ describe('module diagnostics', () => {
       '    - rules_compendium_access'
     ]);
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -190,7 +194,8 @@ describe('module diagnostics', () => {
 
   it('returns structured diagnostics for malformed character creation documents', () => {
     const result = checkSystemModuleRoot(
-      pathToFileURL(createMalformedCreationModuleRoot() + path.sep)
+      pathToFileURL(createMalformedCreationModuleRoot() + path.sep),
+      builtInModuleCheck
     );
 
     expect(result.diagnostics.length).toBeGreaterThan(0);
@@ -201,7 +206,7 @@ describe('module diagnostics', () => {
   it('requires rules_compendium_access when compendium is declared', () => {
     const rootDir = createModuleRootWithCompendiumMissingCapability();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -220,7 +225,7 @@ describe('module diagnostics', () => {
   it('rejects rules_compendium_access without a compendium block', () => {
     const rootDir = createModuleRootWithCapabilityMissingCompendium();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -238,7 +243,8 @@ describe('module diagnostics', () => {
     const result = checkSystemModuleRoot(
       pathToFileURL(
         createModuleRootWithAdvancementDerivedStateProvider('unknown_provider') + path.sep
-      )
+      ),
+      builtInModuleCheck
     );
 
     expect(result.diagnostics).toEqual(
@@ -260,6 +266,7 @@ describe('module diagnostics', () => {
     const result = checkInstalledModules({
       systemsRoot: new URL('../../../../../systems/', import.meta.url),
       target: parseModuleTarget('dnd5e-basic@1.0.0'),
+      inspector: builtInModuleCheck.inspector,
       advancementProviders: {}
     });
 
@@ -304,7 +311,8 @@ describe('module diagnostics', () => {
   it('validates the richer reference module through checkInstalledModules', () => {
     const result = checkInstalledModules({
       systemsRoot: new URL('../../../../../systems/', import.meta.url),
-      target: parseModuleTarget('reference-adventure@0.1.0')
+      target: parseModuleTarget('reference-adventure@0.1.0'),
+      ...builtInModuleCheck
     });
 
     expect(result.hasErrors).toBe(false);
@@ -318,7 +326,8 @@ describe('module diagnostics', () => {
 
   it('formats the installed module check output with both bundled modules', () => {
     const result = checkInstalledModules({
-      systemsRoot: new URL('../../../../../systems/', import.meta.url)
+      systemsRoot: new URL('../../../../../systems/', import.meta.url),
+      ...builtInModuleCheck
     });
 
     expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');

@@ -21,9 +21,7 @@ export function createCampaign(
   const { systemId, systemVersion, playMode } = input;
   const name = input.name.trim();
 
-  const { systemsRoot } = context.options;
-
-  if (!findInstalledSystem(systemsRoot, systemId, systemVersion, context.advancementProviders)) {
+  if (!findInstalledSystem(context.appScope.systems, systemId, systemVersion)) {
     return { ok: false, error: { kind: 'system_not_installed', systemId, systemVersion } };
   }
 

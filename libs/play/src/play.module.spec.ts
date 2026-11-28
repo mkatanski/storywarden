@@ -11,7 +11,11 @@ import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/c
 import { createScriptedAgentRuntime, seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
+import { AdvancementProviders } from '@storywarden/characters';
+import { BuiltInAdvancementProviders, GameSystemRegistry } from '@storywarden/game-systems';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createPlayApplication } from './play-application';
+import type { PlayModuleOptions } from './play.module';
 
 const tempDirs: string[] = [];
 const openApps: INestApplicationContext[] = [];
@@ -22,8 +26,9 @@ async function createTempDir() {
   return dir;
 }
 
-async function create(options: Parameters<typeof createPlayApplication>[0]) {
-  const app = await createPlayApplication(options);
+/** The context of `PlayModule` on the repository's `systems/`, closed after the test. */
+async function create(options: Omit<PlayModuleOptions, 'systemsRoot'>) {
+  const app = await createPlayApplication({ ...options, systemsRoot: REPO_SYSTEMS_ROOT });
   openApps.push(app);
   return app;
 }
@@ -73,6 +78,18 @@ describe('PlayModule', () => {
     expect(rules.search('stealth', { packId: 'demo@0.1.0' })).toHaveLength(1);
   });
 
+  it('provides the game systems registry on its systems root, and binds the advancement providers port', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const builtIn = app.get<BuiltInAdvancementProviders>(BuiltInAdvancementProviders);
+
+    expect(app.get<AdvancementProviders>(AdvancementProviders)).toBe(builtIn);
+    expect(
+      app
+        .get<GameSystemRegistry>(GameSystemRegistry)
+        .get({ systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' })
+    ).toMatchObject({ id: 'example-fantasy', version: '0.2.0' });
+  });
+
   it('opens the database file and serves the agent runtime it is given', async () => {
     const dataFile = path.join(await createTempDir(), 'elsewhere.sqlite');
     const { runtime } = createScriptedAgentRuntime();
@@ -88,7 +105,8 @@ describe('PlayModule', () => {
 
     await expect(
       createPlayApplication({
-        env: { CODEX_DM_DATA_DIR: dataDir, CODEX_DM_PROVIDER: 'openai_api' }
+        env: { CODEX_DM_DATA_DIR: dataDir, CODEX_DM_PROVIDER: 'openai_api' },
+        systemsRoot: REPO_SYSTEMS_ROOT
       })
     ).rejects.toThrow('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
     expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
@@ -110,9 +128,9 @@ describe('PlayModule', () => {
       exports: [AgentRuntime]
     });
 
-    await expect(createPlayApplication({ env: { CODEX_DM_DATA_DIR: dataDir } })).rejects.toThrow(
-      'provider unavailable'
-    );
+    await expect(
+      createPlayApplication({ env: { CODEX_DM_DATA_DIR: dataDir }, systemsRoot: REPO_SYSTEMS_ROOT })
+    ).rejects.toThrow('provider unavailable');
     expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
   });
 });
