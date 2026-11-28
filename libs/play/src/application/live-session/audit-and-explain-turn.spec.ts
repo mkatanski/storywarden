@@ -41,7 +41,7 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
 
-    expect(session.getAudit()).toEqual([]);
+    await expect(session.getAudit()).resolves.toEqual([]);
   });
 
   it('returns structured explanation entries from getAudit', async () => {
@@ -79,7 +79,7 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    expect(session.getAudit()).toEqual([
+    await expect(session.getAudit()).resolves.toEqual([
       expect.objectContaining({
         explanationRef: 'exp-hidden-dc',
         decisionKind: 'hidden_dc',
@@ -125,7 +125,7 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    const audit = session.getAudit();
+    const audit = await session.getAudit();
 
     expect(audit).toHaveLength(2);
     expect(audit).toEqual(
@@ -183,7 +183,7 @@ describe('createLiveSession', () => {
       eventLog.append(session.session.id, 'public_noise', { index });
     }
 
-    expect(session.getAudit()).toEqual([
+    await expect(session.getAudit()).resolves.toEqual([
       expect.objectContaining({
         explanationRef: 'exp-older',
         decisionKind: 'hidden_dc',
@@ -230,7 +230,7 @@ describe('createLiveSession', () => {
       outcomeEventId: latestTurn.gmResponseEventId
     });
 
-    expect(session.explainTurn('latest')).toEqual(
+    await expect(session.explainTurn('latest')).resolves.toEqual(
       expect.objectContaining({
         turnId: latestTurn.id,
         policyVersionId: latestTurn.policyVersionId,
@@ -305,8 +305,8 @@ describe('createLiveSession', () => {
       visibility: 'owner_audit'
     });
 
-    expect(session.getAudit()).toEqual(expect.arrayContaining([influenceEntry]));
-    expect(session.explainTurn('latest')).toEqual(
+    await expect(session.getAudit()).resolves.toEqual(expect.arrayContaining([influenceEntry]));
+    await expect(session.explainTurn('latest')).resolves.toEqual(
       expect.objectContaining({ explanations: [influenceEntry] })
     );
 
@@ -435,8 +435,8 @@ describe('createLiveSession', () => {
       visibility: 'owner_audit'
     });
 
-    expect(session.getAudit()).toEqual(expect.arrayContaining([recoveredEntry]));
-    expect(session.explainTurn('latest')).toEqual(
+    await expect(session.getAudit()).resolves.toEqual(expect.arrayContaining([recoveredEntry]));
+    await expect(session.explainTurn('latest')).resolves.toEqual(
       expect.objectContaining({ turnId: turn.id, explanations: [recoveredEntry] })
     );
 
@@ -462,7 +462,7 @@ describe('createLiveSession', () => {
 
     await session.runGmTurn('Look around carefully.');
 
-    expect(session.explainTurn('latest')).toEqual({
+    await expect(session.explainTurn('latest')).resolves.toEqual({
       turnId: expect.any(String),
       sequence: 1,
       policyVersionId: 1,
@@ -509,10 +509,10 @@ describe('createLiveSession', () => {
       throw new Error('Expected a recorded turn');
     }
 
-    expect(firstSession.explainTurn(foreignTurn.id)).toEqual(
+    await expect(firstSession.explainTurn(foreignTurn.id)).resolves.toEqual(
       expect.objectContaining({ turnId: foreignTurn.id, explanations: [] })
     );
-    expect(secondSession.explainTurn(foreignTurn.id)).toBeNull();
-    expect(secondSession.explainTurn('latest')).toBeNull();
+    await expect(secondSession.explainTurn(foreignTurn.id)).resolves.toBeNull();
+    await expect(secondSession.explainTurn('latest')).resolves.toBeNull();
   });
 });

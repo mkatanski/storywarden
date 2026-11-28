@@ -1,4 +1,5 @@
 import { CreateCampaignCommand, GetCampaignQuery } from '@storywarden/campaigns';
+import { GetSystemModuleQuery } from '@storywarden/game-systems';
 import type { CampaignOnboarding, CreateCampaignInput, ResumeOutcome } from '../api/handles.types';
 import type {
   CampaignNotFound,
@@ -8,7 +9,7 @@ import type {
 } from '../api/results.types';
 import { createCampaignOnboarding } from './onboarding';
 import { openCampaignSession } from './session-opening';
-import { findInstalledSystem, loadInstalledSystem } from './systems';
+import { findInstalledSystem } from './systems';
 import type { StorywardenContext } from './storywarden.types';
 
 /**
@@ -59,7 +60,12 @@ export async function resumeCampaign(
     return { ok: false, error: { kind: 'campaign_not_found', campaignId } };
   }
 
-  loadInstalledSystem(context.systems, campaign);
+  await context.queryBus.execute(
+    new GetSystemModuleQuery({
+      systemModuleId: campaign.systemModuleId,
+      systemModuleVersion: campaign.systemModuleVersion
+    })
+  );
 
   const onboarding = createCampaignOnboarding(context, campaign);
 

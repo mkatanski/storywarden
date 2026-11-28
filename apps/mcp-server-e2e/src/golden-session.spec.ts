@@ -99,7 +99,7 @@ describe('golden session', () => {
     await expect(session.runGmTurn('I wade to the cracked door and listen.')).resolves.toEqual({
       text: LISTEN_REPLY
     });
-    expect(session.searchRules('initiative')).toEqual({ title: 'Encounter Flow' });
+    await expect(session.searchRules('initiative')).resolves.toEqual({ title: 'Encounter Flow' });
     await expect(session.saveCheckpoint('before-door')).resolves.toEqual({
       id: expect.any(String),
       label: 'before-door'
@@ -146,7 +146,7 @@ describe('golden session', () => {
     ]);
 
     // Hidden mechanics written by the server show up in the audit; public ones stay out of it.
-    expect(readOwnerAudit(session)).toEqual([
+    await expect(readOwnerAudit(session)).resolves.toEqual([
       { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
     ]);
   });

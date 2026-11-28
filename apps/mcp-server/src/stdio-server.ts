@@ -24,7 +24,7 @@ export class StdioServer implements OnModuleDestroy {
 
   /** Opens the session's tools, registers each of them and connects the stdio transport. */
   async serve(): Promise<void> {
-    for (const tool of this.sessionTools.open().tools) {
+    for (const tool of (await this.sessionTools.open()).tools) {
       this.server.registerTool(
         tool.name,
         { description: tool.description, inputSchema: tool.input, outputSchema: tool.output },

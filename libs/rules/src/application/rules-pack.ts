@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import type { RulesSystem } from './ports/rules-system-source.port';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { RulesSystem, RulesSystemSource } from './ports/rules-system-source.port';
 import {
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
@@ -74,6 +75,14 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
 /** The id of the rules pack built from a system module: `<id>@<version>`. */
 export function rulesPackIdOf(system: Pick<RulesSystem, 'id' | 'version'>): string {
   return `${system.id}@${system.version}`;
+}
+
+/**
+ * The id of the rules pack of the module `campaign` is pinned to: the one pack the campaign's
+ * rules and compendium lookups read.
+ */
+export function pinnedRulesPackId(systems: RulesSystemSource, campaign: CampaignContext): string {
+  return rulesPackIdOf(systems.get(campaign.system));
 }
 
 export function createRulesPackFromModule(input: RulesSystem): RulesPack {

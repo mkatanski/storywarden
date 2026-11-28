@@ -195,7 +195,7 @@ export class LiveSessionSetups {
       new EnsureSessionCommand(campaign, sessionId, options.sessionTitle ?? DEFAULT_SESSION_TITLE)
     );
     this.narrativeInfluenceService.drainPending(session);
-    this.startup.run(session);
+    await this.startup.run(session);
 
     // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
     // supports.

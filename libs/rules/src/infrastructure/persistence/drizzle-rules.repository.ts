@@ -9,7 +9,7 @@ import type {
   GetRelatedInput,
   PlayBundle,
   RelatedRecordResult,
-  RulesSearchOptions,
+  RulesSearchInput,
   RulesSectionResult,
   SearchCompendiumInput
 } from '../../domain/rules-lookup.types';
@@ -58,8 +58,8 @@ export class DrizzleRulesRepository extends RulesRepository {
     });
   }
 
-  override search(term: string, options: RulesSearchOptions = {}): RulesSectionResult[] {
-    return this.sections.search(term, options);
+  override search(input: RulesSearchInput): RulesSectionResult[] {
+    return this.sections.search(input);
   }
 
   override getCompendiumEntry(input: CompendiumLookupInput): CompendiumRecord | null {

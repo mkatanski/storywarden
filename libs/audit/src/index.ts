@@ -1,7 +1,8 @@
 // Public API of the audit library. Code outside libs/audit/ imports only from here.
-// It exports the module, its ports (the injection tokens of its repositories), the data types and
-// pure functions. The module binds the ports to the `Drizzle*` classes, so they are not exported
-// here; specs import them from the `testing` entry point.
+// It exports the module, its ports (the injection tokens of its repositories), the commands and
+// queries other projects dispatch, and the data types. The module binds the ports to the
+// `Drizzle*` classes, so they are not exported here; specs import them from the `testing` entry
+// point.
 export { AuditModule } from './audit.module';
 export { EventLogRepository } from './application/ports/event-log.repository';
 export {
@@ -15,12 +16,17 @@ export {
   type RecordGmResponseEventIdInput,
   type StartTurnInput
 } from './application/ports/turn.repository';
-export { buildTurnExplanationDossier } from './domain/turn-explanation-dossier';
-export { collectOwnerAuditEntries } from './domain/owner-audit';
+export { CompleteTurnCommand } from './application/commands/complete-turn.command';
+export { FailTurnCommand } from './application/commands/fail-turn.command';
+export { RecordGmResponseCommand } from './application/commands/record-gm-response.command';
+export { StartTurnCommand } from './application/commands/start-turn.command';
+export { GetOwnerAuditQuery } from './application/queries/get-owner-audit.query';
+export { GetTurnExplanationQuery } from './application/queries/get-turn-explanation.query';
 export type { StartedTurn, TurnRecord } from './domain/turn.types';
 export type {
   AuditEventEntry,
   EventMetadata,
   OwnerAuditEntry,
+  OwnerAuditItem,
   TurnExplanationDossier
 } from './domain/audit.types';

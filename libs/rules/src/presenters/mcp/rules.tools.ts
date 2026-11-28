@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { EventLogRepository } from '@storywarden/audit';
 import { LINKED_RULE_KIND } from '../../domain/rules.types';
-import { RulesRepository } from '../../application/ports/rules.repository';
-import { RulesSystemSource } from '../../application/ports/rules-system-source.port';
-import { rulesPackIdOf } from '../../application/rules-pack';
+import { LookUpRulesCommand } from '../../application/commands/look-up-rules.command';
+import { GetCompendiumEntryQuery } from '../../application/queries/get-compendium-entry.query';
+import { GetCompendiumRecordsQuery } from '../../application/queries/get-compendium-records.query';
+import { GetPlayBundleQuery } from '../../application/queries/get-play-bundle.query';
+import { GetRelatedRecordsQuery } from '../../application/queries/get-related-records.query';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -167,14 +168,14 @@ const buildPlayRulesBundleOutput = z.object({
 
 /**
  * The tools for rules sections and compendium entries, each scoped to the rules pack of the
- * module the session's campaign is pinned to; a rules lookup is logged in the session's event log.
+ * module the session's campaign is pinned to. A rules lookup is a command, because it logs the
+ * lookup in the session's event log; the compendium tools dispatch queries.
  */
 @Injectable()
 export class RulesTools {
   constructor(
-    private readonly rules: RulesRepository,
-    private readonly systems: RulesSystemSource,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -183,17 +184,11 @@ export class RulesTools {
     input: lookupRulesInput,
     output: lookupRulesOutput
   })
-  lookupRules(
+  async lookupRules(
     { query }: z.output<typeof lookupRulesInput>,
     session: SessionContext
   ): Promise<z.output<typeof lookupRulesOutput>> {
-    return promiseTry(() => {
-      const hits = this.rules.search(query, { packId: this.packIdOf(session) }).slice(0, 5);
-
-      this.eventLog.append(session.sessionId, 'rules_lookup', { query });
-
-      return { hits };
-    });
+    return { hits: await this.commandBus.execute(new LookUpRulesCommand(session, query)) };
   }
 
   @Tool({
@@ -202,17 +197,11 @@ export class RulesTools {
     input: getCompendiumEntryInput,
     output: getCompendiumEntryOutput
   })
-  getCompendiumEntry(
-    { kind, idOrName }: z.output<typeof getCompendiumEntryInput>,
+  async getCompendiumEntry(
+    input: z.output<typeof getCompendiumEntryInput>,
     session: SessionContext
   ): Promise<z.output<typeof getCompendiumEntryOutput>> {
-    return promiseTry(() => ({
-      entry: this.rules.getCompendiumEntry({
-        packId: this.packIdOf(session),
-        kind,
-        idOrName
-      })
-    }));
+    return { entry: await this.queryBus.execute(new GetCompendiumEntryQuery(session, input)) };
   }
 
   @Tool({
@@ -221,13 +210,11 @@ export class RulesTools {
     input: searchCompendiumInput,
     output: searchCompendiumOutput
   })
-  searchCompendium(
+  async searchCompendium(
     input: z.output<typeof searchCompendiumInput>,
     session: SessionContext
   ): Promise<z.output<typeof searchCompendiumOutput>> {
-    return promiseTry(() => ({
-      records: this.rules.searchCompendium({ packId: this.packIdOf(session), ...input })
-    }));
+    return { records: await this.queryBus.execute(new GetCompendiumRecordsQuery(session, input)) };
   }
 
   @Tool({
@@ -236,13 +223,11 @@ export class RulesTools {
     input: getRelatedCompendiumInput,
     output: getRelatedCompendiumOutput
   })
-  getRelatedCompendium(
+  async getRelatedCompendium(
     input: z.output<typeof getRelatedCompendiumInput>,
     session: SessionContext
   ): Promise<z.output<typeof getRelatedCompendiumOutput>> {
-    return promiseTry(() => ({
-      related: this.rules.getRelated({ packId: this.packIdOf(session), ...input })
-    }));
+    return { related: await this.queryBus.execute(new GetRelatedRecordsQuery(session, input)) };
   }
 
   @Tool({
@@ -251,21 +236,10 @@ export class RulesTools {
     input: buildPlayRulesBundleInput,
     output: buildPlayRulesBundleOutput
   })
-  buildPlayRulesBundle(
-    { recipeId, focusRefs }: z.output<typeof buildPlayRulesBundleInput>,
+  async buildPlayRulesBundle(
+    input: z.output<typeof buildPlayRulesBundleInput>,
     session: SessionContext
   ): Promise<z.output<typeof buildPlayRulesBundleOutput>> {
-    return promiseTry(() => ({
-      bundle: this.rules.buildPlayBundle({
-        packId: this.packIdOf(session),
-        recipeId,
-        focusRefs
-      })
-    }));
-  }
-
-  /** The rules pack of the module the session's campaign is pinned to. */
-  private packIdOf(session: SessionContext): string {
-    return rulesPackIdOf(this.systems.get(session.system));
+    return { bundle: await this.queryBus.execute(new GetPlayBundleQuery(session, input)) };
   }
 }

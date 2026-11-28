@@ -1,4 +1,5 @@
 import type { Visibility } from '@storywarden/shared/domain';
+import type { AuditEventEntry, OwnerAuditEntry, OwnerAuditItem } from './audit.types';
 
 function getCreatedAt(entry: { createdAt?: string | null }) {
   return typeof entry.createdAt === 'string' ? entry.createdAt : null;
@@ -51,4 +52,18 @@ export function collectOwnerAuditEntries<
   T extends { visibility: Visibility; createdAt?: string | null; eventId?: number }
 >(entries: T[]) {
   return entries.filter((entry) => entry.visibility !== 'public').sort(compareOwnerAuditEntries);
+}
+
+/**
+ * The owner audit of a session: its structured explanations, plus the hidden events that no
+ * explanation covers (policy changes, for example), newest first and without public entries.
+ */
+export function ownerAuditOf(
+  explanations: OwnerAuditEntry[],
+  hiddenEvents: AuditEventEntry[]
+): OwnerAuditItem[] {
+  const explainedEventIds = new Set(explanations.map((entry) => entry.eventId));
+  const unexplainedEvents = hiddenEvents.filter((entry) => !explainedEventIds.has(entry.eventId));
+
+  return collectOwnerAuditEntries<OwnerAuditItem>([...explanations, ...unexplainedEvents]);
 }

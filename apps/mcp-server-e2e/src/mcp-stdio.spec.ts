@@ -196,7 +196,7 @@ describe('MCP server over stdio', () => {
       reasonCode: 'goblin_scimitar_hit'
     });
 
-    expect(readOwnerAudit(session)).toEqual([
+    await expect(readOwnerAudit(session)).resolves.toEqual([
       { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' }
     ]);
   });

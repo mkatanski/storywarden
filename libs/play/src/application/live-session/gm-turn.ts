@@ -1,5 +1,12 @@
+import type { CommandBus } from '@nestjs/cqrs';
 import type { SessionContext } from '@storywarden/shared/domain';
-import type { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import {
+  CompleteTurnCommand,
+  FailTurnCommand,
+  RecordGmResponseCommand,
+  StartTurnCommand,
+  type EventLogRepository
+} from '@storywarden/audit';
 import { appendRecap, type SessionRepository } from '@storywarden/campaigns';
 import type { NarrativeInfluenceService } from '@storywarden/narrative';
 import type { Narration } from '../api/views.types';
@@ -12,10 +19,11 @@ import type { LiveSessionState } from './live-session.types';
 export type GmTurnDeps = {
   sessionId: string;
   sessions: SessionRepository;
-  turns: TurnRepository;
+  /** Dispatches audit's turn commands. */
+  commandBus: CommandBus;
   eventLog: EventLogRepository;
   narrativeInfluenceService: NarrativeInfluenceService;
-  /** The session as the narrative influence service takes it, with the turn in progress. */
+  /** The session as the turn commands and the narrative influence service take it. */
   session: SessionContext;
   state: LiveSessionState;
   gm: GmSession;
@@ -23,21 +31,23 @@ export type GmTurnDeps = {
   buildNarrationContext: (input: NarrationContextInput) => Promise<GmRunContext>;
 };
 
-function failTurnSafely(
-  turns: TurnRepository,
+async function failTurnSafely(
+  deps: Pick<GmTurnDeps, 'commandBus' | 'session'>,
   input: {
     turnId: string;
     playerInputEventId?: number | null;
     gmResponseEventId?: number | null;
   },
   originalError: unknown
-): never {
+): Promise<never> {
   try {
-    turns.fail({
-      id: input.turnId,
-      playerInputEventId: input.playerInputEventId,
-      gmResponseEventId: input.gmResponseEventId
-    });
+    await deps.commandBus.execute(
+      new FailTurnCommand(deps.session, {
+        id: input.turnId,
+        playerInputEventId: input.playerInputEventId,
+        gmResponseEventId: input.gmResponseEventId
+      })
+    );
   } catch {
     // Preserve the original failure; turn failure is best-effort cleanup.
   }
@@ -51,7 +61,7 @@ function failTurnSafely(
  * influences, updates the recap and completes the turn. Any failure marks the turn failed.
  */
 export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narration> {
-  const { sessionId, sessions, turns, eventLog, narrativeInfluenceService, state } = deps;
+  const { sessionId, sessions, commandBus, eventLog, narrativeInfluenceService, state } = deps;
   const { gm, buildNarrationContext } = deps;
   const session = sessions.get(sessionId);
 
@@ -60,10 +70,9 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
   }
 
   const runtimeResources = deps.loadRuntimeResources();
-  const turn = turns.start({
-    sessionId,
-    policyVersionId: runtimeResources.policy.version
-  });
+  const turn = await commandBus.execute(
+    new StartTurnCommand(deps.session, runtimeResources.policy.version)
+  );
   let playerInputEventId: number | null = null;
   let gmResponseEventId: number | null = null;
 
@@ -88,10 +97,9 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       turnId: turn.id,
       policyVersionId: turn.policyVersionId
     });
-    turns.recordGmResponseEventId({
-      id: turn.id,
-      gmResponseEventId
-    });
+    await commandBus.execute(
+      new RecordGmResponseCommand(deps.session, { id: turn.id, gmResponseEventId })
+    );
     narrativeInfluenceService.finalizePending(deps.session, {
       turnId: turn.id,
       policyVersionId: turn.policyVersionId,
@@ -100,16 +108,14 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
 
     sessions.updateRecap(sessionId, appendRecap(session.recap, input, text));
 
-    turns.complete({
-      id: turn.id,
-      playerInputEventId,
-      gmResponseEventId
-    });
+    await commandBus.execute(
+      new CompleteTurnCommand(deps.session, { id: turn.id, playerInputEventId, gmResponseEventId })
+    );
 
     return { text };
   } catch (error) {
-    return failTurnSafely(
-      turns,
+    return await failTurnSafely(
+      deps,
       {
         turnId: turn.id,
         playerInputEventId,

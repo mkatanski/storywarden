@@ -1,6 +1,6 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { TurnRepository } from '@storywarden/audit';
+import { StartTurnCommand } from '@storywarden/audit';
 import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
   CharacterRepository,
@@ -52,7 +52,7 @@ export async function createExampleRuntime(
     const system = app.get(GameSystemRegistry).get(pin);
     const campaigns = app.get<CampaignRepository>(CampaignRepository);
     const sessions = app.get<SessionRepository>(SessionRepository);
-    const turns = app.get<TurnRepository>(TurnRepository);
+    const commandBus = app.get(CommandBus);
     const characterRepo = app.get<CharacterRepository>(CharacterRepository);
     const projectionService = app.get(CharacterStateProjectionService);
     const campaignId = campaigns.create({
@@ -65,10 +65,17 @@ export async function createExampleRuntime(
       campaignId,
       title: 'Module Example Session'
     });
-    const turn = turns.start({
-      sessionId,
-      policyVersionId: 1
+    const campaign = campaignContextOf({
+      id: campaignId,
+      systemModuleId: system.id,
+      systemModuleVersion: system.version
     });
+    const turn = await commandBus.execute(new StartTurnCommand({ ...campaign, sessionId }, 1));
+    const session: SessionContext = {
+      ...campaign,
+      sessionId,
+      turn: { turnId: turn.id, policyVersionId: 1 }
+    };
     const characterSchemaValidator = createCharacterSchemaValidator(system.character.schemaPath);
 
     for (const character of exampleCharacters) {
@@ -87,17 +94,6 @@ export async function createExampleRuntime(
       });
     }
 
-    const campaign = campaignContextOf({
-      id: campaignId,
-      systemModuleId: system.id,
-      systemModuleVersion: system.version
-    });
-    const session: SessionContext = {
-      ...campaign,
-      sessionId,
-      turn: { turnId: turn.id, policyVersionId: 1 }
-    };
-
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
     for (const character of exampleCharacters) {
       const record = characterRepo.get(character.id);
@@ -114,7 +110,7 @@ export async function createExampleRuntime(
       session,
       characterSchemaValidator,
       characterRepo,
-      commandBus: app.get(CommandBus),
+      commandBus,
       combatService: app.get(CombatService),
       close: () => app.close()
     };

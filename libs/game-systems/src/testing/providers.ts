@@ -2,7 +2,7 @@ import type { ModuleCheckDeps } from '../application/authoring/module-check';
 import { BuiltInAdvancementProviders } from '../infrastructure/built-in-advancement-providers';
 import { FileSystemModuleInspector } from '../infrastructure/filesystem-module-inspector';
 import { GameSystemRegistry } from '../infrastructure/game-system-registry';
-import { GameSystemsOptions } from '../infrastructure/game-systems-options';
+import { GameSystemsOptions } from '../application/game-systems-options';
 import { REPO_SYSTEMS_ROOT } from './systems-root';
 
 /** The built-in provider registry, for specs that load or inspect a module without a context. */

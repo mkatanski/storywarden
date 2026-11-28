@@ -160,6 +160,13 @@ describe('SessionTools with a corrupt turn context file', () => {
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'resolution_resolved'`).get()
     ).toEqual({ count: 0 });
+    // A rules lookup logs itself in the turn as well, so it fails at its append and logs nothing.
+    await expect(registry.execute('lookup_rules', { query: 'initiative' })).rejects.toThrow(
+      SyntaxError
+    );
+    expect(
+      db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'rules_lookup'`).get()
+    ).toEqual({ count: 0 });
     // A scene update logs the new scene in the turn, so it fails before it saves anything.
     await expect(registry.execute('update_scene_state', { title: 'Ruins' })).rejects.toThrow(
       SyntaxError

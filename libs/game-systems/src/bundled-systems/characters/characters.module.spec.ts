@@ -69,7 +69,8 @@ async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
   const combatantRemoval = new RecordingCombatantRemoval();
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The buses `CharactersModule`'s handlers register on, which the root module provides.
+      // The root module's buses: `CharactersModule`'s handlers register on them, and the rules tools
+      // of the imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({
         useFactory: () => new DatabaseOptions(path.join(dataDir, 'game.sqlite'))

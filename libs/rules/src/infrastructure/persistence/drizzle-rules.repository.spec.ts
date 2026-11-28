@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { type RulesPack, loadRulesPack } from '../../application/rules-pack';
+import type { RulesRepository } from '../../application/ports/rules.repository';
 import { DrizzleRulesRepository } from './drizzle-rules.repository';
 import type { LinkedRuleRef } from '../../domain/rules.types';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
@@ -202,7 +203,7 @@ describe('DrizzleRulesRepository', () => {
     const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
     service.indexPack(pack);
 
-    expect(service.search('stealth')).toEqual([
+    expect(service.search({ packId: 'demo', term: 'stealth' })).toEqual([
       expect.objectContaining({ sectionId: 'skill-checks', title: 'Skill Checks' })
     ]);
   });
@@ -232,13 +233,13 @@ describe('DrizzleRulesRepository', () => {
     expect(
       db.prepare('SELECT COUNT(*) AS count FROM rules_sections WHERE pack_id = ?').get('demo')
     ).toEqual({ count: 1 });
-    expect(service.search('stealth')).toEqual([]);
-    expect(service.search('strict order')).toEqual([
+    expect(service.search({ packId: 'demo', term: 'stealth' })).toEqual([]);
+    expect(service.search({ packId: 'demo', term: 'strict order' })).toEqual([
       expect.objectContaining({ sectionId: 'initiative', title: 'Initiative' })
     ]);
   });
 
-  it('scopes search results to a specific indexed pack when requested', () => {
+  it('searches only the pack it names', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
@@ -256,16 +257,33 @@ describe('DrizzleRulesRepository', () => {
       sections: [{ id: 'magic', title: 'Magic Rules', text: 'Use focus to shape a spell.' }]
     });
 
-    expect(service.search('focus')).toEqual([
-      expect.objectContaining({ packId: 'demo@0.1.0', sectionId: 'combat' }),
-      expect.objectContaining({ packId: 'other@0.1.0', sectionId: 'magic' })
-    ]);
-    expect(service.search('focus', { packId: 'demo@0.1.0' })).toEqual([
+    expect(service.search({ packId: 'demo@0.1.0', term: 'focus' })).toEqual([
       expect.objectContaining({ packId: 'demo@0.1.0', sectionId: 'combat' })
     ]);
-    expect(service.search('focus', { packId: 'other@0.1.0' })).toEqual([
+    expect(service.search({ packId: 'other@0.1.0', term: 'focus' })).toEqual([
       expect.objectContaining({ packId: 'other@0.1.0', sectionId: 'magic' })
     ]);
+    expect(service.search({ packId: 'demo@0.1.0', term: 'spell' })).toEqual([]);
+    expect(service.search({ packId: 'missing@0.1.0', term: 'focus' })).toEqual([]);
+  });
+
+  it('takes the pack id of every search and lookup as a required string', () => {
+    // A rules lookup must stay inside the campaign's pinned pack, so no lookup compiles without
+    // naming one.
+    expectTypeOf<Parameters<RulesRepository['search']>[0]>().toEqualTypeOf<{
+      packId: string;
+      term: string;
+    }>();
+    expectTypeOf<
+      Parameters<RulesRepository['getCompendiumEntry']>[0]['packId']
+    >().toEqualTypeOf<string>();
+    expectTypeOf<
+      Parameters<RulesRepository['searchCompendium']>[0]['packId']
+    >().toEqualTypeOf<string>();
+    expectTypeOf<Parameters<RulesRepository['getRelated']>[0]['packId']>().toEqualTypeOf<string>();
+    expectTypeOf<
+      Parameters<RulesRepository['buildPlayBundle']>[0]['packId']
+    >().toEqualTypeOf<string>();
   });
 
   it('indexes enriched rules metadata and exact compendium lookup by id, name, and alias', () => {
@@ -321,7 +339,7 @@ describe('DrizzleRulesRepository', () => {
 
     service.indexPack(createCompendiumPack());
 
-    expect(service.search('spells are cast', { packId: 'demo@0.1.0' })).toEqual([
+    expect(service.search({ packId: 'demo@0.1.0', term: 'spells are cast' })).toEqual([
       expect.objectContaining({
         packId: 'demo@0.1.0',
         sectionId: 'spellcasting_basics',
@@ -783,13 +801,13 @@ describe('DrizzleRulesRepository', () => {
       ]
     });
 
-    expect(service.search('stealth when')).toEqual([
+    expect(service.search({ packId: 'demo', term: 'stealth when' })).toEqual([
       expect.objectContaining({ sectionId: 'combat', title: 'Combat Rules' })
     ]);
-    expect(() => service.search('stealth OR sneaking')).not.toThrow();
-    expect(service.search('stealth OR sneaking')).toEqual([]);
-    expect(() => service.search('1 + 1')).not.toThrow();
-    expect(service.search('1 + 1')).toEqual([
+    expect(() => service.search({ packId: 'demo', term: 'stealth OR sneaking' })).not.toThrow();
+    expect(service.search({ packId: 'demo', term: 'stealth OR sneaking' })).toEqual([]);
+    expect(() => service.search({ packId: 'demo', term: '1 + 1' })).not.toThrow();
+    expect(service.search({ packId: 'demo', term: '1 + 1' })).toEqual([
       expect.objectContaining({ sectionId: 'combat', title: 'Combat Rules' })
     ]);
   });
@@ -812,9 +830,9 @@ describe('DrizzleRulesRepository', () => {
       ]
     });
 
-    expect(service.search('pack-demo')).toEqual([]);
-    expect(service.search('secret-section')).toEqual([]);
-    expect(service.search('stealth')).toEqual([
+    expect(service.search({ packId: 'pack-demo', term: 'pack-demo' })).toEqual([]);
+    expect(service.search({ packId: 'pack-demo', term: 'secret-section' })).toEqual([]);
+    expect(service.search({ packId: 'pack-demo', term: 'stealth' })).toEqual([
       expect.objectContaining({
         packId: 'pack-demo',
         sectionId: 'secret-section',
@@ -835,8 +853,8 @@ describe('DrizzleRulesRepository', () => {
       sections: [{ id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }]
     });
 
-    expect(service.search('')).toEqual([]);
-    expect(service.search('   ')).toEqual([]);
+    expect(service.search({ packId: 'demo', term: '' })).toEqual([]);
+    expect(service.search({ packId: 'demo', term: '   ' })).toEqual([]);
   });
 
   it('returns no results for punctuation-only search terms', () => {
@@ -851,7 +869,7 @@ describe('DrizzleRulesRepository', () => {
       sections: [{ id: 'combat', title: 'Combat Rules', text: 'Use stealth when sneaking.' }]
     });
 
-    expect(service.search('"')).toEqual([]);
+    expect(service.search({ packId: 'demo', term: '"' })).toEqual([]);
   });
 
   it('surfaces non-fts search errors', () => {
@@ -863,7 +881,9 @@ describe('DrizzleRulesRepository', () => {
     // Without its FTS5 table the search fails with an error that is not an FTS syntax error.
     db.exec('DROP TABLE rules_sections_fts');
 
-    expect(() => service.search('stealth')).toThrow('no such table: rules_sections_fts');
+    expect(() => service.search({ packId: 'demo', term: 'stealth' })).toThrow(
+      'no such table: rules_sections_fts'
+    );
   });
 
   it('rolls back pack indexing when a section insert fails', () => {
