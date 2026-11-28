@@ -3,7 +3,7 @@ import type { CampaignContext } from '@storywarden/shared/domain';
 import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView
-} from '../ports/characters.ports';
+} from '../ports/advancement-providers.port';
 import type { CharactersSystem } from '../ports/characters-system-source.port';
 import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import {

@@ -255,7 +255,7 @@ the specs SW-76 changed for this.
 | File (in `libs/shared/src/domain/`)                                                | Holds                                                                    | Arrives                   |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------- |
 | `visibility.ts`                                                                    | `Visibility` and `mostRestrictiveVisibility`                             | phase 1 move              |
-| `runtime-subject.ts`                                                               | `RuntimeSubjectRef` and the schemas of a subject ref and its kind        | phase 1 move              |
+| `runtime-subject.ts`                                                               | `RuntimeSubjectRef`, `RuntimeSubjectKind` and their schemas              | phase 1 move              |
 | `pack-scoped-ref.ts`                                                               | `PackScopedRef` and `packScopedRefSchema`, taken out of `rules.types.ts` | SW-76                     |
 | `play-context.ts`                                                                  | `SystemModulePin`, `CampaignContext`, `SessionContext`, `TurnMetadata`   | SW-77 (see 5.2)           |
 | `aggregate-root.ts`, `versioned-aggregate-root.ts`, `value-object.ts`, `entity.ts` | domain bases (section 7)                                                 | SW-77, completed in SW-91 |
@@ -1391,7 +1391,7 @@ classes and the ports.
   with `toStrictEqual` where an absent field matters. The bus looks `execute` up at each call, so
   the spy sees it.
 - The behaviour specs of the old service run through the bus with their assertions unchanged
-  (`application/commands/check-commands.spec.ts`).
+  (`application/commands/resolution-commands.spec.ts`).
 - The module spec imports `CqrsModule.forRoot()` next to the module, calls `init()`, and dispatches a
   command on the real adapters.
 
@@ -1470,8 +1470,8 @@ error texts and transaction boundaries.
   `database.db` as `private readonly db: DrizzleDb`, and hands it to its collaborators. The module
   binds the port to it, `testing/index.ts` exports it in place of the `Sqlite*` class, and specs
   build it with `new DrizzleXRepository(drizzleDatabaseOn(db))` (`@storywarden/core/testing`).
-- `GameDatabase` and `GameDb` serve core's own raw SQL (the connection and the migration runner); a
-  repository uses neither.
+- `GameDatabase`, `prepareRowQuery`, `prepareExistsQuery` and `GameDb` are for the raw-SQL adapters
+  that remain; a converted adapter uses none of them.
 
 **Writing queries.**
 

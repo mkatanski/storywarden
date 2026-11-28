@@ -38,8 +38,9 @@ jobs:
 
       - run: npm ci
 
-      # No cache step: Nx binds its local cache to the machine, so it refuses a cache restored on
-      # another runner. SW-101 decides how CI reuses task results.
+      # No cache step: Nx binds its local cache to the machine and refuses a cache restored on
+      # another runner, so every run executes its tasks from scratch. How CI could reuse task
+      # results is still open (tracked as SW-101).
       - uses: nrwl/nx-set-shas@v5
 
       - name: Nx sync check
