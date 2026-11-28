@@ -9,7 +9,7 @@ import {
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
-} from '../ports/characters.ports';
+} from '../ports/advancement-providers.port';
 
 const scaleLookupSchema = z.object({ proficiencyBonus: z.number().int() });
 

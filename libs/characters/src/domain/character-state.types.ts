@@ -142,7 +142,6 @@ export const effectsDocumentSchema = z
 
 export type ResourceNumericSource = z.infer<typeof resourceNumericSourceSchema>;
 export type RecoveryResourceChange = z.infer<typeof recoveryResourceChangeSchema>;
-export type RecoveryEffectChange = z.infer<typeof recoveryEffectChangeSchema>;
 export type ResourceDefinition = z.infer<typeof resourceDefinitionSchema>;
 export type RecoveryDefinition = z.infer<typeof recoveryDefinitionSchema>;
 export type ResourcesDocument = z.infer<typeof resourcesDocumentSchema>;

@@ -63,7 +63,7 @@ describe('CodexRuntime sessions', () => {
     });
   });
 
-  it("starts one thread lazily with today's thread options and reuses it", async () => {
+  it('starts one sandboxed thread lazily in its workspace and reuses it', async () => {
     const workDir = await createTempDir();
     const { run, startThread, createClient } = fakeClient(['first', 'second']);
     const session = new CodexRuntime(config, createClient).openSession(sessionSpec(workDir));

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { PLAY_MODES, parsePlayMode } from './play-modes';
+import { parsePlayMode } from './play-modes';
 
 describe('play modes', () => {
-  it('lists the supported play modes', () => {
-    expect(PLAY_MODES).toEqual(['solo', 'kids', 'mixed']);
+  it('parses every supported play mode', () => {
+    expect(['solo', 'kids', 'mixed'].map(parsePlayMode)).toEqual(['solo', 'kids', 'mixed']);
   });
 
   it('parses a trimmed play mode', () => {

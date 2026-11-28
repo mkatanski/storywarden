@@ -1,34 +1,16 @@
 import { afterEach, describe, it, vi } from 'vitest';
-import { EventPublisher } from '@nestjs/cqrs';
 import { expect } from '@storywarden/shared/testing';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import { EncounterEntitySeeder } from '../ports/encounter-entity-seeder.port';
-import type { EncounterBlueprint } from '../../domain/encounter-entity.types';
 import { EncounterEntityInstantiatedEvent } from '../../domain/events/encounter-entity-instantiated.event';
 import { EncounterEntityRemovedEvent } from '../../domain/events/encounter-entity-removed.event';
 import { RuntimeSubjectStateDiscardedEvent } from '../../domain/events/runtime-subject-state-discarded.event';
 import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { InstantiateEncounterEntityCommand } from './instantiate-encounter-entity.command';
-import { InstantiateEncounterEntityHandler } from './instantiate-encounter-entity.handler';
 import { RemoveEncounterEntityCommand } from './remove-encounter-entity.command';
 
 afterEach(closeCharacters);
 
 const wolfSubject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
-
-/** A seeder that hands each new entity and its blueprint to `onSeed`. */
-class CallbackSeeder extends EncounterEntitySeeder {
-  constructor(
-    private readonly onSeed: (subject: RuntimeSubjectRef, blueprint: EncounterBlueprint) => void
-  ) {
-    super();
-  }
-
-  override seed(subject: RuntimeSubjectRef, blueprint: EncounterBlueprint): void {
-    this.onSeed(subject, blueprint);
-  }
-}
 
 /**
  * The encounter entity commands on seeded runtime state, whose blueprints resolve every ref to a
@@ -123,41 +105,20 @@ describe('encounter entity commands', () => {
     ]);
   });
 
-  it("seeds a new entity's runtime state when a seeder is bound", async () => {
-    const { moduleRef, session, providers, eventLog, transaction, resourceRepo } = await setup();
-    const seedSubjectState = vi.fn((subject: RuntimeSubjectRef) => {
-      resourceRepo.upsert({
-        subject,
-        resourceId: 'hp',
-        currentValue: 11,
-        maxValue: 11,
-        visibility: 'public'
-      });
-    });
-    const handler = new InstantiateEncounterEntityHandler(
-      providers.encounterEntities,
-      providers.compendiumBlueprints,
-      eventLog,
-      transaction,
-      moduleRef.get(EventPublisher),
-      new CallbackSeeder(seedSubjectState)
-    );
+  it('starts a new entity without runtime state', async () => {
+    const { commandBus, session, resourceRepo, effectRepo } = await setup();
 
-    const entity = await handler.execute(
+    const entity = await commandBus.execute(
       new InstantiateEncounterEntityCommand(session, {
         encounterId: 'enc_1',
         blueprintRef: { kind: 'creature', id: 'wolf' }
       })
     );
+    const subject = { kind: 'encounter_entity', id: entity.id } as const;
 
     expect(entity.displayName).toBe('Wolf');
-    expect(seedSubjectState).toHaveBeenCalledWith(
-      { kind: 'encounter_entity', id: entity.id },
-      expect.objectContaining({ name: 'Wolf' })
-    );
-    expect(resourceRepo.listBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([
-      expect.objectContaining({ resourceId: 'hp', currentValue: 11, maxValue: 11 })
-    ]);
+    expect(resourceRepo.listBySubject(subject)).toEqual([]);
+    expect(effectRepo.listBySubject(subject)).toEqual([]);
   });
 
   it('removes the combatants and the runtime state with the entity, logs it and publishes the events', async () => {

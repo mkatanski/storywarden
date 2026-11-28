@@ -6,8 +6,8 @@ import { DrizzleProgressionRepository } from './drizzle-progression.repository';
 import { DrizzleCombatStateRepository } from './drizzle-combat-state.repository';
 import { StaleCombatSessionError } from '../../domain/stale-combat-session.error';
 
-describe('progression and cadence repositories', () => {
-  it('stores session-local progression sequences and cadence read models', () => {
+describe('progression and combat state repositories', () => {
+  it('stores session-local progression sequences and combat read models', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const database = drizzleDatabaseOn(db);

@@ -47,7 +47,7 @@ import {
  * that the rules lookups serve its module, ensures the session, drains the pending influences, runs
  * the startup step, and opens the GM with the session's tools, in process and, when the context has
  * an MCP server entry, as the launch of the MCP server process. Each write is a command of its own,
- * with the boundaries it had before CQRS.
+ * in that command's transaction: opening a session adds none around them.
  */
 @CommandHandler(OpenLiveSessionCommand)
 export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCommand> {

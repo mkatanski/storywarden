@@ -160,7 +160,7 @@ describe('combat commands', () => {
     ).rejects.toThrow(/Slot is not open: main/);
   });
 
-  it('rejects unknown cadence ids on writes', async () => {
+  it('rejects unknown combat definition ids on writes', async () => {
     const { execute, session } = await openCombat();
 
     await expect(

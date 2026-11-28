@@ -6,7 +6,8 @@ import {
   type AdvancementDerivedStateLookup,
   type AdvancementDerivedStateProvider
 } from '@storywarden/characters';
-import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from './provider';
+import type { Dnd5eSrdLookup } from './lookup';
+import { dnd5eSrdV1Provider } from './provider';
 
 describe('dnd5eSrdV1Provider', () => {
   it('is typed by its own lookup, which cannot be widened to an untyped one', () => {

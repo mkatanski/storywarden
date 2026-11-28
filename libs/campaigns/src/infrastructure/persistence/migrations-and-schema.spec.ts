@@ -42,7 +42,7 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-describe('game database migrations', () => {
+describe('migrations and the schema', () => {
   it('creates a new database from the single baseline migration', () => {
     const db = createDatabase(':memory:');
 

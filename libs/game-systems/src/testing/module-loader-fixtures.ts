@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export function writeModuleFile(rootDir: string, lines: string[]) {
+function writeModuleFile(rootDir: string, lines: string[]) {
   writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
 }
 

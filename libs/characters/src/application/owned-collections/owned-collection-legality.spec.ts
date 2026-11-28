@@ -9,7 +9,7 @@ import type {
 } from '../../domain/character.types';
 import { OwnedCollectionLegality } from './owned-collection-legality';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
-import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
+import type { OwnedRuntimeCollectionsLookup } from '../ports/character-rules-lookups.port';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { StaticCharacterRulesLookups } from '../../testing/characters-systems';
 

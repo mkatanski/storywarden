@@ -278,7 +278,7 @@ describe('createLiveSession', () => {
     });
   });
 
-  it('persists cadence separately from scene and links mirrored progression events to the narrative turn', async () => {
+  it('persists combat state separately from scene and links mirrored progression events to the narrative turn', async () => {
     const dataDir = await createTempDir();
     let characterId = '';
     const packets: ParsedContextPacket[] = [];
@@ -316,7 +316,7 @@ describe('createLiveSession', () => {
         subjects: [{ kind: 'character', id: characterId }]
       });
 
-      return 'Cadence updated';
+      return 'Combat updated';
     });
 
     const session = await createLiveSession(
@@ -330,8 +330,8 @@ describe('createLiveSession', () => {
     characterId = (await session.characters.importTemplate('apprentice-scout')).characterId;
     expect(characterId).toBeTruthy();
 
-    await expect(session.runGmTurn('Advance cadence.')).resolves.toEqual({
-      text: 'Cadence updated'
+    await expect(session.runGmTurn('Start combat, then rest.')).resolves.toEqual({
+      text: 'Combat updated'
     });
     expect(packets[0]?.scene.locationId).toBe('camp');
     expect(packets[0]?.cadence.activeEncounter).toBeNull();
@@ -360,14 +360,14 @@ describe('createLiveSession', () => {
           respond: ({ input }) => {
             packets.push(parseGmInput(input).packet);
 
-            return 'Loaded cadence';
+            return 'Loaded combat state';
           }
         }).runtime
       }
     );
 
     await expect(restartedSession.runGmTurn('What is active?')).resolves.toEqual({
-      text: 'Loaded cadence'
+      text: 'Loaded combat state'
     });
     expect(packets).toHaveLength(2);
     expect(packets[1]?.scene.locationId).toBe('camp');

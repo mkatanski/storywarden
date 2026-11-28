@@ -1,7 +1,7 @@
 // Test support that specs in other projects import as `@storywarden/narrative/testing`.
 // Production code never imports it.
 export { createNarrativeProviders } from './narrative-providers';
-export type { NarrativeProviderInputs, NarrativeProviders } from './narrative-providers';
+export type { NarrativeProviderInputs } from './narrative-providers';
 export { NarrativePortsModule, StaticNarrativeSystemSource } from './narrative-systems';
 export { NarrativeConsequence } from '../domain/narrative-consequence';
 export { NarrativeThread } from '../domain/narrative-thread';

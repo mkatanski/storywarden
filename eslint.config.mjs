@@ -41,9 +41,9 @@ export default defineConfig(
     }
   },
   {
-    // Which project may import which: docs/architecture/nest-nx-target.md, section 1.4. Every
-    // project has one scope: tag and one type: tag in its package.json; tools/architecture pins
-    // that every tag meets a constraint. The rule also reports cycles between projects.
+    // Which project may import which. Every project has one scope: tag and one type: tag in its
+    // package.json; tools/architecture pins that every tag meets a constraint. The rule also
+    // reports cycles between projects.
     files: ['{apps,libs,tools}/**/src/**/*.{ts,tsx}'],
     rules: {
       '@nx/enforce-module-boundaries': [
@@ -141,7 +141,8 @@ export default defineConfig(
             { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: [] },
             { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: [] },
 
-            // Apps. The MCP server is the composition root of its process.
+            // Apps. The MCP server builds the whole object graph of its process, so it may import
+            // every context library.
             { sourceTag: 'scope:tui', onlyDependOnLibsWithTags: ['scope:play', 'scope:shared'] },
             {
               sourceTag: 'scope:mcp-server',
@@ -156,7 +157,7 @@ export default defineConfig(
       ]
     }
   },
-  // The layer rule inside a library (section 1.6), and test support only in specs and testing/.
+  // The layer rule inside a library, and test support only in specs and testing/.
   ...buildLayerConfigs(),
   {
     // Keep production code reviewable: short functions, and files split by responsibility.

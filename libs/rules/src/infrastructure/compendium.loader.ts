@@ -41,7 +41,7 @@ function resolveKindDataSchemaPath(input: {
   });
 }
 
-export function parseYamlFile(pathname: string): unknown {
+function parseYamlFile(pathname: string): unknown {
   return YAML.parse(fs.readFileSync(pathname, 'utf8'));
 }
 

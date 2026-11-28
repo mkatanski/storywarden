@@ -94,8 +94,8 @@ function createService(
     legality
   );
 
-  // The old service's methods, which returned the stored rows the changes now hand back with the
-  // saved collection.
+  // The collections' reads, and each change narrowed to the stored row it wrote, which is what the
+  // cases below check.
   return {
     getOwnedItem: (itemInstanceId: string) => collections.getOwnedItem(itemInstanceId),
     listOwnedItems: (owner: Parameters<OwnedCollections['listOwnedItems']>[0]) =>

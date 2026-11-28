@@ -4,8 +4,8 @@ import { depConstraintsFor, lintWithRule, workspaceProjects } from './testing/wo
 
 /**
  * Pins `@nx/enforce-module-boundaries` in `eslint.config.mjs`: the tags of every project and the
- * `depConstraints` of docs/architecture/nest-nx-target.md, section 1.4. The rule itself reports
- * cycles between projects, from the project graph Nx caches.
+ * `depConstraints` between them. The rule itself reports cycles between projects, from the project
+ * graph Nx caches.
  */
 
 const RULE = '@nx/enforce-module-boundaries';

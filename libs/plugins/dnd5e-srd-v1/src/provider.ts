@@ -23,8 +23,6 @@ import {
   speciesIdFromSheet
 } from './sheet-readers';
 
-export { createDnd5eSrdV1DefaultLookup, type Dnd5eSrdLookup };
-
 export const dnd5eSrdV1Provider: AdvancementDerivedStateProvider<Dnd5eSrdLookup> = {
   id: 'dnd5e_srd_v1',
   version: '1',

@@ -6,7 +6,7 @@ import { loadCombatDefinitions } from './combat-definitions.loader';
 
 describe('loadCombatDefinitions', () => {
   it('parses initiative, counters, slots, travel paces, and rest kinds', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'cadence-defs-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'combat-defs-'));
     const file = path.join(root, 'definitions.yaml');
 
     mkdirSync(root, { recursive: true });
@@ -57,7 +57,7 @@ describe('loadCombatDefinitions', () => {
   });
 
   it('preserves counter order so the first declared counter remains primary', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'cadence-defs-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'combat-defs-'));
     const file = path.join(root, 'definitions.yaml');
 
     mkdirSync(root, { recursive: true });
@@ -69,8 +69,8 @@ describe('loadCombatDefinitions', () => {
     ]);
   });
 
-  it('rejects duplicate cadence ids', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'cadence-defs-'));
+  it('rejects duplicate definition ids', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'combat-defs-'));
     const file = path.join(root, 'definitions.yaml');
 
     mkdirSync(root, { recursive: true });

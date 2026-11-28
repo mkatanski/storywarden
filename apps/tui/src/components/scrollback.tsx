@@ -106,7 +106,7 @@ function messageToLines(message: Message, bodyWidth: number): Line[] {
   return lines;
 }
 
-export function buildScrollbackLines(messages: Message[], bodyWidth: number): Line[] {
+function buildScrollbackLines(messages: Message[], bodyWidth: number): Line[] {
   const allLines: Line[] = [];
   for (const m of messages) {
     allLines.push(...messageToLines(m, bodyWidth));
@@ -152,7 +152,7 @@ function buildHighlightedNode(line: Line, selStart: number, selEnd: number): Rea
   );
 }
 
-export function applySelectionHighlight(lines: Line[], selection: Selection | null): Line[] {
+function applySelectionHighlight(lines: Line[], selection: Selection | null): Line[] {
   if (!selection) return lines;
   const { start, end } = normalizeSelection(selection);
   if (start.line === end.line && start.col === end.col) return lines;

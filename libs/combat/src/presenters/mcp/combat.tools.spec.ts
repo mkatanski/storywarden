@@ -73,7 +73,7 @@ function lastCommand(execute: Awaited<ReturnType<typeof setup>>['execute']) {
   return defined(execute.mock.calls.at(-1), 'dispatched command')[0];
 }
 
-describe('cadence tools', () => {
+describe('combat tools', () => {
   it('registers its tools in declaration order', async () => {
     expect((await setup()).registry.tools.map((tool) => tool.name)).toEqual([
       'get_cadence_state',
@@ -94,7 +94,7 @@ describe('cadence tools', () => {
     ]);
   });
 
-  it('returns the projected cadence state', async () => {
+  it('returns the projected combat state', async () => {
     const { registry, query } = await setup();
 
     await expect(registry.execute('get_cadence_state', {})).resolves.toEqual(emptySnapshot);
@@ -102,7 +102,7 @@ describe('cadence tools', () => {
     expect(query).toHaveBeenCalledWith(new GetCombatStateQuery(session));
   });
 
-  it('routes each cadence tool to one command, in the session of its call', async () => {
+  it('routes each combat tool to one command, in the session of its call', async () => {
     const { registry, execute } = await setup();
     const nim = {
       combatantId: 'pc-1',
@@ -261,7 +261,7 @@ describe('cadence tools', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('rejects malformed cadence input before dispatching a command', async () => {
+  it('rejects malformed combat input before dispatching a command', async () => {
     const { registry, execute } = await setup();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['end_combat', { encounterId: '   ' }],

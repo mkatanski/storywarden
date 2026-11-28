@@ -9,7 +9,7 @@ import type { AdvancementDerivedStateService } from './advancement-derived-state
 import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView
-} from '../ports/characters.ports';
+} from '../ports/advancement-providers.port';
 
 /** What a rebuild uses of the derived-state service. */
 type DerivedStateRebuildService = Pick<

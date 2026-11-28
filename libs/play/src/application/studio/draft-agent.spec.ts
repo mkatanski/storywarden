@@ -58,7 +58,7 @@ describe('createDraftGenerator', () => {
     ).rejects.toThrow('Codex is not logged in');
   });
 
-  it("sends today's schema to Codex", () => {
+  it('sends the campaign draft schema to Codex as a strict JSON schema', () => {
     expect(toCodexOutputSchema(campaignDraftSchema)).toEqual({
       type: 'object',
       properties: {

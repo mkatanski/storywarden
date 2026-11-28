@@ -57,11 +57,9 @@ export type { CampaignListing } from './domain/read-models/campaign-listing.read
 export type { SessionRecord } from './domain/session.types';
 export { buildCampaignDir, toDirectoryUrl } from './infrastructure/campaign-files';
 export type { PolicyDiffEntry } from './domain/policy/policy-diff';
-export { loadCampaignPolicy } from './infrastructure/campaign-policy.loader';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/policy-summary';
 export type { CampaignPolicy, GmEnginePolicy, GmPolicySummary } from './domain/policy/policy.types';
 export { listCheckpointLabels, listRecentDialogue } from './application/session-records';
-export { DEFAULT_SCENE_STATE } from './domain/value-objects/scene';
 export type { SceneState } from './domain/scene.types';
 export { playModeSchema } from './domain/play-mode.types';
 export type { PlayMode } from './domain/play-mode.types';

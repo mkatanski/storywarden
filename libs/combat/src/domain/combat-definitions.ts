@@ -49,7 +49,7 @@ export function slotsOpenedOn(
     .map((slot) => slot.id);
 }
 
-/** The definitions of a module without a cadence contract: no counters, slots, paces or rests. */
+/** The definitions of a module without a `cadence` section: no counters, slots, paces or rests. */
 export function emptyCombatDefinitions(): CombatDefinitionsDocument {
   return {
     initiative: undefined,

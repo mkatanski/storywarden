@@ -17,7 +17,7 @@ import { StartCombatTurnCommand } from './start-combat-turn.command';
 import { StartRestCommand } from './start-rest.command';
 
 /**
- * The command that runs `command`, a cadence command as data, in the session: a module's cadence
+ * The command that runs `command`, a combat command as data, in the session: a module's `cadence`
  * example names its command by `kind`. The request is the data itself; its `kind` is one field
  * more, which no handler reads.
  */

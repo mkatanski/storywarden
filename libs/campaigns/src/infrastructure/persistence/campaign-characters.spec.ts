@@ -5,7 +5,7 @@ import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { DrizzleSessionRepository } from './drizzle-session.repository';
 
-describe('game repositories', () => {
+describe('campaign, session and character repositories', () => {
   it('stores runtime characters with module-owned sheets and derived cache', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

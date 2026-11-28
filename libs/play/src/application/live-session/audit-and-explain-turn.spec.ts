@@ -23,7 +23,7 @@ import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 
-/** A GM that answers every run with the player input, as the old narration callbacks did. */
+/** A GM that answers every run with the player input. */
 function createEchoGm() {
   return createScriptedAgentRuntime({
     respond: ({ input }) => `Narrated: ${parseGmInput(input).request}`

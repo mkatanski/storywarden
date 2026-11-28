@@ -80,7 +80,7 @@ export class EncounterEntity extends AggregateRoot<EncounterEntityEvent> {
 
   /**
    * Marks the entity removed for `reasonCode`, once its combatants `removedCombatantIds` left the
-   * encounter. A removed entity can be removed again, as before.
+   * encounter. A removed entity can be removed again.
    */
   remove(reasonCode: string, removedCombatantIds: string[]): void {
     this.apply(

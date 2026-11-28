@@ -3,9 +3,9 @@ import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider,
   AdvancementDerivedStateProviderRegistry,
-  AdvancementDerivedStateSystem,
   RegisteredAdvancementDerivedStateProvider
-} from '../ports/characters.ports';
+} from '../ports/advancement-providers.port';
+import type { AdvancementDerivedStateSystem } from '../ports/characters-system-source.port';
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The

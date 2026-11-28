@@ -6,7 +6,7 @@ import { loadCheckProfiles } from './check-profiles.loader';
 
 describe('loadCheckProfiles', () => {
   it('parses check, attack, and contest profiles', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'resolution-profiles-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'check-profiles-'));
     const file = path.join(root, 'profiles.yaml');
 
     mkdirSync(root, { recursive: true });
@@ -69,7 +69,7 @@ describe('loadCheckProfiles', () => {
   });
 
   it('rejects duplicate profile ids', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'resolution-profiles-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'check-profiles-'));
     const file = path.join(root, 'profiles.yaml');
 
     mkdirSync(root, { recursive: true });
@@ -101,7 +101,7 @@ describe('loadCheckProfiles', () => {
   });
 
   it('rejects paths without a leading slash', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'resolution-profiles-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'check-profiles-'));
     const file = path.join(root, 'profiles.yaml');
 
     mkdirSync(root, { recursive: true });
@@ -125,7 +125,7 @@ describe('loadCheckProfiles', () => {
   });
 
   it('rejects unsafe pointer segments', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'resolution-profiles-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'check-profiles-'));
     const file = path.join(root, 'profiles.yaml');
 
     mkdirSync(root, { recursive: true });

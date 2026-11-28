@@ -34,13 +34,12 @@ type ReadModelTable = (typeof READ_MODEL_TABLES)[number];
 type ReadModelRows = Record<ReadModelTable, Row[]>;
 
 /**
- * A database the combat service and projector wrote before combat became an event-sourced
- * aggregate (SW-92), from the cadence commands in `history` and one removal of an encounter
- * entity's combatants: its progression records and its read model, the snapshot it answered, and
- * what it answered to `followUps` and wrote for them. The session and the turn are
- * `session_fixture` and `turn_fixture`.
+ * A database written before combat was event-sourced, from the combat commands in `history` and
+ * one removal of an encounter entity's combatants: its progression records and its read model,
+ * the snapshot it answered, and what it answered to `followUps` and wrote for them. The session
+ * and the turn are `session_fixture` and `turn_fixture`.
  */
-type ProjectorWrittenSession = {
+type LegacyCombatSession = {
   definitions: CombatDefinitionsDocument;
   records: Row[];
   readModel: ReadModelRows;
@@ -58,14 +57,14 @@ type ProjectorWrittenSession = {
 };
 
 const fixtureText = readFileSync(
-  new URL('../../testing/fixtures/projector-written-session.json', import.meta.url),
+  new URL('../../testing/fixtures/legacy-combat-session.json', import.meta.url),
   'utf8'
 );
 
-function loadFixture(sessionId: string, turnId: string): ProjectorWrittenSession {
+function loadFixture(sessionId: string, turnId: string): LegacyCombatSession {
   return JSON.parse(
     fixtureText.replaceAll('session_fixture', sessionId).replaceAll('turn_fixture', turnId)
-  ) as ProjectorWrittenSession;
+  ) as LegacyCombatSession;
 }
 
 function insertRows(db: GameDb, table: string, rows: Row[]): void {
@@ -165,8 +164,8 @@ function readModelOf(session: CombatSession): ReadModelRows {
 
 afterEach(closeCombat);
 
-describe('replaying a database the projector wrote', () => {
-  async function openProjectorWrittenSession() {
+describe('replaying a database written before combat was event-sourced', () => {
+  async function openLegacyCombatSession() {
     const combat = await openCombat({
       definitions: loadFixture('session_fixture', 'turn_fixture').definitions
     });
@@ -183,8 +182,8 @@ describe('replaying a database the projector wrote', () => {
     return { ...combat, fixture };
   }
 
-  it('rebuilds the state the projector wrote from the progression records', async () => {
-    const { moduleRef, db, sessionId, fixture } = await openProjectorWrittenSession();
+  it('rebuilds the stored read model from the progression records', async () => {
+    const { moduleRef, db, sessionId, fixture } = await openLegacyCombatSession();
     const session = moduleRef.get<CombatSessionRepository>(CombatSessionRepository).load(sessionId);
     const replayed = readModelOf(session);
 
@@ -199,9 +198,9 @@ describe('replaying a database the projector wrote', () => {
     }
   });
 
-  it('answers the commands that follow as the projector did, and writes the same state', async () => {
+  it('answers the commands that follow as the code that wrote it did, and writes the same state', async () => {
     const { execute, getCombatState, db, session, sessionId, fixture } =
-      await openProjectorWrittenSession();
+      await openLegacyCombatSession();
 
     expect(await getCombatState(session)).toEqual(fixture.snapshot);
 

@@ -22,8 +22,8 @@ import { migrateTheLegacyWay, drizzleDatabaseOn } from '@storywarden/core/testin
 export type LiveSession = Awaited<ReturnType<typeof createLiveSession>>;
 
 export const STDIO_CAMPAIGN_ID = 'campaign-stdio';
-export const STDIO_SYSTEM_MODULE_ID = 'dnd5e-basic';
-export const STDIO_SYSTEM_MODULE_VERSION = '1.0.0';
+const STDIO_SYSTEM_MODULE_ID = 'dnd5e-basic';
+const STDIO_SYSTEM_MODULE_VERSION = '1.0.0';
 export const FIGHTER_TEMPLATE_ID = 'ironvale-fighter';
 
 const mcpLaunchConfigSchema = z.object({

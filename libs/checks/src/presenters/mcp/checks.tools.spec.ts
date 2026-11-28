@@ -81,7 +81,7 @@ async function setup() {
   };
 }
 
-describe('resolution tools', () => {
+describe('check tools', () => {
   it('registers its tools in declaration order', async () => {
     expect((await setup()).registry.tools.map((tool) => tool.name)).toEqual([
       'resolve_check',

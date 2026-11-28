@@ -1,8 +1,24 @@
-import type { SystemModulePin } from '@storywarden/shared/domain';
-import type {
-  AdvancementDerivedStateLookup,
-  OwnedRuntimeCollectionsLookup
-} from './characters.ports';
+import type { PackScopedRef, SystemModulePin } from '@storywarden/shared/domain';
+import type { RuntimeCharacterRecord } from '../../domain/character.types';
+import type { OwnedItemInstance } from '../../domain/owned-collection.types';
+import type { AdvancementDerivedStateLookup } from './advancement-providers.port';
+
+/**
+ * A system's optional legality rules for owned items and prepared powers, which
+ * `CharacterRulesLookups` serves. A missing rule allows everything.
+ */
+export interface OwnedRuntimeCollectionsLookup {
+  isItemAssignmentLegal?: (input: {
+    character: RuntimeCharacterRecord;
+    item: OwnedItemInstance;
+  }) => boolean;
+  isPreparationLegal?: (input: {
+    character: RuntimeCharacterRecord;
+    powerRef: PackScopedRef;
+    preparedPowerRefs?: PackScopedRef[];
+    grantedPowerRefs?: PackScopedRef[];
+  }) => boolean;
+}
 
 /**
  * The rules data of a pinned system module that the character services read and the module does

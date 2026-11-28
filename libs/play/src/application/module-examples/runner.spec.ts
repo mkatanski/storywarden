@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { loadModuleExampleEntries, loadModuleExamples } from '@storywarden/game-systems';
+import { REPO_SYSTEMS_ROOT, loadModuleExamples } from '@storywarden/game-systems/testing';
+import { loadModuleExampleEntries } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
 import { inMemoryPlayContexts } from '../../testing/example-contexts';
 

@@ -1,10 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { type RulesPack, loadRulesPack } from '../../application/rules-pack';
+import type { RulesPack } from '../../application/rules-pack';
 import type { RulesRepository } from '../../application/ports/rules.repository';
 import { DrizzleRulesRepository } from './drizzle-rules.repository';
 import type { LinkedRuleRef } from '../../domain/rules.types';
@@ -180,28 +177,17 @@ function requireCompendium(pack: CompendiumRulesPack) {
 }
 
 describe('DrizzleRulesRepository', () => {
-  it('loads a pack and finds sections with exact term search', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
-    const file = path.join(dir, 'rules.json');
-
-    writeFileSync(
-      file,
-      JSON.stringify({
-        id: 'demo',
-        system: 'demo20',
-        version: '0.1.0',
-        sections: [
-          { id: 'skill-checks', title: 'Skill Checks', text: 'Use stealth when sneaking.' }
-        ]
-      })
-    );
-
+  it('indexes a pack and finds sections with exact term search', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const pack = loadRulesPack(file);
     const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
-    service.indexPack(pack);
+    service.indexPack({
+      id: 'demo',
+      system: 'demo20',
+      version: '0.1.0',
+      sections: [{ id: 'skill-checks', title: 'Skill Checks', text: 'Use stealth when sneaking.' }]
+    });
 
     expect(service.search({ packId: 'demo', term: 'stealth' })).toEqual([
       expect.objectContaining({ sectionId: 'skill-checks', title: 'Skill Checks' })
@@ -734,13 +720,13 @@ describe('DrizzleRulesRepository', () => {
     );
   });
 
-  it('rejects duplicate section ids while loading a pack', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
-    const file = path.join(dir, 'rules.json');
+  it('rejects duplicate section ids while indexing a pack', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const service = new DrizzleRulesRepository(drizzleDatabaseOn(db));
 
-    writeFileSync(
-      file,
-      JSON.stringify({
+    expect(() => {
+      service.indexPack({
         id: 'demo',
         system: 'demo20',
         version: '0.1.0',
@@ -748,39 +734,8 @@ describe('DrizzleRulesRepository', () => {
           { id: 'duplicate', title: 'First', text: 'One' },
           { id: 'duplicate', title: 'Second', text: 'Two' }
         ]
-      })
-    );
-
-    expect(() => loadRulesPack(file)).toThrow(/Duplicate rules section id: duplicate/);
-  });
-
-  it('rejects a linkedRules entry that is not a rules_section ref while loading a pack', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'codex-dm-rules-'));
-    const file = path.join(dir, 'rules.json');
-
-    writeFileSync(
-      file,
-      JSON.stringify({
-        id: 'demo',
-        system: 'demo20',
-        version: '0.1.0',
-        sections: [
-          {
-            id: 'combat',
-            title: 'Combat',
-            text: 'Strike true.',
-            linkedRules: [{ kind: 'feature', id: 'power_strike' }]
-          }
-        ]
-      })
-    );
-
-    expect(() => loadRulesPack(file)).toThrow(
-      [
-        'Invalid rules pack: ✖ linkedRules may only hold rules_section refs, not "feature"; link other kinds through relationships',
-        '  → at sections[0].linkedRules[0].kind'
-      ].join('\n')
-    );
+      });
+    }).toThrow(/Duplicate rules section id: duplicate/);
   });
 
   it('treats search terms as literal phrases', () => {

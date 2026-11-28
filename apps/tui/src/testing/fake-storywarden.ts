@@ -32,7 +32,7 @@ export type FakeOnboarding = Omit<Fake<CampaignOnboarding>, 'characters'> & {
 };
 export type FakeStorywarden = Fake<Storywarden>;
 
-export const EXAMPLE_FANTASY: SystemSummary = {
+const EXAMPLE_FANTASY: SystemSummary = {
   id: 'example-fantasy',
   version: '0.2.0',
   displayName: 'Example Fantasy',
@@ -158,7 +158,7 @@ export function createFakeCharacters(
   };
 }
 
-export function createFakePolicy(): FakePolicy {
+function createFakePolicy(): FakePolicy {
   return {
     show: vi.fn<SessionPolicy['show']>(() => Promise.resolve(ACTIVE_POLICY)),
     diff: vi.fn<SessionPolicy['diff']>(() =>

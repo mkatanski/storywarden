@@ -7,9 +7,9 @@ import { AdvancementProviders } from '../application/ports/advancement-providers
 import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import type {
   AdvancementDerivedStateLookup,
-  AdvancementDerivedStateProviderRegistry,
-  OwnedRuntimeCollectionsLookup
-} from '../application/ports/characters.ports';
+  AdvancementDerivedStateProviderRegistry
+} from '../application/ports/advancement-providers.port';
+import type { OwnedRuntimeCollectionsLookup } from '../application/ports/character-rules-lookups.port';
 
 /**
  * A system module as the characters context reads it, for specs that need only some of its
