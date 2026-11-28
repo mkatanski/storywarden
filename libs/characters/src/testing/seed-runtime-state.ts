@@ -128,7 +128,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const providers = createCharacterProviders({
-    database,
+    database: drizzle,
     // Sheet files sit next to the database file; no spec over this seed reads or writes one.
     databaseOptions: new DatabaseOptions(':memory:'),
     transaction,

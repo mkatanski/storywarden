@@ -21,13 +21,13 @@ export { loadCharacterCreationConfig } from '../infrastructure/character-creatio
 export { FileSystemCharacterCreationConfigs } from '../infrastructure/file-system-character-creation-configs';
 export { FileSystemCharacterSchemas } from '../infrastructure/file-system-character-schemas';
 export { FileSystemCharacterSheetFiles } from '../infrastructure/file-system-character-sheet-files';
-export { SqliteCharacterDerivedStateRepository } from '../infrastructure/persistence/sqlite-character-derived-state.repository';
-export { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
-export { SqliteEncounterEntityRepository } from '../infrastructure/persistence/sqlite-encounter-entity.repository';
-export { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
-export { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
-export { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-export { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+export { DrizzleCharacterDerivedStateRepository } from '../infrastructure/persistence/drizzle-character-derived-state.repository';
+export { DrizzleCharacterRepository } from '../infrastructure/persistence/drizzle-character.repository';
+export { DrizzleEncounterEntityRepository } from '../infrastructure/persistence/drizzle-encounter-entity.repository';
+export { DrizzleOwnedItemRepository } from '../infrastructure/persistence/drizzle-owned-item.repository';
+export { DrizzlePreparedPowerRepository } from '../infrastructure/persistence/drizzle-prepared-power.repository';
+export { DrizzleRuntimeSubjectEffectRepository } from '../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+export { DrizzleRuntimeSubjectResourceRepository } from '../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 export {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,

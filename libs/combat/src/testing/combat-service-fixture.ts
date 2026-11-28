@@ -4,7 +4,6 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
@@ -17,9 +16,9 @@ import {
 } from '@storywarden/characters';
 import {
   charactersSystem,
-  SqliteCharacterRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository,
+  DrizzleCharacterRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
@@ -41,14 +40,13 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
   const turns = new DrizzleTurnRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const progression = new DrizzleProgressionRepository(drizzle);
   const combatState = new DrizzleCombatStateRepository(drizzle);
-  const characters = new SqliteCharacterRepository(database);
+  const characters = new DrizzleCharacterRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -83,14 +81,14 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
 
   const charactersSystems = new StaticCharactersSystemSource(charactersSystem());
   const effectStateService = new EffectStateService(
-    new SqliteRuntimeSubjectEffectRepository(database),
+    new DrizzleRuntimeSubjectEffectRepository(drizzle),
     charactersSystems
   );
   const characterEffectExpiry = new CharacterEffectExpiry(effectStateService);
   const characterRecovery = new RecoveryStateService(
     charactersSystems,
     new ResourceStateService(
-      new SqliteRuntimeSubjectResourceRepository(database),
+      new DrizzleRuntimeSubjectResourceRepository(drizzle),
       charactersSystems
     ),
     effectStateService,

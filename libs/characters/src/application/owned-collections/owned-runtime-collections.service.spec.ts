@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PackScopedRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteCharacterDerivedStateRepository } from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
-import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { SqliteOwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
-import { SqlitePreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleCharacterDerivedStateRepository } from '../../infrastructure/persistence/drizzle-character-derived-state.repository';
+import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { DrizzleOwnedItemRepository } from '../../infrastructure/persistence/drizzle-owned-item.repository';
+import { DrizzlePreparedPowerRepository } from '../../infrastructure/persistence/drizzle-prepared-power.repository';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
 import { CharacterScope } from '../characters/character-scope';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
@@ -60,13 +60,13 @@ function createService(
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const systems = new StaticCharactersSystemSource(charactersSystem());
-  const characters = new CharacterScope(new SqliteCharacterRepository(database));
+  const characters = new CharacterScope(new DrizzleCharacterRepository(drizzle));
 
   const grantedPowers = new AdvancementGrantedPowers(
     new AdvancementDerivedStateService(
-      new SqliteCharacterDerivedStateRepository(database),
+      new DrizzleCharacterDerivedStateRepository(drizzle),
       new StaticAdvancementProviders(),
       systems
     )
@@ -86,8 +86,8 @@ function createService(
   });
 
   return new OwnedRuntimeCollectionsService(
-    new SqliteOwnedItemRepository(database),
-    new SqlitePreparedPowerRepository(database),
+    new DrizzleOwnedItemRepository(drizzle),
+    new DrizzlePreparedPowerRepository(drizzle),
     grantedPowers,
     legality
   );

@@ -10,11 +10,11 @@ import {
 } from '@storywarden/campaigns/testing';
 import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
-  SqliteCharacterRepository,
-  SqliteCharacterDerivedStateRepository,
-  SqliteEncounterEntityRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository
+  DrizzleCharacterRepository,
+  DrizzleCharacterDerivedStateRepository,
+  DrizzleEncounterEntityRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
@@ -109,9 +109,10 @@ describe('SessionTools', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
     const sessions = new SqliteSessionRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -228,11 +229,11 @@ describe('SessionTools', () => {
 
     const campaigns = new SqliteCampaignRepository(database);
     const combatState = new DrizzleCombatStateRepository(drizzle);
-    const characters = new SqliteCharacterRepository(database);
-    const derivedState = new SqliteCharacterDerivedStateRepository(database);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
-    const effects = new SqliteRuntimeSubjectEffectRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
+    const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const policyVersions = new SqlitePolicyVersionRepository(database);
     const sessions = new SqliteSessionRepository(database);
     const turns = new DrizzleTurnRepository(drizzle);

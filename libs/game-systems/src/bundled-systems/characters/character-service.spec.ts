@@ -20,18 +20,18 @@ import {
   FileSystemCharacterSchemas,
   FileSystemCharacterSheetFiles,
   OwnedCollectionLegality,
-  SqliteCharacterDerivedStateRepository,
-  SqliteCharacterRepository,
-  SqliteOwnedItemRepository,
-  SqlitePreparedPowerRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository,
+  DrizzleCharacterDerivedStateRepository,
+  DrizzleCharacterRepository,
+  DrizzleOwnedItemRepository,
+  DrizzlePreparedPowerRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository,
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource,
   type StaticCharacterRules
 } from '@storywarden/characters/testing';
 import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
 import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { builtInAdvancementProviders } from '../../testing/providers';
@@ -56,13 +56,13 @@ function createCharacterService(input: {
   const db = createDatabase(dataFile);
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const systems = new StaticCharactersSystemSource(input.system);
   const rulesLookups = new StaticCharacterRulesLookups(input.rules);
-  const repo = new SqliteCharacterRepository(database);
-  const derivedRepo = new SqliteCharacterDerivedStateRepository(database);
-  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
+  const repo = new DrizzleCharacterRepository(drizzle);
+  const derivedRepo = new DrizzleCharacterDerivedStateRepository(drizzle);
+  const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+  const effectRepo = new DrizzleRuntimeSubjectEffectRepository(drizzle);
   const advancementDerivedStateService = new AdvancementDerivedStateService(
     derivedRepo,
     new BuiltInAdvancementProviders(),
@@ -76,8 +76,8 @@ function createCharacterService(input: {
   }
 
   const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
-    new SqliteOwnedItemRepository(database),
-    new SqlitePreparedPowerRepository(database),
+    new DrizzleOwnedItemRepository(drizzle),
+    new DrizzlePreparedPowerRepository(drizzle),
     grantedPowers,
     new OwnedCollectionLegality(new CharacterScope(repo), rulesLookups)
   );
