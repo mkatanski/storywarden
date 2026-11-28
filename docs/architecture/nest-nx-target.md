@@ -321,10 +321,11 @@ dynamic import today, and review keeps it that way.
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
 `presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
-`LIBRARIES_WITH_PORTS`, empty after SW-76. Each phase 2 issue moves its context's repository
-interfaces to `application/ports/` and puts its loaders behind ports or providers, then adds its
-library to the list. SW-83 adds the last one and deletes the list, so the rule applies to every
-library. Every other part of the layer rule applies to every library from SW-76 on.
+`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules. Each phase 2 issue moves
+its context's repository interfaces to `application/ports/` and puts its loaders behind ports or
+providers, then adds its library to the list. SW-83 adds the last one and deletes the list, so the
+rule applies to every library. Every other part of the layer rule applies to every library from
+SW-76 on.
 
 ---
 
@@ -896,6 +897,48 @@ SW-82, SW-83). The rules, set by SW-77:
   (1.6).
 
 One application context and one database connection per process, as today.
+
+### 5.8 Converting a context
+
+The steps of each phase 2 issue that converts a context library, from SW-78 (audit and rules):
+
+1. **Ports.** Move each repository interface out of its SQLite file into
+   `application/ports/<name>.repository.ts` as an abstract class with abstract members only, named
+   after its file (`EventLogRepository`). Any other port that a Nest provider will inject becomes a
+   `<name>.port.ts` class the same way. The types a port's signatures name move with it, into the
+   port file (method inputs) or `domain/` (records, and the schema a record type is inferred
+   from), so nothing in `application/` imports `infrastructure/`.
+2. **Adapters.** Rename each SQLite class to match its file (`SqliteEventLogRepository`), make it
+   `@Injectable()` and let it `extends` its port, call `super()` first, inject `GameDatabase`
+   (imported as a value) and read `database.connection`, and mark each member `override`. Its
+   constructor prepares statements and does nothing else that can fail (5.7).
+3. **Module.** Replace the hand-written module class with one `@Module` in `<context>.module.ts`:
+   `{ provide: Port, useClass: Adapter }` for each port, and `exports` for the ports other
+   libraries use. Core needs no import (`DatabaseModule` and `ConfigModule` are global); another
+   context module is imported only for a provider that this module's providers inject.
+4. **Module spec.** `<context>.module.spec.ts` compiles the module with `Test.createTestingModule`
+   on `DatabaseModule.forRootAsync` with an in-memory database, resolves every exported port with
+   `moduleRef.get<Port>(Port)`, and drives the adapters once (4.3).
+5. **Public API.** `index.ts` exports the module, the ports as values, and the types of their
+   signatures; `testing/index.ts` exports the adapters (with a `./testing` entry in the library's
+   `package.json` if it has none yet).
+6. **Layer rule.** Add the library to `LIBRARIES_WITH_PORTS` in `eslint/layers.mjs` and remove it
+   from `LIBRARIES_WITHOUT_PORTS` in `tools/architecture/src/layers.spec.ts` (1.6).
+7. **Root module.** Add the module to `PlayModule`'s `imports`, bind in `ContextPortsModule` the
+   ports its providers inject that another context implements (5.4), and let `play.module.spec.ts`
+   resolve the new providers.
+8. **Scopes.** `AppScope.fromContext` reads the providers with `app.get<Port>(Port)` and keeps them
+   as fields, and `openAppScope` in play's `testing/` builds the adapters on its own connection.
+   Every consumer of the old module class takes the provider it used, typed as its port
+   (`eventLog: EventLogRepository` instead of `audit: AuditModule`).
+9. **Tools.** The library's tool classes stay hand-built in `ToolsModule` (5.7), which passes them
+   the providers it reads from the app scope.
+10. **Names.** Rename the library's identifiers (3.2) and every use of a renamed port or class in
+    the workspace. Specs keep their assertions and build adapters with
+    `new SqliteXRepository(gameDatabaseOn(db))` from `@storywarden/core/testing`.
+11. **Docs.** `CLAUDE.md` (the status, Key Paths and the spec lists),
+    `docs/architecture/classes-and-modules.md` ("Nest Modules" and the module table), and a "How
+    SW-N applied it" note in section 14.
 
 ---
 
@@ -1780,6 +1823,33 @@ Where putting the core on Nest forced a choice the sections above leave open, or
   shows as a larger import share per project, and a context per test costs little. `npm test`
   without the cache took 24.2 s for 1399 tests before and 20.7 s for 1433 tests after, on the same
   machine.
+
+### How SW-78 applied it
+
+Converting audit and rules, the first contexts, gave the checklist of 5.8. Where it forced a choice
+the sections above leave open:
+
+- **The types a port names.** `TurnRecord` and `StartedTurn` were inferred from the turn
+  repository's row schema in `infrastructure/`. The port in `application/` returns them, and the
+  layer rule now keeps `application/` out of `infrastructure/`, so the schema moved to
+  `domain/turn.types.ts`. The rules repository's lookup types moved from
+  `sqlite-rules-repository/types.ts` to `domain/rules-lookup.types.ts` for the same reason. The
+  input types of a port's methods sit in its port file.
+- **`RulesModule` imports nothing.** 4.1's example imports `AuditModule` for `RulesTools`, which
+  is not a provider before SW-83 (5.7), so nothing in `RulesModule` injects an audit provider yet.
+- **Consumers take providers, not modules.** The scope modules of characters, campaigns, combat and
+  narrative read a field of the old `AuditModule` or `RulesModule`; they take the ports they use
+  instead (`ActorsSessionModule(scope, actors, eventLog)`,
+  `NarrativeSessionModule(scope, narrative, eventLog, explanations)`, `rules: RulesRepository` in
+  `ActorsCampaignModuleDeps`). `AppScope` takes its providers as one object, `AppScopeProviders`,
+  and holds `eventLog`, `turns`, `explanations` and `rules`; `openAppScope` builds the same object
+  from the adapters for specs without a context.
+- **`RulesPackSource` became `RulesSystem`**, still an interface: nothing injects it until SW-83
+  adds the port `RulesSystemSource` (5.3).
+- **Spec support.** `gameDatabaseOn(connection)` joins `transactionRunnerOn` in
+  `@storywarden/core/testing`, and rules gets a `testing` entry point for `SqliteRulesRepository`.
+- **Transactions stay where they were.** The audit and rules adapters keep their own
+  `runInTransaction` calls on the connection (section 8 keeps every boundary).
 
 ### Where this spec adds to the spike
 

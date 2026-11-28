@@ -1,17 +1,19 @@
 # Classes And Domain Modules
 
-The code in `apps/` and `libs/` takes the shape of a NestJS app (classes, constructor injection, one module per domain) without the NestJS framework. The audit domain (`libs/audit/`) is the pilot, and the snippets come from it unless marked as a target. SW-65 converts the other domains, SW-66 gives them their modules, SW-67 turns the tools into classes, and SW-70 turns the three scopes into classes in `libs/play/src/application/scopes/`.
+The code in `apps/` and `libs/` took the shape of a NestJS app (classes, constructor injection, one module per domain) before it used the NestJS framework. The audit domain (`libs/audit/`) was the pilot. SW-65 converted the other domains, SW-66 gave them their modules, SW-67 turned the tools into classes, and SW-70 turned the three scopes into classes in `libs/play/src/application/scopes/`.
 
-Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one library at a time. Since SW-77 the core is on Nest: `ConfigModule`, `DatabaseModule` and `AiModule` (`libs/core/`) provide the configuration, the database connection with its transaction runner, and the agent runtime, and every runtime entry point creates one application context of `PlayModule` (`libs/play/src/play.module.ts`), which imports them (see "Scopes"). The domain libraries still use the hand-written classes and modules below until their phase 2 issue. The app bundles and the tests compile legacy decorators with their metadata (see "Decorators"), and `@typescript-eslint/no-extraneous-class` allows the empty decorated classes that Nest modules are. Most wiring depends on run-time data, the system module a campaign is pinned to and the session id, which section 5 of that document maps onto Nest.
+Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one library at a time. Since SW-77 the core is on Nest: `ConfigModule`, `DatabaseModule` and `AiModule` (`libs/core/`) provide the configuration, the database connection with its transaction runner, and the agent runtime, and every runtime entry point creates one application context of `PlayModule` (`libs/play/src/play.module.ts`), which imports them (see "Scopes"). Since SW-78 audit and rules are Nest modules (see "Nest Modules"); the other domain libraries still use the hand-written classes and modules below until their phase 2 issue. The app bundles and the tests compile legacy decorators with their metadata (see "Decorators"), and `@typescript-eslint/no-extraneous-class` allows the empty decorated classes that Nest modules are. Most wiring depends on run-time data, the system module a campaign is pinned to and the session id, which section 5 of that document maps onto Nest.
 
 ## Repositories, Ports, Services And Functions
 
-**Repositories** are everything that runs SQL: the repositories, the event log, and the SQL-backed "services" (`SqliteRulesService`, `SqliteCheckpointService`). Each is a named interface plus a `Sqlite` class:
+**Repositories** are everything that runs SQL: the repositories, the event log, and the SQL-backed "services" (`SqliteCheckpointService`). In a library that is a Nest module (audit, rules), each is a port plus an adapter:
 
-- The interface has the plain role name (`EventLog`, `RulesService`), is an `interface`, and declares methods with method syntax (`get(id: string): TurnRecord | null;`), so `unbound-method` also checks calls made through it.
-- It sits at the top of the class's file, with a doc comment. `index.ts` exports it with `export type`.
+- The port is an abstract class with abstract members only, named for its role with the `Repository` suffix (`EventLogRepository`, `TurnRepository`, `RulesRepository`), in `src/application/ports/<name>.repository.ts`, with a doc comment. Methods use method syntax (`abstract get(id: string): TurnRecord | null;`), so `unbound-method` also checks calls made through it. The types of its parameters and results sit in the port file or in `domain/`, never in `infrastructure/`. `index.ts` exports the port as a value, because it is the injection token.
+- The adapter is `Sqlite<Name>Repository` in `src/infrastructure/persistence/`: `@Injectable()`, `extends` the port, calls `super()` first, injects `GameDatabase` and reads `database.connection` in its constructor, and marks each member `override`. The library's Nest module binds the port to it with `useClass`.
 
-**Ports** are interfaces too: a port that a consumer owns to break a cycle (see "Depending On Another Domain"), in its library's `src/application/ports/`. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`CodexRuntime`, `SqliteGameDatabase`, `SqliteTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
+In the other libraries a repository is still a named `interface` at the top of its `Sqlite` class's file (`CharacterRepository`, `CheckpointService`), which `index.ts` exports with `export type`; their phase 2 issues turn them into ports.
+
+**Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`SqliteEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
 
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `ResolutionService`), with no interface and no prefix:
 
@@ -23,29 +25,39 @@ Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one l
 **Functions stay functions** when they hold no dependencies: `collectOwnerAuditEntries`, `buildTurnExplanationDossier`. These `create*` functions are not factories of a service and keep their names: `createCampaign` (a repository command), `createSeededRandom` (returns a random source), `createRulesPackFromModule` and `createModuleDiagnostic` (build data), `createDnd5eSrdV1DefaultLookup` (provider data, in `libs/plugins/dnd5e-srd-v1/src/`), and `createCharacterSchemaValidator`, which reads the schema file and then returns `new CharacterSchemaValidator(…)`, because a constructor does no I/O.
 
 ```ts
+// libs/audit/src/application/ports/event-log.repository.ts
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
-export interface EventLog {
-  append(
+export abstract class EventLogRepository {
+  abstract append(
     sessionId: string,
     kind: string,
     payload: unknown,
     visibility?: Visibility,
     metadata?: EventMetadata
   ): number;
-  listRecent(sessionId: string, limit?: number): AuditEventEntry[];
-  listOwnerAudit(sessionId: string): AuditEventEntry[];
+  abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
+  abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
 }
 
-export class SqliteEventLog implements EventLog {
+// libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts
+@Injectable()
+export class SqliteEventLogRepository extends EventLogRepository {
+  private readonly db: GameDb;
   private readonly selectRecent: RowQuery<EventRow>;
   // …
 
-  constructor(private readonly db: GameDb) {
-    this.selectRecent = prepareRowQuery(db, { label: 'event log', row: eventRowSchema, sql: `…` });
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectRecent = prepareRowQuery(this.db, {
+      label: 'event log',
+      row: eventRowSchema,
+      sql: `…`
+    });
     // …
   }
 
-  listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
+  override listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
     return this.selectRecent.all(sessionId, limit).map(toAuditEventEntry);
   }
   // …
@@ -85,7 +97,7 @@ export class RecoveryStateService {
 ## Splitting A Large Class
 
 - Split a class only when it would pass the 400-line limit; a small repository stays one class. Split it by responsibility into collaborator classes, not into one class plus free functions that take a `*Deps` object.
-- Two levels at most: the class and its collaborators. A collaborator keeps its own prepared statements as fields and does not delegate further: it never constructs collaborators of its own. The main class may still hand one collaborator to another (`SqliteRulesService` hands its `CompendiumLookup` to `RelatedRecords` and `PlayBundleBuilder`), so a call may run three deep.
+- Two levels at most: the class and its collaborators. A collaborator keeps its own prepared statements as fields and does not delegate further: it never constructs collaborators of its own. The main class may still hand one collaborator to another (`SqliteRulesRepository` hands its `CompendiumLookup` to `RelatedRecords` and `PlayBundleBuilder`), so a call may run three deep.
 - The main class builds its private collaborators itself and may hand one to another (`NarrativeKindCatalog` to the narrative concerns). Private collaborators need no interface. A collaborator that two classes of the module share, or that a test must replace, is built by the module and injected.
 - Never spread a class instance: its methods live on the prototype, so the spread drops them. Spread only plain objects, such as dispatch tables of arrows.
 
@@ -101,20 +113,24 @@ export class RecoveryStateService {
 - The audit repositories keep the query and command split they had before the pilot; each one would also fit in one class.
 
 ```ts
-export class SqliteTurnRepository implements TurnRepository {
+@Injectable()
+export class SqliteTurnRepository extends TurnRepository {
+  private readonly db: GameDb;
   private readonly queries: TurnQueries;
   private readonly commands: TurnCommands;
 
-  constructor(private readonly db: GameDb) {
-    this.queries = new TurnQueries(db);
-    this.commands = new TurnCommands(db);
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.queries = new TurnQueries(this.db);
+    this.commands = new TurnCommands(this.db);
   }
 
-  start(input: StartTurnInput): StartedTurn {
+  override start(input: StartTurnInput): StartedTurn {
     return runInTransaction(this.db, () => this.commands.start(input));
   }
 
-  get(id: string): TurnRecord | null {
+  override get(id: string): TurnRecord | null {
     return this.queries.get(id);
   }
   // …
@@ -152,11 +168,34 @@ definitions.push((instance) => {
   - It wraps whole methods only, while services and tools wrap part of a method.
   - It saves no lines (one decorator line instead of one `runInTransaction` line) and hides the transaction from the method body.
 
+## Nest Modules
+
+A converted library has one Nest module, `<Context>Module` in `src/<library>.module.ts`. It binds each port to its adapter and exports the ports other libraries use; `DatabaseModule` is global, so the adapters get `GameDatabase` without an import. `PlayModule` imports it, and until SW-83 the scope classes read its providers from the application context (`AppScope.fromContext`). Its module spec compiles it with `Test.createTestingModule` on an in-memory `DatabaseModule` and resolves every exported port.
+
+```ts
+@Module({
+  providers: [
+    { provide: EventLogRepository, useClass: SqliteEventLogRepository },
+    { provide: TurnRepository, useClass: SqliteTurnRepository },
+    { provide: ExplanationRepository, useClass: SqliteExplanationRepository }
+  ],
+  exports: [EventLogRepository, TurnRepository, ExplanationRepository]
+})
+export class AuditModule {}
+```
+
+| Module        | Binds                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AuditModule` | `EventLogRepository` → `SqliteEventLogRepository`, `TurnRepository` → `SqliteTurnRepository`, `ExplanationRepository` → `SqliteExplanationRepository` |
+| `RulesModule` | `RulesRepository` → `SqliteRulesRepository`                                                                                                           |
+
+The rules tools are not a provider yet: `ToolsModule` builds them per session with the `RulesRepository` and the `EventLogRepository` it receives (see "The Tools Module").
+
 ## Domain Modules
 
-A domain module is our version of `@Module({ imports, providers, exports })`. It is a class:
+In the libraries that are not Nest modules yet, a domain module is our version of `@Module({ imports, providers, exports })`. It is a class:
 
-- **Receives** (imports) in its constructor: its scope's inputs (`GameDb` at app scope), then the modules of the domains it may import, then one provider for each port it owns, typed as that port.
+- **Receives** (imports) in its constructor: its scope's inputs (`GameDb` at app scope), then the modules of the domains it may import (or the providers of a converted library, typed as their ports), then one provider for each port it owns, typed as that port.
 - **Builds** (providers) every class of its domain at its scope, with `new`, in the constructor. Nothing else constructs these classes, except tests.
 - **Exports** public `readonly` fields, typed as interfaces for repositories and as classes for services. What it builds but does not export stays a constructor local or a private field.
 
@@ -173,51 +212,49 @@ What a module may contain besides `new`:
 Because a module has instance fields, `no-extraneous-class` accepts it; the rule only rejects classes that have nothing but a constructor, or only static members.
 
 ```ts
-export class AuditModule {
-  readonly eventLog: EventLog;
-  readonly turns: TurnRepository;
-  readonly explanations: ExplanationRepository;
+export class CadenceModule {
+  readonly progression: ProgressionRepository;
+  readonly cadenceState: CadenceStateRepository;
+  readonly combatantRemover: CombatantRemover;
 
   constructor(db: GameDb) {
-    this.eventLog = new SqliteEventLog(db);
-    this.turns = new SqliteTurnRepository(db);
-    this.explanations = new SqliteExplanationRepository(db);
+    this.progression = new SqliteProgressionRepository(db);
+    this.cadenceState = new SqliteCadenceStateRepository(db);
+    this.combatantRemover = new CombatantRemover(this.cadenceState);
   }
 }
 ```
 
-A library's `src/index.ts` exports the module classes, the interfaces, ports and data types, the service classes with `export type`, pure functions and the tool classes; never a `Sqlite` class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the `Sqlite` classes and anything else that only specs in other projects need: a spec elsewhere constructs `SqliteEventLog` from `@storywarden/audit/testing`, and a spec inside the library imports the class's file.
+A library's `src/index.ts` exports the module classes, the ports (as values), the interfaces and data types, the service classes with `export type`, pure functions and the tool classes; never a `Sqlite` class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the `Sqlite` classes and anything else that only specs in other projects need: a spec elsewhere constructs `SqliteEventLogRepository` from `@storywarden/audit/testing` on `gameDatabaseOn(db)` from `@storywarden/core/testing`, and a spec inside the library imports the class's file.
 
-| Module                     | Scope    | Receives                                                                                                                                                                                   | Exports                                                                                                                                                                                                                                                                                                          |
-| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AuditModule`              | app      | `GameDb`                                                                                                                                                                                   | `eventLog`, `turns`, `explanations`                                                                                                                                                                                                                                                                              |
-| `RulesModule`              | app      | `GameDb`                                                                                                                                                                                   | `rules`                                                                                                                                                                                                                                                                                                          |
-| `ActorsModule`             | app      | `GameDb`                                                                                                                                                                                   | `characters`, `characterDerivedState`, `encounterEntities`, `ownedItems`, `preparedPowers`, `runtimeSubjectResources`, `runtimeSubjectEffects`                                                                                                                                                                   |
-| `CadenceModule`            | app      | `GameDb`                                                                                                                                                                                   | `progression`, `cadenceState`, `combatantRemover`                                                                                                                                                                                                                                                                |
-| `CampaignModule`           | app      | `GameDb`                                                                                                                                                                                   | `campaigns`, `canon`, `sessions`, `policyVersions`, `checkpoints`                                                                                                                                                                                                                                                |
-| `NarrativeModule`          | app      | `GameDb`                                                                                                                                                                                   | `narrativeRefs`, `pendingNarrativeInfluences`, `relationships`, `narrativeConsequences`, `narrativeThreads`                                                                                                                                                                                                      |
-| `ActorsCampaignModule`     | campaign | the campaign, the module (as the `ActorsSystem` port), the rules pack id, the data directory, the runner, the caller's lookups; `ActorsModule`, `RulesModule`; the `CombatantRemoval` port | `characterScope`, `advancementDerivedStateService` (when the module has the capability), `projectionService`, `resourceStateService`, `effectStateService`, `recoveryService`, `characterEffectExpiry`, `ownedRuntimeCollections`, `entityInstantiation`, `subjectSheets`, `characterService`, `creationService` |
-| `NarrativeCampaignModule`  | campaign | the campaign id, the module (as `NarrativeSystem`); `NarrativeModule`, `ActorsModule`, `CampaignModule`                                                                                    | `narrativeStateService`, `narrativeContextService`                                                                                                                                                                                                                                                               |
-| `ResolutionCampaignModule` | campaign | the module (as `ResolutionSystem`); `ActorsCampaignModule`                                                                                                                                 | `resolutionService`                                                                                                                                                                                                                                                                                              |
-| `ActorsSessionModule`      | session  | the session id, `getEventMetadata`; `ActorsModule`, `AuditModule`                                                                                                                          | `reconciliationRecorder`                                                                                                                                                                                                                                                                                         |
-| `NarrativeSessionModule`   | session  | the session id, the runner; `NarrativeModule`, `AuditModule`                                                                                                                               | `narrativeInfluenceService`                                                                                                                                                                                                                                                                                      |
-| `CadenceSessionModule`     | session  | the session id, `getEventMetadata`, the runner, the module (as `CadenceSystem`); `CadenceModule`, `AuditModule`, `ActorsCampaignModule`                                                    | `cadenceService`                                                                                                                                                                                                                                                                                                 |
-| `CampaignSessionModule`    | session  | the session id, the campaign id, the data directory; `CampaignModule`, `AuditModule`                                                                                                       | `policyService`                                                                                                                                                                                                                                                                                                  |
-| `CampaignStudioModule`     | campaign | the campaign id, the draft generator, whether drafts go to canon; `CampaignModule`                                                                                                         | `studioService`                                                                                                                                                                                                                                                                                                  |
+| Module                     | Scope    | Receives                                                                                                                                                                                       | Exports                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActorsModule`             | app      | `GameDb`                                                                                                                                                                                       | `characters`, `characterDerivedState`, `encounterEntities`, `ownedItems`, `preparedPowers`, `runtimeSubjectResources`, `runtimeSubjectEffects`                                                                                                                                                                   |
+| `CadenceModule`            | app      | `GameDb`                                                                                                                                                                                       | `progression`, `cadenceState`, `combatantRemover`                                                                                                                                                                                                                                                                |
+| `CampaignModule`           | app      | `GameDb`                                                                                                                                                                                       | `campaigns`, `canon`, `sessions`, `policyVersions`, `checkpoints`                                                                                                                                                                                                                                                |
+| `NarrativeModule`          | app      | `GameDb`                                                                                                                                                                                       | `narrativeRefs`, `pendingNarrativeInfluences`, `relationships`, `narrativeConsequences`, `narrativeThreads`                                                                                                                                                                                                      |
+| `ActorsCampaignModule`     | campaign | the campaign, the module (as the `ActorsSystem` port), the rules pack id, the data directory, the runner, the caller's lookups; `ActorsModule`, `RulesRepository`; the `CombatantRemoval` port | `characterScope`, `advancementDerivedStateService` (when the module has the capability), `projectionService`, `resourceStateService`, `effectStateService`, `recoveryService`, `characterEffectExpiry`, `ownedRuntimeCollections`, `entityInstantiation`, `subjectSheets`, `characterService`, `creationService` |
+| `NarrativeCampaignModule`  | campaign | the campaign id, the module (as `NarrativeSystem`); `NarrativeModule`, `ActorsModule`, `CampaignModule`                                                                                        | `narrativeStateService`, `narrativeContextService`                                                                                                                                                                                                                                                               |
+| `ResolutionCampaignModule` | campaign | the module (as `ResolutionSystem`); `ActorsCampaignModule`                                                                                                                                     | `resolutionService`                                                                                                                                                                                                                                                                                              |
+| `ActorsSessionModule`      | session  | the session id, `getEventMetadata`; `ActorsModule`, `EventLogRepository`                                                                                                                       | `reconciliationRecorder`                                                                                                                                                                                                                                                                                         |
+| `NarrativeSessionModule`   | session  | the session id, the runner; `NarrativeModule`, `EventLogRepository`, `ExplanationRepository`                                                                                                   | `narrativeInfluenceService`                                                                                                                                                                                                                                                                                      |
+| `CadenceSessionModule`     | session  | the session id, `getEventMetadata`, the runner, the module (as `CadenceSystem`); `CadenceModule`, `EventLogRepository`, `ActorsCampaignModule`                                                 | `cadenceService`                                                                                                                                                                                                                                                                                                 |
+| `CampaignSessionModule`    | session  | the session id, the campaign id, the data directory; `CampaignModule`, `EventLogRepository`                                                                                                    | `policyService`                                                                                                                                                                                                                                                                                                  |
+| `CampaignStudioModule`     | campaign | the campaign id, the draft generator, whether drafts go to canon; `CampaignModule`                                                                                                             | `studioService`                                                                                                                                                                                                                                                                                                  |
 
 A module with more than three constructor parameters takes one deps object, as any class does: `{ scope, actors, rules, combatantRemoval }`. Each campaign and session module types the loaded system module as a port of its own domain (`ActorsSystem`, `NarrativeSystem`, `ResolutionSystem`, `CadenceSystem`), because game-systems imports those libraries; `CampaignScope` and `SessionScope` pass the `LoadedSystemModule`, which matches each by shape.
 
 ## Scopes
 
-| Scope    | Built once per                             | Inputs                                                | Holds                                                                                                                           | Built by                                                                                         |
-| -------- | ------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| app      | application context; a process creates one | `GameDb`, the `TransactionRunner`, the data directory | every repository, the event log, checkpoints, the rules index                                                                   | `AppScope.fromContext(app)`; the context also provides the AI runtime                            |
-| campaign | campaign and pinned system module          | the campaign record, `LoadedSystemModule`, the runner | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `new CampaignScope(appScope, input)`                                                             |
-| session  | session                                    | the session id, `getEventMetadata`                    | cadence, the campaign policy, the narrative influences, the reconciliation recorder, the tools (`ToolsModule`)                  | `new SessionScope(campaignScope, input)`, also for the MCP server process through `tool-server/` |
+| Scope    | Built once per                             | Inputs                                                                                  | Holds                                                                                                                           | Built by                                                                                         |
+| -------- | ------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| app      | application context; a process creates one | `GameDb`, the `TransactionRunner`, the data directory, the audit and rules repositories | every repository, the event log, checkpoints, the rules index                                                                   | `AppScope.fromContext(app)`; the context also provides the AI runtime                            |
+| campaign | campaign and pinned system module          | the campaign record, `LoadedSystemModule`, the runner                                   | everything that reads module definitions or is bound to one campaign: character scope, actor state, narrative state, resolution | `new CampaignScope(appScope, input)`                                                             |
+| session  | session                                    | the session id, `getEventMetadata`                                                      | cadence, the campaign policy, the narrative influences, the reconciliation recorder, the tools (`ToolsModule`)                  | `new SessionScope(campaignScope, input)`, also for the MCP server process through `tool-server/` |
 
 - A class lives in the earliest scope whose inputs cover its constructor. If it needs the session id, session; if it needs the system module or a campaign id, campaign; otherwise app.
 - Repositories are always app scope. They take campaign and session ids as method arguments.
-- A domain has one module per scope it has classes in: `AuditModule` (app), `NarrativeCampaignModule` (campaign), `CadenceSessionModule` (session). A scope module receives its domain's module from the scope before.
+- A domain has one module per scope it has classes in: `CadenceModule` (app), `NarrativeCampaignModule` (campaign), `CadenceSessionModule` (session). A scope module receives its domain's module from the scope before.
 - Each scope is a class in `libs/play/src/application/scopes/`, our version of one root module per scope: `AppScope` (`app.scope.ts`), `CampaignScope` (`campaign.scope.ts`) and `SessionScope` (`session.scope.ts`). The use cases open a campaign or session scope at run time, when a player picks a campaign or starts a session, so building one is application work and the scopes live with the use cases. There is no composition layer.
 - A scope only builds the modules of its scope, in its constructor, in dependency (topological) order: every module after the modules it receives. Its public `readonly` fields are its inputs and its modules, and it receives the scope before it as its first constructor parameter, which it keeps as a field (`campaignScope.appScope`, `sessionScope.campaignScope`). From `CampaignScope`:
 
@@ -239,7 +276,7 @@ constructor(appScope: AppScope, input: CampaignScopeInput) {
 }
 ```
 
-- Constructors do no I/O (see "Constructors"). The application context opens and migrates the database: `DatabaseModule` calls `SqliteGameDatabase.open` in a factory, which closes the connection again when a migration throws, and closes it in `onModuleDestroy` when the context closes; closing the context twice is safe. `AppScope.fromContext(app)` reads the connection, the transaction runner and the database file from the context, and the constructor only builds the app-scope modules on them. `CampaignScope` and `SessionScope` have no factory: they are built with `new`, and their construction writes nothing and indexes nothing.
+- Constructors do no I/O (see "Constructors"). The application context opens and migrates the database: `DatabaseModule` calls `SqliteGameDatabase.open` in a factory, which closes the connection again when a migration throws, and closes it in `onModuleDestroy` when the context closes; closing the context twice is safe. `AppScope.fromContext(app)` reads the connection, the transaction runner, the database file and the audit and rules repositories from the context, and the constructor only builds the app-scope modules of the other domains on them. `openAppScope(dataFile)` in `@storywarden/play/testing` builds the same scope for specs without a context, with the SQLite adapters built on its own connection. `CampaignScope` and `SessionScope` have no factory: they are built with `new`, and their construction writes nothing and indexes nothing.
 - The application context owns the connection; `AppScope` has no `close()`. `transaction` is a `TransactionRunner` field, because the scopes hand it on as a scope input.
 - One process creates one application context, through `createPlayApplication` (`libs/play/src/play-application.ts`), and builds one app scope on it. The facade (`openStorywarden`) creates it, every onboarding handle, session handle and studio it opens shares it and its agent runtime, and its `dispose()` closes it. `createLiveSession`, for a caller without a facade, creates a context of its own and closes it with `close()`, also when the session setup fails. The MCP server process (`openSessionToolRegistry`) and each module example create their own, and close it when they stop or a startup check fails. `PlayModule` builds the agent runtime before the database opens, because Nest closes nothing when a provider fails at bootstrap.
 - Until SW-83, the scope classes build whatever is not a Nest provider yet and read the rest from the application context; each phase 2 issue moves its library into a Nest module and switches the scopes to read it (`docs/architecture/nest-nx-target.md`, section 5.7).
@@ -257,7 +294,7 @@ What the rule changed in SW-65:
 
 | Before                                                                                                                                                                     | After                                                                                  | Edge                      |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
-| cadence `EventLogLike`                                                                                                                                                     | `Pick<EventLog, 'append'>`                                                             | new: cadence → audit      |
+| cadence `EventLogLike`                                                                                                                                                     | `Pick<EventLogRepository, 'append'>`                                                   | new: cadence → audit      |
 | narrative `createNarrativeRefResolver`'s inline `characters` type                                                                                                          | `Pick<CharacterRepository, 'get'>`                                                     | new: narrative → actors   |
 | narrative `createNarrativeRefResolver`'s inline `campaigns` type                                                                                                           | `Pick<CampaignRepository, 'get'>`                                                      | new: narrative → campaign |
 | cadence `EffectServiceLike`, `RecoveryServiceLike`                                                                                                                         | `Pick<EffectStateService, …>`, `Pick<RecoveryStateService, …>`                         | exists: cadence → actors  |
@@ -312,18 +349,18 @@ SW-67 moved the logic of the tools' support folder that the use cases called int
 
 ## Test Fakes
 
-- A consumer whose dependency a test fakes types it as `Pick<ServiceClass, 'a' | 'b'>`, or `Pick<Interface, …>` for a repository. An object-literal fake does not fit a class type with private members (TS2739: it lacks the private fields), and `Pick` keeps only public members.
+- A consumer whose dependency a test fakes types it as `Pick<ServiceClass, 'a' | 'b'>`, or `Pick<Port, …>` for a repository. An object-literal fake does not fit a class type with private members (TS2739: it lacks the private fields), and `Pick` keeps only public members.
 - A fake is an object literal annotated with that type:
 
 ```ts
-const eventLog: Pick<EventLog, 'append'> = {
+const eventLog: Pick<EventLogRepository, 'append'> = {
   append() {
     // …
   }
 };
 ```
 
-- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new SqliteEventLog(db)`.
+- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new SqliteEventLogRepository(gameDatabaseOn(db))`.
 
 ## Tools
 
@@ -366,7 +403,7 @@ From `libs/campaigns/src/presenters/mcp/scene.tools.ts`:
 export type SceneToolsDeps = {
   sessionId: string;
   sessions: Pick<SessionRepository, 'getSceneState' | 'setSceneState'>;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   checkpoints: Pick<CheckpointService, 'load'>;
   /** Saves a checkpoint of the session; the use case `save_checkpoint` runs. */
   saveCheckpoint: (label: string) => Promise<string>;
@@ -435,7 +472,7 @@ A gated tool passes `isAvailable`, a predicate over the instance, which the regi
 ### The Tools Module
 
 - `ToolsModule` (`libs/play/src/application/tool-server/tools.module.ts`) is the tools' module at session scope. `SessionScope` builds it last, after every session-scope module, and every caller takes its registry: the live session (`sessionScope.tools.registry`) and the MCP server process (`createPersistentToolRegistry`).
-- It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) and every module a tool takes services from: `audit`, `rules`, `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope).
+- It receives `ToolsModuleDeps`: its scope (`ToolsScope`: the campaign and session ids, the rules pack id, `turnContextAvailable`, the runner, `getEventMetadata`, `saveCheckpoint`) the `eventLog` and `rules` repositories of the application context, and every module a tool takes services from: `actors`, `campaign`, `narrative` (app scope), `actorsCampaign`, `narrativeCampaign`, `resolutionCampaign` (campaign scope), and `actorsSession`, `narrativeSession`, `cadenceSession` (session scope).
 - Deps that several classes share are built once, as constructor locals: `sessionEvents` (the session id, the runner, the event log and `getEventMetadata`), which the classes that change actor or narrative state spread into their deps (encounter entity, runtime state, effect, recovery and narrative state tools, and owned item and power tools through `ownedCollections`); the campaign's `characterScope`; and `ownedCollections`, which `OwnedItemTools` and `PowerTools` both take whole, with the one `refreshCharacterProjection` adapter arrow.
 - The constructor then lists the tool classes in registration order and passes them to `createToolRegistry`. The registration order is the order `tools/list` returns, and `libs/play/src/application/tool-server/tools.module.spec.ts` pins it, with and without a turn context. The `tools/list` snapshot sorts the tools by name, so it pins only their contracts.
 - `createToolRegistry(providers)` (`libs/core/src/mcp/tool-registry.ts`) takes tool-class instances only. It refuses an object without `@Tool` methods, checks that names are unique across all the tools, available or not, then keeps the tools that are available.
@@ -446,8 +483,8 @@ this.registry = createToolRegistry([
   new RulesTools({
     sessionId: scope.sessionId,
     rulesPackId: scope.rulesPackId,
-    rules: deps.rules.rules,
-    eventLog: audit.eventLog
+    rules: deps.rules,
+    eventLog
   }),
   // …
   new OwnedItemTools(ownedCollections),
