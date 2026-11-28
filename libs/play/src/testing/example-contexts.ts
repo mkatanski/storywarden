@@ -1,5 +1,5 @@
 import type { INestApplicationContext } from '@nestjs/common';
-import { createPlayApplication } from '../play-application.entry';
+import { createPlayApplication } from './play-application';
 
 /**
  * Opens the application context the module example harness runs each example in (its

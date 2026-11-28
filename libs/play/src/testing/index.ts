@@ -1,6 +1,6 @@
 // Test support that specs in other projects import as `@storywarden/play/testing`.
 // Production code never imports it.
-export { createLiveSession } from '../live-session.entry';
+export { createLiveSession } from './live-session';
 export { openStorywarden } from './storywarden';
 export type { DisposableStorywarden, OpenStorywardenOptions } from './storywarden';
 // The TUI's spec checks that its root module provides the MCP server entry it resolved.
