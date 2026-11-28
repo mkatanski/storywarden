@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import { createDatabase, runMigrations, type GameDatabase } from '@storywarden/core/database';
-import { drizzleDatabaseOn, gameDatabaseOn } from '@storywarden/core/testing';
+import { createDatabase, runMigrations, type DrizzleDatabase } from '@storywarden/core/database';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleRulesRepository } from '@storywarden/rules/testing';
-import { SqliteEncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
-import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleEncounterEntityRepository } from '../../infrastructure/persistence/drizzle-encounter-entity.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { CombatantRemoval } from '../ports/combatant-removal.port';
 import { EncounterEntitySeeder } from '../ports/encounter-entity-seeder.port';
 import type { EncounterBlueprint } from '../../domain/encounter-entity.types';
@@ -41,9 +41,9 @@ class CallbackSeeder extends EncounterEntitySeeder {
 }
 
 /** Blueprints that resolve every ref to `blueprint`. */
-function blueprintsOf(database: GameDatabase, blueprint: EncounterBlueprint) {
+function blueprintsOf(database: DrizzleDatabase, blueprint: EncounterBlueprint) {
   const blueprints = new CompendiumBlueprints(
-    new DrizzleRulesRepository(drizzleDatabaseOn(database.connection)),
+    new DrizzleRulesRepository(database),
     new StaticCharactersSystemSource(charactersSystem())
   );
 
@@ -55,9 +55,9 @@ describe('EntityInstantiationService', () => {
   it('instantiates a creature blueprint into an encounter entity with stable source linkage', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
     const seedSubjectState = vi.fn(
       (subject: { kind: 'character' | 'encounter_entity'; id: string }) => {
         if (subject.kind !== 'encounter_entity') {
@@ -75,7 +75,7 @@ describe('EntityInstantiationService', () => {
     );
     const service = new EntityInstantiationService(
       entities,
-      blueprintsOf(database, {
+      blueprintsOf(drizzle, {
         name: 'Wolf',
         summary: ['Beast', 'Fast hunter'],
         moduleState: {
@@ -84,7 +84,7 @@ describe('EntityInstantiationService', () => {
       }),
       new FixedCombatantRemoval(),
       resources,
-      new SqliteRuntimeSubjectEffectRepository(database),
+      new DrizzleRuntimeSubjectEffectRepository(drizzle),
       new CallbackSeeder(seedSubjectState)
     );
 
@@ -124,10 +124,10 @@ describe('EntityInstantiationService', () => {
   it('removes encounter membership and subject-scoped state on despawn', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
-    const effects = new SqliteRuntimeSubjectEffectRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const entity = entities.create({
       id: 'wolf_1',
       encounterId: 'enc_1',
@@ -160,7 +160,7 @@ describe('EntityInstantiationService', () => {
     const removeSubjectCombatants = vi.spyOn(combatants, 'removeSubjectCombatants');
     const service = new EntityInstantiationService(
       entities,
-      blueprintsOf(database, {
+      blueprintsOf(drizzle, {
         name: 'Wolf',
         summary: ['Beast'],
         moduleState: {}

@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { CharacterScope } from './character-scope';
-import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { drizzleDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { charactersCampaign } from '../../testing/characters-contexts';
 
@@ -12,7 +12,7 @@ const SYSTEM_MODULE_VERSION = '0.2.0';
 function createSeededScope() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
+  const characters = new DrizzleCharacterRepository(drizzleDatabaseOn(db));
 
   const campaignId = seedCampaign(db, {
     systemModuleId: 'example-fantasy',

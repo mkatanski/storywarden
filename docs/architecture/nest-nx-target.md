@@ -2638,6 +2638,39 @@ Combat's adapters on Drizzle, written to 8.2:
   (`eslint/layers.mjs`) names only `index.ts` and the module files, and `tools/architecture`
   expects no file at a library's root besides those and specs.
 
+### How SW-88 applied it
+
+Characters' seven repositories on Drizzle, by 8.2:
+
+- **Adapters.** `DrizzleCharacterRepository` (its queries, commands and row parsing in
+  `drizzle-character-repository/`), `DrizzleCharacterDerivedStateRepository`,
+  `DrizzleRuntimeSubjectResourceRepository`, `DrizzleRuntimeSubjectEffectRepository`,
+  `DrizzleOwnedItemRepository`, `DrizzlePreparedPowerRepository` and
+  `DrizzleEncounterEntityRepository`. None opens a transaction: the services keep theirs on the
+  `TransactionRunner`. None had `RETURNING`, `INSERT OR REPLACE` or `INSERT OR IGNORE`.
+  `createCharacterProviders` takes the Drizzle client as its `database`.
+- **Conflict clauses.** The three upserts (`runtime_characters`,
+  `character_derived_state_documents`, `runtime_subject_resource_states`) are `onConflictDoUpdate`
+  with every `excluded.` term and `` updatedAt: sql`CURRENT_TIMESTAMP` ``. Prepared powers'
+  `ON CONFLICT (…) DO NOTHING` names its target, so it is `onConflictDoNothing({ target: [...] })`,
+  which writes the same clause: only a conflict on that key is skipped, and the stored row keeps
+  its `prepared_at`.
+- **`undefined` in an update.** Drizzle leaves a key whose value is `undefined` out of `SET`, where
+  the raw statement bound `NULL`. `updateStatus` and `updateLocation` keep the `?? null` they
+  already had, so an effect without an end and an item moved without an assignment key still clear
+  `ended_at` and `assignment_key`.
+- **One difference, on a hand-edited database only.** Drizzle decodes an integer column with
+  `Number`, so a non-numeric text in `runtime_characters.sheet_version` (the one integer column here
+  without a `typeof` CHECK) still fails the row check at the read, with the same label and path,
+  but zod's detail reads `received NaN` instead of `received string`.
+- **Proof.** Before the raw-SQL adapters went, a throwaway harness made the same 144 calls on the
+  old and the new adapters, each on a fresh database, and compared every result, every error's
+  message and code, and every row of the seven tables afterwards: equal except that detail. The
+  repository specs pin what it checked: an upsert replaces the columns, keeps `created_at` and
+  refreshes `updated_at`, the order with its tie-breakers, the driver's constraint errors with
+  their codes, the JSON column errors, and writes inside the caller's transaction. Across the
+  workspace the lines with `it(` went from 1319 to 1350 and `expect(` from 2753 to 2827.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

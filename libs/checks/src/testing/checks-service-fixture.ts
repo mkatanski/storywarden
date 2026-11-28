@@ -1,14 +1,14 @@
 import { vi } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
   CharacterScope,
   RuntimeSubjectSheets,
   type RuntimeSubjectSheet
 } from '@storywarden/characters';
 import {
-  SqliteCharacterRepository,
-  SqliteEncounterEntityRepository
+  DrizzleCharacterRepository,
+  DrizzleEncounterEntityRepository
 } from '@storywarden/characters/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { ChecksService } from '../application/checks.service';
@@ -32,10 +32,10 @@ export function createCheckLookup(
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const subjectSheets = new RuntimeSubjectSheets(
-    new CharacterScope(new SqliteCharacterRepository(database)),
-    new SqliteEncounterEntityRepository(database)
+    new CharacterScope(new DrizzleCharacterRepository(drizzle)),
+    new DrizzleEncounterEntityRepository(drizzle)
   );
 
   vi.spyOn(subjectSheets, 'find').mockImplementation((campaign, subject) =>

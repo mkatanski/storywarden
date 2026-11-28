@@ -1,15 +1,10 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  seedCampaign,
-  seedSession,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository, DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { CharacterReconciliationRecorder } from './character-reconciliation-recorder';
-import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 
@@ -36,11 +31,10 @@ function seedRecorder() {
     systemModuleVersion: '0.2.0'
   });
   const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const turns = new DrizzleTurnRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
-  const resources = new SqliteRuntimeSubjectResourceRepository(database);
+  const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
   const subject = { kind: 'character', id: 'pc_1' } as const;
 
   resources.upsert({
