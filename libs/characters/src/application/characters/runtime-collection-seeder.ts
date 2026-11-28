@@ -1,8 +1,9 @@
+import { Injectable } from '@nestjs/common';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { getPointer } from '@storywarden/shared/util';
-import type { CharactersSystem } from '../../ports/characters-system-source.port';
-import type { RuntimeCharacterRecord } from '../../../domain/character.types';
-import type { CharacterServiceDeps } from './types';
+import type { CharactersSystem } from '../ports/characters-system-source.port';
+import type { RuntimeCharacterRecord } from '../../domain/character.types';
+import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runtime-collections.service';
 
 function readSeedStringValues(input: unknown) {
   if (typeof input === 'string' && input.trim().length > 0) {
@@ -19,10 +20,9 @@ function readSeedStringValues(input: unknown) {
 }
 
 /** Grants the items and prepares the powers the system's seed paths name on the sheet. */
+@Injectable()
 export class RuntimeCollectionSeeder {
-  constructor(
-    private readonly ownedRuntimeCollections: CharacterServiceDeps['ownedRuntimeCollections']
-  ) {}
+  constructor(private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService) {}
 
   /** Whether anything was seeded. */
   seedFromSheet(

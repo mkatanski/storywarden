@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rebuildCharacterDerivedStateIfStale } from './runtime-repair';
+import { compileStaleDerivedState } from './runtime-repair';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { StaticCharacterRulesLookups } from '../../testing/characters-systems';
 
 const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
 
-describe('rebuildCharacterDerivedStateIfStale', () => {
+describe('compileStaleDerivedState', () => {
   it('rebuilds stale provider projections, replaces compatibility cache, and preserves summary fields', () => {
-    const characterRepo = {
-      upsert: vi.fn()
-    };
     const lookup = {
       resolveTrackRef: vi.fn(() => ({ kind: 'class', id: 'fighter' })),
       resolveNumericScale: vi.fn(() => 2),
@@ -34,8 +31,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
             proficiencyBonus: 2
           }
         }
-      }),
-      upsert: vi.fn()
+      })
     };
 
     const character = {
@@ -59,38 +55,25 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       }
     };
 
-    const result = rebuildCharacterDerivedStateIfStale({
+    const result = compileStaleDerivedState({
       campaign,
       character,
       advancementDerivedStateService: service,
       rulesLookups: new StaticCharacterRulesLookups({ advancementDerivedStateLookup: lookup }),
-      characterRepo,
       mappings: {
         displayName: '/identity/name',
         summary: ['/identity/archetype', '/narrative/origin']
       }
     });
 
-    expect(result.rebuilt).toBe(true);
-    expect(result.character.derivedCache).toEqual({
+    expect(result?.compiled).toBe(service.compile.mock.results[0]?.value);
+    expect(result?.derivedCache).toEqual({
       progression: {
         proficiencyBonus: 2
       },
       displayName: 'Nim',
       summary: ['Scout', 'Road warden camp']
     });
-    expect(characterRepo.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'pc_1',
-        derivedCache: {
-          progression: {
-            proficiencyBonus: 2
-          },
-          displayName: 'Nim',
-          summary: ['Scout', 'Road warden camp']
-        }
-      })
-    );
     expect(service.compile).toHaveBeenCalledTimes(1);
     expect(service.compile).toHaveBeenCalledWith(
       campaign,
@@ -98,7 +81,36 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
         lookup
       })
     );
-    expect(service.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('compiles nothing for a module without advancement or a character whose state is current', () => {
+    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
+    const compile = vi.fn();
+    const rebuild = (isEnabled: boolean, needsRebuild: boolean) =>
+      compileStaleDerivedState({
+        campaign,
+        character: {
+          id: 'pc_1',
+          campaignId: 'cmp_1',
+          systemModuleId: 'dnd5e-basic',
+          systemModuleVersion: '1.0.0',
+          kind: 'player',
+          sheetVersion: 1,
+          moduleSheet: {},
+          derivedCache: {}
+        },
+        advancementDerivedStateService: {
+          isEnabled: () => isEnabled,
+          needsRebuild: () => needsRebuild,
+          compile
+        },
+        rulesLookups: new StaticCharacterRulesLookups(),
+        mappings: { displayName: '/identity/name', summary: [] }
+      });
+
+    expect(rebuild(false, true)).toBeNull();
+    expect(rebuild(true, false)).toBeNull();
+    expect(compile).not.toHaveBeenCalled();
   });
 
   it('passes canonical runtime collection snapshots into stale provider rebuilds', () => {
@@ -131,11 +143,10 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
             armorClass: 16
           }
         }
-      }),
-      upsert: vi.fn()
+      })
     };
 
-    rebuildCharacterDerivedStateIfStale({
+    compileStaleDerivedState({
       campaign,
       character: {
         id: 'pc_1',
@@ -156,9 +167,6 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       },
       advancementDerivedStateService: service,
       rulesLookups: new StaticCharacterRulesLookups({ advancementDerivedStateLookup: {} }),
-      characterRepo: {
-        upsert: vi.fn()
-      },
       runtimeCollections,
       mappings: {
         displayName: '/identity/name',

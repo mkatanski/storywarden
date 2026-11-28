@@ -3,7 +3,7 @@ import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import { CharacterScope } from '../../application/characters/character-scope';
-import { CharacterService } from '../../application/characters/character.service';
+import { CharacterProjections } from '../../application/characters/character-projections';
 import { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
 import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import { EventLogRepository } from '@storywarden/audit';
@@ -68,12 +68,12 @@ export class OwnedItemTools {
   constructor(
     private readonly characterScope: CharacterScope,
     private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
-    characterService: CharacterService,
+    characterProjections: CharacterProjections,
     reconciliationRecorder: CharacterReconciliationRecorder,
     private readonly eventLog: EventLogRepository,
     private readonly transaction: TransactionRunner
   ) {
-    this.projection = { characterService, reconciliationRecorder };
+    this.projection = { characterProjections, reconciliationRecorder };
   }
 
   @Tool({

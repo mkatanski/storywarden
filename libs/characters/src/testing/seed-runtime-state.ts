@@ -115,9 +115,9 @@ const seededSystem = charactersSystem({
  * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Each character's stored
  * derived state grants `options.grantedPowerRefs`. It returns every provider of `CharactersModule`
  * (`createCharacterProviders`), also together as `providers`, with the effect and resource
- * repositories also as `effectRepo` and `resourceRepo`, the system source, the first campaign and a
+ * repositories also as `effectRepo` and `resourceRepo`, the system source and the rules lookups, the first campaign and a
  * session of it without a turn, and the real event log the tools, the command handlers and the
- * reconciliation recorder append to; `openRuntimeState(seed)` builds the handlers over it.
+ * reconciliation recorder append to; `openCharacters(seed)` builds the handlers over it.
  */
 export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const db = createDatabase(':memory:');
@@ -127,6 +127,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const systems = new StaticCharactersSystemSource(seededSystem);
+  const rulesLookups = new StaticCharacterRulesLookups();
   const providers = createCharacterProviders({
     database: drizzle,
     // Sheet files sit next to the database file; no spec over this seed reads or writes one.
@@ -136,7 +137,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     rules: new DrizzleRulesRepository(drizzle),
     systems,
     advancementProviders: grantingProviders,
-    rulesLookups: new StaticCharacterRulesLookups(),
+    rulesLookups,
     combatantRemoval: new NoCombatants()
   });
   const {
@@ -254,6 +255,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     ...providers,
     providers,
     systems,
+    rulesLookups,
     db,
     campaignId,
     sessionId,

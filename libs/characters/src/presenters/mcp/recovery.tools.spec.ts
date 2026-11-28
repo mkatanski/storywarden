@@ -8,9 +8,9 @@ import { ApplyRecoveryHandler } from '../../application/commands/apply-recovery.
 import { RecoveryTools } from './recovery.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
@@ -20,7 +20,7 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 /** The recovery tool over seeded runtime state, through the real handler. */
 async function setupSeeded() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState(seed);
+  const { moduleRef } = await openCharacters(seed);
 
   return {
     ...seed,
@@ -33,7 +33,7 @@ async function setupSeeded() {
 /** The recovery tool over a handler whose `execute` throws until a test replaces it. */
 async function setupFake() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState({
+  const { moduleRef } = await openCharacters({
     ...seed,
     eventLog: createFakeEventLog(),
     transaction: new PassThroughTransactionRunner()

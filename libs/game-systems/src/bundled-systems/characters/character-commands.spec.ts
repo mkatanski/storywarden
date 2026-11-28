@@ -7,100 +7,82 @@ import { defined, expect } from '@storywarden/shared/testing';
 import type { CampaignContext, PackScopedRef } from '@storywarden/shared/domain';
 import {
   AdvancementDerivedStateService,
-  CharacterScope,
-  CharacterService,
+  CharacterRepository,
   CharacterStateProjectionService,
+  CreateCharacterCommand,
+  ExportCharacterCommand,
+  ImportCharacterCommand,
+  ListCharactersQuery,
   OwnedRuntimeCollectionsService,
+  ReloadCharacterCommand,
+  RuntimeSubjectResourceRepository,
+  type CharacterCreationDraft,
   type CharactersSystem,
   type CompiledCharacterDerivedState
 } from '@storywarden/characters';
 import {
   AdvancementGrantedPowers,
   charactersCampaign,
-  FileSystemCharacterSchemas,
-  FileSystemCharacterSheetFiles,
-  OwnedCollectionLegality,
-  DrizzleCharacterDerivedStateRepository,
-  DrizzleCharacterRepository,
-  DrizzleOwnedItemRepository,
-  DrizzlePreparedPowerRepository,
-  DrizzleRuntimeSubjectEffectRepository,
-  DrizzleRuntimeSubjectResourceRepository,
-  StaticCharacterRulesLookups,
-  StaticCharactersSystemSource,
+  CharacterProjections,
   type StaticCharacterRules
 } from '@storywarden/characters/testing';
-import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
-import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { seedCampaign } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { closeCharactersModules, openCharactersModule } from '../../testing/characters-module';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  await closeCharactersModules();
 });
 
 /**
- * The character service and its collaborators on a database file in `dataDir`, which is also the
- * data directory of the sheet files, over the given system module, its rules lookups and the
- * built-in advancement providers. `listGrantedPowerRefs` replaces the powers granted from derived
- * state.
+ * `CharactersModule` on a database file in `dataDir` (`openCharactersModule`), over the given
+ * system module and its rules lookups. `listGrantedPowerRefs` replaces the powers granted from
+ * derived state. `service` dispatches the character commands and the list query as the character
+ * service's methods did.
  */
-function createCharacterService(input: {
+async function createCharacterService(input: {
   dataDir: string;
   system: CharactersSystem;
   rules?: StaticCharacterRules;
   listGrantedPowerRefs?: () => PackScopedRef[];
 }) {
-  const dataFile = path.join(input.dataDir, 'game.sqlite');
-  const db = createDatabase(dataFile);
-  runMigrations(db);
-
-  const drizzle = drizzleDatabaseOn(db);
-  const systems = new StaticCharactersSystemSource(input.system);
-  const rulesLookups = new StaticCharacterRulesLookups(input.rules);
-  const repo = new DrizzleCharacterRepository(drizzle);
-  const derivedRepo = new DrizzleCharacterDerivedStateRepository(drizzle);
-  const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzle);
-  const effectRepo = new DrizzleRuntimeSubjectEffectRepository(drizzle);
-  const advancementDerivedStateService = new AdvancementDerivedStateService(
-    derivedRepo,
-    new BuiltInAdvancementProviders(),
-    systems
-  );
-  const projectionService = new CharacterStateProjectionService(resourceRepo, effectRepo, systems);
-  const grantedPowers = new AdvancementGrantedPowers(advancementDerivedStateService);
-
   if (input.listGrantedPowerRefs) {
-    vi.spyOn(grantedPowers, 'listGrantedPowerRefs').mockImplementation(input.listGrantedPowerRefs);
+    vi.spyOn(AdvancementGrantedPowers.prototype, 'listGrantedPowerRefs').mockImplementation(
+      input.listGrantedPowerRefs
+    );
   }
 
-  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
-    new DrizzleOwnedItemRepository(drizzle),
-    new DrizzlePreparedPowerRepository(drizzle),
-    grantedPowers,
-    new OwnedCollectionLegality(new CharacterScope(repo), rulesLookups)
-  );
-  const service = new CharacterService(
-    repo,
-    transactionRunnerOn(db),
-    projectionService,
-    advancementDerivedStateService,
-    ownedRuntimeCollections,
-    systems,
-    rulesLookups,
-    new FileSystemCharacterSchemas(systems),
-    new FileSystemCharacterSheetFiles(new DatabaseOptions(dataFile))
-  );
+  const { moduleRef, db, commandBus, queryBus } = await openCharactersModule(input);
+  const characterProjections = moduleRef.get(CharacterProjections);
 
   return {
     db,
-    repo,
-    resourceRepo,
-    advancementDerivedStateService,
-    projectionService,
-    ownedRuntimeCollections,
-    service
+    repo: moduleRef.get<CharacterRepository>(CharacterRepository),
+    resourceRepo: moduleRef.get<RuntimeSubjectResourceRepository>(RuntimeSubjectResourceRepository),
+    advancementDerivedStateService: moduleRef.get(AdvancementDerivedStateService),
+    projectionService: moduleRef.get(CharacterStateProjectionService),
+    ownedRuntimeCollections: moduleRef.get(OwnedRuntimeCollectionsService),
+    service: {
+      importLibraryCharacter: (campaign: CampaignContext, { templateId }: { templateId: string }) =>
+        commandBus.execute(new ImportCharacterCommand(campaign, null, templateId)),
+      persistCompletedDraft: (
+        campaign: CampaignContext,
+        { draft }: { draft: CharacterCreationDraft }
+      ) => commandBus.execute(new CreateCharacterCommand(campaign, null, draft)),
+      exportCharacter: (campaign: CampaignContext, { characterId }: { characterId: string }) =>
+        commandBus.execute(new ExportCharacterCommand(campaign, null, characterId, 'player')),
+      reloadCharacter: (campaign: CampaignContext, { characterId }: { characterId: string }) =>
+        commandBus.execute(new ReloadCharacterCommand(campaign, null, characterId, 'player')),
+      refreshCharacterProjection: (
+        campaign: CampaignContext,
+        refresh: { characterId: string; trigger: 'runtime_collection_mutated' | 'startup' }
+      ) => characterProjections.refresh(campaign, refresh).reconciliation,
+      listSummaries: (campaign: CampaignContext) =>
+        queryBus.execute(new ListCharactersQuery(campaign, 'all'))
+    }
   };
 }
 
@@ -168,14 +150,14 @@ function createDnd5eBasicLookup() {
   };
 }
 
-describe('CharacterService', () => {
-  it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', () => {
+describe('character commands', () => {
+  it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, repo, resourceRepo, service } = createCharacterService({
+    const { db, repo, resourceRepo, service } = await createCharacterService({
       dataDir,
       system,
       rules: { advancementDerivedStateLookup: advancementLookup }
@@ -195,7 +177,7 @@ describe('CharacterService', () => {
     const stagedLibraryCharacter: unknown = YAML.parse(readFileSync(stagedLibraryPath, 'utf8'));
     expect(stagedLibraryCharacter).not.toHaveProperty('resources');
 
-    const imported = service.importLibraryCharacter(campaign, {
+    const imported = await service.importLibraryCharacter(campaign, {
       templateId: 'apprentice-scout'
     });
 
@@ -225,7 +207,7 @@ describe('CharacterService', () => {
       })
     ]);
 
-    expect(service.listSummaries(campaign)).toEqual([
+    expect(await service.listSummaries(campaign)).toEqual([
       {
         id: imported.characterId,
         kind: 'player',
@@ -235,7 +217,7 @@ describe('CharacterService', () => {
       }
     ]);
 
-    const exported = service.exportCharacter(campaign, {
+    const exported = await service.exportCharacter(campaign, {
       characterId: imported.characterId
     });
     expect(readFileSync(exported.filePath, 'utf8')).toContain('identity:');
@@ -263,7 +245,7 @@ describe('CharacterService', () => {
       visibility: 'public'
     });
 
-    const reloaded = service.reloadCharacter(campaign, {
+    const reloaded = await service.reloadCharacter(campaign, {
       characterId: imported.characterId
     });
 
@@ -291,10 +273,10 @@ describe('CharacterService', () => {
       })
     );
 
-    expect(service.listSummaries(campaign)[0]?.summary).toEqual(['Scout', 'River watch']);
+    expect((await service.listSummaries(campaign))[0]?.summary).toEqual(['Scout', 'River watch']);
   }, 15000);
 
-  it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', () => {
+  it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
@@ -328,7 +310,7 @@ describe('CharacterService', () => {
       }
     };
     const { db, repo, resourceRepo, advancementDerivedStateService, service } =
-      createCharacterService({
+      await createCharacterService({
         dataDir,
         system,
         rules: { advancementDerivedStateLookup: advancementLookup }
@@ -347,7 +329,7 @@ describe('CharacterService', () => {
       }
     });
 
-    const imported = service.importLibraryCharacter(campaign, {
+    const imported = await service.importLibraryCharacter(campaign, {
       templateId: 'apprentice-scout'
     });
     const characterId = imported.characterId;
@@ -393,7 +375,7 @@ describe('CharacterService', () => {
       visibility: 'public'
     });
 
-    const exported = service.exportCharacter(campaign, { characterId });
+    const exported = await service.exportCharacter(campaign, { characterId });
 
     writeFileSync(
       exported.filePath,
@@ -410,7 +392,7 @@ describe('CharacterService', () => {
       'utf8'
     );
 
-    service.reloadCharacter(campaign, {
+    await service.reloadCharacter(campaign, {
       characterId
     });
     expect(advancementDerivedState.compile).toHaveBeenCalledTimes(2);
@@ -443,14 +425,14 @@ describe('CharacterService', () => {
     );
   }, 15000);
 
-  it('preserves module-owned top-level resources and effects when the character schema allows them', () => {
+  it('preserves module-owned top-level resources and effects when the character schema allows them', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const schemaPath = path.join(dataDir, 'static-state-character.yaml');
-    const { db, repo, advancementDerivedStateService, service } = createCharacterService({
+    const { db, repo, advancementDerivedStateService, service } = await createCharacterService({
       dataDir,
       system: {
         ...loadedSystem,
@@ -527,7 +509,7 @@ describe('CharacterService', () => {
       'utf8'
     );
 
-    const persisted = service.persistCompletedDraft(campaign, {
+    const persisted = await service.persistCompletedDraft(campaign, {
       draft: {
         draftId: 'draft-1',
         sheet: {
@@ -566,7 +548,7 @@ describe('CharacterService', () => {
     );
   });
 
-  it('revalidates owned collections before projection refresh on reload', () => {
+  it('revalidates owned collections before projection refresh on reload', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
@@ -574,7 +556,7 @@ describe('CharacterService', () => {
     );
     let grantedPowerRefs: PackScopedRef[] = [{ kind: 'spell', id: 'bless' }];
     const { db, repo, projectionService, ownedRuntimeCollections, service } =
-      createCharacterService({
+      await createCharacterService({
         dataDir,
         system,
         listGrantedPowerRefs: () => grantedPowerRefs,
@@ -602,9 +584,10 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const campaign = charactersCampaign(campaignId);
+    const project = projectionService.project.bind(projectionService);
     const reconcileCharacterState = vi
-      .spyOn(projectionService, 'reconcileCharacterState')
-      .mockImplementation((_campaign, input) => {
+      .spyOn(projectionService, 'project')
+      .mockImplementation((projectedCampaign, input) => {
         if (input.trigger === 'reloaded') {
           expect(
             ownedRuntimeCollections.listOwnedItems({ kind: 'character', id: input.character.id })
@@ -625,15 +608,18 @@ describe('CharacterService', () => {
         }
 
         return {
-          trigger: input.trigger,
-          initializedResources: [],
-          clampedResources: [],
-          maxValueChangedResources: [],
-          visibilityChangedResources: []
+          ...project(projectedCampaign, input),
+          reconciliation: {
+            trigger: input.trigger,
+            initializedResources: [],
+            clampedResources: [],
+            maxValueChangedResources: [],
+            visibilityChangedResources: []
+          }
         };
       });
 
-    const persisted = service.persistCompletedDraft(campaign, {
+    const persisted = await service.persistCompletedDraft(campaign, {
       draft: {
         draftId: 'draft-1',
         sheet: {
@@ -670,7 +656,7 @@ describe('CharacterService', () => {
       powerRef: { kind: 'spell', id: 'bless' }
     });
 
-    const exported = service.exportCharacter(campaign, { characterId });
+    const exported = await service.exportCharacter(campaign, { characterId });
     writeFileSync(
       exported.filePath,
       [
@@ -687,7 +673,7 @@ describe('CharacterService', () => {
     );
     grantedPowerRefs = [];
 
-    expect(service.reloadCharacter(campaign, { characterId })).toEqual({
+    expect(await service.reloadCharacter(campaign, { characterId })).toEqual({
       reconciliation: {
         trigger: 'reloaded',
         initializedResources: [],
@@ -730,13 +716,13 @@ describe('CharacterService', () => {
     });
   });
 
-  it('seeds canonical owned collections from dnd5e-basic starter sheets on import', () => {
+  it('seeds canonical owned collections from dnd5e-basic starter sheets on import', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, ownedRuntimeCollections, service } = createCharacterService({
+    const { db, ownedRuntimeCollections, service } = await createCharacterService({
       dataDir,
       system,
       rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
@@ -752,7 +738,7 @@ describe('CharacterService', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
 
-    const imported = service.importLibraryCharacter(campaign, {
+    const imported = await service.importLibraryCharacter(campaign, {
       templateId: 'briarbridge-cleric'
     });
     const owner = { kind: 'character' as const, id: imported.characterId };
@@ -800,13 +786,13 @@ describe('CharacterService', () => {
     ]);
   });
 
-  it('refreshes dnd5e-basic derived mechanics from canonical owned collection mutations', () => {
+  it('refreshes dnd5e-basic derived mechanics from canonical owned collection mutations', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, repo, ownedRuntimeCollections, service } = createCharacterService({
+    const { db, repo, ownedRuntimeCollections, service } = await createCharacterService({
       dataDir,
       system,
       rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
@@ -821,7 +807,7 @@ describe('CharacterService', () => {
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
-    const imported = service.importLibraryCharacter(campaign, {
+    const imported = await service.importLibraryCharacter(campaign, {
       templateId: 'briarbridge-cleric'
     });
     const owner = { kind: 'character' as const, id: imported.characterId };
@@ -859,13 +845,13 @@ describe('CharacterService', () => {
     );
   });
 
-  it('rolls back character and runtime resource writes when reconciliation fails', () => {
+  it('rolls back character and runtime resource writes when reconciliation fails', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, resourceRepo, projectionService, service } = createCharacterService({
+    const { db, resourceRepo, projectionService, service } = await createCharacterService({
       dataDir,
       system
     });
@@ -876,25 +862,23 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
 
-    vi.spyOn(projectionService, 'reconcileCharacterState').mockImplementation(
-      (_campaign, input) => {
-        resourceRepo.upsert({
-          subject: { kind: 'character', id: input.character.id },
-          resourceId: 'focus',
-          currentValue: 1,
-          maxValue: 1,
-          visibility: 'public'
-        });
+    vi.spyOn(projectionService, 'project').mockImplementation((_campaign, input) => {
+      resourceRepo.upsert({
+        subject: { kind: 'character', id: input.character.id },
+        resourceId: 'focus',
+        currentValue: 1,
+        maxValue: 1,
+        visibility: 'public'
+      });
 
-        throw new Error('reconciliation failed');
-      }
-    );
+      throw new Error('reconciliation failed');
+    });
 
-    expect(() =>
+    await expect(
       service.importLibraryCharacter(charactersCampaign(campaignId), {
         templateId: 'apprentice-scout'
       })
-    ).toThrow('reconciliation failed');
+    ).rejects.toThrow('reconciliation failed');
 
     expect(db.prepare('SELECT COUNT(*) AS count FROM runtime_characters').get()).toEqual({
       count: 0

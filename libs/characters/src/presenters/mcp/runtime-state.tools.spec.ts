@@ -15,9 +15,9 @@ import { GetRuntimeStateQuery } from '../../application/queries/get-runtime-stat
 import { RuntimeStateTools } from './runtime-state.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
@@ -36,7 +36,7 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 /** The runtime-state tools over seeded runtime state, through the real handlers. */
 async function setupSeeded() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState(seed);
+  const { moduleRef } = await openCharacters(seed);
 
   return {
     ...seed,
@@ -52,7 +52,7 @@ async function setupSeeded() {
  */
 async function setupFake() {
   const seed = seedRuntimeState();
-  const { moduleRef } = await openRuntimeState({
+  const { moduleRef } = await openCharacters({
     ...seed,
     eventLog: createFakeEventLog(),
     transaction: new PassThroughTransactionRunner()

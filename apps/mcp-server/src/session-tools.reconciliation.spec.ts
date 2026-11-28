@@ -23,7 +23,7 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -104,7 +104,7 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -161,9 +161,9 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
-    const exportResult = session.characters.exportFirst();
+    const exportResult = await session.characters.exportFirst();
 
     if (!exportResult.ok) {
       throw new Error('Expected a character to export');

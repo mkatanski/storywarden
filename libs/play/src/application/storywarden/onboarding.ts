@@ -23,7 +23,7 @@ export function createCampaignOnboarding(
     campaign: toCampaignInfo(campaign),
     characters,
     async startSession() {
-      if (!characters.hasPlayableCharacter()) {
+      if (!(await characters.hasPlayableCharacter())) {
         return { ok: false, error: { kind: 'no_playable_character', campaignId: campaign.id } };
       }
 

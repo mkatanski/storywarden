@@ -1,16 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
-import { CharacterScope } from '../../application/characters/character-scope';
-import { CharacterService } from '../../application/characters/character.service';
-import { TransactionRunner } from '@storywarden/core/database';
 import {
   characterSummaryOutputSchema,
   nonEmptyStringInputSchema,
   Tool
 } from '@storywarden/core/mcp';
+import { ExportCharacterCommand } from '../../application/commands/export-character.command';
+import { ReloadCharacterCommand } from '../../application/commands/reload-character.command';
+import { ListCharactersQuery } from '../../application/queries/list-characters.query';
 
 const listCharactersInput = z.object({});
 
@@ -35,17 +34,15 @@ const reloadCharacterYamlOutput = z.object({
 });
 
 /**
- * The tools for the campaign's characters: their summaries, checked through the character scope,
- * and their YAML export and reload through the character service, which records the reload's
- * reconciliation in the same transaction.
+ * The tools for the campaign's characters: their summaries, a query, and their YAML export and
+ * reload, commands the GM asks for, so neither announces itself in the event log; the reload logs
+ * its reconciliation.
  */
 @Injectable()
 export class CharacterTools {
   constructor(
-    private readonly characterScope: CharacterScope,
-    private readonly characterService: CharacterService,
-    private readonly reconciliationRecorder: CharacterReconciliationRecorder,
-    private readonly transaction: TransactionRunner
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -54,13 +51,11 @@ export class CharacterTools {
     input: listCharactersInput,
     output: listCharactersOutput
   })
-  listCharacters(
+  async listCharacters(
     _input: z.output<typeof listCharactersInput>,
     session: SessionContext
   ): Promise<z.output<typeof listCharactersOutput>> {
-    return promiseTry(() => ({
-      characters: this.characterScope.listSummaries(session)
-    }));
+    return { characters: await this.queryBus.execute(new ListCharactersQuery(session, 'all')) };
   }
 
   @Tool({
@@ -73,11 +68,7 @@ export class CharacterTools {
     { characterId }: z.output<typeof exportCharacterYamlInput>,
     session: SessionContext
   ): Promise<z.output<typeof exportCharacterYamlOutput>> {
-    return promiseTry(() => {
-      this.characterScope.require(session, characterId);
-
-      return this.characterService.exportCharacter(session, { characterId });
-    });
+    return this.commandBus.execute(new ExportCharacterCommand(session, session, characterId, 'gm'));
   }
 
   @Tool({
@@ -86,21 +77,12 @@ export class CharacterTools {
     input: reloadCharacterYamlInput,
     output: reloadCharacterYamlOutput
   })
-  reloadCharacterYaml(
+  async reloadCharacterYaml(
     { characterId }: z.output<typeof reloadCharacterYamlInput>,
     session: SessionContext
   ): Promise<z.output<typeof reloadCharacterYamlOutput>> {
-    return promiseTry(() => {
-      this.characterScope.require(session, characterId);
-      this.transaction.run(() => {
-        const { reconciliation } = this.characterService.reloadCharacter(session, {
-          characterId
-        });
+    await this.commandBus.execute(new ReloadCharacterCommand(session, session, characterId, 'gm'));
 
-        this.reconciliationRecorder.record(session, { characterId, reconciliation });
-      });
-
-      return { ok: true as const };
-    });
+    return { ok: true as const };
   }
 }

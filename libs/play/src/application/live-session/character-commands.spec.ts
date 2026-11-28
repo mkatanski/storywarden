@@ -33,7 +33,7 @@ describe('createLiveSession', () => {
 
     const eventsOfKind = (kind: string) =>
       session.listEvents(100).filter((event) => event.kind === kind);
-    const { characterId: importedId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId: importedId } = await session.characters.importTemplate('apprentice-scout');
 
     expect(eventsOfKind('character_imported').map((event) => event.payload)).toEqual([
       { characterId: importedId, templateId: 'apprentice-scout' }
@@ -71,14 +71,14 @@ describe('createLiveSession', () => {
     expect(eventsOfKind('character_created').map((event) => event.payload)).toEqual([
       { characterId: createdId, draftId: draft.draftId }
     ]);
-    expect(session.characters.list().map((entry) => [entry.id, entry.displayName])).toEqual(
+    expect((await session.characters.list()).map((entry) => [entry.id, entry.displayName])).toEqual(
       expect.arrayContaining([
         [importedId, 'Tamsin Vale'],
         [createdId, 'Unnamed']
       ])
     );
 
-    const exported = session.characters.exportFirst();
+    const exported = await session.characters.exportFirst();
     if (!exported.ok) {
       throw new Error('Expected a character to export');
     }
@@ -95,7 +95,7 @@ describe('createLiveSession', () => {
       'utf8'
     );
 
-    expect(session.characters.reloadFirst()).toEqual({
+    expect(await session.characters.reloadFirst()).toEqual({
       ok: true,
       value: { characterId: exportedId, displayName: 'Tamsin Vale' }
     });
@@ -140,7 +140,7 @@ describe('createLiveSession', () => {
     );
 
     const { characterId: mismatchedCharacterId } =
-      session.characters.importTemplate('apprentice-scout');
+      await session.characters.importTemplate('apprentice-scout');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -150,9 +150,10 @@ describe('createLiveSession', () => {
        WHERE id = ?`
     ).run(mismatchedCharacterId);
 
-    const scopedCharacterId = session.characters.importTemplate('apprentice-scout').characterId;
+    const scopedCharacterId = (await session.characters.importTemplate('apprentice-scout'))
+      .characterId;
 
-    expect(session.characters.list()).toEqual([
+    expect(await session.characters.list()).toEqual([
       expect.objectContaining({
         id: scopedCharacterId,
         displayName: 'Tamsin Vale',
@@ -178,7 +179,7 @@ describe('createLiveSession', () => {
       ]
     });
 
-    const exportResult = session.characters.exportFirst();
+    const exportResult = await session.characters.exportFirst();
     if (!exportResult.ok) {
       throw new Error('Expected a character to export');
     }
@@ -193,7 +194,7 @@ describe('createLiveSession', () => {
       'utf8'
     );
 
-    expect(session.characters.reloadFirst()).toEqual({
+    expect(await session.characters.reloadFirst()).toEqual({
       ok: true,
       value: { characterId: scopedCharacterId, displayName: 'Mira' }
     });
@@ -236,7 +237,7 @@ describe('createLiveSession', () => {
       END;
     `);
 
-    expect(() => session.characters.importTemplate('apprentice-scout')).toThrow(
+    await expect(session.characters.importTemplate('apprentice-scout')).rejects.toThrow(
       /event log unavailable/
     );
 
@@ -344,7 +345,7 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -436,7 +437,7 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));

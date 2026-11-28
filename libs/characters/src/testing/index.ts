@@ -4,12 +4,9 @@ export { createCharacterProviders } from './character-providers';
 export type { CharacterProviderInputs, CharacterProviders } from './character-providers';
 export { charactersCampaign, charactersSession } from './characters-contexts';
 export { CharactersPortsModule } from './characters-ports';
-export { closeRuntimeState, openRuntimeState, openRuntimeStateSpec } from './runtime-state-fixture';
-export type {
-  RuntimeStateFixture,
-  RuntimeStateInputs,
-  RuntimeStateSpec
-} from './runtime-state-fixture';
+export { ModuleCharacterCreation } from './module-character-creation';
+export { closeCharacters, openCharacters, openCharactersSpec } from './characters-fixture';
+export type { CharactersFixture, CharactersInputs, CharactersSpec } from './characters-fixture';
 export type { CharactersPorts } from './characters-ports';
 export {
   charactersSystem,
@@ -19,6 +16,11 @@ export {
 } from './characters-systems';
 export type { StaticCharacterRules } from './characters-systems';
 export { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
+export { CampaignSheets } from '../application/characters/campaign-sheets';
+export { CharacterProjections } from '../application/characters/character-projections';
+export { DerivedStateCompiler } from '../application/characters/derived-state-compiler';
+export { NewCharacters } from '../application/characters/new-characters';
+export { CreationStepHasNoOptionsError } from '../domain/creation-step-has-no-options.error';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 export { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
 export { derivedOutputDocumentSchema } from '../domain/advancement.types';

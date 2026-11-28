@@ -16,7 +16,7 @@ function setupSeeded(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const tools = new PowerTools(
     seed.characterScope,
     seed.ownedRuntimeCollections,
-    seed.characterService,
+    seed.characterProjections,
     seed.reconciliationRecorder,
     seed.eventLog,
     seed.transaction
@@ -33,7 +33,7 @@ function setupSeeded(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
  * replaces it; it returns those methods' spies.
  */
 function setupFake() {
-  const { characterScope, ownedRuntimeCollections, characterService, reconciliationRecorder } =
+  const { characterScope, ownedRuntimeCollections, characterProjections, reconciliationRecorder } =
     seedRuntimeState();
   const stubs = {
     require: vi
@@ -49,8 +49,8 @@ function setupFake() {
       .spyOn(ownedRuntimeCollections, 'listPowerState')
       .mockImplementation(notStubbed('ownedRuntimeCollections.listPowerState')),
     refreshCharacterProjection: vi
-      .spyOn(characterService, 'refreshCharacterProjection')
-      .mockImplementation(notStubbed('characterService.refreshCharacterProjection')),
+      .spyOn(characterProjections, 'refresh')
+      .mockImplementation(notStubbed('characterProjections.refresh')),
     record: vi
       .spyOn(reconciliationRecorder, 'record')
       .mockImplementation(notStubbed('reconciliationRecorder.record'))
@@ -58,7 +58,7 @@ function setupFake() {
   const tools = new PowerTools(
     characterScope,
     ownedRuntimeCollections,
-    characterService,
+    characterProjections,
     reconciliationRecorder,
     createFakeEventLog(),
     new PassThroughTransactionRunner()
@@ -84,12 +84,12 @@ describe('power tools', () => {
   it('prepares, lists, and unprepares powers with audit events and projection refreshes', async () => {
     const owner = { kind: 'character', id: 'pc_1' };
     const powerRef = { kind: 'spell', id: 'bless' };
-    const { registry, eventLog, sessionId, session, characterService } = setupSeeded({
+    const { registry, eventLog, sessionId, session, characterProjections } = setupSeeded({
       grantedPowerRefs: [powerRef]
     });
     // The real refresh: the seeded resources already match their definitions, so each
     // reconciliation it records changes nothing.
-    const refreshCharacterProjection = vi.spyOn(characterService, 'refreshCharacterProjection');
+    const refreshCharacterProjection = vi.spyOn(characterProjections, 'refresh');
 
     await expect(registry.execute('prepare_power', { owner, powerRef })).resolves.toMatchObject({
       owner,

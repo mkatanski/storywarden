@@ -3,17 +3,17 @@ import { expect } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { ResourceStateChangedEvent } from '../../domain/events/resource-state-changed.event';
 import { charactersSystem } from '../../testing/characters-systems';
-import { closeRuntimeState, openRuntimeStateSpec } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
 import { SpendResourceCommand } from './spend-resource.command';
 import { SpendResourceHandler } from './spend-resource.handler';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const pc1 = { kind: 'character', id: 'pc_1' } as const;
 
 /** `pc_1` with `stamina` at 2/6, read through a session that counts how often its turn is read. */
 async function openSpec() {
-  const spec = await openRuntimeStateSpec(
+  const spec = await openCharactersSpec(
     charactersSystem({
       resources: {
         resources: [

@@ -3,8 +3,8 @@ import { getPointer } from '@storywarden/shared/util';
 import { CharacterStateProjectionService } from '@storywarden/characters';
 import {
   charactersCampaign,
-  DrizzleRuntimeSubjectEffectRepository,
   DrizzleRuntimeSubjectResourceRepository,
+  DrizzleRuntimeSubjectStateRepository,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -179,8 +179,7 @@ describe('dnd5e-basic module', () => {
       const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzle);
       const compiled = compileStarterDerivedCache(fileName);
       const projection = new CharacterStateProjectionService(
-        resourceRepo,
-        new DrizzleRuntimeSubjectEffectRepository(drizzle),
+        new DrizzleRuntimeSubjectStateRepository(drizzle),
         systems
       );
 

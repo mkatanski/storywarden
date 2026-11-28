@@ -27,14 +27,14 @@ import type {
 } from './views.types';
 
 export type CampaignCharacters = {
-  list(): CharacterSummary[];
-  hasPlayableCharacter(): boolean;
+  list(): Promise<CharacterSummary[]>;
+  hasPlayableCharacter(): Promise<boolean>;
   activeDraft(): CharacterDraftView | null;
-  importTemplate(templateId: string): { characterId: string };
+  importTemplate(templateId: string): Promise<{ characterId: string }>;
   startDraft(seedPrompt: string): Promise<CharacterDraftView>;
   choose(selection: string): Promise<UseCaseResult<DraftChoiceOutcome, NoActiveDraft>>;
-  exportFirst(): UseCaseResult<{ characterId: string; filePath: string }, NoCharacters>;
-  reloadFirst(): UseCaseResult<{ characterId: string; displayName: string }, NoCharacters>;
+  exportFirst(): Promise<UseCaseResult<{ characterId: string; filePath: string }, NoCharacters>>;
+  reloadFirst(): Promise<UseCaseResult<{ characterId: string; displayName: string }, NoCharacters>>;
 };
 export type SessionPolicy = {
   show(): Promise<ActivePolicyView>;

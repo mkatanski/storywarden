@@ -51,7 +51,6 @@ export {
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
 } from './application/advancement/provider-registry';
-export { rebuildCharacterDerivedStateIfStale } from './application/advancement/runtime-repair';
 export {
   AdvancementDerivedStateService,
   assertAdvancementDerivedStateLookupConfigured
@@ -67,21 +66,21 @@ export type {
   CharacterDerivedStateRecord
 } from './domain/advancement.types';
 export { CharacterScope } from './application/characters/character-scope';
-export { CharacterService } from './application/characters/character.service';
-export type {
-  NewCharacterResult,
-  ReloadCharacterResult
-} from './application/characters/character-service/types';
-export { CreationStepHasNoOptionsError } from './domain/creation-step-has-no-options.error';
+export type { NewCharacterResult } from './application/characters/new-characters';
+export type { ReloadCharacterResult } from './application/characters/campaign-sheets';
+export { AnswerCreationStepCommand } from './application/commands/answer-creation-step.command';
+export { CreateCharacterCommand } from './application/commands/create-character.command';
+export { ExportCharacterCommand } from './application/commands/export-character.command';
+export { ImportCharacterCommand } from './application/commands/import-character.command';
+export { ReconcileCharactersCommand } from './application/commands/reconcile-characters.command';
+export { ReloadCharacterCommand } from './application/commands/reload-character.command';
+export type { SheetRequester } from './application/commands/sheet-requester';
+export { StartCharacterDraftCommand } from './application/commands/start-character-draft.command';
+export type { SuggestCharacterCreation } from './application/commands/start-character-draft.command';
+export { ListCharactersQuery } from './application/queries/list-characters.query';
 export { creationConfigSchema } from './domain/character-creation.types';
 export type { CharacterCreationDraft, CreationConfig } from './domain/character-creation.types';
-export { CharacterCreationService } from './application/characters/character-creation.service';
-export type {
-  ApplyCreationChoiceInput,
-  ApplyCreationValueInput,
-  CharacterCreationSuggestion,
-  SuggestCharacterCreation
-} from './application/characters/character-creation.service';
+export type { CharacterCreationSuggestion } from './domain/character-creation';
 export { createCharacterSchemaValidator } from './infrastructure/character-schema-validator';
 export type { CharacterSchemaValidator } from './infrastructure/character-schema-validator';
 export type { CharacterSheetValidator } from './application/ports/character-schemas.port';

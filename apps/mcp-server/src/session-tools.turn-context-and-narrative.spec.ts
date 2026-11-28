@@ -35,7 +35,7 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
     // The GM session writes this turn's metadata to the turn context file before the run; the
     // MCP-side registry reads it back when the run calls a tool.
@@ -87,7 +87,7 @@ describe('SessionTools', () => {
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
     let turnContextContents: string | undefined;
     let spent: unknown;
 

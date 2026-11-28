@@ -66,7 +66,7 @@ export class DrizzleEventLogRepository extends EventLogRepository {
 
 - Up to 3 dependencies: positional `private readonly` parameter properties. A parameter used only inside the constructor is a plain parameter.
 - More than 3, or two of the same type: one named deps object, `<Class>Deps`, passed as the one parameter and stored as `private readonly deps` or copied into fields. An existing input type is renamed to it. Combat's `ProgressionCommitterDeps` has five.
-- An `@Injectable()` class is the exception: Nest injects each parameter by its class or port, so it takes them positionally however many there are, as parameter properties. `CharacterService` takes eight and hands them to its collaborators as one `CharacterServiceDeps`.
+- An `@Injectable()` class is the exception: Nest injects each parameter by its class or port, so it takes them positionally however many there are, as parameter properties. `CampaignSheets` takes ten.
 - Fields are assigned in the constructor body. A field initializer cannot read a parameter property: with `useDefineForClassFields` (our ES2023 target) it runs first, and `tsc` reports TS2729.
 - A constructor may validate and build lookup maps (pure computation, no I/O), such as the kind maps of narrative's `NarrativeKindCatalog`. A singleton that reads a campaign's definitions looks them up per call instead, in the definitions of the call's pin, as checks' `GetCheckProfileHandler` finds a profile.
 - A class that needs I/O before it can be built gets a factory that does the I/O and then calls `new`: the function `createCharacterSchemaValidator` reads its schema file, and the static `SqliteGameDatabase.open`, which `DatabaseModule` calls, opens and migrates the database.
@@ -223,20 +223,20 @@ There are no scope objects. Every provider is a singleton of the application con
 
 `PlayModule` (`libs/play/src/play.module.ts`) is the root module of the runtime. It imports the core modules, every context module, `GameSystemsModule.forRoot({ systemsRoot })` and `ContextPortsModule` (see "Nest Modules"), and provides play's own providers. It exports the game systems module, `ToolRegistries`, `SessionStartup` and `TurnContextFiles`, which the MCP server's root module injects:
 
-| Provider             | File in `libs/play/src/application/` | Does                                                                                                        |
-| -------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `StorywardenService` | `storywarden/storywarden.service.ts` | the facade's operations: system and campaign listings, campaign creation, onboarding and session opening    |
-| `LiveSessions`       | `live-session/live-sessions.ts`      | opens a live session: `LiveSessionSetups`, then `LiveNarrations` and `SessionHandles`                       |
-| `LiveSessionSetups`  | `live-session/session-setup.ts`      | ensures the campaign and session, runs the startup step, builds the GM's tool access                        |
-| `LiveNarrations`     | `live-session/narration.ts`          | the GM side of a live session: the GM session, the context builders, the opening, the turn and the end      |
-| `SessionHandles`     | `live-session/session-handle.ts`     | the typed `SessionHandle`: characters, policy, rules, checkpoints, audit, campaign drafts                   |
-| `SessionAudits`      | `live-session/session-audit.ts`      | the owner audit of a session and the explanation of a turn, through audit's queries                         |
-| `SessionStartup`     | `live-session/session-startup.ts`    | indexes the pinned rules pack, repairs stale derived state and reconciles the session's characters          |
-| `CharacterHandles`   | `characters/campaign-characters.ts`  | the `CampaignCharacters` handle of a campaign, with or without a session                                    |
-| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent, then the campaigns `WriteCampaignDraftCommand`                   |
-| `ToolRegistries`     | `tool-server/tool-registries.ts`     | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")   |
-| `PromptBundles`      | `ports/prompt-bundles.port.ts`       | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                         |
-| `TurnContextFiles`   | `ports/turn-context-files.port.ts`   | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles` |
+| Provider             | File in `libs/play/src/application/` | Does                                                                                                               |
+| -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `StorywardenService` | `storywarden/storywarden.service.ts` | the facade's operations: system and campaign listings, campaign creation, onboarding and session opening           |
+| `LiveSessions`       | `live-session/live-sessions.ts`      | opens a live session: `LiveSessionSetups`, then `LiveNarrations` and `SessionHandles`                              |
+| `LiveSessionSetups`  | `live-session/session-setup.ts`      | ensures the campaign and session, runs the startup step, builds the GM's tool access                               |
+| `LiveNarrations`     | `live-session/narration.ts`          | the GM side of a live session: the GM session, the context builders, the opening, the turn and the end             |
+| `SessionHandles`     | `live-session/session-handle.ts`     | the typed `SessionHandle`: characters, policy, rules, checkpoints, audit, campaign drafts                          |
+| `SessionAudits`      | `live-session/session-audit.ts`      | the owner audit of a session and the explanation of a turn, through audit's queries                                |
+| `SessionStartup`     | `live-session/session-startup.ts`    | dispatches the indexing of the pinned rules pack, then the repair and reconciliation of the session's characters   |
+| `CharacterHandles`   | `characters/campaign-characters.ts`  | the `CampaignCharacters` handle of a campaign, with or without a session, over the characters commands and queries |
+| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent, then the campaigns `WriteCampaignDraftCommand`                          |
+| `ToolRegistries`     | `tool-server/tool-registries.ts`     | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")          |
+| `PromptBundles`      | `ports/prompt-bundles.port.ts`       | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                                |
+| `TurnContextFiles`   | `ports/turn-context-files.port.ts`   | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles`        |
 
 - The helpers these providers wire (the GM turn, the lifecycle narration, the context builders, the session policy) stay functions that take one deps object: they hold no state of their own, and a provider passes them its injected collaborators.
 - Constructors do no I/O (see "Constructors"). The application context opens and migrates the database: `DatabaseModule` calls `SqliteGameDatabase.open` in a factory, which closes the connection again when a migration throws, and closes it in `onModuleDestroy` when the context closes; closing the context twice is safe. `PlayModule` builds the agent runtime before the database opens, because Nest closes nothing when a provider fails at bootstrap.
@@ -283,7 +283,7 @@ SW-66 added no edge. Its ports are actors' `CombatantRemoval`, `OwnedRuntimeColl
 | `seedSubjectState` (a no-op), `clearResources`, `clearEffects`                 | the optional port `EncounterEntitySeeder` (none passed), and the two repositories | actors  |
 | resolution's `getSubject`                                                      | `RuntimeSubjectSheets`                                                            | actors  |
 | `listGrantedPowerRefs`                                                         | `AdvancementGrantedPowers`                                                        | actors  |
-| the item and power validators, and the `ownedRuntimeCollectionsLookup` adapter | `OwnedCollectionLegality`; the lookup itself goes to `CharacterService` unchanged | actors  |
+| the item and power validators, and the `ownedRuntimeCollectionsLookup` adapter | `OwnedCollectionLegality`; the lookup itself goes to `CampaignSheets` unchanged   | actors  |
 | the `evaluateEffectExpiry` adapter for subjects that are not characters        | `CharacterEffectExpiry`                                                           | actors  |
 | `createSystemRuntimeSupport`                                                   | the function `createDefaultAdvancementLookup`                                     | actors  |
 
@@ -396,13 +396,13 @@ export class SceneTools {
 
 A helper that one class uses is a private method or a module-level function in that class's file. A helper that several areas of one library share sits in its own file next to the classes that use it, the tool classes or the command handlers, named for what it does. The schemas that every area shares are in `@storywarden/core/mcp`. There is no `support/` folder.
 
-| File                                                                      | Holds                                                                                                                    | Used by                                               |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `libs/core/src/mcp/common.dto.ts`                                         | the shared input and output schemas: non-empty strings, ids, runtime subjects, pack-scoped refs and character summaries  | almost every area                                     |
-| `libs/characters/src/application/runtime-subjects.ts`                     | `characterSubject`, and the scope checks `assertScopedSubject` and `assertScopedCollectionOwner` over `CharacterScope`   | runtime state, effects, recovery, owned items, powers |
-| `libs/characters/src/application/commands/append-runtime-state-events.ts` | the `resource_state_changed` and `effect_state_changed` events                                                           | the resource, effect and recovery commands            |
-| `libs/characters/src/presenters/mcp/character-projection.ts`              | `refreshCharacterProjection`: refresh a character's projection after a collection mutation and record the reconciliation | owned items, powers                                   |
-| `libs/narrative/src/presenters/mcp/dto/narrative.dto.ts`                  | the narrative row, ref and explanation schemas                                                                           | `NarrativeStateTools`, `NarrativeInfluenceTools`      |
+| File                                                                      | Holds                                                                                                                                                    | Used by                                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `libs/core/src/mcp/common.dto.ts`                                         | the shared input and output schemas: non-empty strings, ids, runtime subjects, pack-scoped refs and character summaries                                  | almost every area                                     |
+| `libs/characters/src/application/runtime-subjects.ts`                     | `characterSubject`, and the scope checks `assertScopedSubject` and `assertScopedCollectionOwner` over `CharacterScope`                                   | runtime state, effects, recovery, owned items, powers |
+| `libs/characters/src/application/commands/append-runtime-state-events.ts` | the `resource_state_changed` and `effect_state_changed` events                                                                                           | the resource, effect and recovery commands            |
+| `libs/characters/src/presenters/mcp/character-projection.ts`              | `refreshCharacterProjection`: refresh a character's projection through `CharacterProjections` after a collection mutation, and record the reconciliation | owned items, powers                                   |
+| `libs/narrative/src/presenters/mcp/dto/narrative.dto.ts`                  | the narrative row, ref and explanation schemas                                                                                                           | `NarrativeStateTools`, `NarrativeInfluenceTools`      |
 
 A schema that another area reuses stays exported from the area that owns it: `recovery.tools.ts` imports `resourceMutationSchema` from `runtime-state.tools.ts` and `removeEffectResultSchema` from `effect.tools.ts`.
 
@@ -447,7 +447,7 @@ A gated tool passes `isAvailable`, a predicate over the registry's options (`Too
 
 - `libs/<library>/src/presenters/mcp/<area>.tools.spec.ts` builds its class with `new`, on real collaborators, and runs the tools through `createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)`. The collaborators come from a seed: `seedRuntimeState()` (`libs/characters/src/testing/seed-runtime-state.ts`) builds every characters provider over an in-memory database, with a campaign and a session, and `openNarrative()` (`libs/narrative/src/testing/narrative-fixture.ts`) the narrative handlers on real buses, with the tool classes the testing module provides. Where a test fakes a call, it replaces the method of a real instance with `vi.spyOn`, and stubs every other method a tool could reach with `notStubbed(path)`; `createFakeEventLog()` from `@storywarden/audit/testing` is an `EventLogRepository` that keeps its appends.
 - A test that needs to reach a private helper tests the layer that owns the behavior instead: the domain service, or the shared helper file (`libs/characters/src/application/runtime-subjects.spec.ts`, `libs/characters/src/application/commands/append-runtime-state-events.spec.ts`).
-- A tool class whose tools dispatch commands and queries comes from a testing module with its handlers on real buses: characters' `openRuntimeState(seedRuntimeState())` gives the runtime state, effect and recovery tools, as checks' `openChecks` does (section 7.7 of `docs/architecture/nest-nx-target.md`). A test that fakes a call spies on the handler's `execute`.
+- A tool class whose tools dispatch commands and queries comes from a testing module with its handlers on real buses: characters' `openCharacters(seedRuntimeState())` gives the character, runtime state, effect and recovery tools, as checks' `openChecks` does (section 7.7 of `docs/architecture/nest-nx-target.md`). A test that fakes a call spies on the handler's `execute`.
 - Each module spec's consumer injects the module's tool classes too, and checks the tools each lists.
 
 ### Adding A Tool

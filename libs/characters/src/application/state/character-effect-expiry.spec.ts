@@ -2,9 +2,9 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { charactersSystem } from '../../testing/characters-systems';
-import { closeRuntimeState, openRuntimeStateSpec } from '../../testing/runtime-state-fixture';
+import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const context = { kind: 'step_advanced', counter: 'round', amount: 1 } as const;
 const pc1: RuntimeSubjectRef = { kind: 'character', id: 'pc_1' };
@@ -15,7 +15,7 @@ const wolf: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
  * runs two more rounds and a `haste` that runs one more.
  */
 async function expiryOver() {
-  const spec = await openRuntimeStateSpec(
+  const spec = await openCharactersSpec(
     charactersSystem({
       effects: {
         effects: [
