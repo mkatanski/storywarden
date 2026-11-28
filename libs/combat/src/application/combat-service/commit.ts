@@ -16,13 +16,18 @@ export type ProgressionCommitterDeps = {
   sideEffects: ProgressionSideEffects;
 };
 
-/** The turn the records and their event belong to; a mutation outside a turn is refused. */
+/**
+ * The turn the records and their event belong to; a mutation outside a turn is refused. The turn
+ * is read once, because reading it may read the session's turn context file.
+ */
 function requireTurn(session: SessionContext): TurnMetadata {
-  if (!session.turn) {
+  const { turn } = session;
+
+  if (!turn) {
     throw new Error('Cadence mutations require active turn metadata');
   }
 
-  return session.turn;
+  return turn;
 }
 
 function deriveContexts(records: Array<ProgressionRecordDraft>): CombatDerivedContext[] {

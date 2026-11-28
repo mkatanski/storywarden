@@ -93,7 +93,7 @@ describe('resolution tools', () => {
     ]);
   });
 
-  it('routes resolution tools to the resolution service and logs resolution_resolved', async () => {
+  it('routes resolution tools to the checks service and logs resolution_resolved', async () => {
     const { eventLog, registry, checksService } = setup();
 
     await expect(
@@ -233,7 +233,7 @@ describe('resolution tools', () => {
     expect(eventLog.events.map((event) => event.visibility)).toEqual(['gm_hidden']);
   });
 
-  it('rejects an unknown participant source before calling the resolution service', async () => {
+  it('rejects an unknown participant source before calling the checks service', async () => {
     const { registry, checksService } = setup();
 
     await expect(

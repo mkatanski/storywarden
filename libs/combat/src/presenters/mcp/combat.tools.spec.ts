@@ -277,7 +277,7 @@ describe('cadence tools', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('rejects malformed cadence input before calling the cadence service', async () => {
+  it('rejects malformed cadence input before calling the combat service', async () => {
     const { registry, execute } = setup();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['end_combat', { encounterId: '   ' }],

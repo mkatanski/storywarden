@@ -850,7 +850,9 @@ Decision: **explicit values everywhere, no async-local context.**
   Each path supplies the session when it invokes a tool:
   - the MCP server process builds it from its arguments (campaign, pin, session) and reads the
     turn metadata from the turn context file at each call, as `createPersistentToolRegistry` does
-    today;
+    today. The session's `turn` is read when it is accessed, not when the session is built, so a
+    tool that ignores the turn never reads the turn context file (SW-81's
+    `SessionScope.sessionContext()`; SW-83 keeps it);
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
     runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session, so
     its `invoke(rawInput)` passes the session's current `SessionContext`.
@@ -2087,11 +2089,15 @@ above leave open, or had to deviate:
   example's runtime gained its `session` and no longer builds a session scope just for the combat
   service.
 - **Tools.** `CombatTools` takes `(session, combatService)` and `ChecksTools`
-  `(session, checksService, eventLog)`, as 5.7 says. Each call builds the session at its start, as
-  the character tools have done since SW-80, so in the MCP server process each combat and check
-  tool call now reads the turn context file: a corrupt file fails `get_cadence_state` and the four
-  `resolve_*` tools as well, and a combat mutation reports the file's error before its own checks.
-  A missing or empty file changes nothing. `resolution_resolved` still carries no turn metadata.
+  `(session, checksService, eventLog)`, as 5.7 says. `SessionScope.sessionContext()` now returns
+  the session with `turn` as a getter over `getEventMetadata`, read at each access as
+  `getEventMetadata` was before SW-80. So a tool that ignores the turn never reads the turn context
+  file, and a mutation reads it where it appends, inside its transaction: with a corrupt file,
+  `get_cadence_state` and `list_characters` still answer and `resolve_check` and `end_combat` still
+  report their own errors (`persistent-tool-registry.corrupt-turn-context.spec.ts`). SW-80 had
+  built the turn into the value when the session was built, so on its tree a corrupt file failed
+  every character tool, `list_characters` included; the getter brings back the behaviour from
+  before SW-80. The commit reads `session.turn` once.
 - **Names.** `Cadence` became `Combat` in every identifier. A `Resolution` prefix became `Check`
   or `Checks` (`CheckProfile`, `CheckResult`, `CheckLookup`, `ChecksService`, `ChecksTools`); the
   request and result types of each kind keep "resolution" as a plain noun

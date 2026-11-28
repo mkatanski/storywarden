@@ -72,12 +72,20 @@ export class SessionScope {
     });
   }
 
-  /** The session as the character services take it, with the turn in progress right now. */
+  /**
+   * The session as the services take it. Its `turn` is read at each access, as `getEventMetadata`
+   * was: a tool that ignores the turn never reads the turn context file, and an event carries the
+   * turn in progress when it is appended.
+   */
   sessionContext(): CharactersSessionContext {
+    const { getEventMetadata } = this;
+
     return {
       ...this.campaignScope.campaignContext,
       sessionId: this.sessionId,
-      turn: this.getEventMetadata()
+      get turn() {
+        return getEventMetadata();
+      }
     };
   }
 }
