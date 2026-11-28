@@ -1,17 +1,37 @@
+import type { EventLogRepository } from '@storywarden/audit';
+import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import type { TransactionRunner } from '@storywarden/core/database';
 import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
-import type { CadenceDerivedContext, CadenceMutationResult } from '../../domain/combat.types';
+import type { CombatDerivedContext, CombatMutationResult } from '../../domain/combat.types';
+import type { CombatProjector } from '../combat-projector';
+import type { ProgressionRepository } from '../ports/progression.repository';
 import type { ProgressionSideEffects } from './side-effects';
-import type { CadenceServiceDeps } from './types';
+import type { CombatCall } from './types';
 
-export type ProgressionCommitterDeps = Pick<
-  CadenceServiceDeps,
-  'sessionId' | 'progression' | 'projector' | 'eventLog' | 'getEventMetadata' | 'transaction'
-> & {
+export type ProgressionCommitterDeps = {
+  progression: ProgressionRepository;
+  projector: CombatProjector;
+  eventLog: EventLogRepository;
+  transaction: TransactionRunner;
   sideEffects: ProgressionSideEffects;
 };
 
-function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedContext[] {
-  const contexts: CadenceDerivedContext[] = [];
+/**
+ * The turn the records and their event belong to; a mutation outside a turn is refused. The turn
+ * is read once, because reading it may read the session's turn context file.
+ */
+function requireTurn(session: SessionContext): TurnMetadata {
+  const { turn } = session;
+
+  if (!turn) {
+    throw new Error('Cadence mutations require active turn metadata');
+  }
+
+  return turn;
+}
+
+function deriveContexts(records: Array<ProgressionRecordDraft>): CombatDerivedContext[] {
+  const contexts: CombatDerivedContext[] = [];
 
   for (const record of records) {
     if (record.kind === 'time_advanced') {
@@ -44,28 +64,30 @@ function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedC
 }
 
 /**
- * Commits the records a cadence command produced: appends them (the repository validates each
+ * Commits the records a combat command produced: appends them (the repository validates each
  * payload against its kind), projects them, applies effect expiry and recovery, and mirrors the
  * commit to the event log, all in one transaction.
  */
 export class ProgressionCommitter {
   constructor(private readonly deps: ProgressionCommitterDeps) {}
 
-  commit(records: Array<ProgressionRecordDraft>): CadenceMutationResult {
+  commit(call: CombatCall, records: Array<ProgressionRecordDraft>): CombatMutationResult {
+    const { session, definitions } = call;
+
     return this.deps.transaction.run(() => {
-      const metadata = this.getMetadata();
+      const metadata = requireTurn(session);
       const committed = this.deps.progression.appendBatch({
-        sessionId: this.deps.sessionId,
+        sessionId: session.sessionId,
         originTurnId: metadata.turnId,
         originPolicyVersionId: metadata.policyVersionId,
         records
       });
       const derivedContexts = deriveContexts(committed);
 
-      this.deps.projector.applyRecords(this.deps.sessionId, committed);
-      this.deps.sideEffects.expireEffectsAndApplyRecoveries(committed);
+      this.deps.projector.applyRecords(session.sessionId, committed);
+      this.deps.sideEffects.expireEffectsAndApplyRecoveries(session, committed);
       this.deps.eventLog.append(
-        this.deps.sessionId,
+        session.sessionId,
         'progression_committed',
         {
           committedRecords: committed.map((record) => ({
@@ -82,7 +104,7 @@ export class ProgressionCommitter {
 
       return {
         ok: true,
-        cadence: this.deps.projector.buildSnapshot(this.deps.sessionId),
+        cadence: this.deps.projector.buildSnapshot(session.sessionId, definitions),
         committedRecords: committed.map((record) => ({
           id: record.id,
           kind: record.kind,
@@ -92,15 +114,5 @@ export class ProgressionCommitter {
         derivedContexts
       };
     });
-  }
-
-  private getMetadata() {
-    const metadata = this.deps.getEventMetadata();
-
-    if (!metadata) {
-      throw new Error('Cadence mutations require active turn metadata');
-    }
-
-    return metadata;
   }
 }

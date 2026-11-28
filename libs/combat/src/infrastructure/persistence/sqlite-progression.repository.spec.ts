@@ -3,16 +3,17 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from './sqlite-progression.repository';
-import { SqliteCadenceStateRepository } from './sqlite-combat-state.repository';
+import { SqliteCombatStateRepository } from './sqlite-combat-state.repository';
 
 describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const progression = new SqliteProgressionRepository(db);
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const turns = new SqliteTurnRepository(database);
+    const progression = new SqliteProgressionRepository(database);
+    const combatState = new SqliteCombatStateRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -53,20 +54,20 @@ describe('progression and cadence repositories', () => {
       ]
     });
 
-    cadenceState.upsertSession({
+    combatState.upsertSession({
       sessionId,
       activeEncounterId: 'enc_1',
       activeTravelStateId: null,
       activeRestStateId: null,
       lastProgressionSequence: records.at(-1)?.sequence ?? 0
     });
-    cadenceState.addElapsed({
+    combatState.addElapsed({
       scopeType: 'session',
       scopeId: sessionId,
       unit: 'minute',
       amount: 10
     });
-    cadenceState.setCounter({
+    combatState.setCounter({
       scopeType: 'encounter',
       scopeId: 'enc_1',
       counterKey: 'round',
@@ -90,7 +91,7 @@ describe('progression and cadence repositories', () => {
         })
       ])
     );
-    expect(cadenceState.getSession(sessionId)).toEqual({
+    expect(combatState.getSession(sessionId)).toEqual({
       sessionId,
       activeEncounterId: 'enc_1',
       activeTravelStateId: null,
@@ -98,7 +99,7 @@ describe('progression and cadence repositories', () => {
       lastProgressionSequence: 2
     });
     expect(
-      cadenceState.getElapsed({
+      combatState.getElapsed({
         scopeType: 'session',
         scopeId: sessionId,
         unit: 'minute'
@@ -110,7 +111,7 @@ describe('progression and cadence repositories', () => {
       totalAmount: 10
     });
     expect(
-      cadenceState.getCounter({
+      combatState.getCounter({
         scopeType: 'encounter',
         scopeId: 'enc_1',
         counterKey: 'round'
@@ -126,6 +127,7 @@ describe('progression and cadence repositories', () => {
   it('replaces a roster by deleting only the combatants that leave, with their action slots', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -134,7 +136,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const combatant = (combatantId: string) => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -154,27 +156,28 @@ describe('progression and cadence repositories', () => {
       initiativeOrderVersion: null
     };
 
-    cadenceState.upsertEncounter(encounter);
-    cadenceState.replaceCombatants('enc_1', [combatant('hero'), combatant('wolf')]);
-    cadenceState.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'consumed' }]);
-    cadenceState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
-    cadenceState.upsertEncounter({ ...encounter, activeCombatantId: 'hero' });
+    combatState.upsertEncounter(encounter);
+    combatState.replaceCombatants('enc_1', [combatant('hero'), combatant('wolf')]);
+    combatState.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'consumed' }]);
+    combatState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
+    combatState.upsertEncounter({ ...encounter, activeCombatantId: 'hero' });
 
     // Outside a transaction, so the active combatant's deferred key is checked at each statement.
-    cadenceState.replaceCombatants('enc_1', [{ ...combatant('hero'), initiativeRank: 1 }]);
+    combatState.replaceCombatants('enc_1', [{ ...combatant('hero'), initiativeRank: 1 }]);
 
-    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+    expect(combatState.listEncounterCombatants('enc_1')).toEqual([
       { ...combatant('hero'), encounterId: 'enc_1', initiativeRank: 1 }
     ]);
-    expect(cadenceState.listCombatantSlots('enc_1', 'hero')).toEqual([
+    expect(combatState.listCombatantSlots('enc_1', 'hero')).toEqual([
       { slotKey: 'main', state: 'consumed' }
     ]);
-    expect(cadenceState.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
+    expect(combatState.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
   });
 
   it('refuses a roster that names a combatant id twice, and leaves the roster as it was', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -183,7 +186,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const combatant = (combatantId: string, participationStatus: 'active' | 'removed') => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -195,7 +198,7 @@ describe('progression and cadence repositories', () => {
       tieBreaker: null
     });
 
-    cadenceState.upsertEncounter({
+    combatState.upsertEncounter({
       encounterId: 'enc_1',
       sessionId,
       status: 'active',
@@ -203,25 +206,25 @@ describe('progression and cadence repositories', () => {
       activeTurnNumber: 1,
       initiativeOrderVersion: null
     });
-    cadenceState.replaceCombatants('enc_1', [
+    combatState.replaceCombatants('enc_1', [
       combatant('hero', 'removed'),
       combatant('wolf', 'active')
     ]);
-    cadenceState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
+    combatState.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
 
     // Appending a second `hero`, as a combatant_added record that bypassed the guards would.
     expect(() => {
-      cadenceState.replaceCombatants('enc_1', [
+      combatState.replaceCombatants('enc_1', [
         combatant('hero', 'removed'),
         combatant('wolf', 'active'),
         combatant('hero', 'active')
       ]);
     }).toThrow('Encounter enc_1 roster repeats the combatant id hero');
-    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+    expect(combatState.listEncounterCombatants('enc_1')).toEqual([
       { ...combatant('hero', 'removed'), encounterId: 'enc_1' },
       { ...combatant('wolf', 'active'), encounterId: 'enc_1' }
     ]);
-    expect(cadenceState.listCombatantSlots('enc_1', 'wolf')).toEqual([
+    expect(combatState.listCombatantSlots('enc_1', 'wolf')).toEqual([
       { slotKey: 'main', state: 'open' }
     ]);
   });
@@ -229,8 +232,9 @@ describe('progression and cadence repositories', () => {
   it('enforces encounter roster membership for active combatants and slot rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -243,7 +247,7 @@ describe('progression and cadence repositories', () => {
       title: 'Session 1'
     });
 
-    cadenceState.upsertEncounter({
+    combatState.upsertEncounter({
       encounterId: 'enc_1',
       sessionId,
       status: 'active',
@@ -253,7 +257,7 @@ describe('progression and cadence repositories', () => {
     });
 
     expect(() => {
-      cadenceState.upsertEncounter({
+      combatState.upsertEncounter({
         encounterId: 'enc_2',
         sessionId,
         status: 'active',
@@ -264,7 +268,7 @@ describe('progression and cadence repositories', () => {
     }).toThrow();
 
     expect(() => {
-      cadenceState.replaceCombatantSlots('enc_1', 'ghost', [
+      combatState.replaceCombatantSlots('enc_1', 'ghost', [
         {
           slotKey: 'main',
           state: 'open'

@@ -2,31 +2,31 @@ import { evaluateSummedValue } from '../../domain/summed-value-evaluator';
 import type {
   AppliedRollMode,
   ParticipantRequest,
-  ResolutionModifier,
-  ResolutionRoll,
-  ResolutionSpecialFlag,
-  ResolutionVisibility,
+  CheckModifier,
+  CheckRoll,
+  CheckSpecialFlag,
+  CheckVisibility,
   SummedValue
 } from '../../domain/check.types';
-import type { ResolutionSubject } from './lookup';
+import type { CheckSubject } from './lookup';
 import { resolveRolledTotal } from './rolls';
 
 export type ResolvedParticipant = {
   sourceOfResolution: ParticipantRequest['source'];
-  rollVisibility: ResolutionVisibility;
+  rollVisibility: CheckVisibility;
   appliedRollMode?: AppliedRollMode;
   reasonCode?: string;
-  rolls: ResolutionRoll[];
-  modifiers: ResolutionModifier[];
+  rolls: CheckRoll[];
+  modifiers: CheckModifier[];
   total: number;
-  specialFlags: ResolutionSpecialFlag[];
+  specialFlags: CheckSpecialFlag[];
 };
 
 function resolvePassiveTotal(
   passive: SummedValue | undefined,
   context: {
-    actor: ResolutionSubject;
-    opponent: ResolutionSubject | null;
+    actor: CheckSubject;
+    opponent: CheckSubject | null;
   },
   reasonCode: string
 ): Omit<ResolvedParticipant, 'sourceOfResolution'> {
@@ -48,11 +48,11 @@ function resolvePassiveTotal(
 
 /** Resolves one participant's total by its source: rolled, hidden roll, passive or auto. */
 export function resolveParticipantTotal(
-  actor: ResolutionSubject,
+  actor: CheckSubject,
   participant: ParticipantRequest,
   modifierValue: SummedValue,
   passiveValue: SummedValue | undefined,
-  opponent: ResolutionSubject | null,
+  opponent: CheckSubject | null,
   options?: {
     allowAuto?: boolean;
   }

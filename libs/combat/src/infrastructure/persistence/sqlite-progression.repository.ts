@@ -1,35 +1,22 @@
 import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
-  parseProgressionRecordDrafts,
-  parseStoredProgressionRecord,
-  type ProgressionRecord,
-  type ProgressionRecordDraft
-} from '../../domain/progression-record.types';
-import {
+  GameDatabase,
   runInTransaction,
   type GameDb,
   prepareRowQuery,
   type RowQuery
 } from '@storywarden/core/database';
-
-export type AppendBatchInput = {
-  sessionId: string;
-  originTurnId: string;
-  originPolicyVersionId: number;
-  records: Array<ProgressionRecordDraft>;
-};
-
-/**
- * The ordered progression records of every session. Payloads are checked against their record
- * kind on append and again on read.
- */
-export interface ProgressionRepository {
-  /** Appends the records in one transaction, numbered after the session's last sequence. */
-  appendBatch(input: AppendBatchInput): ProgressionRecord[];
-  /** In sequence order. */
-  listBySession(sessionId: string): ProgressionRecord[];
-}
+import {
+  ProgressionRepository,
+  type AppendBatchInput
+} from '../../application/ports/progression.repository';
+import {
+  parseProgressionRecordDrafts,
+  parseStoredProgressionRecord,
+  type ProgressionRecord
+} from '../../domain/progression-record.types';
 
 const currentSequenceRowSchema = z.object({ currentSequence: z.number().int() });
 const insertedRecordRowSchema = z.object({ createdAt: z.string() });
@@ -37,20 +24,25 @@ const insertedRecordRowSchema = z.object({ createdAt: z.string() });
 type CurrentSequenceRow = z.infer<typeof currentSequenceRowSchema>;
 type InsertedRecordRow = z.infer<typeof insertedRecordRowSchema>;
 
-export class SqliteProgressionRepository implements ProgressionRepository {
+/** The progression records in SQLite, numbered per session. */
+@Injectable()
+export class SqliteProgressionRepository extends ProgressionRepository {
   private readonly selectCurrentSequence: RowQuery<CurrentSequenceRow>;
   private readonly insertRecord: RowQuery<InsertedRecordRow>;
   private readonly selectBySession: RowQuery<unknown>;
+  private readonly db: GameDb;
 
-  constructor(private readonly db: GameDb) {
-    this.selectCurrentSequence = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectCurrentSequence = prepareRowQuery(this.db, {
       label: 'progression sequence',
       row: currentSequenceRowSchema,
       sql: `SELECT COALESCE(MAX(sequence), 0) AS currentSequence
           FROM progression_records
           WHERE session_id = ?`
     });
-    this.insertRecord = prepareRowQuery(db, {
+    this.insertRecord = prepareRowQuery(this.db, {
       label: 'inserted progression record',
       row: insertedRecordRowSchema,
       sql: `INSERT INTO progression_records (
@@ -67,7 +59,7 @@ export class SqliteProgressionRepository implements ProgressionRepository {
           RETURNING created_at AS createdAt`
     });
     // `parseStoredProgressionRecord` checks each row's columns and its payload against its kind.
-    this.selectBySession = prepareRowQuery(db, {
+    this.selectBySession = prepareRowQuery(this.db, {
       label: 'progression record',
       row: z.unknown(),
       sql: `SELECT
@@ -87,11 +79,11 @@ export class SqliteProgressionRepository implements ProgressionRepository {
     });
   }
 
-  appendBatch(input: AppendBatchInput): ProgressionRecord[] {
+  override appendBatch(input: AppendBatchInput): ProgressionRecord[] {
     return runInTransaction(this.db, () => this.insertBatch(input));
   }
 
-  listBySession(sessionId: string): ProgressionRecord[] {
+  override listBySession(sessionId: string): ProgressionRecord[] {
     return this.selectBySession.all(sessionId).map((row) => parseStoredProgressionRecord(row));
   }
 

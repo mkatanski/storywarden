@@ -1,22 +1,18 @@
-import type { RuntimeSubjectSheets } from '@storywarden/characters';
-import type { CampaignContext } from '@storywarden/shared/domain';
-import type { ResolutionSystem } from './application/ports/checks-system-source.port';
-import { ResolutionService } from './application/checks.service';
+import { Module } from '@nestjs/common';
+import { CharactersModule } from '@storywarden/characters';
+import { ChecksService } from './application/checks.service';
+import { CheckLookup } from './application/checks-service/lookup';
 
 /**
- * The resolution domain at campaign scope: checks, saves, attacks and contests against the pinned
- * module's resolution profiles (none when it has none), on the subjects the campaign can name.
+ * The checks context: checks, saves, attacks and contests, resolved in the campaign of each call
+ * against the resolution profiles of the module it is pinned to, on the subjects the campaign can
+ * name. It injects `ChecksSystemSource`, which game-systems implements and the application binds.
+ * The dice are a pure function of the seed and need no provider.
  */
-export class ResolutionCampaignModule {
-  readonly resolutionService: ResolutionService;
-
-  constructor(
-    campaign: CampaignContext,
-    system: ResolutionSystem,
-    subjectSheets: RuntimeSubjectSheets
-  ) {
-    this.resolutionService = new ResolutionService(system.resolution?.profiles ?? [], {
-      find: (subject) => subjectSheets.find(campaign, subject)
-    });
-  }
-}
+@Module({
+  // A check reads its subjects' sheets: the campaign's characters and its encounter entities.
+  imports: [CharactersModule],
+  providers: [CheckLookup, ChecksService],
+  exports: [ChecksService]
+})
+export class ChecksModule {}

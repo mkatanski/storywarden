@@ -1,12 +1,21 @@
+import type {
+  CharacterEffectExpiry,
+  CharacterScope,
+  RecoveryStateService
+} from '@storywarden/characters';
+import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
 import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
-import type { CadenceDerivedContext } from '../../domain/combat.types';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { CadenceServiceDeps } from './types';
+import type { CombatDerivedContext } from '../../domain/combat.types';
+import type { CombatStateReader } from './types';
 
-export type ProgressionSideEffectsDeps = Pick<
-  CadenceServiceDeps,
-  'cadenceState' | 'listCharacterIds' | 'effectService' | 'recoveryService'
->;
+export type ProgressionSideEffectsDeps = {
+  combatState: CombatStateReader;
+  /** Lists the characters of the session's campaign, whose effects count down as time passes. */
+  characterScope: CharacterScope;
+  characterEffectExpiry: CharacterEffectExpiry;
+  /** Applies a completed rest's recoveries; `rest_completed` subjects are always characters. */
+  recoveryService: RecoveryStateService;
+};
 
 function normalizeNonEmptyStrings(values: readonly unknown[]) {
   return [...new Set(values)]
@@ -15,17 +24,22 @@ function normalizeNonEmptyStrings(values: readonly unknown[]) {
 }
 
 /**
- * What committed progression does to actors: time and rounds passing expire effects; a completed
- * rest applies its kind's recoveries to each resting character.
+ * What committed progression does to the characters of the session's campaign and to the
+ * combatants: time and rounds passing expire effects; a completed rest applies its kind's
+ * recoveries to each resting character.
  */
 export class ProgressionSideEffects {
   constructor(private readonly deps: ProgressionSideEffectsDeps) {}
 
-  expireEffectsAndApplyRecoveries(records: Array<ProgressionRecordDraft>): void {
+  expireEffectsAndApplyRecoveries(
+    session: SessionContext,
+    records: Array<ProgressionRecordDraft>
+  ): void {
     for (const record of records) {
       if (record.kind === 'time_advanced') {
         this.applyEffectExpiry(
-          normalizeNonEmptyStrings(this.deps.listCharacterIds()).map((characterId) => ({
+          session,
+          normalizeNonEmptyStrings(this.listCharacterIds(session)).map((characterId) => ({
             kind: 'character' as const,
             id: characterId
           })),
@@ -39,11 +53,11 @@ export class ProgressionSideEffects {
       }
 
       if (record.kind === 'round_advanced') {
-        const subjects = this.deps.cadenceState
+        const subjects = this.deps.combatState
           .listEncounterCombatants(record.scopeId)
           .map((combatant) => combatant.subject);
 
-        this.applyEffectExpiry(subjects, {
+        this.applyEffectExpiry(session, subjects, {
           kind: 'step_advanced',
           counter: record.payload.counterKey,
           amount: record.payload.amount
@@ -60,7 +74,7 @@ export class ProgressionSideEffects {
 
       for (const subject of subjects) {
         for (const recoveryId of completionRecoveries) {
-          this.deps.recoveryService.applyRecovery({
+          this.deps.recoveryService.applyRecovery(session, {
             subject,
             recoveryId,
             context: {
@@ -77,17 +91,22 @@ export class ProgressionSideEffects {
     }
   }
 
+  private listCharacterIds(session: SessionContext): string[] {
+    return this.deps.characterScope.listSummaries(session).map((summary) => summary.id);
+  }
+
   private applyEffectExpiry(
+    session: SessionContext,
     subjects: RuntimeSubjectRef[],
-    context: Extract<CadenceDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
+    context: Extract<CombatDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
   ): void {
     for (const subject of subjects) {
-      const evaluation = this.deps.effectService.evaluateEffectExpiry({
+      const evaluation = this.deps.characterEffectExpiry.evaluateEffectExpiry({
         subject,
         context
       });
 
-      this.deps.effectService.expireEffects({
+      this.deps.characterEffectExpiry.expireEffects(session, {
         effectStateIds: evaluation.expiringEffectIds,
         durationUpdates: evaluation.durationUpdates,
         reasonCode: 'cadence_progressed'

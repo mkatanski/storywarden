@@ -1,6 +1,8 @@
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { evaluateSummedValue } from '../domain/summed-value-evaluator';
 import { resolveAutoClassification, resolveClassification } from './checks-service/classification';
-import { ResolutionLookup, type ResolutionSubjects } from './checks-service/lookup';
+import { CheckLookup } from './checks-service/lookup';
 import { resolveParticipantTotal } from './checks-service/participant';
 import type {
   AttackResolutionRequest,
@@ -9,16 +11,14 @@ import type {
   CheckResolutionResult,
   ContestResolutionRequest,
   ContestResolutionResult,
-  ResolutionProfile,
-  ResolutionVisibility,
+  CheckProfile,
+  CheckVisibility,
   SaveResolutionRequest,
   SaveResolutionResult,
   SummedValue
 } from '../domain/check.types';
 
-function createAttackTargetValue(
-  profile: Extract<ResolutionProfile, { kind: 'attack' }>
-): SummedValue {
+function createAttackTargetValue(profile: Extract<CheckProfile, { kind: 'attack' }>): SummedValue {
   return {
     terms: [
       {
@@ -33,27 +33,22 @@ function createAttackTargetValue(
 }
 
 /** A contest is hidden when either side's roll is hidden. */
-function combineVisibilities(
-  left: ResolutionVisibility,
-  right: ResolutionVisibility
-): ResolutionVisibility {
+function combineVisibilities(left: CheckVisibility, right: CheckVisibility): CheckVisibility {
   return left === 'hidden' || right === 'hidden' ? 'hidden' : 'public';
 }
 
 /**
- * Resolves checks, saves, attacks and contests against the campaign's resolution profiles. Each
- * participant is rolled from its own seed, so the same request always gives the same result.
+ * Resolves checks, saves, attacks and contests against the resolution profiles of the module the
+ * campaign of the call is pinned to, on the subjects that campaign can name. Each participant is
+ * rolled from its own seed, so the same request always gives the same result.
  */
-export class ResolutionService {
-  private readonly lookup: ResolutionLookup;
+@Injectable()
+export class ChecksService {
+  constructor(private readonly lookup: CheckLookup) {}
 
-  constructor(profiles: ResolutionProfile[], subjects: ResolutionSubjects) {
-    this.lookup = new ResolutionLookup(profiles, subjects);
-  }
-
-  resolveCheck(input: CheckResolutionRequest): CheckResolutionResult {
-    const profile = this.lookup.getCheckProfile(input.profileId);
-    const actor = this.lookup.getRuntimeSubject(input.actorSubject);
+  resolveCheck(campaign: CampaignContext, input: CheckResolutionRequest): CheckResolutionResult {
+    const profile = this.lookup.getCheckProfile(campaign, input.profileId);
+    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
     const resolved = resolveParticipantTotal(
       actor,
       input.actor,
@@ -86,9 +81,9 @@ export class ResolutionService {
     };
   }
 
-  resolveSave(input: SaveResolutionRequest): SaveResolutionResult {
-    const profile = this.lookup.getSaveProfile(input.profileId);
-    const actor = this.lookup.getRuntimeSubject(input.actorSubject);
+  resolveSave(campaign: CampaignContext, input: SaveResolutionRequest): SaveResolutionResult {
+    const profile = this.lookup.getSaveProfile(campaign, input.profileId);
+    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
     const resolved = resolveParticipantTotal(
       actor,
       input.actor,
@@ -121,11 +116,13 @@ export class ResolutionService {
     };
   }
 
-  resolveAttack(input: AttackResolutionRequest): AttackResolutionResult {
-    const profile = this.lookup.getAttackProfile(input.profileId);
-    const actor = this.lookup.getRuntimeSubject(input.actorSubject);
+  resolveAttack(campaign: CampaignContext, input: AttackResolutionRequest): AttackResolutionResult {
+    const profile = this.lookup.getAttackProfile(campaign, input.profileId);
+    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
     const opponentSubject = input.opponentSubject ?? null;
-    const opponent = opponentSubject ? this.lookup.getRuntimeSubject(opponentSubject) : null;
+    const opponent = opponentSubject
+      ? this.lookup.getRuntimeSubject(campaign, opponentSubject)
+      : null;
     const target =
       input.targetOverride ??
       (() => {
@@ -176,13 +173,16 @@ export class ResolutionService {
     };
   }
 
-  resolveContest(input: ContestResolutionRequest): ContestResolutionResult {
-    const profile = this.lookup.getContestProfile(input.profileId);
+  resolveContest(
+    campaign: CampaignContext,
+    input: ContestResolutionRequest
+  ): ContestResolutionResult {
+    const profile = this.lookup.getContestProfile(campaign, input.profileId);
     if (input.actor.source === 'auto' || input.opponent.source === 'auto') {
       throw new Error('Auto resolution is not supported for contests');
     }
-    const actor = this.lookup.getRuntimeSubject(input.actorSubject);
-    const opponent = this.lookup.getRuntimeSubject(input.opponentSubject);
+    const actor = this.lookup.getRuntimeSubject(campaign, input.actorSubject);
+    const opponent = this.lookup.getRuntimeSubject(campaign, input.opponentSubject);
     const actorResolved = resolveParticipantTotal(
       actor,
       input.actor,

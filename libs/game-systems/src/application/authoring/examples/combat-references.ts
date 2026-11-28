@@ -1,17 +1,17 @@
-import type { CadenceCommand } from '@storywarden/combat';
+import type { CombatCommand } from '@storywarden/combat';
 import { assertKnownSubjectRef, type ExampleReferenceContext } from './reference-context';
 import type { ExampleOfKind } from './types';
 
-type CadenceCommandKind = CadenceCommand['kind'];
-type CadenceCommandOfKind<K extends CadenceCommandKind> = Extract<CadenceCommand, { kind: K }>;
-type CadenceReferenceCheck<K extends CadenceCommandKind> = (
+type CombatCommandKind = CombatCommand['kind'];
+type CombatCommandOfKind<K extends CombatCommandKind> = Extract<CombatCommand, { kind: K }>;
+type CombatReferenceCheck<K extends CombatCommandKind> = (
   context: ExampleReferenceContext,
-  command: CadenceCommandOfKind<K>
+  command: CombatCommandOfKind<K>
 ) => void;
 
 function checkStartCombatReferences(
   context: ExampleReferenceContext,
-  command: CadenceCommandOfKind<'start_combat'>
+  command: CombatCommandOfKind<'start_combat'>
 ) {
   const { knownIds, addReferenceIssue } = context;
 
@@ -52,7 +52,7 @@ function checkStartCombatReferences(
 
 function checkStartRestReferences(
   context: ExampleReferenceContext,
-  command: CadenceCommandOfKind<'start_rest'>
+  command: CombatCommandOfKind<'start_rest'>
 ) {
   const { knownIds, addReferenceIssue } = context;
 
@@ -71,7 +71,7 @@ function checkStartRestReferences(
 }
 
 /** Cadence commands that reference module ids or example characters; other commands have nothing to check. */
-const cadenceReferenceChecks: { [K in CadenceCommandKind]?: CadenceReferenceCheck<K> } = {
+const cadenceReferenceChecks: { [K in CombatCommandKind]?: CombatReferenceCheck<K> } = {
   start_combat: checkStartCombatReferences,
   add_combatant: (context, command) => {
     assertKnownSubjectRef(
@@ -102,10 +102,10 @@ const cadenceReferenceChecks: { [K in CadenceCommandKind]?: CadenceReferenceChec
   start_rest: checkStartRestReferences
 };
 
-function checkCadenceCommandReferences<K extends CadenceCommandKind>(
+function checkCadenceCommandReferences<K extends CombatCommandKind>(
   context: ExampleReferenceContext,
   kind: K,
-  command: CadenceCommandOfKind<K>
+  command: CombatCommandOfKind<K>
 ) {
   cadenceReferenceChecks[kind]?.(context, command);
 }

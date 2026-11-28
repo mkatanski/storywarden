@@ -7,51 +7,51 @@ import {
   gameDatabaseOn
 } from '@storywarden/core/testing';
 import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
+import {
+  CharacterEffectExpiry,
+  CharacterScope,
+  EffectStateService,
+  RecoveryStateService,
+  ResourceStateService
+} from '@storywarden/characters';
+import {
+  charactersSystem,
+  SqliteCharacterRepository,
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteRuntimeSubjectResourceRepository,
+  StaticCharactersSystemSource
+} from '@storywarden/characters/testing';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
-import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
-import { CadenceService } from '../application/combat.service';
-import type { CadenceDefinitionsDocument } from '../domain/combat.types';
-import { CadenceProjector } from '../application/combat-projector';
+import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatService } from '../application/combat.service';
+import type { CombatDefinitionsDocument } from '../domain/combat.types';
+import { CombatProjector } from '../application/combat-projector';
+import { combatPin, createCombatDefinitions, StaticCombatSystemSource } from './combat-systems';
 
-export function createCadenceDefinitions(
-  overrides: Partial<CadenceDefinitionsDocument> = {}
-): CadenceDefinitionsDocument {
-  return {
-    initiative: {
-      mode: 'manual',
-      ties: 'stable'
-    },
-    counters: [{ id: 'round' }],
-    actionSlots: [
-      { id: 'main', refreshOn: ['turn_started'] },
-      { id: 'response', refreshOn: ['round_advanced'] }
-    ],
-    travelPaces: [{ id: 'steady' }, { id: 'cautious' }],
-    restKinds: [{ id: 'breather', completionRecoveries: ['breather'] }],
-    ...overrides
-  };
-}
-
-export function seedCadenceService(
-  input: {
-    cadenceDefinitions?: CadenceDefinitionsDocument;
-  } = {}
-) {
+/**
+ * A combat service on a fresh in-memory database, with its collaborators built for real: a
+ * campaign pinned to `combatPin` whose one character is `pc_1`, a session with a turn in
+ * progress, and the given cadence definitions (`createCombatDefinitions()` by default). The
+ * characters' effect expiry and recovery are spied on and return empty results, so a spec sees
+ * what combat asks of them without the definitions they would need.
+ */
+export function seedCombatService(input: { definitions?: CombatDefinitionsDocument } = {}) {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
   const database = gameDatabaseOn(db);
+  const transaction = transactionRunnerOn(db);
   const turns = new SqliteTurnRepository(database);
   const eventLog = new SqliteEventLogRepository(database);
-  const progression = new SqliteProgressionRepository(db);
-  const cadenceState = new SqliteCadenceStateRepository(db);
-  const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();
-  const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
+  const progression = new SqliteProgressionRepository(database);
+  const combatState = new SqliteCombatStateRepository(database);
+  const characters = new SqliteCharacterRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
-    systemModuleId: 'example-fantasy',
-    systemModuleVersion: '0.2.0',
+    systemModuleId: combatPin.systemModuleId,
+    systemModuleVersion: combatPin.systemModuleVersion,
     activePolicyVersion: 1
   });
   const sessionId = seedSession(db, {
@@ -62,52 +62,76 @@ export function seedCadenceService(
     sessionId,
     policyVersionId: 1
   });
+  const session: SessionContext = {
+    campaignId,
+    system: combatPin,
+    sessionId,
+    turn: { turnId: turn.id, policyVersionId: 1 }
+  };
+
+  characters.upsert({
+    id: 'pc_1',
+    campaignId,
+    systemModuleId: combatPin.systemModuleId,
+    systemModuleVersion: combatPin.systemModuleVersion,
+    kind: 'player',
+    sheetVersion: 1,
+    moduleSheet: {}
+  });
+
+  const charactersSystems = new StaticCharactersSystemSource(charactersSystem());
+  const effectStateService = new EffectStateService(
+    new SqliteRuntimeSubjectEffectRepository(database),
+    charactersSystems
+  );
+  const characterEffectExpiry = new CharacterEffectExpiry(effectStateService);
+  const characterRecovery = new RecoveryStateService(
+    charactersSystems,
+    new ResourceStateService(
+      new SqliteRuntimeSubjectResourceRepository(database),
+      charactersSystems
+    ),
+    effectStateService,
+    transaction
+  );
   const effectService = {
-    evaluateEffectExpiry: vi.fn(() => ({
-      expiringEffectIds: [],
-      durationUpdates: []
-    })),
-    expireEffects: vi.fn(() => ({
+    evaluateEffectExpiry: vi
+      .spyOn(characterEffectExpiry, 'evaluateEffectExpiry')
+      .mockReturnValue({ expiringEffectIds: [], durationUpdates: [] }),
+    expireEffects: vi.spyOn(characterEffectExpiry, 'expireEffects').mockReturnValue({
       expiredEffectIds: [],
       durationUpdates: [],
       reasonCode: 'cadence_progressed'
-    }))
+    })
   };
   const recoveryService = {
-    applyRecovery: vi.fn(() => ({
-      subject: { kind: 'character' as const, id: 'pc_1' },
+    applyRecovery: vi.spyOn(characterRecovery, 'applyRecovery').mockReturnValue({
+      subject: { kind: 'character', id: 'pc_1' },
       recoveryId: 'breather',
       reasonCode: 'rest_completed',
       resourceChanges: [],
       effectChanges: []
-    }))
+    })
   };
-  const service = new CadenceService({
-    sessionId,
+  const service = new CombatService(
     progression,
-    cadenceState,
-    projector,
-    cadenceDefinitions,
+    combatState,
+    new CombatProjector(combatState),
     eventLog,
-    listCharacterIds: () => ['pc_1'],
-    effectService: {
-      evaluateEffectExpiry: effectService.evaluateEffectExpiry,
-      expireEffects: effectService.expireEffects
-    },
-    recoveryService: {
-      applyRecovery: recoveryService.applyRecovery
-    },
-    getEventMetadata: () => ({
-      turnId: turn.id,
-      policyVersionId: 1
+    new StaticCombatSystemSource({
+      cadence: { definitions: input.definitions ?? createCombatDefinitions() }
     }),
-    transaction: transactionRunnerOn(db)
-  });
+    new CharacterScope(characters),
+    characterEffectExpiry,
+    characterRecovery,
+    transaction
+  );
 
   return {
     service,
+    session,
     progression,
-    cadenceState,
+    combatState,
     effectService,
     recoveryService,
     eventLog,

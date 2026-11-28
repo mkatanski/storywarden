@@ -27,7 +27,8 @@ import {
   type AdvancementDerivedStateProviderRegistry
 } from '@storywarden/characters';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
-import { CadenceModule } from '@storywarden/combat';
+import { ChecksService } from '@storywarden/checks';
+import { CombatService } from '@storywarden/combat';
 import {
   CampaignModule,
   CampaignStudioModule,
@@ -56,7 +57,7 @@ export type CharacterProviders = {
   readonly reconciliationRecorder: CharacterReconciliationRecorder;
   readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService;
   readonly entityInstantiation: EntityInstantiationService;
-  /** The sheets that resolution reads the named subjects from. */
+  /** The sheets that checks read the named subjects from. */
   readonly subjectSheets: RuntimeSubjectSheets;
   readonly characterService: CharacterService;
   readonly creationService: CharacterCreationService;
@@ -98,6 +99,8 @@ export type AppScopeProviders = {
   readonly systems: GameSystemRegistry;
   readonly advancementProviders: AdvancementProviders;
   readonly characters: CharacterProviders;
+  readonly combatService: CombatService;
+  readonly checksService: ChecksService;
 };
 
 /**
@@ -122,7 +125,8 @@ export class AppScope {
   /** The registry the default advancement lookup of a pinned module's provider comes from. */
   readonly advancementProviders: AdvancementDerivedStateProviderRegistry;
   readonly characters: CharacterProviders;
-  readonly cadence: CadenceModule;
+  readonly combatService: CombatService;
+  readonly checksService: ChecksService;
   readonly campaign: CampaignModule;
   readonly narrative: NarrativeModule;
 
@@ -141,7 +145,8 @@ export class AppScope {
     this.systems = providers.systems;
     this.advancementProviders = providers.advancementProviders.registry;
     this.characters = providers.characters;
-    this.cadence = new CadenceModule(db);
+    this.combatService = providers.combatService;
+    this.checksService = providers.checksService;
     this.campaign = new CampaignModule(db);
     this.narrative = new NarrativeModule(db);
   }
@@ -158,7 +163,9 @@ export class AppScope {
       rules: app.get<RulesRepository>(RulesRepository),
       systems: app.get<GameSystemRegistry>(GameSystemRegistry),
       advancementProviders: app.get<AdvancementProviders>(AdvancementProviders),
-      characters: characterProvidersOf(app)
+      characters: characterProvidersOf(app),
+      combatService: app.get(CombatService),
+      checksService: app.get(ChecksService)
     });
   }
 

@@ -1,9 +1,9 @@
-import type { CadenceStateRepository } from '../../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../../ports/combat-state.repository';
 import type { ProgressionRecordByKind } from '../../../domain/progression-record.types';
 import { upsertSession } from '../session-state';
 
 export function applyCombatStarted(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['combat_started']
 ) {
   state.upsertEncounter({
@@ -20,7 +20,7 @@ export function applyCombatStarted(
 }
 
 export function applyCombatEnded(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['combat_ended']
 ) {
   const encounter = state.getEncounter(record.scopeId);
@@ -39,7 +39,7 @@ export function applyCombatEnded(
 }
 
 export function applyCombatantAdded(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['combatant_added']
 ) {
   const encounter = state.getEncounter(record.scopeId);
@@ -65,7 +65,7 @@ export function applyCombatantAdded(
 }
 
 export function applyCombatantRemoved(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['combatant_removed']
 ) {
   const removedCombatantId = record.payload.combatantId;
@@ -93,7 +93,7 @@ export function applyCombatantRemoved(
 }
 
 export function applyInitiativeOrderSet(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['initiative_order_set']
 ) {
   state.replaceCombatants(
@@ -125,7 +125,7 @@ export function applyInitiativeOrderSet(
 }
 
 export function applyRoundAdvanced(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['round_advanced']
 ) {
   const { counterKey, amount } = record.payload;
@@ -144,7 +144,7 @@ export function applyRoundAdvanced(
 }
 
 export function applyTurnStarted(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['turn_started']
 ) {
   const encounter = state.getEncounter(record.scopeId);
@@ -165,7 +165,7 @@ export function applyTurnEnded() {
 
 // Handles both `action_slot_opened` and `action_slot_consumed`.
 export function applyActionSlotChanged(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['action_slot_opened' | 'action_slot_consumed']
 ) {
   const { encounterId, combatantId, slotKey } = record.payload;

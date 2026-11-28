@@ -69,15 +69,15 @@ const contestProfileSchema = z
   })
   .strict();
 
-export const resolutionProfileSchema = z.union([
+export const checkProfileSchema = z.union([
   checkOrSaveProfileSchema,
   attackProfileSchema,
   contestProfileSchema
 ]);
 
-export const resolutionProfilesDocumentSchema = z
+export const checkProfilesDocumentSchema = z
   .object({
-    profiles: z.array(resolutionProfileSchema).min(1)
+    profiles: z.array(checkProfileSchema).min(1)
   })
   .strict()
   .superRefine((document, ctx) => {
@@ -100,9 +100,9 @@ export const resolutionProfilesDocumentSchema = z
 
 export type NumericTerm = z.infer<typeof numericTermSchema>;
 export type SummedValue = z.infer<typeof summedValueSchema>;
-export type ResolutionProfile = z.infer<typeof resolutionProfileSchema>;
+export type CheckProfile = z.infer<typeof checkProfileSchema>;
 
-export type ResolutionModifier = {
+export type CheckModifier = {
   label: string;
   value: number;
   source: 'profile' | 'module_sheet' | 'derived_cache' | 'ad_hoc';
@@ -138,15 +138,15 @@ export type ParticipantRequest =
       reasonCode: string;
     };
 
-export type ResolutionVisibility = 'public' | 'hidden';
+export type CheckVisibility = 'public' | 'hidden';
 
-export type ResolutionClassification = 'success' | 'success_with_cost' | 'failure';
+export type CheckClassification = 'success' | 'success_with_cost' | 'failure';
 
-export type ResolutionSpecialFlag = 'nat_1' | 'nat_20';
+export type CheckSpecialFlag = 'nat_1' | 'nat_20';
 
 export type AppliedRollMode = 'normal' | 'advantage' | 'disadvantage';
 
-export type ResolutionRoll = {
+export type CheckRoll = {
   notation: '1d20' | '2d20';
   seed: number;
   rolls: number[];
@@ -160,20 +160,20 @@ export type ResolutionRoll = {
 export type DifficultyTarget = {
   kind: 'dc';
   value: number;
-  visibility: ResolutionVisibility;
+  visibility: CheckVisibility;
 };
 
 export type AttackTarget = {
   kind: 'armor_class' | 'dc';
   value: number;
-  visibility: ResolutionVisibility;
+  visibility: CheckVisibility;
 };
 
 export type OpposedTotalTarget = {
   kind: 'opposed_total';
   participant: 'opponent';
   value: number;
-  visibility: ResolutionVisibility;
+  visibility: CheckVisibility;
 };
 
 export type CheckResolutionRequest = {
@@ -194,7 +194,7 @@ export type AttackResolutionRequest = {
   profileId: string;
   actor: ParticipantRequest;
   targetOverride?: AttackTarget;
-  targetVisibility?: ResolutionVisibility;
+  targetVisibility?: CheckVisibility;
   requestedClassification?: RequestedClassification;
 } & SubjectIdentityRequest;
 
@@ -208,15 +208,15 @@ export type ContestResolutionRequest = {
 type BaseResolutionResult = {
   profileId: string;
   sourceOfResolution: ParticipantRequest['source'];
-  rollVisibility: ResolutionVisibility;
-  classification: ResolutionClassification;
+  rollVisibility: CheckVisibility;
+  classification: CheckClassification;
   appliedRollMode?: AppliedRollMode;
   reasonCode?: string;
   actorSubject: RuntimeSubjectRef;
-  rolls: ResolutionRoll[];
-  modifiers: ResolutionModifier[];
+  rolls: CheckRoll[];
+  modifiers: CheckModifier[];
   total: number;
-  specialFlags: ResolutionSpecialFlag[];
+  specialFlags: CheckSpecialFlag[];
 };
 
 export type CheckResolutionResult = BaseResolutionResult & {
@@ -238,9 +238,9 @@ export type AttackResolutionResult = BaseResolutionResult & {
 export type ContestResolutionResult = BaseResolutionResult & {
   kind: 'contest';
   opponentSubject: RuntimeSubjectRef;
-  opponentModifiers: ResolutionModifier[];
+  opponentModifiers: CheckModifier[];
   target: OpposedTotalTarget;
 };
 
-export type ResolutionResult =
+export type CheckResult =
   CheckResolutionResult | SaveResolutionResult | AttackResolutionResult | ContestResolutionResult;

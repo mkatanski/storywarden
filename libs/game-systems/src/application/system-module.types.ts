@@ -6,9 +6,9 @@ import type {
 } from '@storywarden/characters';
 import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
 import { capabilityDeclarationSchema } from '../domain/capability.types';
-import type { CadenceDefinitionsDocument } from '@storywarden/combat';
+import type { CombatDefinitionsDocument } from '@storywarden/combat';
 import type { NarrativeDefinitionsDocument } from '@storywarden/narrative';
-import type { ResolutionProfile } from '@storywarden/checks';
+import type { CheckProfile } from '@storywarden/checks';
 import {
   authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
@@ -196,11 +196,11 @@ export type LoadedSystemModule = Omit<
   effects: EffectsDocument;
   resolution?: {
     profilesPath: string;
-    profiles: ResolutionProfile[];
+    profiles: CheckProfile[];
   };
   cadence?: {
     definitionsPath: string;
-    definitions: CadenceDefinitionsDocument;
+    definitions: CombatDefinitionsDocument;
   };
   narrative?: {
     definitionsPath: string;

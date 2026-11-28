@@ -1,17 +1,5 @@
-import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const restStatusSchema = z.enum(['in_progress', 'completed', 'interrupted']);
-
-const restStateRowSchema = z.object({
-  restStateId: z.string(),
-  sessionId: z.string(),
-  restKindId: z.string(),
-  status: restStatusSchema,
-  metadataJson: z.string()
-});
-
-export type RestState = z.infer<typeof restStateRowSchema>;
+import { restStateRowSchema, type RestState } from '../../../domain/combat-state.types';
 
 /** Rest states and the session's active rest. */
 export class RestStateTable {

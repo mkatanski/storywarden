@@ -1,6 +1,6 @@
-import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 
-export type SessionCadenceStatePatch = Partial<{
+export type SessionCombatStatePatch = Partial<{
   activeEncounterId: string | null;
   activeTravelStateId: string | null;
   activeRestStateId: string | null;
@@ -8,9 +8,9 @@ export type SessionCadenceStatePatch = Partial<{
 }>;
 
 export function upsertSession(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   sessionId: string,
-  patch: SessionCadenceStatePatch
+  patch: SessionCombatStatePatch
 ) {
   const current = state.getSession(sessionId) ?? {
     sessionId,

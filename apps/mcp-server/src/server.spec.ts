@@ -64,7 +64,7 @@ vi.mock('../../../libs/play/src/application/tool-server/persistent-tool-registry
 
 import { createPersistentToolRegistry } from '@storywarden/play/testing';
 import { startMcpServer } from './server';
-import { resolutionResultSchema } from '@storywarden/checks/testing';
+import { checkResultSchema } from '@storywarden/checks/testing';
 import {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
@@ -74,7 +74,7 @@ import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {
-    const parsed = resolutionResultSchema.parse({
+    const parsed = checkResultSchema.parse({
       kind: 'check',
       profileId: 'stealth',
       sourceOfResolution: 'rolled',

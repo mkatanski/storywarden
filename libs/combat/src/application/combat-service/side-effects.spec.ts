@@ -1,23 +1,12 @@
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  seedCampaign,
-  seedSession,
-  transactionRunnerOn,
-  gameDatabaseOn
-} from '@storywarden/core/testing';
-import { SqliteTurnRepository } from '@storywarden/audit/testing';
-import { SqliteProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
-import { SqliteCadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
-import { CadenceService } from '../combat.service';
-import { seedCadenceService } from '../../testing/combat-service-fixture';
+import { seedCombatService } from '../../testing/combat-service-fixture';
 
-describe('CadenceService', () => {
+describe('CombatService', () => {
   it('derives elapsed-time expiry contexts when time advances', async () => {
-    const { service, effectService } = seedCadenceService();
+    const { service, session, effectService } = seedCombatService();
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'advance_time',
       unit: 'minute',
       amount: 10
@@ -31,7 +20,7 @@ describe('CadenceService', () => {
         amount: 10
       }
     });
-    expect(effectService.expireEffects).toHaveBeenCalledWith({
+    expect(effectService.expireEffects).toHaveBeenCalledWith(session, {
       effectStateIds: [],
       durationUpdates: [],
       reasonCode: 'cadence_progressed'
@@ -39,9 +28,9 @@ describe('CadenceService', () => {
   });
 
   it('derives round-expiry contexts using combatant subjects from cadence state', async () => {
-    const { service, effectService } = seedCadenceService();
+    const { service, session, effectService } = seedCombatService();
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -69,7 +58,7 @@ describe('CadenceService', () => {
     effectService.evaluateEffectExpiry.mockClear();
     effectService.expireEffects.mockClear();
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'advance_round',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -97,9 +86,10 @@ describe('CadenceService', () => {
   });
 
   it('tracks travel pace and completes rests with recovery application', async () => {
-    const { service, recoveryService, cadenceState, progression, sessionId } = seedCadenceService();
+    const { service, session, recoveryService, combatState, progression, sessionId } =
+      seedCombatService();
 
-    const travelResult = await service.execute({
+    const travelResult = await service.execute(session, {
       kind: 'set_travel_pace',
       travelStateId: 'travel_1',
       paceId: 'steady'
@@ -107,14 +97,14 @@ describe('CadenceService', () => {
 
     expect(travelResult.cadence.activeTravel).toEqual({ paceId: 'steady' });
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'start_rest',
       restStateId: 'rest_1',
       restKindId: 'breather',
       subjects: [{ kind: 'character', id: 'pc_1' }]
     });
 
-    const result = await service.execute({
+    const result = await service.execute(session, {
       kind: 'complete_rest',
       restStateId: 'rest_1',
       elapsed: {
@@ -130,7 +120,7 @@ describe('CadenceService', () => {
         recoveryId: 'breather'
       }
     ]);
-    expect(cadenceState.getActiveRestState(sessionId)).toBeNull();
+    expect(combatState.getActiveRestState(sessionId)).toBeNull();
     expect(progression.listBySession(sessionId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -152,7 +142,7 @@ describe('CadenceService', () => {
         })
       ])
     );
-    expect(recoveryService.applyRecovery).toHaveBeenCalledWith({
+    expect(recoveryService.applyRecovery).toHaveBeenCalledWith(session, {
       subject: { kind: 'character', id: 'pc_1' },
       recoveryId: 'breather',
       context: {
@@ -167,99 +157,28 @@ describe('CadenceService', () => {
   });
 
   it('rolls back progression writes when the mirrored audit event append fails', async () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const progression = new SqliteProgressionRepository(db);
-    const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0',
-      activePolicyVersion: 1
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 1'
-    });
-    const turn = turns.start({
-      sessionId,
-      policyVersionId: 1
-    });
-    const service = new CadenceService({
-      sessionId,
-      progression,
-      cadenceState,
-      projector: {
-        applyRecords() {
-          return undefined;
-        },
-        buildSnapshot() {
-          return {
-            activeEncounter: null,
-            activeTravel: null,
-            activeRest: null,
-            elapsed: [],
-            counters: []
-          };
-        }
-      },
-      cadenceDefinitions: {
+    const { service, session, progression, combatState, eventLog, sessionId } = seedCombatService({
+      definitions: {
         counters: [],
         actionSlots: [],
         travelPaces: [{ id: 'steady' }],
         restKinds: [],
         initiative: undefined
-      },
-      eventLog: {
-        append() {
-          throw new Error('event log unavailable');
-        }
-      },
-      listCharacterIds: () => ['pc_1'],
-      effectService: {
-        evaluateEffectExpiry() {
-          return {
-            expiringEffectIds: [],
-            durationUpdates: []
-          };
-        },
-        expireEffects() {
-          return {
-            expiredEffectIds: [],
-            durationUpdates: [],
-            reasonCode: 'cadence_progressed'
-          };
-        }
-      },
-      recoveryService: {
-        applyRecovery() {
-          return {
-            subject: { kind: 'character', id: 'pc_1' },
-            recoveryId: 'breather',
-            reasonCode: 'rest_completed',
-            resourceChanges: [],
-            effectChanges: []
-          };
-        }
-      },
-      getEventMetadata: () => ({
-        turnId: turn.id,
-        policyVersionId: 1
-      }),
-      transaction: transactionRunnerOn(db)
+      }
+    });
+
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
     });
 
     await expect(
-      service.execute({
+      service.execute(session, {
         kind: 'advance_time',
         unit: 'minute',
         amount: 10
       })
     ).rejects.toThrow(/event log unavailable/);
     expect(progression.listBySession(sessionId)).toEqual([]);
-    expect(cadenceState.getSession(sessionId)).toBeNull();
+    expect(combatState.getSession(sessionId)).toBeNull();
   });
 });

@@ -138,6 +138,7 @@ const validDrafts: ProgressionRecordDraft[] = [
 function seedProgression() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
@@ -150,7 +151,7 @@ function seedProgression() {
     campaignId,
     title: 'Session 1'
   });
-  const turn = new SqliteTurnRepository(gameDatabaseOn(db)).start({
+  const turn = new SqliteTurnRepository(database).start({
     sessionId,
     policyVersionId: 1
   });
@@ -158,9 +159,9 @@ function seedProgression() {
   return {
     db,
     sessionId,
-    progression: new SqliteProgressionRepository(db),
+    progression: new SqliteProgressionRepository(database),
     append: (records: ProgressionRecordDraft[]) =>
-      new SqliteProgressionRepository(db).appendBatch({
+      new SqliteProgressionRepository(database).appendBatch({
         sessionId,
         originTurnId: turn.id,
         originPolicyVersionId: 1,

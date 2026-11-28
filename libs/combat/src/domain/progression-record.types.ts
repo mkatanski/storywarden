@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { runtimeSubjectRefSchema } from '@storywarden/shared/domain';
 
-// Progression records are the append-only log behind cadence state. Each record kind has one
+// Progression records are the append-only log behind combat state. Each record kind has one
 // payload schema, and the zod schemas below are the only source of the record types. Records are
 // validated when they are appended and again when they are read back from storage, so a missing
 // or mistyped field fails loudly instead of turning into `NaN` or `"undefined"` downstream.
