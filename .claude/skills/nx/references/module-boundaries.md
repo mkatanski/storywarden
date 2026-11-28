@@ -90,9 +90,10 @@ projects (with the file chain), a project importing itself through its own alias
 imports of lazy-loaded libraries, and (with `enforceBuildableLibDependency`) a buildable library
 importing a non-buildable one.
 
-It does not check deep imports into another library (`@storywarden/combat/src/...`). In the TS
-solution setup the library's `exports` field blocks them at resolution; with path aliases, add
-a `no-restricted-imports` pattern.
+It does not check an import it cannot resolve to a project: a deep import into another library
+(`@storywarden/combat/src/...`) or, with no `exports`, an app. In the TS solution setup the
+`exports` field blocks them at resolution, so `tsc` fails; for a lint error too, add a
+`no-restricted-imports` pattern, as this repo does (below).
 
 ## Rule options
 
@@ -195,7 +196,10 @@ allowed contexts are one `scope:` constraint, apps carry `type:app`, and the plu
 carries `type:plugin`, which only `game-systems` may depend on (2.4). The project config files
 stay out, because they import `tools/build/` from the root project by relative path. The root
 project carries `scope:tooling` and `type:tooling` like `tools/architecture`. The rule's cycle
-check covers cycles between projects; `eslint/layers.mjs` covers the folders inside one.
+check covers cycles between projects; `eslint/layers.mjs` covers the folders inside one, and
+allows `@storywarden/*` imports only of the entry points that the workspace `package.json` files
+export. The architecture specs build the project graph (`createProjectGraphAsync`) before their
+boundary probes, so they need no cached graph.
 `tools/architecture/src/module-boundaries.spec.ts` and `layers.spec.ts` pin both through the
 configuration ESLint resolves (`ESLint.calculateConfigForFile`). Change the constraints, the spec
 and `docs/architecture/invariants.md` together.

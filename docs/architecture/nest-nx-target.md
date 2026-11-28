@@ -91,7 +91,11 @@ Rules for names and paths:
 - Every import between projects uses an `@storywarden/...` path. Imports inside a project are
   relative and carry no `.js` suffix (`./combat.service`, not `./combat.service.js`).
 - An import path names a project's entry point, never a file inside it:
-  `@storywarden/combat`, never `@storywarden/combat/src/application/combat.service`.
+  `@storywarden/combat`, never `@storywarden/combat/src/application/combat.service`. Nothing
+  imports an app or an e2e project; they have no entry points. The `exports` maps leave any other
+  path unresolved for `tsc`, and lint rejects it: `@nx/enforce-module-boundaries` skips an import
+  it cannot resolve to a project, so `eslint/layers.mjs` allows `@storywarden/*` imports only of
+  the entry points the projects' `package.json` files export (SW-76).
 - `core` and `shared` are one project each with several entry points, because their parts are
   small and change together; a context library has one main entry point. Each entry point is an
   `index.ts` in its folder (`libs/core/src/database/index.ts`), which only re-exports.
@@ -269,9 +273,11 @@ owns and others merely mention stays with its owner and is imported with `import
 | `testing/`                        | anything in its library                                                | whatever its project's tags allow, plus other projects' `/testing` entry points                                                                         |
 | `<context>.module.ts`, `index.ts` | every layer                                                            | whatever its project's tags allow                                                                                                                       |
 
-Plus three rules that hold everywhere:
+Plus four rules that hold everywhere:
 
 - Nothing outside `presenters/` imports it, except the library's module file and `index.ts`.
+- No layer imports its library's `index.ts` or module files (`..`, `../index`,
+  `../combat.module`), which re-export or wire every layer.
 - Only spec files (`*.spec.ts`, `*.spec.tsx`) and `testing/` folders import a `testing/` folder or
   an `@storywarden/*/testing` entry point.
 - Spec files are exempt from the layer table: a spec may import any layer of its own library.
@@ -300,10 +306,16 @@ paths (`^(?:\.\./)+(?:application|infrastructure|presenters)(?:/|$)` for `domain
 on `@storywarden/*` paths (`allowTypeImports: true` for the domain's cross-project rule) and on
 packages. A relative path names a layer folder only when it climbs out of its own layer, so the
 patterns hold as long as no folder inside a layer carries a layer's name. The same blocks carry
-the testing rule, and `SPEC_ONLY_FOLDERS` lets only specs import play's
-`application/module-examples/` (2.2). A file gets one setting of the rule, from the last block
-that matches it, so each block carries every pattern for its files. No lint plugin is needed.
-`tools/architecture/` pins it (9.6).
+the testing rule, the entry-point rule of 1.2, and `SPEC_ONLY_FOLDERS`, which lets only specs
+import play's `application/module-examples/` (2.2). The pattern against a library's root files
+holds as long as no `index.ts` or module file inside a layer has a folder next to it. A file gets
+one setting of the rule, from the last block that matches it, so each block carries every pattern
+for its files. No lint plugin is needed. `tools/architecture/` pins it (9.6).
+
+Two limits. An e2e project is test code throughout, so the testing rule leaves `apps/*-e2e/`
+out; only the entry-point rule applies there. And `no-restricted-imports` sees only static
+`import` and `export … from` statements: a dynamic `import()` passes it. No source file uses a
+dynamic import today, and review keeps it that way.
 
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
@@ -1209,12 +1221,14 @@ retired, so SW-75 deleted those four files. SW-76 replaced them with `tools/arch
 
 - `module-boundaries.spec.ts`: every project has one `scope:` and one `type:` tag, every tag
   meets a constraint and every constraint names only tags that projects carry, the scopes form no
-  cycle, the boundary rule covers every project's sources, and a forbidden import fails (the TUI
-  importing core, a context other than game-systems importing a plugin).
-- `layers.spec.ts`: the layer rule rejects a sample bad import of each kind and accepts the allowed
-  ones, the testing rule and the module-example rule hold, the libraries without ports are exactly
-  the ones the spec lists (a phase 2 issue removes its library there, so the staging list of 1.6
-  only shrinks), and no folder inside a layer carries a layer's name.
+  cycle, the boundary rule covers every project's sources, a forbidden import fails (the TUI
+  importing core, a context other than game-systems importing a plugin), and deep imports and
+  imports of apps fail while every exported entry point passes.
+- `layers.spec.ts`: the layer rule rejects a sample bad import of each kind, a library's root
+  files included, and accepts the allowed ones; the testing rule and the module-example rule hold;
+  the libraries without ports are exactly the ones the spec lists (a phase 2 issue removes its
+  library there, so the staging list of 1.6 only shrinks); and no folder inside a layer carries a
+  layer's name, and no index or module file inside a layer has a folder next to it.
 - `no-type-import-injection.spec.ts`: the local rule of 4.3.
 
 The specs take the rules from the configuration ESLint resolves out of `eslint.config.mjs`
@@ -1563,14 +1577,19 @@ Where turning the boundaries on forced a choice the sections above leave open:
 - **Only the code of each project.** The `@nx/enforce-module-boundaries` block matches
   `{apps,libs,tools}/**/src/**`. A project's config files (`rolldown.config.ts`,
   `vitest.config.mts`) import their helpers from `tools/build/` by relative path, which belongs to
-  the root project, and the rule would report that as an import across projects; the root project
-  lints them as tooling.
+  the root project, and the rule would report that as an import across projects. Each project
+  still lints its own config files, with every other rule.
+- **Entry points in lint, not only in `tsc`.** The boundary rule stops at an import it cannot
+  resolve to a project, so a deep import (`@storywarden/characters/src/...`) or an import of an
+  app passed it. `eslint/layers.mjs` reads the `exports` of every workspace `package.json` and
+  allows `@storywarden/*` imports only of those entry points, in every file of `src/`, specs and
+  `testing/` included (1.2).
 - **The root project carries tags** (1.2), so every project has one `scope:` and one `type:` tag.
 - **The architecture specs read the resolved configuration** (9.6). `tools/architecture` may import
   no other project, and the files in `eslint/` belong to the root project, so its specs no longer
   import the local rule by relative path, and `eslint/no-type-import-injection.d.mts` went with
-  that import. The boundary probes read the project graph Nx caches, which every Nx command
-  refreshes. The `test` target of `tools/architecture` adds as inputs what the specs read:
+  that import. The boundary rule reads the project graph Nx caches, so the specs build it first
+  (`createProjectGraphAsync` from `@nx/devkit`) and run under plain `vitest` too. The `test` target of `tools/architecture` adds as inputs what the specs read:
   `eslint.config.mjs`, the root and app manifests, and `libs/**`.
 - **Spec-only folders** (2.2) are a list in `eslint/layers.mjs`, `SPEC_ONLY_FOLDERS`, so the
   module-example pattern and the layer patterns of play's files share one setting of the rule.
