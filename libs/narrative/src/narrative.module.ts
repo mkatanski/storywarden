@@ -3,6 +3,9 @@ import { AuditModule } from '@storywarden/audit';
 import { CampaignsModule } from '@storywarden/campaigns';
 import { CharactersModule } from '@storywarden/characters';
 import { AdvanceNarrativeThreadHandler } from './application/commands/advance-narrative-thread.handler';
+import { DiscardNarrativeInfluencesHandler } from './application/commands/discard-narrative-influences.handler';
+import { DrainNarrativeInfluencesHandler } from './application/commands/drain-narrative-influences.handler';
+import { FinalizeNarrativeInfluencesHandler } from './application/commands/finalize-narrative-influences.handler';
 import { PromoteNarrativeStateHandler } from './application/commands/promote-narrative-state.handler';
 import { RecordNarrativeConsequenceHandler } from './application/commands/record-narrative-consequence.handler';
 import { RecordNarrativeInfluenceHandler } from './application/commands/record-narrative-influence.handler';
@@ -34,9 +37,10 @@ import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
  * context of the GM packet, and the narrative influences of every session's turns, recorded as
  * owner-audit explanations; and the narrative tools. Each change is a command and each read a
  * query, whose handlers the buses of the root module's `CqrsModule` find here; the refs and states
- * are aggregates that guard their lifecycle. Play's turn flow finalizes, drains and discards the
- * pending influences through `NarrativeInfluenceService`. It injects one port another context
- * implements, which the application binds: `NarrativeSystemSource` (game-systems).
+ * are aggregates that guard their lifecycle. Play's turn flow finalizes and discards the pending
+ * influences of its turn, and its live session drains those a crash left, through their commands.
+ * It injects one port another context implements, which the application binds:
+ * `NarrativeSystemSource` (game-systems).
  */
 @Module({
   // Changes are logged in the event log and influences stored as explanations; a ref resolves
@@ -62,6 +66,9 @@ import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
     PromoteNarrativeStateHandler,
     ResolveNarrativeStateHandler,
     RecordNarrativeInfluenceHandler,
+    FinalizeNarrativeInfluencesHandler,
+    DrainNarrativeInfluencesHandler,
+    DiscardNarrativeInfluencesHandler,
     ListNarrativeStateHandler,
     GetNarrativeContextHandler,
     NarrativeStateTools,
@@ -73,7 +80,6 @@ import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
     NarrativeConsequenceRepository,
     NarrativeThreadRepository,
     PendingNarrativeInfluenceRepository,
-    NarrativeInfluenceService,
     NarrativeStateTools,
     NarrativeInfluenceTools
   ]

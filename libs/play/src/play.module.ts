@@ -14,16 +14,23 @@ import { CombatModule } from '@storywarden/combat';
 import { RulesModule } from '@storywarden/rules';
 import { GameSystemsModule } from '@storywarden/game-systems';
 import { CharacterHandles } from './application/characters/campaign-characters';
+import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
+import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
+import { PlayTurnHandler } from './application/commands/play-turn.handler';
+import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
+import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
+import { databaseFileIn } from './application/live-session/live-session-target';
 import { LiveSessions } from './application/live-session/live-sessions';
-import { LiveNarrations } from './application/live-session/narration';
-import { SessionAudits } from './application/live-session/session-audit';
 import { SessionHandles } from './application/live-session/session-handle';
-import { databaseFileIn, LiveSessionSetups } from './application/live-session/session-setup';
 import { SessionStartup } from './application/live-session/session-startup';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
+import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
+import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
+import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
+import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
-import { LocalStudios } from './application/studio';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
@@ -63,7 +70,9 @@ export type PlayModuleOptions = {
 /**
  * The root module of the runtime: the configuration, the database and the agent runtime, the
  * command, query and event buses, every context library, the context port bindings, and play's own
- * providers: the facade, the live sessions, the session startup and the tool registries. The apps'
+ * providers: the facade, the live sessions and their runtimes, the handlers of play's commands and
+ * queries (the live session's opening, turn, wrap-up and campaign draft, the turn explanation and
+ * the GM's context), the session startup and the tool registries. The apps'
  * root modules import it (the TUI's `TuiModule`, the MCP server's `McpServerModule`), and play's
  * `testing/` creates an application context of it for specs (`createPlayApplication`). It exports
  * what the MCP server needs to serve the tools of one session: the game system registry, the tool
@@ -122,14 +131,20 @@ export class PlayModule {
           inject: [...TOOL_PROVIDERS]
         },
         SessionStartup,
-        LocalStudios,
         CharacterHandles,
-        SessionAudits,
+        LiveSessionRuntimes,
         SessionHandles,
-        LiveNarrations,
-        LiveSessionSetups,
         LiveSessions,
-        StorywardenService
+        StorywardenService,
+        OpenLiveSessionHandler,
+        NarrateOpeningHandler,
+        PlayTurnHandler,
+        WrapUpSessionHandler,
+        DraftCampaignHandler,
+        ExplainTurnHandler,
+        GetRuntimeResourcesHandler,
+        GetTurnContextHandler,
+        GetLifecycleContextHandler
       ],
       exports: [gameSystems, ToolRegistries, SessionStartup, TurnContextFiles]
     };

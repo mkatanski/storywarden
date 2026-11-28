@@ -3,19 +3,6 @@ import type { EventLogRepository } from '@storywarden/audit';
 import type { SceneState } from '../domain/scene.types';
 
 const DIALOGUE_EVENT_KINDS = new Set(['player_input', 'gm_response']);
-const RECAP_LINE_LIMIT = 12;
-
-export function appendRecap(previous: string, input: string, output: string) {
-  const lines = previous
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  lines.push(`Player: ${input}`);
-  lines.push(`GM: ${output}`);
-
-  return lines.slice(-RECAP_LINE_LIMIT).join('\n');
-}
 
 export function listRecentDialogue(eventLog: EventLogRepository, sessionId: string, limit: number) {
   return eventLog

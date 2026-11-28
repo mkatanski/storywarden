@@ -23,6 +23,7 @@ import { EnsureCampaignHandler } from '../application/commands/ensure-campaign.h
 import { EnsureSessionHandler } from '../application/commands/ensure-session.handler';
 import { SaveCheckpointHandler } from '../application/commands/save-checkpoint.handler';
 import { StartSessionHandler } from '../application/commands/start-session.handler';
+import { UpdateRecapHandler } from '../application/commands/update-recap.handler';
 import { UpdateSceneHandler } from '../application/commands/update-scene.handler';
 import { WriteCampaignDraftHandler } from '../application/commands/write-campaign-draft.handler';
 import { CampaignPolicyFiles } from '../application/ports/campaign-policy-files.port';
@@ -36,6 +37,7 @@ import { GetActivePolicyHandler } from '../application/queries/get-active-policy
 import { GetCampaignHandler } from '../application/queries/get-campaign.handler';
 import { GetCheckpointHandler } from '../application/queries/get-checkpoint.handler';
 import { GetSceneStateHandler } from '../application/queries/get-scene-state.handler';
+import { GetSessionHandler } from '../application/queries/get-session.handler';
 import { ListCampaignsHandler } from '../application/queries/list-campaigns.handler';
 import { SceneTools } from '../presenters/mcp/scene.tools';
 import { createCampaignProviders, type CampaignProviders } from './campaign-providers';
@@ -92,12 +94,14 @@ export async function openCampaigns(
       EnsureSessionHandler,
       EndSessionHandler,
       UpdateSceneHandler,
+      UpdateRecapHandler,
       SaveCheckpointHandler,
       WriteCampaignDraftHandler,
       GetCampaignHandler,
       ListCampaignsHandler,
       GetActivePolicyHandler,
       DiffPolicyVersionsHandler,
+      GetSessionHandler,
       GetSceneStateHandler,
       GetCheckpointHandler,
       SceneTools,

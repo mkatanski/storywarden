@@ -22,6 +22,9 @@ import {
 import { CharacterRepository } from '@storywarden/characters';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { AdvanceNarrativeThreadHandler } from '../application/commands/advance-narrative-thread.handler';
+import { DiscardNarrativeInfluencesHandler } from '../application/commands/discard-narrative-influences.handler';
+import { DrainNarrativeInfluencesHandler } from '../application/commands/drain-narrative-influences.handler';
+import { FinalizeNarrativeInfluencesHandler } from '../application/commands/finalize-narrative-influences.handler';
 import { PromoteNarrativeStateHandler } from '../application/commands/promote-narrative-state.handler';
 import { RecordNarrativeConsequenceHandler } from '../application/commands/record-narrative-consequence.handler';
 import { RecordNarrativeInfluenceHandler } from '../application/commands/record-narrative-influence.handler';
@@ -157,6 +160,9 @@ export async function openNarrative(definitions?: NarrativeDefinitionsDocument) 
       PromoteNarrativeStateHandler,
       ResolveNarrativeStateHandler,
       RecordNarrativeInfluenceHandler,
+      FinalizeNarrativeInfluencesHandler,
+      DrainNarrativeInfluencesHandler,
+      DiscardNarrativeInfluencesHandler,
       ListNarrativeStateHandler,
       GetNarrativeContextHandler,
       NarrativeStateTools,
@@ -216,7 +222,6 @@ export async function openNarrative(definitions?: NarrativeDefinitionsDocument) 
     consequences,
     threads,
     pendingNarrativeInfluences,
-    narrativeInfluenceService: moduleRef.get(NarrativeInfluenceService),
     stateTools: moduleRef.get(NarrativeStateTools),
     influenceTools: moduleRef.get(NarrativeInfluenceTools)
   };

@@ -33,6 +33,10 @@ export {
   type StartedSession
 } from './application/commands/start-session.command';
 export {
+  UpdateRecapCommand,
+  type RecapExchange
+} from './application/commands/update-recap.command';
+export {
   WriteCampaignDraftCommand,
   type CampaignDraft,
   type WriteCampaignDraftInput,
@@ -41,6 +45,8 @@ export {
 export { DiffPolicyVersionsQuery } from './application/queries/diff-policy-versions.query';
 export { GetActivePolicyQuery } from './application/queries/get-active-policy.query';
 export { GetCampaignQuery } from './application/queries/get-campaign.query';
+export { GetSceneStateQuery } from './application/queries/get-scene-state.query';
+export { GetSessionQuery } from './application/queries/get-session.query';
 export { ListCampaignsQuery } from './application/queries/list-campaigns.query';
 export type { NewCampaign } from './domain/campaign';
 export type { CampaignRecord } from './domain/campaign.types';
@@ -54,11 +60,7 @@ export type { PolicyDiffEntry } from './domain/policy/policy-diff';
 export { loadCampaignPolicy } from './infrastructure/campaign-policy.loader';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/policy-summary';
 export type { CampaignPolicy, GmEnginePolicy, GmPolicySummary } from './domain/policy/policy.types';
-export {
-  appendRecap,
-  listCheckpointLabels,
-  listRecentDialogue
-} from './application/session-records';
+export { listCheckpointLabels, listRecentDialogue } from './application/session-records';
 export { DEFAULT_SCENE_STATE } from './domain/value-objects/scene';
 export type { SceneState } from './domain/scene.types';
 export { playModeSchema } from './domain/play-mode.types';

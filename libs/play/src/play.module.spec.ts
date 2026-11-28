@@ -43,16 +43,22 @@ import { NarrativeSystemSource, RegisterNarrativeRefCommand } from '@storywarden
 import { RulesSystemSource } from '@storywarden/rules';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { CharacterHandles } from './application/characters/campaign-characters';
+import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
+import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
+import { PlayTurnHandler } from './application/commands/play-turn.handler';
+import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
+import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
 import { LiveSessions } from './application/live-session/live-sessions';
-import { LiveNarrations } from './application/live-session/narration';
-import { SessionAudits } from './application/live-session/session-audit';
 import { SessionHandles } from './application/live-session/session-handle';
-import { LiveSessionSetups } from './application/live-session/session-setup';
 import { SessionStartup } from './application/live-session/session-startup';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
+import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
+import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
+import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
+import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
-import { LocalStudios } from './application/studio';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
@@ -273,7 +279,7 @@ describe('PlayModule', () => {
     expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
   });
 
-  it("provides play's own use cases, and binds its prompt bundles and turn context files to the file system", async () => {
+  it("provides play's own use cases and handlers, and binds its prompt bundles and turn context files to the file system", async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
 
     expect(app.get<PromptBundles>(PromptBundles)).toBeInstanceOf(FileSystemPromptBundles);
@@ -281,14 +287,20 @@ describe('PlayModule', () => {
     for (const provider of [
       ToolRegistries,
       SessionStartup,
-      LocalStudios,
       CharacterHandles,
-      SessionAudits,
+      LiveSessionRuntimes,
       SessionHandles,
-      LiveNarrations,
-      LiveSessionSetups,
       LiveSessions,
-      StorywardenService
+      StorywardenService,
+      OpenLiveSessionHandler,
+      NarrateOpeningHandler,
+      PlayTurnHandler,
+      WrapUpSessionHandler,
+      DraftCampaignHandler,
+      ExplainTurnHandler,
+      GetRuntimeResourcesHandler,
+      GetTurnContextHandler,
+      GetLifecycleContextHandler
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }

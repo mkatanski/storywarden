@@ -1,106 +1,82 @@
-import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { EventLogRepository } from '@storywarden/audit';
-import { SaveCheckpointCommand, SessionRepository } from '@storywarden/campaigns';
+import { EventLogRepository, GetOwnerAuditQuery } from '@storywarden/audit';
+import { SaveCheckpointCommand } from '@storywarden/campaigns';
+import type { SuggestCharacterCreation } from '@storywarden/characters';
+import { AgentRuntime } from '@storywarden/core/ai';
+import { DatabaseOptions } from '@storywarden/core/database';
 import { LookUpRulesCommand } from '@storywarden/rules';
-import type { SessionHandle } from '../api/handles.types';
-import type { CampaignDraftResult } from '../api/views.types';
+import type { SessionEndResult } from '../api/views.types';
 import { toCampaignInfo } from '../campaign-info';
 import { CharacterHandles } from '../characters/campaign-characters';
-import type { LiveNarration } from './narration';
-import { SessionAudits } from './session-audit';
+import { DraftCampaignCommand } from '../commands/draft-campaign.command';
+import { NarrateOpeningCommand } from '../commands/narrate-opening.command';
+import type { OpenedLiveSession } from '../commands/open-live-session.command';
+import { PlayTurnCommand } from '../commands/play-turn.command';
+import { WrapUpSessionCommand } from '../commands/wrap-up-session.command';
+import { campaignContextOf } from '../play-contexts';
+import { ExplainTurnQuery } from '../queries/explain-turn.query';
 import { createSessionPolicy } from './session-policy';
-import type { LiveSessionSetup } from './session-setup';
+import type { LiveSession } from './live-session.types';
 
 /**
- * Builds the typed handle of each live session. A handle owns the session's one
- * `CampaignCharacters` instance, so a character draft started through any caller is the same
- * draft.
+ * Builds the typed handle of each live session, whose operations dispatch the commands and queries
+ * of play and the other contexts with the session the live session was opened with. A handle owns
+ * the session's one `CampaignCharacters` instance, so a character draft started through any caller
+ * is the same draft. A session ends once: a handle's second `end()` narrates and writes nothing,
+ * and resolves with the first one's result.
  */
 @Injectable()
 export class SessionHandles {
   constructor(
-    private readonly sessions: SessionRepository,
+    private readonly database: DatabaseOptions,
+    private readonly agentRuntime: AgentRuntime,
     private readonly eventLog: EventLogRepository,
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
-    private readonly audits: SessionAudits,
     private readonly characterHandles: CharacterHandles
   ) {}
 
-  /** The handle of the live session `setup` describes, with its GM side. */
-  create(setup: LiveSessionSetup, narration: LiveNarration): SessionHandle {
-    const { activeCampaign, sessionId, session } = setup;
-    const audit = this.audits.forSession(session);
+  /**
+   * The handle of the live session `opened` describes; `suggest` asks for a new character draft's
+   * opening.
+   */
+  create(opened: OpenedLiveSession, suggest: SuggestCharacterCreation | undefined): LiveSession {
+    const { campaign, session } = opened;
+    const { commandBus, queryBus, eventLog } = this;
+    // The first `end()` ends the session; every later call shares its ending.
+    let ending: Promise<SessionEndResult> | undefined;
 
     return {
-      campaign: toCampaignInfo(activeCampaign),
-      session: { id: sessionId, title: this.readSessionTitle(sessionId) },
+      campaign: toCampaignInfo(campaign),
+      session: { id: session.sessionId, title: opened.title },
       characters: this.characterHandles.forCampaign({
-        campaign: setup.campaign,
-        suggest: setup.generateCharacterSuggestion,
+        campaign: campaignContextOf(campaign),
+        suggest,
         session
       }),
-      policy: createSessionPolicy(
-        { commandBus: this.commandBus, queryBus: this.queryBus },
-        session
-      ),
-      runGmTurn: narration.runGmTurn,
+      policy: createSessionPolicy({ commandBus, queryBus }, session),
+      runGmTurn: (text) => commandBus.execute(new PlayTurnCommand(session, text)),
       searchRules: async (query) => {
-        const hit = (await this.commandBus.execute(new LookUpRulesCommand(session, query))).at(0);
+        const hit = (await commandBus.execute(new LookUpRulesCommand(session, query))).at(0);
 
         return hit ? { title: hit.title } : null;
       },
       saveCheckpoint: async (label) => ({
-        id: await this.commandBus.execute(new SaveCheckpointCommand(session, label)),
+        id: await commandBus.execute(new SaveCheckpointCommand(session, label)),
         label
       }),
-      getAudit: audit.getAudit,
-      explainTurn: audit.explainTurn,
-      draftCampaign: (theme) => this.draftCampaign(setup, theme),
-      end: narration.end
-    };
-  }
-
-  /** The persisted title of the session, read once when the handle is built. */
-  private readSessionTitle(sessionId: string) {
-    const session = this.sessions.get(sessionId);
-
-    if (!session) {
-      throw new Error(`Missing session: ${sessionId}`);
-    }
-
-    return session.title;
-  }
-
-  /** Drafts a campaign seed into the campaign directory and records `campaign_drafted`. */
-  private async draftCampaign(
-    setup: LiveSessionSetup,
-    theme: string
-  ): Promise<CampaignDraftResult> {
-    const { campaignId, sessionId, dataDir, playMode, studio } = setup;
-    const result = await studio.generateCampaign({
-      rootDir: path.join(dataDir, 'campaigns', campaignId),
-      theme,
-      playMode
-    });
-
-    this.eventLog.append(sessionId, 'campaign_drafted', {
-      canonEntryId: result.canonEntryId,
-      canonPromoted: result.canonPromoted,
-      files: result.files,
-      slug: result.slug,
-      theme,
-      title: result.title
-    });
-
-    return {
-      title: result.title,
-      slug: result.slug,
-      files: result.files,
-      canonPromoted: result.canonPromoted,
-      canonEntryId: result.canonEntryId
+      getAudit: () => queryBus.execute(new GetOwnerAuditQuery(session)),
+      explainTurn: (selector) => queryBus.execute(new ExplainTurnQuery(session, selector)),
+      draftCampaign: (theme) => commandBus.execute(new DraftCampaignCommand(session, theme)),
+      end: () => (ending ??= commandBus.execute(new WrapUpSessionCommand(session))),
+      dataFile: this.database.file,
+      model: this.agentRuntime.description.model,
+      runOpening: (openingKind) =>
+        commandBus.execute(new NarrateOpeningCommand(session, openingKind)),
+      listEvents(limit = 50) {
+        return eventLog.listRecent(session.sessionId, limit).reverse();
+      }
     };
   }
 }

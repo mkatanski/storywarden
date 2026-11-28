@@ -715,6 +715,9 @@ The rule for what a context value holds, set after SW-80 (see "How SW-80 applied
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
   `StartCharacterDraftCommand`.
 - **Tests override such data through the port binding**, never through the context.
+- **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned**,
+  which keys the session's GM and turn in progress in memory; a copy of it is no live session
+  ("How SW-97 applied it", section 14).
 
 ### 5.3 `GameSystemRegistry` and the system ports
 
@@ -3509,7 +3512,104 @@ The third, by 7.7:
   reload, and instantiations and removals of encounter entities (twice, and of an unknown one);
   every result, every error text, the 23 event log rows and every table were equal, apart from the
   order of two items created in the same second, which their random ids decide on either branch.
-  The lines with `it(` went from 1675 to 1697 and `expect(` from 3716 to 3790.
+  The lines with `it(` went from 1702 to 1724 and `expect(` from 3781 to 3855, on top of SW-97.
+
+### How SW-97 applied it
+
+Play on CQRS, by 7.6 and 7.7. Where it forced a choice the sections above leave open, or had to
+deviate:
+
+- **Play's own commands are its flows.** Play owns no state, so it has no aggregate; its commands
+  are the flows it orchestrates across the contexts: `OpenLiveSessionCommand` (ensure the campaign
+  and the session, drain the pending influences, run the startup step, open the GM),
+  `NarrateOpeningCommand`, `PlayTurnCommand`, `WrapUpSessionCommand` (the wrap-up narration, then
+  campaigns' `EndSessionCommand`) and `DraftCampaignCommand` (the draft agent, campaigns'
+  `WriteCampaignDraftCommand`, then `campaign_drafted`), and its queries `ExplainTurnQuery`,
+  `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`. The issue also
+  named `CreateCampaignCommand`, `StartSessionCommand`, `ListSystemsQuery`, `ListCampaignsQuery` and
+  `OwnerAuditQuery`; their contexts have them since SW-95 and SW-96, and a play command of the same
+  name that only forwarded would add nothing, so the facade dispatches those directly. Resuming a
+  campaign and starting its session stay the facade's composition of dispatches (`GetCampaignQuery`,
+  `GetSystemModuleQuery`, campaigns' `StartSessionCommand`, `OpenLiveSessionCommand`,
+  `NarrateOpeningCommand`, and `EndSessionCommand` when the opening fails), because their result is
+  a handle, which is the facade's, not a command's. `ImportCharacterCommand` is characters' (SW-94).
+  Play publishes no domain events: nothing reacts to them (7.5), and audit's turn commands publish
+  none either.
+- **The GM turn flow** is `PlayTurnHandler` (7.6), in today's order and with today's failure
+  semantics: the session's recap, the runtime resources, `StartTurnCommand`, `player_input`, the
+  turn made active, `GetTurnContextQuery`, the GM, `gm_response`, `RecordGmResponseCommand`,
+  narrative's `FinalizeNarrativeInfluencesCommand`, campaigns' `UpdateRecapCommand` and
+  `CompleteTurnCommand`; a failure runs `FailTurnCommand` as best-effort cleanup and rethrows, and a
+  turn without a response runs `DiscardNarrativeInfluencesCommand`. Its awaits are the flow's own
+  steps; each write is a command that loads and writes in one synchronous segment, or an audit
+  append, and the flow carries across its awaits only the ids its own writes returned (7.7).
+- **The live session's runtime.** A live session's GM (one agent session for all its turns) and
+  the GM turn in progress live in memory only. `LiveSessionRuntimes` keeps them in a `WeakMap`
+  keyed by the `SessionContext` value `OpenLiveSessionCommand` returns, whose `turn` reads the
+  runtime, and every command of the live session carries that value; `PlayTurnHandler` begins and
+  ends the turn through it (`beginTurn`, `endTurn`). So the commands carry only the session and
+  the request (5.2), two handles of one session keep their own GM as before, and a runtime goes
+  with the last handle that holds its session value. The contract is the value's identity: a copy
+  of it (`{ ...session }`) is no live session and fails with `No live session is open for session
+<id>`; an opaque live session reference can replace the value later. Everything else the flows
+  read, the campaign's play mode included, comes from the contexts' queries, so drafting a campaign
+  reads no runtime.
+- **SW-93's and SW-95's hand-overs.** The pending influences are narrative's
+  `FinalizeNarrativeInfluencesCommand`, `DrainNarrativeInfluencesCommand` and
+  `DiscardNarrativeInfluencesCommand`, whose handlers share `NarrativeInfluenceService`, which left
+  narrative's public API. Play's reads go through queries: the session through campaigns' new
+  `GetSessionQuery` (a session the reader names must exist, so a missing one fails with
+  `SessionNotFoundError`, the `Missing session: <id>` text play and the MCP server threw), the scene
+  through `GetSceneStateQuery`, the active policy through `GetActivePolicyQuery`, and the GM
+  context's rules through rules' new `SearchRulesQuery`, which takes the pack from the pin (SW-39)
+  and logs nothing, so play no longer computes a pack id. The recap rule (the last twelve lines)
+  moved from play's call of `appendRecap` into the `Recap` value object, which the `Session`
+  aggregate applies in `recordExchange` with `RecapUpdatedEvent`. The MCP server's `SessionTools`
+  checks the campaign and the session through `GetCampaignQuery` and `GetSessionQuery`, so
+  `McpServerModule` no longer imports `CampaignsModule`. The party comes from characters'
+  `ListCharactersQuery` (SW-94) and the play mode from `GetCampaignQuery`; only the event log's
+  reads (the recent dialogue, the checkpoint labels) stay on `EventLogRepository`, the port every
+  context writes.
+- **The studio.** `LocalStudios` is gone: `DraftCampaignHandler` runs the draft agent and
+  dispatches `WriteCampaignDraftCommand` with the campaign to promote to, as before. Its
+  `autoPromote` option, which no caller turned off, went with it, and so did the studio's
+  `EnsureCampaignCommand` at session opening, a second ensure of the campaign the opening had just
+  ensured, whose campaign insert (`ON CONFLICT DO NOTHING`) and policy seed (`INSERT OR IGNORE`)
+  skipped the existing rows.
+- **The facade's API is unchanged**: the `Storywarden` facade, `CampaignOnboarding` and
+  `SessionHandle` keep their types, so the TUI does not change. `createCampaign` checks the
+  installed systems through `ListInstalledSystemsQuery`.
+- **Behaviour changes, in paths no caller reaches:**
+  1. The recap takes a turn's exchange as the recap is when the turn ends, not as it was when the
+     turn began; only two turns of one session at once can tell them apart.
+  2. A live session opened on an existing campaign plays in the campaign's play mode, which the GM
+     context and the draft agent read from the campaign at each call. Before, they took the
+     `playMode` option or `solo` while the handle showed the campaign's; only `createLiveSession`
+     in specs passes the option, and only for a new campaign. `open-live-session.handler.spec.ts`
+     pins it for an option of another play mode and for none.
+  3. Ending a session whose row is gone fails with `Missing session: <id>` instead of resolving
+     `wrap_up_failed` with that message; sessions are never deleted.
+     `wrap-up-session.handler.spec.ts` pins it.
+- **Proof.** A throwaway spec played a session through `createLiveSession` on `main` and on this
+  branch: the opening, a turn whose GM updates the scene, registers a ref, opens a thread, records a
+  pending influence and makes a refused check, a failed turn, a checkpoint, a rules search, a
+  campaign draft, a policy version drafted and activated, a turn under it, the turn's explanation,
+  the audit and two ends. Every result, every GM input (so every context packet), and every row of
+  the event log, turns, sessions, explanations, pending influences, canon, policy versions, threads
+  and refs were equal, with ids, timestamps and the data directory normalized.
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), the golden session, the
+  corrupt turn context spec, every error text, event payload and event order.
+- **Specs.** play's `testing/` has `openLiveSessionContext`, a live session opened through its
+  command on a context of its own, for the handler specs: `play-turn.handler.spec.ts` (the order of
+  the writes, the turn active only while the GM runs, a failed GM, a failed finalization after the
+  response, a session value no live session opened), `open-live-session.handler.spec.ts` (the
+  play mode), `wrap-up-session.handler.spec.ts`, `narrate-opening.handler.spec.ts`,
+  `draft-campaign.handler.spec.ts` (with a type-level check that the facade's draft result has every
+  field of the written draft, from SW-56), `get-turn-context.handler.spec.ts` (the rules section,
+  which no spec covered) and `explain-turn.handler.spec.ts` (a campaign without a row, from SW-56).
+  campaigns, narrative and rules have specs for their new commands, queries and value object. The
+  live session's behaviour specs pass unchanged. Across the workspace, on top of SW-94's second
+  pull request, the lines with `it(` went from 1675 to 1702 and `expect(` from 3716 to 3781.
 
 ### Where this spec adds to the spike
 
