@@ -1,40 +1,32 @@
-import { and, eq, sql } from 'drizzle-orm';
-import {
-  relationshipStates,
-  runStatement,
-  selectRow,
-  type DrizzleDb
-} from '@storywarden/core/database';
-import type {
-  NarrativePromotion,
-  RelationshipStateRow
-} from '../../../domain/relationship-state.types';
-import type { UpsertRelationshipStateInput } from '../../../application/ports/relationship-state.repository';
-import { RELATIONSHIP_STATE_COLUMNS, relationshipStateRow } from './rows';
+import { sql } from 'drizzle-orm';
+import { relationshipStates, runStatement, type DrizzleDb } from '@storywarden/core/database';
+import type { RelationshipState } from '../../../domain/relationship-state';
 
 /** Relationship writes. They open no transaction of their own. */
 export class RelationshipStateCommands {
   constructor(private readonly db: DrizzleDb) {}
 
-  /** Inserts or updates the relationship by its natural key, then reads the stored row back. */
-  upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
+  /** Inserts the relationship, or updates the one with the same natural key. */
+  save(relationship: RelationshipState): void {
+    const data = relationship.toData();
+
     runStatement(
       this.db
         .insert(relationshipStates)
         .values({
-          id: input.id,
-          campaignId: input.campaignId,
-          kind: input.kind,
-          sourceRefKind: input.sourceRefKind,
-          sourceRefId: input.sourceRefId,
-          targetRefKind: input.targetRefKind,
-          targetRefId: input.targetRefId,
-          summary: input.summary,
-          visibility: input.visibility,
-          promotion: input.promotion,
-          status: input.status,
-          strengthValue: input.strengthValue ?? null,
-          rankKey: input.rankKey ?? null
+          id: data.id,
+          campaignId: data.campaignId,
+          kind: data.kind,
+          sourceRefKind: data.sourceRefKind,
+          sourceRefId: data.sourceRefId,
+          targetRefKind: data.targetRefKind,
+          targetRefId: data.targetRefId,
+          summary: data.summary,
+          visibility: data.visibility,
+          promotion: data.promotion,
+          status: data.status,
+          strengthValue: data.strengthValue,
+          rankKey: data.rankKey
         })
         .onConflictDoUpdate({
           target: [
@@ -55,47 +47,6 @@ export class RelationshipStateCommands {
             updatedAt: sql`CURRENT_TIMESTAMP`
           }
         })
-    );
-
-    const stored = selectRow(
-      this.db
-        .select(RELATIONSHIP_STATE_COLUMNS)
-        .from(relationshipStates)
-        .where(
-          and(
-            eq(relationshipStates.campaignId, input.campaignId),
-            eq(relationshipStates.kind, input.kind),
-            eq(relationshipStates.sourceRefKind, input.sourceRefKind),
-            eq(relationshipStates.sourceRefId, input.sourceRefId),
-            eq(relationshipStates.targetRefKind, input.targetRefKind),
-            eq(relationshipStates.targetRefId, input.targetRefId)
-          )
-        ),
-      relationshipStateRow
-    );
-
-    if (!stored) {
-      throw new Error(`Relationship state ${input.id} was not stored`);
-    }
-
-    return stored;
-  }
-
-  updatePromotion(id: string, promotion: NarrativePromotion): void {
-    runStatement(
-      this.db
-        .update(relationshipStates)
-        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(relationshipStates.id, id))
-    );
-  }
-
-  updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void {
-    runStatement(
-      this.db
-        .update(relationshipStates)
-        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(relationshipStates.id, id))
     );
   }
 }

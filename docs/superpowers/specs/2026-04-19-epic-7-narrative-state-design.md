@@ -464,7 +464,7 @@ Epic 7 should expose a small semantic write surface.
 
 ### 11.1 `register_narrative_ref`
 
-Registers a campaign-valid `npc` or `location` ref.
+Registers a campaign-valid `npc` or `location` ref, or refreshes the display name and metadata of a registered one. A retired ref stays retired: registering it again is an error.
 
 Why explicit registration is required:
 
@@ -473,7 +473,7 @@ Why explicit registration is required:
 
 ### 11.2 `upsert_relationship_state`
 
-Creates or updates one relationship edge.
+Creates or updates one relationship edge. An update sets the summary and values; it may repeat the edge's visibility and promotion but not change them, and a `retired` or `superseded` edge is not updated.
 
 ### 11.3 `record_narrative_consequence`
 
@@ -481,7 +481,7 @@ Creates one durable consequence.
 
 ### 11.4 `advance_narrative_thread`
 
-Creates or advances one durable thread.
+Creates or advances one durable thread. An advance may repeat the thread's kind, refs, visibility and promotion but not change them, and a thread in a terminal status is not advanced.
 
 ### 11.5 `promote_narrative_state`
 
@@ -511,7 +511,8 @@ type ResolveNarrativeStateInput = {
 Rules:
 
 - terminal transitions are validated per record category
-- `superseded` may require `replacementStateId`
+- a record already in a terminal status is not resolved again
+- `superseded` may require `replacementStateId`; a record cannot name itself as its replacement
 - the transition must mirror both previous and next status in audit payloads
 
 Expected valid terminal transitions:
