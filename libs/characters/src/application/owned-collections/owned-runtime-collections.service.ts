@@ -1,5 +1,4 @@
-import type { PackScopedRef } from '@storywarden/rules';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { OwnedCollectionLegality } from './owned-collection-legality';
 import type { AdvancementGrantedPowers } from './advancement-granted-powers';
 import type { OwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';

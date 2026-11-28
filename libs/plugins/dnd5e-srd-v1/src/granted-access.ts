@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import { backgroundIdFromSheet, speciesIdFromSheet } from './sheet-readers';
 
 export function originGrantedAccess(moduleSheet: Record<string, unknown>): PackScopedRef[] {

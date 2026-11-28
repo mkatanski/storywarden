@@ -1,6 +1,6 @@
 import type { z } from 'zod';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type {
-  PackScopedRef,
   compendiumRecordSchema,
   facetValueSchema,
   playBundleRecipeSchema,
@@ -8,8 +8,6 @@ import type {
   rulesSectionSchema,
   sourceAttributionSchema
 } from '../../../domain/rules.types';
-
-export type { PackScopedRef };
 
 export type SourceAttribution = z.infer<typeof sourceAttributionSchema>;
 

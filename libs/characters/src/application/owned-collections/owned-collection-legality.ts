@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type { CharacterScope } from '../characters/character-scope';
 import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
 import type {

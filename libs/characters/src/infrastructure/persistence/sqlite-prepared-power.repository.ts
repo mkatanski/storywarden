@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import type { PackScopedRef } from '@storywarden/rules';
-import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
+import {
+  type PackScopedRef,
+  runtimeSubjectKindSchema,
+  type RuntimeSubjectRef
+} from '@storywarden/shared/domain';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import type { PreparedPowerState } from '../../domain/owned-collection.types';
 

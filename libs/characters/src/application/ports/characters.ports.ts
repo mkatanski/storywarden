@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type {
   AdvancementDerivedActorStateConfig,
   AdvancementState,
@@ -10,7 +10,6 @@ import type {
   RuntimeCharacterRecord
 } from '../characters/character-service/types';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
 
 /** A system module's `advancement_derived_actor_state` capability, as the module loader resolves it. */

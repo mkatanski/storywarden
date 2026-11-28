@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
 import type { CharacterOwnerRef } from '../../domain/owned-collection.types';
 

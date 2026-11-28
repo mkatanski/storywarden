@@ -1,4 +1,4 @@
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import { CharacterScope } from '../application/characters/character-scope';
 import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
 import { EffectStateService } from '../application/state/effect-state.service';

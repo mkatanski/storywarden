@@ -1,4 +1,5 @@
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type { CompendiumLookup } from './compendium-lookup';
 import type { RelatedRecords } from './related-records';
 import {
@@ -13,7 +14,6 @@ import type {
   BuildPlayBundleInput,
   CompendiumRecord,
   CompendiumRelationship,
-  PackScopedRef,
   PlayBundle,
   PlayBundleRecipe,
   RulesSectionRecord
