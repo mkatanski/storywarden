@@ -7,6 +7,14 @@
     "tags": [
       "scope:tooling",
       "type:tooling"
-    ]
+    ],
+    "targets": {
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/eslint/**/*"
+        ]
+      }
+    }
   }
 }

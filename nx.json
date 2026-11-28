@@ -10,7 +10,7 @@
   },
   "targetDefaults": {
     "test": {
-      "inputs": ["...", "{workspaceRoot}/systems/**/*", "{workspaceRoot}/README.md"]
+      "inputs": ["...", "{workspaceRoot}/systems/**/*"]
     },
     "e2e": {
       "inputs": ["...", "{workspaceRoot}/systems/**/*"]

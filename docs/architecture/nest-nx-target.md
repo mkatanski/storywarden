@@ -1510,8 +1510,10 @@ Where the move forced a choice the items above leave open, or had to deviate:
   falls under that option.
 - **Vitest.** Every project's `vitest.config.mts` calls `defineProjectTests` from
   `tools/build/vitest-project.ts` (specs `src/**/*.spec.{ts,tsx}`, two workers, `FORCE_COLOR=0`).
-  `nx.json` registers `@nx/vitest` twice: `test` outside `apps/*-e2e/`, `e2e` inside. `targetDefaults`
-  add `systems/**` to the inputs of both and the README to `test`, because specs read them, and
+  `nx.json` registers `@nx/vitest` twice: `test` outside `apps/*-e2e/`, `e2e` inside. Specs read
+  files outside their project, so those files are inputs: `targetDefaults` add `systems/**` to both
+  targets, the TUI's `test` adds the README (its command catalog spec reads it), and
+  `tools/architecture`'s `test` adds `eslint/**` (its spec imports the local rule).
   `tools/build/**` joins `sharedGlobals`. The root `vitest.config.mts` lists the projects for
   `npm run test:watch`; `@nx/vitest` skips it.
 - **`tools/architecture` is a project already** (`package.json` with its tags, `tsconfig.json`,

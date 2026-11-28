@@ -475,18 +475,9 @@ this.registry = createToolRegistry([
 2. If the tool needs a service its class does not take yet, add it to the class's deps type as a `Pick`, and pass it in `ToolsModule`.
 3. Add the tool's name to the registration order in `libs/play/src/application/tool-server/tools.module.spec.ts` and its input and output fixture to `libs/play/src/testing/tool-fixtures/` (narrative outputs go to `libs/narrative/src/testing/narrative-tool-outputs.ts`), test it in its area's `<area>.tools.spec.ts`, and update the `tools/list` snapshot (see `docs/codex-runtime-notes.md`).
 
-## Migrating A Domain (SW-65)
+## Checking The Conventions
 
-SW-65 converted the domains in these steps. It is done: no migration wrapper is left.
-
-1. **Edges first.** One serial step adds the three new edges to `DOMAIN_ALLOWLIST` and to the table in `invariants.md`, before any domain is converted.
-2. **Waves.** A domain is converted after the domains whose new interfaces it types against. Wave 1, in parallel: rules, actors, resolution, cadence, campaign, game-system. Wave 2: narrative, which needs actors' `CharacterRepository` and campaign's `CampaignRepository`. Within a wave, type only against names that exist on the base branch; actors' existing service types keep their names when they become classes, so cadence can use them in wave 1.
-3. **Per domain.** Convert each factory to a class (and an interface for a repository). Keep the factory as a one-line migration wrapper around `new X(…)` until the final step. Replace the domain's `ReturnType<typeof create…>` and `*Like`, `*Store` and `*Source` types as above, and its `*Deps` plus free functions with collaborator classes. Export the new names from `index.ts`.
-4. **Hands off.** A converting agent does not edit the tools, the composition root (now the scope classes in `libs/play/src/application/scopes/`), `eslint/boundaries.mjs` or `docs/architecture/invariants.md`. The wrappers kept them compiling.
-5. **Final serial step.** It removes the wrappers: each `createX(…)` in the composition root, the use cases and the tests becomes `new X(…)`, and `index.ts` exports the classes those construct as values until SW-66's modules take that over. It also replaces the `ReturnType<typeof create…>` uses outside the domain folders (the composition root, the tool context, the use cases, and the two in the authoring examples that name actors' schema validator), the `*Like` types in the tool context (removed in SW-67), `ToolTransactionRunner`, and campaign's `CharacterSummarySource`, whose replacement changes what composition passes.
-
-Function-typed dependencies that composition filled with a rule (`removeCombatantsForSubject`, `resolveBlueprint`, `seedSubjectState`, `clearResources` and `clearEffects`, resolution's `getSubject`, `listGrantedPowerRefs`, the item and power validators) stayed until SW-66 turned them into ports and classes (see "Rules That Span Two Domains"). Done means these return nothing outside specs and test support, and every injected dependency is typed as an interface, a class, a `Pick` of one, a port, a data type or a function, never an inline object type:
+Every injected dependency is typed as an interface, a class, a `Pick` of one, a port, a data type or a function, never an inline object type or the return type of a factory. Outside specs and test support, these return nothing:
 
 - `git grep -n "ReturnType<typeof create" -- apps libs ':!*.spec.ts' ':!*/testing/*' ':!apps/mcp-server-e2e'`
 - `git grep -nE "type [A-Za-z]+(Like|Store|Source) = \{" -- apps libs ':!*.spec.ts' ':!*/testing/*' ':!apps/mcp-server-e2e' ':!libs/*/src/application/ports/*' ':!libs/core/src/ai/adapters/codex/codex-client.ts'`
-- `git grep -n "Migration wrapper" -- apps libs`

@@ -30,6 +30,12 @@
         "dependsOn": [
           "build"
         ]
+      },
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/README.md"
+        ]
       }
     }
   }
