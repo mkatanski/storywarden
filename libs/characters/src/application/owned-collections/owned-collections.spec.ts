@@ -10,7 +10,8 @@ import { AdvancementDerivedStateService } from '../advancement/advancement-deriv
 import { CharacterScope } from '../characters/character-scope';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
 import { OwnedCollectionLegality } from './owned-collection-legality';
-import { OwnedRuntimeCollectionsService } from './owned-runtime-collections.service';
+import { OwnedCollections } from './owned-collections';
+import { DrizzleOwnedCollectionRepository } from '../../infrastructure/persistence/drizzle-owned-collection.repository';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import {
@@ -85,15 +86,40 @@ function createService(
     options.validatePreparedPower?.(preparation);
   });
 
-  return new OwnedRuntimeCollectionsService(
+  const collections = new OwnedCollections(
+    new DrizzleOwnedCollectionRepository(drizzle),
     new DrizzleOwnedItemRepository(drizzle),
     new DrizzlePreparedPowerRepository(drizzle),
     grantedPowers,
     legality
   );
+
+  // The old service's methods, which returned the stored rows the changes now hand back with the
+  // saved collection.
+  return {
+    getOwnedItem: (itemInstanceId: string) => collections.getOwnedItem(itemInstanceId),
+    listOwnedItems: (owner: Parameters<OwnedCollections['listOwnedItems']>[0]) =>
+      collections.listOwnedItems(owner),
+    listPowerState: (...args: Parameters<OwnedCollections['listPowerState']>) =>
+      collections.listPowerState(...args),
+    listGrantedPowerRefs: (...args: Parameters<OwnedCollections['listGrantedPowerRefs']>) =>
+      collections.listGrantedPowerRefs(...args),
+    grantItem: (...args: Parameters<OwnedCollections['grantItem']>) =>
+      collections.grantItem(...args).item,
+    setItemLocation: (...args: Parameters<OwnedCollections['setItemLocation']>) =>
+      collections.setItemLocation(...args).item,
+    preparePower: (...args: Parameters<OwnedCollections['preparePower']>) =>
+      collections.preparePower(...args).prepared,
+    unpreparePower: (...args: Parameters<OwnedCollections['unpreparePower']>) => {
+      collections.unpreparePower(...args);
+    },
+    reconcileCharacterCollections: (
+      ...args: Parameters<OwnedCollections['reconcileCharacterCollections']>
+    ) => collections.reconcileCharacterCollections(...args).reconciliation
+  };
 }
 
-describe('OwnedRuntimeCollectionsService', () => {
+describe('OwnedCollections', () => {
   it('stores equip state on the canonical item instance row', () => {
     const service = createService();
     const item = service.grantItem({

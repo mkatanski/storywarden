@@ -1,78 +1,72 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import type { PackScopedRef } from '@storywarden/shared/domain';
+import { PreparePowerCommand } from '../../application/commands/prepare-power.command';
+import { PreparePowerHandler } from '../../application/commands/prepare-power.handler';
+import { UnpreparePowerHandler } from '../../application/commands/unprepare-power.handler';
+import { GetPowerStateHandler } from '../../application/queries/get-power-state.handler';
+import { PowerPreparedEvent } from '../../domain/events/power-prepared.event';
+import { PowerUnpreparedEvent } from '../../domain/events/power-unprepared.event';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 import { PowerTools } from './power.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
+afterEach(closeCharacters);
+
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
-/** The power tools over seeded runtime state. Every owner is granted `options.grantedPowerRefs`. */
-function setupSeeded(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
+/**
+ * The power tools over seeded runtime state, through the real handlers. Every owner is granted
+ * `options.grantedPowerRefs`.
+ */
+async function setupSeeded(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const seed = seedRuntimeState(options);
-  const tools = new PowerTools(
-    seed.characterScope,
-    seed.ownedRuntimeCollections,
-    seed.characterProjections,
-    seed.reconciliationRecorder,
-    seed.eventLog,
-    seed.transaction
-  );
+  const { moduleRef, published } = await openCharacters(seed);
 
   return {
     ...seed,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+    published,
+    registry: createToolRegistry([moduleRef.get(PowerTools)], {
+      turnContextAvailable: true
+    }).forSession(seed.session)
   };
 }
 
-/**
- * The power tools over real services whose every method a tool could reach throws until a test
- * replaces it; it returns those methods' spies.
- */
-function setupFake() {
-  const { characterScope, ownedRuntimeCollections, characterProjections, reconciliationRecorder } =
-    seedRuntimeState();
+/** The power tools over handlers whose `execute` throws until a test replaces it. */
+async function setupFake() {
+  const seed = seedRuntimeState();
+  const { moduleRef } = await openCharacters({
+    ...seed,
+    eventLog: createFakeEventLog(),
+    transaction: new PassThroughTransactionRunner()
+  });
   const stubs = {
-    require: vi
-      .spyOn(characterScope, 'require')
-      .mockImplementation(notStubbed('characterScope.require')),
-    preparePower: vi
-      .spyOn(ownedRuntimeCollections, 'preparePower')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.preparePower')),
-    unpreparePower: vi
-      .spyOn(ownedRuntimeCollections, 'unpreparePower')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.unpreparePower')),
     listPowerState: vi
-      .spyOn(ownedRuntimeCollections, 'listPowerState')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.listPowerState')),
-    refreshCharacterProjection: vi
-      .spyOn(characterProjections, 'refresh')
-      .mockImplementation(notStubbed('characterProjections.refresh')),
-    record: vi
-      .spyOn(reconciliationRecorder, 'record')
-      .mockImplementation(notStubbed('reconciliationRecorder.record'))
+      .spyOn(moduleRef.get(GetPowerStateHandler), 'execute')
+      .mockImplementation(notStubbed('GetPowerStateHandler.execute')),
+    preparePower: vi
+      .spyOn(moduleRef.get(PreparePowerHandler), 'execute')
+      .mockImplementation(notStubbed('PreparePowerHandler.execute')),
+    unpreparePower: vi
+      .spyOn(moduleRef.get(UnpreparePowerHandler), 'execute')
+      .mockImplementation(notStubbed('UnpreparePowerHandler.execute'))
   };
-  const tools = new PowerTools(
-    characterScope,
-    ownedRuntimeCollections,
-    characterProjections,
-    reconciliationRecorder,
-    createFakeEventLog(),
-    new PassThroughTransactionRunner()
-  );
 
   return {
     stubs,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+    registry: createToolRegistry([moduleRef.get(PowerTools)], {
+      turnContextAvailable: true
+    }).forSession(fakeSession)
   };
 }
 
 describe('power tools', () => {
-  it('registers its tools in declaration order', () => {
-    const { registry } = setupFake();
+  it('registers its tools in declaration order', async () => {
+    const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'list_power_state',
@@ -84,9 +78,8 @@ describe('power tools', () => {
   it('prepares, lists, and unprepares powers with audit events and projection refreshes', async () => {
     const owner = { kind: 'character', id: 'pc_1' };
     const powerRef = { kind: 'spell', id: 'bless' };
-    const { registry, eventLog, sessionId, session, characterProjections } = setupSeeded({
-      grantedPowerRefs: [powerRef]
-    });
+    const { registry, eventLog, sessionId, session, characterProjections, published } =
+      await setupSeeded({ grantedPowerRefs: [powerRef] });
     // The real refresh: the seeded resources already match their definitions, so each
     // reconciliation it records changes nothing.
     const refreshCharacterProjection = vi.spyOn(characterProjections, 'refresh');
@@ -128,18 +121,47 @@ describe('power tools', () => {
         visibility: 'public'
       })
     ]);
+    expect(published.filter((event) => event instanceof PowerPreparedEvent)).toEqual([
+      new PowerPreparedEvent({ kind: 'character', id: 'pc_1' }, powerRef)
+    ]);
+    expect(published.filter((event) => event instanceof PowerUnpreparedEvent)).toEqual([
+      new PowerUnpreparedEvent({ kind: 'character', id: 'pc_1' }, powerRef)
+    ]);
+  });
+
+  it('dispatches the preparation with the trimmed input', async () => {
+    const { registry, stubs } = await setupFake();
+    const prepared = {
+      owner: { kind: 'character' as const, id: 'pc_1' },
+      powerRef: { kind: 'spell', id: 'bless' },
+      preparedAt: '2026-04-22T10:00:00.000Z'
+    };
+    stubs.preparePower.mockResolvedValue(prepared);
+
+    await expect(
+      registry.execute('prepare_power', {
+        owner: { kind: 'character', id: ' pc_1 ' },
+        powerRef: { kind: 'spell', id: ' bless ' }
+      })
+    ).resolves.toEqual(prepared);
+    expect(stubs.preparePower).toHaveBeenCalledWith(
+      new PreparePowerCommand(fakeSession, {
+        owner: { kind: 'character', id: 'pc_1' },
+        powerRef: { kind: 'spell', id: 'bless' }
+      })
+    );
   });
 
   it('rejects encounter-entity owners', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     await expect(
       registry.execute('list_power_state', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
     ).rejects.toThrow('Owned runtime collections only support character owners');
   });
 
-  it('rejects a whitespace-only power ref id before calling the collection service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects a whitespace-only power ref id before dispatching', async () => {
+    const { registry, stubs } = await setupFake();
 
     await expect(
       registry.execute('prepare_power', {

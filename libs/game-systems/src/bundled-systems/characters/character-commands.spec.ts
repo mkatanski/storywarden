@@ -13,7 +13,6 @@ import {
   ExportCharacterCommand,
   ImportCharacterCommand,
   ListCharactersQuery,
-  OwnedRuntimeCollectionsService,
   ReloadCharacterCommand,
   RuntimeSubjectResourceRepository,
   type CharacterCreationDraft,
@@ -22,6 +21,7 @@ import {
 } from '@storywarden/characters';
 import {
   AdvancementGrantedPowers,
+  OwnedCollections,
   charactersCampaign,
   CharacterProjections,
   type StaticCharacterRules
@@ -64,7 +64,7 @@ async function createCharacterService(input: {
     resourceRepo: moduleRef.get<RuntimeSubjectResourceRepository>(RuntimeSubjectResourceRepository),
     advancementDerivedStateService: moduleRef.get(AdvancementDerivedStateService),
     projectionService: moduleRef.get(CharacterStateProjectionService),
-    ownedRuntimeCollections: moduleRef.get(OwnedRuntimeCollectionsService),
+    ownedCollections: moduleRef.get(OwnedCollections),
     service: {
       importLibraryCharacter: (campaign: CampaignContext, { templateId }: { templateId: string }) =>
         commandBus.execute(new ImportCharacterCommand(campaign, null, templateId)),
@@ -555,8 +555,8 @@ describe('character commands', () => {
       builtInAdvancementProviders
     );
     let grantedPowerRefs: PackScopedRef[] = [{ kind: 'spell', id: 'bless' }];
-    const { db, repo, projectionService, ownedRuntimeCollections, service } =
-      await createCharacterService({
+    const { db, repo, projectionService, ownedCollections, service } = await createCharacterService(
+      {
         dataDir,
         system,
         listGrantedPowerRefs: () => grantedPowerRefs,
@@ -576,7 +576,8 @@ describe('character commands', () => {
               )
           }
         }
-      });
+      }
+    );
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -590,14 +591,14 @@ describe('character commands', () => {
       .mockImplementation((projectedCampaign, input) => {
         if (input.trigger === 'reloaded') {
           expect(
-            ownedRuntimeCollections.listOwnedItems({ kind: 'character', id: input.character.id })
+            ownedCollections.listOwnedItems({ kind: 'character', id: input.character.id })
           ).toEqual([
             expect.objectContaining({
               location: 'carried'
             })
           ]);
           expect(
-            ownedRuntimeCollections.listPowerState(campaign, {
+            ownedCollections.listPowerState(campaign, {
               kind: 'character',
               id: input.character.id
             })
@@ -640,18 +641,18 @@ describe('character commands', () => {
     });
     const characterId = persisted.characterId;
     const owner = { kind: 'character' as const, id: characterId };
-    const armor = ownedRuntimeCollections.grantItem({
+    const { item: armor } = ownedCollections.grantItem({
       owner,
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
 
-    ownedRuntimeCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
     });
-    ownedRuntimeCollections.preparePower(campaign, {
+    ownedCollections.preparePower(campaign, {
       owner,
       powerRef: { kind: 'spell', id: 'bless' }
     });
@@ -704,13 +705,13 @@ describe('character commands', () => {
       })
     );
     expect(repo.get(characterId)?.sheetVersion).toBe(2);
-    expect(ownedRuntimeCollections.listOwnedItems(owner)).toEqual([
+    expect(ownedCollections.listOwnedItems(owner)).toEqual([
       expect.objectContaining({
         id: armor.id,
         location: 'carried'
       })
     ]);
-    expect(ownedRuntimeCollections.listPowerState(campaign, owner)).toEqual({
+    expect(ownedCollections.listPowerState(campaign, owner)).toEqual({
       granted: [],
       prepared: []
     });
@@ -722,7 +723,7 @@ describe('character commands', () => {
       new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, ownedRuntimeCollections, service } = await createCharacterService({
+    const { db, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
       rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
@@ -744,7 +745,7 @@ describe('character commands', () => {
     const owner = { kind: 'character' as const, id: imported.characterId };
 
     expect(
-      ownedRuntimeCollections
+      ownedCollections
         .listOwnedItems(owner)
         .map((item) => ({
           itemRef: item.itemRef,
@@ -772,7 +773,7 @@ describe('character commands', () => {
       }
     ]);
     expect(
-      ownedRuntimeCollections
+      ownedCollections
         .listPowerState(campaign, owner)
         .prepared.map((power) => power.powerRef)
         .sort((left, right) => left.id.localeCompare(right.id))
@@ -792,7 +793,7 @@ describe('character commands', () => {
       new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
-    const { db, repo, ownedRuntimeCollections, service } = await createCharacterService({
+    const { db, repo, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
       rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
@@ -811,21 +812,21 @@ describe('character commands', () => {
       templateId: 'briarbridge-cleric'
     });
     const owner = { kind: 'character' as const, id: imported.characterId };
-    const chainShirt = ownedRuntimeCollections
+    const chainShirt = ownedCollections
       .listOwnedItems(owner)
       .find((item) => item.itemRef.id === 'chain_shirt');
 
     expect(chainShirt).toBeDefined();
-    ownedRuntimeCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
-    const chainMail = ownedRuntimeCollections.grantItem({
+    const { item: chainMail } = ownedCollections.grantItem({
       owner,
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
-    ownedRuntimeCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: chainMail.id,
       location: 'equipped',
       assignmentKey: 'armor'

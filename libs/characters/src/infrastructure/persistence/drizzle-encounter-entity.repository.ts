@@ -16,6 +16,9 @@ import {
   EncounterEntityRepository,
   type CreateEncounterEntityInput
 } from '../../application/ports/encounter-entity.repository';
+import { EncounterEntity, type EncounterEntityEvent } from '../../domain/encounter-entity';
+import { EncounterEntityInstantiatedEvent } from '../../domain/events/encounter-entity-instantiated.event';
+import { EncounterEntityRemovedEvent } from '../../domain/events/encounter-entity-removed.event';
 
 const encounterEntityRow = {
   label: 'encounter entity',
@@ -92,6 +95,18 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
     this.db = database.db;
   }
 
+  override load(id: string): EncounterEntity | null {
+    const stored = this.get(id);
+
+    return stored ? EncounterEntity.restore(stored) : null;
+  }
+
+  override save(entity: EncounterEntity): void {
+    for (const event of entity.getUncommittedEvents()) {
+      this.write(event);
+    }
+  }
+
   override create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity {
     const id = input.id ?? randomUUID();
     runStatement(
@@ -149,5 +164,27 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
     );
 
     return this.get(id);
+  }
+
+  /** The one statement that stores what `event` changed. */
+  private write(event: EncounterEntityEvent): void {
+    if (event instanceof EncounterEntityInstantiatedEvent) {
+      this.create({
+        id: event.entityId,
+        encounterId: event.encounterId,
+        blueprintRef: event.blueprintRef,
+        displayName: event.displayName,
+        summary: event.summary,
+        ...(event.sideKey ? { sideKey: event.sideKey } : {}),
+        moduleState: event.moduleState,
+        status: 'active'
+      });
+    } else if (event instanceof EncounterEntityRemovedEvent) {
+      this.markRemoved(event.entityId);
+    } else {
+      // An event the entity applies says here what it writes, or this does not compile.
+      const unwritten: never = event;
+      return unwritten;
+    }
   }
 }

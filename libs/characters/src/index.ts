@@ -92,23 +92,37 @@ export type {
   RuntimeCharacterRecord,
   StoredRuntimeCharacter
 } from './domain/character.types';
-export { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
+export { InstantiateEncounterEntityCommand } from './application/commands/instantiate-encounter-entity.command';
+export type { InstantiateEncounterEntityInput } from './application/commands/instantiate-encounter-entity.command';
+export { RemoveEncounterEntityCommand } from './application/commands/remove-encounter-entity.command';
 export type {
-  InstantiateEncounterEntityInput,
+  EncounterEntityRemoval,
   RemoveEncounterEntityInput
-} from './application/encounter-entities/entity-instantiation.service';
+} from './application/commands/remove-encounter-entity.command';
 export type { EncounterBlueprint } from './domain/encounter-entity.types';
 export type {
   ItemLocationChange,
   PowerPreparation
 } from './application/owned-collections/owned-collection-legality';
-export { OwnedRuntimeCollectionsService } from './application/owned-collections/owned-runtime-collections.service';
+export { GrantOwnedItemCommand } from './application/commands/grant-owned-item.command';
+export { PreparePowerCommand } from './application/commands/prepare-power.command';
+export { SetOwnedItemLocationCommand } from './application/commands/set-owned-item-location.command';
+export { UnpreparePowerCommand } from './application/commands/unprepare-power.command';
+export { GetPowerStateQuery } from './application/queries/get-power-state.query';
+export { ListOwnedItemsQuery } from './application/queries/list-owned-items.query';
+export type { OwnedCollections } from './application/owned-collections/owned-collections';
+export type { ReconcileCharacterCollectionsInput } from './application/owned-collections/owned-collections';
 export type {
   CharacterCollectionsReconciliation,
+  CharacterOwnerRef,
+  GrantOwnedItemInput,
   IllegalItemAssignment,
-  ReconcileCharacterCollectionsInput
-} from './application/owned-collections/owned-runtime-collections.service';
-export type { CharacterOwnerRef, OwnedItemInstance } from './domain/owned-collection.types';
+  OwnedItemInstance,
+  PowerOfOwnerInput,
+  PowerStateView,
+  PreparedPowerState,
+  SetOwnedItemLocationInput
+} from './domain/owned-collection.types';
 export { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 export type { RuntimeSubjectSheet } from './application/runtime-subject-sheets';
 export { CharacterEffectExpiry } from './application/state/character-effect-expiry';

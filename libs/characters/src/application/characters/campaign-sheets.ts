@@ -10,8 +10,9 @@ import { CharacterNotFoundError } from '../../domain/character-not-found.error';
 import type { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import type { CharacterStateReconciliation } from '../../domain/runtime-subject-state.types';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
-import type { CharacterCollectionsReconciliation } from '../owned-collections/owned-runtime-collections.service';
-import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runtime-collections.service';
+import type { OwnedCollection } from '../../domain/owned-collection';
+import type { CharacterCollectionsReconciliation } from '../../domain/owned-collection.types';
+import { OwnedCollections } from '../owned-collections/owned-collections';
 import { CharacterRepository } from '../ports/character.repository';
 import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import { CharacterSchemas } from '../ports/character-schemas.port';
@@ -26,9 +27,13 @@ export type ReloadCharacterResult = {
   collectionReconciliation: CharacterCollectionsReconciliation;
 };
 
-/** A reload's result, with the character and the state it saved, whose events the caller commits. */
+/**
+ * A reload's result, with the character, its owned collection and its state, which it saved and
+ * whose events the caller commits.
+ */
 export type CharacterReload = ReloadCharacterResult & {
   character: Character;
+  collection: OwnedCollection;
   state: RuntimeSubjectState;
 };
 
@@ -41,7 +46,7 @@ export class CampaignSheets {
     private readonly transaction: TransactionRunner,
     private readonly projectionService: CharacterStateProjectionService,
     private readonly advancementDerivedStateService: AdvancementDerivedStateService,
-    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
+    private readonly ownedCollections: OwnedCollections,
     private readonly systems: CharactersSystemSource,
     private readonly rulesLookups: CharacterRulesLookups,
     private readonly schemas: CharacterSchemas,
@@ -102,20 +107,21 @@ export class CampaignSheets {
 
       const owner = { kind: 'character' as const, id: characterId };
       const lookup = this.rulesLookups.ownedRuntimeCollectionsLookup(campaign.system);
-      const collectionReconciliation = this.ownedRuntimeCollections.reconcileCharacterCollections({
-        owner,
-        grantedPowerRefs: this.ownedRuntimeCollections.listGrantedPowerRefs(campaign, owner),
-        isItemAssignmentLegal: (item) =>
-          lookup?.isItemAssignmentLegal?.({ character: record, item }) ?? true,
-        isPreparationLegal: (powerRef) =>
-          lookup?.isPreparationLegal?.({ character: record, powerRef }) ?? true
-      });
+      const { reconciliation: collectionReconciliation, collection } =
+        this.ownedCollections.reconcileCharacterCollections({
+          owner,
+          grantedPowerRefs: this.ownedCollections.listGrantedPowerRefs(campaign, owner),
+          isItemAssignmentLegal: (item) =>
+            lookup?.isItemAssignmentLegal?.({ character: record, item }) ?? true,
+          isPreparationLegal: (powerRef) =>
+            lookup?.isPreparationLegal?.({ character: record, powerRef }) ?? true
+        });
       const { reconciliation, state } = this.projectionService.project(campaign, {
         character: record,
         trigger: 'reloaded'
       });
 
-      return { reconciliation, collectionReconciliation, character, state };
+      return { reconciliation, collectionReconciliation, character, collection, state };
     });
   }
 

@@ -17,6 +17,7 @@ import type {
 } from '../../domain/character.types';
 import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
 import { Character } from '../../domain/character';
+import { OwnedCollection } from '../../domain/owned-collection';
 import { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 import { CharacterTools } from './character.tools';
@@ -113,6 +114,7 @@ async function setup() {
       reconciliation,
       collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] },
       character: Character.restore(scopedCharacter),
+      collection: OwnedCollection.restore({ kind: 'character', id: characterId }, [], []),
       state: RuntimeSubjectState.restore({ kind: 'character', id: characterId }, [], [])
     }));
   const eventLog = createFakeEventLog();

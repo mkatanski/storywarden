@@ -4,6 +4,7 @@ import { TransactionRunner } from '@storywarden/core/database';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { Character } from '../../domain/character';
 import type { CharacterCreationDraft } from '../../domain/character-creation.types';
+import type { OwnedCollection } from '../../domain/owned-collection';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
@@ -25,9 +26,13 @@ export type NewCharacterResult = {
   reconciliation: CharacterStateReconciliation;
 };
 
-/** A new character, with the character and the state it saved, whose events the caller commits. */
+/**
+ * A new character, with the character, the owned collections its seeding saved and the state it
+ * saved, whose events the caller commits.
+ */
 export type NewCharacterWrite = NewCharacterResult & {
   character: Character;
+  collections: OwnedCollection[];
   state: RuntimeSubjectState;
 };
 
@@ -122,7 +127,9 @@ export class NewCharacters {
         this.advancementDerivedStateService.upsert({ characterId: id, compiled });
       }
 
-      if (this.seeder.seedFromSheet(campaign, system, character.toRecord())) {
+      const collections = this.seeder.seedFromSheet(campaign, system, character.toRecord());
+
+      if (collections.length > 0) {
         const seededCompiled = this.derivedState.compileIfEnabled(campaign, {
           characterId: id,
           sheetVersion: character.sheetVersion,
@@ -148,7 +155,7 @@ export class NewCharacters {
         trigger: input.trigger
       });
 
-      return { characterId: id, reconciliation, character, state };
+      return { characterId: id, reconciliation, character, collections, state };
     });
   }
 }

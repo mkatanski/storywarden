@@ -28,24 +28,26 @@ export class CreateCharacterHandler implements ICommandHandler<CreateCharacterCo
   }
 
   private create({ campaign, session, draft }: CreateCharacterCommand): NewCharacterResult {
-    const { characterId, reconciliation, character, state } = this.transactions.run(() => {
-      const written = this.newCharacters.fromDraft(campaign, draft);
+    const { characterId, reconciliation, character, collections, state } = this.transactions.run(
+      () => {
+        const written = this.newCharacters.fromDraft(campaign, draft);
 
-      if (session) {
-        this.eventLog.append(session.sessionId, 'character_created', {
-          characterId: written.characterId,
-          draftId: draft.draftId
-        });
-        this.recorder.record(session, {
-          characterId: written.characterId,
-          reconciliation: written.reconciliation
-        });
+        if (session) {
+          this.eventLog.append(session.sessionId, 'character_created', {
+            characterId: written.characterId,
+            draftId: draft.draftId
+          });
+          this.recorder.record(session, {
+            characterId: written.characterId,
+            reconciliation: written.reconciliation
+          });
+        }
+
+        return written;
       }
+    );
 
-      return written;
-    });
-
-    commitCharacterEvents(this.publisher, character, state);
+    commitCharacterEvents(this.publisher, character, state, collections);
     return { characterId, reconciliation };
   }
 }

@@ -28,24 +28,26 @@ export class ImportCharacterHandler implements ICommandHandler<ImportCharacterCo
   }
 
   private import({ campaign, session, templateId }: ImportCharacterCommand): NewCharacterResult {
-    const { characterId, reconciliation, character, state } = this.transactions.run(() => {
-      const written = this.newCharacters.fromTemplate(campaign, templateId);
+    const { characterId, reconciliation, character, collections, state } = this.transactions.run(
+      () => {
+        const written = this.newCharacters.fromTemplate(campaign, templateId);
 
-      if (session) {
-        this.eventLog.append(session.sessionId, 'character_imported', {
-          characterId: written.characterId,
-          templateId
-        });
-        this.recorder.record(session, {
-          characterId: written.characterId,
-          reconciliation: written.reconciliation
-        });
+        if (session) {
+          this.eventLog.append(session.sessionId, 'character_imported', {
+            characterId: written.characterId,
+            templateId
+          });
+          this.recorder.record(session, {
+            characterId: written.characterId,
+            reconciliation: written.reconciliation
+          });
+        }
+
+        return written;
       }
+    );
 
-      return written;
-    });
-
-    commitCharacterEvents(this.publisher, character, state);
+    commitCharacterEvents(this.publisher, character, state, collections);
     return { characterId, reconciliation };
   }
 }

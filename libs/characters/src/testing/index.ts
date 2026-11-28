@@ -23,6 +23,7 @@ export { NewCharacters } from '../application/characters/new-characters';
 export { CreationStepHasNoOptionsError } from '../domain/creation-step-has-no-options.error';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 export { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
+export { OwnedCollections } from '../application/owned-collections/owned-collections';
 export { derivedOutputDocumentSchema } from '../domain/advancement.types';
 export { readYamlFile } from '../infrastructure/character-files';
 export { loadCharacterCreationConfig } from '../infrastructure/character-creation-config.loader';
@@ -32,6 +33,7 @@ export { FileSystemCharacterSheetFiles } from '../infrastructure/file-system-cha
 export { DrizzleCharacterDerivedStateRepository } from '../infrastructure/persistence/drizzle-character-derived-state.repository';
 export { DrizzleCharacterRepository } from '../infrastructure/persistence/drizzle-character.repository';
 export { DrizzleEncounterEntityRepository } from '../infrastructure/persistence/drizzle-encounter-entity.repository';
+export { DrizzleOwnedCollectionRepository } from '../infrastructure/persistence/drizzle-owned-collection.repository';
 export { DrizzleOwnedItemRepository } from '../infrastructure/persistence/drizzle-owned-item.repository';
 export { DrizzlePreparedPowerRepository } from '../infrastructure/persistence/drizzle-prepared-power.repository';
 export { DrizzleRuntimeSubjectEffectRepository } from '../infrastructure/persistence/drizzle-runtime-subject-effect.repository';

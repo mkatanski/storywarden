@@ -1,14 +1,23 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { Character } from '../../domain/character';
 import { RuntimeSubjectState } from '../../domain/runtime-subject-state';
+import { GrantOwnedItemCommand } from '../../application/commands/grant-owned-item.command';
+import { GrantOwnedItemHandler } from '../../application/commands/grant-owned-item.handler';
+import { SetOwnedItemLocationHandler } from '../../application/commands/set-owned-item-location.handler';
+import { ListOwnedItemsHandler } from '../../application/queries/list-owned-items.handler';
+import { OwnedItemGrantedEvent } from '../../domain/events/owned-item-granted.event';
+import { OwnedItemLocationChangedEvent } from '../../domain/events/owned-item-location-changed.event';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 import { OwnedItemTools } from './owned-item.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+afterEach(closeCharacters);
 
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
@@ -22,72 +31,51 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
-/** The owned item tools over seeded runtime state. */
-function setupSeeded() {
+/** The owned item tools over seeded runtime state, through the real handlers. */
+async function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new OwnedItemTools(
-    seed.characterScope,
-    seed.ownedRuntimeCollections,
-    seed.characterProjections,
-    seed.reconciliationRecorder,
-    seed.eventLog,
-    seed.transaction
-  );
+  const { moduleRef, published } = await openCharacters(seed);
 
   return {
     ...seed,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+    published,
+    registry: createToolRegistry([moduleRef.get(OwnedItemTools)], {
+      turnContextAvailable: true
+    }).forSession(seed.session)
   };
 }
 
-/**
- * The owned item tools over real services whose every method a tool could reach throws until a
- * test replaces it; it returns those methods' spies.
- */
-function setupFake() {
-  const { characterScope, ownedRuntimeCollections, characterProjections, reconciliationRecorder } =
-    seedRuntimeState();
+/** The owned item tools over handlers whose `execute` throws until a test replaces it. */
+async function setupFake() {
+  const seed = seedRuntimeState();
+  const { moduleRef } = await openCharacters({
+    ...seed,
+    eventLog: createFakeEventLog(),
+    transaction: new PassThroughTransactionRunner()
+  });
   const stubs = {
-    require: vi
-      .spyOn(characterScope, 'require')
-      .mockImplementation(notStubbed('characterScope.require')),
-    getOwnedItem: vi
-      .spyOn(ownedRuntimeCollections, 'getOwnedItem')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.getOwnedItem')),
-    grantItem: vi
-      .spyOn(ownedRuntimeCollections, 'grantItem')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.grantItem')),
-    setItemLocation: vi
-      .spyOn(ownedRuntimeCollections, 'setItemLocation')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.setItemLocation')),
     listOwnedItems: vi
-      .spyOn(ownedRuntimeCollections, 'listOwnedItems')
-      .mockImplementation(notStubbed('ownedRuntimeCollections.listOwnedItems')),
-    refreshCharacterProjection: vi
-      .spyOn(characterProjections, 'refresh')
-      .mockImplementation(notStubbed('characterProjections.refresh')),
-    record: vi
-      .spyOn(reconciliationRecorder, 'record')
-      .mockImplementation(notStubbed('reconciliationRecorder.record'))
+      .spyOn(moduleRef.get(ListOwnedItemsHandler), 'execute')
+      .mockImplementation(notStubbed('ListOwnedItemsHandler.execute')),
+    grantItem: vi
+      .spyOn(moduleRef.get(GrantOwnedItemHandler), 'execute')
+      .mockImplementation(notStubbed('GrantOwnedItemHandler.execute')),
+    setItemLocation: vi
+      .spyOn(moduleRef.get(SetOwnedItemLocationHandler), 'execute')
+      .mockImplementation(notStubbed('SetOwnedItemLocationHandler.execute'))
   };
-  const tools = new OwnedItemTools(
-    characterScope,
-    ownedRuntimeCollections,
-    characterProjections,
-    reconciliationRecorder,
-    createFakeEventLog(),
-    new PassThroughTransactionRunner()
-  );
 
   return {
     stubs,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+    registry: createToolRegistry([moduleRef.get(OwnedItemTools)], {
+      turnContextAvailable: true
+    }).forSession(fakeSession)
   };
 }
 
 describe('owned item tools', () => {
-  it('registers its tools in declaration order', () => {
-    const { registry } = setupFake();
+  it('registers its tools in declaration order', async () => {
+    const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'list_owned_items',
@@ -97,8 +85,8 @@ describe('owned item tools', () => {
   });
 
   it('grants, relocates, and lists owned items with audit events and projection refreshes', async () => {
-    const { registry, eventLog, sessionId, session, characterProjections, characters } =
-      setupSeeded();
+    const { registry, eventLog, sessionId, session, characterProjections, characters, published } =
+      await setupSeeded();
     const refreshCharacterProjection = vi
       .spyOn(characterProjections, 'refresh')
       .mockImplementation((_campaign, { characterId }) => ({
@@ -165,10 +153,55 @@ describe('owned item tools', () => {
         }
       })
     ]);
+    expect(published).toEqual([
+      new OwnedItemGrantedEvent(
+        { kind: 'character', id: 'pc_1' },
+        id,
+        { kind: 'item', id: 'chain_mail' },
+        1
+      ),
+      new OwnedItemLocationChangedEvent(
+        { kind: 'character', id: 'pc_1' },
+        id,
+        { kind: 'item', id: 'chain_mail' },
+        { location: 'carried' },
+        { location: 'equipped', assignmentKey: 'armor' }
+      )
+    ]);
+  });
+
+  it('dispatches the grant with the trimmed input', async () => {
+    const { registry, stubs } = await setupFake();
+    const granted = {
+      id: 'item_1',
+      owner: { kind: 'character' as const, id: 'pc_1' },
+      itemRef: { kind: 'item', id: 'rope' },
+      quantity: 2,
+      location: 'carried' as const,
+      moduleState: {},
+      createdAt: '2026-04-22T10:00:00.000Z',
+      updatedAt: '2026-04-22T10:00:00.000Z'
+    };
+    stubs.grantItem.mockResolvedValue(granted);
+
+    await expect(
+      registry.execute('grant_owned_item', {
+        owner: { kind: 'character', id: ' pc_1 ' },
+        itemRef: { kind: 'item', id: ' rope ' },
+        quantity: 2
+      })
+    ).resolves.toEqual(granted);
+    expect(stubs.grantItem).toHaveBeenCalledWith(
+      new GrantOwnedItemCommand(fakeSession, {
+        owner: { kind: 'character', id: 'pc_1' },
+        itemRef: { kind: 'item', id: 'rope' },
+        quantity: 2
+      })
+    );
   });
 
   it('rejects an unknown owned item instance', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     await expect(
       registry.execute('set_owned_item_location', {
@@ -178,8 +211,8 @@ describe('owned item tools', () => {
     ).rejects.toThrow('Owned item not found: missing');
   });
 
-  it('rejects a non-positive quantity before calling the collection service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects a non-positive quantity before dispatching', async () => {
+    const { registry, stubs } = await setupFake();
 
     await expect(
       registry.execute('grant_owned_item', {
@@ -191,10 +224,10 @@ describe('owned item tools', () => {
     expect(stubs.grantItem).not.toHaveBeenCalled();
   });
 
-  it('rejects unknown owner kinds before calling the collection service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects unknown owner kinds before dispatching', async () => {
+    const { registry, stubs } = await setupFake();
 
-    stubs.listOwnedItems.mockReturnValue([]);
+    stubs.listOwnedItems.mockResolvedValue([]);
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'npc', id: 'pc_1' } })
@@ -203,7 +236,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects encounter-entity owners for collections', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     await expect(
       registry.execute('list_owned_items', { owner: { kind: 'encounter_entity', id: 'wolf_1' } })
@@ -211,7 +244,7 @@ describe('owned item tools', () => {
   });
 
   it('rejects characters outside the campaign scope', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     await expect(
       registry.execute('grant_owned_item', {

@@ -1,5 +1,9 @@
 import { AggregateRoot, type RuntimeSubjectRef } from '@storywarden/shared/domain';
-import { AppliedEffect, type AppliedEffectState } from './applied-effect';
+import {
+  AppliedEffect,
+  type AppliedEffectState,
+  type EffectApplicationOutcome
+} from './applied-effect';
 import type {
   EffectDefinition,
   EffectsDocument,
@@ -15,11 +19,11 @@ import { EffectEndedEvent, type EffectEnding } from './events/effect-ended.event
 import { RecoveryAppliedEvent } from './events/recovery-applied.event';
 import { ResourceReconciledEvent } from './events/resource-reconciled.event';
 import { ResourceStateChangedEvent } from './events/resource-state-changed.event';
+import { RuntimeSubjectStateDiscardedEvent } from './events/runtime-subject-state-discarded.event';
 import { ExclusiveSlotOccupiedError } from './exclusive-slot-occupied.error';
 import { InvalidEffectDurationError } from './invalid-effect-duration.error';
 import { ResourceStateNotFoundError } from './resource-state-not-found.error';
 import type {
-  ApplyEffectResult,
   CharacterSheetView,
   CharacterStateReconciliation,
   EffectExpiryEvaluation,
@@ -44,14 +48,8 @@ export type RuntimeSubjectStateEvent =
   | EffectEndedEvent
   | EffectDurationChangedEvent
   | RecoveryAppliedEvent
-  | CharacterStateReconciledEvent;
-
-/** An applied effect, with the active effect it superseded in its exclusive slot. */
-export type EffectApplicationOutcome = {
-  result: ApplyEffectResult;
-  applied: AppliedEffect;
-  superseded: AppliedEffect | null;
-};
+  | CharacterStateReconciledEvent
+  | RuntimeSubjectStateDiscardedEvent;
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -350,6 +348,16 @@ export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent>
 
     this.apply(new CharacterStateReconciledEvent(this.subject.toRef().id, reconciliation));
     return reconciliation;
+  }
+
+  /** Discards every resource and effect of the subject, which leaves play. */
+  discard(): void {
+    this.apply(new RuntimeSubjectStateDiscardedEvent(this.subject.toRef()));
+  }
+
+  protected onRuntimeSubjectStateDiscardedEvent(): void {
+    this.resources.clear();
+    this.effects = [];
   }
 
   protected onResourceStateChangedEvent({ change }: ResourceStateChangedEvent): void {

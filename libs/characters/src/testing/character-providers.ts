@@ -13,10 +13,9 @@ import { NewCharacters } from '../application/characters/new-characters';
 import { RuntimeCollectionSeeder } from '../application/characters/runtime-collection-seeder';
 import { CharacterScope } from '../application/characters/character-scope';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
-import { EntityInstantiationService } from '../application/encounter-entities/entity-instantiation.service';
 import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
 import { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
-import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
+import { OwnedCollections } from '../application/owned-collections/owned-collections';
 import type { AdvancementProviders } from '../application/ports/advancement-providers.port';
 import type { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import type { CharactersSystemSource } from '../application/ports/characters-system-source.port';
@@ -33,6 +32,7 @@ import { DrizzleCharacterDerivedStateRepository } from '../infrastructure/persis
 import { DrizzleCharacterRepository } from '../infrastructure/persistence/drizzle-character.repository';
 import { DrizzleEncounterEntityRepository } from '../infrastructure/persistence/drizzle-encounter-entity.repository';
 import { DrizzleOwnedItemRepository } from '../infrastructure/persistence/drizzle-owned-item.repository';
+import { DrizzleOwnedCollectionRepository } from '../infrastructure/persistence/drizzle-owned-collection.repository';
 import { DrizzlePreparedPowerRepository } from '../infrastructure/persistence/drizzle-prepared-power.repository';
 import { DrizzleRuntimeSubjectEffectRepository } from '../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { DrizzleRuntimeSubjectResourceRepository } from '../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
@@ -73,15 +73,19 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     systems
   );
   const projectionService = new CharacterStateProjectionService(runtimeSubjectStates, systems);
-  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
-    new DrizzleOwnedItemRepository(database),
-    new DrizzlePreparedPowerRepository(database),
+  const ownedItems = new DrizzleOwnedItemRepository(database);
+  const preparedPowers = new DrizzlePreparedPowerRepository(database);
+  const ownedCollectionRepository = new DrizzleOwnedCollectionRepository(database);
+  const ownedCollections = new OwnedCollections(
+    ownedCollectionRepository,
+    ownedItems,
+    preparedPowers,
     new AdvancementGrantedPowers(advancementDerivedStateService),
     new OwnedCollectionLegality(characterScope, rulesLookups)
   );
   const derivedStateCompiler = new DerivedStateCompiler(
     advancementDerivedStateService,
-    ownedRuntimeCollections,
+    ownedCollections,
     rulesLookups
   );
   const sheetFiles = new FileSystemCharacterSheetFiles(inputs.databaseOptions);
@@ -106,14 +110,12 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       inputs.eventLog,
       runtimeSubjectResources
     ),
-    ownedRuntimeCollections,
-    entityInstantiation: new EntityInstantiationService(
-      encounterEntities,
-      new CompendiumBlueprints(inputs.rules, systems),
-      inputs.combatantRemoval,
-      runtimeSubjectResources,
-      runtimeSubjectEffects
-    ),
+    ownedItems,
+    preparedPowers,
+    ownedCollectionRepository,
+    ownedCollections,
+    compendiumBlueprints: new CompendiumBlueprints(inputs.rules, systems),
+    combatantRemoval: inputs.combatantRemoval,
     subjectSheets: new RuntimeSubjectSheets(characterScope, encounterEntities),
     creationConfigs: new FileSystemCharacterCreationConfigs(systems),
     schemas,
@@ -128,14 +130,14 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       schemas,
       sheetFiles,
       derivedStateCompiler,
-      new RuntimeCollectionSeeder(ownedRuntimeCollections)
+      new RuntimeCollectionSeeder(ownedCollections)
     ),
     campaignSheets: new CampaignSheets(
       characters,
       inputs.transaction,
       projectionService,
       advancementDerivedStateService,
-      ownedRuntimeCollections,
+      ownedCollections,
       systems,
       rulesLookups,
       schemas,

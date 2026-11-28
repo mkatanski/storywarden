@@ -37,6 +37,16 @@ import { RemoveEffectHandler } from '../application/commands/remove-effect.handl
 import { RestoreResourceHandler } from '../application/commands/restore-resource.handler';
 import { SetResourceValueHandler } from '../application/commands/set-resource-value.handler';
 import { SpendResourceHandler } from '../application/commands/spend-resource.handler';
+import { CollectionChanges } from '../application/commands/collection-changes';
+import { GrantOwnedItemHandler } from '../application/commands/grant-owned-item.handler';
+import { InstantiateEncounterEntityHandler } from '../application/commands/instantiate-encounter-entity.handler';
+import { PreparePowerHandler } from '../application/commands/prepare-power.handler';
+import { RemoveEncounterEntityHandler } from '../application/commands/remove-encounter-entity.handler';
+import { SetOwnedItemLocationHandler } from '../application/commands/set-owned-item-location.handler';
+import { UnpreparePowerHandler } from '../application/commands/unprepare-power.handler';
+import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
+import { OwnedCollections } from '../application/owned-collections/owned-collections';
+import { EncounterEntityRepository } from '../application/ports/encounter-entity.repository';
 import { CharacterCreationConfigs } from '../application/ports/character-creation-configs.port';
 import { CharacterRepository } from '../application/ports/character.repository';
 import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
@@ -51,13 +61,18 @@ import { RuntimeSubjectResourceRepository } from '../application/ports/runtime-s
 import { RuntimeSubjectStateRepository } from '../application/ports/runtime-subject-state.repository';
 import { EvaluateEffectExpiryHandler } from '../application/queries/evaluate-effect-expiry.handler';
 import { GetRuntimeStateHandler } from '../application/queries/get-runtime-state.handler';
+import { GetPowerStateHandler } from '../application/queries/get-power-state.handler';
 import { ListCharactersHandler } from '../application/queries/list-characters.handler';
+import { ListOwnedItemsHandler } from '../application/queries/list-owned-items.handler';
 import { CharacterEffectExpiry } from '../application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
 import { CharacterStateProjectionService } from '../application/state/character-state-projection.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
 import { CharacterTools } from '../presenters/mcp/character.tools';
 import { EffectTools } from '../presenters/mcp/effect.tools';
+import { EncounterEntityTools } from '../presenters/mcp/encounter-entity.tools';
+import { OwnedItemTools } from '../presenters/mcp/owned-item.tools';
+import { PowerTools } from '../presenters/mcp/power.tools';
 import { RecoveryTools } from '../presenters/mcp/recovery.tools';
 import { RuntimeStateTools } from '../presenters/mcp/runtime-state.tools';
 import { createCharacterProviders, type CharacterProviders } from './character-providers';
@@ -90,9 +105,8 @@ const openModules: TestingModule[] = [];
 const openDatabases: GameDb[] = [];
 
 /**
- * The characters command and query handlers on the buses of `CqrsModule`, with the character,
- * runtime state, effect and recovery tools, over the given providers, which a spec reaches through
- * the same instances. The module is initialized, so the buses know the handlers; `closeCharacters`
+ * The characters command and query handlers on the buses of `CqrsModule`, with every characters
+ * tool, over the given providers, which a spec reaches through the same instances. The module is initialized, so the buses know the handlers; `closeCharacters`
  * closes it.
  */
 export async function openCharacters({
@@ -126,6 +140,10 @@ export async function openCharacters({
       { provide: RuntimeSubjectResourceRepository, useValue: providers.runtimeSubjectResources },
       { provide: CharacterEffectExpiry, useValue: providers.characterEffectExpiry },
       { provide: RecoveryStateService, useValue: providers.recoveryService },
+      { provide: OwnedCollections, useValue: providers.ownedCollections },
+      { provide: EncounterEntityRepository, useValue: providers.encounterEntities },
+      { provide: CompendiumBlueprints, useValue: providers.compendiumBlueprints },
+      { provide: CombatantRemoval, useValue: providers.combatantRemoval },
       { provide: EventLogRepository, useValue: eventLog },
       { provide: TransactionRunner, useValue: transaction },
       GetRuntimeStateHandler,
@@ -145,7 +163,19 @@ export async function openCharacters({
       ReconcileCharactersHandler,
       StartCharacterDraftHandler,
       AnswerCreationStepHandler,
+      CollectionChanges,
+      ListOwnedItemsHandler,
+      GetPowerStateHandler,
+      GrantOwnedItemHandler,
+      SetOwnedItemLocationHandler,
+      PreparePowerHandler,
+      UnpreparePowerHandler,
+      InstantiateEncounterEntityHandler,
+      RemoveEncounterEntityHandler,
       CharacterTools,
+      OwnedItemTools,
+      PowerTools,
+      EncounterEntityTools,
       RuntimeStateTools,
       EffectTools,
       RecoveryTools
