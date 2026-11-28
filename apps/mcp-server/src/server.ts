@@ -1,49 +1,61 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  openSessionToolRegistry,
-  type McpServerProcessOptions,
-  type SessionTools
-} from '@storywarden/play';
+import type { INestApplicationContext } from '@nestjs/common';
+// `@nestjs/common` marks this class as public API but exports it from its index only as a type, so
+// it comes from its own module, which the package's `exports` map serves.
+import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface';
+import { NestFactory } from '@nestjs/core';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { assertContainedSegments } from '@storywarden/game-systems';
+import type { McpServerProcessOptions } from '@storywarden/play';
+import { McpServerModule, type McpServerModuleOptions } from './mcp-server.module';
+import { StderrLogger } from './stderr-logger';
+import { StdioServer } from './stdio-server';
 
-export type McpServerOptions = McpServerProcessOptions;
-
-function buildReply<T extends Record<string, unknown>>(value: T) {
-  return {
-    content: [{ type: 'text' as const, text: JSON.stringify(value) }],
-    structuredContent: value
-  };
+/**
+ * Nest logs to stderr, because stdout carries the protocol, and only what needs attention, without
+ * colours: Codex starts a server per GM thread and keeps its stderr in a log. A failed bootstrap
+ * rejects instead of ending the process, so the entry point reports it.
+ */
+function contextOptions(): NestApplicationContextOptions {
+  const options = new NestApplicationContextOptions();
+  options.logger = new StderrLogger({ logLevels: ['fatal', 'error', 'warn'], colors: false });
+  options.abortOnError = false;
+  return options;
 }
 
 /**
- * Serves the tools of one session on stdio. Returns them, so the process can close their
- * application context when it stops serving; when the server fails to start, they are closed
- * before the error is rethrown.
+ * Creates the application context of the MCP server for one session. The ids that name folders
+ * are checked first, so nothing opens for an id that could not name one; a failed check rejects.
  */
-export async function startMcpServer(options: McpServerOptions): Promise<SessionTools> {
-  const tools = await openSessionToolRegistry(options);
+export async function createMcpServer(
+  args: McpServerProcessOptions,
+  options: McpServerModuleOptions = {}
+): Promise<INestApplicationContext> {
+  assertContainedSegments(args.systemsRoot, args.systemId, args.systemVersion);
+  // The campaign's files live in a folder named after its id.
+  assertSafePathSegment(args.campaignId, 'campaignId');
+
+  return NestFactory.createApplicationContext(
+    McpServerModule.forSession(args, options),
+    contextOptions()
+  );
+}
+
+/**
+ * Serves the tools of one session on stdio, from an application context of its own, and returns
+ * the context, which the process closes when it stops serving. When the session cannot be served,
+ * the context is closed before the error is rethrown.
+ */
+export async function startMcpServer(
+  args: McpServerProcessOptions
+): Promise<INestApplicationContext> {
+  const app = await createMcpServer(args);
 
   try {
-    const server = new McpServer({
-      name: 'codex-dm',
-      version: '0.1.0'
-    });
-
-    for (const tool of tools.registry.tools) {
-      server.registerTool(
-        tool.name,
-        { description: tool.description, inputSchema: tool.input, outputSchema: tool.output },
-        async (args) => buildReply(await tool.invoke(args))
-      );
-    }
-
-    await server.connect(new StdioServerTransport());
+    await app.get(StdioServer).serve();
   } catch (error) {
-    await tools.close();
+    await app.close();
     throw error;
   }
 
-  console.error('codex-dm MCP server running on stdio');
-
-  return tools;
+  return app;
 }

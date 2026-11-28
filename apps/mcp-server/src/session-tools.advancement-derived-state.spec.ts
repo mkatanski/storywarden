@@ -18,19 +18,18 @@ import {
 } from '@storywarden/characters/testing';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { createPersistentToolRegistry } from '../../tool-server.entry';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups
-} from '../../testing/capability-enabled-system';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+} from '@storywarden/play/testing';
+import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
+import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
 import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('createPersistentToolRegistry', () => {
+describe('SessionTools', () => {
   it('fails fast when the rules lookups serve no lookup for an enabled advancement-derived-state system', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -56,7 +55,7 @@ describe('createPersistentToolRegistry', () => {
     });
 
     await expect(
-      createPersistentToolRegistry({
+      openToolRegistry({
         campaignId,
         dataFile,
         systemsRoot,
@@ -98,6 +97,10 @@ describe('createPersistentToolRegistry', () => {
     });
 
     await expect(registry.execute('list_characters', {})).resolves.toEqual({ characters: [] });
+    // The module comes from the systems root of the arguments, not the repository's.
+    await expect(
+      registry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
+    ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
   });
 
   it('derives granted power access for collection tools from advancement outputs at registry startup', async () => {

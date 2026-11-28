@@ -23,7 +23,6 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { LocalStudios } from './application/studio';
-import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
@@ -55,8 +54,10 @@ export type PlayModuleOptions = {
 /**
  * The root module of the runtime: the configuration, the database and the agent runtime, every
  * context library, the context port bindings, and play's own providers: the facade, the live
- * sessions, the session startup, the tool registries and the MCP tool server. Every runtime entry
- * point creates one application context of it.
+ * sessions, the session startup and the tool registries. Every runtime entry point creates one
+ * application context of it, or of an app's root module that imports it. It exports what the MCP
+ * server needs to serve the tools of one session: the game system registry, the tool registries,
+ * the session startup and the turn context files.
  */
 @Module({})
 export class PlayModule {
@@ -111,9 +112,9 @@ export class PlayModule {
         LiveNarrations,
         LiveSessionSetups,
         LiveSessions,
-        StorywardenService,
-        PersistentToolRegistries
-      ]
+        StorywardenService
+      ],
+      exports: [gameSystems, ToolRegistries, SessionStartup, TurnContextFiles]
     };
   }
 }

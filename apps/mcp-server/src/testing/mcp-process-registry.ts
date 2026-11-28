@@ -1,12 +1,11 @@
-import { parseMcpServerArgs } from '../application/tool-server/launch';
 import type { AgentSessionSpec } from '@storywarden/core/ai';
+import { parseMcpServerArgs } from '@storywarden/play';
 import { openToolRegistry } from './tool-registries';
 
 /**
- * The registry the MCP server process builds from the launch a GM session hands its runtime.
- * Called inside a scripted run, its tools attribute events to the turn in the turn context file
- * the GM session wrote before the run, as the real MCP process does. `closeToolRegistries` closes
- * it.
+ * The registry the MCP server builds from the launch a GM session hands its runtime. Called
+ * inside a scripted run, its tools attribute events to the turn in the turn context file the GM
+ * session wrote before the run, as the real MCP process does. `closeToolRegistries` closes it.
  */
 export async function openMcpProcessRegistry(spec: AgentSessionSpec) {
   const launch = spec.toolAccess.mcpStdio;

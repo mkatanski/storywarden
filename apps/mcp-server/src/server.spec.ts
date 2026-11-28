@@ -1,7 +1,10 @@
-import { beforeEach, describe, it, vi } from 'vitest';
-import * as z from 'zod';
-import type { RegisteredTool } from '@storywarden/core/mcp';
+import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
+import { GameDatabase } from '@storywarden/core/database';
+import { ToolRegistries } from '@storywarden/play';
 
 const mcpHarness = vi.hoisted(() => {
   const tools = new Map<
@@ -11,8 +14,6 @@ const mcpHarness = vi.hoisted(() => {
       handler: (input: Record<string, unknown>) => Promise<unknown>;
     }
   >();
-  const execute = () => Promise.reject(new Error('startMcpServer must not call registry.execute'));
-  const tableTools: RegisteredTool[] = [];
   const registerTool = vi.fn(
     (
       name: string,
@@ -24,9 +25,9 @@ const mcpHarness = vi.hoisted(() => {
   );
   const connect = vi.fn().mockResolvedValue(undefined);
   const close = vi.fn(() => Promise.resolve());
-  // `startMcpServer` calls both with `new`, which an arrow function cannot serve.
+  // The server builds both with `new`, which an arrow function cannot serve.
   const McpServer = vi.fn().mockImplementation(function () {
-    return { registerTool, connect };
+    return { registerTool, connect, close };
   });
   const StdioServerTransport = vi.fn().mockImplementation(function () {
     return {};
@@ -35,11 +36,9 @@ const mcpHarness = vi.hoisted(() => {
   return {
     close,
     connect,
-    execute,
     McpServer,
     registerTool,
     StdioServerTransport,
-    tableTools,
     tools
   };
 });
@@ -52,20 +51,6 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: mcpHarness.StdioServerTransport
 }));
 
-// play's index re-exports this file, so the mock names it. `openSessionToolRegistry` hands the
-// process options to `createPersistentToolRegistry` unchanged, so one mock serves both.
-vi.mock('../../../libs/play/src/tool-server.entry', () => {
-  const createPersistentToolRegistry = vi.fn(() =>
-    Promise.resolve({
-      registry: { tools: mcpHarness.tableTools, execute: mcpHarness.execute },
-      close: mcpHarness.close
-    })
-  );
-
-  return { createPersistentToolRegistry, openSessionToolRegistry: createPersistentToolRegistry };
-});
-
-import { createPersistentToolRegistry } from '@storywarden/play/testing';
 import { startMcpServer } from './server';
 import { checkResultSchema } from '@storywarden/checks/testing';
 import {
@@ -73,7 +58,7 @@ import {
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema
 } from '@storywarden/characters/testing';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { cleanupTempDirs, seedCampaignSession } from './testing/session-fixture';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -174,39 +159,33 @@ describe('mcp server schemas', () => {
   });
 });
 
-const serverOptionsWithoutTurnContext = {
-  campaignId: 'campaign-1',
-  dataFile: '/tmp/codex-dm.sqlite',
-  systemsRoot: REPO_SYSTEMS_ROOT,
-  systemId: 'example-fantasy',
-  systemVersion: '0.2.0',
-  sessionId: 'session-1'
-};
+// Records the application context the server creates, so a test can close it and check that it
+// closed the connection.
+const createContext = vi.spyOn(NestFactory, 'createApplicationContext');
 
-const serverOptions = {
-  ...serverOptionsWithoutTurnContext,
-  turnContextFile: '/tmp/turn-context.json'
-};
+function createdApps(): Promise<INestApplicationContext[]> {
+  return Promise.all(
+    createContext.mock.results.flatMap((result) => (result.type === 'return' ? [result.value] : []))
+  );
+}
+
+/** The arguments of a seeded session, with a turn context file that names no turn yet. */
+async function serverOptions() {
+  const options = await seedCampaignSession();
+
+  return {
+    ...options,
+    turnContextFile: path.join(path.dirname(options.dataFile), 'turn-context.json')
+  };
+}
 
 function resetMcpHarness() {
   mcpHarness.tools.clear();
-  mcpHarness.tableTools.splice(0);
   mcpHarness.registerTool.mockClear();
   mcpHarness.connect.mockClear();
   mcpHarness.close.mockClear();
   mcpHarness.McpServer.mockClear();
   mcpHarness.StdioServerTransport.mockClear();
-  vi.mocked(createPersistentToolRegistry).mockClear();
-}
-
-async function startMcpServerQuietly(options: Parameters<typeof startMcpServer>[0]) {
-  const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-  try {
-    await startMcpServer(options);
-  } finally {
-    consoleErrorSpy.mockRestore();
-  }
 }
 
 function getRegisteredTool(toolName: string) {
@@ -218,67 +197,72 @@ describe('startMcpServer', () => {
     resetMcpHarness();
   });
 
-  it('builds the persistent registry from its options and connects one stdio transport', async () => {
-    await startMcpServerQuietly(serverOptions);
+  afterEach(async () => {
+    await Promise.all((await createdApps()).map((app) => app.close()));
+    createContext.mockClear();
+    await cleanupTempDirs();
+  });
 
-    // The registry loads the pinned module in its own context, with its provider's default lookup.
-    expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith(serverOptions);
+  it("builds the session's registry from its arguments and connects one stdio transport", async () => {
+    await startMcpServer(await serverOptions());
+
+    expect(mcpHarness.McpServer).toHaveBeenCalledWith({ name: 'codex-dm', version: '0.1.0' });
+    // A turn context file makes the tool that records narrative influence available.
+    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(true);
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
     expect(mcpHarness.close).not.toHaveBeenCalled();
   });
 
-  it('closes the session tools again when the transport fails to connect', async () => {
+  it('closes its context again when the transport fails to connect', async () => {
     mcpHarness.connect.mockRejectedValueOnce(new Error('stdio unavailable'));
 
-    await expect(startMcpServerQuietly(serverOptions)).rejects.toThrow('stdio unavailable');
+    await expect(startMcpServer(await serverOptions())).rejects.toThrow('stdio unavailable');
     expect(mcpHarness.close).toHaveBeenCalledTimes(1);
+
+    const [app] = await createdApps();
+    expect(
+      defined(app, 'application context').get<GameDatabase>(GameDatabase).connection.open
+    ).toBe(false);
   });
 
   it('registers every registry tool through the loop and wraps its result', async () => {
-    const input = z.object({ a: z.number() });
-    const output = z.object({ doubled: z.number() });
-    const out = { doubled: 2 };
-    const invoke = vi.fn(() => Promise.resolve(out));
-
-    mcpHarness.tableTools.push({
-      name: 'fake_tool',
-      description: 'A fake tool.',
-      input,
-      output,
-      invoke
-    });
-
-    await startMcpServerQuietly(serverOptions);
+    const app = await startMcpServer(await serverOptions());
+    const rollDice = defined(
+      app
+        .get(ToolRegistries)
+        .create({ turnContextAvailable: true })
+        .tools.find((tool) => tool.name === 'roll_dice'),
+      'roll_dice in the registry'
+    );
 
     expect(mcpHarness.registerTool).toHaveBeenCalledWith(
-      'fake_tool',
-      { description: 'A fake tool.', inputSchema: input, outputSchema: output },
+      'roll_dice',
+      {
+        description: rollDice.description,
+        inputSchema: rollDice.input,
+        outputSchema: rollDice.output
+      },
       expect.any(Function)
     );
-    await expect(getRegisteredTool('fake_tool').handler({ a: 1 })).resolves.toEqual({
+    const out = { notation: '1d20', rolls: [13], modifier: 0, total: 13 };
+    await expect(
+      getRegisteredTool('roll_dice').handler({ notation: '1d20', seed: 7 })
+    ).resolves.toEqual({
       content: [{ type: 'text', text: JSON.stringify(out) }],
       structuredContent: out
     });
-    expect(invoke).toHaveBeenCalledWith({ a: 1 });
   });
 
-  it('registers exactly the tools the registry lists', async () => {
-    const schema = z.object({});
+  it('registers exactly the tools the registry lists, in its order', async () => {
+    // Without a turn context file.
+    const app = await startMcpServer(await seedCampaignSession());
+    const names = app
+      .get(ToolRegistries)
+      .create({ turnContextAvailable: false })
+      .tools.map((tool) => tool.name);
 
-    for (const name of ['first_tool', 'second_tool']) {
-      mcpHarness.tableTools.push({
-        name,
-        description: `The ${name}.`,
-        input: schema,
-        output: schema,
-        invoke: () => Promise.resolve({})
-      });
-    }
-
-    await startMcpServerQuietly(serverOptions);
-
-    expect([...mcpHarness.tools.keys()]).toEqual(['first_tool', 'second_tool']);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(2);
+    expect([...mcpHarness.tools.keys()]).toEqual(names);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(56);
   });
 });

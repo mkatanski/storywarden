@@ -27,7 +27,7 @@ The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Whi
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
 - `libs/play/src/application/studio.ts` (`LocalStudios`)
 - `libs/play/src/application/api/` (contract types)
-- `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS`, `ToolRegistries` and the persistent tool registry of one session), `libs/play/src/tool-server.entry.ts` (`openSessionToolRegistry`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
+- `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS` and `ToolRegistries`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
@@ -43,10 +43,10 @@ Use cases are typed operations. They format no player text and know no slash syn
 ### Apps
 
 - `apps/tui/src/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks; `main.tsx` is the process entry point of `npm run dev`)
-- `apps/mcp-server/src/` (the MCP stdio server process that Codex launches: `main.ts` and `server.ts`)
+- `apps/mcp-server/src/` (the MCP stdio server process that Codex launches: `main.ts`, `server.ts`, the root module `McpServerModule.forSession(args)` in `mcp-server.module.ts`, `SessionTools`, the tools of the session, and `StdioServer`, the thin wrapper over the MCP SDK)
 - `apps/module-check/src/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client: the TUI and the MCP server use `@storywarden/play`, `module-check` uses `@storywarden/game-systems`, and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
+Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server, the composition root of its process, runs on an application context of its own root module, which imports `PlayModule`; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
 
 Responsibilities:
 
@@ -79,8 +79,8 @@ Responsibilities:
 - `libs/rules/`
 - `libs/campaigns/src/infrastructure/persistence/sqlite-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
-- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and the persistent tool registry of one session for the MCP server process)
-- `apps/mcp-server/src/` (`server.ts` and the `main.ts` process entry point)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, and `ToolRegistries`, the registry over the tool providers of the application context)
+- `apps/mcp-server/src/` (`SessionTools`, the tools of the one session the process serves, `StdioServer`, which registers them with the MCP SDK, `server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
 

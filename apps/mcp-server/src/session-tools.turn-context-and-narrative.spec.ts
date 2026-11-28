@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   SqliteCampaignRepository,
@@ -14,21 +13,21 @@ import {
   DrizzleExplanationRepository,
   DrizzleTurnRepository
 } from '@storywarden/audit/testing';
-import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
+import { openMcpProcessRegistry } from './testing/mcp-process-registry';
 import {
   createScriptedAgentRuntime,
   gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
-import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { testAppPaths } from '../../testing/app-paths';
+import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
+import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('createPersistentToolRegistry', () => {
+describe('SessionTools', () => {
   it('attributes runtime mutations using the session turn-context file', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
@@ -140,7 +139,7 @@ describe('createPersistentToolRegistry', () => {
     });
   });
 
-  it('routes narrative tools through the persistent registry and records influence explanations', async () => {
+  it("routes narrative tools through the session's tools and records influence explanations", async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
