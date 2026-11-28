@@ -235,7 +235,7 @@ describe('createLiveSession', () => {
     const turnIds = new Set(runtimeEvents.map((event) => event.turnId));
     expect(turnIds.size).toBe(1);
 
-    expect(session.getAudit()).toEqual(
+    await expect(session.getAudit()).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           kind: 'resource_state_changed',

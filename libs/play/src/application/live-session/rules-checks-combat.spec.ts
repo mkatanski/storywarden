@@ -393,8 +393,8 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
-    expect(session.searchRules('initiative')).toEqual({ title: 'Initiative' });
-    expect(session.searchRules('zzqx-no-such-rule')).toBeNull();
+    await expect(session.searchRules('initiative')).resolves.toEqual({ title: 'Initiative' });
+    await expect(session.searchRules('zzqx-no-such-rule')).resolves.toBeNull();
 
     expect(
       session
@@ -402,5 +402,40 @@ describe('createLiveSession', () => {
         .filter((event) => event.kind === 'rules_lookup')
         .map((event) => event.payload)
     ).toEqual([{ query: 'initiative' }, { query: 'zzqx-no-such-rule' }]);
+  });
+
+  it("logs a rules lookup of the GM's turn in that turn, and one outside a turn in none", async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      toolCalls: [{ name: 'lookup_rules', arguments: { query: 'initiative' } }],
+      reply: 'looked up'
+    });
+
+    await expect(session.runGmTurn('Who acts first?')).resolves.toEqual({ text: 'looked up' });
+    await expect(session.searchRules('initiative')).resolves.toEqual({ title: 'Initiative' });
+
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const turn = new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(
+      session.session.id
+    );
+
+    expect(
+      session
+        .listEvents(20)
+        .filter((event) => event.kind === 'rules_lookup')
+        .map((event) => [event.turnId, event.policyVersionId])
+    ).toEqual([
+      [turn?.id, turn?.policyVersionId],
+      [null, null]
+    ]);
+    db.close();
   });
 });

@@ -128,7 +128,7 @@ describe('PlayModule', () => {
     expect(eventLog.listRecent(sessionId)).toEqual([
       expect.objectContaining({ kind: 'rules_lookup', turnId: turn.id, policyVersionId: 1 })
     ]);
-    expect(rules.search('stealth', { packId: 'demo@0.1.0' })).toHaveLength(1);
+    expect(rules.search({ packId: 'demo@0.1.0', term: 'stealth' })).toHaveLength(1);
   });
 
   it('provides the game systems registry on its systems root, and binds the advancement providers port', async () => {

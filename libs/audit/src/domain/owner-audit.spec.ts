@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectOwnerAuditEntries } from './owner-audit';
+import { collectOwnerAuditEntries, ownerAuditOf } from './owner-audit';
 import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { DrizzleExplanationRepository } from '../infrastructure/persistence/drizzle-explanation.repository';
@@ -110,6 +110,39 @@ describe('collectOwnerAuditEntries', () => {
     ]);
 
     expect(entries.map((entry) => entry.explanationRef)).toEqual(['exp-2', 'exp-1']);
+  });
+});
+
+describe('ownerAuditOf', () => {
+  it('merges explanations with the hidden events none covers, newest first', () => {
+    const explanation = {
+      explanationRef: 'exp-1',
+      eventId: 2,
+      turnId: 'turn-1',
+      policyVersionId: 1,
+      stateIds: [],
+      visibility: 'owner_audit' as const,
+      decisionKind: 'hidden_dc',
+      summary: 'Kept the DC hidden.',
+      outcomeEventId: null,
+      createdAt: '2026-04-19T10:00:00.000Z'
+    };
+    const hiddenEvent = (eventId: number, createdAt: string) => ({
+      eventId,
+      kind: 'gm_roll',
+      payload: {},
+      visibility: 'gm_hidden' as const,
+      turnId: null,
+      policyVersionId: null,
+      createdAt
+    });
+
+    expect(
+      ownerAuditOf(
+        [explanation],
+        [hiddenEvent(2, '2026-04-19T10:00:00.000Z'), hiddenEvent(3, '2026-04-19T11:00:00.000Z')]
+      )
+    ).toEqual([hiddenEvent(3, '2026-04-19T11:00:00.000Z'), explanation]);
   });
 });
 

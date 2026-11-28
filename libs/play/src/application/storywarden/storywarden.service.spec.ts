@@ -136,7 +136,7 @@ afterEach(async () => {
 describe('StorywardenService', () => {
   it('lists installed systems as summaries', async () => {
     const facade = await open(await createTempDir());
-    const systems = facade.listSystems();
+    const systems = await facade.listSystems();
 
     expect(systems).toContainEqual({
       id: 'example-fantasy',
@@ -174,7 +174,7 @@ describe('StorywardenService', () => {
     );
     openFacades.push(facade);
 
-    expect(facade.listSystems().map((system) => `${system.id}@${system.version}`)).toEqual([
+    expect((await facade.listSystems()).map((system) => `${system.id}@${system.version}`)).toEqual([
       'example-fantasy@0.2.0'
     ]);
     expect(
@@ -680,10 +680,10 @@ describe('StorywardenService', () => {
     onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());
 
-    expect(session.getAudit()).toEqual(expect.any(Array));
+    await expect(session.getAudit()).resolves.toEqual(expect.any(Array));
     await facade.dispose();
 
     // The session has no connection of its own, so closing the facade's context releases it too.
-    expect(() => session.getAudit()).toThrow('The database connection is not open');
+    await expect(session.getAudit()).rejects.toThrow('The database connection is not open');
   });
 });

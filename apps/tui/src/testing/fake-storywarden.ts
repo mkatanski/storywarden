@@ -186,12 +186,12 @@ export function createFakeSession(
     runGmTurn: vi.fn<SessionHandle['runGmTurn']>((text) =>
       Promise.resolve({ text: `GM: ${text}` })
     ),
-    searchRules: vi.fn<SessionHandle['searchRules']>(() => ({ title: 'Grappling' })),
+    searchRules: vi.fn<SessionHandle['searchRules']>(() => Promise.resolve({ title: 'Grappling' })),
     saveCheckpoint: vi.fn<SessionHandle['saveCheckpoint']>((label) =>
       Promise.resolve({ id: 'checkpoint-1', label })
     ),
-    getAudit: vi.fn<SessionHandle['getAudit']>(() => []),
-    explainTurn: vi.fn<SessionHandle['explainTurn']>(() => null),
+    getAudit: vi.fn<SessionHandle['getAudit']>(() => Promise.resolve([])),
+    explainTurn: vi.fn<SessionHandle['explainTurn']>(() => Promise.resolve(null)),
     draftCampaign: vi.fn<SessionHandle['draftCampaign']>((theme) =>
       Promise.resolve({
         title: `Draft of ${theme}`,
@@ -251,7 +251,7 @@ export function createFakeStorywarden(
   const systems = options.systems ?? [EXAMPLE_FANTASY, DND5E_BASIC];
 
   return {
-    listSystems: vi.fn<Storywarden['listSystems']>(() => systems),
+    listSystems: vi.fn<Storywarden['listSystems']>(() => Promise.resolve(systems)),
     listCampaigns: vi.fn<Storywarden['listCampaigns']>(() => options.campaigns ?? []),
     createCampaign: vi.fn<Storywarden['createCampaign']>((input) => {
       const system = systems.find(

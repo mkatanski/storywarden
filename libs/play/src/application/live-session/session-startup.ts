@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import {
   AdvancementDerivedStateService,
   CharacterReconciliationRecorder,
@@ -12,7 +13,7 @@ import {
 } from '@storywarden/characters';
 import { TransactionRunner } from '@storywarden/core/database';
 import { GameSystemRegistry } from '@storywarden/game-systems';
-import { createRulesPackFromModule, RulesRepository } from '@storywarden/rules';
+import { IndexRulesPackCommand } from '@storywarden/rules';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
@@ -56,7 +57,7 @@ function buildRuntimeCollectionsView(
 export class SessionStartup {
   constructor(
     private readonly systems: GameSystemRegistry,
-    private readonly rules: RulesRepository,
+    private readonly commandBus: CommandBus,
     private readonly transaction: TransactionRunner,
     private readonly characters: CharacterRepository,
     private readonly characterScope: CharacterScope,
@@ -67,11 +68,14 @@ export class SessionStartup {
     private readonly reconciliationRecorder: CharacterReconciliationRecorder
   ) {}
 
-  /** Runs the startup step for `session`; its events carry the turn current at each append. */
-  run(session: SessionContext): void {
+  /**
+   * Runs the startup step for `session`; its events carry the turn current at each append. The
+   * repair and the reconciliation run after the pack is indexed, in one synchronous transaction.
+   */
+  async run(session: SessionContext): Promise<void> {
     const system = this.systems.get(session.system);
 
-    this.rules.indexPack(createRulesPackFromModule(system));
+    await this.commandBus.execute(new IndexRulesPackCommand(session));
 
     this.transaction.run(() => {
       for (const character of this.characterScope.list(session)) {

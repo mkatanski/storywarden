@@ -45,7 +45,7 @@ describe('the TUI controller in a session', () => {
     await expect(controller.submit('/rules grapple')).resolves.toEqual([
       system('Rule: Grappling (grapple)')
     ]);
-    session.searchRules.mockReturnValueOnce(null);
+    session.searchRules.mockResolvedValueOnce(null);
     await expect(controller.submit('/rules nothing')).resolves.toEqual([system('Rule: not found')]);
     await expect(controller.submit('/policy show')).resolves.toEqual([
       system(presentPolicyShown(ACTIVE_POLICY))
@@ -94,8 +94,8 @@ describe('the TUI controller in a session', () => {
       explanations: []
     };
 
-    session.getAudit.mockReturnValueOnce([entry]);
-    session.explainTurn.mockReturnValueOnce(dossier);
+    session.getAudit.mockResolvedValueOnce([entry]);
+    session.explainTurn.mockResolvedValueOnce(dossier);
 
     await expect(controller.submit('/audit')).resolves.toEqual([
       system(

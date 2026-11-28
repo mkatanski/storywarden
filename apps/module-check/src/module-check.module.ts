@@ -1,19 +1,19 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
 import { GameSystemsModule, type GameSystemsModuleOptions } from '@storywarden/game-systems';
-import { ModuleCheckRunner } from './module-check-runner';
 
 /**
  * module-check's root module: game-systems on the systems root the CLI resolves from its own
- * location, and the runner that checks the modules under it. It opens no database and reads no
- * environment, because a module check needs neither.
+ * location, whose `CheckModulesQuery` checks the modules under it, and the query bus it runs on.
+ * It opens no database and reads no environment, because a module check needs neither.
  */
 @Module({})
 export class ModuleCheckModule {
   static forRoot(options: GameSystemsModuleOptions): DynamicModule {
     return {
       module: ModuleCheckModule,
-      imports: [GameSystemsModule.forRoot(options)],
-      providers: [ModuleCheckRunner]
+      // The app does not import `PlayModule`, so it brings the buses game-systems' handlers need.
+      imports: [CqrsModule.forRoot(), GameSystemsModule.forRoot(options)]
     };
   }
 }

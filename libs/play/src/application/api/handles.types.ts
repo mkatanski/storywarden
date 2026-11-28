@@ -48,10 +48,10 @@ export type SessionHandle = {
   readonly characters: CampaignCharacters;
   readonly policy: SessionPolicy;
   runGmTurn(text: string): Promise<Narration>;
-  searchRules(query: string): RuleHit | null;
+  searchRules(query: string): Promise<RuleHit | null>;
   saveCheckpoint(label: string): Promise<CheckpointInfo>;
-  getAudit(): AuditEntry[];
-  explainTurn(selector: string): TurnExplanationDossier | null;
+  getAudit(): Promise<AuditEntry[]>;
+  explainTurn(selector: string): Promise<TurnExplanationDossier | null>;
   draftCampaign(theme: string): Promise<CampaignDraftResult>;
   end(): Promise<SessionEndResult>;
 };
@@ -71,7 +71,7 @@ export type CreateCampaignInput = {
   playMode: PlayMode;
 };
 export type Storywarden = {
-  listSystems(): SystemSummary[];
+  listSystems(): Promise<SystemSummary[]>;
   listCampaigns(): CampaignSummary[];
   createCampaign(
     input: CreateCampaignInput

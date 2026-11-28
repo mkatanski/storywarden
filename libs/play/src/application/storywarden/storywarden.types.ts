@@ -1,3 +1,4 @@
+import type { QueryBus } from '@nestjs/cqrs';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type {
   CampaignPolicyFiles,
@@ -26,6 +27,8 @@ export type { CampaignRecord } from '@storywarden/campaigns';
 export type StorywardenContext = {
   options: StorywardenOptions;
   transaction: TransactionRunner;
+  /** Dispatches the queries of the other contexts, such as game-systems' module lookups. */
+  queryBus: QueryBus;
   systems: GameSystemRegistry;
   campaigns: CampaignRepository;
   policyFiles: CampaignPolicyFiles;

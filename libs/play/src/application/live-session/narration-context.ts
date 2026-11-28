@@ -54,7 +54,7 @@ export type LifecycleContextInput = {
 };
 
 function buildRulesContext(rules: RulesRepository, input: string, packId: string) {
-  const directHits = rules.search(input, { packId }).slice(0, 5);
+  const directHits = rules.search({ packId, term: input }).slice(0, 5);
 
   if (directHits.length > 0) {
     return directHits;
@@ -68,7 +68,7 @@ function buildRulesContext(rules: RulesRepository, input: string, packId: string
     .filter((part) => part.length >= 4);
 
   for (const keyword of keywords) {
-    for (const hit of rules.search(keyword, { packId }).slice(0, 2)) {
+    for (const hit of rules.search({ packId, term: keyword }).slice(0, 2)) {
       hits.set(`${hit.title}:${hit.text}`, {
         title: hit.title,
         text: hit.text

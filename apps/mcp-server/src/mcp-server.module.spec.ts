@@ -22,6 +22,8 @@ async function compile(args: McpServerProcessOptions) {
     imports: [McpServerModule.forSession(args)]
   }).compile();
   openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps, as the app's context does.
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -40,8 +42,8 @@ describe('McpServerModule', () => {
     const turnContextFile = path.join(path.dirname(args.dataFile), 'turn-context.json');
 
     expect(
-      (await compile({ ...args, turnContextFile })).get(SessionTools).open().tools
+      (await (await compile({ ...args, turnContextFile })).get(SessionTools).open()).tools
     ).toHaveLength(57);
-    expect((await compile(args)).get(SessionTools).open().tools).toHaveLength(56);
+    expect((await (await compile(args)).get(SessionTools).open()).tools).toHaveLength(56);
   });
 });

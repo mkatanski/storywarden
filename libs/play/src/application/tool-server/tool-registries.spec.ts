@@ -92,8 +92,8 @@ describe('ToolRegistries', () => {
     );
     const startup = app.get(SessionStartup);
 
-    startup.run(first);
-    startup.run(second);
+    await startup.run(first);
+    await startup.run(second);
 
     // One registry of singleton tools serves both sessions; the calls interleave.
     const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });

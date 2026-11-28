@@ -5,7 +5,9 @@ import { parseArgs } from 'node:util';
 // it comes from its own module, which the package's `exports` map serves.
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface';
 import { NestFactory } from '@nestjs/core';
+import { QueryBus } from '@nestjs/cqrs';
 import {
+  CheckModulesQuery,
   createModuleDiagnostic,
   formatModuleDiagnostics,
   parseModuleTarget,
@@ -14,7 +16,6 @@ import {
 } from '@storywarden/game-systems';
 import { toErrorMessage } from '@storywarden/shared/util';
 import { ModuleCheckModule } from './module-check.module';
-import { ModuleCheckRunner } from './module-check-runner';
 
 // The bundle, `apps/module-check/dist/main.js`, sits three folders below the workspace root, as
 // this file does in the source tree.
@@ -96,10 +97,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     contextOptions()
   );
 
-  // No shutdown hooks: the check runs synchronously, so no signal handler could run before it ends,
+  // No shutdown hooks: the check waits on no I/O, so no signal handler could run before it ends,
   // and the context holds no resource that a signal would leave open.
   try {
-    report(app.get(ModuleCheckRunner).check(target));
+    report(await app.get(QueryBus).execute(new CheckModulesQuery(target)));
   } finally {
     await app.close();
   }

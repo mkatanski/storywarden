@@ -50,7 +50,7 @@ export async function openCampaignSession(
       carryOverPreviousSession(sessions, previousSession, sessionId);
     }
 
-    const session = deps.liveSessions.open({
+    const session = await deps.liveSessions.open({
       campaignId: campaign.id,
       campaignName: campaign.name,
       playMode: campaign.playMode,

@@ -106,7 +106,9 @@ describe('CharacterHandles', () => {
     expect(storage.campaign.sessions.listByCampaign(campaignId)).toEqual([]);
     expect(countRows('event_log')).toBe(0);
     expect(countRows('rules_sections')).toBe(0);
-    expect(storage.rules.search('initiative', { packId: 'example-fantasy@0.2.0' })).toEqual([]);
+    expect(storage.rules.search({ packId: 'example-fantasy@0.2.0', term: 'initiative' })).toEqual(
+      []
+    );
   });
 
   it('continues a draft step by step and returns completed with the character id', async () => {

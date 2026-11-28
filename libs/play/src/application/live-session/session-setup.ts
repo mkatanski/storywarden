@@ -213,7 +213,10 @@ export class LiveSessionSetups {
   }
 
   /** Sets up the live session of `target`, whose data directory is the context's. */
-  setUp(target: LiveSessionTarget, options: LiveSessionSetupOptions): LiveSessionSetup {
+  async setUp(
+    target: LiveSessionTarget,
+    options: LiveSessionSetupOptions
+  ): Promise<LiveSessionSetup> {
     const { dataDir, campaignId, sessionId, gmPaths } = target;
     const { campaigns, sessions, agentRuntime } = this;
     const dataFile = this.database.file;
@@ -262,7 +265,7 @@ export class LiveSessionSetups {
       title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
     });
     this.narrativeInfluenceService.drainPending(session);
-    this.startup.run(session);
+    await this.startup.run(session);
 
     // The GM gets the tools in process and as a stdio MCP server; each runtime uses the path it
     // supports.

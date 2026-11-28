@@ -23,19 +23,20 @@ describe('SessionStartup', () => {
     const characterId = seedCharactersNeedingReconciliation(fixture);
     const startup = app.get(SessionStartup);
 
-    startup.run(fixtureSession(fixture));
+    await startup.run(fixtureSession(fixture));
 
     const reconciled = listEvents(fixture, 'character_state_reconciled');
 
     expect(
-      app.get<RulesRepository>(RulesRepository).search('initiative', {
-        packId: 'example-fantasy@0.2.0'
+      app.get<RulesRepository>(RulesRepository).search({
+        packId: 'example-fantasy@0.2.0',
+        term: 'initiative'
       })
     ).not.toEqual([]);
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
 
-    startup.run(fixtureSession(fixture));
+    await startup.run(fixtureSession(fixture));
 
     expect(listEvents(fixture, 'character_state_reconciled')).toHaveLength(1);
   });
@@ -48,7 +49,7 @@ describe('SessionStartup', () => {
 
     seedCharactersNeedingReconciliation(fixture);
     current = { turnId: turn.id, policyVersionId: 1 };
-    app.get(SessionStartup).run(session);
+    await app.get(SessionStartup).run(session);
 
     const reconciled = defined(
       listEvents(fixture, 'character_state_reconciled').at(0),
@@ -84,7 +85,7 @@ describe('SessionStartup', () => {
       visibility: 'owner_audit',
       summary: 's'
     });
-    app.get(SessionStartup).run(fixtureSession(fixture));
+    await app.get(SessionStartup).run(fixtureSession(fixture));
 
     expect(pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
   });

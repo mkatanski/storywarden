@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
 import { CampaignPolicyFiles, CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import { TransactionRunner } from '@storywarden/core/database';
-import { GameSystemRegistry } from '@storywarden/game-systems';
+import { GameSystemRegistry, ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
 import { CharacterHandles } from '../characters/campaign-characters';
 import { LiveSessions } from '../live-session/live-sessions';
 import { listCampaignSummaries } from './campaign-records';
 import { createCampaign, resumeCampaign } from './campaigns';
-import { listSystemSummaries } from './systems';
+import { toSystemSummaries } from './systems';
 import type { StorywardenContext, StorywardenOptions } from './storywarden.types';
 
 /**
@@ -19,6 +20,7 @@ import type { StorywardenContext, StorywardenOptions } from './storywarden.types
 export class StorywardenService {
   constructor(
     private readonly transaction: TransactionRunner,
+    private readonly queryBus: QueryBus,
     private readonly systems: GameSystemRegistry,
     private readonly campaigns: CampaignRepository,
     private readonly policyFiles: CampaignPolicyFiles,
@@ -32,6 +34,7 @@ export class StorywardenService {
     const context: StorywardenContext = {
       options,
       transaction: this.transaction,
+      queryBus: this.queryBus,
       systems: this.systems,
       campaigns: this.campaigns,
       policyFiles: this.policyFiles,
@@ -41,7 +44,8 @@ export class StorywardenService {
     };
 
     return {
-      listSystems: () => listSystemSummaries(this.systems),
+      listSystems: async () =>
+        toSystemSummaries(await this.queryBus.execute(new ListInstalledSystemsQuery())),
       listCampaigns: () => listCampaignSummaries(context),
       createCampaign: (input) => createCampaign(context, input),
       resumeCampaign: (campaignId) => resumeCampaign(context, campaignId)

@@ -71,14 +71,14 @@ function character(session: SessionHandle, args: string[]): string | Promise<str
 }
 
 /** `/rules <query>` */
-function rules(session: SessionHandle, args: string[]): string {
+async function rules(session: SessionHandle, args: string[]): Promise<string> {
   const query = args.join(' ').trim();
 
   if (!query) {
     return 'Usage: /rules <query>';
   }
 
-  return presentRuleHit(session.searchRules(query), query);
+  return presentRuleHit(await session.searchRules(query), query);
 }
 
 /** `/checkpoint <label>` */
@@ -101,8 +101,13 @@ function policy(session: SessionHandle, args: string[]): string {
 }
 
 /** `/explain-turn [latest|<turn-id>]` */
-function explainTurn(session: SessionHandle, args: string[]): string {
-  return presentTurnExplanation(session.explainTurn(args[0] ?? 'latest'));
+async function explainTurn(session: SessionHandle, args: string[]): Promise<string> {
+  return presentTurnExplanation(await session.explainTurn(args[0] ?? 'latest'));
+}
+
+/** `/audit` */
+async function audit(session: SessionHandle): Promise<string> {
+  return presentAudit(await session.getAudit());
 }
 
 const SESSION_COMMANDS: ReadonlyMap<string, SessionCommand> = new Map<string, SessionCommand>([
@@ -110,7 +115,7 @@ const SESSION_COMMANDS: ReadonlyMap<string, SessionCommand> = new Map<string, Se
   ['rules', rules],
   ['checkpoint', checkpoint],
   ['policy', policy],
-  ['audit', (session) => presentAudit(session.getAudit())],
+  ['audit', audit],
   ['explain-turn', explainTurn]
 ]);
 

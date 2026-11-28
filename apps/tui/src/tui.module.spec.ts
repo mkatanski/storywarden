@@ -21,6 +21,8 @@ async function compileTuiModule() {
     ]
   }).compile();
   openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps, as the app's context does.
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -34,11 +36,9 @@ describe('TuiModule', () => {
     const moduleRef = await compileTuiModule();
     const storywarden = moduleRef.get(StorywardenService).open();
 
-    expect(storywarden.listSystems().map((system) => `${system.id}@${system.version}`)).toEqual([
-      'dnd5e-basic@1.0.0',
-      'example-fantasy@0.2.0',
-      'reference-adventure@0.1.0'
-    ]);
+    expect(
+      (await storywarden.listSystems()).map((system) => `${system.id}@${system.version}`)
+    ).toEqual(['dnd5e-basic@1.0.0', 'example-fantasy@0.2.0', 'reference-adventure@0.1.0']);
     expect(storywarden.listCampaigns()).toEqual([]);
     expect(moduleRef.get(McpServerEntry).path).toBe(testAppPaths.mcpServerEntry);
   });

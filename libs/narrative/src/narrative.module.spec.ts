@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -66,6 +67,8 @@ const openModules: TestingModule[] = [];
 async function compileNarrativeModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
+      // The root module's buses, which the rules tools of the imported `RulesModule` inject.
+      CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
