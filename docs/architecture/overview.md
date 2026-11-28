@@ -20,9 +20,9 @@ The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Whi
 
 ### Use Cases
 
-- `libs/play/src/index.ts` (public API), `libs/play/src/storywarden.entry.ts` (`openStorywarden`, the `Storywarden` facade) and `libs/play/src/application/storywarden/` (`StorywardenService`, the facade's operations)
-- `libs/play/src/live-session.entry.ts` (`createLiveSession`) and `libs/play/src/application/live-session/` (`LiveSessions`, the session setup, startup, narration and handle)
-- `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers) and `libs/play/src/play-application.entry.ts` (`createPlayApplication`, which creates its application context for each runtime entry point)
+- `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden/` (`StorywardenService`, whose `open()` hands out the `Storywarden` facade on the application context the app created)
+- `libs/play/src/application/live-session/` (`LiveSessions`, the session setup, startup, narration and handle), and `libs/play/src/testing/live-session.ts` (`createLiveSession`, a live session in an application context of its own, for specs)
+- `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers); the apps import it into their own root modules, and specs create its application context with `createPlayApplication` (`libs/play/src/testing/play-application.ts`)
 - `libs/play/src/application/play-contexts.ts` (the campaign and session context values the services and tools take)
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
 - `libs/play/src/application/studio.ts` (`LocalStudios`)

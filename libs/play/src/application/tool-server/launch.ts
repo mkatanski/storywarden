@@ -16,8 +16,9 @@ export const MCP_SERVER_NAME = 'codex_dm';
 
 /**
  * The stdio launch of the MCP server process for one session: the current Node binary runs the
- * built server at `entry`, which the app passes in (`AppPaths.mcpServerEntry`) because use cases
- * never import an app. `parseMcpServerArgs` reads the arguments after the entry back.
+ * built server at `entry`, which the app resolves and `PlayModule` provides (`McpServerEntry`)
+ * because use cases never import an app. `parseMcpServerArgs` reads the arguments after the entry
+ * back.
  */
 export function buildMcpServerLaunch(
   entry: string,

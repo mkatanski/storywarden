@@ -25,9 +25,9 @@ export type StandaloneLiveSession = LiveSession & {
 };
 
 /**
- * The campaign's pinned module is loaded from `systemsRoot`: here through the registry of the
- * application context (the facade's, or the one `createLiveSession` creates on `systemsRoot`), and
- * in the MCP server process, which the GM's runtime launches from `mcpServerEntry`.
+ * What `createLiveSession` takes: the app's paths, which configure the application context it
+ * creates (its registry loads the campaign's pinned module from `systemsRoot`, and the GM's runtime
+ * launches the MCP server process from `mcpServerEntry`), and the session to open.
  */
 export type LiveSessionOptions = AppPaths & {
   campaignId?: string;

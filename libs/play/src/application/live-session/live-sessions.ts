@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { EventLogRepository } from '@storywarden/audit';
-import type { EnvInput } from '@storywarden/core/config';
 import { LiveNarrations } from './narration';
 import { SessionHandles } from './session-handle';
 import {
   LiveSessionSetups,
-  resolveLiveSessionTarget,
+  liveSessionTargetIn,
   type LiveSessionSetupOptions
 } from './session-setup';
 import type { LiveSession } from './live-session.types';
@@ -24,8 +23,8 @@ export class LiveSessions {
   ) {}
 
   /** Opens (or resumes) a campaign session and returns its typed handle. */
-  open(env: EnvInput, options: LiveSessionSetupOptions): LiveSession {
-    const target = resolveLiveSessionTarget(env, { ...options, dataDir: this.setups.dataDir });
+  open(options: LiveSessionSetupOptions): LiveSession {
+    const target = liveSessionTargetIn(this.setups.dataDir, options);
     const setup = this.setups.setUp(target, options);
     const narration = this.narrations.create(setup);
     const { eventLog } = this;

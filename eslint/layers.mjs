@@ -124,12 +124,12 @@ function layerPatterns(layer) {
           )
         ]
       : []),
-    // `index.ts`, the module files and the entry files at the library's root re-export, wire or
-    // create every layer. No index, module or entry file inside a layer has a folder next to it
-    // (tools/architecture pins that), so a climb onto one always leaves the layer.
+    // `index.ts` and the module files at the library's root re-export or wire every layer. No index
+    // or module file inside a layer has a folder next to it (tools/architecture pins that), so a
+    // climb onto one always leaves the layer.
     pattern(
-      '^(?:\\.\\./)+(?:index|[\\w.-]+\\.(?:module|entry))$|^\\.\\.(?:/\\.\\.)*/?$',
-      `${layer}/ imports no file at the root of its library: index.ts, the module files and the entry files reach every layer.`
+      '^(?:\\.\\./)+(?:index|[\\w.-]+\\.module)$|^\\.\\.(?:/\\.\\.)*/?$',
+      `${layer}/ imports no file at the root of its library: index.ts and the module files reach every layer.`
     )
   ];
 }
