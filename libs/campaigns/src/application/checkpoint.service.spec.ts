@@ -5,7 +5,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { CharacterScope } from '@storywarden/characters';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
 import { SqliteCheckpointRepository } from '../infrastructure/persistence/sqlite-checkpoint.repository';
 import { SqliteSessionRepository } from '../infrastructure/persistence/sqlite-session.repository';
@@ -32,7 +32,7 @@ function createCheckpointFixture() {
     sessions,
     new SqliteCheckpointRepository(database),
     eventLog,
-    new CharacterScope(new SqliteCharacterRepository(database))
+    new CharacterScope(new DrizzleCharacterRepository(drizzle))
   );
   const session = (sessionId: string): SessionContext => ({ campaignId, system, sessionId });
 

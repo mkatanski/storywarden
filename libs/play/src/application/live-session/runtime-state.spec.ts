@@ -12,13 +12,17 @@ import {
 } from '@storywarden/campaigns/testing';
 import { SqliteCombatStateRepository } from '@storywarden/combat/testing';
 import {
-  SqliteCharacterDerivedStateRepository,
-  SqliteCharacterRepository,
-  SqliteEncounterEntityRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository
+  DrizzleCharacterDerivedStateRepository,
+  DrizzleCharacterRepository,
+  DrizzleEncounterEntityRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import {
+  createScriptedAgentRuntime,
+  gameDatabaseOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups
@@ -251,9 +255,10 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -410,10 +415,11 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
-    const characters = new SqliteCharacterRepository(database);
-    const derivedState = new SqliteCharacterDerivedStateRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
+    const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
     const campaignId = 'campaign-dnd-owned-refresh';
     const characterId = 'pc_cleric_1';
 
@@ -557,14 +563,15 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const combatState = new SqliteCombatStateRepository(database);
-    const characters = new SqliteCharacterRepository(database);
-    const derivedState = new SqliteCharacterDerivedStateRepository(database);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
-    const effects = new SqliteRuntimeSubjectEffectRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
+    const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);

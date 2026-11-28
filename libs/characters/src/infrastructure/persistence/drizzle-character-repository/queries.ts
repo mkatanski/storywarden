@@ -1,74 +1,57 @@
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
   CharacterIdRow,
   CharacterSummary,
   StoredRuntimeCharacter
 } from '../../../domain/character.types';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import {
+  runtimeCharacters,
+  selectRow,
+  selectRows,
+  type DrizzleDb
+} from '@storywarden/core/database';
 import {
   hydrateRuntimeCharacter,
   runtimeCharacterRowSchema,
   runtimeCharacterSummaryRowSchema,
-  summarizeRuntimeRow,
-  type RuntimeCharacterRow,
-  type RuntimeCharacterSummaryRow
+  summarizeRuntimeRow
 } from './rows';
 
-const characterIdRowSchema = z.object({ id: z.string() }) satisfies z.ZodType<CharacterIdRow>;
+const runtimeCharacterRow = { label: 'runtime character', row: runtimeCharacterRowSchema };
 
-/** Runtime character reads, prepared once. */
+const characterIdRow = {
+  label: 'runtime character id',
+  row: z.object({ id: z.string() }) satisfies z.ZodType<CharacterIdRow>
+};
+
+const runtimeCharacterSummaryRow = {
+  label: 'runtime character summary',
+  row: runtimeCharacterSummaryRowSchema
+};
+
+/** Runtime character reads. */
 export class CharacterQueries {
-  private readonly selectById: RowQuery<RuntimeCharacterRow>;
-  private readonly selectIdsByCampaign: RowQuery<CharacterIdRow>;
-  private readonly selectSummariesByCampaign: RowQuery<RuntimeCharacterSummaryRow>;
-
-  constructor(db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
-      label: 'runtime character',
-      row: runtimeCharacterRowSchema,
-      sql: `
-            SELECT
-              id,
-              campaign_id AS campaignId,
-              system_module_id AS systemModuleId,
-              system_module_version AS systemModuleVersion,
-              kind,
-              sheet_version AS sheetVersion,
-              source_library_id AS sourceLibraryId,
-              module_sheet_json AS moduleSheetJson,
-              derived_cache_json AS derivedCacheJson
-            FROM runtime_characters
-            WHERE id = ?
-          `
-    });
-    this.selectIdsByCampaign = prepareRowQuery(db, {
-      label: 'runtime character id',
-      row: characterIdRowSchema,
-      sql: `
-          SELECT id
-          FROM runtime_characters
-          WHERE campaign_id = ?
-          ORDER BY created_at, id
-        `
-    });
-    this.selectSummariesByCampaign = prepareRowQuery(db, {
-      label: 'runtime character summary',
-      row: runtimeCharacterSummaryRowSchema,
-      sql: `
-          SELECT
-            id,
-            kind,
-            source_library_id AS sourceLibraryId,
-            derived_cache_json AS derivedCacheJson
-          FROM runtime_characters
-          WHERE campaign_id = ?
-          ORDER BY created_at, id
-        `
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   get(id: string): StoredRuntimeCharacter | null {
-    const row = this.selectById.get(id);
+    const row = selectRow(
+      this.db
+        .select({
+          id: runtimeCharacters.id,
+          campaignId: runtimeCharacters.campaignId,
+          systemModuleId: runtimeCharacters.systemModuleId,
+          systemModuleVersion: runtimeCharacters.systemModuleVersion,
+          kind: runtimeCharacters.kind,
+          sheetVersion: runtimeCharacters.sheetVersion,
+          sourceLibraryId: runtimeCharacters.sourceLibraryId,
+          moduleSheetJson: runtimeCharacters.moduleSheetJson,
+          derivedCacheJson: runtimeCharacters.derivedCacheJson
+        })
+        .from(runtimeCharacters)
+        .where(eq(runtimeCharacters.id, id)),
+      runtimeCharacterRow
+    );
 
     if (!row) {
       return null;
@@ -78,10 +61,29 @@ export class CharacterQueries {
   }
 
   listIdsByCampaign(campaignId: string): CharacterIdRow[] {
-    return this.selectIdsByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select({ id: runtimeCharacters.id })
+        .from(runtimeCharacters)
+        .where(eq(runtimeCharacters.campaignId, campaignId))
+        .orderBy(runtimeCharacters.createdAt, runtimeCharacters.id),
+      characterIdRow
+    );
   }
 
   listSummaries(campaignId: string): CharacterSummary[] {
-    return this.selectSummariesByCampaign.all(campaignId).map((row) => summarizeRuntimeRow(row));
+    return selectRows(
+      this.db
+        .select({
+          id: runtimeCharacters.id,
+          kind: runtimeCharacters.kind,
+          sourceLibraryId: runtimeCharacters.sourceLibraryId,
+          derivedCacheJson: runtimeCharacters.derivedCacheJson
+        })
+        .from(runtimeCharacters)
+        .where(eq(runtimeCharacters.campaignId, campaignId))
+        .orderBy(runtimeCharacters.createdAt, runtimeCharacters.id),
+      runtimeCharacterSummaryRow
+    ).map((row) => summarizeRuntimeRow(row));
   }
 }

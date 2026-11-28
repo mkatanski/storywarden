@@ -1,34 +1,56 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
+import { eq, sql } from 'drizzle-orm';
 import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import {
-  GameDatabase,
-  type GameDb,
+  DrizzleDatabase,
+  type DrizzleDb,
+  instantiatedEncounterEntities,
   parseJsonColumn,
-  prepareRowQuery,
-  type RowQuery
+  runStatement,
+  selectRow,
+  selectRows
 } from '@storywarden/core/database';
 import {
   EncounterEntityRepository,
   type CreateEncounterEntityInput
 } from '../../application/ports/encounter-entity.repository';
 
-const encounterEntityRowSchema = z.object({
-  id: z.string(),
-  encounterId: z.string(),
-  blueprintRefKind: z.string(),
-  blueprintRefId: z.string(),
-  displayName: z.string(),
-  summaryJson: z.string(),
-  sideKey: z.string().nullable(),
-  moduleStateJson: z.string(),
-  status: z.enum(['active', 'removed']) satisfies z.ZodType<InstantiatedEncounterEntity['status']>,
-  createdAt: z.string(),
-  updatedAt: z.string()
-});
+const encounterEntityRow = {
+  label: 'encounter entity',
+  row: z.object({
+    id: z.string(),
+    encounterId: z.string(),
+    blueprintRefKind: z.string(),
+    blueprintRefId: z.string(),
+    displayName: z.string(),
+    summaryJson: z.string(),
+    sideKey: z.string().nullable(),
+    moduleStateJson: z.string(),
+    status: z.enum(['active', 'removed']) satisfies z.ZodType<
+      InstantiatedEncounterEntity['status']
+    >,
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+};
 
-type EncounterEntitySqlRow = z.infer<typeof encounterEntityRowSchema>;
+type EncounterEntitySqlRow = z.infer<typeof encounterEntityRow.row>;
+
+const ENCOUNTER_ENTITY_COLUMNS = {
+  id: instantiatedEncounterEntities.id,
+  encounterId: instantiatedEncounterEntities.encounterId,
+  blueprintRefKind: instantiatedEncounterEntities.blueprintRefKind,
+  blueprintRefId: instantiatedEncounterEntities.blueprintRefId,
+  displayName: instantiatedEncounterEntities.displayName,
+  summaryJson: instantiatedEncounterEntities.summaryJson,
+  sideKey: instantiatedEncounterEntities.sideKey,
+  moduleStateJson: instantiatedEncounterEntities.moduleStateJson,
+  status: instantiatedEncounterEntities.status,
+  createdAt: instantiatedEncounterEntities.createdAt,
+  updatedAt: instantiatedEncounterEntities.updatedAt
+};
 
 const storedSummarySchema = z.array(z.string());
 // Module state belongs to the system module, so only "a JSON object" is checked here.
@@ -60,82 +82,31 @@ function hydrateEncounterEntity(row: EncounterEntitySqlRow): InstantiatedEncount
   };
 }
 
-/** The encounter entities in `instantiated_encounter_entities`, on the connection `DatabaseModule` provides. */
+/** The encounter entities in `instantiated_encounter_entities`, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteEncounterEntityRepository extends EncounterEntityRepository {
-  private readonly db: GameDb;
-  private readonly selectById: RowQuery<EncounterEntitySqlRow>;
-  private readonly selectByEncounter: RowQuery<EncounterEntitySqlRow>;
+export class DrizzleEncounterEntityRepository extends EncounterEntityRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectById = prepareRowQuery(this.db, {
-      label: 'encounter entity',
-      row: encounterEntityRowSchema,
-      sql: `SELECT
-             id,
-             encounter_id AS encounterId,
-             blueprint_ref_kind AS blueprintRefKind,
-             blueprint_ref_id AS blueprintRefId,
-             display_name AS displayName,
-             summary_json AS summaryJson,
-             side_key AS sideKey,
-             module_state_json AS moduleStateJson,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM instantiated_encounter_entities
-           WHERE id = ?`
-    });
-    this.selectByEncounter = prepareRowQuery(this.db, {
-      label: 'encounter entity',
-      row: encounterEntityRowSchema,
-      sql: `SELECT
-             id,
-             encounter_id AS encounterId,
-             blueprint_ref_kind AS blueprintRefKind,
-             blueprint_ref_id AS blueprintRefId,
-             display_name AS displayName,
-             summary_json AS summaryJson,
-             side_key AS sideKey,
-             module_state_json AS moduleStateJson,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM instantiated_encounter_entities
-           WHERE encounter_id = ?
-           ORDER BY created_at, id`
-    });
+    this.db = database.db;
   }
 
   override create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity {
     const id = input.id ?? randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO instantiated_encounter_entities (
-           id,
-           encounter_id,
-           blueprint_ref_kind,
-           blueprint_ref_id,
-           display_name,
-           summary_json,
-           side_key,
-           module_state_json,
-           status
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    runStatement(
+      this.db.insert(instantiatedEncounterEntities).values({
         id,
-        input.encounterId,
-        input.blueprintRef.kind,
-        input.blueprintRef.id,
-        input.displayName,
-        JSON.stringify(input.summary),
-        input.sideKey ?? null,
-        JSON.stringify(input.moduleState ?? {}),
-        input.status
-      );
+        encounterId: input.encounterId,
+        blueprintRefKind: input.blueprintRef.kind,
+        blueprintRefId: input.blueprintRef.id,
+        displayName: input.displayName,
+        summaryJson: JSON.stringify(input.summary),
+        sideKey: input.sideKey ?? null,
+        moduleStateJson: JSON.stringify(input.moduleState ?? {}),
+        status: input.status
+      })
+    );
 
     const entity = this.get(id);
 
@@ -147,24 +118,35 @@ export class SqliteEncounterEntityRepository extends EncounterEntityRepository {
   }
 
   override get(id: string): InstantiatedEncounterEntity | null {
-    const row = this.selectById.get(id);
+    const row = selectRow(
+      this.db
+        .select(ENCOUNTER_ENTITY_COLUMNS)
+        .from(instantiatedEncounterEntities)
+        .where(eq(instantiatedEncounterEntities.id, id)),
+      encounterEntityRow
+    );
 
     return row ? hydrateEncounterEntity(row) : null;
   }
 
   override listByEncounter(encounterId: string): InstantiatedEncounterEntity[] {
-    return this.selectByEncounter.all(encounterId).map(hydrateEncounterEntity);
+    return selectRows(
+      this.db
+        .select(ENCOUNTER_ENTITY_COLUMNS)
+        .from(instantiatedEncounterEntities)
+        .where(eq(instantiatedEncounterEntities.encounterId, encounterId))
+        .orderBy(instantiatedEncounterEntities.createdAt, instantiatedEncounterEntities.id),
+      encounterEntityRow
+    ).map(hydrateEncounterEntity);
   }
 
   override markRemoved(id: string): InstantiatedEncounterEntity | null {
-    this.db
-      .prepare(
-        `UPDATE instantiated_encounter_entities
-         SET status = 'removed',
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(id);
+    runStatement(
+      this.db
+        .update(instantiatedEncounterEntities)
+        .set({ status: 'removed', updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(instantiatedEncounterEntities.id, id))
+    );
 
     return this.get(id);
   }

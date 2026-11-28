@@ -24,9 +24,9 @@ import { CharacterStateProjectionService } from './application/state/character-s
 import { EffectStateService } from './application/state/effect-state.service';
 import { RecoveryStateService } from './application/state/recovery-state.service';
 import { ResourceStateService } from './application/state/resource-state.service';
-import { SqliteCharacterRepository } from './infrastructure/persistence/sqlite-character.repository';
-import { SqliteRuntimeSubjectEffectRepository } from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleCharacterRepository } from './infrastructure/persistence/drizzle-character.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from './infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from './infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { CharacterTools } from './presenters/mcp/character.tools';
 import { EffectTools } from './presenters/mcp/effect.tools';
 import { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
@@ -147,9 +147,11 @@ describe('CharactersModule', () => {
   it('exports the character, effect and resource repository ports, bound to their SQLite adapters, and its services', async () => {
     const consumer = (await compileCharactersModule()).get(CharactersConsumer);
 
-    expect(consumer.characters).toBeInstanceOf(SqliteCharacterRepository);
-    expect(consumer.runtimeSubjectEffects).toBeInstanceOf(SqliteRuntimeSubjectEffectRepository);
-    expect(consumer.runtimeSubjectResources).toBeInstanceOf(SqliteRuntimeSubjectResourceRepository);
+    expect(consumer.characters).toBeInstanceOf(DrizzleCharacterRepository);
+    expect(consumer.runtimeSubjectEffects).toBeInstanceOf(DrizzleRuntimeSubjectEffectRepository);
+    expect(consumer.runtimeSubjectResources).toBeInstanceOf(
+      DrizzleRuntimeSubjectResourceRepository
+    );
     expect(consumer.characterService).toBeInstanceOf(CharacterService);
     expect(consumer.creationService).toBeInstanceOf(CharacterCreationService);
   });

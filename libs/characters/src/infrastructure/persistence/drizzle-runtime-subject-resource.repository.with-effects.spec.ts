@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
-import { SqliteCharacterRepository } from './sqlite-character.repository';
-import { SqliteRuntimeSubjectEffectRepository } from './sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from './sqlite-runtime-subject-resource.repository';
+import { drizzleDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { DrizzleCharacterRepository } from './drizzle-character.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from './drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from './drizzle-runtime-subject-resource.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
@@ -11,8 +11,8 @@ function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
-  const characters = new SqliteCharacterRepository(database);
+  const drizzle = drizzleDatabaseOn(db);
+  const characters = new DrizzleCharacterRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -37,8 +37,8 @@ function seedRuntimeCharacter() {
 
   return {
     db,
-    resourceRepo: new SqliteRuntimeSubjectResourceRepository(database),
-    effectRepo: new SqliteRuntimeSubjectEffectRepository(database)
+    resourceRepo: new DrizzleRuntimeSubjectResourceRepository(drizzle),
+    effectRepo: new DrizzleRuntimeSubjectEffectRepository(drizzle)
   };
 }
 
@@ -94,7 +94,7 @@ describe('character state repositories', () => {
         maxValue: 6,
         visibility: 'public'
       });
-    }).toThrow();
+    }).toThrow("CHECK constraint failed: typeof(current_value) = 'integer' AND current_value >= 0");
 
     expect(() => {
       resourceRepo.upsert({
@@ -104,7 +104,7 @@ describe('character state repositories', () => {
         maxValue: 6.5,
         visibility: 'public'
       });
-    }).toThrow();
+    }).toThrow("CHECK constraint failed: typeof(max_value) = 'integer' AND max_value >= 0");
   });
 
   it('rejects runtime resource values above the maximum', () => {
@@ -118,7 +118,7 @@ describe('character state repositories', () => {
         maxValue: 6,
         visibility: 'public'
       });
-    }).toThrow();
+    }).toThrow('CHECK constraint failed: current_value <= max_value');
   });
 
   it('enforces one active effect per exclusive slot per character', () => {
@@ -202,6 +202,8 @@ describe('character state repositories', () => {
         stateJson: '{}',
         appliedAt: '2026-04-19T10:05:00.000Z'
       });
-    }).toThrow();
+    }).toThrow(
+      'UNIQUE constraint failed: runtime_subject_effect_states.subject_kind, runtime_subject_effect_states.subject_id, runtime_subject_effect_states.exclusive_slot_key'
+    );
   });
 });

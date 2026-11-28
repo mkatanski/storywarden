@@ -5,7 +5,7 @@ import { expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   SqliteNarrativeConsequenceRepository,
   SqliteRelationshipStateRepository,
@@ -360,7 +360,8 @@ describe('createLiveSession', () => {
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
     const database = gameDatabaseOn(db);
-    const characters = new SqliteCharacterRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const characters = new DrizzleCharacterRepository(drizzle);
     const relationships = new SqliteRelationshipStateRepository(database);
     const consequences = new SqliteNarrativeConsequenceRepository(database);
     const threads = new SqliteNarrativeThreadRepository(database);

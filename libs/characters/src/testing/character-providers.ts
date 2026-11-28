@@ -1,4 +1,8 @@
-import type { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/core/database';
+import type {
+  DatabaseOptions,
+  DrizzleDatabase,
+  TransactionRunner
+} from '@storywarden/core/database';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { RulesRepository } from '@storywarden/rules';
 import { AdvancementDerivedStateService } from '../application/advancement/advancement-derived-state.service';
@@ -24,17 +28,17 @@ import { ResourceStateService } from '../application/state/resource-state.servic
 import { FileSystemCharacterCreationConfigs } from '../infrastructure/file-system-character-creation-configs';
 import { FileSystemCharacterSchemas } from '../infrastructure/file-system-character-schemas';
 import { FileSystemCharacterSheetFiles } from '../infrastructure/file-system-character-sheet-files';
-import { SqliteCharacterDerivedStateRepository } from '../infrastructure/persistence/sqlite-character-derived-state.repository';
-import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
-import { SqliteEncounterEntityRepository } from '../infrastructure/persistence/sqlite-encounter-entity.repository';
-import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
-import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
-import { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleCharacterDerivedStateRepository } from '../infrastructure/persistence/drizzle-character-derived-state.repository';
+import { DrizzleCharacterRepository } from '../infrastructure/persistence/drizzle-character.repository';
+import { DrizzleEncounterEntityRepository } from '../infrastructure/persistence/drizzle-encounter-entity.repository';
+import { DrizzleOwnedItemRepository } from '../infrastructure/persistence/drizzle-owned-item.repository';
+import { DrizzlePreparedPowerRepository } from '../infrastructure/persistence/drizzle-prepared-power.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from '../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 
 /** What `CharactersModule` takes from the application: the database, and the ports it injects. */
 export type CharacterProviderInputs = {
-  database: GameDatabase;
+  database: DrizzleDatabase;
   /** Its folder is the data directory the sheet files live in. */
   databaseOptions: DatabaseOptions;
   transaction: TransactionRunner;
@@ -52,11 +56,11 @@ export type CharacterProviderInputs = {
  */
 export function createCharacterProviders(inputs: CharacterProviderInputs) {
   const { database, systems, rulesLookups } = inputs;
-  const characters = new SqliteCharacterRepository(database);
-  const characterDerivedState = new SqliteCharacterDerivedStateRepository(database);
-  const encounterEntities = new SqliteEncounterEntityRepository(database);
-  const runtimeSubjectEffects = new SqliteRuntimeSubjectEffectRepository(database);
-  const runtimeSubjectResources = new SqliteRuntimeSubjectResourceRepository(database);
+  const characters = new DrizzleCharacterRepository(database);
+  const characterDerivedState = new DrizzleCharacterDerivedStateRepository(database);
+  const encounterEntities = new DrizzleEncounterEntityRepository(database);
+  const runtimeSubjectEffects = new DrizzleRuntimeSubjectEffectRepository(database);
+  const runtimeSubjectResources = new DrizzleRuntimeSubjectResourceRepository(database);
   const schemas = new FileSystemCharacterSchemas(systems);
   const characterScope = new CharacterScope(characters);
   const advancementDerivedStateService = new AdvancementDerivedStateService(
@@ -72,8 +76,8 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
   const resourceStateService = new ResourceStateService(runtimeSubjectResources, systems);
   const effectStateService = new EffectStateService(runtimeSubjectEffects, systems);
   const ownedRuntimeCollections = new OwnedRuntimeCollectionsService(
-    new SqliteOwnedItemRepository(database),
-    new SqlitePreparedPowerRepository(database),
+    new DrizzleOwnedItemRepository(database),
+    new DrizzlePreparedPowerRepository(database),
     new AdvancementGrantedPowers(advancementDerivedStateService),
     new OwnedCollectionLegality(characterScope, rulesLookups)
   );

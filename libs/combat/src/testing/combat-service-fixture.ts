@@ -17,9 +17,9 @@ import {
 } from '@storywarden/characters';
 import {
   charactersSystem,
-  SqliteCharacterRepository,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository,
+  DrizzleCharacterRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
@@ -48,7 +48,7 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const progression = new SqliteProgressionRepository(database);
   const combatState = new SqliteCombatStateRepository(database);
-  const characters = new SqliteCharacterRepository(database);
+  const characters = new DrizzleCharacterRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -83,14 +83,14 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
 
   const charactersSystems = new StaticCharactersSystemSource(charactersSystem());
   const effectStateService = new EffectStateService(
-    new SqliteRuntimeSubjectEffectRepository(database),
+    new DrizzleRuntimeSubjectEffectRepository(drizzle),
     charactersSystems
   );
   const characterEffectExpiry = new CharacterEffectExpiry(effectStateService);
   const characterRecovery = new RecoveryStateService(
     charactersSystems,
     new ResourceStateService(
-      new SqliteRuntimeSubjectResourceRepository(database),
+      new DrizzleRuntimeSubjectResourceRepository(drizzle),
       charactersSystems
     ),
     effectStateService,

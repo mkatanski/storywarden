@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { and, eq } from 'drizzle-orm';
 import {
   type PackScopedRef,
   runtimeSubjectKindSchema,
@@ -6,10 +7,12 @@ import {
 } from '@storywarden/shared/domain';
 import { Injectable } from '@nestjs/common';
 import {
-  GameDatabase,
-  type GameDb,
-  prepareRowQuery,
-  type RowQuery
+  DrizzleDatabase,
+  type DrizzleDb,
+  preparedPowerStates,
+  runStatement,
+  selectRow,
+  selectRows
 } from '@storywarden/core/database';
 import type { PreparedPowerState } from '../../domain/owned-collection.types';
 import {
@@ -17,15 +20,26 @@ import {
   type CreatePreparedPowerInput
 } from '../../application/ports/prepared-power.repository';
 
-const preparedPowerRowSchema = z.object({
-  ownerKind: runtimeSubjectKindSchema,
-  ownerId: z.string(),
-  powerRefKind: z.string(),
-  powerRefId: z.string(),
-  preparedAt: z.string()
-});
+const preparedPowerRow = {
+  label: 'prepared power',
+  row: z.object({
+    ownerKind: runtimeSubjectKindSchema,
+    ownerId: z.string(),
+    powerRefKind: z.string(),
+    powerRefId: z.string(),
+    preparedAt: z.string()
+  })
+};
 
-type PreparedPowerSqlRow = z.infer<typeof preparedPowerRowSchema>;
+type PreparedPowerSqlRow = z.infer<typeof preparedPowerRow.row>;
+
+const PREPARED_POWER_COLUMNS = {
+  ownerKind: preparedPowerStates.ownerKind,
+  ownerId: preparedPowerStates.ownerId,
+  powerRefKind: preparedPowerStates.powerRefKind,
+  powerRefId: preparedPowerStates.powerRefId,
+  preparedAt: preparedPowerStates.preparedAt
+};
 
 function hydratePreparedPower(row: PreparedPowerSqlRow): PreparedPowerState {
   return {
@@ -41,55 +55,52 @@ function hydratePreparedPower(row: PreparedPowerSqlRow): PreparedPowerState {
   };
 }
 
-/** The prepared powers in `prepared_power_states`, on the connection `DatabaseModule` provides. */
-@Injectable()
-export class SqlitePreparedPowerRepository extends PreparedPowerRepository {
-  private readonly db: GameDb;
-  private readonly selectOne: RowQuery<PreparedPowerSqlRow>;
-  private readonly selectByOwner: RowQuery<PreparedPowerSqlRow>;
+/** The rows of one owner. */
+function ofOwner(owner: RuntimeSubjectRef) {
+  return and(
+    eq(preparedPowerStates.ownerKind, owner.kind),
+    eq(preparedPowerStates.ownerId, owner.id)
+  );
+}
 
-  constructor(database: GameDatabase) {
+/** The row of one power of one owner. */
+function ofPower(owner: RuntimeSubjectRef, powerRef: PackScopedRef) {
+  return and(
+    ofOwner(owner),
+    eq(preparedPowerStates.powerRefKind, powerRef.kind),
+    eq(preparedPowerStates.powerRefId, powerRef.id)
+  );
+}
+
+/** The prepared powers in `prepared_power_states`, on the Drizzle client `DatabaseModule` provides. */
+@Injectable()
+export class DrizzlePreparedPowerRepository extends PreparedPowerRepository {
+  private readonly db: DrizzleDb;
+
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectOne = prepareRowQuery(this.db, {
-      label: 'prepared power',
-      row: preparedPowerRowSchema,
-      sql: `SELECT
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             power_ref_kind AS powerRefKind,
-             power_ref_id AS powerRefId,
-             prepared_at AS preparedAt
-           FROM prepared_power_states
-           WHERE owner_kind = ? AND owner_id = ? AND power_ref_kind = ? AND power_ref_id = ?`
-    });
-    this.selectByOwner = prepareRowQuery(this.db, {
-      label: 'prepared power',
-      row: preparedPowerRowSchema,
-      sql: `SELECT
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             power_ref_kind AS powerRefKind,
-             power_ref_id AS powerRefId,
-             prepared_at AS preparedAt
-           FROM prepared_power_states
-           WHERE owner_kind = ? AND owner_id = ?
-           ORDER BY power_ref_kind, power_ref_id, prepared_at`
-    });
+    this.db = database.db;
   }
 
   override create(input: CreatePreparedPowerInput): PreparedPowerState {
-    this.db
-      .prepare(
-        `INSERT INTO prepared_power_states (
-           owner_kind,
-           owner_id,
-           power_ref_kind,
-           power_ref_id
-         ) VALUES (?, ?, ?, ?)
-         ON CONFLICT(owner_kind, owner_id, power_ref_kind, power_ref_id) DO NOTHING`
-      )
-      .run(input.owner.kind, input.owner.id, input.powerRef.kind, input.powerRef.id);
+    runStatement(
+      this.db
+        .insert(preparedPowerStates)
+        .values({
+          ownerKind: input.owner.kind,
+          ownerId: input.owner.id,
+          powerRefKind: input.powerRef.kind,
+          powerRefId: input.powerRef.id
+        })
+        .onConflictDoNothing({
+          target: [
+            preparedPowerStates.ownerKind,
+            preparedPowerStates.ownerId,
+            preparedPowerStates.powerRefKind,
+            preparedPowerStates.powerRefId
+          ]
+        })
+    );
 
     const row = this.get(input.owner, input.powerRef);
 
@@ -103,21 +114,33 @@ export class SqlitePreparedPowerRepository extends PreparedPowerRepository {
   }
 
   override get(owner: RuntimeSubjectRef, powerRef: PackScopedRef): PreparedPowerState | null {
-    const row = this.selectOne.get(owner.kind, owner.id, powerRef.kind, powerRef.id);
+    const row = selectRow(
+      this.db
+        .select(PREPARED_POWER_COLUMNS)
+        .from(preparedPowerStates)
+        .where(ofPower(owner, powerRef)),
+      preparedPowerRow
+    );
 
     return row ? hydratePreparedPower(row) : null;
   }
 
   override listByOwner(owner: RuntimeSubjectRef): PreparedPowerState[] {
-    return this.selectByOwner.all(owner.kind, owner.id).map(hydratePreparedPower);
+    return selectRows(
+      this.db
+        .select(PREPARED_POWER_COLUMNS)
+        .from(preparedPowerStates)
+        .where(ofOwner(owner))
+        .orderBy(
+          preparedPowerStates.powerRefKind,
+          preparedPowerStates.powerRefId,
+          preparedPowerStates.preparedAt
+        ),
+      preparedPowerRow
+    ).map(hydratePreparedPower);
   }
 
   override delete(owner: RuntimeSubjectRef, powerRef: PackScopedRef): void {
-    this.db
-      .prepare(
-        `DELETE FROM prepared_power_states
-         WHERE owner_kind = ? AND owner_id = ? AND power_ref_kind = ? AND power_ref_id = ?`
-      )
-      .run(owner.kind, owner.id, powerRef.kind, powerRef.id);
+    runStatement(this.db.delete(preparedPowerStates).where(ofPower(owner, powerRef)));
   }
 }

@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { CharacterScope } from '@storywarden/characters';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { SceneState } from '../../domain/scene.types';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -12,7 +12,12 @@ import { SqliteSessionRepository } from '../../infrastructure/persistence/sqlite
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { SceneTools } from './scene.tools';
 import { DEFAULT_SCENE_STATE } from '../../application/session-records';
-import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import {
+  gameDatabaseOn,
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedSession
+} from '@storywarden/core/testing';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -37,6 +42,7 @@ function setup() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   seedCampaign(db, { id: session.campaignId });
   seedSession(db, { campaignId: session.campaignId, id: session.sessionId });
   const sessions = new SqliteSessionRepository(database);
@@ -46,7 +52,7 @@ function setup() {
     sessions,
     checkpoints,
     eventLog,
-    new CharacterScope(new SqliteCharacterRepository(database))
+    new CharacterScope(new DrizzleCharacterRepository(drizzle))
   );
   const tools = new SceneTools(sessions, checkpointService, checkpoints, eventLog);
 

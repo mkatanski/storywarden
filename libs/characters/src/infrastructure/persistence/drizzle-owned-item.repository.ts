@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
+import { and, eq, sql } from 'drizzle-orm';
 import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
 import {
-  GameDatabase,
-  type GameDb,
+  DrizzleDatabase,
+  type DrizzleDb,
+  ownedItemInstances,
   parseJsonColumn,
-  prepareRowQuery,
-  type RowQuery
+  runStatement,
+  selectRow,
+  selectRows
 } from '@storywarden/core/database';
 import {
   ownedItemLocationValues,
@@ -19,21 +22,38 @@ import {
   type UpdateOwnedItemLocationInput
 } from '../../application/ports/owned-item.repository';
 
-const ownedItemRowSchema = z.object({
-  id: z.string(),
-  ownerKind: runtimeSubjectKindSchema,
-  ownerId: z.string(),
-  itemRefKind: z.string(),
-  itemRefId: z.string(),
-  quantity: z.number().int(),
-  location: z.enum(ownedItemLocationValues),
-  assignmentKey: z.string().nullable(),
-  moduleStateJson: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string()
-});
+const ownedItemRow = {
+  label: 'owned item',
+  row: z.object({
+    id: z.string(),
+    ownerKind: runtimeSubjectKindSchema,
+    ownerId: z.string(),
+    itemRefKind: z.string(),
+    itemRefId: z.string(),
+    quantity: z.number().int(),
+    location: z.enum(ownedItemLocationValues),
+    assignmentKey: z.string().nullable(),
+    moduleStateJson: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string()
+  })
+};
 
-type OwnedItemSqlRow = z.infer<typeof ownedItemRowSchema>;
+type OwnedItemSqlRow = z.infer<typeof ownedItemRow.row>;
+
+const OWNED_ITEM_COLUMNS = {
+  id: ownedItemInstances.id,
+  ownerKind: ownedItemInstances.ownerKind,
+  ownerId: ownedItemInstances.ownerId,
+  itemRefKind: ownedItemInstances.itemRefKind,
+  itemRefId: ownedItemInstances.itemRefId,
+  quantity: ownedItemInstances.quantity,
+  location: ownedItemInstances.location,
+  assignmentKey: ownedItemInstances.assignmentKey,
+  moduleStateJson: ownedItemInstances.moduleStateJson,
+  createdAt: ownedItemInstances.createdAt,
+  updatedAt: ownedItemInstances.updatedAt
+};
 
 // Module state belongs to the system module, so only "a JSON object" is checked here.
 const storedModuleStateSchema = z.record(z.string(), z.unknown());
@@ -61,82 +81,31 @@ function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
   };
 }
 
-/** The owned item instances in `owned_item_instances`, on the connection `DatabaseModule` provides. */
+/** The owned item instances in `owned_item_instances`, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteOwnedItemRepository extends OwnedItemRepository {
-  private readonly db: GameDb;
-  private readonly selectById: RowQuery<OwnedItemSqlRow>;
-  private readonly selectByOwner: RowQuery<OwnedItemSqlRow>;
+export class DrizzleOwnedItemRepository extends OwnedItemRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectById = prepareRowQuery(this.db, {
-      label: 'owned item',
-      row: ownedItemRowSchema,
-      sql: `SELECT
-             id,
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             item_ref_kind AS itemRefKind,
-             item_ref_id AS itemRefId,
-             quantity,
-             location,
-             assignment_key AS assignmentKey,
-             module_state_json AS moduleStateJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM owned_item_instances
-           WHERE id = ?`
-    });
-    this.selectByOwner = prepareRowQuery(this.db, {
-      label: 'owned item',
-      row: ownedItemRowSchema,
-      sql: `SELECT
-             id,
-             owner_kind AS ownerKind,
-             owner_id AS ownerId,
-             item_ref_kind AS itemRefKind,
-             item_ref_id AS itemRefId,
-             quantity,
-             location,
-             assignment_key AS assignmentKey,
-             module_state_json AS moduleStateJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM owned_item_instances
-           WHERE owner_kind = ? AND owner_id = ?
-           ORDER BY created_at, id`
-    });
+    this.db = database.db;
   }
 
   override create(input: CreateOwnedItemInput): OwnedItemInstance {
     const id = input.id ?? randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO owned_item_instances (
-           id,
-           owner_kind,
-           owner_id,
-           item_ref_kind,
-           item_ref_id,
-           quantity,
-           location,
-           assignment_key,
-           module_state_json
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    runStatement(
+      this.db.insert(ownedItemInstances).values({
         id,
-        input.owner.kind,
-        input.owner.id,
-        input.itemRef.kind,
-        input.itemRef.id,
-        input.quantity,
-        input.location,
-        input.assignmentKey ?? null,
-        JSON.stringify(input.moduleState ?? {})
-      );
+        ownerKind: input.owner.kind,
+        ownerId: input.owner.id,
+        itemRefKind: input.itemRef.kind,
+        itemRefId: input.itemRef.id,
+        quantity: input.quantity,
+        location: input.location,
+        assignmentKey: input.assignmentKey ?? null,
+        moduleStateJson: JSON.stringify(input.moduleState ?? {})
+      })
+    );
 
     const row = this.get(id);
 
@@ -148,29 +117,45 @@ export class SqliteOwnedItemRepository extends OwnedItemRepository {
   }
 
   override get(id: string): OwnedItemInstance | null {
-    const row = this.selectById.get(id);
+    const row = selectRow(
+      this.db
+        .select(OWNED_ITEM_COLUMNS)
+        .from(ownedItemInstances)
+        .where(eq(ownedItemInstances.id, id)),
+      ownedItemRow
+    );
 
     return row ? hydrateOwnedItem(row) : null;
   }
 
   override listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[] {
-    return this.selectByOwner.all(owner.kind, owner.id).map(hydrateOwnedItem);
+    return selectRows(
+      this.db
+        .select(OWNED_ITEM_COLUMNS)
+        .from(ownedItemInstances)
+        .where(
+          and(
+            eq(ownedItemInstances.ownerKind, owner.kind),
+            eq(ownedItemInstances.ownerId, owner.id)
+          )
+        )
+        .orderBy(ownedItemInstances.createdAt, ownedItemInstances.id),
+      ownedItemRow
+    ).map(hydrateOwnedItem);
   }
 
   override updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null {
-    this.db
-      .prepare(
-        `UPDATE owned_item_instances
-         SET location = ?,
-             assignment_key = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(
-        input.location,
-        input.location === 'carried' ? null : (input.assignmentKey ?? null),
-        input.id
-      );
+    runStatement(
+      this.db
+        .update(ownedItemInstances)
+        .set({
+          location: input.location,
+          // A value left `undefined` would drop the column from the update; `null` clears it.
+          assignmentKey: input.location === 'carried' ? null : (input.assignmentKey ?? null),
+          updatedAt: sql`CURRENT_TIMESTAMP`
+        })
+        .where(eq(ownedItemInstances.id, input.id))
+    );
 
     return this.get(input.id);
   }

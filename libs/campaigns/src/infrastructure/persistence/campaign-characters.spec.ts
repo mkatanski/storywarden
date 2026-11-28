@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository } from './sqlite-campaign.repository';
-import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { SqliteSessionRepository } from './sqlite-session.repository';
 
 describe('game repositories', () => {
@@ -10,10 +10,11 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const sessions = new SqliteSessionRepository(database);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -88,9 +89,10 @@ describe('game repositories', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const sessions = new SqliteSessionRepository(database);
-    const characters = new SqliteCharacterRepository(database);
+    const characters = new DrizzleCharacterRepository(drizzle);
 
     expect(() =>
       sessions.create({

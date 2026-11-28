@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase } from '@storywarden/core/database';
+import { DrizzleDatabase } from '@storywarden/core/database';
 import type {
   CharacterIdRow,
   CharacterSummary,
@@ -9,19 +9,19 @@ import {
   CharacterRepository,
   type UpsertRuntimeCharacterInput
 } from '../../application/ports/character.repository';
-import { CharacterCommands } from './sqlite-character-repository/commands';
-import { CharacterQueries } from './sqlite-character-repository/queries';
+import { CharacterCommands } from './drizzle-character-repository/commands';
+import { CharacterQueries } from './drizzle-character-repository/queries';
 
-/** The runtime characters in the `runtime_characters` table, on the connection `DatabaseModule` provides. */
+/** The runtime characters in the `runtime_characters` table, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteCharacterRepository extends CharacterRepository {
+export class DrizzleCharacterRepository extends CharacterRepository {
   private readonly queries: CharacterQueries;
   private readonly commands: CharacterCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.queries = new CharacterQueries(database.connection);
-    this.commands = new CharacterCommands(database.connection);
+    this.queries = new CharacterQueries(database.db);
+    this.commands = new CharacterCommands(database.db);
   }
 
   override upsert(input: UpsertRuntimeCharacterInput): void {

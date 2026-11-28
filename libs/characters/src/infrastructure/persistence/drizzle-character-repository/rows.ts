@@ -15,7 +15,7 @@ export const runtimeCharacterRowSchema = z.object({
   derivedCacheJson: z.string()
 });
 
-export type RuntimeCharacterRow = z.infer<typeof runtimeCharacterRowSchema>;
+type RuntimeCharacterRow = z.infer<typeof runtimeCharacterRowSchema>;
 
 /** The `runtime_characters` columns a character summary is built from. */
 export const runtimeCharacterSummaryRowSchema = z.object({
@@ -25,7 +25,7 @@ export const runtimeCharacterSummaryRowSchema = z.object({
   derivedCacheJson: z.string()
 });
 
-export type RuntimeCharacterSummaryRow = z.infer<typeof runtimeCharacterSummaryRowSchema>;
+type RuntimeCharacterSummaryRow = z.infer<typeof runtimeCharacterSummaryRowSchema>;
 
 // The module sheet and derived cache are written from objects; their shape belongs to the system
 // module, so only "a JSON object" is checked here.
