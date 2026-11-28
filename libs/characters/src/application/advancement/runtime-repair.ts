@@ -3,46 +3,53 @@ import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../domain/character-summary';
-import type { CharacterRepository } from '../ports/character.repository';
 import type { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import type { RuntimeCharacter } from '../../domain/character.types';
 import type { AdvancementDerivedStateService } from './advancement-derived-state.service';
-import type { DerivedRuntimeCollectionsView } from '../ports/characters.ports';
+import type {
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView
+} from '../ports/characters.ports';
 
 /** What a rebuild uses of the derived-state service. */
 type DerivedStateRebuildService = Pick<
   AdvancementDerivedStateService,
-  'isEnabled' | 'needsRebuild' | 'compile' | 'upsert'
+  'isEnabled' | 'needsRebuild' | 'compile'
 >;
 
-export function rebuildCharacterDerivedStateIfStale(input: {
+/** A stale derived state compiled again: the compiled state, and the derived cache it produces. */
+export type DerivedStateRebuild = {
+  compiled: CompiledCharacterDerivedState;
+  derivedCache: Record<string, unknown>;
+};
+
+/**
+ * The character's derived state compiled again when the campaign's module compiles advancement and
+ * the stored state is stale, with the derived cache the compiled state and the sheet's summary
+ * produce; `null` when nothing needs a rebuild. It writes nothing: the caller saves the character
+ * and the compiled state.
+ */
+export function compileStaleDerivedState(input: {
   campaign: CampaignContext;
   character: RuntimeCharacter;
   advancementDerivedStateService: DerivedStateRebuildService;
   /** Asked for the advancement lookup only when the character needs a rebuild. */
   rulesLookups: CharacterRulesLookups;
   runtimeCollections?: DerivedRuntimeCollectionsView;
-  characterRepo: Pick<CharacterRepository, 'upsert'>;
   mappings: {
     displayName: string;
     summary: string[];
   };
-}) {
+}): DerivedStateRebuild | null {
   const { campaign } = input;
   const service = input.advancementDerivedStateService;
 
   if (!service.isEnabled(campaign)) {
-    return {
-      rebuilt: false,
-      character: input.character
-    };
+    return null;
   }
 
   if (!service.needsRebuild(campaign, { character: input.character })) {
-    return {
-      rebuilt: false,
-      character: input.character
-    };
+    return null;
   }
 
   const lookup = input.rulesLookups.advancementDerivedStateLookup(campaign.system);
@@ -62,29 +69,14 @@ export function rebuildCharacterDerivedStateIfStale(input: {
   });
 
   if (!compiled) {
-    return {
-      rebuilt: false,
-      character: input.character
-    };
+    return null;
   }
 
-  const summary = summarizeModuleSheet(input.character, input.mappings);
-  const nextCharacter = {
-    ...input.character,
+  return {
+    compiled,
     derivedCache: mergeCharacterSummaryIntoDerivedCache({
       derivedCache: compiled.derivedCacheView,
-      summary
+      summary: summarizeModuleSheet(input.character, input.mappings)
     })
-  };
-
-  input.characterRepo.upsert(nextCharacter);
-  service.upsert({
-    characterId: input.character.id,
-    compiled
-  });
-
-  return {
-    rebuilt: true,
-    character: nextCharacter
   };
 }

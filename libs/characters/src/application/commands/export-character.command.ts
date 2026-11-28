@@ -1,6 +1,6 @@
 import { Command } from '@nestjs/cqrs';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
-import type { SheetRequester } from './reload-character.command';
+import type { SheetRequester } from './sheet-requester';
 
 /**
  * Write a character's module sheet to its campaign YAML file; with a session, log the export when

@@ -66,7 +66,6 @@ export type {
   CharacterDerivedStateRecord
 } from './domain/advancement.types';
 export { CharacterScope } from './application/characters/character-scope';
-export { CharacterNotFoundError } from './domain/character-not-found.error';
 export type { NewCharacterResult } from './application/characters/new-characters';
 export type { ReloadCharacterResult } from './application/characters/campaign-sheets';
 export { AnswerCreationStepCommand } from './application/commands/answer-creation-step.command';
@@ -75,7 +74,7 @@ export { ExportCharacterCommand } from './application/commands/export-character.
 export { ImportCharacterCommand } from './application/commands/import-character.command';
 export { ReconcileCharactersCommand } from './application/commands/reconcile-characters.command';
 export { ReloadCharacterCommand } from './application/commands/reload-character.command';
-export type { SheetRequester } from './application/commands/reload-character.command';
+export type { SheetRequester } from './application/commands/sheet-requester';
 export { StartCharacterDraftCommand } from './application/commands/start-character-draft.command';
 export type { SuggestCharacterCreation } from './application/commands/start-character-draft.command';
 export { ListCharactersQuery } from './application/queries/list-characters.query';

@@ -1,7 +1,12 @@
 import path from 'node:path';
 import { CommandBus, CqrsModule, EventBus, type IEvent, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { CharactersModule, CombatantRemoval, type CharactersSystem } from '@storywarden/characters';
+import {
+  CharacterRulesLookups,
+  CharactersModule,
+  CombatantRemoval,
+  type CharactersSystem
+} from '@storywarden/characters';
 import {
   CharactersPortsModule,
   StaticCharacterRulesLookups,
@@ -23,7 +28,7 @@ const openModules: TestingModule[] = [];
 /**
  * `CharactersModule` on the buses of `CqrsModule` and a database file in `dataDir`, which is also
  * the data directory of the sheet files, over one loaded system module, the given rules lookups
- * and the built-in advancement providers. The module is initialized, so the buses know the
+ * (or static ones over `rules`) and the built-in advancement providers. The module is initialized, so the buses know the
  * handlers; `published` collects every event the handlers publish. `closeCharactersModules`
  * closes it.
  */
@@ -31,6 +36,8 @@ export async function openCharactersModule(input: {
   dataDir: string;
   system: CharactersSystem;
   rules?: StaticCharacterRules;
+  /** Replaces the lookups `rules` would give, such as the ones the registry serves. */
+  rulesLookups?: CharacterRulesLookups;
 }) {
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -43,7 +50,7 @@ export async function openCharactersModule(input: {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(input.system),
         advancementProviders: new BuiltInAdvancementProviders(),
-        rulesLookups: new StaticCharacterRulesLookups(input.rules),
+        rulesLookups: input.rulesLookups ?? new StaticCharacterRulesLookups(input.rules),
         combatantRemoval: new NoCombatants()
       })
     ]

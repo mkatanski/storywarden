@@ -3391,10 +3391,10 @@ The second, by 7.7:
   character's module sheet, its sheet version and its derived cache. `create` starts a player
   character at sheet version 1 (`CharacterCreatedEvent`, completed from a draft or imported),
   `reloadSheet` takes the next sheet version (`CharacterSheetReloadedEvent`), and
-  `refreshDerivedCache` keeps the version (`CharacterDerivedCacheRefreshedEvent`); its state
-  changes only in the handlers of those events. The table holds the whole sheet, so
-  `CharacterRepository` saves the aggregate as it stands (`toRecord()`), at the points the service
-  saved it, and the derived-state document is still written through
+  `refreshDerivedCache` keeps the version (`CharacterDerivedCacheRefreshedEvent`). `create` and
+  `restore` build its first state; after that, it changes only in the handlers of the reload and
+  refresh events. The table holds the whole sheet, so `CharacterRepository` saves the aggregate as
+  it stands (`toRecord()`, a copy), at the points the service saved it, and the derived-state document is still written through
   `AdvancementDerivedStateService.upsert`: the statements and their order are the old ones.
 - **Reconciliation moved onto `RuntimeSubjectState`.** `reconcile(definitions, sheet, trigger)`
   refuses a state that holds resources or active effects the module no longer defines
@@ -3413,8 +3413,10 @@ The second, by 7.7:
   there is a session, and commits the character's and the state's events after it. The export
   and reload commands carry `requestedBy` (`'player'` or `'gm'`): the GM's tools never logged
   `character_exported` or `character_reloaded`, the player's commands did, and both still do so.
-  `CharacterService`, `CharacterCreationService` and `rebuildCharacterDerivedStateIfStale` left
-  the public API; a character outside the campaign is `CharacterNotFoundError`, with the old text.
+  `CharacterService` (with `listSummaries`, which only specs called; `ListCharactersQuery` reads the
+  stored summaries), `CharacterCreationService` and `rebuildCharacterDerivedStateIfStale` left the
+  public API; a character outside the campaign is `CharacterNotFoundError`, with the old text,
+  which stays inside the library.
 - **The creation rules are domain.** `CharacterCreation` (`domain/character-creation.ts`, the old
   service's rules) opens a draft, takes an option or a freeform value at its current step, and
   `answer` takes the option a selection names or, at a step without options, the selection itself,
@@ -3422,9 +3424,12 @@ The second, by 7.7:
   The start command awaits the draft agent's suggestion before its synchronous segment (7.7), and
   drafts stay unsaved: the campaign's handle keeps its active draft, as before.
 - **The startup repair is a command.** `SessionStartup` dispatches `IndexRulesPackCommand` and then
-  `ReconcileCharactersCommand`, which rebuilds each stale derived state, reconciles each character
-  and logs only the reconciliations that changed something, in one transaction, and then
-  publishes the states' events.
+  `ReconcileCharactersCommand`. For each character, in one transaction, it compiles a stale
+  derived state again (`compileStaleDerivedState`, which writes nothing), refreshes the
+  `Character`'s derived cache and saves the character and then the compiled state, the old
+  statements in the old order; it reconciles the character's state and logs only the
+  reconciliations that changed something. Then it publishes each character's events with its
+  state's.
 - **SW-56's item.** The transaction, audit entry and reconciliation sequence that play's
   `character-persistence.ts` repeated for import, creation and reload now lives once in each
   handler; the file is gone and `CharacterHandles` only dispatches.

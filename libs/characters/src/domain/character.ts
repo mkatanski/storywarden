@@ -130,8 +130,8 @@ export class Character extends AggregateRoot<CharacterEvent> {
     this.state = { ...this.state, derivedCache: event.derivedCache };
   }
 
-  /** The character as the repository stores it, and as the rules lookups read it. */
+  /** A copy of the character as the repository stores it, and as the rules lookups read it. */
   toRecord(): CharacterState {
-    return this.state;
+    return { ...this.state };
   }
 }

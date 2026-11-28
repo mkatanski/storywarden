@@ -1,10 +1,11 @@
 import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
 import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
+import { Character } from '../../domain/character';
 import type { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import type { CharacterStateReconciliation } from '../../domain/runtime-subject-state.types';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
-import { rebuildCharacterDerivedStateIfStale } from '../advancement/runtime-repair';
+import { compileStaleDerivedState } from '../advancement/runtime-repair';
 import { CharacterScope } from '../characters/character-scope';
 import { DerivedStateCompiler } from '../characters/derived-state-compiler';
 import { CharacterRepository } from '../ports/character.repository';
@@ -12,6 +13,7 @@ import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import { CharacterReconciliationRecorder } from '../state/character-reconciliation-recorder';
 import { CharacterStateProjectionService } from '../state/character-state-projection.service';
+import { commitCharacterEvents } from './commit-character-events';
 import { ReconcileCharactersCommand } from './reconcile-characters.command';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation): boolean {
@@ -25,8 +27,9 @@ function reconciliationChanged(reconciliation: CharacterStateReconciliation): bo
 
 /**
  * For each character in the session's campaign, in order: rebuilds its derived state when it is
- * stale, reconciles its runtime state, and logs the reconciliation when it changed something, all
- * in one transaction; then publishes the states' events.
+ * stale (the character's derived cache, then the compiled state), reconciles its runtime state,
+ * and logs the reconciliation when it changed something, all in one transaction; then publishes
+ * the events of each character and its state.
  */
 @CommandHandler(ReconcileCharactersCommand)
 export class ReconcileCharactersHandler implements ICommandHandler<ReconcileCharactersCommand> {
@@ -53,32 +56,47 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
 
   private reconcile({ session }: ReconcileCharactersCommand): void {
     const { mappings } = this.systems.get(session.system).character;
-    const states = this.transactions.run(() =>
-      this.scope.list(session).map((character): RuntimeSubjectState => {
-        const repaired = rebuildCharacterDerivedStateIfStale({
-          campaign: session,
-          character,
-          advancementDerivedStateService: this.advancementDerivedStateService,
-          rulesLookups: this.rulesLookups,
-          runtimeCollections: this.derivedState.buildRuntimeCollectionsView(session, character.id),
-          characterRepo: this.characters,
-          mappings
-        });
-        const { reconciliation, state } = this.projectionService.project(session, {
-          character: repaired.character,
-          trigger: 'startup'
-        });
+    const reconciled = this.transactions.run(() =>
+      this.scope
+        .list(session)
+        .map((stored): { character: Character; state: RuntimeSubjectState } => {
+          const character = Character.restore(stored);
+          const rebuild = compileStaleDerivedState({
+            campaign: session,
+            character: stored,
+            advancementDerivedStateService: this.advancementDerivedStateService,
+            rulesLookups: this.rulesLookups,
+            runtimeCollections: this.derivedState.buildRuntimeCollectionsView(
+              session,
+              character.id
+            ),
+            mappings
+          });
 
-        if (reconciliationChanged(reconciliation)) {
-          this.recorder.record(session, { characterId: character.id, reconciliation });
-        }
+          if (rebuild) {
+            character.refreshDerivedCache(rebuild.derivedCache);
+            this.characters.upsert(character.toRecord());
+            this.advancementDerivedStateService.upsert({
+              characterId: character.id,
+              compiled: rebuild.compiled
+            });
+          }
 
-        return state;
-      })
+          const { reconciliation, state } = this.projectionService.project(session, {
+            character: character.toRecord(),
+            trigger: 'startup'
+          });
+
+          if (reconciliationChanged(reconciliation)) {
+            this.recorder.record(session, { characterId: character.id, reconciliation });
+          }
+
+          return { character, state };
+        })
     );
 
-    for (const state of states) {
-      this.publisher.mergeObjectContext(state).commit();
+    for (const { character, state } of reconciled) {
+      commitCharacterEvents(this.publisher, character, state);
     }
   }
 }

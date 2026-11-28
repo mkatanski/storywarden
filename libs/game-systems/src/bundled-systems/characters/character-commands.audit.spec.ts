@@ -17,9 +17,11 @@ import {
 } from '@storywarden/characters';
 import { charactersCampaign, charactersSession } from '@storywarden/characters/testing';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { RegistryCharacterRulesLookups } from '../../infrastructure/system-sources/registry-character-rules-lookups';
 import { closeCharactersModules, openCharactersModule } from '../../testing/characters-module';
-import { builtInAdvancementProviders } from '../../testing/providers';
+import { builtInAdvancementProviders, createGameSystemRegistry } from '../../testing/providers';
 
 const tempDirs: string[] = [];
 
@@ -215,6 +217,67 @@ describe('character commands', () => {
     expect(await queryBus.execute(new ListCharactersQuery(session, 'playable'))).toEqual([
       expect.objectContaining({ id: characterId })
     ]);
+  });
+
+  it('rebuilds a stale derived state at startup through the character, and publishes its event', async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-character-commands-'));
+    tempDirs.push(dataDir);
+    const system = loadSystemModule(
+      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      builtInAdvancementProviders
+    );
+    const { db, commandBus, published } = await openCharactersModule({
+      dataDir,
+      system,
+      rulesLookups: new RegistryCharacterRulesLookups(
+        createGameSystemRegistry(),
+        new BuiltInAdvancementProviders()
+      )
+    });
+    const campaignId = seedCampaign(db, {
+      name: 'Briarbridge',
+      playMode: 'solo',
+      systemModuleId: 'dnd5e-basic',
+      systemModuleVersion: '1.0.0'
+    });
+    const session = charactersSession(
+      charactersCampaign(campaignId, {
+        system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+      }),
+      seedSession(db, { id: 'session_1', campaignId, title: 'Session' })
+    );
+    const { characterId } = await commandBus.execute(
+      new ImportCharacterCommand(session, null, 'briarbridge-cleric')
+    );
+    const storedCache = () =>
+      (
+        db
+          .prepare('SELECT derived_cache_json FROM runtime_characters WHERE id = ?')
+          .get(characterId) as { derived_cache_json: string }
+      ).derived_cache_json;
+    const countDocuments = () =>
+      (
+        db.prepare('SELECT COUNT(*) AS count FROM character_derived_state_documents').get() as {
+          count: number;
+        }
+      ).count;
+    const importedCache = storedCache();
+    db.prepare('DELETE FROM character_derived_state_documents').run();
+    db.prepare("UPDATE runtime_characters SET derived_cache_json = '{}' WHERE id = ?").run(
+      characterId
+    );
+    published.splice(0);
+
+    await commandBus.execute(new ReconcileCharactersCommand(session));
+
+    expect(storedCache()).toBe(importedCache);
+    expect(countDocuments()).toBe(1);
+    expect(published.map((event) => event.constructor.name)).toEqual([
+      'CharacterDerivedCacheRefreshedEvent',
+      ...published.slice(1, -1).map(() => 'ResourceReconciledEvent'),
+      'CharacterStateReconciledEvent'
+    ]);
+    expect(published[0]).toEqual(expect.objectContaining({ characterId }));
   });
 
   it('logs only the startup reconciliations that changed something', async () => {
