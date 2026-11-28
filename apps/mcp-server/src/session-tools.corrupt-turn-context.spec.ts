@@ -108,6 +108,14 @@ describe('SessionTools with a corrupt turn context file', () => {
         promotion: 'gm_context'
       })
     ).rejects.toThrow('Narrative relationship not found: nope');
+    // A refused application never reaches the append that reads the turn.
+    await expect(
+      registry.execute('apply_effect', {
+        characterId: 'pc-1',
+        effectId: 'watchful_focus',
+        reasonCode: 'focus'
+      })
+    ).rejects.toThrow('Character not found: pc-1');
   });
 
   it('reads the turn only when a mutation commits, and fails there', async () => {
@@ -169,6 +177,22 @@ describe('SessionTools with a corrupt turn context file', () => {
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'scene_updated'`).get()
     ).toEqual({ count: 0 });
+    // An effect that applies logs it in the turn, so it fails at the append and writes nothing.
+    await expect(
+      registry.execute('apply_effect', {
+        characterId: 'pc-1',
+        effectId: 'watchful_focus',
+        reasonCode: 'focus'
+      })
+    ).rejects.toThrow(SyntaxError);
+    expect(
+      db
+        .prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'effect_state_changed'`)
+        .get()
+    ).toEqual({ count: 0 });
+    expect(db.prepare(`SELECT COUNT(*) AS count FROM runtime_subject_effect_states`).get()).toEqual(
+      { count: 0 }
+    );
     db.close();
   });
 });

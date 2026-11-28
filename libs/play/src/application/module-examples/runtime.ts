@@ -6,12 +6,9 @@ import {
   CharacterRepository,
   CharacterStateProjectionService,
   createCharacterSchemaValidator,
-  EffectStateService,
-  RecoveryStateService,
-  ResourceStateService,
   type CharacterSchemaValidator
 } from '@storywarden/characters';
-import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
+import type { SessionContext, SystemModulePin } from '@storywarden/shared/domain';
 import { GameSystemRegistry, type ModuleExample } from '@storywarden/game-systems';
 import { campaignContextOf } from '../play-contexts';
 
@@ -23,17 +20,15 @@ import { campaignContextOf } from '../play-contexts';
 export type OpenExampleContext = () => Promise<INestApplicationContext>;
 
 export type ExampleRuntime = {
-  /** The example's campaign, which the resource, effect and recovery services take. */
-  campaign: CampaignContext;
-  /** The example's session, in its turn, which the check and combat commands take. */
+  /** The example's session, in its turn, which the commands take. */
   session: SessionContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
-  /** The context's command bus, which dispatches the check and combat commands. */
+  /**
+   * The context's command bus, which dispatches the check, combat, resource, effect and recovery
+   * commands.
+   */
   commandBus: CommandBus;
-  resourceService: ResourceStateService;
-  effectService: EffectStateService;
-  recoveryService: RecoveryStateService;
   /** Closes the runtime's application context and its in-memory database. */
   close(): Promise<void>;
 };
@@ -110,14 +105,10 @@ export async function createExampleRuntime(
     }
 
     return {
-      campaign,
       session,
       characterSchemaValidator,
       characterRepo,
       commandBus,
-      resourceService: app.get(ResourceStateService),
-      effectService: app.get(EffectStateService),
-      recoveryService: app.get(RecoveryStateService),
       close: () => app.close()
     };
   } catch (error) {

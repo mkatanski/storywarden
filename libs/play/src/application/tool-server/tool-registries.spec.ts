@@ -8,11 +8,7 @@ import {
   SaveCheckpointCommand,
   SessionRepository
 } from '@storywarden/campaigns';
-import {
-  CharacterRepository,
-  EffectStateService,
-  RuntimeSubjectEffectRepository
-} from '@storywarden/characters';
+import { CharacterRepository, RuntimeSubjectEffectRepository } from '@storywarden/characters';
 import {
   closeSessionFixtures,
   createSessionFixture,
@@ -43,7 +39,7 @@ describe('ToolRegistries', () => {
   it('expires elapsed-time effects only on scoped characters when time advances', async () => {
     // reference-adventure@0.1.0 defines signal_mark, an effect that lasts 30 elapsed minutes.
     const fixture = await createSessionFixture('reference-adventure', '0.1.0');
-    const { app, campaign, campaignId, turn } = fixture;
+    const { app, campaignId, turn } = fixture;
     const characters = app.get<CharacterRepository>(CharacterRepository);
     const effects = app.get<RuntimeSubjectEffectRepository>(RuntimeSubjectEffectRepository);
     const seedMarkedCharacter = (id: string, systemModuleVersion: string) => {
@@ -56,10 +52,16 @@ describe('ToolRegistries', () => {
         sheetVersion: 1,
         moduleSheet: {}
       });
-      app.get(EffectStateService).applyEffect(campaign, {
+      // Stored directly: the old pin's character is out of the campaign's scope for the commands.
+      effects.create({
+        id: `signal_mark_${id}`,
         subject: { kind: 'character', id },
         effectId: 'signal_mark',
-        reasonCode: 'test_setup'
+        status: 'active',
+        visibility: 'owner_audit',
+        durationJson: JSON.stringify({ kind: 'elapsed_time', unit: 'minute', remaining: 30 }),
+        stateJson: JSON.stringify({}),
+        appliedAt: '2026-04-19T10:00:00.000Z'
       });
     };
     const activeEffectCount = (id: string) =>

@@ -1,5 +1,13 @@
 import { combatCommandFor } from '@storywarden/combat';
 import {
+  ApplyEffectCommand,
+  ApplyRecoveryCommand,
+  RemoveEffectCommand,
+  RestoreResourceCommand,
+  SetResourceValueCommand,
+  SpendResourceCommand
+} from '@storywarden/characters';
+import {
   ResolveAttackCommand,
   ResolveCheckCommand,
   ResolveContestCommand,
@@ -51,55 +59,70 @@ function runResolutionExample(runtime: ExampleRuntime, example: ExampleOfKind<'r
 function runResourceExample(runtime: ExampleRuntime, example: ExampleOfKind<'resource'>) {
   const payload = asRecord(example.request.payload);
   const method = example.request.method;
+  const { commandBus, session } = runtime;
+  const subject = { kind: 'character' as const, id: String(payload.characterId) };
 
   return method === 'spend'
-    ? runtime.resourceService.spendResource(runtime.campaign, {
-        subject: { kind: 'character', id: String(payload.characterId) },
-        resourceId: String(payload.resourceId),
-        amount: Number(payload.amount),
-        reasonCode: String(payload.reasonCode)
-      })
-    : method === 'restore'
-      ? runtime.resourceService.restoreResource(runtime.campaign, {
-          subject: { kind: 'character', id: String(payload.characterId) },
+    ? commandBus.execute(
+        new SpendResourceCommand(session, {
+          subject,
           resourceId: String(payload.resourceId),
           amount: Number(payload.amount),
           reasonCode: String(payload.reasonCode)
         })
-      : runtime.resourceService.setResourceValue(runtime.campaign, {
-          subject: { kind: 'character', id: String(payload.characterId) },
-          resourceId: String(payload.resourceId),
-          value: Number(payload.value),
-          reasonCode: String(payload.reasonCode)
-        });
+      )
+    : method === 'restore'
+      ? commandBus.execute(
+          new RestoreResourceCommand(session, {
+            subject,
+            resourceId: String(payload.resourceId),
+            amount: Number(payload.amount),
+            reasonCode: String(payload.reasonCode)
+          })
+        )
+      : commandBus.execute(
+          new SetResourceValueCommand(session, {
+            subject,
+            resourceId: String(payload.resourceId),
+            value: Number(payload.value),
+            reasonCode: String(payload.reasonCode)
+          })
+        );
 }
 
 function runEffectExample(runtime: ExampleRuntime, example: ExampleOfKind<'effect'>) {
   const payload = asRecord(example.request.payload);
   const method = example.request.method;
+  const { commandBus, session } = runtime;
 
   return method === 'remove'
-    ? runtime.effectService.removeEffect({
-        effectStateId: String(payload.effectStateId),
-        reasonCode: String(payload.reasonCode)
-      })
-    : runtime.effectService.applyEffect(runtime.campaign, {
-        subject: { kind: 'character', id: String(payload.characterId) },
-        effectId: String(payload.effectId),
-        reasonCode: String(payload.reasonCode),
-        state: asRecord(payload.state)
-      });
+    ? commandBus.execute(
+        new RemoveEffectCommand(session, {
+          effectStateId: String(payload.effectStateId),
+          reasonCode: String(payload.reasonCode)
+        })
+      )
+    : commandBus.execute(
+        new ApplyEffectCommand(session, {
+          subject: { kind: 'character', id: String(payload.characterId) },
+          effectId: String(payload.effectId),
+          reasonCode: String(payload.reasonCode),
+          state: asRecord(payload.state)
+        })
+      );
 }
 
 function runRecoveryExample(runtime: ExampleRuntime, example: ExampleOfKind<'recovery'>) {
   const payload = asRecord(example.request.payload);
 
-  return runtime.recoveryService.applyRecovery(runtime.campaign, {
-    subject: { kind: 'character', id: String(payload.characterId) },
-    recoveryId: String(payload.recoveryId),
-    context: payload.context,
-    reasonCode: String(payload.reasonCode)
-  });
+  return runtime.commandBus.execute(
+    new ApplyRecoveryCommand(runtime.session, {
+      subject: { kind: 'character', id: String(payload.characterId) },
+      recoveryId: String(payload.recoveryId),
+      context: payload.context,
+      reasonCode: String(payload.reasonCode)
+    })
+  );
 }
 
 function runCadenceExample(runtime: ExampleRuntime, example: ExampleOfKind<'cadence'>) {

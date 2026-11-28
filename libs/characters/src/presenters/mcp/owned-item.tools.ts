@@ -20,7 +20,7 @@ import {
   refreshCharacterProjection,
   type CharacterProjectionRefresh
 } from './character-projection';
-import { assertScopedCollectionOwner } from './runtime-subjects';
+import { assertScopedCollectionOwner } from '../../application/runtime-subjects';
 
 const ownedItemLocationSchema = z.enum(['carried', 'equipped', 'assigned']);
 

@@ -1286,8 +1286,11 @@ No `promiseTry` is needed: a handler's `execute` is `async`, and `invokeTool` aw
 a throw anywhere becomes the call's rejection, with the error's own message.
 
 **Command handlers.** `@CommandHandler(X)`, `implements ICommandHandler<X>`, an `async execute`
-that destructures the command. It injects the buses, the ports and the other contexts' services it
-reads, positionally (an `@Injectable()` takes them however many there are). In order:
+that destructures the command. A handler that awaits nothing returns `promiseTry(() => …)`
+(`@storywarden/shared/util`) instead, because `@typescript-eslint/require-await` rejects an `async`
+method without an `await` and a throw must still reject the bus's promise. It injects the buses,
+the ports and the other contexts' services it reads, positionally (an `@Injectable()` takes them
+however many there are). In order:
 
 1. Read what the write does not depend on: data that no other call changes, such as the pinned
    module's profiles or definitions. These reads may be awaited: its own context's through its
@@ -3310,6 +3313,77 @@ open, or had to deviate:
   text, the golden session and `module:check`'s output.
 - **Specs.** Across the workspace the lines with `it(` went from 1287 to 1319 and `expect(` from
   3262 to 3337, counted on `main` with SW-93 and SW-95.
+
+### How SW-94 applied it
+
+Characters on CQRS, in three pull requests: the runtime state of a subject (resources, effects and
+recoveries) first, then the characters themselves (sheets, creation, import, export, reload and
+reconciliation), then owned collections and encounter entities. The first, by 7.7:
+
+- **One aggregate per runtime subject, not per character.** `RuntimeSubjectState`
+  (`domain/runtime-subject-state.ts`) holds the resources and the active effects of one subject, a
+  character or an encounter entity, with `SubjectResource` and `AppliedEffect` as its entities. The
+  issue named it `CharacterState`, but encounter entities hold resources and effects too, and the
+  rules span one subject: an exclusive slot is unique among its active effects, and a recovery
+  changes its resources and then removes its effects. It is not part of a `Character` aggregate: a
+  sheet reload and a spend never need each other's invariants.
+- **Value objects** carry the rules the services held: `ResourcePool` (spend within the pool,
+  restore up to the maximum, set within the range), `ResourceAmount`, `ReasonCode`,
+  `EffectDuration` (the kinds of duration, the countdown against an `ExpiryContext`, which updates a
+  definition accepts), `ExpiryTargets` (an expiry's ids trimmed and deduplicated, no update twice,
+  none both ended and counted down), `RecoveryContext` (the requirements of a recovery) and
+  `RuntimeSubject` (the subject's `kind:id`). `RuntimeStateDefinitions` finds the pinned module's
+  definitions, with the `Unknown … definition` errors. Nine error classes keep every text.
+- **State is stored; events say what to write.** The aggregate applies `ResourceStateChangedEvent`,
+  `EffectAppliedEvent`, `EffectEndedEvent` (superseded, removed or expired),
+  `EffectDurationChangedEvent` and `RecoveryAppliedEvent`. The issue's `EffectStateChangedEvent`
+  became the three effect events, because an application, an ending and a countdown each carry
+  what their own write needs. `RecoveryAppliedEvent` changes nothing and writes nothing; its changes
+  are events of their own. `DrizzleRuntimeSubjectStateRepository` saves the aggregate by writing
+  one statement per uncommitted event, in order, through the two tables' adapters. So the
+  statements are the old ones in the old order (a superseded effect leaves its slot before the new
+  one takes it, which the unique index needs), a restore by a recovery that adds
+  nothing writes nothing, and an effect no rule touches keeps its stored duration text. An effect's
+  duration is parsed only when a rule reads it, as before. The handler commits the events after
+  its transaction. The tables' row ports stay: the queries and the lookups by effect id read
+  through them, and until the second pull request moves reconciliation onto the aggregate,
+  `CharacterStateProjectionService` still writes resource rows through
+  `RuntimeSubjectResourceRepository.upsert`.
+- **Commands and queries.** The resource, effect and recovery tools dispatch `SpendResourceCommand`,
+  `RestoreResourceCommand`, `SetResourceValueCommand`, `ApplyEffectCommand`,
+  `RemoveEffectCommand`, `ExpireEffectsCommand` and `ApplyRecoveryCommand`, and
+  `GetRuntimeStateQuery` and `EvaluateEffectExpiryQuery`. Each handler checks the scope, runs the
+  rules and writes in one synchronous segment, in the old order of checks, inside a transaction
+  of its own where the tool opened one before. `ResourceStateService` and `EffectStateService`
+  are gone.
+- **Combat's two entry points stay.** `CharacterEffectExpiry` and `RecoveryStateService` keep their
+  methods and run on the aggregate inside combat's transaction; their `expire` and `recover` also
+  hand back the saved states, which the expire and recovery commands commit. Through combat they
+  publish nothing, because combat's transaction is still open (7.7, step 3), and combat's own
+  events record the progression that caused the change.
+- **One intended change.** `apply_effect` and `apply_recovery` read the turn at the append, as 7.7
+  asks, instead of before the scope check, so a refused application with a corrupt turn context
+  file reports its own error; the handler specs pin that a refused command never reads the turn,
+  and the MCP server's corrupt turn context spec that a refused `apply_effect` reports its own
+  error and one that applies fails at the append and writes nothing, as `resolve_check` does.
+- **One difference in statement order.** An `expire_effects` call whose effects belong to several
+  subjects writes each subject's statements together, in the order the call first names the
+  subject; the rows, the result and the `effects_expired` entry are unchanged.
+- **The module example harness** dispatches the resource, effect and recovery commands with the
+  example's session, as it does the check commands since SW-91: those examples now also write their
+  audit entries, and a character outside the example's campaign is refused as the tools refuse it.
+  Every example's result is unchanged.
+- **Specs.** The services' behaviour specs run through the buses (`resource-commands.spec.ts`,
+  `effect-commands.spec.ts`; the expiry rules through `CharacterEffectExpiry`), with
+  `openRuntimeStateSpec` and `openRuntimeState` from characters' `testing/`. The tool specs run the
+  tools on those handlers with their assertions, and check the dispatched commands. The module
+  specs of the libraries that import `CharactersModule` import `CqrsModule.forRoot()`. Before the
+  services went, a throwaway harness made the same 57 tool calls (29 of them refused) on `main` and
+  on this branch, on a copy of `reference-adventure` with an effect that rejects its slot and two
+  more recoveries, and compared every result, every error text, the 32 event log rows and every
+  resource and effect row: equal. Only the errors' classes differ, as in SW-91. Across the
+  workspace the lines with `it(` went from 1552 to 1600 and `expect(` from 3337 to 3498, on top of
+  SW-93, SW-95 and SW-96.
 
 ### Where this spec adds to the spike
 

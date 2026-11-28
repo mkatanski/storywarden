@@ -3,6 +3,13 @@ import { AuditModule } from '@storywarden/audit';
 import { RulesModule } from '@storywarden/rules';
 import { AdvancementDerivedStateService } from './application/advancement/advancement-derived-state.service';
 import { CharacterCreationService } from './application/characters/character-creation.service';
+import { ApplyEffectHandler } from './application/commands/apply-effect.handler';
+import { ApplyRecoveryHandler } from './application/commands/apply-recovery.handler';
+import { ExpireEffectsHandler } from './application/commands/expire-effects.handler';
+import { RemoveEffectHandler } from './application/commands/remove-effect.handler';
+import { RestoreResourceHandler } from './application/commands/restore-resource.handler';
+import { SetResourceValueHandler } from './application/commands/set-resource-value.handler';
+import { SpendResourceHandler } from './application/commands/spend-resource.handler';
 import { CharacterScope } from './application/characters/character-scope';
 import { CharacterService } from './application/characters/character.service';
 import { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
@@ -20,13 +27,14 @@ import { OwnedItemRepository } from './application/ports/owned-item.repository';
 import { PreparedPowerRepository } from './application/ports/prepared-power.repository';
 import { RuntimeSubjectEffectRepository } from './application/ports/runtime-subject-effect.repository';
 import { RuntimeSubjectResourceRepository } from './application/ports/runtime-subject-resource.repository';
+import { RuntimeSubjectStateRepository } from './application/ports/runtime-subject-state.repository';
+import { EvaluateEffectExpiryHandler } from './application/queries/evaluate-effect-expiry.handler';
+import { GetRuntimeStateHandler } from './application/queries/get-runtime-state.handler';
 import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
 import { CharacterStateProjectionService } from './application/state/character-state-projection.service';
-import { EffectStateService } from './application/state/effect-state.service';
 import { RecoveryStateService } from './application/state/recovery-state.service';
-import { ResourceStateService } from './application/state/resource-state.service';
 import { FileSystemCharacterCreationConfigs } from './infrastructure/file-system-character-creation-configs';
 import { FileSystemCharacterSchemas } from './infrastructure/file-system-character-schemas';
 import { FileSystemCharacterSheetFiles } from './infrastructure/file-system-character-sheet-files';
@@ -37,6 +45,7 @@ import { DrizzleOwnedItemRepository } from './infrastructure/persistence/drizzle
 import { DrizzlePreparedPowerRepository } from './infrastructure/persistence/drizzle-prepared-power.repository';
 import { DrizzleRuntimeSubjectEffectRepository } from './infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { DrizzleRuntimeSubjectResourceRepository } from './infrastructure/persistence/drizzle-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectStateRepository } from './infrastructure/persistence/drizzle-runtime-subject-state.repository';
 import { CharacterTools } from './presenters/mcp/character.tools';
 import { EffectTools } from './presenters/mcp/effect.tools';
 import { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
@@ -49,8 +58,10 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
  * The characters context: every campaign's characters, their creation, YAML sheets and derived
  * state, the runtime resources, effects and recoveries of every runtime subject, owned items and
  * prepared powers, and encounter entities; and their tools. Its services are singletons that take
- * the campaign or session of each call. It injects four ports other contexts implement, which the
- * application binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
+ * the campaign or session of each call. Each change of a subject's resources and effects is a
+ * command, and each read of them a query, whose handlers the buses of the root module's
+ * `CqrsModule` find here. It injects four ports other contexts implement, which the application
+ * binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
  * (game-systems) and `CombatantRemoval` (combat).
  */
 @Module({
@@ -68,17 +79,25 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
       provide: RuntimeSubjectResourceRepository,
       useClass: DrizzleRuntimeSubjectResourceRepository
     },
+    { provide: RuntimeSubjectStateRepository, useClass: DrizzleRuntimeSubjectStateRepository },
     { provide: CharacterSchemas, useClass: FileSystemCharacterSchemas },
     { provide: CharacterCreationConfigs, useClass: FileSystemCharacterCreationConfigs },
     { provide: CharacterSheetFiles, useClass: FileSystemCharacterSheetFiles },
     CharacterScope,
     AdvancementDerivedStateService,
     CharacterStateProjectionService,
-    ResourceStateService,
-    EffectStateService,
     RecoveryStateService,
     CharacterEffectExpiry,
     CharacterReconciliationRecorder,
+    GetRuntimeStateHandler,
+    EvaluateEffectExpiryHandler,
+    SpendResourceHandler,
+    RestoreResourceHandler,
+    SetResourceValueHandler,
+    ApplyEffectHandler,
+    RemoveEffectHandler,
+    ExpireEffectsHandler,
+    ApplyRecoveryHandler,
     AdvancementGrantedPowers,
     OwnedCollectionLegality,
     OwnedRuntimeCollectionsService,
@@ -102,8 +121,6 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     CharacterScope,
     AdvancementDerivedStateService,
     CharacterStateProjectionService,
-    ResourceStateService,
-    EffectStateService,
     RecoveryStateService,
     CharacterEffectExpiry,
     CharacterReconciliationRecorder,

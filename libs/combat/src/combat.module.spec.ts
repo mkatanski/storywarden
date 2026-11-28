@@ -53,7 +53,8 @@ const openModules: TestingModule[] = [];
 async function compileCombatModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The root module's buses, which the rules tools of the imported `RulesModule` inject.
+      // The root module's buses: the handlers of the imported `CharactersModule` register on them,
+      // and the rules tools of the imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({

@@ -1,75 +1,141 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
-import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
-import { charactersCampaign } from '../../testing/characters-contexts';
-import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
-import { CharacterEffectExpiry } from './character-effect-expiry';
-import { EffectStateService } from './effect-state.service';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { charactersSystem } from '../../testing/characters-systems';
+import { closeRuntimeState, openRuntimeStateSpec } from '../../testing/runtime-state-fixture';
 
-const campaign = charactersCampaign('campaign-1');
+afterEach(closeRuntimeState);
 
 const context = { kind: 'step_advanced', counter: 'round', amount: 1 } as const;
-const evaluation = {
-  expiringEffectIds: ['effect_1'],
-  durationUpdates: [
-    {
-      effectStateId: 'effect_2',
-      duration: { kind: 'step_count' as const, counter: 'round', remaining: 1 }
-    }
-  ]
-};
+const pc1: RuntimeSubjectRef = { kind: 'character', id: 'pc_1' };
+const wolf: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
 
-function expiryOver() {
-  const db = createDatabase(':memory:');
-  runMigrations(db);
-  const effects = new EffectStateService(
-    new DrizzleRuntimeSubjectEffectRepository(drizzleDatabaseOn(db)),
-    new StaticCharactersSystemSource(charactersSystem())
+/**
+ * The expiry over `pc_1`, in scope, and the encounter entity `wolf_1`, each with a `guard` that
+ * runs two more rounds and a `haste` that runs one more.
+ */
+async function expiryOver() {
+  const spec = await openRuntimeStateSpec(
+    charactersSystem({
+      effects: {
+        effects: [
+          {
+            id: 'guard',
+            visibility: 'public',
+            exclusiveBehavior: 'reject',
+            duration: { kind: 'step_count', counter: 'round', amount: 2 }
+          },
+          {
+            id: 'haste',
+            visibility: 'gm_hidden',
+            exclusiveBehavior: 'reject',
+            duration: { kind: 'step_count', counter: 'round', amount: 1 }
+          }
+        ]
+      }
+    })
   );
-  const evaluateEffectExpiry = vi
-    .spyOn(effects, 'evaluateEffectExpiry')
-    .mockImplementation(() => evaluation);
-  const expireEffects = vi.spyOn(effects, 'expireEffects').mockImplementation(() => ({
-    expiredEffectIds: ['effect_1'],
-    durationUpdates: [],
-    reasonCode: 'cadence_progressed'
-  }));
+  const effects = spec.providers.runtimeSubjectEffects;
 
-  return { evaluateEffectExpiry, expireEffects, expiry: new CharacterEffectExpiry(effects) };
+  for (const [index, subject] of [pc1, wolf].entries()) {
+    for (const [effectId, remaining] of [
+      ['guard', 2],
+      ['haste', 1]
+    ] as const) {
+      effects.create({
+        id: `${subject.id}_${effectId}`,
+        subject,
+        effectId,
+        status: 'active',
+        visibility: effectId === 'guard' ? 'public' : 'gm_hidden',
+        durationJson: JSON.stringify({ kind: 'step_count', counter: 'round', remaining }),
+        stateJson: JSON.stringify({}),
+        appliedAt: `2026-04-19T10:0${String(index)}:00.000Z`
+      });
+    }
+  }
+
+  return { ...spec, expiry: spec.providers.characterEffectExpiry, effects };
 }
 
 describe('CharacterEffectExpiry', () => {
-  it("evaluates a character's effects with the effect service", () => {
-    const { evaluateEffectExpiry, expiry } = expiryOver();
-    const input = { subject: { kind: 'character' as const, id: 'pc_1' }, context };
+  it("evaluates a character's effects against what passed", async () => {
+    const { expiry } = await expiryOver();
 
-    expect(expiry.evaluateEffectExpiry(input)).toBe(evaluation);
-    expect(evaluateEffectExpiry).toHaveBeenCalledWith(input);
+    expect(expiry.evaluateEffectExpiry({ subject: pc1, context })).toEqual({
+      expiringEffectIds: ['pc_1_haste'],
+      durationUpdates: [
+        {
+          effectStateId: 'pc_1_guard',
+          duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+        }
+      ]
+    });
   });
 
-  it("leaves an encounter entity's effects alone", () => {
-    const { evaluateEffectExpiry, expiry } = expiryOver();
+  it("leaves an encounter entity's effects alone", async () => {
+    const { expiry, providers } = await expiryOver();
+    const load = vi.spyOn(providers.runtimeSubjectStates, 'load');
+
+    expect(expiry.evaluateEffectExpiry({ subject: wolf, context })).toEqual({
+      expiringEffectIds: [],
+      durationUpdates: []
+    });
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("expires effects and counts others down, publishing nothing in the caller's transaction", async () => {
+    const { expiry, effects, campaign, published } = await expiryOver();
 
     expect(
-      expiry.evaluateEffectExpiry({
-        subject: { kind: 'encounter_entity', id: 'wolf_1' },
-        context
+      expiry.expireEffects(campaign, {
+        effectStateIds: ['pc_1_haste'],
+        durationUpdates: [
+          {
+            effectStateId: 'pc_1_guard',
+            duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+          }
+        ],
+        reasonCode: 'cadence_progressed'
       })
-    ).toEqual({ expiringEffectIds: [], durationUpdates: [] });
-    expect(evaluateEffectExpiry).not.toHaveBeenCalled();
+    ).toEqual({
+      expiredEffectIds: ['pc_1_haste'],
+      durationUpdates: [
+        {
+          effectStateId: 'pc_1_guard',
+          duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+        }
+      ],
+      reasonCode: 'cadence_progressed'
+    });
+    expect(effects.get('pc_1_haste')).toMatchObject({ status: 'expired' });
+    expect(effects.get('pc_1_guard')).toMatchObject({
+      status: 'active',
+      durationJson: JSON.stringify({ kind: 'step_count', counter: 'round', remaining: 1 })
+    });
+    expect(published).toEqual([]);
   });
 
-  it('expires effects with the effect service', () => {
-    const { expireEffects, expiry } = expiryOver();
-    const input = {
-      effectStateIds: ['effect_1'],
-      durationUpdates: [],
-      reasonCode: 'cadence_progressed'
-    };
+  it('expires the effects of several subjects, and hands back each saved state once', async () => {
+    const { expiry, effects, campaign } = await expiryOver();
 
-    expect(expiry.expireEffects(campaign, input).expiredEffectIds).toEqual(['effect_1']);
-    expect(expireEffects).toHaveBeenCalledWith(campaign, input);
+    const { result, states } = expiry.expire(campaign, {
+      effectStateIds: ['pc_1_haste', 'wolf_1_haste', 'pc_1_guard'],
+      durationUpdates: [
+        {
+          effectStateId: 'wolf_1_guard',
+          duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+        }
+      ],
+      reasonCode: 'round_ended'
+    });
+
+    expect(result.expiredEffectIds).toEqual(['pc_1_haste', 'wolf_1_haste', 'pc_1_guard']);
+    expect(states.map((state) => state.subjectRef)).toEqual([pc1, wolf]);
+    expect(
+      ['pc_1_haste', 'wolf_1_haste', 'pc_1_guard', 'wolf_1_guard'].map(
+        (effectStateId) => effects.get(effectStateId)?.status
+      )
+    ).toEqual(['expired', 'expired', 'expired', 'active']);
   });
 });
