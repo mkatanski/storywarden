@@ -1,20 +1,11 @@
-import { z } from 'zod';
-import { progressionScopeTypeSchema } from '../../../domain/progression-record.types';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import {
+  counterRowSchema,
+  type CounterKey,
+  type CounterState
+} from '../../../domain/combat-state.types';
 
-const counterRowSchema = z.object({
-  scopeType: progressionScopeTypeSchema,
-  scopeId: z.string(),
-  counterKey: z.string(),
-  value: z.number().int()
-});
-
-export type CounterState = z.infer<typeof counterRowSchema>;
-
-/** One scope's value of one counter. */
-export type CounterKey = Omit<CounterState, 'value'>;
-
-/** Cadence counter values (rounds and other steps) per scope. */
+/** Counter values (rounds and other steps) per scope. */
 export class CounterStateTable {
   private readonly selectCounter: RowQuery<CounterState>;
   private readonly selectCountersBySession: RowQuery<CounterState>;

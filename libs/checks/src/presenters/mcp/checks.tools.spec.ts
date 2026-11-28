@@ -1,6 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { ChecksService } from '../../application/checks.service';
 import type {
   AttackResolutionResult,
@@ -11,6 +12,13 @@ import type {
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { ChecksTools } from './checks.tools';
 
+/** The session the tools serve, in a turn: a check's event still carries no turn metadata. */
+const session: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1',
+  turn: { turnId: 'turn-1', policyVersionId: 1 }
+};
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };
 const roll = {
@@ -70,7 +78,7 @@ function setup(overrides: Partial<ChecksServiceFake> = {}) {
     ...overrides
   };
   const eventLog = createFakeEventLog();
-  const tools = new ChecksTools('session-1', checksService, eventLog);
+  const tools = new ChecksTools(() => session, checksService, eventLog);
 
   return { eventLog, checksService, registry: createToolRegistry([tools]) };
 }
@@ -123,20 +131,20 @@ describe('resolution tools', () => {
       })
     ).resolves.toMatchObject({ kind: 'contest' });
 
-    expect(checksService.resolveCheck).toHaveBeenCalledWith({
+    expect(checksService.resolveCheck).toHaveBeenCalledWith(session, {
       profileId: 'stealth',
       actorSubject,
       actor: { source: 'rolled', seed: 7 },
       target: { kind: 'dc', value: 12, visibility: 'public' }
     });
-    expect(checksService.resolveSave).toHaveBeenCalledWith({
+    expect(checksService.resolveSave).toHaveBeenCalledWith(session, {
       profileId: 'dex-save',
       actorSubject,
       actor: { source: 'rolled', seed: 8 },
       target: { kind: 'dc', value: 13, visibility: 'public' },
       requestedClassification: 'success_with_cost'
     });
-    expect(checksService.resolveContest).toHaveBeenCalledWith({
+    expect(checksService.resolveContest).toHaveBeenCalledWith(session, {
       profileId: 'grapple',
       actorSubject,
       opponentSubject,
@@ -167,6 +175,7 @@ describe('resolution tools', () => {
     });
 
     expect(resolveAttack.mock.calls[0]).toStrictEqual([
+      session,
       {
         profileId: 'longsword',
         actorSubject,

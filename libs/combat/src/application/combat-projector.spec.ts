@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 import { CombatProjector } from './combat-projector';
 import type { CombatDefinitionsDocument } from '../domain/combat.types';
@@ -24,7 +24,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -36,7 +36,7 @@ describe('CombatProjector', () => {
       title: 'Session 1'
     });
 
-    const projector = new CombatProjector(combatState, combatDefinitions);
+    const projector = new CombatProjector(combatState);
 
     projector.applyRecords(sessionId, [
       {
@@ -185,7 +185,7 @@ describe('CombatProjector', () => {
       }
     ]);
 
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_1',
         activeCombatantId: 'pc_1',
@@ -243,7 +243,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -255,10 +255,11 @@ describe('CombatProjector', () => {
       title: 'Session 2'
     });
 
-    const projector = new CombatProjector(combatState, {
+    const definitions: CombatDefinitionsDocument = {
       ...combatDefinitions,
       counters: [{ id: 'exchange' }]
-    });
+    };
+    const projector = new CombatProjector(combatState);
 
     projector.applyRecords(sessionId, [
       {
@@ -309,7 +310,7 @@ describe('CombatProjector', () => {
       }
     ]);
 
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_exchange',
         primaryCounter: {
@@ -324,7 +325,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -336,7 +337,7 @@ describe('CombatProjector', () => {
       title: 'Session Subject Seam'
     });
 
-    const projector = new CombatProjector(combatState, combatDefinitions);
+    const projector = new CombatProjector(combatState);
 
     projector.applyRecords(sessionId, [
       {
@@ -383,7 +384,7 @@ describe('CombatProjector', () => {
       })
     ]);
     expect(combatState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty('characterId');
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_subject',
         combatants: [
@@ -403,7 +404,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -451,15 +452,16 @@ describe('CombatProjector', () => {
       metadataJson: '{}'
     });
 
-    const projector = new CombatProjector(combatState, {
+    const definitions: CombatDefinitionsDocument = {
       ...combatDefinitions,
       restKinds: [
         { id: 'breather', completionRecoveries: ['breather'] },
         { id: 'camp', completionRecoveries: [] }
       ]
-    });
+    };
+    const projector = new CombatProjector(combatState);
 
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
       activeTravel: {
         paceId: 'steady'
       },
@@ -474,7 +476,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -486,13 +488,14 @@ describe('CombatProjector', () => {
       title: 'Session 4'
     });
 
-    const projector = new CombatProjector(combatState, {
+    const definitions: CombatDefinitionsDocument = {
       ...combatDefinitions,
       restKinds: [
         { id: 'breather', completionRecoveries: ['breather'] },
         { id: 'camp', completionRecoveries: [] }
       ]
-    });
+    };
+    const projector = new CombatProjector(combatState);
 
     projector.applyRecords(sessionId, [
       {
@@ -577,7 +580,7 @@ describe('CombatProjector', () => {
         )
         .get('rest_1') as { status: string } | undefined
     ).toEqual({ status: 'interrupted' });
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
       activeTravel: {
         paceId: 'cautious'
       },
@@ -592,7 +595,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -604,7 +607,7 @@ describe('CombatProjector', () => {
       title: 'Session 5'
     });
 
-    const projector = new CombatProjector(combatState, combatDefinitions);
+    const projector = new CombatProjector(combatState);
 
     projector.applyRecords(sessionId, [
       {
@@ -700,7 +703,7 @@ describe('CombatProjector', () => {
       }
     ]);
 
-    expect(projector.buildSnapshot(sessionId)).toMatchObject({
+    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_1',
         activeCombatantId: null,

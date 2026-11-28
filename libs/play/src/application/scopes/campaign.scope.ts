@@ -6,7 +6,6 @@ import type {
 } from '@storywarden/characters';
 import type { LoadedSystemModule } from '@storywarden/game-systems';
 import { NarrativeCampaignModule } from '@storywarden/narrative';
-import { ResolutionCampaignModule } from '@storywarden/checks';
 import { createRulesPackFromModule, type RulesPack } from '@storywarden/rules';
 import type { AppScope } from './app.scope';
 
@@ -41,7 +40,6 @@ export class CampaignScope {
   readonly generateCharacterSuggestion: SuggestCharacterCreation | undefined;
   readonly rulesPack: RulesPack;
   readonly narrative: NarrativeCampaignModule;
-  readonly resolution: ResolutionCampaignModule;
 
   /**
    * Builds the campaign-scope modules on the app scope, each after the modules it receives.
@@ -70,10 +68,5 @@ export class CampaignScope {
       characters: appScope.characters.characters,
       campaign: appScope.campaign
     });
-    this.resolution = new ResolutionCampaignModule(
-      this.campaignContext,
-      system,
-      appScope.characters.subjectSheets
-    );
   }
 }

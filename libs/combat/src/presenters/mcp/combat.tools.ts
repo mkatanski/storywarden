@@ -1,6 +1,8 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { CombatService } from '../../application/combat.service';
+import type { CombatCommand, CombatMutationResult } from '../../domain/combat.types';
 import {
   characterSubjectRefInputSchema,
   nonEmptyStringInputSchema,
@@ -177,12 +179,16 @@ const interruptRestInput = z.object({
 });
 
 /**
- * The tools for the session's cadence: combat, initiative, time, travel and rest. Each mutating
- * tool spreads its parsed input into one `CombatCommand`. Parsed input carries no keys for absent
- * optional fields, so the command omits them instead of setting them to `undefined`.
+ * The tools for the session's combat state: combat, initiative, time, travel and rest. Each
+ * mutating tool spreads its parsed input into one `CombatCommand`. Parsed input carries no keys for
+ * absent optional fields, so the command omits them instead of setting them to `undefined`.
  */
 export class CombatTools {
-  constructor(private readonly combatService: Pick<CombatService, 'getCombatState' | 'execute'>) {}
+  constructor(
+    /** The session the tools serve, with the turn in progress at the moment of the call. */
+    private readonly session: () => SessionContext,
+    private readonly combatService: Pick<CombatService, 'getCombatState' | 'execute'>
+  ) {}
 
   @Tool({
     name: 'get_cadence_state',
@@ -191,7 +197,7 @@ export class CombatTools {
     output: combatSnapshotSchema
   })
   getCombatState(): Promise<z.output<typeof combatSnapshotSchema>> {
-    return promiseTry(() => this.combatService.getCombatState());
+    return promiseTry(() => this.combatService.getCombatState(this.session()));
   }
 
   @Tool({
@@ -203,7 +209,7 @@ export class CombatTools {
   startCombat(
     input: z.output<typeof startCombatInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'start_combat', ...input });
+    return this.execute({ kind: 'start_combat', ...input });
   }
 
   @Tool({
@@ -215,7 +221,7 @@ export class CombatTools {
   endCombat(
     input: z.output<typeof endCombatInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'end_combat', ...input });
+    return this.execute({ kind: 'end_combat', ...input });
   }
 
   @Tool({
@@ -227,7 +233,7 @@ export class CombatTools {
   addCombatant(
     input: z.output<typeof addCombatantInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'add_combatant', ...input });
+    return this.execute({ kind: 'add_combatant', ...input });
   }
 
   @Tool({
@@ -239,7 +245,7 @@ export class CombatTools {
   removeCombatant(
     input: z.output<typeof removeCombatantInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'remove_combatant', ...input });
+    return this.execute({ kind: 'remove_combatant', ...input });
   }
 
   @Tool({
@@ -251,7 +257,7 @@ export class CombatTools {
   setInitiativeOrder(
     input: z.output<typeof setInitiativeOrderInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'set_initiative_order', ...input });
+    return this.execute({ kind: 'set_initiative_order', ...input });
   }
 
   @Tool({
@@ -263,7 +269,7 @@ export class CombatTools {
   advanceRound(
     input: z.output<typeof advanceRoundInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'advance_round', ...input });
+    return this.execute({ kind: 'advance_round', ...input });
   }
 
   @Tool({
@@ -275,7 +281,7 @@ export class CombatTools {
   startCombatTurn(
     input: z.output<typeof combatTurnInputSchema>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'start_combat_turn', ...input });
+    return this.execute({ kind: 'start_combat_turn', ...input });
   }
 
   @Tool({
@@ -287,7 +293,7 @@ export class CombatTools {
   endCombatTurn(
     input: z.output<typeof combatTurnInputSchema>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'end_combat_turn', ...input });
+    return this.execute({ kind: 'end_combat_turn', ...input });
   }
 
   @Tool({
@@ -299,7 +305,7 @@ export class CombatTools {
   consumeActionSlot(
     input: z.output<typeof consumeActionSlotInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'consume_action_slot', ...input });
+    return this.execute({ kind: 'consume_action_slot', ...input });
   }
 
   @Tool({
@@ -311,7 +317,7 @@ export class CombatTools {
   advanceTime(
     input: z.output<typeof advanceTimeInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'advance_time', ...input });
+    return this.execute({ kind: 'advance_time', ...input });
   }
 
   @Tool({
@@ -323,7 +329,7 @@ export class CombatTools {
   setTravelPace(
     input: z.output<typeof setTravelPaceInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'set_travel_pace', ...input });
+    return this.execute({ kind: 'set_travel_pace', ...input });
   }
 
   @Tool({
@@ -335,7 +341,7 @@ export class CombatTools {
   startRest(
     input: z.output<typeof startRestInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'start_rest', ...input });
+    return this.execute({ kind: 'start_rest', ...input });
   }
 
   @Tool({
@@ -347,7 +353,7 @@ export class CombatTools {
   completeRest(
     input: z.output<typeof completeRestInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'complete_rest', ...input });
+    return this.execute({ kind: 'complete_rest', ...input });
   }
 
   @Tool({
@@ -359,6 +365,11 @@ export class CombatTools {
   interruptRest(
     input: z.output<typeof interruptRestInput>
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute({ kind: 'interrupt_rest', ...input });
+    return this.execute({ kind: 'interrupt_rest', ...input });
+  }
+
+  /** Runs the command in the session as it is at this call. */
+  private execute(command: CombatCommand): Promise<CombatMutationResult> {
+    return this.combatService.execute(this.session(), command);
   }
 }

@@ -1,18 +1,11 @@
-import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const sessionCombatRowSchema = z.object({
-  sessionId: z.string(),
-  activeEncounterId: z.string().nullable(),
-  activeTravelStateId: z.string().nullable(),
-  activeRestStateId: z.string().nullable(),
-  lastProgressionSequence: z.number().int()
-});
-
-export type SessionCombatState = z.infer<typeof sessionCombatRowSchema>;
+import {
+  sessionCombatRowSchema,
+  type SessionCombatState
+} from '../../../domain/combat-state.types';
 
 /**
- * Per-session cadence pointers: the active encounter, travel and rest, and the last applied
+ * Per-session combat pointers: the active encounter, travel and rest, and the last applied
  * sequence.
  */
 export class SessionStateTable {

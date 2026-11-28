@@ -1,37 +1,36 @@
 import { randomUUID } from 'node:crypto';
-import type { CombatDefinitionsDocument, CombatMutationResult } from '../../../domain/combat.types';
+import type { CombatMutationResult } from '../../../domain/combat.types';
 import type { CombatCommandByKind, CombatCommandHandlers } from '../command-dispatch';
 import type { ProgressionCommitter } from '../commit';
 import { parseActiveRestMetadata } from '../../../domain/progression-record.types';
 import { getActiveRestState, getKnownRestKind } from '../guards';
 import { uniqueCharacterSubjects } from '../rest-subjects';
-import type { CombatStateReader } from '../types';
-
-export type RestCommandsDeps = {
-  sessionId: string;
-  combatState: CombatStateReader;
-  combatDefinitions: CombatDefinitionsDocument;
-  committer: ProgressionCommitter;
-};
+import type { CombatCall, CombatStateReader } from '../types';
 
 /** The session's rest commands: start, complete and interrupt a rest. */
 export class RestCommands {
-  constructor(private readonly deps: RestCommandsDeps) {}
+  constructor(
+    private readonly combatState: CombatStateReader,
+    private readonly committer: ProgressionCommitter
+  ) {}
 
   handlers(): Pick<CombatCommandHandlers, 'start_rest' | 'complete_rest' | 'interrupt_rest'> {
     return {
-      start_rest: (command) => this.startRest(command),
-      complete_rest: (command) => this.completeRest(command),
-      interrupt_rest: (command) => this.interruptRest(command)
+      start_rest: (call, command) => this.startRest(call, command),
+      complete_rest: (call, command) => this.completeRest(call, command),
+      interrupt_rest: (call, command) => this.interruptRest(call, command)
     };
   }
 
-  private startRest(command: CombatCommandByKind['start_rest']): CombatMutationResult {
-    getKnownRestKind(this.deps.combatDefinitions, command.restKindId);
-    return this.deps.committer.commit([
+  private startRest(
+    call: CombatCall,
+    command: CombatCommandByKind['start_rest']
+  ): CombatMutationResult {
+    getKnownRestKind(call.definitions, command.restKindId);
+    return this.committer.commit(call, [
       {
         scopeType: 'session',
-        scopeId: this.deps.sessionId,
+        scopeId: call.session.sessionId,
         kind: 'rest_started',
         payload: {
           restStateId: command.restStateId ?? randomUUID(),
@@ -42,22 +41,25 @@ export class RestCommands {
     ]);
   }
 
-  private completeRest(command: CombatCommandByKind['complete_rest']): CombatMutationResult {
+  private completeRest(
+    call: CombatCall,
+    command: CombatCommandByKind['complete_rest']
+  ): CombatMutationResult {
     const activeRest = getActiveRestState(
-      this.deps.combatState,
-      this.deps.sessionId,
+      this.combatState,
+      call.session.sessionId,
       command.restStateId
     );
-    const restKind = getKnownRestKind(this.deps.combatDefinitions, activeRest.restKindId);
+    const restKind = getKnownRestKind(call.definitions, activeRest.restKindId);
     const activeRestMetadata = parseActiveRestMetadata(
       activeRest.restStateId,
       activeRest.metadataJson
     );
 
-    return this.deps.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'session',
-        scopeId: this.deps.sessionId,
+        scopeId: call.session.sessionId,
         kind: 'rest_completed',
         payload: {
           restStateId: command.restStateId,
@@ -72,17 +74,20 @@ export class RestCommands {
     ]);
   }
 
-  private interruptRest(command: CombatCommandByKind['interrupt_rest']): CombatMutationResult {
+  private interruptRest(
+    call: CombatCall,
+    command: CombatCommandByKind['interrupt_rest']
+  ): CombatMutationResult {
     const activeRest = getActiveRestState(
-      this.deps.combatState,
-      this.deps.sessionId,
+      this.combatState,
+      call.session.sessionId,
       command.restStateId
     );
 
-    return this.deps.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'session',
-        scopeId: this.deps.sessionId,
+        scopeId: call.session.sessionId,
         kind: 'rest_interrupted',
         payload: {
           restStateId: command.restStateId,

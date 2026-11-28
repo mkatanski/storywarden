@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import type { EventLogRepository } from '@storywarden/audit';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { CheckResult } from '../../domain/check.types';
 import type { ChecksService } from '../../application/checks.service';
 import {
@@ -139,13 +140,14 @@ function checkEventVisibility(result: CheckResult) {
 }
 
 /**
- * The tools that resolve checks, saves, attacks and contests through the campaign's resolution
- * service, and log each result in the session's event log, hidden from players when its roll or
- * its target is hidden.
+ * The tools that resolve checks, saves, attacks and contests in the session's campaign through the
+ * checks service, and log each result in the session's event log, hidden from players when its
+ * roll or its target is hidden.
  */
 export class ChecksTools {
   constructor(
-    private readonly sessionId: string,
+    /** The session the tools serve, as it is at the moment of the call. */
+    private readonly session: () => SessionContext,
     private readonly checksService: Pick<
       ChecksService,
       'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
@@ -162,7 +164,11 @@ export class ChecksTools {
   resolveCheck(
     input: z.output<typeof resolveCheckInput>
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => this.logResult(this.checksService.resolveCheck(input)));
+    return promiseTry(() => {
+      const session = this.session();
+
+      return this.logResult(session, this.checksService.resolveCheck(session, input));
+    });
   }
 
   @Tool({
@@ -174,7 +180,11 @@ export class ChecksTools {
   resolveSave(
     input: z.output<typeof resolveSaveInput>
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => this.logResult(this.checksService.resolveSave(input)));
+    return promiseTry(() => {
+      const session = this.session();
+
+      return this.logResult(session, this.checksService.resolveSave(session, input));
+    });
   }
 
   @Tool({
@@ -186,7 +196,11 @@ export class ChecksTools {
   resolveAttack(
     input: z.output<typeof resolveAttackInput>
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => this.logResult(this.checksService.resolveAttack(input)));
+    return promiseTry(() => {
+      const session = this.session();
+
+      return this.logResult(session, this.checksService.resolveAttack(session, input));
+    });
   }
 
   @Tool({
@@ -198,12 +212,16 @@ export class ChecksTools {
   resolveContest(
     input: z.output<typeof resolveContestInput>
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => this.logResult(this.checksService.resolveContest(input)));
+    return promiseTry(() => {
+      const session = this.session();
+
+      return this.logResult(session, this.checksService.resolveContest(session, input));
+    });
   }
 
-  private logResult<T extends CheckResult>(result: T): T {
+  private logResult<T extends CheckResult>(session: SessionContext, result: T): T {
     this.eventLog.append(
-      this.sessionId,
+      session.sessionId,
       'resolution_resolved',
       result,
       checkEventVisibility(result)

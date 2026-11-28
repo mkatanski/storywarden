@@ -54,23 +54,23 @@ describe('CombatService encounter roster', () => {
       }
     ]
   ])('keeps the action slots of the combatants that stay after %s', async (_kind, command) => {
-    const { service, combatState } = seedCombatService();
+    const { service, session, combatState } = seedCombatService();
 
-    await service.execute(startCombat);
-    await service.execute({
+    await service.execute(session, startCombat);
+    await service.execute(session, {
       kind: 'consume_action_slot',
       encounterId: 'enc_1',
       combatantId: 'pc_1',
       slotKey: 'main'
     });
-    await service.execute(command);
+    await service.execute(session, command);
 
     expect(combatState.listCombatantSlots('enc_1', 'pc_1')).toEqual([
       { slotKey: 'main', state: 'consumed' },
       { slotKey: 'response', state: 'open' }
     ]);
     await expect(
-      service.execute({
+      service.execute(session, {
         kind: 'consume_action_slot',
         encounterId: 'enc_1',
         combatantId: 'pc_1',
@@ -80,10 +80,10 @@ describe('CombatService encounter roster', () => {
   });
 
   it('rejects a start_combat roster that names a combatant id twice, and commits nothing', async () => {
-    const { service, progression, sessionId } = seedCombatService();
+    const { service, session, progression, sessionId } = seedCombatService();
 
     await expect(
-      service.execute({
+      service.execute(session, {
         ...startCombat,
         combatants: [nim, { ...bandit, combatantId: 'pc_1' }],
         initiativeOrder: [{ combatantId: 'pc_1', rank: 1 }]
@@ -93,18 +93,22 @@ describe('CombatService encounter roster', () => {
   });
 
   it('rejects start_combat with the id of an active or ended encounter, and commits nothing', async () => {
-    const { service, progression, combatState, sessionId } = seedCombatService();
+    const { service, session, progression, combatState, sessionId } = seedCombatService();
 
-    await service.execute(startCombat);
+    await service.execute(session, startCombat);
     const recordCount = progression.listBySession(sessionId).length;
 
-    await expect(service.execute(startCombat)).rejects.toThrow('Encounter already exists: enc_1');
+    await expect(service.execute(session, startCombat)).rejects.toThrow(
+      'Encounter already exists: enc_1'
+    );
 
-    await service.execute({ kind: 'end_combat', encounterId: 'enc_1' });
+    await service.execute(session, { kind: 'end_combat', encounterId: 'enc_1' });
     const endedRecordCount = progression.listBySession(sessionId).length;
 
     expect(endedRecordCount).toBe(recordCount + 1);
-    await expect(service.execute(startCombat)).rejects.toThrow('Encounter already exists: enc_1');
+    await expect(service.execute(session, startCombat)).rejects.toThrow(
+      'Encounter already exists: enc_1'
+    );
     expect(progression.listBySession(sessionId)).toHaveLength(endedRecordCount);
     expect(combatState.getEncounter('enc_1')).toMatchObject({ status: 'ended' });
   });
@@ -118,16 +122,16 @@ describe('CombatService encounter roster', () => {
   ])(
     'rejects add_combatant with the id of %s in the encounter, and commits nothing',
     async (_status, before) => {
-      const { service, progression, sessionId } = seedCombatService();
+      const { service, session, progression, sessionId } = seedCombatService();
 
-      await service.execute(startCombat);
+      await service.execute(session, startCombat);
       for (const command of before) {
-        await service.execute(command);
+        await service.execute(session, command);
       }
       const recordCount = progression.listBySession(sessionId).length;
 
       await expect(
-        service.execute({
+        service.execute(session, {
           kind: 'add_combatant',
           encounterId: 'enc_1',
           combatantId: 'npc_1',

@@ -220,7 +220,7 @@ describe('createPersistentToolRegistry', () => {
     const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const entities = new SqliteEncounterEntityRepository(database);

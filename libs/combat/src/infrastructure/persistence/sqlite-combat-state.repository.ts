@@ -1,93 +1,31 @@
-import type { GameDb } from '@storywarden/core/database';
-import {
-  CombatantSlotStateTable,
-  type CombatantSlotState
-} from './sqlite-combat-state-repository/combatant-slot-state';
-import {
-  CombatantStateTable,
-  type EncounterCombatantState
-} from './sqlite-combat-state-repository/combatant-state';
-import {
-  CounterStateTable,
-  type CounterKey,
-  type CounterState
-} from './sqlite-combat-state-repository/counter-state';
-import {
-  ElapsedStateTable,
-  type ElapsedIncrement,
-  type ElapsedKey,
-  type ElapsedState
-} from './sqlite-combat-state-repository/elapsed-state';
-import {
-  EncounterStateTable,
-  type EncounterState
-} from './sqlite-combat-state-repository/encounter-state';
-import { RestStateTable, type RestState } from './sqlite-combat-state-repository/rest-state';
-import {
-  SessionStateTable,
-  type SessionCombatState
-} from './sqlite-combat-state-repository/session-state';
-import { TravelStateTable, type TravelState } from './sqlite-combat-state-repository/travel-state';
-
-export type { CombatantSlotState } from './sqlite-combat-state-repository/combatant-slot-state';
-export type { EncounterCombatantState } from './sqlite-combat-state-repository/combatant-state';
-export type { CounterKey, CounterState } from './sqlite-combat-state-repository/counter-state';
-export type {
+import { Injectable } from '@nestjs/common';
+import { GameDatabase } from '@storywarden/core/database';
+import { CombatStateRepository } from '../../application/ports/combat-state.repository';
+import type {
+  CombatantSlotState,
+  CounterKey,
+  CounterState,
   ElapsedIncrement,
   ElapsedKey,
-  ElapsedState
-} from './sqlite-combat-state-repository/elapsed-state';
-export type { EncounterState } from './sqlite-combat-state-repository/encounter-state';
-export type { RestState } from './sqlite-combat-state-repository/rest-state';
-export type { SessionCombatState } from './sqlite-combat-state-repository/session-state';
-export type { TravelState } from './sqlite-combat-state-repository/travel-state';
+  ElapsedState,
+  EncounterCombatantState,
+  EncounterState,
+  RestState,
+  SessionCombatState,
+  TravelState
+} from '../../domain/combat-state.types';
+import { CombatantSlotStateTable } from './sqlite-combat-state-repository/combatant-slot-state';
+import { CombatantStateTable } from './sqlite-combat-state-repository/combatant-state';
+import { CounterStateTable } from './sqlite-combat-state-repository/counter-state';
+import { ElapsedStateTable } from './sqlite-combat-state-repository/elapsed-state';
+import { EncounterStateTable } from './sqlite-combat-state-repository/encounter-state';
+import { RestStateTable } from './sqlite-combat-state-repository/rest-state';
+import { SessionStateTable } from './sqlite-combat-state-repository/session-state';
+import { TravelStateTable } from './sqlite-combat-state-repository/travel-state';
 
-/**
- * The projected cadence state of every session: the session pointers, elapsed time, counters,
- * encounters with their combatants and action slots, travel and rest. The projector writes it
- * from progression records; the cadence service reads it to check commands.
- */
-export interface CombatStateRepository {
-  upsertSession(input: SessionCombatState): void;
-  getSession(sessionId: string): SessionCombatState | null;
-  /** Adds to the scope's elapsed total for the unit, starting from zero. */
-  addElapsed(input: ElapsedIncrement): void;
-  getElapsed(input: ElapsedKey): ElapsedState | null;
-  /** The elapsed totals of the session and of its encounters, combatants and characters. */
-  listElapsedBySession(sessionId: string): ElapsedState[];
-  setCounter(input: CounterState): void;
-  getCounter(input: CounterKey): CounterState | null;
-  /** The counters of the session and of its encounters, combatants and characters. */
-  listCountersBySession(sessionId: string): CounterState[];
-  upsertEncounter(input: EncounterState): void;
-  getEncounter(encounterId: string): EncounterState | null;
-  /**
-   * Makes `combatants` the encounter's whole roster. The combatants that leave are deleted with
-   * their action slots; the ones that stay keep their slots. Throws, and writes nothing, when
-   * `combatants` names a combatant id twice.
-   */
-  replaceCombatants(
-    encounterId: string,
-    combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
-  ): void;
-  /** In initiative order, then by display name. */
-  listEncounterCombatants(encounterId: string): EncounterCombatantState[];
-  /** Replaces every action slot of the combatant. */
-  replaceCombatantSlots(
-    encounterId: string,
-    combatantId: string,
-    slots: CombatantSlotState[]
-  ): void;
-  listCombatantSlots(encounterId: string, combatantId: string): CombatantSlotState[];
-  upsertTravelState(input: TravelState): void;
-  /** The session's active travel, if it is still active. */
-  getActiveTravelState(sessionId: string): TravelState | null;
-  upsertRestState(input: RestState): void;
-  /** The session's active rest, if it is still in progress. */
-  getActiveRestState(sessionId: string): RestState | null;
-}
-
-export class SqliteCombatStateRepository implements CombatStateRepository {
+/** The projected combat state in SQLite: one table class per table, over one connection. */
+@Injectable()
+export class SqliteCombatStateRepository extends CombatStateRepository {
   private readonly sessions: SessionStateTable;
   private readonly elapsed: ElapsedStateTable;
   private readonly counters: CounterStateTable;
@@ -97,7 +35,9 @@ export class SqliteCombatStateRepository implements CombatStateRepository {
   private readonly travel: TravelStateTable;
   private readonly rests: RestStateTable;
 
-  constructor(db: GameDb) {
+  constructor(database: GameDatabase) {
+    super();
+    const db = database.connection;
     this.sessions = new SessionStateTable(db);
     this.elapsed = new ElapsedStateTable(db);
     this.counters = new CounterStateTable(db);
@@ -108,58 +48,58 @@ export class SqliteCombatStateRepository implements CombatStateRepository {
     this.rests = new RestStateTable(db);
   }
 
-  upsertSession(input: SessionCombatState): void {
+  override upsertSession(input: SessionCombatState): void {
     this.sessions.upsert(input);
   }
 
-  getSession(sessionId: string): SessionCombatState | null {
+  override getSession(sessionId: string): SessionCombatState | null {
     return this.sessions.get(sessionId);
   }
 
-  addElapsed(input: ElapsedIncrement): void {
+  override addElapsed(input: ElapsedIncrement): void {
     this.elapsed.add(input);
   }
 
-  getElapsed(input: ElapsedKey): ElapsedState | null {
+  override getElapsed(input: ElapsedKey): ElapsedState | null {
     return this.elapsed.get(input);
   }
 
-  listElapsedBySession(sessionId: string): ElapsedState[] {
+  override listElapsedBySession(sessionId: string): ElapsedState[] {
     return this.elapsed.listBySession(sessionId);
   }
 
-  setCounter(input: CounterState): void {
+  override setCounter(input: CounterState): void {
     this.counters.set(input);
   }
 
-  getCounter(input: CounterKey): CounterState | null {
+  override getCounter(input: CounterKey): CounterState | null {
     return this.counters.get(input);
   }
 
-  listCountersBySession(sessionId: string): CounterState[] {
+  override listCountersBySession(sessionId: string): CounterState[] {
     return this.counters.listBySession(sessionId);
   }
 
-  upsertEncounter(input: EncounterState): void {
+  override upsertEncounter(input: EncounterState): void {
     this.encounters.upsert(input);
   }
 
-  getEncounter(encounterId: string): EncounterState | null {
+  override getEncounter(encounterId: string): EncounterState | null {
     return this.encounters.get(encounterId);
   }
 
-  replaceCombatants(
+  override replaceCombatants(
     encounterId: string,
     combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
   ): void {
     this.combatants.replace(encounterId, combatants);
   }
 
-  listEncounterCombatants(encounterId: string): EncounterCombatantState[] {
+  override listEncounterCombatants(encounterId: string): EncounterCombatantState[] {
     return this.combatants.list(encounterId);
   }
 
-  replaceCombatantSlots(
+  override replaceCombatantSlots(
     encounterId: string,
     combatantId: string,
     slots: CombatantSlotState[]
@@ -167,23 +107,23 @@ export class SqliteCombatStateRepository implements CombatStateRepository {
     this.combatantSlots.replace(encounterId, combatantId, slots);
   }
 
-  listCombatantSlots(encounterId: string, combatantId: string): CombatantSlotState[] {
+  override listCombatantSlots(encounterId: string, combatantId: string): CombatantSlotState[] {
     return this.combatantSlots.list(encounterId, combatantId);
   }
 
-  upsertTravelState(input: TravelState): void {
+  override upsertTravelState(input: TravelState): void {
     this.travel.upsert(input);
   }
 
-  getActiveTravelState(sessionId: string): TravelState | null {
+  override getActiveTravelState(sessionId: string): TravelState | null {
     return this.travel.getActive(sessionId);
   }
 
-  upsertRestState(input: RestState): void {
+  override upsertRestState(input: RestState): void {
     this.rests.upsert(input);
   }
 
-  getActiveRestState(sessionId: string): RestState | null {
+  override getActiveRestState(sessionId: string): RestState | null {
     return this.rests.getActive(sessionId);
   }
 }

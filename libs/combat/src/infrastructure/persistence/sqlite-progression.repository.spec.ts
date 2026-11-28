@@ -9,10 +9,11 @@ describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
-    const progression = new SqliteProgressionRepository(db);
-    const combatState = new SqliteCombatStateRepository(db);
+    const turns = new SqliteTurnRepository(database);
+    const progression = new SqliteProgressionRepository(database);
+    const combatState = new SqliteCombatStateRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -126,6 +127,7 @@ describe('progression and cadence repositories', () => {
   it('replaces a roster by deleting only the combatants that leave, with their action slots', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -134,7 +136,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const combatant = (combatantId: string) => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -175,6 +177,7 @@ describe('progression and cadence repositories', () => {
   it('refuses a roster that names a combatant id twice, and leaves the roster as it was', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -183,7 +186,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const combatant = (combatantId: string, participationStatus: 'active' | 'removed') => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -229,8 +232,9 @@ describe('progression and cadence repositories', () => {
   it('enforces encounter roster membership for active combatants and slot rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const combatState = new SqliteCombatStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(database);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',

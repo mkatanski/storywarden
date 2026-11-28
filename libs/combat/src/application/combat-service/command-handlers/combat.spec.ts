@@ -1,15 +1,13 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import {
-  createCombatDefinitions,
-  seedCombatService
-} from '../../../testing/combat-service-fixture';
+import { seedCombatService } from '../../../testing/combat-service-fixture';
+import { createCombatDefinitions } from '../../../testing/combat-systems';
 
 describe('CombatService', () => {
   it('starts combat, opens slots, and mirrors progression events', async () => {
-    const { service, progression, eventLog, sessionId } = seedCombatService();
+    const { service, session, progression, eventLog, sessionId } = seedCombatService();
 
-    const result = await service.execute({
+    const result = await service.execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -76,13 +74,13 @@ describe('CombatService', () => {
   });
 
   it('uses the first module-defined counter as the encounter primary counter', async () => {
-    const { service } = seedCombatService({
-      combatDefinitions: createCombatDefinitions({
+    const { service, session } = seedCombatService({
+      definitions: createCombatDefinitions({
         counters: [{ id: 'exchange' }, { id: 'round' }]
       })
     });
 
-    const result = await service.execute({
+    const result = await service.execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'exchange',
@@ -108,9 +106,9 @@ describe('CombatService', () => {
   });
 
   it('clears the active combatant and its slots when that combatant is removed', async () => {
-    const { service } = seedCombatService();
+    const { service, session } = seedCombatService();
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -135,7 +133,7 @@ describe('CombatService', () => {
       activeCombatantId: 'pc_1'
     });
 
-    const result = await service.execute({
+    const result = await service.execute(session, {
       kind: 'remove_combatant',
       encounterId: 'enc_1',
       combatantId: 'pc_1'
@@ -157,9 +155,9 @@ describe('CombatService', () => {
   });
 
   it('records an added combatant with its roster fields only', async () => {
-    const { service, progression, sessionId } = seedCombatService();
+    const { service, session, progression, sessionId } = seedCombatService();
 
-    await service.execute({
+    await service.execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -173,7 +171,7 @@ describe('CombatService', () => {
       initiativeOrder: [{ combatantId: 'pc_1', rank: 1, score: 15 }],
       activeCombatantId: 'pc_1'
     });
-    await service.execute({
+    await service.execute(session, {
       kind: 'add_combatant',
       encounterId: 'enc_1',
       combatantId: 'npc_1',

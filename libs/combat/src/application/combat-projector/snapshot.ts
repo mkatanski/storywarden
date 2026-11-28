@@ -1,5 +1,5 @@
 import type { CombatDefinitionsDocument, CombatSnapshot } from '../../domain/combat.types';
-import type { CombatStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 import { getPrimaryEncounterCounterKey } from '../../domain/combat-definitions';
 
 function toSnapshotTravelState(
@@ -28,11 +28,11 @@ function toSnapshotRestState(
 }
 
 function toPrimaryEncounterCounter(input: {
-  combatDefinitions: CombatDefinitionsDocument;
+  definitions: CombatDefinitionsDocument;
   state: CombatStateRepository;
   encounterId: string;
 }): NonNullable<CombatSnapshot['activeEncounter']>['primaryCounter'] {
-  const counterKey = getPrimaryEncounterCounterKey(input.combatDefinitions);
+  const counterKey = getPrimaryEncounterCounterKey(input.definitions);
 
   if (!counterKey) {
     return null;
@@ -51,7 +51,7 @@ function toPrimaryEncounterCounter(input: {
 
 export function buildCombatSnapshot(
   state: CombatStateRepository,
-  combatDefinitions: CombatDefinitionsDocument,
+  definitions: CombatDefinitionsDocument,
   sessionId: string
 ): CombatSnapshot {
   const session = state.getSession(sessionId);
@@ -60,7 +60,7 @@ export function buildCombatSnapshot(
     : null;
   const primaryCounter = activeEncounter
     ? toPrimaryEncounterCounter({
-        combatDefinitions,
+        definitions,
         state,
         encounterId: activeEncounter.encounterId
       })

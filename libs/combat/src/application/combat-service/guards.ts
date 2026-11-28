@@ -86,26 +86,20 @@ export function assertNewCombatant(
   }
 }
 
-export function assertKnownCounter(
-  combatDefinitions: CombatDefinitionsDocument,
-  counterKey: string
-) {
-  if (!hasCombatCounter(combatDefinitions, counterKey)) {
+export function assertKnownCounter(definitions: CombatDefinitionsDocument, counterKey: string) {
+  if (!hasCombatCounter(definitions, counterKey)) {
     throw new Error(`Unknown cadence counter: ${counterKey}`);
   }
 }
 
-export function assertKnownTravelPace(
-  combatDefinitions: CombatDefinitionsDocument,
-  paceId: string
-) {
-  if (!hasTravelPace(combatDefinitions, paceId)) {
+export function assertKnownTravelPace(definitions: CombatDefinitionsDocument, paceId: string) {
+  if (!hasTravelPace(definitions, paceId)) {
     throw new Error(`Unknown travel pace: ${paceId}`);
   }
 }
 
-export function getKnownRestKind(combatDefinitions: CombatDefinitionsDocument, restKindId: string) {
-  const restKind = getRestKindDefinition(combatDefinitions, restKindId);
+export function getKnownRestKind(definitions: CombatDefinitionsDocument, restKindId: string) {
+  const restKind = getRestKindDefinition(definitions, restKindId);
 
   if (!restKind) {
     throw new Error(`Unknown rest kind: ${restKindId}`);

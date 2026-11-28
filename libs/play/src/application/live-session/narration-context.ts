@@ -28,7 +28,7 @@ export type NarrationContextDeps = {
   sessions: SessionRepository;
   eventLog: EventLogRepository;
   rules: RulesRepository;
-  /** The campaign whose characters make up the party. */
+  /** The campaign whose characters make up the party, and whose pin the combat state reads. */
   campaign: CampaignContext;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
@@ -98,7 +98,7 @@ export function buildNarrationContext(
     contextPacket: buildContextPacket({
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
-      cadence: combatService.getCombatState(),
+      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
       narrative: deps.narrativeContextService.buildNarrativeContext({
         sceneRefIds: {
           npcIds: scene.activeNpcIds,
@@ -138,7 +138,7 @@ export function buildLifecycleContext(
     contextPacket: buildContextPacket({
       rules: [],
       scene,
-      cadence: combatService.getCombatState(),
+      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
       narrative: deps.narrativeContextService.buildNarrativeContext({
         sceneRefIds: {
           npcIds: scene.activeNpcIds,

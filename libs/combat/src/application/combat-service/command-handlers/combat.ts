@@ -17,7 +17,7 @@ import {
   assertRosterContainsCombatant,
   assertUniqueCombatantIds
 } from '../guards';
-import type { CombatStateReader } from '../types';
+import type { CombatCall, CombatStateReader } from '../types';
 
 type CombatCommandKind =
   | 'start_combat'
@@ -31,12 +31,12 @@ type CombatCommandKind =
   | 'consume_action_slot';
 
 function getActionSlotOpenRecords(
-  combatDefinitions: CombatDefinitionsDocument,
+  definitions: CombatDefinitionsDocument,
   encounterId: string,
   combatantId: string,
   trigger: 'combat_started' | 'turn_started' | 'round_advanced'
 ): Array<ProgressionRecordDraftByKind['action_slot_opened']> {
-  return combatDefinitions.actionSlots
+  return definitions.actionSlots
     .filter((slot) => slot.refreshOn.includes(trigger))
     .map((slot) => ({
       scopeType: 'combatant',
@@ -73,33 +73,35 @@ function getCombatantAddedRecord(
 export class CombatCommands {
   constructor(
     private readonly combatState: CombatStateReader,
-    private readonly combatDefinitions: CombatDefinitionsDocument,
     private readonly committer: ProgressionCommitter
   ) {}
 
   handlers(): Pick<CombatCommandHandlers, CombatCommandKind> {
     return {
-      start_combat: (command) => this.startCombat(command),
-      end_combat: (command) => this.endCombat(command),
-      add_combatant: (command) => this.addCombatant(command),
-      remove_combatant: (command) => this.removeCombatant(command),
-      set_initiative_order: (command) => this.setInitiativeOrder(command),
-      advance_round: (command) => this.advanceRound(command),
-      start_combat_turn: (command) => this.startCombatTurn(command),
-      end_combat_turn: (command) => this.endCombatTurn(command),
-      consume_action_slot: (command) => this.consumeActionSlot(command)
+      start_combat: (call, command) => this.startCombat(call, command),
+      end_combat: (call, command) => this.endCombat(call, command),
+      add_combatant: (call, command) => this.addCombatant(call, command),
+      remove_combatant: (call, command) => this.removeCombatant(call, command),
+      set_initiative_order: (call, command) => this.setInitiativeOrder(call, command),
+      advance_round: (call, command) => this.advanceRound(call, command),
+      start_combat_turn: (call, command) => this.startCombatTurn(call, command),
+      end_combat_turn: (call, command) => this.endCombatTurn(call, command),
+      consume_action_slot: (call, command) => this.consumeActionSlot(call, command)
     };
   }
 
-  private startCombat(command: CombatCommandByKind['start_combat']): CombatMutationResult {
-    assertKnownCounter(this.combatDefinitions, command.counterKey);
+  private startCombat(
+    call: CombatCall,
+    command: CombatCommandByKind['start_combat']
+  ): CombatMutationResult {
+    assertKnownCounter(call.definitions, command.counterKey);
     assertUniqueCombatantIds(command.combatants);
     assertRosterContainsCombatant(command.combatants, command.activeCombatantId);
     assertInitiativeOrderReferencesRoster(command.initiativeOrder, command.combatants);
     const encounterId = command.encounterId ?? randomUUID();
     assertNewEncounter(this.combatState, encounterId);
 
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: encounterId,
@@ -134,13 +136,13 @@ export class CombatCommands {
         }
       },
       ...getActionSlotOpenRecords(
-        this.combatDefinitions,
+        call.definitions,
         encounterId,
         command.activeCombatantId,
         'turn_started'
       ),
       ...getActionSlotOpenRecords(
-        this.combatDefinitions,
+        call.definitions,
         encounterId,
         command.activeCombatantId,
         'round_advanced'
@@ -148,9 +150,12 @@ export class CombatCommands {
     ]);
   }
 
-  private endCombat(command: CombatCommandByKind['end_combat']): CombatMutationResult {
+  private endCombat(
+    call: CombatCall,
+    command: CombatCommandByKind['end_combat']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -162,16 +167,22 @@ export class CombatCommands {
     ]);
   }
 
-  private addCombatant(command: CombatCommandByKind['add_combatant']): CombatMutationResult {
+  private addCombatant(
+    call: CombatCall,
+    command: CombatCommandByKind['add_combatant']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
     assertNewCombatant(this.combatState, command.encounterId, command.combatantId);
-    return this.committer.commit([getCombatantAddedRecord(command.encounterId, command)]);
+    return this.committer.commit(call, [getCombatantAddedRecord(command.encounterId, command)]);
   }
 
-  private removeCombatant(command: CombatCommandByKind['remove_combatant']): CombatMutationResult {
+  private removeCombatant(
+    call: CombatCall,
+    command: CombatCommandByKind['remove_combatant']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
     assertEncounterCombatant(this.combatState, command.encounterId, command.combatantId);
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -184,6 +195,7 @@ export class CombatCommands {
   }
 
   private setInitiativeOrder(
+    call: CombatCall,
     command: CombatCommandByKind['set_initiative_order']
   ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
@@ -191,7 +203,7 @@ export class CombatCommands {
       command.order,
       this.combatState.listEncounterCombatants(command.encounterId)
     );
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -203,10 +215,13 @@ export class CombatCommands {
     ]);
   }
 
-  private advanceRound(command: CombatCommandByKind['advance_round']): CombatMutationResult {
+  private advanceRound(
+    call: CombatCall,
+    command: CombatCommandByKind['advance_round']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
-    assertKnownCounter(this.combatDefinitions, command.counterKey);
-    return this.committer.commit([
+    assertKnownCounter(call.definitions, command.counterKey);
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -219,10 +234,13 @@ export class CombatCommands {
     ]);
   }
 
-  private startCombatTurn(command: CombatCommandByKind['start_combat_turn']): CombatMutationResult {
+  private startCombatTurn(
+    call: CombatCall,
+    command: CombatCommandByKind['start_combat_turn']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
     assertEncounterCombatant(this.combatState, command.encounterId, command.combatantId);
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -233,7 +251,7 @@ export class CombatCommands {
         }
       },
       ...getActionSlotOpenRecords(
-        this.combatDefinitions,
+        call.definitions,
         command.encounterId,
         command.combatantId,
         'turn_started'
@@ -241,10 +259,13 @@ export class CombatCommands {
     ]);
   }
 
-  private endCombatTurn(command: CombatCommandByKind['end_combat_turn']): CombatMutationResult {
+  private endCombatTurn(
+    call: CombatCall,
+    command: CombatCommandByKind['end_combat_turn']
+  ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
     assertEncounterCombatant(this.combatState, command.encounterId, command.combatantId);
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'encounter',
         scopeId: command.encounterId,
@@ -258,12 +279,13 @@ export class CombatCommands {
   }
 
   private consumeActionSlot(
+    call: CombatCall,
     command: CombatCommandByKind['consume_action_slot']
   ): CombatMutationResult {
     assertEncounter(this.combatState, command.encounterId);
     assertEncounterCombatant(this.combatState, command.encounterId, command.combatantId);
     assertOpenSlot(this.combatState, command.encounterId, command.combatantId, command.slotKey);
-    return this.committer.commit([
+    return this.committer.commit(call, [
       {
         scopeType: 'combatant',
         scopeId: command.combatantId,

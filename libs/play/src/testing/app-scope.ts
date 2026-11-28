@@ -7,10 +7,19 @@ import {
 } from '@storywarden/audit/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
-import { CadenceModule } from '@storywarden/combat';
+import { ChecksService } from '@storywarden/checks';
+import { CheckLookup } from '@storywarden/checks/testing';
+import { CombatantRemover, CombatService } from '@storywarden/combat';
+import {
+  CombatProjector,
+  SqliteCombatStateRepository,
+  SqliteProgressionRepository
+} from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
-  RegistryCharactersSystemSource
+  RegistryCharactersSystemSource,
+  RegistryChecksSystemSource,
+  RegistryCombatSystemSource
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
 import { AppScope } from '../application/scopes/app.scope';
@@ -30,6 +39,18 @@ export function openAppScope(dataFile: string): AppScope {
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
 
+  const combatState = new SqliteCombatStateRepository(database);
+  const characters = createCharacterProviders({
+    database,
+    databaseOptions,
+    transaction,
+    eventLog,
+    rules,
+    systems: new RegistryCharactersSystemSource(systems),
+    advancementProviders,
+    combatantRemoval: new CombatantRemover(combatState)
+  });
+
   return new AppScope({
     database,
     databaseOptions,
@@ -40,15 +61,20 @@ export function openAppScope(dataFile: string): AppScope {
     rules,
     systems,
     advancementProviders,
-    characters: createCharacterProviders({
-      database,
-      databaseOptions,
-      transaction,
+    characters,
+    combatService: new CombatService(
+      new SqliteProgressionRepository(database),
+      combatState,
+      new CombatProjector(combatState),
       eventLog,
-      rules,
-      systems: new RegistryCharactersSystemSource(systems),
-      advancementProviders,
-      combatantRemoval: new CadenceModule(database.connection).combatantRemover
-    })
+      new RegistryCombatSystemSource(systems),
+      characters.characterScope,
+      characters.characterEffectExpiry,
+      characters.recoveryService,
+      transaction
+    ),
+    checksService: new ChecksService(
+      new CheckLookup(new RegistryChecksSystemSource(systems), characters.subjectSheets)
+    )
   });
 }

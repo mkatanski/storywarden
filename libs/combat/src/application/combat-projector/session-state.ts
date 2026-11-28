@@ -1,4 +1,4 @@
-import type { CombatStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 
 export type SessionCombatStatePatch = Partial<{
   activeEncounterId: string | null;

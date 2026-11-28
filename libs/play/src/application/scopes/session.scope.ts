@@ -1,6 +1,5 @@
 import type { CharactersSessionContext } from '@storywarden/characters';
 import type { EventMetadata } from '@storywarden/audit';
-import { CadenceSessionModule } from '@storywarden/combat';
 import { CampaignSessionModule } from '@storywarden/campaigns';
 import { NarrativeSessionModule } from '@storywarden/narrative';
 import { ToolsModule } from '../tool-server/tools.module';
@@ -23,7 +22,6 @@ export class SessionScope {
   readonly campaignScope: CampaignScope;
   readonly sessionId: string;
   readonly narrative: NarrativeSessionModule;
-  readonly cadence: CadenceSessionModule;
   readonly campaign: CampaignSessionModule;
   readonly tools: ToolsModule;
   private readonly getEventMetadata: SessionScopeInput['getEventMetadata'];
@@ -34,7 +32,7 @@ export class SessionScope {
    * live session and in the MCP server process alike.
    */
   constructor(campaignScope: CampaignScope, input: SessionScopeInput) {
-    const { appScope, campaign, campaignContext, system } = campaignScope;
+    const { appScope, campaign } = campaignScope;
     const { characters } = appScope;
     const { sessionId, getEventMetadata } = input;
 
@@ -46,20 +44,6 @@ export class SessionScope {
       narrative: appScope.narrative,
       eventLog: appScope.eventLog,
       explanations: appScope.explanations
-    });
-    this.cadence = new CadenceSessionModule({
-      scope: {
-        sessionId,
-        getEventMetadata,
-        transaction: appScope.transaction,
-        campaign: campaignContext,
-        system
-      },
-      cadence: appScope.cadence,
-      eventLog: appScope.eventLog,
-      characterScope: characters.characterScope,
-      characterEffectExpiry: characters.characterEffectExpiry,
-      recoveryService: characters.recoveryService
     });
     this.campaign = new CampaignSessionModule(
       { sessionId, campaignId: campaign.id, dataDir: appScope.dataDir },
@@ -82,9 +66,9 @@ export class SessionScope {
       campaign: appScope.campaign,
       narrative: appScope.narrative,
       narrativeCampaign: campaignScope.narrative,
-      resolutionCampaign: campaignScope.resolution,
       narrativeSession: this.narrative,
-      cadenceSession: this.cadence
+      combatService: appScope.combatService,
+      checksService: appScope.checksService
     });
   }
 

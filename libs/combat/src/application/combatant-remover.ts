@@ -1,23 +1,16 @@
+import { Injectable } from '@nestjs/common';
 import { CombatantRemoval } from '@storywarden/characters';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { CombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatStateRepository } from './ports/combat-state.repository';
 
 /**
  * Takes a subject out of an encounter's combat: removes its combatants and their action slots,
  * and clears the active combatant when it was one of them. Characters calls it, through its
  * `CombatantRemoval` port, when an encounter entity is removed.
  */
+@Injectable()
 export class CombatantRemover extends CombatantRemoval {
-  constructor(
-    private readonly state: Pick<
-      CombatStateRepository,
-      | 'getEncounter'
-      | 'listEncounterCombatants'
-      | 'replaceCombatants'
-      | 'replaceCombatantSlots'
-      | 'upsertEncounter'
-    >
-  ) {
+  constructor(private readonly state: CombatStateRepository) {
     super();
   }
 

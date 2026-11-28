@@ -50,7 +50,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     campaign: campaignScope.campaignContext,
     characterScope: appScope.characters.characterScope,
     narrativeContextService: campaignScope.narrative.narrativeContextService,
-    combatService: sessionScope.cadence.combatService,
+    combatService: appScope.combatService,
     loadRuntimeResources
   };
   const lifecycleDeps: SessionLifecycleDeps = {

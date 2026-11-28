@@ -20,7 +20,7 @@ import {
   RuntimeStateTools
 } from '@storywarden/characters';
 import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
-import { type CadenceSessionModule, CombatTools } from '@storywarden/combat';
+import { type CombatService, CombatTools } from '@storywarden/combat';
 import { type CampaignModule, SceneTools } from '@storywarden/campaigns';
 import {
   type NarrativeCampaignModule,
@@ -29,7 +29,7 @@ import {
   NarrativeInfluenceTools,
   NarrativeStateTools
 } from '@storywarden/narrative';
-import { type ResolutionCampaignModule, DiceTools, ChecksTools } from '@storywarden/checks';
+import { type ChecksService, DiceTools, ChecksTools } from '@storywarden/checks';
 import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
@@ -43,7 +43,10 @@ export type ToolsScope = {
   transaction: TransactionRunner;
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => Required<EventMetadata> | undefined;
-  /** The session as the character services take it, built at each call with the current turn. */
+  /**
+   * The session as the character, combat and checks services take it, built at each call with the
+   * current turn.
+   */
   session: () => CharactersSessionContext;
   /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
   saveCheckpoint: (label: string) => Promise<string>;
@@ -75,9 +78,9 @@ export type ToolsModuleDeps = {
   campaign: CampaignModule;
   narrative: NarrativeModule;
   narrativeCampaign: NarrativeCampaignModule;
-  resolutionCampaign: ResolutionCampaignModule;
   narrativeSession: NarrativeSessionModule;
-  cadenceSession: CadenceSessionModule;
+  combatService: CombatService;
+  checksService: ChecksService;
 };
 
 /**
@@ -94,16 +97,16 @@ export class ToolsModule {
     const { scope, eventLog, characters, narrativeCampaign } = deps;
     const { characterScope } = characters;
     // The tools that change narrative state run in the session's transactions and append their
-    // events, with the turn metadata, to the session's event log. Scene, rules and resolution
-    // tools take only what they use.
+    // events, with the turn metadata, to the session's event log. Scene and rules tools take only
+    // what they use.
     const sessionEvents = {
       sessionId: scope.sessionId,
       transaction: scope.transaction,
       eventLog,
       getEventMetadata: scope.getEventMetadata
     };
-    // The character tools take the session of each call: the services read the campaign, its pin
-    // and lookups from it, and the events its session and turn.
+    // The character, combat and check tools take the session of each call: the services read the
+    // campaign, its pin and lookups from it, and the events its session and turn.
     const characterEvents = {
       session: scope.session,
       transaction: scope.transaction,
@@ -181,8 +184,8 @@ export class ToolsModule {
         pendingNarrativeInfluences: deps.narrative.pendingNarrativeInfluences,
         narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService
       }),
-      new CombatTools(deps.cadenceSession.combatService),
-      new ChecksTools(scope.sessionId, deps.resolutionCampaign.checksService, eventLog)
+      new CombatTools(scope.session, deps.combatService),
+      new ChecksTools(scope.session, deps.checksService, eventLog)
     ]);
   }
 }
