@@ -15,7 +15,7 @@ afterEach(async () => {
   );
 });
 
-describe('createPersistentToolRegistry system path containment', () => {
+describe('createPersistentToolRegistry path containment', () => {
   it('rejects an escaping system id before creating the database', async () => {
     const tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-registry-paths-'));
     tempDirs.push(tempDir);
@@ -31,6 +31,24 @@ describe('createPersistentToolRegistry system path containment', () => {
         sessionId: 'session-1'
       })
     ).rejects.toThrow(/escapes systems root/);
+    expect(fs.existsSync(path.dirname(dataFile))).toBe(false);
+  });
+
+  it('rejects a campaign id that is not a safe path segment before creating the database', async () => {
+    const tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-registry-paths-'));
+    tempDirs.push(tempDir);
+    const dataFile = path.join(tempDir, 'nested', 'codex-dm.sqlite');
+
+    await expect(
+      createPersistentToolRegistry({
+        campaignId: '../campaign-1',
+        dataFile,
+        systemsRoot: REPO_SYSTEMS_ROOT,
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow('campaignId must be a single safe path segment');
     expect(fs.existsSync(path.dirname(dataFile))).toBe(false);
   });
 });

@@ -153,9 +153,9 @@ describe('studio service', () => {
   it('removes the generated draft and its directory if canon promotion throws', async () => {
     const { service, canon, campaignId } = createStudio();
     const generateDraft = draftOf({
-      slug: 'sync-broken-promotion',
-      title: 'Sync Broken Promotion',
-      synopsis: 'The canon repository throws before returning a promise.'
+      slug: 'failed-canon-write',
+      title: 'Failed Canon Write',
+      synopsis: 'The canon write fails after the draft is written.'
     });
 
     vi.spyOn(canon, 'promote').mockImplementation(() => {
@@ -173,9 +173,9 @@ describe('studio service', () => {
     ).rejects.toThrow('canon write failed');
 
     await expect(
-      fs.readFile(`${rootDir}/sync-broken-promotion/campaign.md`, 'utf8')
+      fs.readFile(`${rootDir}/failed-canon-write/campaign.md`, 'utf8')
     ).rejects.toThrow();
-    await expect(fs.stat(`${rootDir}/sync-broken-promotion`)).rejects.toThrow();
+    await expect(fs.stat(`${rootDir}/failed-canon-write`)).rejects.toThrow();
   });
 
   it('rejects duplicate campaign slugs instead of overwriting an existing draft', async () => {

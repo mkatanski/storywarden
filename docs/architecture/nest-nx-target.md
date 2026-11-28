@@ -2079,9 +2079,9 @@ sections above leave open, or had to deviate:
   and writes the policy files through `CampaignPolicyFiles`. `FileSystemCampaignPolicyFiles` takes
   the data directory from `DatabaseOptions`, as characters' sheet files do, and checks the campaign
   id (`buildCampaignDir`) at each read and write. Before, the session scope checked it when it was
-  built; the live session still checks it when it ensures the campaign, but the MCP tool server,
-  which never touches the policy, no longer refuses a session whose campaign id is not a safe path
-  segment. narrative joins the list too: it had no file reads left in `application/`.
+  built. The live session still checks it when it ensures the campaign, and the MCP tool server,
+  which never touches the policy, now checks it when it launches, before it opens anything.
+  narrative joins the list too: it had no file reads left in `application/`.
 - **The studio's inputs are call inputs.** A singleton cannot hold the draft agent or the campaign
   a draft joins, and only `generateCampaign` uses them, so they are inputs of that call (5.2):
   `generateDraft` and `promoteToCampaignId`. `StudioService` promotes through `CanonRepository`,
@@ -2094,8 +2094,9 @@ sections above leave open, or had to deviate:
   command, so `saveCheckpoint` is no longer an input of the session scope or of `ToolsModule`
   (5.5). `buildCheckpointSnapshot` takes the party instead of a repository to list it from.
 - **Tools.** `SceneTools`, `NarrativeStateTools` and `NarrativeInfluenceTools` take
-  `session: () => SessionContext` instead of the session id and `getEventMetadata`, which
-  `ToolsScope` lost. Like the character tools since SW-80, the scene tools now read the session at
+  `session: () => SessionContext` instead of the session id and `getEventMetadata`. `ToolsScope`
+  lost `getEventMetadata` and `saveCheckpoint`; it keeps the session id for the rules and checks
+  tools. Like the character tools since SW-80, the scene tools now read the session at
   each call, and in the MCP server process that reads the turn context file. The registration order
   and the `tools/list` snapshot are unchanged.
 - **Scopes.** `AppScope` reads the providers of both modules into `campaign` (`CampaignProviders`)
