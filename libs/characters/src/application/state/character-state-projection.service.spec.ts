@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CharacterStateProjectionService } from './character-state-projection.service';
 import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
-import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
-import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { defined } from '@storywarden/shared/testing';
 
@@ -14,10 +14,10 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
-  const characters = new SqliteCharacterRepository(database);
-  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
+  const drizzle = drizzleDatabaseOn(db);
+  const characters = new DrizzleCharacterRepository(drizzle);
+  const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+  const effectRepo = new DrizzleRuntimeSubjectEffectRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',

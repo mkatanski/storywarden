@@ -48,7 +48,7 @@ export function openPlayStorage(dataFile: string) {
   const explanations = new DrizzleExplanationRepository(drizzle);
   const combatState = new DrizzleCombatStateRepository(drizzle);
   const characters = createCharacterProviders({
-    database,
+    database: drizzle,
     databaseOptions,
     transaction,
     eventLog,

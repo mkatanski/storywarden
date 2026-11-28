@@ -30,13 +30,13 @@ import { ResourceStateService } from './application/state/resource-state.service
 import { FileSystemCharacterCreationConfigs } from './infrastructure/file-system-character-creation-configs';
 import { FileSystemCharacterSchemas } from './infrastructure/file-system-character-schemas';
 import { FileSystemCharacterSheetFiles } from './infrastructure/file-system-character-sheet-files';
-import { SqliteCharacterDerivedStateRepository } from './infrastructure/persistence/sqlite-character-derived-state.repository';
-import { SqliteCharacterRepository } from './infrastructure/persistence/sqlite-character.repository';
-import { SqliteEncounterEntityRepository } from './infrastructure/persistence/sqlite-encounter-entity.repository';
-import { SqliteOwnedItemRepository } from './infrastructure/persistence/sqlite-owned-item.repository';
-import { SqlitePreparedPowerRepository } from './infrastructure/persistence/sqlite-prepared-power.repository';
-import { SqliteRuntimeSubjectEffectRepository } from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleCharacterDerivedStateRepository } from './infrastructure/persistence/drizzle-character-derived-state.repository';
+import { DrizzleCharacterRepository } from './infrastructure/persistence/drizzle-character.repository';
+import { DrizzleEncounterEntityRepository } from './infrastructure/persistence/drizzle-encounter-entity.repository';
+import { DrizzleOwnedItemRepository } from './infrastructure/persistence/drizzle-owned-item.repository';
+import { DrizzlePreparedPowerRepository } from './infrastructure/persistence/drizzle-prepared-power.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from './infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from './infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { CharacterTools } from './presenters/mcp/character.tools';
 import { EffectTools } from './presenters/mcp/effect.tools';
 import { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
@@ -58,13 +58,16 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
   // rules pack's compendium.
   imports: [AuditModule, RulesModule],
   providers: [
-    { provide: CharacterRepository, useClass: SqliteCharacterRepository },
-    { provide: CharacterDerivedStateRepository, useClass: SqliteCharacterDerivedStateRepository },
-    { provide: EncounterEntityRepository, useClass: SqliteEncounterEntityRepository },
-    { provide: OwnedItemRepository, useClass: SqliteOwnedItemRepository },
-    { provide: PreparedPowerRepository, useClass: SqlitePreparedPowerRepository },
-    { provide: RuntimeSubjectEffectRepository, useClass: SqliteRuntimeSubjectEffectRepository },
-    { provide: RuntimeSubjectResourceRepository, useClass: SqliteRuntimeSubjectResourceRepository },
+    { provide: CharacterRepository, useClass: DrizzleCharacterRepository },
+    { provide: CharacterDerivedStateRepository, useClass: DrizzleCharacterDerivedStateRepository },
+    { provide: EncounterEntityRepository, useClass: DrizzleEncounterEntityRepository },
+    { provide: OwnedItemRepository, useClass: DrizzleOwnedItemRepository },
+    { provide: PreparedPowerRepository, useClass: DrizzlePreparedPowerRepository },
+    { provide: RuntimeSubjectEffectRepository, useClass: DrizzleRuntimeSubjectEffectRepository },
+    {
+      provide: RuntimeSubjectResourceRepository,
+      useClass: DrizzleRuntimeSubjectResourceRepository
+    },
     { provide: CharacterSchemas, useClass: FileSystemCharacterSchemas },
     { provide: CharacterCreationConfigs, useClass: FileSystemCharacterCreationConfigs },
     { provide: CharacterSheetFiles, useClass: FileSystemCharacterSheetFiles },

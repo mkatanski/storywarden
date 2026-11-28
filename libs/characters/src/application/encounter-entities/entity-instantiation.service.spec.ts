@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations, type GameDatabase } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
-import { SqliteEncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
-import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { DrizzleEncounterEntityRepository } from '../../infrastructure/persistence/drizzle-encounter-entity.repository';
+import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
+import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
 import { CombatantRemoval } from '../ports/combatant-removal.port';
 import { EncounterEntitySeeder } from '../ports/encounter-entity-seeder.port';
 import type { EncounterBlueprint } from '../../domain/encounter-entity.types';
@@ -56,8 +56,9 @@ describe('EntityInstantiationService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const database = gameDatabaseOn(db);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
     const seedSubjectState = vi.fn(
       (subject: { kind: 'character' | 'encounter_entity'; id: string }) => {
         if (subject.kind !== 'encounter_entity') {
@@ -84,7 +85,7 @@ describe('EntityInstantiationService', () => {
       }),
       new FixedCombatantRemoval(),
       resources,
-      new SqliteRuntimeSubjectEffectRepository(database),
+      new DrizzleRuntimeSubjectEffectRepository(drizzle),
       new CallbackSeeder(seedSubjectState)
     );
 
@@ -125,9 +126,10 @@ describe('EntityInstantiationService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const database = gameDatabaseOn(db);
-    const entities = new SqliteEncounterEntityRepository(database);
-    const resources = new SqliteRuntimeSubjectResourceRepository(database);
-    const effects = new SqliteRuntimeSubjectEffectRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const entities = new DrizzleEncounterEntityRepository(drizzle);
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const entity = entities.create({
       id: 'wolf_1',
       encounterId: 'enc_1',

@@ -3,12 +3,12 @@ import { getPointer } from '@storywarden/shared/util';
 import { CharacterStateProjectionService } from '@storywarden/characters';
 import {
   charactersCampaign,
-  SqliteRuntimeSubjectEffectRepository,
-  SqliteRuntimeSubjectResourceRepository,
+  DrizzleRuntimeSubjectEffectRepository,
+  DrizzleRuntimeSubjectResourceRepository,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { ResolveContestCommand } from '@storywarden/checks';
 import { checksSession, closeChecks, openChecks } from '@storywarden/checks/testing';
@@ -175,12 +175,12 @@ describe('dnd5e-basic module', () => {
     ] as const) {
       const db = createDatabase(':memory:');
       runMigrations(db);
-      const database = gameDatabaseOn(db);
-      const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
+      const drizzle = drizzleDatabaseOn(db);
+      const resourceRepo = new DrizzleRuntimeSubjectResourceRepository(drizzle);
       const compiled = compileStarterDerivedCache(fileName);
       const projection = new CharacterStateProjectionService(
         resourceRepo,
-        new SqliteRuntimeSubjectEffectRepository(database),
+        new DrizzleRuntimeSubjectEffectRepository(drizzle),
         systems
       );
 
