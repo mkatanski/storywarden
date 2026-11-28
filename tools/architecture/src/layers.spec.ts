@@ -14,14 +14,12 @@ const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
 
 /**
  * The entry files at the root of a library's `src/`: play's functions that create the application
- * context of `PlayModule` for callers outside Nest, until SW-84 and SW-85 hand the context creation
- * to the apps' root modules (docs/architecture/nest-nx-target.md, section 5.7). This list only
- * shrinks.
+ * context of `PlayModule` for specs. The TUI (SW-84) and the MCP server (SW-85) create their own
+ * (docs/architecture/nest-nx-target.md, section 5.7). This list only shrinks.
  */
 const ENTRY_FILES = [
   'libs/play/src/live-session.entry.ts',
-  'libs/play/src/play-application.entry.ts',
-  'libs/play/src/storywarden.entry.ts'
+  'libs/play/src/play-application.entry.ts'
 ];
 
 const contextLibraries = workspaceProjects().filter((project) =>
@@ -107,7 +105,7 @@ describe('the layer rule', () => {
     ],
     ['libs/combat/src/index.ts', './presenters/mcp/combat.tools'],
     ['libs/play/src/play-application.entry.ts', './play.module'],
-    ['libs/play/src/storywarden.entry.ts', './application/storywarden/storywarden.service'],
+    ['libs/play/src/live-session.entry.ts', './application/live-session/live-sessions'],
     [
       'libs/combat/src/testing/probe.ts',
       '../infrastructure/persistence/sqlite-progression.repository'

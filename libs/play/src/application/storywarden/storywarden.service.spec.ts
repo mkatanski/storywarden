@@ -2,30 +2,32 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { createScriptedAgentRuntime, SqliteGameDatabase } from '@storywarden/core/testing';
-import { parseGmInput } from './testing/gm-input';
-import { testAppPaths } from './testing/app-paths';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { parseGmInput } from '../../testing/gm-input';
+import { testAppPaths } from '../../testing/app-paths';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { openPlayStorage, type PlayStorage } from './testing/play-storage';
-import { openStorywarden } from './storywarden.entry';
-import { StorywardenService } from './application/storywarden/storywarden.service';
-import type { StorywardenOptions } from './application/storywarden/storywarden.types';
-import type { AppPaths } from './application/api/app-paths.types';
+import { openPlayStorage, type PlayStorage } from '../../testing/play-storage';
+import {
+  openStorywarden,
+  type DisposableStorywarden,
+  type OpenStorywardenOptions
+} from '../../testing/storywarden';
+import type { AppPaths } from '../api/app-paths.types';
 import type {
   CampaignOnboarding,
   ResumeOutcome,
   SessionOpened,
   Storywarden
-} from './application/api/handles.types';
-import type { UseCaseResult } from './application/api/results.types';
+} from '../api/handles.types';
+import type { UseCaseResult } from '../api/results.types';
 
 const tempDirs: string[] = [];
-const openFacades: Storywarden[] = [];
+const openFacades: DisposableStorywarden[] = [];
 const openStorages: PlayStorage[] = [];
 
 const SHRINE_SCENE = {
@@ -44,7 +46,7 @@ async function createTempDir() {
 }
 
 /** The facade on the repository's systems and MCP server bundle, with the test's injections. */
-async function open(dataDir: string, injected?: Omit<StorywardenOptions, keyof AppPaths>) {
+async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const facade = await openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
@@ -131,7 +133,7 @@ afterEach(async () => {
   );
 });
 
-describe('openStorywarden', () => {
+describe('StorywardenService', () => {
   it('lists installed systems as summaries', async () => {
     const facade = await open(await createTempDir());
     const systems = facade.listSystems();
@@ -669,7 +671,7 @@ describe('openStorywarden', () => {
     expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['closed']);
   });
 
-  it('shares its app scope with the sessions it opens, and closes it on dispose', async () => {
+  it('shares its application context with the sessions it opens, so closing the context releases them', async () => {
     const facade = await open(await createTempDir(), {
       agentRuntime: replyingRuntime('You arrive.')
     });
@@ -681,39 +683,7 @@ describe('openStorywarden', () => {
     expect(session.getAudit()).toEqual(expect.any(Array));
     await facade.dispose();
 
-    // The session has no connection of its own, so the facade's dispose releases it too.
+    // The session has no connection of its own, so closing the facade's context releases it too.
     expect(() => session.getAudit()).toThrow('The database connection is not open');
-  });
-
-  it('closes its application context when building the facade on it fails', async () => {
-    // The context's one connection, recorded where `DatabaseModule` opens it.
-    const databases: SqliteGameDatabase[] = [];
-    const openDatabase = SqliteGameDatabase.open.bind(SqliteGameDatabase);
-    const opened = vi.spyOn(SqliteGameDatabase, 'open').mockImplementation((file) => {
-      const database = openDatabase(file);
-      databases.push(database);
-      return database;
-    });
-    const facadeOpen = vi.spyOn(StorywardenService.prototype, 'open').mockImplementationOnce(() => {
-      throw new Error('facade failed');
-    });
-
-    try {
-      await expect(open(await createTempDir())).rejects.toThrow('facade failed');
-      expect(databases.map((database) => database.connection.open)).toEqual([false]);
-    } finally {
-      facadeOpen.mockRestore();
-      opened.mockRestore();
-    }
-  });
-
-  it('closes its application context on dispose, and disposing twice is safe', async () => {
-    const facade = await open(await createTempDir());
-
-    expect(facade.listCampaigns()).toEqual([]);
-    await facade.dispose();
-
-    expect(() => facade.listCampaigns()).toThrow('The database connection is not open');
-    await expect(facade.dispose()).resolves.toBeUndefined();
   });
 });

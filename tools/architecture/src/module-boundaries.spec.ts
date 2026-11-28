@@ -103,7 +103,7 @@ describe('@nx/enforce-module-boundaries', () => {
       await lintWithRule(
         RULE,
         'apps/tui/src/probe.ts',
-        "import { openStorywarden } from '@storywarden/play';"
+        "import { StorywardenService } from '@storywarden/play';"
       )
     ).toEqual([]);
   });
