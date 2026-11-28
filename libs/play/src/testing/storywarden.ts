@@ -3,7 +3,7 @@ import type { AppPaths } from '../application/api/app-paths.types';
 import type { Storywarden } from '../application/api/handles.types';
 import { StorywardenService } from '../application/storywarden/storywarden.service';
 import type { StorywardenOptions } from '../application/storywarden/storywarden.types';
-import { createPlayApplication } from '../play-application.entry';
+import { createPlayApplication } from './play-application';
 import type { PlayModuleOptions } from '../play.module';
 
 /**

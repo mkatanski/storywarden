@@ -9,7 +9,7 @@ import {
   gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,

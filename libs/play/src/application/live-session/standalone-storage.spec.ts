@@ -4,7 +4,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { DatabaseOptions, GameDatabase } from '@storywarden/core/database';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
@@ -13,8 +13,8 @@ import { testAppPaths } from '../../testing/app-paths';
 // closed its connection again.
 const { createdApps } = vi.hoisted(() => ({ createdApps: [] as INestApplicationContext[] }));
 
-vi.mock('../../play-application.entry', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../play-application.entry')>();
+vi.mock('../../testing/play-application', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../testing/play-application')>();
 
   return {
     createPlayApplication: async (options: Parameters<typeof actual.createPlayApplication>[0]) => {

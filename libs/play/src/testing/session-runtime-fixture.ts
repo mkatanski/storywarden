@@ -13,7 +13,7 @@ import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { defined } from '@storywarden/shared/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { campaignContextOf, sessionContextOf } from '../application/play-contexts';
-import { createPlayApplication } from '../play-application.entry';
+import { createPlayApplication } from './play-application';
 
 /**
  * A campaign and a session in an application context of `PlayModule` on a temp database, with a
