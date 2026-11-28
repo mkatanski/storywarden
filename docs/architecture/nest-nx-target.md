@@ -2605,8 +2605,11 @@ Campaigns' and narrative's ten adapters on Drizzle, written to 8.2. Where it for
   callback records every statement, the transaction statements included; the spec keeps those and
   the writes, each named by verb, table, conflict clause and the columns it sets, sorted, because
   Drizzle writes a `SET` clause in the table's column order. It passed on the raw-SQL adapters
-  before the move and passes unchanged after it, the failing seed's `ROLLBACK` and the failed
-  sync's `ROLLBACK TO` included.
+  before the move and passes after it, the failing seed's `ROLLBACK` and the failed sync's
+  `ROLLBACK TO` included, unchanged apart from sorting the `SET` columns and one fix: its first
+  version called `setActivePolicy` twice without the `locale` that `SetActivePolicyInput`
+  requires, which Vitest ran but `tsc` rejects. Both calls pass `locale` now; the sync without a
+  locale runs only under the seed, which the create and ensure traces pin.
 - **Order and scoping.** The sessions' `(status = 'open') DESC` is
   ``desc(sql`(${sessions.status} = 'open')`)`` and the checkpoints' tie-break
   ``desc(sql`rowid`)``. Narrative's queries are scoped as before: lists by campaign, a ref by

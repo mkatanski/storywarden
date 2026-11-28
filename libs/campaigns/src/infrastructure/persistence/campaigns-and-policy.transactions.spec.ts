@@ -133,6 +133,9 @@ describe('campaign and policy version transactions', () => {
   it('rolls the campaign insert back with a seed that fails', () => {
     const { connection, campaigns, trace } = openCampaigns();
 
+    campaigns.create(campaign);
+    campaigns.ensure({ id: 'camp-1', ...campaign });
+    trace();
     // A failing seed: the lifecycle row of the campaign's first version cannot be inserted.
     connection.exec(
       `CREATE TRIGGER fail_policy_seed BEFORE INSERT ON campaign_policy_versions
@@ -150,6 +153,8 @@ describe('campaign and policy version transactions', () => {
     ]);
   });
 
+  // `setActivePolicy` always sets the locale (`SetActivePolicyInput` requires it); the sync without
+  // a locale runs only under the seed, which the create and ensure traces pin.
   it('runs the active policy sync as a savepoint inside the transaction of setActivePolicy', () => {
     const { campaigns, policyVersions, trace } = openCampaigns();
     const campaignId = campaigns.create(campaign);
