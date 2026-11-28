@@ -2502,6 +2502,42 @@ open, or had to deviate:
   rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
   the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
 
+### How SW-90 applied it
+
+Campaigns' and narrative's ten adapters on Drizzle, written to 8.2. Where it forced a choice:
+
+- **Adapters.** `DrizzleCampaignRepository`, `DrizzlePolicyVersionRepository`,
+  `DrizzleSessionRepository`, `DrizzleCanonRepository` and `DrizzleCheckpointRepository`;
+  `DrizzleNarrativeRefRepository`, `DrizzleRelationshipStateRepository`,
+  `DrizzleNarrativeConsequenceRepository`, `DrizzleNarrativeThreadRepository` and
+  `DrizzlePendingNarrativeInfluenceRepository`. The split ones keep their collaborators; the
+  relationship repository's queries and commands share their columns through
+  `drizzle-relationship-state-repository/rows.ts`. `createCampaignProviders` and
+  `createNarrativeProviders` take `drizzle: DrizzleDatabase` in place of `database: GameDatabase`.
+- **Conflict clauses.** The upserts of policy versions (each with its own `COALESCE` order of
+  `activated_at`), scene states, narrative refs and relationships (by their natural key) are
+  `onConflictDoUpdate` with the old `excluded.` and `CURRENT_TIMESTAMP` terms. `ensure` of a
+  campaign and of a session had `ON CONFLICT (id) DO NOTHING`, which becomes
+  `onConflictDoNothing({ target: … .id })`: both skip only a conflict on that target. The policy
+  seed's `INSERT OR IGNORE INTO campaign_policy_versions` stays one raw statement.
+- **Transactions.** Unchanged: `create` and `ensure` run the campaign insert and the policy seed in
+  one transaction, the seed's sync nests as a savepoint, `setActivePolicy` wraps the sync, and each
+  policy version upsert and activation runs in one transaction.
+  `campaigns-and-policy.transactions.spec.ts` pins that trace. `openTracedDatabase`
+  (`@storywarden/core/testing`) opens a migrated in-memory database whose better-sqlite3 `verbose`
+  callback records every statement, the transaction statements included; the spec keeps those and
+  the writes, each named by verb, table, conflict clause and the columns it sets, sorted, because
+  Drizzle writes a `SET` clause in the table's column order. It passed on the raw-SQL adapters
+  before the move and passes unchanged after it, the failing seed's `ROLLBACK` and the failed
+  sync's `ROLLBACK TO` included.
+- **Order and scoping.** The sessions' `(status = 'open') DESC` is
+  ``desc(sql`(${sessions.status} = 'open')`)`` and the checkpoints' tie-break
+  ``desc(sql`rowid`)``. Narrative's queries are scoped as before: lists by campaign, a ref by
+  campaign, kind and id, a relationship, consequence or thread by its id.
+- **Deferral.** Neither context has a `DEFERRABLE` foreign key; both are combat's.
+- **Specs.** Across the workspace the lines with `it(` went from 1312 to 1318 and `expect(` from
+  2736 to 2747, the new transaction spec.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

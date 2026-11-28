@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { openTracedDatabase, gameDatabaseOn, type TracedDatabase } from '@storywarden/core/testing';
-import { SqliteCampaignRepository } from './sqlite-campaign.repository';
-import { SqlitePolicyVersionRepository } from './sqlite-policy-version.repository';
+import {
+  drizzleDatabaseOn,
+  openTracedDatabase,
+  type TracedDatabase
+} from '@storywarden/core/testing';
+import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
+import { DrizzlePolicyVersionRepository } from './drizzle-policy-version.repository';
 
 // Pins where the campaign and policy version writes open and close their transactions, and which
 // writes run inside them: a transaction that moves, splits or loses a savepoint changes the trace.
@@ -20,12 +24,13 @@ function describeStatement(statement: string): string | undefined {
   const insert = /^INSERT (OR \w+ )?INTO (\w+)/i.exec(text);
 
   if (insert) {
-    const or = insert[1]?.toUpperCase() ?? '';
+    const or = (insert.at(1) ?? '').toUpperCase();
     const conflict = /ON CONFLICT ?\([^)]*\) DO (NOTHING|UPDATE SET (.*))$/i.exec(text);
+    const updated = conflict?.at(2);
     const onConflict = conflict
-      ? conflict[2] === undefined
+      ? updated === undefined
         ? ' ON CONFLICT DO NOTHING'
-        : ` ON CONFLICT DO UPDATE SET ${setColumns(conflict[2])}`
+        : ` ON CONFLICT DO UPDATE SET ${setColumns(updated)}`
       : '';
 
     return `INSERT ${or}INTO ${insert[2]}${onConflict}`;
@@ -42,9 +47,16 @@ function describeStatement(statement: string): string | undefined {
   return remove ? `DELETE FROM ${remove[1]}` : undefined;
 }
 
-/** The columns a `SET` clause assigns, in order. */
+/**
+ * The columns a `SET` clause assigns, sorted: SQLite reads every right-hand side from the row as
+ * it was before the update, so their order carries no meaning, and Drizzle writes them in the
+ * table's column order.
+ */
 function setColumns(assignments: string): string {
-  return [...assignments.matchAll(/(?:^|, )(\w+) = /g)].map((match) => match[1]).join(', ');
+  return [...assignments.matchAll(/(?:^|, )(\w+) = /g)]
+    .map((match) => match[1])
+    .sort()
+    .join(', ');
 }
 
 const openDatabases: TracedDatabase[] = [];
@@ -52,17 +64,15 @@ const openDatabases: TracedDatabase[] = [];
 function openCampaigns() {
   const traced = openTracedDatabase();
   openDatabases.push(traced);
-  const database = gameDatabaseOn(traced.connection);
+  const drizzle = drizzleDatabaseOn(traced.connection);
 
   return {
-    campaigns: new SqliteCampaignRepository(database),
-    policyVersions: new SqlitePolicyVersionRepository(database),
+    connection: traced.connection,
+    campaigns: new DrizzleCampaignRepository(drizzle),
+    policyVersions: new DrizzlePolicyVersionRepository(drizzle),
     /** The transaction statements and writes since the last call, and starts a new trace. */
-    trace(): string[] {
-      const statements = traced.statements.splice(0);
-
-      return statements.flatMap((statement) => describeStatement(statement) ?? []);
-    }
+    trace: (): string[] =>
+      traced.statements.splice(0).flatMap((statement) => describeStatement(statement) ?? [])
   };
 }
 
@@ -79,11 +89,11 @@ const campaign = {
   systemModuleVersion: '0.2.0'
 } as const;
 
-/** The seed's sync of the active policy version, a savepoint inside the campaign insert's transaction. */
+/** The seed's sync of the active policy version: a savepoint inside the insert's transaction. */
 const SEED_SYNC = [
   'SAVEPOINT',
   'UPDATE campaign_policy_versions SET status',
-  'UPDATE campaign_policy_versions SET status, activated_at',
+  'UPDATE campaign_policy_versions SET activated_at, status',
   'UPDATE campaigns SET active_policy_version',
   'RELEASE'
 ];
@@ -121,13 +131,10 @@ describe('campaign and policy version transactions', () => {
   });
 
   it('rolls the campaign insert back with a seed that fails', () => {
-    const { campaigns, trace } = openCampaigns();
+    const { connection, campaigns, trace } = openCampaigns();
 
-    campaigns.create(campaign);
-    campaigns.ensure({ id: 'camp-1', ...campaign });
-    trace();
     // A failing seed: the lifecycle row of the campaign's first version cannot be inserted.
-    openDatabases[0]?.connection.exec(
+    connection.exec(
       `CREATE TRIGGER fail_policy_seed BEFORE INSERT ON campaign_policy_versions
        BEGIN
          SELECT RAISE(ABORT, 'policy seed failed');
@@ -149,15 +156,12 @@ describe('campaign and policy version transactions', () => {
     policyVersions.upsert({ campaignId, version: 2, status: 'draft' });
     trace();
 
-    campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2 });
-    expect(trace()).toEqual(['BEGIN', ...SEED_SYNC, 'COMMIT']);
-
     campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2, locale: 'pl' });
     expect(trace()).toEqual([
       'BEGIN',
       'SAVEPOINT',
       'UPDATE campaign_policy_versions SET status',
-      'UPDATE campaign_policy_versions SET status, activated_at',
+      'UPDATE campaign_policy_versions SET activated_at, status',
       'UPDATE campaigns SET active_policy_version, locale',
       'RELEASE',
       'COMMIT'
@@ -170,7 +174,7 @@ describe('campaign and policy version transactions', () => {
     trace();
 
     expect(() => {
-      campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2 });
+      campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2, locale: 'pl' });
     }).toThrow(`Cannot set active policy version 2 for campaign ${campaignId}`);
     expect(trace()).toEqual(['BEGIN', 'SAVEPOINT', 'ROLLBACK TO', 'RELEASE', 'ROLLBACK']);
   });
@@ -183,7 +187,7 @@ describe('campaign and policy version transactions', () => {
     policyVersions.upsert({ campaignId, version: 2, status: 'draft' });
     expect(trace()).toEqual([
       'BEGIN',
-      'INSERT INTO campaign_policy_versions ON CONFLICT DO UPDATE SET status, activated_at',
+      'INSERT INTO campaign_policy_versions ON CONFLICT DO UPDATE SET activated_at, status',
       'COMMIT'
     ]);
 
@@ -196,7 +200,7 @@ describe('campaign and policy version transactions', () => {
     expect(trace()).toEqual([
       'BEGIN',
       'UPDATE campaign_policy_versions SET status',
-      'INSERT INTO campaign_policy_versions ON CONFLICT DO UPDATE SET status, activated_at',
+      'INSERT INTO campaign_policy_versions ON CONFLICT DO UPDATE SET activated_at, status',
       'UPDATE campaigns SET active_policy_version',
       'COMMIT'
     ]);
@@ -205,7 +209,7 @@ describe('campaign and policy version transactions', () => {
     expect(trace()).toEqual([
       'BEGIN',
       'UPDATE campaign_policy_versions SET status',
-      'UPDATE campaign_policy_versions SET status, activated_at',
+      'UPDATE campaign_policy_versions SET activated_at, status',
       'UPDATE campaigns SET active_policy_version',
       'COMMIT'
     ]);

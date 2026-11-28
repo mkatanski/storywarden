@@ -3,11 +3,11 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
-  SqliteCampaignRepository,
-  SqlitePolicyVersionRepository,
-  SqliteSessionRepository
+  DrizzleCampaignRepository,
+  DrizzlePolicyVersionRepository,
+  DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
@@ -25,21 +25,21 @@ async function openRegistryWithCorruptTurnContext() {
   const dataFile = path.join(dataDir, 'codex-dm.sqlite');
   const db = createDatabase(dataFile);
   runMigrations(db);
-  const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
 
-  const campaignId = new SqliteCampaignRepository(database).create({
+  const campaignId = new DrizzleCampaignRepository(drizzle).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = new SqliteSessionRepository(database).create({
+  const sessionId = new DrizzleSessionRepository(drizzle).create({
     campaignId,
     title: 'Session 1'
   });
 
-  new SqlitePolicyVersionRepository(database).upsert({
+  new DrizzlePolicyVersionRepository(drizzle).upsert({
     campaignId,
     version: 1,
     status: 'active',

@@ -1,10 +1,12 @@
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  type GameDb,
-  prepareExistsQuery,
-  prepareRowQuery,
-  type ExistsQuery,
-  type RowQuery
+  campaignPolicyVersions,
+  campaigns,
+  runStatement,
+  selectExists,
+  selectRow,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import type { PolicyVersionStatus } from '../../../domain/policy/policy-version.types';
 import type {
@@ -19,103 +21,76 @@ export type UpsertInactivePolicyVersionInput = {
   activatedAt?: string;
 };
 
-const activePolicyVersionRowSchema = z.object({ activePolicyVersion: z.number().int() });
-
-type ActivePolicyVersionRow = z.infer<typeof activePolicyVersionRowSchema>;
+const activePolicyVersionRow = {
+  label: 'campaign active policy version',
+  row: z.object({ activePolicyVersion: z.number().int() })
+};
 
 /**
  * The policy version writes. Each method runs inside the transaction that
- * `SqlitePolicyVersionRepository` opens.
+ * `DrizzlePolicyVersionRepository` opens.
  */
 export class PolicyVersionCommands {
-  private readonly policyVersion: ExistsQuery;
-  private readonly campaignActiveVersion: RowQuery<ActivePolicyVersionRow>;
-
-  constructor(private readonly db: GameDb) {
-    this.policyVersion = prepareExistsQuery(
-      db,
-      `SELECT 1
-         FROM campaign_policy_versions
-         WHERE campaign_id = ?
-           AND version = ?`
-    );
-    this.campaignActiveVersion = prepareRowQuery(db, {
-      label: 'campaign active policy version',
-      row: activePolicyVersionRowSchema,
-      sql: `SELECT active_policy_version AS activePolicyVersion
-         FROM campaigns
-         WHERE id = ?`
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   /** Supersedes the other active rows, upserts this one and points the campaign at it. */
   upsertActive(input: UpsertPolicyVersionInput): void {
-    this.db
-      .prepare(
-        `UPDATE campaign_policy_versions
-       SET status = 'superseded'
-       WHERE campaign_id = ?
-         AND version != ?
-         AND status = 'active'`
-      )
-      .run(input.campaignId, input.version);
+    this.supersedeOtherActiveVersions(input.campaignId, input.version);
 
-    this.db
-      .prepare(
-        `INSERT INTO campaign_policy_versions (
-         campaign_id,
-         version,
-         status,
-         activated_at
-       ) VALUES (?, ?, ?, ?)
-       ON CONFLICT(campaign_id, version) DO UPDATE SET
-         status = excluded.status,
-         activated_at = COALESCE(excluded.activated_at, campaign_policy_versions.activated_at)`
-      )
-      .run(input.campaignId, input.version, input.status, input.activatedAt ?? null);
+    runStatement(
+      this.db
+        .insert(campaignPolicyVersions)
+        .values({
+          campaignId: input.campaignId,
+          version: input.version,
+          status: input.status,
+          activatedAt: input.activatedAt ?? null
+        })
+        .onConflictDoUpdate({
+          target: [campaignPolicyVersions.campaignId, campaignPolicyVersions.version],
+          set: {
+            status: sql`excluded.status`,
+            activatedAt: sql`COALESCE(excluded.activated_at, ${campaignPolicyVersions.activatedAt})`
+          }
+        })
+    );
 
-    const campaignResult = this.db
-      .prepare(
-        `UPDATE campaigns
-       SET active_policy_version = ?
-       WHERE id = ?`
-      )
-      .run(input.version, input.campaignId);
-
-    if (campaignResult.changes !== 1) {
-      throw new Error(
-        `Cannot activate policy version ${input.version} for missing campaign ${input.campaignId}`
-      );
-    }
+    this.pointCampaignAt(input.campaignId, input.version);
   }
 
   /** Activates an existing row, supersedes the other active rows and points the campaign at it. */
   activate(input: ActivatePolicyVersionInput): void {
-    if (!this.policyVersion.exists(input.campaignId, input.version)) {
+    const policyVersionExists = selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(campaignPolicyVersions)
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, input.campaignId),
+            eq(campaignPolicyVersions.version, input.version)
+          )
+        )
+    );
+
+    if (!policyVersionExists) {
       throw new Error(
         `Cannot activate missing policy version ${input.version} for campaign ${input.campaignId}`
       );
     }
 
-    this.db
-      .prepare(
-        `UPDATE campaign_policy_versions
-       SET status = 'superseded'
-       WHERE campaign_id = ?
-         AND version != ?
-         AND status = 'active'`
-      )
-      .run(input.campaignId, input.version);
+    this.supersedeOtherActiveVersions(input.campaignId, input.version);
 
-    const result = this.db
-      .prepare(
-        `UPDATE campaign_policy_versions
-       SET status = 'active',
-           activated_at = ?
-       WHERE campaign_id = ?
-         AND version = ?`
-      )
-      .run(input.activatedAt, input.campaignId, input.version);
+    const result = runStatement(
+      this.db
+        .update(campaignPolicyVersions)
+        .set({ status: 'active', activatedAt: input.activatedAt })
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, input.campaignId),
+            eq(campaignPolicyVersions.version, input.version)
+          )
+        )
+    );
 
     if (result.changes !== 1) {
       throw new Error(
@@ -123,24 +98,18 @@ export class PolicyVersionCommands {
       );
     }
 
-    const campaignResult = this.db
-      .prepare(
-        `UPDATE campaigns
-       SET active_policy_version = ?
-       WHERE id = ?`
-      )
-      .run(input.version, input.campaignId);
-
-    if (campaignResult.changes !== 1) {
-      throw new Error(
-        `Cannot activate policy version ${input.version} for missing campaign ${input.campaignId}`
-      );
-    }
+    this.pointCampaignAt(input.campaignId, input.version);
   }
 
   /** Upserts a draft or superseded row; refuses to demote the campaign's active version. */
   upsertInactive(input: UpsertInactivePolicyVersionInput): void {
-    const campaign = this.campaignActiveVersion.get(input.campaignId);
+    const campaign = selectRow(
+      this.db
+        .select({ activePolicyVersion: campaigns.activePolicyVersion })
+        .from(campaigns)
+        .where(eq(campaigns.id, input.campaignId)),
+      activePolicyVersionRow
+    );
 
     if (!campaign) {
       throw new Error(`Cannot upsert policy version for missing campaign ${input.campaignId}`);
@@ -152,18 +121,52 @@ export class PolicyVersionCommands {
       );
     }
 
-    this.db
-      .prepare(
-        `INSERT INTO campaign_policy_versions (
-         campaign_id,
-         version,
-         status,
-         activated_at
-       ) VALUES (?, ?, ?, ?)
-       ON CONFLICT(campaign_id, version) DO UPDATE SET
-         status = excluded.status,
-         activated_at = COALESCE(campaign_policy_versions.activated_at, excluded.activated_at)`
-      )
-      .run(input.campaignId, input.version, input.status, input.activatedAt ?? null);
+    runStatement(
+      this.db
+        .insert(campaignPolicyVersions)
+        .values({
+          campaignId: input.campaignId,
+          version: input.version,
+          status: input.status,
+          activatedAt: input.activatedAt ?? null
+        })
+        .onConflictDoUpdate({
+          target: [campaignPolicyVersions.campaignId, campaignPolicyVersions.version],
+          set: {
+            status: sql`excluded.status`,
+            activatedAt: sql`COALESCE(${campaignPolicyVersions.activatedAt}, excluded.activated_at)`
+          }
+        })
+    );
+  }
+
+  private supersedeOtherActiveVersions(campaignId: string, version: number): void {
+    runStatement(
+      this.db
+        .update(campaignPolicyVersions)
+        .set({ status: 'superseded' })
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, campaignId),
+            ne(campaignPolicyVersions.version, version),
+            eq(campaignPolicyVersions.status, 'active')
+          )
+        )
+    );
+  }
+
+  private pointCampaignAt(campaignId: string, version: number): void {
+    const result = runStatement(
+      this.db
+        .update(campaigns)
+        .set({ activePolicyVersion: version })
+        .where(eq(campaigns.id, campaignId))
+    );
+
+    if (result.changes !== 1) {
+      throw new Error(
+        `Cannot activate policy version ${version} for missing campaign ${campaignId}`
+      );
+    }
   }
 }

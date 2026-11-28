@@ -11,11 +11,11 @@ import { PolicyVersionRepository } from './application/ports/policy-version.repo
 import { SessionRepository } from './application/ports/session.repository';
 import { StudioService } from './application/studio.service';
 import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
-import { SqliteCampaignRepository } from './infrastructure/persistence/sqlite-campaign.repository';
-import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon.repository';
-import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
-import { SqlitePolicyVersionRepository } from './infrastructure/persistence/sqlite-policy-version.repository';
-import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-session.repository';
+import { DrizzleCampaignRepository } from './infrastructure/persistence/drizzle-campaign.repository';
+import { DrizzleCanonRepository } from './infrastructure/persistence/drizzle-canon.repository';
+import { DrizzleCheckpointRepository } from './infrastructure/persistence/drizzle-checkpoint.repository';
+import { DrizzlePolicyVersionRepository } from './infrastructure/persistence/drizzle-policy-version.repository';
+import { DrizzleSessionRepository } from './infrastructure/persistence/drizzle-session.repository';
 import { SceneTools } from './presenters/mcp/scene.tools';
 
 /**
@@ -30,11 +30,11 @@ import { SceneTools } from './presenters/mcp/scene.tools';
   // campaign's party, as the character scope lists it.
   imports: [AuditModule, CharactersModule],
   providers: [
-    { provide: CampaignRepository, useClass: SqliteCampaignRepository },
-    { provide: CanonRepository, useClass: SqliteCanonRepository },
-    { provide: SessionRepository, useClass: SqliteSessionRepository },
-    { provide: PolicyVersionRepository, useClass: SqlitePolicyVersionRepository },
-    { provide: CheckpointRepository, useClass: SqliteCheckpointRepository },
+    { provide: CampaignRepository, useClass: DrizzleCampaignRepository },
+    { provide: CanonRepository, useClass: DrizzleCanonRepository },
+    { provide: SessionRepository, useClass: DrizzleSessionRepository },
+    { provide: PolicyVersionRepository, useClass: DrizzlePolicyVersionRepository },
+    { provide: CheckpointRepository, useClass: DrizzleCheckpointRepository },
     { provide: CampaignPolicyFiles, useClass: FileSystemCampaignPolicyFiles },
     PolicyService,
     StudioService,

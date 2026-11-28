@@ -2,14 +2,10 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import {
-  createScriptedAgentRuntime,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
 import { DrizzleEventLogRepository, DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
@@ -200,9 +196,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
 
     campaigns.ensure({

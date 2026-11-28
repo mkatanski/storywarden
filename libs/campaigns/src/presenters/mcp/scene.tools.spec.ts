@@ -7,12 +7,17 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import type { SceneState } from '../../domain/scene.types';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { CheckpointService } from '../../application/checkpoint.service';
-import { SqliteCheckpointRepository } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
-import { SqliteSessionRepository } from '../../infrastructure/persistence/sqlite-session.repository';
+import { DrizzleCheckpointRepository } from '../../infrastructure/persistence/drizzle-checkpoint.repository';
+import { DrizzleSessionRepository } from '../../infrastructure/persistence/drizzle-session.repository';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { SceneTools } from './scene.tools';
 import { DEFAULT_SCENE_STATE } from '../../application/session-records';
-import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import {
+  gameDatabaseOn,
+  seedCampaign,
+  seedSession,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -37,10 +42,11 @@ function setup() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   seedCampaign(db, { id: session.campaignId });
   seedSession(db, { campaignId: session.campaignId, id: session.sessionId });
-  const sessions = new SqliteSessionRepository(database);
-  const checkpoints = new SqliteCheckpointRepository(database);
+  const sessions = new DrizzleSessionRepository(drizzle);
+  const checkpoints = new DrizzleCheckpointRepository(drizzle);
   const eventLog = createFakeEventLog();
   const checkpointService = new CheckpointService(
     sessions,

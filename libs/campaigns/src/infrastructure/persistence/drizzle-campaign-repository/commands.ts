@@ -1,44 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import type { GameDb } from '@storywarden/core/database';
+import { campaigns, runStatement, type DrizzleDb } from '@storywarden/core/database';
 import type { CampaignInput } from '../../../application/ports/campaign.repository';
 
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
 
 /**
- * The campaign inserts. `SqliteCampaignRepository` runs each in one transaction with the seed of
+ * The campaign inserts. `DrizzleCampaignRepository` runs each in one transaction with the seed of
  * the campaign's active policy version.
  */
 export class CampaignCommands {
-  constructor(private readonly db: GameDb) {}
+  constructor(private readonly db: DrizzleDb) {}
 
   /** Inserts the campaign unless its id already exists, and returns the id. */
   ensureCampaign(input: CampaignInput): string {
     const id = input.id ?? randomUUID();
 
-    this.db
-      .prepare(
-        `INSERT INTO campaigns (
-           id,
-           name,
-           play_mode,
-           system_module_id,
-           system_module_version,
-           locale,
-           active_policy_version
-         )
-         VALUES (@id, @name, @playMode, @systemModuleId, @systemModuleVersion, @locale, @activePolicyVersion)
-         ON CONFLICT(id) DO NOTHING`
-      )
-      .run({
-        id,
-        name: input.name,
-        playMode: input.playMode,
-        systemModuleId: input.systemModuleId,
-        systemModuleVersion: input.systemModuleVersion,
-        locale: input.locale ?? DEFAULT_LOCALE,
-        activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
-      });
+    runStatement(
+      this.db
+        .insert(campaigns)
+        .values(this.campaignRow(id, input))
+        .onConflictDoNothing({ target: campaigns.id })
+    );
 
     return id;
   }
@@ -47,28 +30,20 @@ export class CampaignCommands {
   createCampaign(input: CampaignInput): string {
     const id = randomUUID();
 
-    this.db
-      .prepare(
-        `INSERT INTO campaigns (
-           id,
-           name,
-           play_mode,
-           system_module_id,
-           system_module_version,
-           locale,
-           active_policy_version
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        id,
-        input.name,
-        input.playMode,
-        input.systemModuleId,
-        input.systemModuleVersion,
-        input.locale ?? DEFAULT_LOCALE,
-        input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
-      );
+    runStatement(this.db.insert(campaigns).values(this.campaignRow(id, input)));
 
     return id;
+  }
+
+  private campaignRow(id: string, input: CampaignInput) {
+    return {
+      id,
+      name: input.name,
+      playMode: input.playMode,
+      systemModuleId: input.systemModuleId,
+      systemModuleVersion: input.systemModuleVersion,
+      locale: input.locale ?? DEFAULT_LOCALE,
+      activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
+    };
   }
 }

@@ -6,9 +6,9 @@ import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { CharacterScope } from '@storywarden/characters';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
-import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
-import { SqliteCheckpointRepository } from '../infrastructure/persistence/sqlite-checkpoint.repository';
-import { SqliteSessionRepository } from '../infrastructure/persistence/sqlite-session.repository';
+import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
+import { DrizzleCheckpointRepository } from '../infrastructure/persistence/drizzle-checkpoint.repository';
+import { DrizzleSessionRepository } from '../infrastructure/persistence/drizzle-session.repository';
 import { CheckpointService } from './checkpoint.service';
 
 const SESSION_ID = 'session-1';
@@ -19,10 +19,10 @@ function createCheckpointFixture() {
   runMigrations(db);
   const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
-  const sessions = new SqliteSessionRepository(database);
+  const sessions = new DrizzleSessionRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
-  const campaignId = new SqliteCampaignRepository(database).create({
+  const campaignId = new DrizzleCampaignRepository(drizzle).create({
     name: 'Session runtime',
     playMode: 'solo',
     ...system
@@ -30,7 +30,7 @@ function createCheckpointFixture() {
   sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const service = new CheckpointService(
     sessions,
-    new SqliteCheckpointRepository(database),
+    new DrizzleCheckpointRepository(drizzle),
     eventLog,
     new CharacterScope(new SqliteCharacterRepository(database))
   );

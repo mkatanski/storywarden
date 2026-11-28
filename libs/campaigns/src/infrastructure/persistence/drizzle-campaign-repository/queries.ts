@@ -1,46 +1,39 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { desc, eq } from 'drizzle-orm';
+import { campaigns, selectRow, selectRows, type DrizzleDb } from '@storywarden/core/database';
 import { campaignRecordSchema, type CampaignRecord } from '../../../domain/campaign.types';
 
-/** Campaign reads, prepared once. */
-export class CampaignQueries {
-  private readonly selectById: RowQuery<CampaignRecord>;
-  private readonly selectAll: RowQuery<CampaignRecord>;
+const campaignRow = { label: 'campaign', row: campaignRecordSchema };
 
-  constructor(db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
-      label: 'campaign',
-      row: campaignRecordSchema,
-      sql: `SELECT
-             id,
-             name,
-             play_mode AS playMode,
-             system_module_id AS systemModuleId,
-             system_module_version AS systemModuleVersion,
-             locale,
-             active_policy_version AS activePolicyVersion
-           FROM campaigns WHERE id = ?`
-    });
-    this.selectAll = prepareRowQuery(db, {
-      label: 'campaign',
-      row: campaignRecordSchema,
-      sql: `SELECT
-             id,
-             name,
-             play_mode AS playMode,
-             system_module_id AS systemModuleId,
-             system_module_version AS systemModuleVersion,
-             locale,
-             active_policy_version AS activePolicyVersion
-           FROM campaigns
-           ORDER BY created_at DESC, id DESC`
-    });
-  }
+const CAMPAIGN_COLUMNS = {
+  id: campaigns.id,
+  name: campaigns.name,
+  playMode: campaigns.playMode,
+  systemModuleId: campaigns.systemModuleId,
+  systemModuleVersion: campaigns.systemModuleVersion,
+  locale: campaigns.locale,
+  activePolicyVersion: campaigns.activePolicyVersion
+};
+
+/** Campaign reads. */
+export class CampaignQueries {
+  constructor(private readonly db: DrizzleDb) {}
 
   get(id: string): CampaignRecord | null {
-    return this.selectById.get(id) ?? null;
+    return (
+      selectRow(
+        this.db.select(CAMPAIGN_COLUMNS).from(campaigns).where(eq(campaigns.id, id)),
+        campaignRow
+      ) ?? null
+    );
   }
 
   list(): CampaignRecord[] {
-    return this.selectAll.all();
+    return selectRows(
+      this.db
+        .select(CAMPAIGN_COLUMNS)
+        .from(campaigns)
+        .orderBy(desc(campaigns.createdAt), desc(campaigns.id)),
+      campaignRow
+    );
   }
 }

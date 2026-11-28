@@ -24,11 +24,11 @@ import { NarrativeRefRepository } from './application/ports/narrative-ref.reposi
 import { NarrativeThreadRepository } from './application/ports/narrative-thread.repository';
 import { PendingNarrativeInfluenceRepository } from './application/ports/pending-narrative-influence.repository';
 import { RelationshipStateRepository } from './application/ports/relationship-state.repository';
-import { SqliteNarrativeConsequenceRepository } from './infrastructure/persistence/sqlite-narrative-consequence.repository';
-import { SqliteNarrativeRefRepository } from './infrastructure/persistence/sqlite-narrative-ref.repository';
-import { SqliteNarrativeThreadRepository } from './infrastructure/persistence/sqlite-narrative-thread.repository';
-import { SqlitePendingNarrativeInfluenceRepository } from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
-import { SqliteRelationshipStateRepository } from './infrastructure/persistence/sqlite-relationship-state.repository';
+import { DrizzleNarrativeConsequenceRepository } from './infrastructure/persistence/drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeRefRepository } from './infrastructure/persistence/drizzle-narrative-ref.repository';
+import { DrizzleNarrativeThreadRepository } from './infrastructure/persistence/drizzle-narrative-thread.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from './infrastructure/persistence/drizzle-pending-narrative-influence.repository';
+import { DrizzleRelationshipStateRepository } from './infrastructure/persistence/drizzle-relationship-state.repository';
 import { NarrativeInfluenceTools } from './presenters/mcp/narrative-influence.tools';
 import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
 import { NarrativePortsModule, StaticNarrativeSystemSource } from './testing/narrative-systems';
@@ -105,14 +105,14 @@ afterEach(async () => {
 });
 
 describe('NarrativeModule', () => {
-  it('exports each repository port, bound to its SQLite adapter, its services and its tools', async () => {
+  it('exports each repository port, bound to its Drizzle adapter, its services and its tools', async () => {
     const consumer = (await compileNarrativeModule()).get(NarrativeConsumer);
 
-    expect(consumer.narrativeRefs).toBeInstanceOf(SqliteNarrativeRefRepository);
-    expect(consumer.relationships).toBeInstanceOf(SqliteRelationshipStateRepository);
-    expect(consumer.consequences).toBeInstanceOf(SqliteNarrativeConsequenceRepository);
-    expect(consumer.threads).toBeInstanceOf(SqliteNarrativeThreadRepository);
-    expect(consumer.pendingInfluences).toBeInstanceOf(SqlitePendingNarrativeInfluenceRepository);
+    expect(consumer.narrativeRefs).toBeInstanceOf(DrizzleNarrativeRefRepository);
+    expect(consumer.relationships).toBeInstanceOf(DrizzleRelationshipStateRepository);
+    expect(consumer.consequences).toBeInstanceOf(DrizzleNarrativeConsequenceRepository);
+    expect(consumer.threads).toBeInstanceOf(DrizzleNarrativeThreadRepository);
+    expect(consumer.pendingInfluences).toBeInstanceOf(DrizzlePendingNarrativeInfluenceRepository);
     expect(consumer.narrativeState).toBeInstanceOf(NarrativeStateService);
     expect(consumer.narrativeContext).toBeInstanceOf(NarrativeContextService);
     expect(consumer.narrativeInfluence).toBeInstanceOf(NarrativeInfluenceService);

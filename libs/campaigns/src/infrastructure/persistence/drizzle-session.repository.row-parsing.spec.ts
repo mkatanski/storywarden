@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteCampaignRepository } from './sqlite-campaign.repository';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
-import { SqliteSessionRepository } from './sqlite-session.repository';
+import { DrizzleSessionRepository } from './drizzle-session.repository';
 
 // Repositories check every row they read against a schema, so a column that holds something the
 // row type does not allow fails at the query, naming it, instead of later in the caller.
@@ -11,7 +11,8 @@ function seedCampaign() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
-  const campaigns = new SqliteCampaignRepository(database);
+  const drizzle = drizzleDatabaseOn(db);
+  const campaigns = new DrizzleCampaignRepository(drizzle);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -19,7 +20,7 @@ function seedCampaign() {
     systemModuleVersion: '0.2.0'
   });
 
-  return { db, database, campaigns, campaignId };
+  return { db, database, drizzle, campaigns, campaignId };
 }
 
 describe('repository row parsing', () => {
@@ -37,8 +38,8 @@ describe('repository row parsing', () => {
   });
 
   it('rejects a stored scene state that is missing fields', () => {
-    const { db, database, campaignId } = seedCampaign();
-    const sessions = new SqliteSessionRepository(database);
+    const { db, drizzle, campaignId } = seedCampaign();
+    const sessions = new DrizzleSessionRepository(drizzle);
     const sessionId = sessions.create({ campaignId, title: 'Session 1' });
 
     db.prepare('INSERT INTO session_scene_state (session_id, scene_state_json) VALUES (?, ?)').run(

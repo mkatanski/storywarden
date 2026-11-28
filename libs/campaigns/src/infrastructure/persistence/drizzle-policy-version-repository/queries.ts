@@ -1,30 +1,30 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { eq } from 'drizzle-orm';
+import { campaignPolicyVersions, selectRows, type DrizzleDb } from '@storywarden/core/database';
 import {
   policyVersionRowSchema,
   type PolicyVersionRow
 } from '../../../domain/policy/policy-version.types';
 
-/** Policy version reads, prepared once. */
-export class PolicyVersionQueries {
-  private readonly selectByCampaign: RowQuery<PolicyVersionRow>;
+const policyVersionRow = { label: 'campaign policy version', row: policyVersionRowSchema };
 
-  constructor(db: GameDb) {
-    this.selectByCampaign = prepareRowQuery(db, {
-      label: 'campaign policy version',
-      row: policyVersionRowSchema,
-      sql: `SELECT
-             campaign_id AS campaignId,
-             version,
-             status,
-             created_at AS createdAt,
-             activated_at AS activatedAt
-           FROM campaign_policy_versions
-           WHERE campaign_id = ?
-           ORDER BY version ASC`
-    });
-  }
+/** Policy version reads. */
+export class PolicyVersionQueries {
+  constructor(private readonly db: DrizzleDb) {}
 
   listByCampaign(campaignId: string): PolicyVersionRow[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select({
+          campaignId: campaignPolicyVersions.campaignId,
+          version: campaignPolicyVersions.version,
+          status: campaignPolicyVersions.status,
+          createdAt: campaignPolicyVersions.createdAt,
+          activatedAt: campaignPolicyVersions.activatedAt
+        })
+        .from(campaignPolicyVersions)
+        .where(eq(campaignPolicyVersions.campaignId, campaignId))
+        .orderBy(campaignPolicyVersions.version),
+      policyVersionRow
+    );
   }
 }

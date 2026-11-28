@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  GameDatabase,
+  DrizzleDatabase,
   parseJsonColumn,
-  prepareExistsQuery,
-  prepareRowQuery,
-  type ExistsQuery,
-  type GameDb,
-  type RowQuery
+  runStatement,
+  selectExists,
+  selectRow,
+  selectRows,
+  sessionSceneState,
+  sessions,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import type { SceneState } from '../../domain/scene.types';
 import { sessionRecordSchema, type SessionRecord } from '../../domain/session.types';
@@ -17,9 +20,20 @@ import {
   type EnsureSessionInput
 } from '../../application/ports/session.repository';
 
-const sceneStateRowSchema = z.object({ sceneStateJson: z.string() });
+const sessionRow = { label: 'session', row: sessionRecordSchema };
+const sceneStateRow = {
+  label: 'session scene state',
+  row: z.object({ sceneStateJson: z.string() })
+};
 
-type SceneStateRow = z.infer<typeof sceneStateRowSchema>;
+const SESSION_COLUMNS = {
+  id: sessions.id,
+  campaignId: sessions.campaignId,
+  title: sessions.title,
+  recap: sessions.recap,
+  status: sessions.status,
+  closedAt: sessions.closedAt
+};
 
 // The scene state as `setSceneState` writes it. The scene tools check the stricter input rules
 // (non-empty location and title, a round of at least zero) before they save one.
@@ -34,141 +48,116 @@ const storedSceneStateSchema = z.object({
 
 /**
  * The sessions in the `sessions` table and their scene states in `session_scene_state`, on the
- * connection `DatabaseModule` provides.
+ * Drizzle client `DatabaseModule` provides.
  */
 @Injectable()
-export class SqliteSessionRepository extends SessionRepository {
-  private readonly db: GameDb;
-  private readonly openSession: ExistsQuery;
-  private readonly selectById: RowQuery<SessionRecord>;
-  private readonly selectByCampaign: RowQuery<SessionRecord>;
-  private readonly selectLatestOpenByCampaign: RowQuery<SessionRecord>;
-  private readonly selectSceneState: RowQuery<SceneStateRow>;
+export class DrizzleSessionRepository extends SessionRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.openSession = prepareExistsQuery(
-      this.db,
-      `SELECT 1
-           FROM sessions
-           WHERE campaign_id = ?
-             AND status = 'open'
-           LIMIT 1`
-    );
-    this.selectById = prepareRowQuery(this.db, {
-      label: 'session',
-      row: sessionRecordSchema,
-      sql: `SELECT
-               id,
-               campaign_id AS campaignId,
-               title,
-               recap,
-               status,
-               closed_at AS closedAt
-             FROM sessions
-             WHERE id = ?`
-    });
-    this.selectByCampaign = prepareRowQuery(this.db, {
-      label: 'session',
-      row: sessionRecordSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             title,
-             recap,
-             status,
-             closed_at AS closedAt
-           FROM sessions
-           WHERE campaign_id = ?
-           ORDER BY (status = 'open') DESC, created_at DESC, id DESC`
-    });
-    this.selectLatestOpenByCampaign = prepareRowQuery(this.db, {
-      label: 'session',
-      row: sessionRecordSchema,
-      sql: `SELECT
-               id,
-               campaign_id AS campaignId,
-               title,
-               recap,
-               status,
-               closed_at AS closedAt
-             FROM sessions
-             WHERE campaign_id = ?
-               AND status = 'open'
-             ORDER BY created_at DESC, id DESC
-             LIMIT 1`
-    });
-    this.selectSceneState = prepareRowQuery(this.db, {
-      label: 'session scene state',
-      row: sceneStateRowSchema,
-      sql: 'SELECT scene_state_json AS sceneStateJson FROM session_scene_state WHERE session_id = ?'
-    });
+    this.db = database.db;
   }
 
   override ensure(input: EnsureSessionInput): string {
-    this.db
-      .prepare(
-        `INSERT INTO sessions (id, campaign_id, title, recap, status)
-         VALUES (@id, @campaignId, @title, @recap, @status)
-         ON CONFLICT(id) DO NOTHING`
-      )
-      .run({
-        ...input,
-        recap: input.recap ?? '',
-        status: input.status ?? 'open'
-      });
+    runStatement(
+      this.db
+        .insert(sessions)
+        .values({
+          id: input.id,
+          campaignId: input.campaignId,
+          title: input.title,
+          recap: input.recap ?? '',
+          status: input.status ?? 'open'
+        })
+        .onConflictDoNothing({ target: sessions.id })
+    );
 
     return input.id;
   }
 
   override create(input: { campaignId: string; title: string }): string {
     const id = randomUUID();
+    const openSessionExists = selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(sessions)
+        .where(and(eq(sessions.campaignId, input.campaignId), eq(sessions.status, 'open')))
+        .limit(1)
+    );
 
-    if (this.openSession.exists(input.campaignId)) {
+    if (openSessionExists) {
       throw new Error(`Cannot create an open session for campaign ${input.campaignId}`);
     }
 
-    this.db
-      .prepare(
-        `INSERT INTO sessions (id, campaign_id, title, status)
-         VALUES (?, ?, ?, 'open')`
-      )
-      .run(id, input.campaignId, input.title);
+    runStatement(
+      this.db
+        .insert(sessions)
+        .values({ id, campaignId: input.campaignId, title: input.title, status: 'open' })
+    );
 
     return id;
   }
 
   override get(id: string): SessionRecord | null {
-    return this.selectById.get(id) ?? null;
+    return (
+      selectRow(
+        this.db.select(SESSION_COLUMNS).from(sessions).where(eq(sessions.id, id)),
+        sessionRow
+      ) ?? null
+    );
   }
 
   override listByCampaign(campaignId: string): SessionRecord[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select(SESSION_COLUMNS)
+        .from(sessions)
+        .where(eq(sessions.campaignId, campaignId))
+        .orderBy(
+          desc(sql`(${sessions.status} = 'open')`),
+          desc(sessions.createdAt),
+          desc(sessions.id)
+        ),
+      sessionRow
+    );
   }
 
   override getLatestOpenByCampaign(campaignId: string): SessionRecord | null {
-    return this.selectLatestOpenByCampaign.get(campaignId) ?? null;
+    return (
+      selectRow(
+        this.db
+          .select(SESSION_COLUMNS)
+          .from(sessions)
+          .where(and(eq(sessions.campaignId, campaignId), eq(sessions.status, 'open')))
+          .orderBy(desc(sessions.createdAt), desc(sessions.id))
+          .limit(1),
+        sessionRow
+      ) ?? null
+    );
   }
 
   override close(id: string): void {
-    this.db
-      .prepare(
-        `UPDATE sessions
-         SET status = 'closed',
-             closed_at = CURRENT_TIMESTAMP
-         WHERE id = ?
-           AND status = 'open'`
-      )
-      .run(id);
+    runStatement(
+      this.db
+        .update(sessions)
+        .set({ status: 'closed', closedAt: sql`CURRENT_TIMESTAMP` })
+        .where(and(eq(sessions.id, id), eq(sessions.status, 'open')))
+    );
   }
 
   override updateRecap(id: string, recap: string): void {
-    this.db.prepare('UPDATE sessions SET recap = ? WHERE id = ?').run(recap, id);
+    runStatement(this.db.update(sessions).set({ recap }).where(eq(sessions.id, id)));
   }
 
   override getSceneState(id: string): SceneState | null {
-    const row = this.selectSceneState.get(id);
+    const row = selectRow(
+      this.db
+        .select({ sceneStateJson: sessionSceneState.sceneStateJson })
+        .from(sessionSceneState)
+        .where(eq(sessionSceneState.sessionId, id)),
+      sceneStateRow
+    );
 
     return row
       ? parseJsonColumn(storedSceneStateSchema, row.sceneStateJson, {
@@ -179,15 +168,14 @@ export class SqliteSessionRepository extends SessionRepository {
   }
 
   override setSceneState(id: string, sceneState: SceneState): void {
-    this.db
-      .prepare(
-        `
-        INSERT INTO session_scene_state (session_id, scene_state_json)
-        VALUES (?, ?)
-        ON CONFLICT(session_id) DO UPDATE SET
-          scene_state_json = excluded.scene_state_json
-      `
-      )
-      .run(id, JSON.stringify(sceneState));
+    runStatement(
+      this.db
+        .insert(sessionSceneState)
+        .values({ sessionId: id, sceneStateJson: JSON.stringify(sceneState) })
+        .onConflictDoUpdate({
+          target: sessionSceneState.sessionId,
+          set: { sceneStateJson: sql`excluded.scene_state_json` }
+        })
+    );
   }
 }

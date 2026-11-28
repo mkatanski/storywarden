@@ -1,11 +1,13 @@
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
+  campaignPolicyVersions,
+  campaigns,
   runInTransaction,
-  type GameDb,
-  prepareExistsQuery,
-  prepareRowQuery,
-  type ExistsQuery,
-  type RowQuery
+  runStatement,
+  selectExists,
+  selectRow,
+  type DrizzleDb
 } from '@storywarden/core/database';
 
 export type SyncActivePolicyVersionInput = {
@@ -14,48 +16,22 @@ export type SyncActivePolicyVersionInput = {
   locale?: string;
 };
 
-const seedCampaignRowSchema = z.object({
-  id: z.string(),
-  activePolicyVersion: z.number().int()
-});
-
-type SeedCampaignRow = z.infer<typeof seedCampaignRowSchema>;
+const seedCampaignRow = {
+  label: 'campaign policy seed',
+  row: z.object({
+    id: z.string(),
+    activePolicyVersion: z.number().int()
+  })
+};
 
 /**
  * Keeps `campaigns.active_policy_version` and the `campaign_policy_versions` lifecycle rows in
  * step. The sync opens its own transaction, so it nests as a savepoint under the seed, which
- * `SqliteCampaignRepository` runs in the transaction of the campaign insert, and under
+ * `DrizzleCampaignRepository` runs in the transaction of the campaign insert, and under
  * `setActivePolicy`, which it wraps in a transaction.
  */
 export class ActivePolicyCommands {
-  private readonly campaign: ExistsQuery;
-  private readonly policyVersion: ExistsQuery;
-  private readonly seedCampaign: RowQuery<SeedCampaignRow>;
-
-  constructor(private readonly db: GameDb) {
-    this.campaign = prepareExistsQuery(
-      db,
-      `SELECT id
-         FROM campaigns
-         WHERE id = ?`
-    );
-    this.policyVersion = prepareExistsQuery(
-      db,
-      `SELECT 1
-         FROM campaign_policy_versions
-         WHERE campaign_id = ?
-           AND version = ?`
-    );
-    this.seedCampaign = prepareRowQuery(db, {
-      label: 'campaign policy seed',
-      row: seedCampaignRowSchema,
-      sql: `SELECT
-           id,
-           active_policy_version AS activePolicyVersion
-         FROM campaigns
-         WHERE id = ?`
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   /**
    * Makes `activePolicyVersion` the only active lifecycle row and points the campaign at it, in
@@ -73,22 +49,36 @@ export class ActivePolicyCommands {
    * as a savepoint.
    */
   seedPolicyVersion(campaignId: string): void {
-    const campaign = this.seedCampaign.get(campaignId);
+    const campaign = selectRow(
+      this.db
+        .select({ id: campaigns.id, activePolicyVersion: campaigns.activePolicyVersion })
+        .from(campaigns)
+        .where(eq(campaigns.id, campaignId)),
+      seedCampaignRow
+    );
 
     if (!campaign) {
       throw new Error(`Cannot seed policy version for missing campaign ${campaignId}`);
     }
 
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO campaign_policy_versions (
-         campaign_id,
-         version,
-         status,
-         activated_at
-       ) VALUES (?, ?, 'active', CURRENT_TIMESTAMP)`
-      )
-      .run(campaign.id, campaign.activePolicyVersion);
+    // `OR IGNORE` also skips a row that breaks a NOT NULL or CHECK constraint, which Drizzle's
+    // `onConflictDoNothing` does not, so the statement stays raw SQL.
+    runStatement({
+      run: () =>
+        this.db.run(
+          sql`INSERT OR IGNORE INTO campaign_policy_versions (
+                campaign_id,
+                version,
+                status,
+                activated_at
+              ) VALUES (
+                ${campaign.id},
+                ${campaign.activePolicyVersion},
+                'active',
+                CURRENT_TIMESTAMP
+              )`
+        )
+    });
 
     this.syncActivePolicyVersion({
       id: campaign.id,
@@ -97,54 +87,69 @@ export class ActivePolicyCommands {
   }
 
   private writeActivePolicyVersion(input: SyncActivePolicyVersionInput): void {
-    if (!this.campaign.exists(input.id)) {
+    const campaignExists = selectExists(
+      this.db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, input.id))
+    );
+
+    if (!campaignExists) {
       throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
     }
 
-    if (!this.policyVersion.exists(input.id, input.activePolicyVersion)) {
+    const policyVersionExists = selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(campaignPolicyVersions)
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, input.id),
+            eq(campaignPolicyVersions.version, input.activePolicyVersion)
+          )
+        )
+    );
+
+    if (!policyVersionExists) {
       throw new Error(
         `Cannot set active policy version ${input.activePolicyVersion} for campaign ${input.id}`
       );
     }
 
-    this.db
-      .prepare(
-        `UPDATE campaign_policy_versions
-       SET status = 'superseded'
-       WHERE campaign_id = ?
-         AND version != ?
-         AND status = 'active'`
-      )
-      .run(input.id, input.activePolicyVersion);
-
-    this.db
-      .prepare(
-        `UPDATE campaign_policy_versions
-       SET status = 'active',
-           activated_at = COALESCE(activated_at, CURRENT_TIMESTAMP)
-       WHERE campaign_id = ?
-         AND version = ?`
-      )
-      .run(input.id, input.activePolicyVersion);
-
-    if (input.locale === undefined) {
+    runStatement(
       this.db
-        .prepare(
-          `UPDATE campaigns
-         SET active_policy_version = ?
-         WHERE id = ?`
+        .update(campaignPolicyVersions)
+        .set({ status: 'superseded' })
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, input.id),
+            ne(campaignPolicyVersions.version, input.activePolicyVersion),
+            eq(campaignPolicyVersions.status, 'active')
+          )
         )
-        .run(input.activePolicyVersion, input.id);
-      return;
-    }
+    );
 
-    this.db
-      .prepare(
-        `UPDATE campaigns
-       SET active_policy_version = ?,
-           locale = ?
-       WHERE id = ?`
-      )
-      .run(input.activePolicyVersion, input.locale, input.id);
+    runStatement(
+      this.db
+        .update(campaignPolicyVersions)
+        .set({
+          status: 'active',
+          activatedAt: sql`COALESCE(${campaignPolicyVersions.activatedAt}, CURRENT_TIMESTAMP)`
+        })
+        .where(
+          and(
+            eq(campaignPolicyVersions.campaignId, input.id),
+            eq(campaignPolicyVersions.version, input.activePolicyVersion)
+          )
+        )
+    );
+
+    runStatement(
+      this.db
+        .update(campaigns)
+        .set(
+          input.locale === undefined
+            ? { activePolicyVersion: input.activePolicyVersion }
+            : { activePolicyVersion: input.activePolicyVersion, locale: input.locale }
+        )
+        .where(eq(campaigns.id, input.id))
+    );
   }
 }

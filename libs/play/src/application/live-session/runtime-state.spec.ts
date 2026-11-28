@@ -8,7 +8,7 @@ import { parseMcpServerArgs } from '../tool-server/launch';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
-  SqliteCampaignRepository
+  DrizzleCampaignRepository
 } from '@storywarden/campaigns/testing';
 import { SqliteCombatStateRepository } from '@storywarden/combat/testing';
 import {
@@ -18,7 +18,11 @@ import {
   SqliteRuntimeSubjectEffectRepository,
   SqliteRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import {
+  createScriptedAgentRuntime,
+  gameDatabaseOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups
@@ -251,8 +255,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new SqliteCharacterRepository(database);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
@@ -410,8 +415,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const campaignId = 'campaign-dnd-owned-refresh';
@@ -557,8 +563,9 @@ describe('createLiveSession', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const combatState = new SqliteCombatStateRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);

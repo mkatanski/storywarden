@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { and, eq, sql } from 'drizzle-orm';
 import {
-  GameDatabase,
-  prepareRowQuery,
-  type GameDb,
-  type RowQuery
+  campaignNarrativeRefs,
+  DrizzleDatabase,
+  runStatement,
+  selectRow,
+  selectRows,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import { narrativeRefRowSchema, type NarrativeRefRow } from '../../domain/narrative-ref.types';
 import {
@@ -12,74 +15,58 @@ import {
   type UpsertNarrativeRefInput
 } from '../../application/ports/narrative-ref.repository';
 
-/** The narrative refs in the `campaign_narrative_refs` table, on the connection `DatabaseModule` provides. */
-@Injectable()
-export class SqliteNarrativeRefRepository extends NarrativeRefRepository {
-  private readonly db: GameDb;
-  private readonly selectOne: RowQuery<NarrativeRefRow>;
-  private readonly selectByCampaign: RowQuery<NarrativeRefRow>;
+const narrativeRefRow = { label: 'narrative ref', row: narrativeRefRowSchema };
 
-  constructor(database: GameDatabase) {
+const NARRATIVE_REF_COLUMNS = {
+  campaignId: campaignNarrativeRefs.campaignId,
+  refKind: campaignNarrativeRefs.refKind,
+  refId: campaignNarrativeRefs.refId,
+  displayName: campaignNarrativeRefs.displayName,
+  status: campaignNarrativeRefs.status,
+  metadataJson: campaignNarrativeRefs.metadataJson,
+  createdAt: campaignNarrativeRefs.createdAt,
+  updatedAt: campaignNarrativeRefs.updatedAt
+};
+
+/**
+ * The narrative refs in the `campaign_narrative_refs` table, on the Drizzle client
+ * `DatabaseModule` provides.
+ */
+@Injectable()
+export class DrizzleNarrativeRefRepository extends NarrativeRefRepository {
+  private readonly db: DrizzleDb;
+
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectOne = prepareRowQuery(this.db, {
-      label: 'narrative ref',
-      row: narrativeRefRowSchema,
-      sql: `SELECT
-             campaign_id AS campaignId,
-             ref_kind AS refKind,
-             ref_id AS refId,
-             display_name AS displayName,
-             status,
-             metadata_json AS metadataJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM campaign_narrative_refs
-           WHERE campaign_id = ? AND ref_kind = ? AND ref_id = ?`
-    });
-    this.selectByCampaign = prepareRowQuery(this.db, {
-      label: 'narrative ref',
-      row: narrativeRefRowSchema,
-      sql: `SELECT
-             campaign_id AS campaignId,
-             ref_kind AS refKind,
-             ref_id AS refId,
-             display_name AS displayName,
-             status,
-             metadata_json AS metadataJson,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM campaign_narrative_refs
-           WHERE campaign_id = ?
-           ORDER BY ref_kind, ref_id`
-    });
+    this.db = database.db;
   }
 
   override upsert(input: UpsertNarrativeRefInput): void {
-    this.db
-      .prepare(
-        `INSERT INTO campaign_narrative_refs (
-           campaign_id,
-           ref_kind,
-           ref_id,
-           display_name,
-           status,
-           metadata_json
-         ) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(campaign_id, ref_kind, ref_id) DO UPDATE SET
-           display_name = excluded.display_name,
-           status = excluded.status,
-           metadata_json = excluded.metadata_json,
-           updated_at = CURRENT_TIMESTAMP`
-      )
-      .run(
-        input.campaignId,
-        input.refKind,
-        input.refId,
-        input.displayName,
-        input.status,
-        input.metadataJson
-      );
+    runStatement(
+      this.db
+        .insert(campaignNarrativeRefs)
+        .values({
+          campaignId: input.campaignId,
+          refKind: input.refKind,
+          refId: input.refId,
+          displayName: input.displayName,
+          status: input.status,
+          metadataJson: input.metadataJson
+        })
+        .onConflictDoUpdate({
+          target: [
+            campaignNarrativeRefs.campaignId,
+            campaignNarrativeRefs.refKind,
+            campaignNarrativeRefs.refId
+          ],
+          set: {
+            displayName: sql`excluded.display_name`,
+            status: sql`excluded.status`,
+            metadataJson: sql`excluded.metadata_json`,
+            updatedAt: sql`CURRENT_TIMESTAMP`
+          }
+        })
+    );
   }
 
   override get(
@@ -87,21 +74,46 @@ export class SqliteNarrativeRefRepository extends NarrativeRefRepository {
     refKind: 'npc' | 'location',
     refId: string
   ): NarrativeRefRow | null {
-    return this.selectOne.get(campaignId, refKind, refId) ?? null;
+    return (
+      selectRow(
+        this.db
+          .select(NARRATIVE_REF_COLUMNS)
+          .from(campaignNarrativeRefs)
+          .where(
+            and(
+              eq(campaignNarrativeRefs.campaignId, campaignId),
+              eq(campaignNarrativeRefs.refKind, refKind),
+              eq(campaignNarrativeRefs.refId, refId)
+            )
+          ),
+        narrativeRefRow
+      ) ?? null
+    );
   }
 
   override listByCampaign(campaignId: string): NarrativeRefRow[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select(NARRATIVE_REF_COLUMNS)
+        .from(campaignNarrativeRefs)
+        .where(eq(campaignNarrativeRefs.campaignId, campaignId))
+        .orderBy(campaignNarrativeRefs.refKind, campaignNarrativeRefs.refId),
+      narrativeRefRow
+    );
   }
 
   override updateStatus(input: UpdateNarrativeRefStatusInput): void {
-    this.db
-      .prepare(
-        `UPDATE campaign_narrative_refs
-         SET status = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE campaign_id = ? AND ref_kind = ? AND ref_id = ?`
-      )
-      .run(input.status, input.campaignId, input.refKind, input.refId);
+    runStatement(
+      this.db
+        .update(campaignNarrativeRefs)
+        .set({ status: input.status, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(
+          and(
+            eq(campaignNarrativeRefs.campaignId, input.campaignId),
+            eq(campaignNarrativeRefs.refKind, input.refKind),
+            eq(campaignNarrativeRefs.refId, input.refId)
+          )
+        )
+    );
   }
 }

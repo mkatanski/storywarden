@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import {
-  GameDatabase,
-  prepareRowQuery,
-  type GameDb,
-  type RowQuery
+  canonEntries,
+  DrizzleDatabase,
+  runStatement,
+  selectRows,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import { canonEntrySchema, type CanonEntry } from '../../domain/canon.types';
 import {
@@ -12,38 +14,51 @@ import {
   type PromoteCanonEntryInput
 } from '../../application/ports/canon.repository';
 
-/** The canon entries in the `canon_entries` table, on the connection `DatabaseModule` provides. */
-@Injectable()
-export class SqliteCanonRepository extends CanonRepository {
-  private readonly db: GameDb;
-  private readonly selectByCampaign: RowQuery<CanonEntry>;
+const canonEntryRow = { label: 'canon entry', row: canonEntrySchema };
 
-  constructor(database: GameDatabase) {
+/**
+ * The canon entries in the `canon_entries` table, on the Drizzle client `DatabaseModule`
+ * provides.
+ */
+@Injectable()
+export class DrizzleCanonRepository extends CanonRepository {
+  private readonly db: DrizzleDb;
+
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectByCampaign = prepareRowQuery(this.db, {
-      label: 'canon entry',
-      row: canonEntrySchema,
-      sql: `SELECT id, campaign_id AS campaignId, kind, title, body
-           FROM canon_entries
-           WHERE campaign_id = ?
-           ORDER BY created_at, id`
-    });
+    this.db = database.db;
   }
 
   override promote(input: PromoteCanonEntryInput): string {
     const id = randomUUID();
 
-    this.db
-      .prepare(
-        'INSERT INTO canon_entries (id, campaign_id, kind, title, body) VALUES (?, ?, ?, ?, ?)'
-      )
-      .run(id, input.campaignId, input.kind, input.title, input.body);
+    runStatement(
+      this.db.insert(canonEntries).values({
+        id,
+        campaignId: input.campaignId,
+        kind: input.kind,
+        title: input.title,
+        body: input.body
+      })
+    );
 
     return id;
   }
 
   override listByCampaign(campaignId: string): CanonEntry[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select({
+          id: canonEntries.id,
+          campaignId: canonEntries.campaignId,
+          kind: canonEntries.kind,
+          title: canonEntries.title,
+          body: canonEntries.body
+        })
+        .from(canonEntries)
+        .where(eq(canonEntries.campaignId, campaignId))
+        .orderBy(canonEntries.createdAt, canonEntries.id),
+      canonEntryRow
+    );
   }
 }

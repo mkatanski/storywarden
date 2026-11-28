@@ -1,27 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import { DrizzleDatabase, runInTransaction, type DrizzleDb } from '@storywarden/core/database';
 import type { PolicyVersionRow } from '../../domain/policy/policy-version.types';
 import {
   PolicyVersionRepository,
   type ActivatePolicyVersionInput,
   type UpsertPolicyVersionInput
 } from '../../application/ports/policy-version.repository';
-import { PolicyVersionCommands } from './sqlite-policy-version-repository/commands';
-import { PolicyVersionQueries } from './sqlite-policy-version-repository/queries';
+import { PolicyVersionCommands } from './drizzle-policy-version-repository/commands';
+import { PolicyVersionQueries } from './drizzle-policy-version-repository/queries';
 
 /**
- * The policy version lifecycle rows in the `campaign_policy_versions` table, on the connection
+ * The policy version lifecycle rows in the `campaign_policy_versions` table, on the Drizzle client
  * `DatabaseModule` provides.
  */
 @Injectable()
-export class SqlitePolicyVersionRepository extends PolicyVersionRepository {
-  private readonly db: GameDb;
+export class DrizzlePolicyVersionRepository extends PolicyVersionRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: PolicyVersionQueries;
   private readonly commands: PolicyVersionCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new PolicyVersionQueries(this.db);
     this.commands = new PolicyVersionCommands(this.db);
   }

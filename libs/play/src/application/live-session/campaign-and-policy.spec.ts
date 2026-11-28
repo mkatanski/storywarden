@@ -6,14 +6,14 @@ import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
-  SqliteCanonRepository,
-  SqliteCampaignRepository
+  DrizzleCanonRepository,
+  DrizzleCampaignRepository
 } from '@storywarden/campaigns/testing';
 import { parseGmInput } from '../../testing/gm-input';
 import {
   createScriptedAgentRuntime,
   type ScriptedGenerateRequest,
-  gameDatabaseOn
+  drizzleDatabaseOn
 } from '@storywarden/core/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { createCapabilityEnabledSystem } from '../../testing/capability-enabled-system';
@@ -42,7 +42,7 @@ describe('createLiveSession', () => {
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+    const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-pl';
 
     campaigns.ensure({
@@ -125,7 +125,7 @@ tone:
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+    const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-missing-policy';
 
     campaigns.ensure({
@@ -153,7 +153,7 @@ tone:
     const dataDir = await createTempDir();
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+    const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-escape';
 
     campaigns.ensure({
@@ -212,7 +212,7 @@ tone:
     const db = createDatabase(dataFile);
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+    const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -294,7 +294,7 @@ tone:
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const canon = new SqliteCanonRepository(gameDatabaseOn(db));
+    const canon = new DrizzleCanonRepository(drizzleDatabaseOn(db));
 
     expect(canon.listByCampaign('default-campaign')).toEqual([
       expect.objectContaining({

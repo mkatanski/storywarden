@@ -11,11 +11,11 @@ import { NarrativeRefRepository } from './application/ports/narrative-ref.reposi
 import { NarrativeThreadRepository } from './application/ports/narrative-thread.repository';
 import { PendingNarrativeInfluenceRepository } from './application/ports/pending-narrative-influence.repository';
 import { RelationshipStateRepository } from './application/ports/relationship-state.repository';
-import { SqliteNarrativeConsequenceRepository } from './infrastructure/persistence/sqlite-narrative-consequence.repository';
-import { SqliteNarrativeRefRepository } from './infrastructure/persistence/sqlite-narrative-ref.repository';
-import { SqliteNarrativeThreadRepository } from './infrastructure/persistence/sqlite-narrative-thread.repository';
-import { SqlitePendingNarrativeInfluenceRepository } from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
-import { SqliteRelationshipStateRepository } from './infrastructure/persistence/sqlite-relationship-state.repository';
+import { DrizzleNarrativeConsequenceRepository } from './infrastructure/persistence/drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeRefRepository } from './infrastructure/persistence/drizzle-narrative-ref.repository';
+import { DrizzleNarrativeThreadRepository } from './infrastructure/persistence/drizzle-narrative-thread.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from './infrastructure/persistence/drizzle-pending-narrative-influence.repository';
+import { DrizzleRelationshipStateRepository } from './infrastructure/persistence/drizzle-relationship-state.repository';
 import { NarrativeInfluenceTools } from './presenters/mcp/narrative-influence.tools';
 import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
 
@@ -32,13 +32,13 @@ import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
   // campaign itself and its characters.
   imports: [AuditModule, CampaignsModule, CharactersModule],
   providers: [
-    { provide: NarrativeRefRepository, useClass: SqliteNarrativeRefRepository },
-    { provide: RelationshipStateRepository, useClass: SqliteRelationshipStateRepository },
-    { provide: NarrativeConsequenceRepository, useClass: SqliteNarrativeConsequenceRepository },
-    { provide: NarrativeThreadRepository, useClass: SqliteNarrativeThreadRepository },
+    { provide: NarrativeRefRepository, useClass: DrizzleNarrativeRefRepository },
+    { provide: RelationshipStateRepository, useClass: DrizzleRelationshipStateRepository },
+    { provide: NarrativeConsequenceRepository, useClass: DrizzleNarrativeConsequenceRepository },
+    { provide: NarrativeThreadRepository, useClass: DrizzleNarrativeThreadRepository },
     {
       provide: PendingNarrativeInfluenceRepository,
-      useClass: SqlitePendingNarrativeInfluenceRepository
+      useClass: DrizzlePendingNarrativeInfluenceRepository
     },
     NarrativeRefResolver,
     NarrativeStateService,

@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { desc, eq, sql } from 'drizzle-orm';
 import {
-  GameDatabase,
-  prepareRowQuery,
-  type GameDb,
-  type RowQuery
+  DrizzleDatabase,
+  narrativeConsequences,
+  runStatement,
+  selectRow,
+  selectRows,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import {
   narrativeConsequenceRowSchema,
@@ -15,129 +18,103 @@ import {
   type CreateNarrativeConsequenceInput
 } from '../../application/ports/narrative-consequence.repository';
 
-/** The consequences in the `narrative_consequences` table, on the connection `DatabaseModule` provides. */
-@Injectable()
-export class SqliteNarrativeConsequenceRepository extends NarrativeConsequenceRepository {
-  private readonly db: GameDb;
-  private readonly selectById: RowQuery<NarrativeConsequenceRow>;
-  private readonly selectByCampaign: RowQuery<NarrativeConsequenceRow>;
+const narrativeConsequenceRow = {
+  label: 'narrative consequence',
+  row: narrativeConsequenceRowSchema
+};
 
-  constructor(database: GameDatabase) {
+const NARRATIVE_CONSEQUENCE_COLUMNS = {
+  id: narrativeConsequences.id,
+  campaignId: narrativeConsequences.campaignId,
+  kind: narrativeConsequences.kind,
+  subjectRefKind: narrativeConsequences.subjectRefKind,
+  subjectRefId: narrativeConsequences.subjectRefId,
+  targetRefKind: narrativeConsequences.targetRefKind,
+  targetRefId: narrativeConsequences.targetRefId,
+  scope: narrativeConsequences.scope,
+  summary: narrativeConsequences.summary,
+  detailJson: narrativeConsequences.detailJson,
+  visibility: narrativeConsequences.visibility,
+  promotion: narrativeConsequences.promotion,
+  status: narrativeConsequences.status,
+  createdAt: narrativeConsequences.createdAt,
+  updatedAt: narrativeConsequences.updatedAt
+};
+
+/**
+ * The consequences in the `narrative_consequences` table, on the Drizzle client `DatabaseModule`
+ * provides.
+ */
+@Injectable()
+export class DrizzleNarrativeConsequenceRepository extends NarrativeConsequenceRepository {
+  private readonly db: DrizzleDb;
+
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectById = prepareRowQuery(this.db, {
-      label: 'narrative consequence',
-      row: narrativeConsequenceRowSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             scope,
-             summary,
-             detail_json AS detailJson,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_consequences
-           WHERE id = ?`
-    });
-    this.selectByCampaign = prepareRowQuery(this.db, {
-      label: 'narrative consequence',
-      row: narrativeConsequenceRowSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             scope,
-             summary,
-             detail_json AS detailJson,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_consequences
-           WHERE campaign_id = ?
-           ORDER BY updated_at DESC, id DESC`
-    });
+    this.db = database.db;
   }
 
   override create(input: CreateNarrativeConsequenceInput): void {
-    this.db
-      .prepare(
-        `INSERT INTO narrative_consequences (
-           id,
-           campaign_id,
-           kind,
-           subject_ref_kind,
-           subject_ref_id,
-           target_ref_kind,
-           target_ref_id,
-           scope,
-           summary,
-           detail_json,
-           visibility,
-           promotion,
-           status
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        input.id,
-        input.campaignId,
-        input.kind,
-        input.subjectRefKind ?? null,
-        input.subjectRefId ?? null,
-        input.targetRefKind ?? null,
-        input.targetRefId ?? null,
-        input.scope,
-        input.summary,
-        input.detailJson,
-        input.visibility,
-        input.promotion,
-        input.status
-      );
+    runStatement(
+      this.db.insert(narrativeConsequences).values({
+        id: input.id,
+        campaignId: input.campaignId,
+        kind: input.kind,
+        subjectRefKind: input.subjectRefKind ?? null,
+        subjectRefId: input.subjectRefId ?? null,
+        targetRefKind: input.targetRefKind ?? null,
+        targetRefId: input.targetRefId ?? null,
+        scope: input.scope,
+        summary: input.summary,
+        detailJson: input.detailJson,
+        visibility: input.visibility,
+        promotion: input.promotion,
+        status: input.status
+      })
+    );
   }
 
   override get(id: string): NarrativeConsequenceRow | null {
-    return this.selectById.get(id) ?? null;
+    return (
+      selectRow(
+        this.db
+          .select(NARRATIVE_CONSEQUENCE_COLUMNS)
+          .from(narrativeConsequences)
+          .where(eq(narrativeConsequences.id, id)),
+        narrativeConsequenceRow
+      ) ?? null
+    );
   }
 
   override listByCampaign(campaignId: string): NarrativeConsequenceRow[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select(NARRATIVE_CONSEQUENCE_COLUMNS)
+        .from(narrativeConsequences)
+        .where(eq(narrativeConsequences.campaignId, campaignId))
+        .orderBy(desc(narrativeConsequences.updatedAt), desc(narrativeConsequences.id)),
+      narrativeConsequenceRow
+    );
   }
 
   override updatePromotion(id: string, promotion: NarrativePromotion): void {
-    this.db
-      .prepare(
-        `UPDATE narrative_consequences
-         SET promotion = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(promotion, id);
+    runStatement(
+      this.db
+        .update(narrativeConsequences)
+        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(narrativeConsequences.id, id))
+    );
   }
 
   override updateStatus(
     id: string,
     status: 'active' | 'resolved' | 'superseded' | 'retired'
   ): void {
-    this.db
-      .prepare(
-        `UPDATE narrative_consequences
-         SET status = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(status, id);
+    runStatement(
+      this.db
+        .update(narrativeConsequences)
+        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(narrativeConsequences.id, id))
+    );
   }
 }

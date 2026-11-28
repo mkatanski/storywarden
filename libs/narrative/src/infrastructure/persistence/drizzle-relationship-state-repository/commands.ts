@@ -1,97 +1,77 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { and, eq, sql } from 'drizzle-orm';
 import {
-  relationshipStateRowSchema,
-  type NarrativePromotion,
-  type RelationshipStateRow
+  relationshipStates,
+  runStatement,
+  selectRow,
+  type DrizzleDb
+} from '@storywarden/core/database';
+import type {
+  NarrativePromotion,
+  RelationshipStateRow
 } from '../../../domain/relationship-state.types';
 import type { UpsertRelationshipStateInput } from '../../../application/ports/relationship-state.repository';
+import { RELATIONSHIP_STATE_COLUMNS, relationshipStateRow } from './rows';
 
 /** Relationship writes. They open no transaction of their own. */
 export class RelationshipStateCommands {
-  private readonly selectByNaturalKey: RowQuery<RelationshipStateRow>;
-
-  constructor(private readonly db: GameDb) {
-    this.selectByNaturalKey = prepareRowQuery(db, {
-      label: 'relationship state',
-      row: relationshipStateRowSchema,
-      sql: `SELECT
-       id,
-       campaign_id AS campaignId,
-       kind,
-       source_ref_kind AS sourceRefKind,
-       source_ref_id AS sourceRefId,
-       target_ref_kind AS targetRefKind,
-       target_ref_id AS targetRefId,
-       summary,
-       visibility,
-       promotion,
-       status,
-       strength_value AS strengthValue,
-       rank_key AS rankKey,
-       created_at AS createdAt,
-       updated_at AS updatedAt
-     FROM relationship_states
-     WHERE campaign_id = ?
-       AND kind = ?
-       AND source_ref_kind = ?
-       AND source_ref_id = ?
-       AND target_ref_kind = ?
-       AND target_ref_id = ?`
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   /** Inserts or updates the relationship by its natural key, then reads the stored row back. */
   upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
-    this.db
-      .prepare(
-        `INSERT INTO relationship_states (
-           id,
-           campaign_id,
-           kind,
-           source_ref_kind,
-           source_ref_id,
-           target_ref_kind,
-           target_ref_id,
-           summary,
-           visibility,
-           promotion,
-           status,
-           strength_value,
-           rank_key
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(campaign_id, kind, source_ref_kind, source_ref_id, target_ref_kind, target_ref_id)
-         DO UPDATE SET
-           summary = excluded.summary,
-           visibility = excluded.visibility,
-           promotion = excluded.promotion,
-           status = excluded.status,
-           strength_value = excluded.strength_value,
-           rank_key = excluded.rank_key,
-           updated_at = CURRENT_TIMESTAMP`
-      )
-      .run(
-        input.id,
-        input.campaignId,
-        input.kind,
-        input.sourceRefKind,
-        input.sourceRefId,
-        input.targetRefKind,
-        input.targetRefId,
-        input.summary,
-        input.visibility,
-        input.promotion,
-        input.status,
-        input.strengthValue ?? null,
-        input.rankKey ?? null
-      );
+    runStatement(
+      this.db
+        .insert(relationshipStates)
+        .values({
+          id: input.id,
+          campaignId: input.campaignId,
+          kind: input.kind,
+          sourceRefKind: input.sourceRefKind,
+          sourceRefId: input.sourceRefId,
+          targetRefKind: input.targetRefKind,
+          targetRefId: input.targetRefId,
+          summary: input.summary,
+          visibility: input.visibility,
+          promotion: input.promotion,
+          status: input.status,
+          strengthValue: input.strengthValue ?? null,
+          rankKey: input.rankKey ?? null
+        })
+        .onConflictDoUpdate({
+          target: [
+            relationshipStates.campaignId,
+            relationshipStates.kind,
+            relationshipStates.sourceRefKind,
+            relationshipStates.sourceRefId,
+            relationshipStates.targetRefKind,
+            relationshipStates.targetRefId
+          ],
+          set: {
+            summary: sql`excluded.summary`,
+            visibility: sql`excluded.visibility`,
+            promotion: sql`excluded.promotion`,
+            status: sql`excluded.status`,
+            strengthValue: sql`excluded.strength_value`,
+            rankKey: sql`excluded.rank_key`,
+            updatedAt: sql`CURRENT_TIMESTAMP`
+          }
+        })
+    );
 
-    const stored = this.selectByNaturalKey.get(
-      input.campaignId,
-      input.kind,
-      input.sourceRefKind,
-      input.sourceRefId,
-      input.targetRefKind,
-      input.targetRefId
+    const stored = selectRow(
+      this.db
+        .select(RELATIONSHIP_STATE_COLUMNS)
+        .from(relationshipStates)
+        .where(
+          and(
+            eq(relationshipStates.campaignId, input.campaignId),
+            eq(relationshipStates.kind, input.kind),
+            eq(relationshipStates.sourceRefKind, input.sourceRefKind),
+            eq(relationshipStates.sourceRefId, input.sourceRefId),
+            eq(relationshipStates.targetRefKind, input.targetRefKind),
+            eq(relationshipStates.targetRefId, input.targetRefId)
+          )
+        ),
+      relationshipStateRow
     );
 
     if (!stored) {
@@ -102,24 +82,20 @@ export class RelationshipStateCommands {
   }
 
   updatePromotion(id: string, promotion: NarrativePromotion): void {
-    this.db
-      .prepare(
-        `UPDATE relationship_states
-         SET promotion = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(promotion, id);
+    runStatement(
+      this.db
+        .update(relationshipStates)
+        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(relationshipStates.id, id))
+    );
   }
 
   updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void {
-    this.db
-      .prepare(
-        `UPDATE relationship_states
-         SET status = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(status, id);
+    runStatement(
+      this.db
+        .update(relationshipStates)
+        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(relationshipStates.id, id))
+    );
   }
 }

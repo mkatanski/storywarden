@@ -1,68 +1,37 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { desc, eq } from 'drizzle-orm';
 import {
-  relationshipStateRowSchema,
-  type RelationshipStateRow
-} from '../../../domain/relationship-state.types';
+  relationshipStates,
+  selectRow,
+  selectRows,
+  type DrizzleDb
+} from '@storywarden/core/database';
+import type { RelationshipStateRow } from '../../../domain/relationship-state.types';
+import { RELATIONSHIP_STATE_COLUMNS, relationshipStateRow } from './rows';
 
-/** Relationship reads, prepared once, when the repository is created. */
+/** Relationship reads. */
 export class RelationshipStateQueries {
-  private readonly selectById: RowQuery<RelationshipStateRow>;
-  private readonly selectByCampaign: RowQuery<RelationshipStateRow>;
-
-  constructor(db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
-      label: 'relationship state',
-      row: relationshipStateRowSchema,
-      sql: `SELECT
-       id,
-       campaign_id AS campaignId,
-       kind,
-       source_ref_kind AS sourceRefKind,
-       source_ref_id AS sourceRefId,
-       target_ref_kind AS targetRefKind,
-       target_ref_id AS targetRefId,
-       summary,
-       visibility,
-       promotion,
-       status,
-       strength_value AS strengthValue,
-       rank_key AS rankKey,
-       created_at AS createdAt,
-       updated_at AS updatedAt
-     FROM relationship_states
-     WHERE id = ?`
-    });
-
-    this.selectByCampaign = prepareRowQuery(db, {
-      label: 'relationship state',
-      row: relationshipStateRowSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             source_ref_kind AS sourceRefKind,
-             source_ref_id AS sourceRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             summary,
-             visibility,
-             promotion,
-             status,
-             strength_value AS strengthValue,
-             rank_key AS rankKey,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM relationship_states
-           WHERE campaign_id = ?
-           ORDER BY updated_at DESC, id DESC`
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   get(id: string): RelationshipStateRow | null {
-    return this.selectById.get(id) ?? null;
+    return (
+      selectRow(
+        this.db
+          .select(RELATIONSHIP_STATE_COLUMNS)
+          .from(relationshipStates)
+          .where(eq(relationshipStates.id, id)),
+        relationshipStateRow
+      ) ?? null
+    );
   }
 
   listByCampaign(campaignId: string): RelationshipStateRow[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select(RELATIONSHIP_STATE_COLUMNS)
+        .from(relationshipStates)
+        .where(eq(relationshipStates.campaignId, campaignId))
+        .orderBy(desc(relationshipStates.updatedAt), desc(relationshipStates.id)),
+      relationshipStateRow
+    );
   }
 }

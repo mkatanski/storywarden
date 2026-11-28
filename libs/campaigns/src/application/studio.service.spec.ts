@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
-import { SqliteCanonRepository } from '../infrastructure/persistence/sqlite-canon.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
+import { DrizzleCanonRepository } from '../infrastructure/persistence/drizzle-canon.repository';
 import { StudioService, type CampaignDraft } from './studio.service';
 
 const rootDir = '.tmp-campaigns';
@@ -15,9 +15,9 @@ const rootDir = '.tmp-campaigns';
 function createStudio() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
-  const canon = new SqliteCanonRepository(database);
-  const campaignId = new SqliteCampaignRepository(database).create({
+  const drizzle = drizzleDatabaseOn(db);
+  const canon = new DrizzleCanonRepository(drizzle);
+  const campaignId = new DrizzleCampaignRepository(drizzle).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',

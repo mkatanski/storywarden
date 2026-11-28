@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
 import {
-  GameDatabase,
-  prepareRowQuery,
-  type GameDb,
-  type RowQuery,
+  DrizzleDatabase,
+  pendingNarrativeInfluences,
+  runStatement,
+  selectRow,
+  selectRows,
+  turns,
+  type DrizzleDb,
   type RunResult
 } from '@storywarden/core/database';
 import type {
@@ -45,17 +49,6 @@ function parseStateIdsJson(stateIdsJson: string): string[] {
   });
 }
 
-const PENDING_COLUMNS = `
-  explanation_ref AS explanationRef,
-  turn_id AS turnId,
-  policy_version_id AS policyVersionId,
-  state_ids_json AS stateIdsJson,
-  visibility AS visibility,
-  decision_kind AS decisionKind,
-  summary AS summary,
-  created_at AS createdAt
-`;
-
 const pendingRowSchema = z.object({
   explanationRef: z.string(),
   turnId: z.string(),
@@ -72,7 +65,23 @@ const finalizablePendingRowSchema = pendingRowSchema.extend({
 });
 
 type PendingRow = z.infer<typeof pendingRowSchema>;
-type FinalizablePendingRow = z.infer<typeof finalizablePendingRowSchema>;
+
+const pendingRow = { label: 'pending narrative influence', row: pendingRowSchema };
+const finalizablePendingRow = {
+  label: 'finalizable pending narrative influence',
+  row: finalizablePendingRowSchema
+};
+
+const PENDING_COLUMNS = {
+  explanationRef: pendingNarrativeInfluences.explanationRef,
+  turnId: pendingNarrativeInfluences.turnId,
+  policyVersionId: pendingNarrativeInfluences.policyVersionId,
+  stateIdsJson: pendingNarrativeInfluences.stateIdsJson,
+  visibility: pendingNarrativeInfluences.visibility,
+  decisionKind: pendingNarrativeInfluences.decisionKind,
+  summary: pendingNarrativeInfluences.summary,
+  createdAt: pendingNarrativeInfluences.createdAt
+};
 
 function hydratePendingRow(row: PendingRow): PendingNarrativeInfluenceRow {
   return {
@@ -87,82 +96,40 @@ function hydratePendingRow(row: PendingRow): PendingNarrativeInfluenceRow {
   };
 }
 
-/** The pending influences in the `pending_narrative_influences` table, on the connection `DatabaseModule` provides. */
+/**
+ * The pending influences in the `pending_narrative_influences` table, on the Drizzle client
+ * `DatabaseModule` provides. The finalizable ones are read through their turn's row in `turns`,
+ * which this class never writes.
+ */
 @Injectable()
-export class SqlitePendingNarrativeInfluenceRepository extends PendingNarrativeInfluenceRepository {
-  private readonly db: GameDb;
-  private readonly selectByRef: RowQuery<PendingRow>;
-  private readonly selectByTurn: RowQuery<PendingRow>;
-  private readonly selectFinalizableBySession: RowQuery<FinalizablePendingRow>;
+export class DrizzlePendingNarrativeInfluenceRepository extends PendingNarrativeInfluenceRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectByRef = prepareRowQuery(this.db, {
-      label: 'pending narrative influence',
-      row: pendingRowSchema,
-      sql: `SELECT
-             ${PENDING_COLUMNS}
-           FROM pending_narrative_influences
-           WHERE explanation_ref = ?`
-    });
-    this.selectByTurn = prepareRowQuery(this.db, {
-      label: 'pending narrative influence',
-      row: pendingRowSchema,
-      sql: `SELECT
-             ${PENDING_COLUMNS}
-           FROM pending_narrative_influences
-           WHERE turn_id = ?
-           ORDER BY created_at ASC,
-             explanation_ref ASC`
-    });
-    this.selectFinalizableBySession = prepareRowQuery(this.db, {
-      label: 'finalizable pending narrative influence',
-      row: finalizablePendingRowSchema,
-      sql: `SELECT
-             pending_narrative_influences.explanation_ref AS explanationRef,
-             pending_narrative_influences.turn_id AS turnId,
-             pending_narrative_influences.policy_version_id AS policyVersionId,
-             pending_narrative_influences.state_ids_json AS stateIdsJson,
-             pending_narrative_influences.visibility AS visibility,
-             pending_narrative_influences.decision_kind AS decisionKind,
-             pending_narrative_influences.summary AS summary,
-             pending_narrative_influences.created_at AS createdAt,
-             turns.gm_response_event_id AS outcomeEventId
-           FROM pending_narrative_influences
-           JOIN turns ON turns.id = pending_narrative_influences.turn_id
-           WHERE turns.session_id = ?
-             AND turns.gm_response_event_id IS NOT NULL
-           ORDER BY turns.sequence ASC,
-             pending_narrative_influences.created_at ASC,
-             pending_narrative_influences.explanation_ref ASC`
-    });
+    this.db = database.db;
   }
 
   override enqueue(input: EnqueuePendingNarrativeInfluenceInput): PendingNarrativeInfluenceRow {
-    this.db
-      .prepare(
-        `INSERT INTO pending_narrative_influences (
-           explanation_ref,
-           turn_id,
-           policy_version_id,
-           state_ids_json,
-           visibility,
-           decision_kind,
-           summary
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        input.explanationRef,
-        input.turnId,
-        input.policyVersionId,
-        JSON.stringify(input.stateIds),
-        input.visibility,
-        'narrative_influence',
-        input.summary
-      );
+    runStatement(
+      this.db.insert(pendingNarrativeInfluences).values({
+        explanationRef: input.explanationRef,
+        turnId: input.turnId,
+        policyVersionId: input.policyVersionId,
+        stateIdsJson: JSON.stringify(input.stateIds),
+        visibility: input.visibility,
+        decisionKind: 'narrative_influence',
+        summary: input.summary
+      })
+    );
 
-    const row = this.selectByRef.get(input.explanationRef);
+    const row = selectRow(
+      this.db
+        .select(PENDING_COLUMNS)
+        .from(pendingNarrativeInfluences)
+        .where(eq(pendingNarrativeInfluences.explanationRef, input.explanationRef)),
+      pendingRow
+    );
 
     if (!row) {
       throw new Error(
@@ -174,11 +141,30 @@ export class SqlitePendingNarrativeInfluenceRepository extends PendingNarrativeI
   }
 
   override listByTurn(turnId: string): PendingNarrativeInfluenceRow[] {
-    return this.selectByTurn.all(turnId).map(hydratePendingRow);
+    return selectRows(
+      this.db
+        .select(PENDING_COLUMNS)
+        .from(pendingNarrativeInfluences)
+        .where(eq(pendingNarrativeInfluences.turnId, turnId))
+        .orderBy(pendingNarrativeInfluences.createdAt, pendingNarrativeInfluences.explanationRef),
+      pendingRow
+    ).map(hydratePendingRow);
   }
 
   override listFinalizableBySession(sessionId: string): FinalizablePendingNarrativeInfluenceRow[] {
-    const rows = this.selectFinalizableBySession.all(sessionId);
+    const rows = selectRows(
+      this.db
+        .select({ ...PENDING_COLUMNS, outcomeEventId: turns.gmResponseEventId })
+        .from(pendingNarrativeInfluences)
+        .innerJoin(turns, eq(turns.id, pendingNarrativeInfluences.turnId))
+        .where(and(eq(turns.sessionId, sessionId), isNotNull(turns.gmResponseEventId)))
+        .orderBy(
+          turns.sequence,
+          pendingNarrativeInfluences.createdAt,
+          pendingNarrativeInfluences.explanationRef
+        ),
+      finalizablePendingRow
+    );
 
     return rows.map((row) => ({
       ...hydratePendingRow(row),
@@ -187,8 +173,10 @@ export class SqlitePendingNarrativeInfluenceRepository extends PendingNarrativeI
   }
 
   override deleteByTurn(turnId: string): RunResult {
-    return this.db
-      .prepare('DELETE FROM pending_narrative_influences WHERE turn_id = ?')
-      .run(turnId);
+    return runStatement(
+      this.db
+        .delete(pendingNarrativeInfluences)
+        .where(eq(pendingNarrativeInfluences.turnId, turnId))
+    );
   }
 }

@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { desc, eq, sql } from 'drizzle-orm';
 import {
-  GameDatabase,
-  prepareRowQuery,
-  type GameDb,
-  type RowQuery
+  DrizzleDatabase,
+  narrativeThreads,
+  runStatement,
+  selectRow,
+  selectRows,
+  type DrizzleDb
 } from '@storywarden/core/database';
 import {
   narrativeThreadRowSchema,
@@ -16,138 +19,111 @@ import {
   type UpdateNarrativeThreadInput
 } from '../../application/ports/narrative-thread.repository';
 
-/** The threads in the `narrative_threads` table, on the connection `DatabaseModule` provides. */
-@Injectable()
-export class SqliteNarrativeThreadRepository extends NarrativeThreadRepository {
-  private readonly db: GameDb;
-  private readonly selectById: RowQuery<NarrativeThreadRow>;
-  private readonly selectByCampaign: RowQuery<NarrativeThreadRow>;
+const narrativeThreadRow = { label: 'narrative thread', row: narrativeThreadRowSchema };
 
-  constructor(database: GameDatabase) {
+const NARRATIVE_THREAD_COLUMNS = {
+  id: narrativeThreads.id,
+  campaignId: narrativeThreads.campaignId,
+  kind: narrativeThreads.kind,
+  title: narrativeThreads.title,
+  subjectRefKind: narrativeThreads.subjectRefKind,
+  subjectRefId: narrativeThreads.subjectRefId,
+  targetRefKind: narrativeThreads.targetRefKind,
+  targetRefId: narrativeThreads.targetRefId,
+  summary: narrativeThreads.summary,
+  visibility: narrativeThreads.visibility,
+  promotion: narrativeThreads.promotion,
+  status: narrativeThreads.status,
+  createdAt: narrativeThreads.createdAt,
+  updatedAt: narrativeThreads.updatedAt
+};
+
+/**
+ * The threads in the `narrative_threads` table, on the Drizzle client `DatabaseModule` provides.
+ */
+@Injectable()
+export class DrizzleNarrativeThreadRepository extends NarrativeThreadRepository {
+  private readonly db: DrizzleDb;
+
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectById = prepareRowQuery(this.db, {
-      label: 'narrative thread',
-      row: narrativeThreadRowSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             title,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             summary,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_threads
-           WHERE id = ?`
-    });
-    this.selectByCampaign = prepareRowQuery(this.db, {
-      label: 'narrative thread',
-      row: narrativeThreadRowSchema,
-      sql: `SELECT
-             id,
-             campaign_id AS campaignId,
-             kind,
-             title,
-             subject_ref_kind AS subjectRefKind,
-             subject_ref_id AS subjectRefId,
-             target_ref_kind AS targetRefKind,
-             target_ref_id AS targetRefId,
-             summary,
-             visibility,
-             promotion,
-             status,
-             created_at AS createdAt,
-             updated_at AS updatedAt
-           FROM narrative_threads
-           WHERE campaign_id = ?
-           ORDER BY updated_at DESC, id DESC`
-    });
+    this.db = database.db;
   }
 
   override create(input: CreateNarrativeThreadInput): void {
-    this.db
-      .prepare(
-        `INSERT INTO narrative_threads (
-           id,
-           campaign_id,
-           kind,
-           title,
-           subject_ref_kind,
-           subject_ref_id,
-           target_ref_kind,
-           target_ref_id,
-           summary,
-           visibility,
-           promotion,
-           status
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        input.id,
-        input.campaignId,
-        input.kind,
-        input.title,
-        input.subjectRefKind ?? null,
-        input.subjectRefId ?? null,
-        input.targetRefKind ?? null,
-        input.targetRefId ?? null,
-        input.summary,
-        input.visibility,
-        input.promotion,
-        input.status
-      );
+    runStatement(
+      this.db.insert(narrativeThreads).values({
+        id: input.id,
+        campaignId: input.campaignId,
+        kind: input.kind,
+        title: input.title,
+        subjectRefKind: input.subjectRefKind ?? null,
+        subjectRefId: input.subjectRefId ?? null,
+        targetRefKind: input.targetRefKind ?? null,
+        targetRefId: input.targetRefId ?? null,
+        summary: input.summary,
+        visibility: input.visibility,
+        promotion: input.promotion,
+        status: input.status
+      })
+    );
   }
 
   override get(id: string): NarrativeThreadRow | null {
-    return this.selectById.get(id) ?? null;
+    return (
+      selectRow(
+        this.db
+          .select(NARRATIVE_THREAD_COLUMNS)
+          .from(narrativeThreads)
+          .where(eq(narrativeThreads.id, id)),
+        narrativeThreadRow
+      ) ?? null
+    );
   }
 
   override listByCampaign(campaignId: string): NarrativeThreadRow[] {
-    return this.selectByCampaign.all(campaignId);
+    return selectRows(
+      this.db
+        .select(NARRATIVE_THREAD_COLUMNS)
+        .from(narrativeThreads)
+        .where(eq(narrativeThreads.campaignId, campaignId))
+        .orderBy(desc(narrativeThreads.updatedAt), desc(narrativeThreads.id)),
+      narrativeThreadRow
+    );
   }
 
   override update(input: UpdateNarrativeThreadInput): void {
-    this.db
-      .prepare(
-        `UPDATE narrative_threads
-         SET title = ?,
-             summary = ?,
-             status = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(input.title, input.summary, input.status, input.id);
+    runStatement(
+      this.db
+        .update(narrativeThreads)
+        .set({
+          title: input.title,
+          summary: input.summary,
+          status: input.status,
+          updatedAt: sql`CURRENT_TIMESTAMP`
+        })
+        .where(eq(narrativeThreads.id, input.id))
+    );
   }
 
   override updatePromotion(id: string, promotion: NarrativePromotion): void {
-    this.db
-      .prepare(
-        `UPDATE narrative_threads
-         SET promotion = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(promotion, id);
+    runStatement(
+      this.db
+        .update(narrativeThreads)
+        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(narrativeThreads.id, id))
+    );
   }
 
   override updateStatus(
     id: string,
     status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
   ): void {
-    this.db
-      .prepare(
-        `UPDATE narrative_threads
-         SET status = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
-      )
-      .run(status, id);
+    runStatement(
+      this.db
+        .update(narrativeThreads)
+        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(narrativeThreads.id, id))
+    );
   }
 }
