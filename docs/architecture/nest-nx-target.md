@@ -103,9 +103,10 @@ Rules for names and paths:
   `@storywarden/plugins/dnd5e-srd-v1`. A second plugin is a sibling folder under `libs/plugins/`.
 - Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
   so commands read `nx test @storywarden/combat`.
-- The workspace root is the project `codex-dm`, which lints and type-checks the tooling
-  (`tools/build/`, `eslint/`, the config files). It imports no project, and carries the tooling
-  tags so that every project has one `scope:` and one `type:` tag (SW-76).
+- The workspace root is the project `codex-dm`. It lints the tooling (`tools/build/`, `eslint/`,
+  the config files) and type-checks `tools/build/` and the config files that
+  `tsconfig.tools.json` includes. It imports no project, and carries the tooling tags so that
+  every project has one `scope:` and one `type:` tag (SW-76).
 
 The import paths resolve through the TS solution setup Nx 24 generates (section 14): npm
 workspaces, TypeScript project references kept current by `nx sync`, and one `package.json` per
@@ -1619,9 +1620,20 @@ The TS solution setup of 1.2, now that the project graph has no cycle:
   which TypeScript follows transitively. CI's `nx sync:check` fails on a stale list.
 - **Typecheck.** `@nx/js/typescript` infers `typecheck` as `tsc --build --emitDeclarationOnly`
   with `dependsOn: ["^typecheck"]`: a project is checked once, and its dependents read its
-  declarations instead of checking its sources again. On this machine, `nx run-many -t typecheck
---parallel=1 --skip-nx-cache` went from 26 s to 18 s; a change to one library now re-checks
-  only that library and its dependents against declarations.
+  declarations instead of checking its sources again. On this machine, a full uncached run with
+  one task at a time went from 26 s to 20 s
+  (`nx run-many -t typecheck --parallel=1 --skip-nx-cache`).
+- **Nx decides when to check, not `tsc`.** `targetDefaults` in `nx.json` make every inferred
+  `typecheck` delete the project's `out-tsc/` before `tsc --build`. `tsc --build` skips a config
+  whose outputs are newer than its inputs and whose direct references' declarations did not
+  change, and that test passes stale code locally: a spec whose config references only its own
+  code config misses a change in another project; the e2e project's references to solution
+  configs list no files; a type re-exported through a dependency whose declarations stay the same
+  goes unnoticed; and Nx restores cached outputs with their old timestamps. Nx's cache key covers
+  the project's files and the declarations of every dependency, so it runs the task exactly when
+  something changed, and `tsc` then checks the project from scratch. The cost is `tsc`'s
+  incremental check inside one project. The deletion runs through `node -e`, which works in every
+  shell Nx may use. CI starts without a cache, so it never had the problem.
 - **The tooling.** The root project's `typecheck` runs `tsc --build tsconfig.tools.json`, a
   composite config over `tools/build/`, every `rolldown.config.ts` and `vitest.config.mts`, and the
   app manifests the rolldown configs import. The solution file references it, so typed linting

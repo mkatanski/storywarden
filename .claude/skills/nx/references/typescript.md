@@ -17,6 +17,7 @@ target spec records it in section 14. This file lays out both setups and their c
 - Legacy setup: path aliases
 - Module resolution and import suffixes
 - `nx sync`
+- `tsc --build` and the Nx cache
 - TypeScript 7
 
 ## The two setups
@@ -166,6 +167,17 @@ project graph. Run `nx sync` after adding or removing a dependency between proje
 `nx sync:check` and fails when references are stale. When a task runs with stale references,
 Nx prompts locally ("This will result in an error in CI"); `nx.json` `sync.applyChanges: true`
 applies them without asking.
+
+## `tsc --build` and the Nx cache
+
+`tsc --build` skips a config whose outputs are newer than its inputs and whose direct references'
+declarations did not change. Behind Nx that test can pass stale code: Nx restores cached outputs
+with their original timestamps, a type re-exported through an unchanged declaration file goes
+unseen, and a config that references only solution files never looks upstream. This repo lets
+Nx's cache key decide instead: `targetDefaults.typecheck.options.command` in `nx.json` deletes
+the project's `out-tsc/` (with `node -e`, which works in every shell) before
+`tsc --build --emitDeclarationOnly`. `tsc -b --force` is not a substitute; it rebuilds every
+referenced project too.
 
 ## TypeScript 7
 
