@@ -6,7 +6,6 @@ import {
 import { assertContainedSegments } from '@storywarden/game-systems';
 import type { ToolRegistry } from '@storywarden/core/mcp';
 import { createPlayApplication } from '../../play-application';
-import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { runSessionStartup } from '../live-session/session-startup';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 import { readTurnContextMetadata } from '../../infrastructure/turn-context-file';
@@ -97,8 +96,7 @@ function buildSessionToolRegistry(
   const sessionScope = new SessionScope(campaignScope, {
     sessionId: options.sessionId,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    turnContextAvailable: options.turnContextFile !== undefined,
-    saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, options.sessionId, label)
+    turnContextAvailable: options.turnContextFile !== undefined
   });
 
   runSessionStartup(sessionScope);

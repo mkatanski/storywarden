@@ -88,13 +88,12 @@ export async function closeSessionFixtures() {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 }
 
-/** A session scope input for the fixture's session, whose checkpoint saving is never called. */
+/** A session scope input for the fixture's session, without a turn in progress. */
 export function sessionInput(overrides: Partial<SessionScopeInput> = {}): SessionScopeInput {
   return {
     sessionId: SESSION_ID,
     getEventMetadata: () => undefined,
     turnContextAvailable: true,
-    saveCheckpoint: () => Promise.reject(new Error('saveCheckpoint is not used here')),
     ...overrides
   };
 }

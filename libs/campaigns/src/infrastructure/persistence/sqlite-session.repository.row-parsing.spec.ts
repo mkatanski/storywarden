@@ -10,7 +10,8 @@ import { SqliteSessionRepository } from './sqlite-session.repository';
 function seedCampaign() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const campaigns = new SqliteCampaignRepository(db);
+  const database = gameDatabaseOn(db);
+  const campaigns = new SqliteCampaignRepository(database);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -18,7 +19,7 @@ function seedCampaign() {
     systemModuleVersion: '0.2.0'
   });
 
-  return { db, campaigns, campaignId };
+  return { db, database, campaigns, campaignId };
 }
 
 describe('repository row parsing', () => {
@@ -36,8 +37,8 @@ describe('repository row parsing', () => {
   });
 
   it('rejects a stored scene state that is missing fields', () => {
-    const { db, campaignId } = seedCampaign();
-    const sessions = new SqliteSessionRepository(db);
+    const { db, database, campaignId } = seedCampaign();
+    const sessions = new SqliteSessionRepository(database);
     const sessionId = sessions.create({ campaignId, title: 'Session 1' });
 
     db.prepare('INSERT INTO session_scene_state (session_id, scene_state_json) VALUES (?, ?)').run(
@@ -51,8 +52,8 @@ describe('repository row parsing', () => {
   });
 
   it('rejects a runtime character whose module sheet is not a JSON object', () => {
-    const { db, campaignId } = seedCampaign();
-    const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
+    const { db, database, campaignId } = seedCampaign();
+    const characters = new SqliteCharacterRepository(database);
 
     characters.upsert({
       id: 'pc_1',

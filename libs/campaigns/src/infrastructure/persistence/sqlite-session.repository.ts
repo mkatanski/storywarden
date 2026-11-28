@@ -1,30 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { SceneState } from '../../domain/scene.types';
 import {
-  type GameDb,
+  GameDatabase,
   parseJsonColumn,
   prepareExistsQuery,
   prepareRowQuery,
   type ExistsQuery,
+  type GameDb,
   type RowQuery
 } from '@storywarden/core/database';
-
-const sessionStatusSchema = z.enum(['open', 'closed']);
-
-type SessionStatus = z.infer<typeof sessionStatusSchema>;
-
-const sessionRecordSchema = z.object({
-  id: z.string(),
-  campaignId: z.string(),
-  title: z.string(),
-  recap: z.string(),
-  status: sessionStatusSchema,
-  closedAt: z.string().nullable()
-});
-
-/** A `sessions` row, as `get` and the lists return it. */
-export type SessionRecord = z.infer<typeof sessionRecordSchema>;
+import type { SceneState } from '../../domain/scene.types';
+import { sessionRecordSchema, type SessionRecord } from '../../domain/session.types';
+import {
+  SessionRepository,
+  type EnsureSessionInput
+} from '../../application/ports/session.repository';
 
 const sceneStateRowSchema = z.object({ sceneStateJson: z.string() });
 
@@ -41,49 +32,31 @@ const storedSceneStateSchema = z.object({
   round: z.number().int()
 }) satisfies z.ZodType<SceneState>;
 
-/** What `SessionRepository.ensure` writes; a new session starts open with an empty recap. */
-export type EnsureSessionInput = {
-  id: string;
-  campaignId: string;
-  title: string;
-  recap?: string;
-  status?: SessionStatus;
-};
-
-/** The play sessions of every campaign, with each session's recap and scene state. */
-export interface SessionRepository {
-  /** Adds the session unless its id already exists, and returns the id. */
-  ensure(input: EnsureSessionInput): string;
-  /** Adds an open session under a new id; refuses while the campaign has an open session. */
-  create(input: { campaignId: string; title: string }): string;
-  get(id: string): SessionRecord | null;
-  /** Open sessions first, then newest first. */
-  listByCampaign(campaignId: string): SessionRecord[];
-  getLatestOpenByCampaign(campaignId: string): SessionRecord | null;
-  /** Closes the session if it is open. */
-  close(id: string): void;
-  updateRecap(id: string, recap: string): void;
-  getSceneState(id: string): SceneState | null;
-  setSceneState(id: string, sceneState: SceneState): void;
-}
-
-export class SqliteSessionRepository implements SessionRepository {
+/**
+ * The sessions in the `sessions` table and their scene states in `session_scene_state`, on the
+ * connection `DatabaseModule` provides.
+ */
+@Injectable()
+export class SqliteSessionRepository extends SessionRepository {
+  private readonly db: GameDb;
   private readonly openSession: ExistsQuery;
   private readonly selectById: RowQuery<SessionRecord>;
   private readonly selectByCampaign: RowQuery<SessionRecord>;
   private readonly selectLatestOpenByCampaign: RowQuery<SessionRecord>;
   private readonly selectSceneState: RowQuery<SceneStateRow>;
 
-  constructor(private readonly db: GameDb) {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
     this.openSession = prepareExistsQuery(
-      db,
+      this.db,
       `SELECT 1
            FROM sessions
            WHERE campaign_id = ?
              AND status = 'open'
            LIMIT 1`
     );
-    this.selectById = prepareRowQuery(db, {
+    this.selectById = prepareRowQuery(this.db, {
       label: 'session',
       row: sessionRecordSchema,
       sql: `SELECT
@@ -96,7 +69,7 @@ export class SqliteSessionRepository implements SessionRepository {
              FROM sessions
              WHERE id = ?`
     });
-    this.selectByCampaign = prepareRowQuery(db, {
+    this.selectByCampaign = prepareRowQuery(this.db, {
       label: 'session',
       row: sessionRecordSchema,
       sql: `SELECT
@@ -110,7 +83,7 @@ export class SqliteSessionRepository implements SessionRepository {
            WHERE campaign_id = ?
            ORDER BY (status = 'open') DESC, created_at DESC, id DESC`
     });
-    this.selectLatestOpenByCampaign = prepareRowQuery(db, {
+    this.selectLatestOpenByCampaign = prepareRowQuery(this.db, {
       label: 'session',
       row: sessionRecordSchema,
       sql: `SELECT
@@ -126,14 +99,14 @@ export class SqliteSessionRepository implements SessionRepository {
              ORDER BY created_at DESC, id DESC
              LIMIT 1`
     });
-    this.selectSceneState = prepareRowQuery(db, {
+    this.selectSceneState = prepareRowQuery(this.db, {
       label: 'session scene state',
       row: sceneStateRowSchema,
       sql: 'SELECT scene_state_json AS sceneStateJson FROM session_scene_state WHERE session_id = ?'
     });
   }
 
-  ensure(input: EnsureSessionInput): string {
+  override ensure(input: EnsureSessionInput): string {
     this.db
       .prepare(
         `INSERT INTO sessions (id, campaign_id, title, recap, status)
@@ -149,7 +122,7 @@ export class SqliteSessionRepository implements SessionRepository {
     return input.id;
   }
 
-  create(input: { campaignId: string; title: string }): string {
+  override create(input: { campaignId: string; title: string }): string {
     const id = randomUUID();
 
     if (this.openSession.exists(input.campaignId)) {
@@ -166,19 +139,19 @@ export class SqliteSessionRepository implements SessionRepository {
     return id;
   }
 
-  get(id: string): SessionRecord | null {
+  override get(id: string): SessionRecord | null {
     return this.selectById.get(id) ?? null;
   }
 
-  listByCampaign(campaignId: string): SessionRecord[] {
+  override listByCampaign(campaignId: string): SessionRecord[] {
     return this.selectByCampaign.all(campaignId);
   }
 
-  getLatestOpenByCampaign(campaignId: string): SessionRecord | null {
+  override getLatestOpenByCampaign(campaignId: string): SessionRecord | null {
     return this.selectLatestOpenByCampaign.get(campaignId) ?? null;
   }
 
-  close(id: string): void {
+  override close(id: string): void {
     this.db
       .prepare(
         `UPDATE sessions
@@ -190,11 +163,11 @@ export class SqliteSessionRepository implements SessionRepository {
       .run(id);
   }
 
-  updateRecap(id: string, recap: string): void {
+  override updateRecap(id: string, recap: string): void {
     this.db.prepare('UPDATE sessions SET recap = ? WHERE id = ?').run(recap, id);
   }
 
-  getSceneState(id: string): SceneState | null {
+  override getSceneState(id: string): SceneState | null {
     const row = this.selectSceneState.get(id);
 
     return row
@@ -205,7 +178,7 @@ export class SqliteSessionRepository implements SessionRepository {
       : null;
   }
 
-  setSceneState(id: string, sceneState: SceneState): void {
+  override setSceneState(id: string, sceneState: SceneState): void {
     this.db
       .prepare(
         `

@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '@storywarden/shared/domain';
+import type { CampaignContext, Visibility } from '@storywarden/shared/domain';
 import { formatJsonSchemaErrors } from '@storywarden/shared/util';
-import type { NarrativeConsequenceRow } from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import type { NarrativePromotion } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { NarrativeConsequenceRow } from '../../domain/narrative-consequence.types';
+import type { NarrativePromotion } from '../../domain/relationship-state.types';
 import { assertRoleRefKind, resolveVisibility } from './kind-constraints';
-import type { ConsequenceKindDefinition, NarrativeKindCatalog } from './kind-definitions';
+import type {
+  ConsequenceKindDefinition,
+  NarrativeKindCatalog,
+  NarrativeKindCatalogs
+} from './kind-definitions';
 import { resolveRef } from './refs';
 import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type NarrativeConsequencesDeps = Pick<
   NarrativeStateServiceDeps,
-  'campaignId' | 'resolver' | 'consequences'
+  'resolver' | 'consequences'
 > & {
-  kinds: NarrativeKindCatalog;
+  kinds: NarrativeKindCatalogs;
 };
 
 export type NarrativeConsequenceInput = {
@@ -26,14 +30,48 @@ export type NarrativeConsequenceInput = {
   promotion?: NarrativePromotion;
 };
 
-/** Records the campaign's consequences, each checked against its kind and detail schema. */
+/** Checks the detail against the schema its kind names, when the module defines the kind. */
+function assertDetailMatchesSchema(
+  kinds: NarrativeKindCatalog,
+  kind: string,
+  definition: ConsequenceKindDefinition | null,
+  detail: Record<string, unknown>
+): void {
+  if (!definition) {
+    return;
+  }
+
+  const validate = kinds.detailSchemaValidator(definition.detailSchema);
+
+  if (!validate) {
+    throw new Error(
+      `Missing detail schema "${definition.detailSchema}" for consequence kind "${kind}"`
+    );
+  }
+
+  if (validate(detail)) {
+    return;
+  }
+
+  throw new Error(
+    `Narrative consequence detail validation failed for kind "${kind}": ${formatJsonSchemaErrors(
+      validate.errors
+    )}`
+  );
+}
+
+/** Records each campaign's consequences, each checked against its kind and detail schema. */
 export class NarrativeConsequences {
   constructor(private readonly deps: NarrativeConsequencesDeps) {}
 
-  record(consequence: NarrativeConsequenceInput): NarrativeConsequenceRow {
-    const subject = resolveRef(this.deps.resolver, consequence.subject);
-    const target = resolveRef(this.deps.resolver, consequence.target);
-    const definition = this.deps.kinds.consequenceDefinition(consequence.kind);
+  record(
+    campaign: CampaignContext,
+    consequence: NarrativeConsequenceInput
+  ): NarrativeConsequenceRow {
+    const subject = resolveRef(this.deps.resolver, campaign, consequence.subject);
+    const target = resolveRef(this.deps.resolver, campaign, consequence.target);
+    const kinds = this.deps.kinds.get(campaign.system);
+    const definition = kinds.consequenceDefinition(consequence.kind);
 
     if (definition) {
       assertRoleRefKind(
@@ -56,12 +94,12 @@ export class NarrativeConsequences {
       }
     }
 
-    this.assertDetailMatchesSchema(consequence.kind, definition, consequence.detail);
+    assertDetailMatchesSchema(kinds, consequence.kind, definition, consequence.detail);
 
     const id = randomUUID();
     this.deps.consequences.create({
       id,
-      campaignId: this.deps.campaignId,
+      campaignId: campaign.campaignId,
       kind: consequence.kind,
       subjectRefKind: subject?.kind ?? null,
       subjectRefId: subject?.id ?? null,
@@ -82,33 +120,5 @@ export class NarrativeConsequences {
     }
 
     return row;
-  }
-
-  private assertDetailMatchesSchema(
-    kind: string,
-    definition: ConsequenceKindDefinition | null,
-    detail: Record<string, unknown>
-  ): void {
-    if (!definition) {
-      return;
-    }
-
-    const validate = this.deps.kinds.detailSchemaValidator(definition.detailSchema);
-
-    if (!validate) {
-      throw new Error(
-        `Missing detail schema "${definition.detailSchema}" for consequence kind "${kind}"`
-      );
-    }
-
-    if (validate(detail)) {
-      return;
-    }
-
-    throw new Error(
-      `Narrative consequence detail validation failed for kind "${kind}": ${formatJsonSchemaErrors(
-        validate.errors
-      )}`
-    );
   }
 }

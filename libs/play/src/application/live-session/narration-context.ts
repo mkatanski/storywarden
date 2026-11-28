@@ -28,7 +28,7 @@ export type NarrationContextDeps = {
   sessions: SessionRepository;
   eventLog: EventLogRepository;
   rules: RulesRepository;
-  /** The campaign whose characters make up the party. */
+  /** The campaign whose characters make up the party and whose narrative state frames the scene. */
   campaign: CampaignContext;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
@@ -99,7 +99,7 @@ export function buildNarrationContext(
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
       cadence: cadenceService.getCadenceState(),
-      narrative: deps.narrativeContextService.buildNarrativeContext({
+      narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
         sceneRefIds: {
           npcIds: scene.activeNpcIds,
           locationId: scene.locationId
@@ -139,7 +139,7 @@ export function buildLifecycleContext(
       rules: [],
       scene,
       cadence: cadenceService.getCadenceState(),
-      narrative: deps.narrativeContextService.buildNarrativeContext({
+      narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
         sceneRefIds: {
           npcIds: scene.activeNpcIds,
           locationId: scene.locationId

@@ -1,45 +1,51 @@
-import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '@storywarden/campaigns';
-import { promiseTry } from '@storywarden/shared/util';
-import type { CampaignScope } from '../scopes';
+import { Injectable } from '@nestjs/common';
+import type { SessionContext } from '@storywarden/shared/domain';
+import { EventLogRepository } from '@storywarden/audit';
+import { CharacterScope } from '@storywarden/characters';
+import { CheckpointRepository } from './ports/checkpoint.repository';
+import { SessionRepository } from './ports/session.repository';
+import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from './session-records';
 
 /**
- * Saves a checkpoint of the session's party, recap, recent dialogue and scene under `label`,
- * records `checkpoint_saved`, and returns the checkpoint id. Rejects when the session row is
- * missing. The live session, the MCP server process and module examples hand it to the session
- * scope, which gives it to the `save_checkpoint` tool.
+ * Saves checkpoints of a session: the campaign's party, the session's recap, recent dialogue and
+ * scene, under a label. The `save_checkpoint` tool and the live session's command save through it.
  */
-export function saveSessionCheckpoint(
-  campaignScope: CampaignScope,
-  sessionId: string,
-  label: string
-): Promise<string> {
-  const { appScope, campaign, campaignContext } = campaignScope;
-  const { characterScope } = appScope.characters;
-  const { sessions, checkpoints } = appScope.campaign;
-  const { eventLog } = appScope;
+@Injectable()
+export class CheckpointService {
+  constructor(
+    private readonly sessions: SessionRepository,
+    private readonly checkpoints: CheckpointRepository,
+    private readonly eventLog: EventLogRepository,
+    private readonly characterScope: CharacterScope
+  ) {}
 
-  return promiseTry(() => {
-    const session = sessions.get(sessionId);
+  /**
+   * Saves a checkpoint of the session under `label`, records `checkpoint_saved`, and returns the
+   * checkpoint id. Throws when the session row is missing.
+   */
+  save(session: SessionContext, label: string): string {
+    const { sessionId } = session;
+    const record = this.sessions.get(sessionId);
 
-    if (!session) {
+    if (!record) {
       throw new Error(`Missing session: ${sessionId}`);
     }
 
+    const scene = this.sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
     const snapshot = buildCheckpointSnapshot({
-      campaignId: campaign.id,
-      recap: session.recap,
-      scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
+      party: this.characterScope.listSummaries(session),
+      recap: record.recap,
+      scene,
       sessionId,
-      characters: { listSummaries: () => characterScope.listSummaries(campaignContext) },
-      events: eventLog
+      events: this.eventLog
     });
-    const checkpointId = checkpoints.save(label, snapshot);
+    const checkpointId = this.checkpoints.save(label, snapshot);
 
-    eventLog.append(sessionId, 'checkpoint_saved', {
+    this.eventLog.append(sessionId, 'checkpoint_saved', {
       checkpointId,
       label
     });
 
     return checkpointId;
-  });
+  }
 }

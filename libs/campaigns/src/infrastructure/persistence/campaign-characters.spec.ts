@@ -9,10 +9,11 @@ describe('game repositories', () => {
   it('stores runtime characters with module-owned sheets and derived cache', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
-    const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
+    const characters = new SqliteCharacterRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -86,9 +87,10 @@ describe('game repositories', () => {
   it('rejects orphan sessions and characters', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const sessions = new SqliteSessionRepository(db);
-    const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
+    const sessions = new SqliteSessionRepository(database);
+    const characters = new SqliteCharacterRepository(database);
 
     expect(() =>
       sessions.create({

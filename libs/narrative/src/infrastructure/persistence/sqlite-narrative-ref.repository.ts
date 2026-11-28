@@ -1,54 +1,28 @@
-import { z } from 'zod';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import {
+  GameDatabase,
+  prepareRowQuery,
+  type GameDb,
+  type RowQuery
+} from '@storywarden/core/database';
+import { narrativeRefRowSchema, type NarrativeRefRow } from '../../domain/narrative-ref.types';
+import {
+  NarrativeRefRepository,
+  type UpdateNarrativeRefStatusInput,
+  type UpsertNarrativeRefInput
+} from '../../application/ports/narrative-ref.repository';
 
-const narrativeRefRowSchema = z.object({
-  campaignId: z.string(),
-  refKind: z.enum(['npc', 'location']),
-  refId: z.string(),
-  displayName: z.string(),
-  status: z.enum(['active', 'retired']),
-  metadataJson: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string()
-});
-
-export type NarrativeRefRow = z.infer<typeof narrativeRefRowSchema>;
-
-export type UpsertNarrativeRefInput = {
-  campaignId: string;
-  refKind: 'npc' | 'location';
-  refId: string;
-  displayName: string;
-  status: 'active' | 'retired';
-  metadataJson: string;
-};
-
-export type UpdateNarrativeRefStatusInput = {
-  campaignId: string;
-  refKind: 'npc' | 'location';
-  refId: string;
-  status: 'active' | 'retired';
-};
-
-/**
- * The NPCs and locations each campaign has registered as narrative refs, keyed by campaign, ref
- * kind and ref id. Characters and the campaign itself are refs too, but live in their own tables.
- */
-export interface NarrativeRefRepository {
-  /** Inserts the ref, or updates the display name, status and metadata of the existing one. */
-  upsert(input: UpsertNarrativeRefInput): void;
-  get(campaignId: string, refKind: 'npc' | 'location', refId: string): NarrativeRefRow | null;
-  /** Ordered by ref kind, then ref id. */
-  listByCampaign(campaignId: string): NarrativeRefRow[];
-  updateStatus(input: UpdateNarrativeRefStatusInput): void;
-}
-
-export class SqliteNarrativeRefRepository implements NarrativeRefRepository {
+/** The narrative refs in the `campaign_narrative_refs` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteNarrativeRefRepository extends NarrativeRefRepository {
+  private readonly db: GameDb;
   private readonly selectOne: RowQuery<NarrativeRefRow>;
   private readonly selectByCampaign: RowQuery<NarrativeRefRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectOne = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectOne = prepareRowQuery(this.db, {
       label: 'narrative ref',
       row: narrativeRefRowSchema,
       sql: `SELECT
@@ -63,7 +37,7 @@ export class SqliteNarrativeRefRepository implements NarrativeRefRepository {
            FROM campaign_narrative_refs
            WHERE campaign_id = ? AND ref_kind = ? AND ref_id = ?`
     });
-    this.selectByCampaign = prepareRowQuery(db, {
+    this.selectByCampaign = prepareRowQuery(this.db, {
       label: 'narrative ref',
       row: narrativeRefRowSchema,
       sql: `SELECT
@@ -81,7 +55,7 @@ export class SqliteNarrativeRefRepository implements NarrativeRefRepository {
     });
   }
 
-  upsert(input: UpsertNarrativeRefInput): void {
+  override upsert(input: UpsertNarrativeRefInput): void {
     this.db
       .prepare(
         `INSERT INTO campaign_narrative_refs (
@@ -108,15 +82,19 @@ export class SqliteNarrativeRefRepository implements NarrativeRefRepository {
       );
   }
 
-  get(campaignId: string, refKind: 'npc' | 'location', refId: string): NarrativeRefRow | null {
+  override get(
+    campaignId: string,
+    refKind: 'npc' | 'location',
+    refId: string
+  ): NarrativeRefRow | null {
     return this.selectOne.get(campaignId, refKind, refId) ?? null;
   }
 
-  listByCampaign(campaignId: string): NarrativeRefRow[] {
+  override listByCampaign(campaignId: string): NarrativeRefRow[] {
     return this.selectByCampaign.all(campaignId);
   }
 
-  updateStatus(input: UpdateNarrativeRefStatusInput): void {
+  override updateStatus(input: UpdateNarrativeRefStatusInput): void {
     this.db
       .prepare(
         `UPDATE campaign_narrative_refs

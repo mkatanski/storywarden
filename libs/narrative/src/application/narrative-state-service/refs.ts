@@ -1,4 +1,5 @@
-import type { NarrativeRefRow } from '../../infrastructure/persistence/sqlite-narrative-ref.repository';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { NarrativeRefRow } from '../../domain/narrative-ref.types';
 import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type RegisterNarrativeRefInput = {
@@ -8,17 +9,16 @@ export type RegisterNarrativeRefInput = {
   metadata?: Record<string, unknown>;
 };
 
-/** Registers the campaign's NPC and location refs. */
+/** Registers each campaign's NPC and location refs. */
 export class NarrativeRefs {
-  constructor(
-    private readonly campaignId: string,
-    private readonly refs: NarrativeStateServiceDeps['refs']
-  ) {}
+  constructor(private readonly refs: NarrativeStateServiceDeps['refs']) {}
 
   /** Adds the ref, or updates the existing one and makes it active again, and returns it. */
-  register(inputRef: RegisterNarrativeRefInput): NarrativeRefRow {
+  register(campaign: CampaignContext, inputRef: RegisterNarrativeRefInput): NarrativeRefRow {
+    const { campaignId } = campaign;
+
     this.refs.upsert({
-      campaignId: this.campaignId,
+      campaignId,
       refKind: inputRef.refKind,
       refId: inputRef.refId,
       displayName: inputRef.displayName,
@@ -26,7 +26,7 @@ export class NarrativeRefs {
       metadataJson: JSON.stringify(inputRef.metadata ?? {})
     });
 
-    const row = this.refs.get(this.campaignId, inputRef.refKind, inputRef.refId);
+    const row = this.refs.get(campaignId, inputRef.refKind, inputRef.refId);
 
     if (!row) {
       throw new Error(`Narrative ref not found: ${inputRef.refKind}:${inputRef.refId}`);
@@ -36,10 +36,11 @@ export class NarrativeRefs {
   }
 }
 
-/** Checks that an optional ref points at something in the active campaign. */
+/** Checks that an optional ref points at something in the campaign. */
 export function resolveRef(
   resolver: NarrativeStateServiceDeps['resolver'],
+  campaign: CampaignContext,
   ref: NarrativeRef | undefined
 ): NarrativeRef | undefined {
-  return ref ? resolver.assertResolvable(ref) : undefined;
+  return ref ? resolver.assertResolvable(campaign, ref) : undefined;
 }

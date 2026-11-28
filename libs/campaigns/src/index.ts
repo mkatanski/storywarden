@@ -1,55 +1,48 @@
 // Public API of the campaigns library. Code outside libs/campaigns/ imports only from here.
-// It exports the modules, the interfaces and data types, the service classes as types, pure
-// functions, and the tool class that play's tools module builds. Only the modules construct the
-// other classes, so no `Sqlite*` class is exported; specs import them from the `testing` entry
-// point.
+// It exports the module, its ports (as values: they are injection tokens), the injectable services,
+// the data types, pure functions, and the tool class that play's tools module builds. Only the
+// module binds the adapters, so no `Sqlite*` or file-system class is exported; specs import them
+// from the `testing` entry point.
+export { CampaignsModule } from './campaigns.module';
+export {
+  CampaignRepository,
+  type CampaignInput,
+  type SetActivePolicyInput
+} from './application/ports/campaign.repository';
+export { CanonRepository, type PromoteCanonEntryInput } from './application/ports/canon.repository';
+export { CheckpointRepository } from './application/ports/checkpoint.repository';
+export {
+  PolicyVersionRepository,
+  type ActivatePolicyVersionInput,
+  type UpsertPolicyVersionInput
+} from './application/ports/policy-version.repository';
+export { SessionRepository, type EnsureSessionInput } from './application/ports/session.repository';
+export { CheckpointService } from './application/checkpoint.service';
+export { PolicyService } from './application/policy.service';
+export { StudioService } from './application/studio.service';
+export type {
+  CampaignDraft,
+  GenerateCampaignDraft,
+  GenerateCampaignInput,
+  GeneratedCampaign
+} from './application/studio.service';
+export type { CampaignRecord } from './domain/campaign.types';
+export type { CanonEntry } from './domain/canon.types';
+export type { CheckpointSummary } from './domain/checkpoint.types';
+export type { PolicyVersionRow, PolicyVersionStatus } from './domain/policy/policy-version.types';
+export type { SessionRecord } from './domain/session.types';
 export {
   buildCampaignDir,
   ensureCampaignPolicyFile,
   toDirectoryUrl
 } from './infrastructure/campaign-files';
-export { CampaignModule } from './campaigns.module';
-export type {
-  CampaignInput,
-  CampaignRecord,
-  CampaignRepository,
-  SetActivePolicyInput
-} from './infrastructure/persistence/sqlite-campaign.repository';
-export { CampaignSessionModule } from './campaigns-session.module';
-export type { CampaignSessionScope } from './campaigns-session.module';
-export { CampaignStudioModule } from './campaign-studio.module';
-export type { CampaignStudioScope } from './campaign-studio.module';
-export type {
-  CanonEntry,
-  CanonRepository,
-  PromoteCanonEntryInput
-} from './infrastructure/persistence/sqlite-canon.repository';
-export type {
-  CheckpointService,
-  CheckpointSummary
-} from './infrastructure/persistence/sqlite-checkpoint.repository';
-export type { StudioService, StudioServiceDeps } from './application/studio.service';
 export type { PolicyDiffEntry } from './domain/policy/policy-diff';
 export { loadCampaignPolicy } from './infrastructure/campaign-policy.loader';
-export type { PolicyService, PolicyServiceDeps } from './application/policy.service';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/policy-summary';
-export type {
-  ActivatePolicyVersionInput,
-  PolicyVersionRepository,
-  PolicyVersionRow,
-  PolicyVersionStatus,
-  UpsertPolicyVersionInput
-} from './infrastructure/persistence/sqlite-policy-version.repository';
 export type { GmEnginePolicy, GmPolicySummary } from './domain/policy/policy.types';
-export type {
-  EnsureSessionInput,
-  SessionRecord,
-  SessionRepository
-} from './infrastructure/persistence/sqlite-session.repository';
 export {
   DEFAULT_SCENE_STATE,
   appendRecap,
-  buildCheckpointSnapshot,
   coerceSceneState,
   listCheckpointLabels,
   listRecentDialogue

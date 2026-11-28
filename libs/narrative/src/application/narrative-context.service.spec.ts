@@ -1,10 +1,52 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 import { NarrativeContextService } from './narrative-context.service';
+import type { NarrativeConsequenceRepository } from './ports/narrative-consequence.repository';
+import type { NarrativeThreadRepository } from './ports/narrative-thread.repository';
+import type { RelationshipStateRepository } from './ports/relationship-state.repository';
+import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
+import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+
+const campaign: CampaignContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
+};
+
+/** What each repository lists for the campaign. */
+type Listings = {
+  relationships: Pick<RelationshipStateRepository, 'listByCampaign'>;
+  consequences: Pick<NarrativeConsequenceRepository, 'listByCampaign'>;
+  threads: Pick<NarrativeThreadRepository, 'listByCampaign'>;
+};
+
+/** The service over SQLite repositories whose campaign listings return the rows of `listings`. */
+function serviceListing(listings: Listings) {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const database = gameDatabaseOn(db);
+  const relationships = new SqliteRelationshipStateRepository(database);
+  const consequences = new SqliteNarrativeConsequenceRepository(database);
+  const threads = new SqliteNarrativeThreadRepository(database);
+
+  vi.spyOn(relationships, 'listByCampaign').mockImplementation((campaignId) =>
+    listings.relationships.listByCampaign(campaignId)
+  );
+  vi.spyOn(consequences, 'listByCampaign').mockImplementation((campaignId) =>
+    listings.consequences.listByCampaign(campaignId)
+  );
+  vi.spyOn(threads, 'listByCampaign').mockImplementation((campaignId) =>
+    listings.threads.listByCampaign(campaignId)
+  );
+
+  return new NarrativeContextService(relationships, consequences, threads);
+}
 
 describe('NarrativeContextService', () => {
   it('orders selected rows by projection preference, recency, and id instead of repository order', () => {
-    const service = new NarrativeContextService({
-      campaignId: 'campaign-1',
+    const service = serviceListing({
       relationships: {
         listByCampaign: () => [
           {
@@ -115,7 +157,7 @@ describe('NarrativeContextService', () => {
       threads: { listByCampaign: () => [] }
     });
 
-    const context = service.buildNarrativeContext({
+    const context = service.buildNarrativeContext(campaign, {
       sceneRefIds: {
         npcIds: ['ferryman'],
         locationId: 'river-dock'
@@ -133,8 +175,7 @@ describe('NarrativeContextService', () => {
   });
 
   it('keeps directly relevant and campaign-wide promoted rows together under the bound', () => {
-    const service = new NarrativeContextService({
-      campaignId: 'campaign-1',
+    const service = serviceListing({
       relationships: {
         listByCampaign: () => [
           {
@@ -366,7 +407,7 @@ describe('NarrativeContextService', () => {
     });
 
     expect(
-      service.buildNarrativeContext({
+      service.buildNarrativeContext(campaign, {
         sceneRefIds: {
           npcIds: ['ferryman'],
           locationId: 'river-dock'
@@ -413,8 +454,7 @@ describe('NarrativeContextService', () => {
   });
 
   it('keeps advanced threads in projected active thread context until they reach a terminal state', () => {
-    const service = new NarrativeContextService({
-      campaignId: 'campaign-1',
+    const service = serviceListing({
       relationships: { listByCampaign: () => [] },
       consequences: { listByCampaign: () => [] },
       threads: {
@@ -455,7 +495,7 @@ describe('NarrativeContextService', () => {
       }
     });
 
-    const context = service.buildNarrativeContext({
+    const context = service.buildNarrativeContext(campaign, {
       sceneRefIds: {
         npcIds: ['ferryman'],
         locationId: 'river-dock'
@@ -478,8 +518,7 @@ describe('NarrativeContextService', () => {
   });
 
   it('keeps each narrative category bounded', () => {
-    const service = new NarrativeContextService({
-      campaignId: 'campaign-1',
+    const service = serviceListing({
       relationships: {
         listByCampaign: () =>
           [1, 2, 3].map((index) => ({
@@ -541,7 +580,7 @@ describe('NarrativeContextService', () => {
       }
     });
 
-    const context = service.buildNarrativeContext({
+    const context = service.buildNarrativeContext(campaign, {
       sceneRefIds: {
         npcIds: [],
         locationId: 'river-dock'
@@ -556,8 +595,7 @@ describe('NarrativeContextService', () => {
   });
 
   it('keeps projecting context when a consequence detailJson payload is malformed', () => {
-    const service = new NarrativeContextService({
-      campaignId: 'campaign-1',
+    const service = serviceListing({
       relationships: { listByCampaign: () => [] },
       consequences: {
         listByCampaign: () => [
@@ -583,7 +621,7 @@ describe('NarrativeContextService', () => {
       threads: { listByCampaign: () => [] }
     });
 
-    const context = service.buildNarrativeContext({
+    const context = service.buildNarrativeContext(campaign, {
       sceneRefIds: {
         npcIds: [],
         locationId: 'river-dock'

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
@@ -9,10 +10,11 @@ import { NarrativeRefResolver } from './narrative-ref-resolver';
 function seedResolverHarness() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
-  const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
-  const narrativeRefs = new SqliteNarrativeRefRepository(db);
+  const campaigns = new SqliteCampaignRepository(database);
+  const characters = new SqliteCharacterRepository(database);
+  const narrativeRefs = new SqliteNarrativeRefRepository(database);
 
   const campaignId = campaigns.create({
     name: 'Ashfall',
@@ -77,24 +79,25 @@ function seedResolverHarness() {
     metadataJson: JSON.stringify({})
   });
 
+  const campaign: CampaignContext = {
+    campaignId,
+    system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
+  };
+
   return {
+    campaign,
     campaignId,
     otherCampaignId,
-    resolver: new NarrativeRefResolver({
-      campaignId,
-      campaigns,
-      characters,
-      narrativeRefs
-    })
+    resolver: new NarrativeRefResolver(campaigns, characters, narrativeRefs)
   };
 }
 
 describe('NarrativeRefResolver', () => {
   it('resolves campaign, same-campaign characters, and active campaign-local refs', () => {
-    const { campaignId, resolver } = seedResolverHarness();
+    const { campaign, campaignId, resolver } = seedResolverHarness();
 
     expect(
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'campaign',
         id: campaignId
       })
@@ -104,7 +107,7 @@ describe('NarrativeRefResolver', () => {
     });
 
     expect(
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'character',
         id: 'pc_1'
       })
@@ -114,7 +117,7 @@ describe('NarrativeRefResolver', () => {
     });
 
     expect(
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'npc',
         id: 'warden_elsa'
       })
@@ -124,7 +127,7 @@ describe('NarrativeRefResolver', () => {
     });
 
     expect(
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'location',
         id: 'broken_watchtower'
       })
@@ -135,38 +138,38 @@ describe('NarrativeRefResolver', () => {
   });
 
   it('rejects out-of-campaign, missing, and retired refs', () => {
-    const { campaignId, otherCampaignId, resolver } = seedResolverHarness();
+    const { campaign, campaignId, otherCampaignId, resolver } = seedResolverHarness();
 
     expect(() =>
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'campaign',
         id: otherCampaignId
       })
     ).toThrow(`Narrative ref not found: campaign:${otherCampaignId}`);
 
     expect(() =>
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'character',
         id: 'pc_2'
       })
     ).toThrow('Narrative ref not found: character:pc_2');
 
     expect(() =>
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'npc',
         id: 'retired_scout'
       })
     ).toThrow('Narrative ref not found: npc:retired_scout');
 
     expect(() =>
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'location',
         id: 'missing_location'
       })
     ).toThrow('Narrative ref not found: location:missing_location');
 
     expect(() =>
-      resolver.assertResolvable({
+      resolver.assertResolvable(campaign, {
         kind: 'campaign',
         id: campaignId + '_missing'
       })

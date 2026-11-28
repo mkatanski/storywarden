@@ -141,12 +141,12 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const database = gameDatabaseOn(db);
+
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const turns = new SqliteTurnRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
     const explanations = new SqliteExplanationRepository(database);
     const eventLog = new SqliteEventLogRepository(database);
 

@@ -1,26 +1,10 @@
-import type { Visibility } from '@storywarden/shared/domain';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   relationshipStateRowSchema,
   type NarrativePromotion,
   type RelationshipStateRow
-} from './rows';
-
-export type UpsertRelationshipStateInput = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  sourceRefKind: string;
-  sourceRefId: string;
-  targetRefKind: string;
-  targetRefId: string;
-  summary: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'active' | 'retired' | 'superseded';
-  strengthValue?: number | null;
-  rankKey?: string | null;
-};
+} from '../../../domain/relationship-state.types';
+import type { UpsertRelationshipStateInput } from '../../../application/ports/relationship-state.repository';
 
 /** Relationship writes. They open no transaction of their own. */
 export class RelationshipStateCommands {

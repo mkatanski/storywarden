@@ -11,6 +11,7 @@ export type { GameSystemsModuleOptions } from './game-systems.module';
 export { BuiltInAdvancementProviders } from './infrastructure/built-in-advancement-providers';
 export { GameSystemRegistry } from './infrastructure/game-system-registry';
 export { RegistryCharactersSystemSource } from './infrastructure/system-sources/registry-characters-system-source';
+export { RegistryNarrativeSystemSource } from './infrastructure/system-sources/registry-narrative-system-source';
 export {
   ModuleInspector,
   type InstalledModuleFolder,

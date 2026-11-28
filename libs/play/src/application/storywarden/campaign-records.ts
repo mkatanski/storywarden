@@ -1,15 +1,15 @@
 import {
   buildCampaignDir,
   ensureCampaignPolicyFile,
-  type CampaignModule,
   type CampaignRepository,
-  type PlayMode
+  type PlayMode,
+  type SessionRepository
 } from '@storywarden/campaigns';
 import type { CampaignSummary } from '../api/views.types';
 import { toCampaignInfo } from '../campaign-info';
 import type { CampaignRecord } from './storywarden.types';
 
-type CampaignRepos = Pick<CampaignModule, 'campaigns' | 'sessions'>;
+type CampaignRepos = { campaigns: CampaignRepository; sessions: SessionRepository };
 
 /** Every campaign with its most recent session (an open one first), or null when it has none. */
 export function listCampaignSummaries({ campaigns, sessions }: CampaignRepos): CampaignSummary[] {

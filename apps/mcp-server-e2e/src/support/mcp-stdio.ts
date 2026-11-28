@@ -13,6 +13,7 @@ import {
   buildDefaultCampaignPolicyFileContents
 } from '@storywarden/campaigns/testing';
 import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems/testing';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -74,7 +75,7 @@ export async function createCampaignDataDir(campaignName: string) {
 
   const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
   runMigrations(db);
-  new SqliteCampaignRepository(db).ensure({
+  new SqliteCampaignRepository(gameDatabaseOn(db)).ensure({
     id: STDIO_CAMPAIGN_ID,
     name: campaignName,
     playMode: 'solo',

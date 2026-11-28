@@ -19,20 +19,15 @@ import {
   RecoveryTools,
   RuntimeStateTools
 } from '@storywarden/characters';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import { type CadenceSessionModule, CadenceTools } from '@storywarden/combat';
-import { type CampaignModule, SceneTools } from '@storywarden/campaigns';
-import {
-  type NarrativeCampaignModule,
-  type NarrativeModule,
-  type NarrativeSessionModule,
-  NarrativeInfluenceTools,
-  NarrativeStateTools
-} from '@storywarden/narrative';
+import { SceneTools } from '@storywarden/campaigns';
+import { NarrativeInfluenceTools, NarrativeStateTools } from '@storywarden/narrative';
 import { type ResolutionCampaignModule, DiceTools, ResolutionTools } from '@storywarden/checks';
 import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
+import type { CampaignProviders, NarrativeProviders } from '../scopes/app.scope';
 
 /** The session the tools module is built for: its rules pack and turn context. */
 export type ToolsScope = {
@@ -41,12 +36,8 @@ export type ToolsScope = {
   /** Whether a turn context is configured; gates `record_narrative_influence`. */
   turnContextAvailable: boolean;
   transaction: TransactionRunner;
-  /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: () => Required<EventMetadata> | undefined;
-  /** The session as the character services take it, built at each call with the current turn. */
+  /** The session as the services take it, built at each call with the current turn. */
   session: () => CharactersSessionContext;
-  /** Saves a checkpoint of the session; the use case the `save_checkpoint` tool runs. */
-  saveCheckpoint: (label: string) => Promise<string>;
 };
 
 /** The providers of `CharactersModule` that the character tools take. */
@@ -62,21 +53,31 @@ export type ToolCharacterProviders = {
   runtimeSubjectEffects: RuntimeSubjectEffectRepository;
 };
 
+/** The providers of `CampaignsModule` that the scene tools take. */
+export type ToolCampaignProviders = Pick<
+  CampaignProviders,
+  'sessions' | 'checkpoints' | 'checkpointService'
+>;
+
+/** The providers of `NarrativeModule` that the narrative tools take. */
+export type ToolNarrativeProviders = Pick<
+  NarrativeProviders,
+  'narrativeStateService' | 'pendingNarrativeInfluences' | 'narrativeInfluenceService'
+>;
+
 /**
  * What the tools module receives: its scope, the providers of the application context and every
- * module of the app, campaign and session scopes that a tool takes services from. A tool class
- * picks its services from these.
+ * module of the campaign and session scopes that a tool takes services from. A tool class picks
+ * its services from these.
  */
 export type ToolsModuleDeps = {
   scope: ToolsScope;
   eventLog: EventLogRepository;
   rules: RulesRepository;
   characters: ToolCharacterProviders;
-  campaign: CampaignModule;
-  narrative: NarrativeModule;
-  narrativeCampaign: NarrativeCampaignModule;
+  campaign: ToolCampaignProviders;
+  narrative: ToolNarrativeProviders;
   resolutionCampaign: ResolutionCampaignModule;
-  narrativeSession: NarrativeSessionModule;
   cadenceSession: CadenceSessionModule;
 };
 
@@ -91,19 +92,12 @@ export class ToolsModule {
   readonly registry: ToolRegistry;
 
   constructor(deps: ToolsModuleDeps) {
-    const { scope, eventLog, characters, narrativeCampaign } = deps;
+    const { scope, eventLog, characters, campaign, narrative } = deps;
     const { characterScope } = characters;
-    // The tools that change narrative state run in the session's transactions and append their
-    // events, with the turn metadata, to the session's event log. Scene, rules and resolution
-    // tools take only what they use.
-    const sessionEvents = {
-      sessionId: scope.sessionId,
-      transaction: scope.transaction,
-      eventLog,
-      getEventMetadata: scope.getEventMetadata
-    };
-    // The character tools take the session of each call: the services read the campaign, its pin
-    // and lookups from it, and the events its session and turn.
+    // The character, scene and narrative tools take the session of each call: the services read the
+    // campaign, its pin and lookups from it, and the events its session and turn. The character
+    // tools share it with the runner and the event log; rules and resolution tools take only what
+    // they use.
     const characterEvents = {
       session: scope.session,
       transaction: scope.transaction,
@@ -139,11 +133,11 @@ export class ToolsModule {
         transaction: scope.transaction
       }),
       new SceneTools({
-        sessionId: scope.sessionId,
-        sessions: deps.campaign.sessions,
+        session: scope.session,
+        sessions: campaign.sessions,
         eventLog,
-        checkpoints: deps.campaign.checkpoints,
-        saveCheckpoint: scope.saveCheckpoint
+        checkpointService: campaign.checkpointService,
+        checkpoints: campaign.checkpoints
       }),
       new OwnedItemTools(ownedCollections),
       new PowerTools(ownedCollections),
@@ -170,16 +164,18 @@ export class ToolsModule {
         recoveryService: characters.recoveryService
       }),
       new NarrativeStateTools({
-        ...sessionEvents,
-        narrativeStateService: narrativeCampaign.narrativeStateService
+        session: scope.session,
+        transaction: scope.transaction,
+        eventLog,
+        narrativeStateService: narrative.narrativeStateService
       }),
       new NarrativeInfluenceTools({
         turnContextAvailable: scope.turnContextAvailable,
+        session: scope.session,
         transaction: scope.transaction,
-        getEventMetadata: scope.getEventMetadata,
-        narrativeStateService: narrativeCampaign.narrativeStateService,
-        pendingNarrativeInfluences: deps.narrative.pendingNarrativeInfluences,
-        narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService
+        narrativeStateService: narrative.narrativeStateService,
+        pendingNarrativeInfluences: narrative.pendingNarrativeInfluences,
+        narrativeInfluenceService: narrative.narrativeInfluenceService
       }),
       new CadenceTools(deps.cadenceSession.cadenceService),
       new ResolutionTools(scope.sessionId, deps.resolutionCampaign.resolutionService, eventLog)

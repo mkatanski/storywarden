@@ -1,18 +1,11 @@
-import type {
-  NarrativeConsequenceRepository,
-  NarrativeConsequenceRow
-} from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import type { NarrativeRefRepository } from '../../infrastructure/persistence/sqlite-narrative-ref.repository';
-import type {
-  NarrativeThreadRepository,
-  NarrativeThreadRow
-} from '../../infrastructure/persistence/sqlite-narrative-thread.repository';
+import type { NarrativeConsequenceRepository } from '../ports/narrative-consequence.repository';
+import type { NarrativeRefRepository } from '../ports/narrative-ref.repository';
+import type { NarrativeThreadRepository } from '../ports/narrative-thread.repository';
+import type { RelationshipStateRepository } from '../ports/relationship-state.repository';
+import type { NarrativeConsequenceRow } from '../../domain/narrative-consequence.types';
+import type { NarrativeThreadRow } from '../../domain/narrative-thread.types';
+import type { RelationshipStateRow } from '../../domain/relationship-state.types';
 import type { NarrativeRefResolver } from '../narrative-ref-resolver';
-import type {
-  RelationshipStateRepository,
-  RelationshipStateRow
-} from '../../infrastructure/persistence/sqlite-relationship-state.repository';
-import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
 
 export type { NarrativeRef } from '../../domain/narrative.types';
 
@@ -28,9 +21,8 @@ export type NarrativeStateSnapshot = {
   threads: NarrativeThreadRow[];
 };
 
+/** The ref resolver and the repositories that `NarrativeStateService` hands to its collaborators. */
 export type NarrativeStateServiceDeps = {
-  campaignId: string;
-  definitions?: NarrativeDefinitionsDocument;
   resolver: Pick<NarrativeRefResolver, 'assertResolvable'>;
   refs: Pick<NarrativeRefRepository, 'upsert' | 'get'>;
   relationships: Pick<

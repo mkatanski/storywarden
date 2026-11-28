@@ -6,26 +6,17 @@ import {
   type ExistsQuery,
   type RowQuery
 } from '@storywarden/core/database';
-import type { PolicyVersionStatus } from './rows';
-
-export type UpsertPolicyVersionInput = {
-  campaignId: string;
-  version: number;
-  status: PolicyVersionStatus;
-  activatedAt?: string;
-};
+import type { PolicyVersionStatus } from '../../../domain/policy/policy-version.types';
+import type {
+  ActivatePolicyVersionInput,
+  UpsertPolicyVersionInput
+} from '../../../application/ports/policy-version.repository';
 
 export type UpsertInactivePolicyVersionInput = {
   campaignId: string;
   version: number;
   status: Exclude<PolicyVersionStatus, 'active'>;
   activatedAt?: string;
-};
-
-export type ActivatePolicyVersionInput = {
-  campaignId: string;
-  version: number;
-  activatedAt: string;
 };
 
 const activePolicyVersionRowSchema = z.object({ activePolicyVersion: z.number().int() });

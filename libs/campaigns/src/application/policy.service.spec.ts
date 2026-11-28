@@ -3,12 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
 import { SqlitePolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
 import { SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { PolicyService } from './policy.service';
 import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
+import { FileSystemCampaignPolicyFiles } from '../infrastructure/file-system-campaign-policy-files';
 import { gameDatabaseOn } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
@@ -26,12 +28,14 @@ afterEach(async () => {
 describe('PolicyService', () => {
   it('writes a draft version, diffs it, and activates it', async () => {
     const dataDir = await createTempDir();
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
-    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const campaigns = new SqliteCampaignRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const eventLog = new SqliteEventLogRepository(database);
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',
@@ -72,18 +76,21 @@ tone:
       activatedAt: '2026-04-19T10:00:00.000Z'
     });
 
-    const service = new PolicyService({
-      campaignDir,
-      campaignId,
-      sessionId: 'session-1',
+    const service = new PolicyService(
       campaigns,
       policyVersions,
-      eventLog
-    });
+      eventLog,
+      new FileSystemCampaignPolicyFiles(new DatabaseOptions(dataFile))
+    );
+    const session: SessionContext = {
+      campaignId,
+      system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+      sessionId: 'session-1'
+    };
 
-    expect(service.showActivePolicy().version).toBe(1);
+    expect(service.showActivePolicy(session).version).toBe(1);
 
-    const draft = service.setValue('judgment.failForward', 'strong');
+    const draft = service.setValue(session, 'judgment.failForward', 'strong');
     expect(draft.version).toBe(2);
     expect(draft.judgment.failForward).toBe('strong');
 
@@ -93,7 +100,7 @@ tone:
     });
 
     expect(writtenDraft.judgment.failForward).toBe('strong');
-    expect(service.diffVersions(1, 2)).toEqual([
+    expect(service.diffVersions(session, 1, 2)).toEqual([
       {
         path: 'judgment.failForward',
         from: 'off',
@@ -101,7 +108,7 @@ tone:
       }
     ]);
 
-    const secondDraft = service.setValue('tone.npcWarmth', 'warm');
+    const secondDraft = service.setValue(session, 'tone.npcWarmth', 'warm');
     expect(secondDraft.version).toBe(3);
 
     expect(
@@ -117,7 +124,7 @@ tone:
       }).tone.npcWarmth
     ).toBe('warm');
 
-    service.activateVersion(2);
+    service.activateVersion(session, 2);
 
     expect(campaigns.get(campaignId)).toEqual(
       expect.objectContaining({

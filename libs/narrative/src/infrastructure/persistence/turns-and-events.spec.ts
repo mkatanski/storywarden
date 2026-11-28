@@ -13,12 +13,12 @@ describe('game repositories', () => {
   it('stores policy version metadata and turn-linked event ids', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const database = gameDatabaseOn(db);
+
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const eventLog = new SqliteEventLogRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
     const turns = new SqliteTurnRepository(database);
 
     const campaignId = campaigns.create({
@@ -137,13 +137,13 @@ describe('game repositories', () => {
   it('persists pending narrative influences durably until finalization', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const database = gameDatabaseOn(db);
+
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const turns = new SqliteTurnRepository(database);
     const events = new SqliteEventLogRepository(database);
-    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
+    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -191,7 +191,7 @@ describe('game repositories', () => {
       summary: 'The omen redirects the party.'
     });
 
-    expect(new SqlitePendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([
+    expect(new SqlitePendingNarrativeInfluenceRepository(database).listByTurn(turn.id)).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
         turnId: turn.id,
@@ -204,7 +204,7 @@ describe('game repositories', () => {
     ]);
 
     expect(
-      new SqlitePendingNarrativeInfluenceRepository(db).listFinalizableBySession(sessionId)
+      new SqlitePendingNarrativeInfluenceRepository(database).listFinalizableBySession(sessionId)
     ).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
@@ -218,22 +218,23 @@ describe('game repositories', () => {
       })
     ]);
 
-    expect(new SqlitePendingNarrativeInfluenceRepository(db).deleteByTurn(turn.id)).toEqual(
+    expect(new SqlitePendingNarrativeInfluenceRepository(database).deleteByTurn(turn.id)).toEqual(
       expect.objectContaining({
         changes: 1
       })
     );
-    expect(new SqlitePendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([]);
+    expect(new SqlitePendingNarrativeInfluenceRepository(database).listByTurn(turn.id)).toEqual([]);
   });
 
   it('rejects starting turns on draft or superseded policy versions', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const turns = new SqliteTurnRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -292,12 +293,12 @@ describe('game repositories', () => {
   it('validates turn and event linkage before persisting', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const database = gameDatabaseOn(db);
+
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const eventLog = new SqliteEventLogRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
     const turns = new SqliteTurnRepository(database);
 
     const campaignId = campaigns.create({

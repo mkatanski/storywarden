@@ -5,12 +5,14 @@ import { SqliteNarrativeConsequenceRepository } from './sqlite-narrative-consequ
 import { SqliteNarrativeRefRepository } from './sqlite-narrative-ref.repository';
 import { SqliteNarrativeThreadRepository } from './sqlite-narrative-thread.repository';
 import { SqliteRelationshipStateRepository } from './sqlite-relationship-state.repository';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 function seedNarrativeStateRepos() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
+  const campaigns = new SqliteCampaignRepository(database);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -20,10 +22,10 @@ function seedNarrativeStateRepos() {
 
   return {
     campaignId,
-    consequenceRepo: new SqliteNarrativeConsequenceRepository(db),
-    narrativeRefRepo: new SqliteNarrativeRefRepository(db),
-    relationshipRepo: new SqliteRelationshipStateRepository(db),
-    threadRepo: new SqliteNarrativeThreadRepository(db)
+    consequenceRepo: new SqliteNarrativeConsequenceRepository(database),
+    narrativeRefRepo: new SqliteNarrativeRefRepository(database),
+    relationshipRepo: new SqliteRelationshipStateRepository(database),
+    threadRepo: new SqliteNarrativeThreadRepository(database)
   };
 }
 

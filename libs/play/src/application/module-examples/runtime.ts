@@ -11,7 +11,6 @@ import type { CadenceService } from '@storywarden/combat';
 import type { ModuleExample } from '@storywarden/game-systems';
 import type { ResolutionService } from '@storywarden/checks';
 import { createPlayApplication } from '../../play-application';
-import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 
 export type ExampleRuntime = {
@@ -94,8 +93,7 @@ export async function createExampleRuntime(
         turnId: turn.id,
         policyVersionId: 1
       }),
-      turnContextAvailable: true,
-      saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, sessionId, label)
+      turnContextAvailable: true
     }).cadence;
     const { resolution } = campaignScope;
 

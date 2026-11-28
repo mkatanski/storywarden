@@ -5,7 +5,6 @@ import type {
   SuggestCharacterCreation
 } from '@storywarden/characters';
 import type { LoadedSystemModule } from '@storywarden/game-systems';
-import { NarrativeCampaignModule } from '@storywarden/narrative';
 import { ResolutionCampaignModule } from '@storywarden/checks';
 import { createRulesPackFromModule, type RulesPack } from '@storywarden/rules';
 import type { AppScope } from './app.scope';
@@ -40,7 +39,6 @@ export class CampaignScope {
   readonly campaignContext: CharactersCampaignContext;
   readonly generateCharacterSuggestion: SuggestCharacterCreation | undefined;
   readonly rulesPack: RulesPack;
-  readonly narrative: NarrativeCampaignModule;
   readonly resolution: ResolutionCampaignModule;
 
   /**
@@ -64,12 +62,6 @@ export class CampaignScope {
     };
     this.generateCharacterSuggestion = input.generateCharacterSuggestion;
     this.rulesPack = createRulesPackFromModule(system);
-    this.narrative = new NarrativeCampaignModule({
-      scope: { campaignId: campaign.id, system },
-      narrative: appScope.narrative,
-      characters: appScope.characters.characters,
-      campaign: appScope.campaign
-    });
     this.resolution = new ResolutionCampaignModule(
       this.campaignContext,
       system,

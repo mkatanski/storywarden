@@ -1,47 +1,32 @@
-import { runInTransaction, type GameDb } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import type { PolicyVersionRow } from '../../domain/policy/policy-version.types';
 import {
-  PolicyVersionCommands,
+  PolicyVersionRepository,
   type ActivatePolicyVersionInput,
   type UpsertPolicyVersionInput
-} from './sqlite-policy-version-repository/commands';
+} from '../../application/ports/policy-version.repository';
+import { PolicyVersionCommands } from './sqlite-policy-version-repository/commands';
 import { PolicyVersionQueries } from './sqlite-policy-version-repository/queries';
-import type { PolicyVersionRow } from './sqlite-policy-version-repository/rows';
-
-export type {
-  ActivatePolicyVersionInput,
-  UpsertPolicyVersionInput
-} from './sqlite-policy-version-repository/commands';
-export type {
-  PolicyVersionRow,
-  PolicyVersionStatus
-} from './sqlite-policy-version-repository/rows';
 
 /**
- * The lifecycle of each campaign's policy versions: draft, active or superseded. At most one
- * version of a campaign is active, and `campaigns.active_policy_version` points at it.
+ * The policy version lifecycle rows in the `campaign_policy_versions` table, on the connection
+ * `DatabaseModule` provides.
  */
-export interface PolicyVersionRepository {
-  /**
-   * An active row supersedes the others and points the campaign at it. A draft or superseded
-   * row may not demote the campaign's active version.
-   */
-  upsert(input: UpsertPolicyVersionInput): void;
-  /** Activates an existing version and supersedes the others. */
-  activate(input: ActivatePolicyVersionInput): void;
-  /** Oldest version first. */
-  listByCampaign(campaignId: string): PolicyVersionRow[];
-}
-
-export class SqlitePolicyVersionRepository implements PolicyVersionRepository {
+@Injectable()
+export class SqlitePolicyVersionRepository extends PolicyVersionRepository {
+  private readonly db: GameDb;
   private readonly queries: PolicyVersionQueries;
   private readonly commands: PolicyVersionCommands;
 
-  constructor(private readonly db: GameDb) {
-    this.queries = new PolicyVersionQueries(db);
-    this.commands = new PolicyVersionCommands(db);
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.queries = new PolicyVersionQueries(this.db);
+    this.commands = new PolicyVersionCommands(this.db);
   }
 
-  upsert(input: UpsertPolicyVersionInput): void {
+  override upsert(input: UpsertPolicyVersionInput): void {
     if (input.status === 'active') {
       runInTransaction(this.db, () => {
         this.commands.upsertActive(input);
@@ -57,13 +42,13 @@ export class SqlitePolicyVersionRepository implements PolicyVersionRepository {
     });
   }
 
-  activate(input: ActivatePolicyVersionInput): void {
+  override activate(input: ActivatePolicyVersionInput): void {
     runInTransaction(this.db, () => {
       this.commands.activate(input);
     });
   }
 
-  listByCampaign(campaignId: string): PolicyVersionRow[] {
+  override listByCampaign(campaignId: string): PolicyVersionRow[] {
     return this.queries.listByCampaign(campaignId);
   }
 }

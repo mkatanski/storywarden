@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
 
+/** Whether a narrative state reaches the GM context or is a candidate for mechanics. */
 export const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
 
 export type NarrativePromotion = z.infer<typeof narrativePromotionSchema>;
 
+/** A `relationship_states` row. */
 export const relationshipStateRowSchema = z.object({
   id: z.string(),
   campaignId: z.string(),

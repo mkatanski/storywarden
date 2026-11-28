@@ -350,14 +350,14 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const database = gameDatabaseOn(db);
+
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const turns = new SqliteTurnRepository(database);
     const eventLog = new SqliteEventLogRepository(database);
     const explanations = new SqliteExplanationRepository(database);
-    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
+    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
 
     campaigns.ensure({
       id: 'default-campaign',

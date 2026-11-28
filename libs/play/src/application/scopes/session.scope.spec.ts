@@ -10,15 +10,15 @@ import {
 afterEach(closeSessionFixtures);
 
 describe('SessionScope', () => {
-  it("hands the session's checkpoint saving to the save_checkpoint tool", async () => {
-    const { campaignScope } = await createSessionFixture();
-    const saveCheckpoint = vi.fn(() => Promise.resolve('checkpoint-1'));
-    const { registry } = new SessionScope(campaignScope, sessionInput({ saveCheckpoint })).tools;
+  it("saves the session's checkpoints through the save_checkpoint tool", async () => {
+    const { storage, campaignScope } = await createSessionFixture();
+    const save = vi.spyOn(storage.campaign.checkpointService, 'save');
+    const sessionScope = new SessionScope(campaignScope, sessionInput());
 
-    await expect(registry.execute('save_checkpoint', { label: 'camp' })).resolves.toEqual({
-      checkpointId: 'checkpoint-1'
-    });
-    expect(saveCheckpoint).toHaveBeenCalledWith('camp');
+    await expect(
+      sessionScope.tools.registry.execute('save_checkpoint', { label: 'camp' })
+    ).resolves.toEqual({ checkpointId: expect.any(String) });
+    expect(save).toHaveBeenCalledWith(sessionScope.sessionContext(), 'camp');
   });
 
   it('expires elapsed-time effects only on scoped characters when time advances', async () => {

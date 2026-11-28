@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '@storywarden/shared/domain';
+import type { CampaignContext, Visibility } from '@storywarden/shared/domain';
 import type {
   NarrativePromotion,
   RelationshipStateRow
-} from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+} from '../../domain/relationship-state.types';
 import { assertRoleRefKind, refKindAllowed, resolveVisibility } from './kind-constraints';
-import type { NarrativeKindCatalog, RelationshipKindDefinition } from './kind-definitions';
+import type { NarrativeKindCatalogs, RelationshipKindDefinition } from './kind-definitions';
 import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type RelationshipStatesDeps = Pick<
   NarrativeStateServiceDeps,
-  'campaignId' | 'resolver' | 'relationships'
+  'resolver' | 'relationships'
 > & {
-  kinds: NarrativeKindCatalog;
+  kinds: NarrativeKindCatalogs;
 };
 
 export type RelationshipStateInput = {
@@ -114,7 +114,7 @@ function assertRelationshipValueMode(
   }
 }
 
-/** Upserts the campaign's relationships by kind and endpoints. */
+/** Upserts each campaign's relationships by kind and endpoints. */
 export class RelationshipStates {
   constructor(private readonly deps: RelationshipStatesDeps) {}
 
@@ -122,15 +122,17 @@ export class RelationshipStates {
    * Adds the relationship, or updates the summary and values of the existing one. An existing
    * relationship keeps its id, visibility, promotion and status.
    */
-  upsert(relationship: RelationshipStateInput): RelationshipStateRow {
-    const source = this.deps.resolver.assertResolvable(relationship.source);
-    const target = this.deps.resolver.assertResolvable(relationship.target);
-    const definition = this.deps.kinds.relationshipDefinition(relationship.kind);
+  upsert(campaign: CampaignContext, relationship: RelationshipStateInput): RelationshipStateRow {
+    const source = this.deps.resolver.assertResolvable(campaign, relationship.source);
+    const target = this.deps.resolver.assertResolvable(campaign, relationship.target);
+    const definition = this.deps.kinds
+      .get(campaign.system)
+      .relationshipDefinition(relationship.kind);
 
     const normalized = resolveRelationshipEndpoints(relationship.kind, definition, source, target);
     assertRelationshipValueMode(relationship.kind, definition, relationship);
 
-    const existing = this.findByNaturalKey({
+    const existing = this.findByNaturalKey(campaign, {
       kind: relationship.kind,
       source: normalized.source,
       target: normalized.target
@@ -140,7 +142,7 @@ export class RelationshipStates {
 
     return this.deps.relationships.upsert({
       id: existing?.id ?? randomUUID(),
-      campaignId: this.deps.campaignId,
+      campaignId: campaign.campaignId,
       kind: relationship.kind,
       sourceRefKind: normalized.source.kind,
       sourceRefId: normalized.source.id,
@@ -155,12 +157,15 @@ export class RelationshipStates {
     });
   }
 
-  private findByNaturalKey(inputRef: {
-    kind: string;
-    source: NarrativeRef;
-    target: NarrativeRef;
-  }): RelationshipStateRow | undefined {
-    return this.deps.relationships.listByCampaign(this.deps.campaignId).find((row) => {
+  private findByNaturalKey(
+    campaign: CampaignContext,
+    inputRef: {
+      kind: string;
+      source: NarrativeRef;
+      target: NarrativeRef;
+    }
+  ): RelationshipStateRow | undefined {
+    return this.deps.relationships.listByCampaign(campaign.campaignId).find((row) => {
       return (
         row.kind === inputRef.kind &&
         row.sourceRefKind === inputRef.source.kind &&

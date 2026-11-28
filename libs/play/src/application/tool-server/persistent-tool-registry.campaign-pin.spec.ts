@@ -6,7 +6,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import { createPersistentToolRegistry } from './persistent-tool-registry';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
@@ -250,9 +250,10 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const otherCampaignId = campaigns.create({
       name: 'Other Campaign',
       playMode: 'solo',

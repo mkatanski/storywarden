@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import { mostRestrictiveVisibility } from '@storywarden/shared/domain';
-import type { EventMetadata } from '@storywarden/audit';
-import type { NarrativeConsequenceRow } from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import { mostRestrictiveVisibility, type SessionContext } from '@storywarden/shared/domain';
+import type { NarrativeConsequenceRow } from '../../domain/narrative-consequence.types';
+import type { NarrativeThreadRow } from '../../domain/narrative-thread.types';
+import type { RelationshipStateRow } from '../../domain/relationship-state.types';
 import type { NarrativeInfluenceService } from '../../application/narrative-influence.service';
 import type { NarrativeStateService } from '../../application/narrative-state.service';
-import type { NarrativeThreadRow } from '../../infrastructure/persistence/sqlite-narrative-thread.repository';
-import type { PendingNarrativeInfluenceRepository } from '../../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
-import type { RelationshipStateRow } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { PendingNarrativeInfluenceRepository } from '../../application/ports/pending-narrative-influence.repository';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   Tool,
@@ -28,14 +27,16 @@ const recordNarrativeInfluenceInput = z
   .strict();
 
 /**
- * What the narrative influence tool uses: whether the session has a turn context, the turn
- * metadata, the campaign's narrative state it cites, and where it records the influence.
+ * What the narrative influence tool uses: whether the session has a turn context, the session of
+ * each call with its turn, the campaign's narrative state it cites, and where it records the
+ * influence.
  */
 export type NarrativeInfluenceToolsDeps = {
   /** Whether a turn context is configured; gates `record_narrative_influence`. */
   turnContextAvailable: boolean;
+  /** The session the tool serves, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   transaction: TransactionRunner;
-  getEventMetadata: () => Required<EventMetadata> | undefined;
   narrativeStateService: Pick<NarrativeStateService, 'listNarrativeState'>;
   pendingNarrativeInfluences: Pick<PendingNarrativeInfluenceRepository, 'enqueue'>;
   narrativeInfluenceService: Pick<NarrativeInfluenceService, 'persist'>;
@@ -65,14 +66,15 @@ export class NarrativeInfluenceTools {
   > {
     return promiseTry(() =>
       this.deps.transaction.run(() => {
-        const metadata = this.deps.getEventMetadata();
+        const session = this.deps.session();
+        const metadata = session.turn;
 
         if (!metadata) {
           throw new Error('record_narrative_influence requires turn metadata');
         }
 
         const states = stateIds.map((stateId) => {
-          const row = this.findNarrativeStateById(stateId);
+          const row = this.findNarrativeStateById(session, stateId);
 
           if (!row) {
             throw new Error(`Narrative state not found: ${stateId}`);
@@ -97,6 +99,7 @@ export class NarrativeInfluenceTools {
         }
 
         const explanation = this.deps.narrativeInfluenceService.persist(
+          session,
           {
             explanationRef,
             turnId: metadata.turnId,
@@ -116,8 +119,11 @@ export class NarrativeInfluenceTools {
     );
   }
 
-  private findNarrativeStateById(stateId: string): NarrativeStateRow | null {
-    const snapshot = this.deps.narrativeStateService.listNarrativeState();
+  private findNarrativeStateById(
+    session: SessionContext,
+    stateId: string
+  ): NarrativeStateRow | null {
+    const snapshot = this.deps.narrativeStateService.listNarrativeState(session);
 
     return (
       snapshot.relationships.find((row) => row.id === stateId) ??

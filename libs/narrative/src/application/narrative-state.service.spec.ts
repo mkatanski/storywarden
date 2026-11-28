@@ -1,4 +1,5 @@
 import { describe, it } from 'vitest';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn } from '@storywarden/core/testing';
@@ -11,6 +12,7 @@ import { SqliteRelationshipStateRepository } from '../infrastructure/persistence
 import { NarrativeRefResolver } from './narrative-ref-resolver';
 import { NarrativeStateService } from './narrative-state.service';
 import type { NarrativeDefinitionsDocument } from '../domain/narrative.types';
+import { StaticNarrativeSystemSource } from '../testing/narrative-systems';
 
 function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
   return {
@@ -65,13 +67,14 @@ function createServiceHarness(
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
-  const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
-  const refs = new SqliteNarrativeRefRepository(db);
-  const relationships = new SqliteRelationshipStateRepository(db);
-  const consequences = new SqliteNarrativeConsequenceRepository(db);
-  const threads = new SqliteNarrativeThreadRepository(db);
+  const campaigns = new SqliteCampaignRepository(database);
+  const characters = new SqliteCharacterRepository(database);
+  const refs = new SqliteNarrativeRefRepository(database);
+  const relationships = new SqliteRelationshipStateRepository(database);
+  const consequences = new SqliteNarrativeConsequenceRepository(database);
+  const threads = new SqliteNarrativeThreadRepository(database);
 
   const campaignId = campaigns.create({
     name: 'Ashfall',
@@ -111,24 +114,21 @@ function createServiceHarness(
     derivedCache: {}
   });
 
-  const resolver = new NarrativeRefResolver({
-    campaignId,
-    campaigns,
-    characters,
-    narrativeRefs: refs
-  });
-
-  const service = new NarrativeStateService({
-    campaignId,
-    definitions,
-    resolver,
+  const service = new NarrativeStateService(
     refs,
     relationships,
     consequences,
-    threads
-  });
+    threads,
+    new NarrativeRefResolver(campaigns, characters, refs),
+    new StaticNarrativeSystemSource(definitions)
+  );
+  const campaign: CampaignContext = {
+    campaignId,
+    system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
+  };
 
   return {
+    campaign,
     campaignId,
     otherCampaignId,
     refs,
@@ -141,9 +141,9 @@ function createServiceHarness(
 
 describe('NarrativeStateService', () => {
   it('registers campaign-local narrative refs with active status and metadata json', () => {
-    const { campaignId, refs, service } = createServiceHarness();
+    const { campaign, campaignId, refs, service } = createServiceHarness();
 
-    const row = service.registerNarrativeRef({
+    const row = service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa',
@@ -170,15 +170,15 @@ describe('NarrativeStateService', () => {
   });
 
   it('upserts relationships with declared kinds, resolved refs, and canonical ids while keeping promotion explicit', () => {
-    const { service, relationships } = createServiceHarness();
+    const { campaign, service, relationships } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
 
-    const first = service.upsertRelationshipState({
+    const first = service.upsertRelationshipState(campaign, {
       kind: 'trust',
       source: { kind: 'character', id: 'pc_1' },
       target: { kind: 'npc', id: 'warden_elsa' },
@@ -200,7 +200,7 @@ describe('NarrativeStateService', () => {
       })
     );
 
-    const promoted = service.promoteNarrativeState({
+    const promoted = service.promoteNarrativeState(campaign, {
       stateType: 'relationship',
       stateId: first.id,
       promotion: 'gm_context'
@@ -213,7 +213,7 @@ describe('NarrativeStateService', () => {
       })
     );
 
-    const second = service.upsertRelationshipState({
+    const second = service.upsertRelationshipState(campaign, {
       kind: 'trust',
       source: { kind: 'character', id: 'pc_1' },
       target: { kind: 'npc', id: 'warden_elsa' },
@@ -232,16 +232,16 @@ describe('NarrativeStateService', () => {
   });
 
   it('rejects unresolved refs, invalid role kinds, and undeclared relationship kinds before commit', () => {
-    const { campaignId, relationships, service } = createServiceHarness();
+    const { campaign, campaignId, relationships, service } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'broken_watchtower',
       displayName: 'Broken Watchtower'
     });
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'trust',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'npc', id: 'missing_npc' },
@@ -250,7 +250,7 @@ describe('NarrativeStateService', () => {
     ).toThrow('Narrative ref not found: npc:missing_npc');
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'trust',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'location', id: 'broken_watchtower' },
@@ -259,7 +259,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/target ref kind .*trust/i);
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'rivalry',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'location', id: 'broken_watchtower' },
@@ -271,15 +271,15 @@ describe('NarrativeStateService', () => {
   });
 
   it('records consequences as append-only rows and enforces restricted visibility overrides', () => {
-    const { campaignId, consequences, service } = createServiceHarness();
+    const { campaign, campaignId, consequences, service } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
 
-    const first = service.recordNarrativeConsequence({
+    const first = service.recordNarrativeConsequence(campaign, {
       kind: 'favor_owed',
       subject: { kind: 'character', id: 'pc_1' },
       target: { kind: 'npc', id: 'warden_elsa' },
@@ -288,7 +288,7 @@ describe('NarrativeStateService', () => {
       detail: { debt: 'safe passage' }
     });
 
-    const second = service.recordNarrativeConsequence({
+    const second = service.recordNarrativeConsequence(campaign, {
       kind: 'favor_owed',
       subject: { kind: 'character', id: 'pc_1' },
       target: { kind: 'campaign', id: campaignId },
@@ -314,7 +314,7 @@ describe('NarrativeStateService', () => {
     expect(consequences.listByCampaign(campaignId)).toHaveLength(2);
 
     expect(() =>
-      service.recordNarrativeConsequence({
+      service.recordNarrativeConsequence(campaign, {
         kind: 'favor_owed',
         subject: { kind: 'character', id: 'pc_1' },
         scope: 'campaign',
@@ -326,7 +326,7 @@ describe('NarrativeStateService', () => {
   });
 
   it('treats non-directional relationships as one durable edge regardless of input order', () => {
-    const { campaignId, relationships, service } = createServiceHarness({
+    const { campaign, campaignId, relationships, service } = createServiceHarness({
       relationshipKinds: [
         {
           id: 'bond',
@@ -342,25 +342,25 @@ describe('NarrativeStateService', () => {
       threadKinds: []
     });
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'seer',
       displayName: 'The Seer'
     });
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'oracle',
       displayName: 'The Oracle'
     });
 
-    const first = service.upsertRelationshipState({
+    const first = service.upsertRelationshipState(campaign, {
       kind: 'bond',
       source: { kind: 'npc', id: 'seer' },
       target: { kind: 'npc', id: 'oracle' },
       summary: 'The seer and oracle share a long-standing bond.'
     });
 
-    const reversed = service.upsertRelationshipState({
+    const reversed = service.upsertRelationshipState(campaign, {
       kind: 'bond',
       source: { kind: 'npc', id: 'oracle' },
       target: { kind: 'npc', id: 'seer' },
@@ -377,7 +377,7 @@ describe('NarrativeStateService', () => {
   });
 
   it('enforces relationship value modes before persisting writes', () => {
-    const { campaignId, relationships, service } = createServiceHarness({
+    const { campaign, campaignId, relationships, service } = createServiceHarness({
       relationshipKinds: [
         {
           id: 'trust',
@@ -409,14 +409,14 @@ describe('NarrativeStateService', () => {
       threadKinds: []
     });
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'trust',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'npc', id: 'warden_elsa' },
@@ -426,7 +426,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/does not allow rankKey/i);
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'standing',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'npc', id: 'warden_elsa' },
@@ -436,7 +436,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/does not allow strengthValue/i);
 
     expect(() =>
-      service.upsertRelationshipState({
+      service.upsertRelationshipState(campaign, {
         kind: 'bond',
         source: { kind: 'character', id: 'pc_1' },
         target: { kind: 'npc', id: 'warden_elsa' },
@@ -449,16 +449,16 @@ describe('NarrativeStateService', () => {
   });
 
   it('validates consequence detail against the declared module detail schema', () => {
-    const { campaignId, consequences, service } = createServiceHarness();
+    const { campaign, campaignId, consequences, service } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
 
     expect(() =>
-      service.recordNarrativeConsequence({
+      service.recordNarrativeConsequence(campaign, {
         kind: 'favor_owed',
         subject: { kind: 'character', id: 'pc_1' },
         target: { kind: 'campaign', id: campaignId },
@@ -469,7 +469,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/detail validation failed/i);
 
     expect(() =>
-      service.recordNarrativeConsequence({
+      service.recordNarrativeConsequence(campaign, {
         kind: 'favor_owed',
         subject: { kind: 'character', id: 'pc_1' },
         target: { kind: 'npc', id: 'warden_elsa' },
@@ -486,15 +486,15 @@ describe('NarrativeStateService', () => {
   });
 
   it('creates threads without ids and advances them by explicit threadId without implicit promotion changes', () => {
-    const { campaignId, service, threads } = createServiceHarness();
+    const { campaign, campaignId, service, threads } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'broken_watchtower',
       displayName: 'Broken Watchtower'
     });
 
-    const created = service.advanceNarrativeThread({
+    const created = service.advanceNarrativeThread(campaign, {
       kind: 'unresolved_debt',
       title: 'Debt to the watchtower',
       subject: { kind: 'campaign', id: campaignId },
@@ -502,7 +502,7 @@ describe('NarrativeStateService', () => {
       summary: 'Nim promised to return with timber.'
     });
 
-    const promoted = service.promoteNarrativeState({
+    const promoted = service.promoteNarrativeState(campaign, {
       stateType: 'thread',
       stateId: created.id,
       promotion: 'mechanical_candidate'
@@ -515,7 +515,7 @@ describe('NarrativeStateService', () => {
       })
     );
 
-    const advanced = service.advanceNarrativeThread({
+    const advanced = service.advanceNarrativeThread(campaign, {
       threadId: created.id,
       kind: 'unresolved_debt',
       title: 'Debt to the tower wardens',
@@ -538,20 +538,20 @@ describe('NarrativeStateService', () => {
   });
 
   it('rejects thread update attempts that change stored identity or supplied immutable fields', () => {
-    const { campaignId, service } = createServiceHarness();
+    const { campaign, campaignId, service } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'broken_watchtower',
       displayName: 'Broken Watchtower'
     });
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'old_quarry',
       displayName: 'Old Quarry'
     });
 
-    const thread = service.advanceNarrativeThread({
+    const thread = service.advanceNarrativeThread(campaign, {
       kind: 'unresolved_debt',
       title: 'Debt to the watchtower',
       subject: { kind: 'campaign', id: campaignId },
@@ -560,7 +560,7 @@ describe('NarrativeStateService', () => {
     });
 
     expect(() =>
-      service.advanceNarrativeThread({
+      service.advanceNarrativeThread(campaign, {
         threadId: thread.id,
         kind: 'other_kind',
         title: 'Debt to the watchtower',
@@ -571,7 +571,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/cannot change thread kind/i);
 
     expect(() =>
-      service.advanceNarrativeThread({
+      service.advanceNarrativeThread(campaign, {
         threadId: thread.id,
         kind: 'unresolved_debt',
         title: 'Debt to the watchtower',
@@ -583,7 +583,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/cannot change thread visibility/i);
 
     expect(() =>
-      service.advanceNarrativeThread({
+      service.advanceNarrativeThread(campaign, {
         threadId: thread.id,
         kind: 'unresolved_debt',
         title: 'Debt to the watchtower',
@@ -593,14 +593,14 @@ describe('NarrativeStateService', () => {
       })
     ).toThrow(/cannot change thread target/i);
 
-    service.promoteNarrativeState({
+    service.promoteNarrativeState(campaign, {
       stateType: 'thread',
       stateId: thread.id,
       promotion: 'gm_context'
     });
 
     expect(() =>
-      service.advanceNarrativeThread({
+      service.advanceNarrativeThread(campaign, {
         threadId: thread.id,
         kind: 'unresolved_debt',
         title: 'Debt to the watchtower',
@@ -613,26 +613,27 @@ describe('NarrativeStateService', () => {
   });
 
   it('requires explicit terminal resolution inputs and enforces per-record-type transitions', () => {
-    const { campaignId, consequences, relationships, service, threads } = createServiceHarness();
+    const { campaign, campaignId, consequences, relationships, service, threads } =
+      createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'broken_watchtower',
       displayName: 'Broken Watchtower'
     });
 
-    const relationship = service.upsertRelationshipState({
+    const relationship = service.upsertRelationshipState(campaign, {
       kind: 'trust',
       source: { kind: 'character', id: 'pc_1' },
       target: { kind: 'npc', id: 'warden_elsa' },
       summary: 'Nim trusts Elsa.'
     });
-    const consequence = service.recordNarrativeConsequence({
+    const consequence = service.recordNarrativeConsequence(campaign, {
       kind: 'favor_owed',
       subject: { kind: 'character', id: 'pc_1' },
       target: { kind: 'campaign', id: campaignId },
@@ -640,7 +641,7 @@ describe('NarrativeStateService', () => {
       summary: 'A debt remains outstanding.',
       detail: { debt: 'tower repairs' }
     });
-    const thread = service.advanceNarrativeThread({
+    const thread = service.advanceNarrativeThread(campaign, {
       kind: 'unresolved_debt',
       title: 'Debt to the watchtower',
       subject: { kind: 'campaign', id: campaignId },
@@ -649,7 +650,7 @@ describe('NarrativeStateService', () => {
     });
 
     expect(() =>
-      service.resolveNarrativeState({
+      service.resolveNarrativeState(campaign, {
         stateType: 'thread',
         stateId: thread.id,
         terminalStatus: 'retired',
@@ -658,7 +659,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/invalid terminal transition for thread/i);
 
     expect(() =>
-      service.resolveNarrativeState({
+      service.resolveNarrativeState(campaign, {
         stateType: 'relationship',
         stateId: relationship.id,
         terminalStatus: 'retired',
@@ -667,7 +668,7 @@ describe('NarrativeStateService', () => {
     ).toThrow(/reasonCode/i);
 
     expect(() =>
-      service.resolveNarrativeState({
+      service.resolveNarrativeState(campaign, {
         stateType: 'consequence',
         stateId: consequence.id,
         terminalStatus: 'resolved',
@@ -676,7 +677,7 @@ describe('NarrativeStateService', () => {
       })
     ).toThrow(/replacement narrative state not found/i);
 
-    const resolved = service.resolveNarrativeState({
+    const resolved = service.resolveNarrativeState(campaign, {
       stateType: 'consequence',
       stateId: consequence.id,
       terminalStatus: 'resolved',
@@ -719,26 +720,26 @@ describe('NarrativeStateService', () => {
   });
 
   it('lists narrative state by category for the active campaign', () => {
-    const { campaignId, service } = createServiceHarness();
+    const { campaign, campaignId, service } = createServiceHarness();
 
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'npc',
       refId: 'warden_elsa',
       displayName: 'Warden Elsa'
     });
-    service.registerNarrativeRef({
+    service.registerNarrativeRef(campaign, {
       refKind: 'location',
       refId: 'broken_watchtower',
       displayName: 'Broken Watchtower'
     });
 
-    const relationship = service.upsertRelationshipState({
+    const relationship = service.upsertRelationshipState(campaign, {
       kind: 'trust',
       source: { kind: 'character', id: 'pc_1' },
       target: { kind: 'npc', id: 'warden_elsa' },
       summary: 'Nim trusts Elsa.'
     });
-    const consequence = service.recordNarrativeConsequence({
+    const consequence = service.recordNarrativeConsequence(campaign, {
       kind: 'favor_owed',
       subject: { kind: 'character', id: 'pc_1' },
       target: { kind: 'campaign', id: campaignId },
@@ -746,7 +747,7 @@ describe('NarrativeStateService', () => {
       summary: 'A debt remains outstanding.',
       detail: { debt: 'tower repairs' }
     });
-    const thread = service.advanceNarrativeThread({
+    const thread = service.advanceNarrativeThread(campaign, {
       kind: 'unresolved_debt',
       title: 'Debt to the watchtower',
       subject: { kind: 'campaign', id: campaignId },
@@ -754,7 +755,7 @@ describe('NarrativeStateService', () => {
       summary: 'The work is not yet complete.'
     });
 
-    expect(service.listNarrativeState()).toEqual({
+    expect(service.listNarrativeState(campaign)).toEqual({
       relationships: [
         expect.objectContaining({
           id: relationship.id

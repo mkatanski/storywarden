@@ -1,4 +1,5 @@
 import { describe, it } from 'vitest';
+import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -26,28 +27,35 @@ const STATE_ID = 'rel-seer-oracle';
 function seedPendingInfluence() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = new SqliteCampaignRepository(database).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
-  const database = gameDatabaseOn(db);
+  const sessionId = new SqliteSessionRepository(database).create({
+    campaignId,
+    title: 'Session 1'
+  });
   const turns = new SqliteTurnRepository(database);
   const turn = turns.start({ sessionId, policyVersionId: 1 });
   const eventLog = new SqliteEventLogRepository(database);
   const explanations = new SqliteExplanationRepository(database);
-  const pending = new SqlitePendingNarrativeInfluenceRepository(db);
-  const service = new NarrativeInfluenceService({
-    sessionId,
-    transaction: transactionRunnerOn(db),
+  const pending = new SqlitePendingNarrativeInfluenceRepository(database);
+  const service = new NarrativeInfluenceService(
+    transactionRunnerOn(db),
     eventLog,
     explanations,
     pending
-  });
+  );
+  const session: SessionContext = {
+    campaignId,
+    system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+    sessionId
+  };
 
   pending.enqueue({
     explanationRef: 'influence-1',
@@ -68,7 +76,7 @@ function seedPendingInfluence() {
 
   turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId: outcomeEventId });
 
-  return { service, eventLog, explanations, pending, sessionId, turn, outcomeEventId };
+  return { service, eventLog, explanations, pending, session, sessionId, turn, outcomeEventId };
 }
 
 function hasRecordedInfluence(
@@ -93,10 +101,10 @@ function hasRecordedInfluence(
 
 describe('NarrativeInfluenceService', () => {
   it('finalizes deferred narrative influence records once the turn outcome event exists', () => {
-    const { service, eventLog, explanations, pending, sessionId, turn, outcomeEventId } =
+    const { service, eventLog, explanations, pending, session, sessionId, turn, outcomeEventId } =
       seedPendingInfluence();
 
-    const finalized = service.finalizePending({
+    const finalized = service.finalizePending(session, {
       turnId: turn.id,
       policyVersionId: turn.policyVersionId,
       outcomeEventId
@@ -120,10 +128,10 @@ describe('NarrativeInfluenceService', () => {
   });
 
   it('refuses to finalize records from another policy version', () => {
-    const { service, turn, outcomeEventId } = seedPendingInfluence();
+    const { service, session, turn, outcomeEventId } = seedPendingInfluence();
 
     expect(() =>
-      service.finalizePending({
+      service.finalizePending(session, {
         turnId: turn.id,
         policyVersionId: turn.policyVersionId + 1,
         outcomeEventId
@@ -134,10 +142,10 @@ describe('NarrativeInfluenceService', () => {
   });
 
   it('drains pending narrative influence records for completed turns on startup recovery', () => {
-    const { service, eventLog, explanations, pending, sessionId, turn, outcomeEventId } =
+    const { service, eventLog, explanations, pending, session, sessionId, turn, outcomeEventId } =
       seedPendingInfluence();
 
-    const recovered = service.drainPending();
+    const recovered = service.drainPending(session);
 
     expect(recovered).toEqual([
       expect.objectContaining({
@@ -165,10 +173,12 @@ describe('NarrativeInfluenceService', () => {
   });
 
   it('persists one influence with the turn metadata on its event', () => {
-    const { service, eventLog, pending, sessionId, turn, outcomeEventId } = seedPendingInfluence();
+    const { service, eventLog, pending, session, sessionId, turn, outcomeEventId } =
+      seedPendingInfluence();
     const [record] = pending.listByTurn(turn.id);
 
     const explanation = service.persist(
+      session,
       { ...defined(record, 'pending influence'), visibility: 'gm_hidden' },
       outcomeEventId,
       { turnId: turn.id, policyVersionId: turn.policyVersionId }

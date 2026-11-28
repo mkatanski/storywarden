@@ -1,7 +1,8 @@
 import * as z from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { NarrativeStateService } from '../../application/narrative-state.service';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
@@ -106,14 +107,15 @@ function parseDetailJson(detailJson: string): unknown {
 }
 
 /**
- * What the narrative state tools use: the campaign's narrative state, and the session's event log,
- * which mirrors each change in the same transaction with the turn metadata current at that moment.
+ * What the narrative state tools use: the session of each call, the narrative state service, and
+ * the event log, which mirrors each change in the same transaction with the turn metadata current
+ * at that moment.
  */
 export type NarrativeStateToolsDeps = {
-  sessionId: string;
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;
-  getEventMetadata: () => EventMetadata | undefined;
   narrativeStateService: Pick<
     NarrativeStateService,
     | 'registerNarrativeRef'
@@ -148,7 +150,8 @@ export class NarrativeStateTools {
   }: z.output<typeof registerNarrativeRefInput>): Promise<z.output<typeof narrativeRefRowSchema>> {
     return promiseTry(() =>
       this.deps.transaction.run(() => {
-        const result = this.deps.narrativeStateService.registerNarrativeRef({
+        const session = this.deps.session();
+        const result = this.deps.narrativeStateService.registerNarrativeRef(session, {
           refKind,
           refId,
           displayName,
@@ -156,7 +159,7 @@ export class NarrativeStateTools {
         });
 
         this.deps.eventLog.append(
-          this.deps.sessionId,
+          session.sessionId,
           'narrative_ref_registered',
           {
             refKind: result.refKind,
@@ -166,7 +169,7 @@ export class NarrativeStateTools {
             metadata: metadata ?? {}
           },
           'owner_audit',
-          this.deps.getEventMetadata()
+          session.turn
         );
 
         return result;
@@ -185,9 +188,11 @@ export class NarrativeStateTools {
   ): Promise<z.output<typeof relationshipStateRowSchema>> {
     return promiseTry(() => {
       const committed = this.deps.transaction.run(() => {
-        const result = this.deps.narrativeStateService.upsertRelationshipState(input);
+        const session = this.deps.session();
+        const result = this.deps.narrativeStateService.upsertRelationshipState(session, input);
 
         this.appendNarrativeEvent(
+          session,
           'relationship_state_changed',
           {
             stateId: result.id,
@@ -224,9 +229,11 @@ export class NarrativeStateTools {
   ): Promise<z.output<typeof narrativeConsequenceRowSchema>> {
     return promiseTry(() => {
       const committed = this.deps.transaction.run(() => {
-        const result = this.deps.narrativeStateService.recordNarrativeConsequence(input);
+        const session = this.deps.session();
+        const result = this.deps.narrativeStateService.recordNarrativeConsequence(session, input);
 
         this.appendNarrativeEvent(
+          session,
           'narrative_consequence_recorded',
           {
             stateId: result.id,
@@ -267,9 +274,11 @@ export class NarrativeStateTools {
   ): Promise<z.output<typeof narrativeThreadRowSchema>> {
     return promiseTry(() => {
       const committed = this.deps.transaction.run(() => {
-        const result = this.deps.narrativeStateService.advanceNarrativeThread(input);
+        const session = this.deps.session();
+        const result = this.deps.narrativeStateService.advanceNarrativeThread(session, input);
 
         this.appendNarrativeEvent(
+          session,
           'narrative_thread_changed',
           {
             stateId: result.id,
@@ -309,9 +318,11 @@ export class NarrativeStateTools {
   ): Promise<z.output<typeof promoteNarrativeStateOutputSchema>> {
     return promiseTry(() => {
       const committed = this.deps.transaction.run(() => {
-        const row = this.deps.narrativeStateService.promoteNarrativeState(input);
+        const session = this.deps.session();
+        const row = this.deps.narrativeStateService.promoteNarrativeState(session, input);
 
         this.appendNarrativeEvent(
+          session,
           'narrative_state_promoted',
           {
             stateType: input.stateType,
@@ -343,9 +354,11 @@ export class NarrativeStateTools {
   ): Promise<z.output<typeof resolveNarrativeStateOutputSchema>> {
     return promiseTry(() => {
       const committed = this.deps.transaction.run(() => {
-        const result = this.deps.narrativeStateService.resolveNarrativeState(input);
+        const session = this.deps.session();
+        const result = this.deps.narrativeStateService.resolveNarrativeState(session, input);
 
         this.appendNarrativeEvent(
+          session,
           'narrative_state_resolved',
           {
             stateType: result.stateType,
@@ -376,7 +389,7 @@ export class NarrativeStateTools {
   })
   listNarrativeState(): Promise<z.output<typeof listNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const snapshot = this.deps.narrativeStateService.listNarrativeState();
+      const snapshot = this.deps.narrativeStateService.listNarrativeState(this.deps.session());
 
       assertToolOutput('list_narrative_state', listNarrativeStateOutputSchema, snapshot);
 
@@ -385,16 +398,11 @@ export class NarrativeStateTools {
   }
 
   private appendNarrativeEvent(
+    session: SessionContext,
     kind: string,
     payload: unknown,
     state: { visibility: z.output<typeof visibilitySchema> }
   ) {
-    this.deps.eventLog.append(
-      this.deps.sessionId,
-      kind,
-      payload,
-      state.visibility,
-      this.deps.getEventMetadata()
-    );
+    this.deps.eventLog.append(session.sessionId, kind, payload, state.visibility, session.turn);
   }
 }

@@ -3,13 +3,15 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository } from './sqlite-campaign.repository';
 import { SqlitePolicyVersionRepository } from './sqlite-policy-version.repository';
 import { SqliteSessionRepository } from './sqlite-session.repository';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 describe('game repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const database = gameDatabaseOn(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
 
     campaigns.ensure({
       id: 'camp-1',
@@ -44,7 +46,7 @@ describe('game repositories', () => {
     (method) => {
       const db = createDatabase(':memory:');
       runMigrations(db);
-      const campaigns = new SqliteCampaignRepository(db);
+      const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
 
       db.exec(
         `CREATE TRIGGER fail_policy_seed BEFORE INSERT ON campaign_policy_versions
@@ -69,9 +71,10 @@ describe('game repositories', () => {
   it('keeps campaign and lifecycle activation in sync across activation paths', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -155,9 +158,10 @@ describe('game repositories', () => {
   it('keeps a single active policy version and rejects missing activation targets', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -204,9 +208,10 @@ describe('game repositories', () => {
   it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -255,9 +260,10 @@ describe('game repositories', () => {
   it('lists campaigns and enforces one open session per campaign', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
 
     const ashfallId = campaigns.create({
       name: 'Ashfall',

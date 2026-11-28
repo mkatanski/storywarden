@@ -38,7 +38,7 @@ function readSessionStatus(dataDir: string, sessionId: string) {
   runMigrations(db);
 
   try {
-    return new SqliteSessionRepository(db).get(sessionId)?.status;
+    return new SqliteSessionRepository(gameDatabaseOn(db)).get(sessionId)?.status;
   } finally {
     db.close();
   }
@@ -243,7 +243,7 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
 
     expect(campaigns.get('default-campaign')).toEqual(
       expect.objectContaining({
@@ -353,9 +353,9 @@ describe('createLiveSession', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
     const characters = new SqliteCharacterRepository(database);
-    const relationships = new SqliteRelationshipStateRepository(db);
-    const consequences = new SqliteNarrativeConsequenceRepository(db);
-    const threads = new SqliteNarrativeThreadRepository(db);
+    const relationships = new SqliteRelationshipStateRepository(database);
+    const consequences = new SqliteNarrativeConsequenceRepository(database);
+    const threads = new SqliteNarrativeThreadRepository(database);
 
     characters.upsert({
       id: 'pc_1',

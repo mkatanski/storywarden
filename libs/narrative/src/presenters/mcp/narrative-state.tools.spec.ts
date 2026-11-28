@@ -1,4 +1,5 @@
 import { describe, it, vi } from 'vitest';
+import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
@@ -10,6 +11,13 @@ import { seedNarrativeState, type NarrativeToolsDeps } from '../../testing/seed-
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const idSchema = z.object({ id: z.string() });
+
+/** The session of the fake deps, without a turn. */
+const fakeSession: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1'
+};
 
 /** The registry of the narrative tool classes over `deps`, in registration order. */
 function narrativeRegistry(deps: NarrativeToolsDeps) {
@@ -31,11 +39,10 @@ function fakeNarrativeStateService(): NarrativeToolsDeps['narrativeStateService'
 /** Fake deps whose every service method throws until a test overrides it. */
 function fakeNarrativeDeps(overrides: Partial<NarrativeToolsDeps> = {}): NarrativeToolsDeps {
   return {
-    sessionId: 'session-1',
+    session: () => fakeSession,
     turnContextAvailable: true,
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     narrativeStateService: fakeNarrativeStateService(),
     pendingNarrativeInfluences: { enqueue: notStubbed('pendingNarrativeInfluences.enqueue') },
     narrativeInfluenceService: { persist: notStubbed('narrativeInfluenceService.persist') },
@@ -275,8 +282,8 @@ describe('narrative tools', () => {
   });
 
   it('requires turn metadata for record_narrative_influence', async () => {
-    const { deps } = seedNarrativeState({ getEventMetadata: () => undefined });
-    const registry = narrativeRegistry(deps);
+    const { deps, campaign, sessionId } = seedNarrativeState();
+    const registry = narrativeRegistry({ ...deps, session: () => ({ ...campaign, sessionId }) });
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -331,12 +338,12 @@ describe('narrative tools', () => {
       replacementStateId: 0
     });
 
-    expect(promoteNarrativeState).toHaveBeenCalledWith({
+    expect(promoteNarrativeState).toHaveBeenCalledWith(fakeSession, {
       stateType: 'relationship',
       stateId: '0',
       promotion: 'gm_context'
     });
-    expect(resolveNarrativeState).toHaveBeenCalledWith({
+    expect(resolveNarrativeState).toHaveBeenCalledWith(fakeSession, {
       stateType: 'relationship',
       stateId: '0',
       terminalStatus: 'superseded',

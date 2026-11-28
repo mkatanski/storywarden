@@ -49,7 +49,7 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     rules,
     campaign: campaignScope.campaignContext,
     characterScope: appScope.characters.characterScope,
-    narrativeContextService: campaignScope.narrative.narrativeContextService,
+    narrativeContextService: appScope.narrative.narrativeContextService,
     cadenceService: sessionScope.cadence.cadenceService,
     loadRuntimeResources
   };
@@ -65,7 +65,8 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     sessions,
     turns,
     eventLog,
-    narrativeInfluenceService: sessionScope.narrative.narrativeInfluenceService,
+    narrativeInfluenceService: appScope.narrative.narrativeInfluenceService,
+    session: () => sessionScope.sessionContext(),
     state: setup.state,
     gm,
     loadRuntimeResources,

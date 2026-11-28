@@ -8,8 +8,10 @@ import {
 import { CadenceModule } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
-  RegistryCharactersSystemSource
+  RegistryCharactersSystemSource,
+  RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
+import { NarrativeSystemSource } from '@storywarden/narrative';
 
 /**
  * The bindings of the ports that point up the dependency graph: a port one context owns and a
@@ -34,6 +36,7 @@ export class ContextPortsModule {
         { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
         // The registry serves every system port, so each port gets its own delegating adapter.
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
+        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
         {
           provide: CombatantRemoval,
           // Stopgap until combat is a Nest module (SW-81), which replaces this factory with
@@ -44,7 +47,12 @@ export class ContextPortsModule {
           inject: [GameDatabase]
         }
       ],
-      exports: [AdvancementProviders, CharactersSystemSource, CombatantRemoval]
+      exports: [
+        AdvancementProviders,
+        CharactersSystemSource,
+        NarrativeSystemSource,
+        CombatantRemoval
+      ]
     };
   }
 }

@@ -17,11 +17,14 @@ import {
   CharactersSystemSource,
   CombatantRemoval
 } from '@storywarden/characters';
+import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
-  RegistryCharactersSystemSource
+  RegistryCharactersSystemSource,
+  RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
+import { NarrativeStateService, NarrativeSystemSource } from '@storywarden/narrative';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createPlayApplication } from './play-application';
 import type { PlayModuleOptions } from './play.module';
@@ -112,6 +115,30 @@ describe('PlayModule', () => {
       combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
     ).toEqual([]);
     expect(app.get(CharacterService)).toBeInstanceOf(CharacterService);
+  });
+
+  it('provides the campaigns and narrative services, with the narrative system source on the registry', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+    const systems = app.get<NarrativeSystemSource>(NarrativeSystemSource);
+    const campaigns = app.get<CampaignRepository>(CampaignRepository);
+    const campaignId = campaigns.create({ name: 'Ashfall', playMode: 'solo', ...pin });
+
+    expect(systems).toBeInstanceOf(RegistryNarrativeSystemSource);
+    expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
+    expect(campaigns.get(campaignId)).toMatchObject({ id: campaignId, ...pin });
+    expect(app.get(PolicyService)).toBeInstanceOf(PolicyService);
+    expect(app.get(CheckpointService)).toBeInstanceOf(CheckpointService);
+    expect(
+      app.get(NarrativeStateService).registerNarrativeRef(
+        { campaignId, system: pin },
+        {
+          refKind: 'npc',
+          refId: 'seer',
+          displayName: 'The Seer'
+        }
+      )
+    ).toMatchObject({ campaignId, refId: 'seer', status: 'active' });
   });
 
   it('opens the database file and serves the agent runtime it is given', async () => {

@@ -1,40 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import {
+  GameDatabase,
+  prepareRowQuery,
+  type GameDb,
+  type RowQuery
+} from '@storywarden/core/database';
+import { canonEntrySchema, type CanonEntry } from '../../domain/canon.types';
+import {
+  CanonRepository,
+  type PromoteCanonEntryInput
+} from '../../application/ports/canon.repository';
 
-const canonEntryRowSchema = z.object({
-  id: z.string(),
-  campaignId: z.string(),
-  kind: z.string(),
-  title: z.string(),
-  body: z.string()
-});
-
-/** A `canon_entries` row, as `listByCampaign` returns it. */
-export type CanonEntry = z.infer<typeof canonEntryRowSchema>;
-
-export type PromoteCanonEntryInput = {
-  campaignId: string;
-  kind: string;
-  title: string;
-  body: string;
-};
-
-/** Each campaign's canon entries, such as a promoted campaign draft. */
-export interface CanonRepository {
-  /** Adds a canon entry under a new id, and returns the id. */
-  promote(input: PromoteCanonEntryInput): string;
-  /** Oldest first. */
-  listByCampaign(campaignId: string): CanonEntry[];
-}
-
-export class SqliteCanonRepository implements CanonRepository {
+/** The canon entries in the `canon_entries` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteCanonRepository extends CanonRepository {
+  private readonly db: GameDb;
   private readonly selectByCampaign: RowQuery<CanonEntry>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectByCampaign = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectByCampaign = prepareRowQuery(this.db, {
       label: 'canon entry',
-      row: canonEntryRowSchema,
+      row: canonEntrySchema,
       sql: `SELECT id, campaign_id AS campaignId, kind, title, body
            FROM canon_entries
            WHERE campaign_id = ?
@@ -42,7 +31,7 @@ export class SqliteCanonRepository implements CanonRepository {
     });
   }
 
-  promote(input: PromoteCanonEntryInput): string {
+  override promote(input: PromoteCanonEntryInput): string {
     const id = randomUUID();
 
     this.db
@@ -54,7 +43,7 @@ export class SqliteCanonRepository implements CanonRepository {
     return id;
   }
 
-  listByCampaign(campaignId: string): CanonEntry[] {
+  override listByCampaign(campaignId: string): CanonEntry[] {
     return this.selectByCampaign.all(campaignId);
   }
 }

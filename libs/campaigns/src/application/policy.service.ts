@@ -1,33 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { Injectable } from '@nestjs/common';
 import YAML from 'yaml';
-import type {
-  CampaignRecord,
-  CampaignRepository
-} from '../infrastructure/persistence/sqlite-campaign.repository';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { PolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
+import { EventLogRepository } from '@storywarden/audit';
+import type { CampaignRecord } from '../domain/campaign.types';
 import { diffPolicies, type PolicyDiffEntry } from '../domain/policy/policy-diff';
-import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
 import { campaignPolicySchema, type CampaignPolicy } from '../domain/policy/policy.types';
-
-/** The campaign and session a `PolicyService` acts for, and the stores it reads and writes. */
-export type PolicyServiceDeps = {
-  campaignDir: string;
-  campaignId: string;
-  sessionId: string;
-  campaigns: CampaignRepository;
-  policyVersions: PolicyVersionRepository;
-  eventLog: EventLogRepository;
-};
-
-function loadPolicyVersion(campaignDir: string, version: number) {
-  return loadCampaignPolicy({
-    campaignDir: pathToFileURL(campaignDir),
-    version
-  });
-}
+import { CampaignPolicyFiles } from './ports/campaign-policy-files.port';
+import { CampaignRepository } from './ports/campaign.repository';
+import { PolicyVersionRepository } from './ports/policy-version.repository';
 
 function parsePolicyValue(rawValue: string) {
   const parsed: unknown = YAML.parse(rawValue);
@@ -79,28 +59,39 @@ function updatePolicyPath(policy: CampaignPolicy, pathExpression: string, value:
 }
 
 /**
- * One campaign's policy as files and lifecycle rows: shows the active version, diffs two
+ * Each campaign's policy as files and lifecycle rows: shows the active version, diffs two
  * versions, writes a changed value as a new draft version and activates a version. Each change
- * records a `policy_change` event in the session's owner audit.
+ * records a `policy_change` event in the owner audit of the session that made it.
  */
+@Injectable()
 export class PolicyService {
-  constructor(private readonly deps: PolicyServiceDeps) {}
+  constructor(
+    private readonly campaigns: CampaignRepository,
+    private readonly policyVersions: PolicyVersionRepository,
+    private readonly eventLog: EventLogRepository,
+    private readonly files: CampaignPolicyFiles
+  ) {}
 
-  showActivePolicy(): CampaignPolicy {
-    return this.getActivePolicy();
+  showActivePolicy(campaign: CampaignContext): CampaignPolicy {
+    return this.getActivePolicy(campaign.campaignId);
   }
 
-  diffVersions(fromVersion: number, toVersion: number): PolicyDiffEntry[] {
+  diffVersions(
+    campaign: CampaignContext,
+    fromVersion: number,
+    toVersion: number
+  ): PolicyDiffEntry[] {
     return diffPolicies(
-      loadPolicyVersion(this.deps.campaignDir, fromVersion),
-      loadPolicyVersion(this.deps.campaignDir, toVersion)
+      this.files.read(campaign.campaignId, fromVersion),
+      this.files.read(campaign.campaignId, toVersion)
     );
   }
 
   /** Writes the active policy with `pathExpression` set to `rawValue` (YAML) as a new draft. */
-  setValue(pathExpression: string, rawValue: string): CampaignPolicy {
-    const activePolicy = this.getActivePolicy();
-    const nextVersion = this.getNextVersion();
+  setValue(session: SessionContext, pathExpression: string, rawValue: string): CampaignPolicy {
+    const { campaignId } = session;
+    const activePolicy = this.getActivePolicy(campaignId);
+    const nextVersion = this.getNextVersion(campaignId);
     const nextPolicy = campaignPolicySchema.parse(
       updatePolicyPath(activePolicy, pathExpression, parsePolicyValue(rawValue))
     );
@@ -110,14 +101,14 @@ export class PolicyService {
       version: nextVersion
     } satisfies CampaignPolicy;
 
-    this.writePolicyFile(draftPolicy);
-    this.deps.policyVersions.upsert({
-      campaignId: this.deps.campaignId,
+    this.files.write(campaignId, draftPolicy);
+    this.policyVersions.upsert({
+      campaignId,
       version: nextVersion,
       status: 'draft'
     });
-    this.deps.eventLog.append(
-      this.deps.sessionId,
+    this.eventLog.append(
+      session.sessionId,
       'policy_change',
       {
         changeKind: 'version_created',
@@ -130,22 +121,23 @@ export class PolicyService {
     return draftPolicy;
   }
 
-  activateVersion(version: number): CampaignPolicy {
-    const policy = loadPolicyVersion(this.deps.campaignDir, version);
+  activateVersion(session: SessionContext, version: number): CampaignPolicy {
+    const { campaignId } = session;
+    const policy = this.files.read(campaignId, version);
     const activatedAt = new Date().toISOString();
 
-    this.deps.policyVersions.activate({
-      campaignId: this.deps.campaignId,
+    this.policyVersions.activate({
+      campaignId,
       version,
       activatedAt
     });
-    this.deps.campaigns.setActivePolicy({
-      id: this.deps.campaignId,
+    this.campaigns.setActivePolicy({
+      id: campaignId,
       activePolicyVersion: policy.version,
       locale: policy.engine.locale
     });
-    this.deps.eventLog.append(
-      this.deps.sessionId,
+    this.eventLog.append(
+      session.sessionId,
       'policy_change',
       {
         changeKind: 'version_activated',
@@ -157,36 +149,24 @@ export class PolicyService {
     return policy;
   }
 
-  private getCampaign(): CampaignRecord {
-    const campaign = this.deps.campaigns.get(this.deps.campaignId);
+  private getCampaign(campaignId: string): CampaignRecord {
+    const campaign = this.campaigns.get(campaignId);
 
     if (!campaign) {
-      throw new Error(`Missing campaign: ${this.deps.campaignId}`);
+      throw new Error(`Missing campaign: ${campaignId}`);
     }
 
     return campaign;
   }
 
-  private getActivePolicy(): CampaignPolicy {
-    const campaign = this.getCampaign();
-
-    return loadPolicyVersion(this.deps.campaignDir, campaign.activePolicyVersion);
+  private getActivePolicy(campaignId: string): CampaignPolicy {
+    return this.files.read(campaignId, this.getCampaign(campaignId).activePolicyVersion);
   }
 
-  private getNextVersion(): number {
-    const activeVersion = this.getCampaign().activePolicyVersion;
-    const versions = this.deps.policyVersions
-      .listByCampaign(this.deps.campaignId)
-      .map((entry) => entry.version);
+  private getNextVersion(campaignId: string): number {
+    const activeVersion = this.getCampaign(campaignId).activePolicyVersion;
+    const versions = this.policyVersions.listByCampaign(campaignId).map((entry) => entry.version);
 
     return Math.max(activeVersion, ...versions) + 1;
-  }
-
-  private writePolicyFile(policy: CampaignPolicy): void {
-    const policyDir = path.join(this.deps.campaignDir, 'policy');
-    const policyFile = path.join(policyDir, `policy.v${policy.version}.yaml`);
-
-    fs.mkdirSync(policyDir, { recursive: true });
-    fs.writeFileSync(policyFile, YAML.stringify(policy), 'utf8');
   }
 }

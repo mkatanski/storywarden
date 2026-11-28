@@ -2044,6 +2044,72 @@ input)`, whose event carries `session.turn`. A method that reads neither keeps i
   on those fakes, and `bundled-systems/characters/characters.module.spec.ts` in game-systems on
   real modules.
 
+### How SW-82 applied it
+
+Converting campaigns, then narrative, with the checklist of 5.8. Where it forced a choice the
+sections above leave open, or had to deviate:
+
+- **Two modules.** `CampaignsModule` provides the five repository ports, bound to their SQLite
+  adapters, the file port `CampaignPolicyFiles`, and `PolicyService`, `StudioService` and
+  `CheckpointService`; `CampaignModule`, `CampaignSessionModule` and `CampaignStudioModule` are
+  gone. It imports `AuditModule` (policy changes and checkpoints are events) and `CharactersModule`
+  (a checkpoint holds the party, as `CharacterScope` lists it). `NarrativeModule` provides the five
+  narrative repository ports, `NarrativeRefResolver`, `NarrativeStateService`,
+  `NarrativeContextService` and `NarrativeInfluenceService`; it imports `AuditModule`,
+  `CampaignsModule` and `CharactersModule`, because a ref resolves against the campaign and its
+  characters. Both export their repository ports and services.
+- **Row types in `domain/`.** The ports return the rows, so the row schemas left their SQLite files
+  and folders for `domain/<concept>.types.ts` (`campaign.types.ts`, `session.types.ts`,
+  `relationship-state.types.ts`, …), as SW-78 did for turns. `SqliteCheckpointService` became
+  `SqliteCheckpointRepository`, behind the port `CheckpointRepository`, and the name
+  `CheckpointService` went to the service that saves a checkpoint of a session.
+- **Services take the context.** `NarrativeStateService`, its collaborators, the ref resolver and
+  `NarrativeContextService` take a `CampaignContext`; `NarrativeInfluenceService` a
+  `SessionContext`, whose session its events go to. `persist` keeps its explicit turn metadata,
+  because startup drains influences of earlier turns, which carry their own. `PolicyService` takes
+  the campaign to show and diff, and the session to write and activate a version, whose
+  `policy_change` events still carry no turn metadata. No provider's constructor takes a campaign
+  or session id.
+- **One kind catalog per pin.** The campaign scope built the narrative kind catalog once per
+  campaign, compiling the module's detail schemas. `NarrativeStateService` builds
+  `NarrativeKindCatalogs`, which builds a pin's catalog on first use from
+  `NarrativeSystemSource.get(pin)` and keeps it, as `GameSystemRegistry` keeps the module.
+  `ContextPortsModule` binds the port to game-systems' `RegistryNarrativeSystemSource`.
+- **Policy files behind a port.** campaigns joins `LIBRARIES_WITH_PORTS`, so `PolicyService` reads
+  and writes the policy files through `CampaignPolicyFiles`. `FileSystemCampaignPolicyFiles` takes
+  the data directory from `DatabaseOptions`, as characters' sheet files do, and checks the campaign
+  id (`buildCampaignDir`) at each read and write. Before, the session scope checked it when it was
+  built; the live session still checks it when it ensures the campaign, but the MCP tool server,
+  which never touches the policy, no longer refuses a session whose campaign id is not a safe path
+  segment. narrative joins the list too: it had no file reads left in `application/`.
+- **The studio's inputs are call inputs.** A singleton cannot hold the draft agent or the campaign
+  a draft joins, and only `generateCampaign` uses them, so they are inputs of that call (5.2):
+  `generateDraft` and `promoteToCampaignId`. `StudioService` promotes through `CanonRepository`,
+  synchronously, as the studio module's promoter did; `createLocalStudio` in play binds both
+  inputs, so its callers and specs are unchanged. The studio spec's two failed promotions became a
+  failing insert (a canon entry for a campaign that does not exist) and a throwing `promote`.
+- **Checkpoint saving in campaigns** (2.2). `saveSessionCheckpoint` became
+  `CheckpointService.save(session, label)`, synchronous, with the same errors and events, and its
+  spec moved along. `SceneTools` calls it for `save_checkpoint` and the live session for its
+  command, so `saveCheckpoint` is no longer an input of the session scope or of `ToolsModule`
+  (5.5). `buildCheckpointSnapshot` takes the party instead of a repository to list it from.
+- **Tools.** `SceneTools`, `NarrativeStateTools` and `NarrativeInfluenceTools` take
+  `session: () => SessionContext` instead of the session id and `getEventMetadata`, which
+  `ToolsScope` lost. Like the character tools since SW-80, the scene tools now read the session at
+  each call, and in the MCP server process that reads the turn context file. The registration order
+  and the `tools/list` snapshot are unchanged.
+- **Scopes.** `AppScope` reads the providers of both modules into `campaign` (`CampaignProviders`)
+  and `narrative` (`NarrativeProviders`), the field names of the old app-scope modules, so their
+  callers keep `appScope.campaign.sessions`; `openAppScope` builds them with
+  `createCampaignProviders` and `createNarrativeProviders`. `CampaignScope` lost `narrative`, and
+  `SessionScope` lost `narrative` and `campaign`.
+- **Specs.** Each module spec binds the characters ports with `CharactersPortsModule.forSpec`,
+  because both modules import `CharactersModule`; narrative adds `NarrativePortsModule.forSpec`
+  with a `StaticNarrativeSystemSource`, which serves one module for every pin. The narrative context
+  service's spec builds SQLite repositories and replaces their listings with `vi.spyOn`.
+- **Retired refs stay out of scope.** Registering a retired narrative ref again still makes it
+  active; the owner's decision that it is an error goes to SW-93 with the other lifecycle rules.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

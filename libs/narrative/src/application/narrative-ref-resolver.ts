@@ -1,28 +1,28 @@
-import type { CharacterRepository } from '@storywarden/characters';
-import type { CampaignRepository } from '@storywarden/campaigns';
-import type { NarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import { CharacterRepository } from '@storywarden/characters';
+import { CampaignRepository } from '@storywarden/campaigns';
+import { NarrativeRefRepository } from './ports/narrative-ref.repository';
 import type { NarrativeRef } from '../domain/narrative.types';
 
-export type NarrativeRefResolverDeps = {
-  campaignId: string;
-  campaigns: Pick<CampaignRepository, 'get'>;
-  characters: Pick<CharacterRepository, 'get'>;
-  narrativeRefs: Pick<NarrativeRefRepository, 'get'>;
-};
-
 /**
- * Checks that a typed narrative ref points at something in one campaign: the campaign itself, one
+ * Checks that a typed narrative ref points at something in a campaign: the campaign itself, one
  * of its characters, or one of its active NPC or location refs.
  */
+@Injectable()
 export class NarrativeRefResolver {
-  constructor(private readonly deps: NarrativeRefResolverDeps) {}
+  constructor(
+    private readonly campaigns: CampaignRepository,
+    private readonly characters: CharacterRepository,
+    private readonly narrativeRefs: NarrativeRefRepository
+  ) {}
 
   /** Returns the ref unchanged, or throws if it does not resolve in the campaign. */
-  assertResolvable(ref: NarrativeRef): NarrativeRef {
-    const { campaignId } = this.deps;
+  assertResolvable(campaign: CampaignContext, ref: NarrativeRef): NarrativeRef {
+    const { campaignId } = campaign;
 
     if (ref.kind === 'campaign') {
-      if (ref.id !== campaignId || !this.deps.campaigns.get(ref.id)) {
+      if (ref.id !== campaignId || !this.campaigns.get(ref.id)) {
         throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
       }
 
@@ -30,7 +30,7 @@ export class NarrativeRefResolver {
     }
 
     if (ref.kind === 'character') {
-      const character = this.deps.characters.get(ref.id);
+      const character = this.characters.get(ref.id);
 
       if (!character || character.campaignId !== campaignId) {
         throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
@@ -39,7 +39,7 @@ export class NarrativeRefResolver {
       return ref;
     }
 
-    const narrativeRef = this.deps.narrativeRefs.get(campaignId, ref.kind, ref.id);
+    const narrativeRef = this.narrativeRefs.get(campaignId, ref.kind, ref.id);
 
     if (!narrativeRef || narrativeRef.status !== 'active') {
       throw new Error(`Narrative ref not found: ${ref.kind}:${ref.id}`);
