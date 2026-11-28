@@ -14,13 +14,13 @@ import { answer, gmReply, type RouteResult } from './state';
 
 /** Runs one session slash command with its arguments; returns the system reply. */
 type SessionCommand = (session: SessionHandle, args: string[]) => string | Promise<string>;
-type PolicyAction = (policy: SessionPolicy, rest: string[]) => string;
+type PolicyAction = (policy: SessionPolicy, rest: string[]) => string | Promise<string>;
 
 const POLICY_USAGE =
   'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>';
 
 /** `/policy diff <from> <to>` */
-function diffPolicy(policy: SessionPolicy, rest: string[]): string {
+async function diffPolicy(policy: SessionPolicy, rest: string[]): Promise<string> {
   const [fromRaw, toRaw] = rest;
   const fromVersion = Number(fromRaw);
   const toVersion = Number(toRaw);
@@ -29,11 +29,11 @@ function diffPolicy(policy: SessionPolicy, rest: string[]): string {
     return POLICY_USAGE;
   }
 
-  return presentPolicyDiff(fromVersion, toVersion, policy.diff(fromVersion, toVersion));
+  return presentPolicyDiff(fromVersion, toVersion, await policy.diff(fromVersion, toVersion));
 }
 
 /** `/policy set <path> <value>` */
-function setPolicyValue(policy: SessionPolicy, rest: string[]): string {
+async function setPolicyValue(policy: SessionPolicy, rest: string[]): Promise<string> {
   const [pathExpression, ...valueParts] = rest;
   const rawValue = valueParts.join(' ').trim();
 
@@ -41,22 +41,22 @@ function setPolicyValue(policy: SessionPolicy, rest: string[]): string {
     return POLICY_USAGE;
   }
 
-  return presentPolicyDraft(policy.set(pathExpression, rawValue));
+  return presentPolicyDraft(await policy.set(pathExpression, rawValue));
 }
 
 /** `/policy activate <version>` */
-function activatePolicy(policy: SessionPolicy, rest: string[]): string {
+async function activatePolicy(policy: SessionPolicy, rest: string[]): Promise<string> {
   const version = Number(rest[0]);
 
   if (!Number.isInteger(version)) {
     return POLICY_USAGE;
   }
 
-  return presentPolicyActivated(policy.activate(version).version);
+  return presentPolicyActivated((await policy.activate(version)).version);
 }
 
 const POLICY_ACTIONS: ReadonlyMap<string, PolicyAction> = new Map<string, PolicyAction>([
-  ['show', (policy) => presentPolicyShown(policy.show())],
+  ['show', async (policy) => presentPolicyShown(await policy.show())],
   ['diff', diffPolicy],
   ['set', setPolicyValue],
   ['activate', activatePolicy]
@@ -93,7 +93,7 @@ async function checkpoint(session: SessionHandle, args: string[]): Promise<strin
 }
 
 /** `/policy <action> ...` */
-function policy(session: SessionHandle, args: string[]): string {
+function policy(session: SessionHandle, args: string[]): string | Promise<string> {
   const [action, ...rest] = args;
   const runAction = POLICY_ACTIONS.get(action);
 

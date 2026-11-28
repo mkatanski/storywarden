@@ -1,9 +1,4 @@
 import type { DatabaseOptions, DrizzleDatabase } from '@storywarden/core/database';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { CharacterScope } from '@storywarden/characters';
-import { CheckpointService } from '../application/checkpoint.service';
-import { PolicyService } from '../application/policy.service';
-import { StudioService } from '../application/studio.service';
 import { FileSystemCampaignPolicyFiles } from '../infrastructure/file-system-campaign-policy-files';
 import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
 import { DrizzleCanonRepository } from '../infrastructure/persistence/drizzle-canon.repository';
@@ -11,44 +6,28 @@ import { DrizzleCheckpointRepository } from '../infrastructure/persistence/drizz
 import { DrizzlePolicyVersionRepository } from '../infrastructure/persistence/drizzle-policy-version.repository';
 import { DrizzleSessionRepository } from '../infrastructure/persistence/drizzle-session.repository';
 
-/**
- * What `CampaignsModule` takes from the application: the Drizzle client on the database, the
- * event log, the characters.
- */
+/** What the adapters of `CampaignsModule` take from the application: the Drizzle client on the database. */
 export type CampaignProviderInputs = {
   drizzle: DrizzleDatabase;
   /** Its folder is the data directory the policy files live in. */
   databaseOptions: DatabaseOptions;
-  eventLog: EventLogRepository;
-  characterScope: CharacterScope;
 };
 
 /**
- * Every provider of `CampaignsModule`, built with `new` in the order Nest resolves them, for specs
- * without an application context.
+ * The repositories and the policy files `CampaignsModule` binds its ports to, built with `new`, for
+ * specs without an application context that seed or read campaigns. The handlers run on the buses
+ * of an application context, or of `openCampaigns`.
  */
 export function createCampaignProviders(inputs: CampaignProviderInputs) {
-  const { drizzle, eventLog } = inputs;
-  const campaigns = new DrizzleCampaignRepository(drizzle);
-  const canon = new DrizzleCanonRepository(drizzle);
-  const sessions = new DrizzleSessionRepository(drizzle);
-  const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
-  const checkpoints = new DrizzleCheckpointRepository(drizzle);
+  const { drizzle } = inputs;
 
   return {
-    campaigns,
-    canon,
-    sessions,
-    policyVersions,
-    checkpoints,
-    policyService: new PolicyService(
-      campaigns,
-      policyVersions,
-      eventLog,
-      new FileSystemCampaignPolicyFiles(inputs.databaseOptions)
-    ),
-    studioService: new StudioService(canon),
-    checkpointService: new CheckpointService(sessions, checkpoints, eventLog, inputs.characterScope)
+    campaigns: new DrizzleCampaignRepository(drizzle),
+    canon: new DrizzleCanonRepository(drizzle),
+    sessions: new DrizzleSessionRepository(drizzle),
+    policyVersions: new DrizzlePolicyVersionRepository(drizzle),
+    checkpoints: new DrizzleCheckpointRepository(drizzle),
+    policyFiles: new FileSystemCampaignPolicyFiles(inputs.databaseOptions)
   };
 }
 

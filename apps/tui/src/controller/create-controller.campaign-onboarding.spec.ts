@@ -150,7 +150,7 @@ describe('the campaign creation dialog', () => {
     const storywarden = createFakeStorywarden();
     const controller = createTuiController(storywarden);
 
-    storywarden.createCampaign.mockReturnValueOnce({
+    storywarden.createCampaign.mockResolvedValueOnce({
       ok: false,
       error: { kind: 'system_not_installed', systemId: 'example-fantasy', systemVersion: '0.2.0' }
     });

@@ -43,4 +43,6 @@ export type CampaignDraftResult = {
   canonEntryId?: string;
 };
 export type SessionEndResult =
-  { kind: 'wrapped_up'; wrapUp: Narration } | { kind: 'wrap_up_failed'; message: string };
+  | { kind: 'wrapped_up'; wrapUp: Narration }
+  | { kind: 'wrap_up_failed'; message: string }
+  | { kind: 'already_ended' };

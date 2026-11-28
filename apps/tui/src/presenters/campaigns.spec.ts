@@ -82,6 +82,13 @@ describe('presentSessionEnd', () => {
     });
   });
 
+  it('reports a session another handle ended as ended, with no wrap-up', () => {
+    expect(presentSessionEnd({ kind: 'already_ended' })).toEqual({
+      gm: null,
+      system: 'Session ended.'
+    });
+  });
+
   it('leaves out a blank wrap-up so only the system reply remains', () => {
     expect(presentSessionEnd({ kind: 'wrapped_up', wrapUp: { text: '' } })).toEqual({
       gm: null,

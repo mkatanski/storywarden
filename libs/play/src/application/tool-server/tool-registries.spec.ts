@@ -1,8 +1,13 @@
+import { CommandBus } from '@nestjs/cqrs';
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { EventLogRepository } from '@storywarden/audit';
-import { CampaignRepository, CheckpointService, SessionRepository } from '@storywarden/campaigns';
+import {
+  CampaignRepository,
+  SaveCheckpointCommand,
+  SessionRepository
+} from '@storywarden/campaigns';
 import {
   CharacterRepository,
   EffectStateService,
@@ -25,14 +30,14 @@ describe('ToolRegistries', () => {
   it("saves the session's checkpoints through the save_checkpoint tool", async () => {
     const fixture = await createSessionFixture();
     const { app } = fixture;
-    const save = vi.spyOn(app.get(CheckpointService), 'save');
+    const dispatch = vi.spyOn(app.get(CommandBus), 'execute');
     const session = fixtureSession(fixture);
     const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });
 
     await expect(
       registry.forSession(session).execute('save_checkpoint', { label: 'camp' })
     ).resolves.toEqual({ checkpointId: expect.any(String) });
-    expect(save).toHaveBeenCalledWith(session, 'camp');
+    expect(dispatch).toHaveBeenCalledWith(new SaveCheckpointCommand(session, 'camp'));
   });
 
   it('expires elapsed-time effects only on scoped characters when time advances', async () => {

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
-import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
+import { CampaignRepository, EndSessionCommand, SessionRepository } from '@storywarden/campaigns';
 import { CharacterScope } from '@storywarden/characters';
 import { CombatService } from '@storywarden/combat';
 import { GameSystemRegistry } from '@storywarden/game-systems';
@@ -22,7 +22,12 @@ import type { LiveSessionSetup } from './session-setup';
 import type { OpeningKind } from './live-session.types';
 import type { Narration, SessionEndResult } from '../api/views.types';
 
-/** The GM side of a live session: the session opening, the end of the session, and a GM turn. */
+/**
+ * The GM side of a live session: the session opening, the end of the session, and a GM turn. A
+ * session ends once: a second `end()` narrates and writes nothing, and resolves with the first
+ * one's result; the first `end()` of a session another handle ended resolves with
+ * `already_ended`.
+ */
 export type LiveNarration = {
   runOpening: (openingKind: OpeningKind) => Promise<Narration>;
   end: () => Promise<SessionEndResult>;
@@ -88,7 +93,8 @@ export class LiveNarrations {
       sessions,
       eventLog,
       gm,
-      buildLifecycleContext: (input) => buildLifecycleContext(contextDeps, input)
+      buildLifecycleContext: (input) => buildLifecycleContext(contextDeps, input),
+      closeSession: () => this.commandBus.execute(new EndSessionCommand(setup.session))
     };
     const gmTurnDeps: GmTurnDeps = {
       sessionId,
@@ -103,9 +109,12 @@ export class LiveNarrations {
       buildNarrationContext: (input) => buildNarrationContext(contextDeps, input)
     };
 
+    // The first `end()` ends the session; every later call shares its ending.
+    let ending: Promise<SessionEndResult> | undefined;
+
     return {
       runOpening: (openingKind: OpeningKind) => runSessionOpening(lifecycleDeps, openingKind),
-      end: () => endSession(lifecycleDeps),
+      end: () => (ending ??= endSession(lifecycleDeps)),
       runGmTurn: (input: string) => runGmTurn(gmTurnDeps, input)
     };
   }

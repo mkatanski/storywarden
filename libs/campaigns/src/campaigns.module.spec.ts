@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { CqrsModule } from '@nestjs/cqrs';
+import { CommandBus, CqrsModule, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -19,14 +19,15 @@ import {
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { CampaignsModule } from './campaigns.module';
-import { CheckpointService } from './application/checkpoint.service';
-import { PolicyService } from './application/policy.service';
+import { DraftPolicyVersionCommand } from './application/commands/draft-policy-version.command';
+import { SaveCheckpointCommand } from './application/commands/save-checkpoint.command';
+import { WriteCampaignDraftCommand } from './application/commands/write-campaign-draft.command';
 import { CampaignRepository } from './application/ports/campaign.repository';
 import { CanonRepository } from './application/ports/canon.repository';
 import { CheckpointRepository } from './application/ports/checkpoint.repository';
 import { PolicyVersionRepository } from './application/ports/policy-version.repository';
 import { SessionRepository } from './application/ports/session.repository';
-import { StudioService } from './application/studio.service';
+import { DiffPolicyVersionsQuery } from './application/queries/diff-policy-versions.query';
 import { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
 import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
 import { DrizzleCampaignRepository } from './infrastructure/persistence/drizzle-campaign.repository';
@@ -50,9 +51,6 @@ class CampaignsConsumer {
     readonly policyVersions: PolicyVersionRepository,
     readonly policyFiles: CampaignPolicyFiles,
     readonly checkpoints: CheckpointRepository,
-    readonly policyService: PolicyService,
-    readonly studioService: StudioService,
-    readonly checkpointService: CheckpointService,
     readonly sceneTools: SceneTools
   ) {}
 }
@@ -67,13 +65,17 @@ class NoCombatants extends CombatantRemoval {
 const openModules: TestingModule[] = [];
 const tempDirs: string[] = [];
 
-/** The module on a database in a data directory of its own, where the policy files go. */
+/**
+ * The module on a database in a data directory of its own, where the policy files go, with the
+ * buses of `CqrsModule`, initialized so they know the module's handlers.
+ */
 async function compileCampaignsModule() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'campaigns-module-'));
   tempDirs.push(dataDir);
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The root module's buses, which the rules tools of the imported `RulesModule` inject.
+      // The root module's buses: the campaigns handlers register on them, and the rules tools of
+      // the imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({
         useFactory: () => new DatabaseOptions(path.join(dataDir, 'codex-dm.sqlite'))
@@ -90,6 +92,7 @@ async function compileCampaignsModule() {
     providers: [CampaignsConsumer]
   }).compile();
   openModules.push(moduleRef);
+  await moduleRef.init();
   return { moduleRef, dataDir };
 }
 
@@ -99,7 +102,7 @@ afterEach(async () => {
 });
 
 describe('CampaignsModule', () => {
-  it('exports each repository port, bound to its Drizzle adapter, its services and its tools', async () => {
+  it('exports each repository port, bound to its Drizzle adapter, and its tools', async () => {
     const consumer = (await compileCampaignsModule()).moduleRef.get(CampaignsConsumer);
 
     expect(consumer.campaigns).toBeInstanceOf(DrizzleCampaignRepository);
@@ -108,36 +111,35 @@ describe('CampaignsModule', () => {
     expect(consumer.policyVersions).toBeInstanceOf(DrizzlePolicyVersionRepository);
     expect(consumer.policyFiles).toBeInstanceOf(FileSystemCampaignPolicyFiles);
     expect(consumer.checkpoints).toBeInstanceOf(DrizzleCheckpointRepository);
-    expect(consumer.policyService).toBeInstanceOf(PolicyService);
-    expect(consumer.studioService).toBeInstanceOf(StudioService);
-    expect(consumer.checkpointService).toBeInstanceOf(CheckpointService);
     expect(consumer.sceneTools).toBeInstanceOf(SceneTools);
   });
 
-  it("plays one campaign's policy, draft and checkpoint through the exported services and tools", async () => {
+  it("plays one campaign's policy, draft and checkpoint through its handlers and tools", async () => {
     const { moduleRef, dataDir } = await compileCampaignsModule();
     const consumer = moduleRef.get(CampaignsConsumer);
+    const commandBus = moduleRef.get(CommandBus);
     const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const campaignId = consumer.campaigns.create({ name: 'Ashfall', playMode: 'solo', ...system });
     const sessionId = consumer.sessions.create({ campaignId, title: 'Session 1' });
     const session: SessionContext = { campaignId, system, sessionId };
 
     consumer.policyFiles.ensureDefault(campaignId, { locale: 'en', version: 1 });
-    const draft = consumer.policyService.setValue(session, 'tone.npcWarmth', 'warm');
-    const drafted = await consumer.studioService.generateCampaign({
-      rootDir: path.join(dataDir, 'drafts'),
-      theme: 'mysterious ruins',
-      playMode: 'solo',
-      generateDraft: () =>
-        Promise.resolve({ slug: 'bell-of-tides', title: 'The Bell of Tides', synopsis: 'Below.' }),
-      promoteToCampaignId: campaignId
-    });
-    const checkpointId = consumer.checkpointService.save(session, 'camp');
+    const draft = await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm')
+    );
+    const drafted = await commandBus.execute(
+      new WriteCampaignDraftCommand({
+        rootDir: path.join(dataDir, 'drafts'),
+        draft: { slug: 'bell-of-tides', title: 'The Bell of Tides', synopsis: 'Below.' },
+        promoteToCampaignId: campaignId
+      })
+    );
+    const checkpointId = await commandBus.execute(new SaveCheckpointCommand(session, 'camp'));
 
     expect(draft.version).toBe(2);
-    expect(consumer.policyService.diffVersions(session, 1, 2)).toEqual([
-      { path: 'tone.npcWarmth', from: 'neutral', to: 'warm' }
-    ]);
+    await expect(
+      moduleRef.get(QueryBus).execute(new DiffPolicyVersionsQuery(session, 1, 2))
+    ).resolves.toEqual([{ path: 'tone.npcWarmth', from: 'neutral', to: 'warm' }]);
     expect(consumer.policyVersions.listByCampaign(campaignId)).toEqual([
       expect.objectContaining({ version: 1, status: 'active' }),
       expect.objectContaining({ version: 2, status: 'draft' })

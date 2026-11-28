@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { QueryBus } from '@nestjs/cqrs';
-import { CampaignPolicyFiles, CampaignRepository, SessionRepository } from '@storywarden/campaigns';
-import { TransactionRunner } from '@storywarden/core/database';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { GameSystemRegistry, ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
 import { CharacterHandles } from '../characters/campaign-characters';
@@ -19,12 +17,9 @@ import type { StorywardenContext, StorywardenOptions } from './storywarden.types
 @Injectable()
 export class StorywardenService {
   constructor(
-    private readonly transaction: TransactionRunner,
-    private readonly queryBus: QueryBus,
     private readonly systems: GameSystemRegistry,
-    private readonly campaigns: CampaignRepository,
-    private readonly policyFiles: CampaignPolicyFiles,
-    private readonly sessions: SessionRepository,
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly characterHandles: CharacterHandles,
     private readonly liveSessions: LiveSessions
   ) {}
@@ -33,12 +28,9 @@ export class StorywardenService {
   open(options: StorywardenOptions = {}): Storywarden {
     const context: StorywardenContext = {
       options,
-      transaction: this.transaction,
-      queryBus: this.queryBus,
       systems: this.systems,
-      campaigns: this.campaigns,
-      policyFiles: this.policyFiles,
-      sessions: this.sessions,
+      commandBus: this.commandBus,
+      queryBus: this.queryBus,
       characterHandles: this.characterHandles,
       liveSessions: this.liveSessions
     };
@@ -46,7 +38,7 @@ export class StorywardenService {
     return {
       listSystems: async () =>
         toSystemSummaries(await this.queryBus.execute(new ListInstalledSystemsQuery())),
-      listCampaigns: () => listCampaignSummaries(context),
+      listCampaigns: () => listCampaignSummaries(this.queryBus),
       createCampaign: (input) => createCampaign(context, input),
       resumeCampaign: (campaignId) => resumeCampaign(context, campaignId)
     };

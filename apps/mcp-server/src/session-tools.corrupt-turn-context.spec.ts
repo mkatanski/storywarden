@@ -90,8 +90,8 @@ describe('SessionTools with a corrupt turn context file', () => {
     await expect(registry.execute('get_scene_state', {})).resolves.toMatchObject({
       locationId: 'camp'
     });
-    await expect(registry.execute('update_scene_state', { title: 'Ruins' })).resolves.toMatchObject(
-      { ok: true, scene: { title: 'Ruins' } }
+    await expect(registry.execute('update_scene_state', { title: ' ' })).rejects.toThrow(
+      /^Input validation error: Invalid arguments for tool update_scene_state: /
     );
     await expect(registry.execute('save_checkpoint', { label: 'camp' })).resolves.toEqual({
       checkpointId: expect.any(String)
@@ -158,6 +158,16 @@ describe('SessionTools with a corrupt turn context file', () => {
     );
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'rules_lookup'`).get()
+    ).toEqual({ count: 0 });
+    // A scene update logs the new scene in the turn, so it fails before it saves anything.
+    await expect(registry.execute('update_scene_state', { title: 'Ruins' })).rejects.toThrow(
+      SyntaxError
+    );
+    expect(db.prepare(`SELECT COUNT(*) AS count FROM session_scene_state`).get()).toEqual({
+      count: 0
+    });
+    expect(
+      db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'scene_updated'`).get()
     ).toEqual({ count: 0 });
     db.close();
   });

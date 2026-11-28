@@ -237,7 +237,7 @@ There are no scope objects. Every provider is a singleton of the application con
 | `SessionAudits`      | `live-session/session-audit.ts`      | the owner audit of a session and the explanation of a turn, through audit's queries                         |
 | `SessionStartup`     | `live-session/session-startup.ts`    | indexes the pinned rules pack, repairs stale derived state and reconciles the session's characters          |
 | `CharacterHandles`   | `characters/campaign-characters.ts`  | the `CampaignCharacters` handle of a campaign, with or without a session                                    |
-| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent and the campaigns `StudioService`                                 |
+| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent, then the campaigns `WriteCampaignDraftCommand`                   |
 | `ToolRegistries`     | `tool-server/tool-registries.ts`     | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")   |
 | `PromptBundles`      | `ports/prompt-bundles.port.ts`       | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                         |
 | `TurnContextFiles`   | `ports/turn-context-files.port.ts`   | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles` |
@@ -247,7 +247,7 @@ There are no scope objects. Every provider is a singleton of the application con
 - One process creates one application context. The TUI creates it from its root module, `TuiModule` (`apps/tui/src/tui.module.ts`, which imports `PlayModule.forRoot` with the TUI's environment and paths), takes the facade from it (`StorywardenService.open()`), and closes it when the TUI exits, on a forced exit, and on SIGTERM, SIGHUP or SIGINT; every onboarding handle, session handle and studio of the facade shares the context and its agent runtime. module-check creates one of `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`: game-systems alone, no database). The MCP server process creates the context of its own root module, `McpServerModule.forSession(args)` (`apps/mcp-server/src/mcp-server.module.ts`), which imports `PlayModule` on the session's database file, and closes it when Codex closes stdin, on SIGTERM, SIGHUP and SIGINT, or when the session cannot be served: its `SessionTools` checks the campaign, its pin and the session, runs the startup step and builds the session's registry, and `StdioServer` serves it with the MCP SDK. Specs create contexts through play's `testing/`, with `createPlayApplication` (`testing/play-application.ts`): `createLiveSession` (`testing/live-session.ts`), for a spec without a facade, creates a context of its own and closes it with `close()`, also when the session setup fails; `openStorywarden` opens the facade on a context of its own, whose `dispose()` closes it; and each module example runs in a context its spec creates (`inMemoryPlayContexts`). No layer imports the module files (the layer rule), so `PlayModule` can wire play's providers without an import cycle.
 - `openPlayStorage(dataFile)` in `@storywarden/play/testing` builds the providers of the context libraries on a connection of their own, without an application context, for specs that seed rows or check what the code under test wrote; the spec closes it with `storage.db.close()`.
 - The built-in advancement provider registry lives in `BuiltInAdvancementProviders` (`libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`), a provider of `GameSystemsModule`: game-systems is the one library that imports a plugin. `AdvancementDerivedStateService` injects it through characters' `AdvancementProviders` port, and `RegistryCharacterRulesLookups` serves characters' `CharacterRulesLookups` port with the default lookup of a pinned module's provider. Every pinned module comes from the context's `GameSystemRegistry`, which also serves the characters, combat, checks, narrative and rules providers through their system sources.
-- Checkpoint saving is campaigns' `CheckpointService`, which `SceneTools` calls for the `save_checkpoint` tool and the session handle for its command.
+- Checkpoint saving is campaigns' `SaveCheckpointCommand`, which `SceneTools` dispatches for the `save_checkpoint` tool and the session handle for its command.
 
 ## Depending On Another Domain
 
@@ -356,7 +356,7 @@ The two narrative classes are split by responsibility so each file stays under 4
 ### The Class
 
 - A tool class is an `@Injectable()` service class, and "Constructors" applies: it injects only the services, repositories and the `TransactionRunner` its tools use, one by one, typed as their classes or ports, however many there are. It holds no session: each tool method receives the session of its call.
-- A context on CQRS (checks since SW-91, narrative since SW-93) gives its tool class the `CommandBus` or `QueryBus` instead: each tool maps its input and session to a command or query and returns the bus's promise, and the handler does the work (`docs/architecture/nest-nx-target.md`, section 7.7).
+- A context on CQRS (checks since SW-91, narrative since SW-93, campaigns since SW-95) gives its tool class the `CommandBus` or `QueryBus` instead: each tool maps its input and session to a command or query and returns the bus's promise, and the handler does the work (`docs/architecture/nest-nx-target.md`, section 7.7).
 - Each tool is one method with `@Tool({ name, description, input, output })`, plus `isAvailable` when the tool is gated. Its parameters are the parsed input and the call's `SessionContext`; a tool that reads no input names the input parameter `_input`, and a tool that needs no session (`roll_dice`) leaves the second parameter out. The class's tools register in the order its methods are declared, and that order is part of the registration order.
 - The schemas are module-level constants (`updateSceneStateInput`, `updateSceneStateOutput`), because the method's types name them: its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`, written out.
 - A method that does synchronous work wraps it in `promiseTry` (`libs/shared/src/util/promise-try.ts`), so a thrown error becomes a rejected promise. A tool that writes several rows runs them in one `transaction.run(…)`.
@@ -364,20 +364,18 @@ The two narrative classes are split by responsibility so each file stays under 4
 - A tool reads `session.turn` only where it uses the turn, inside its transaction: the session's turn may be a getter over the turn context file (see "Play And The Application Context").
 - A method without `@Tool` is not a tool. Use `private` methods for helpers that read the class's fields, with the session as a parameter, and module-level functions for helpers that do not.
 
-From `libs/campaigns/src/presenters/mcp/scene.tools.ts`:
+From `libs/campaigns/src/presenters/mcp/scene.tools.ts`, a tool class on CQRS:
 
 ```ts
 /**
- * The tools for the session's scene state, logged in its event log, and its checkpoints, which the
- * checkpoint service saves.
+ * The tools for the session's scene, whose updates the session's event log records, and its
+ * checkpoints. Each dispatches a command or a query of the campaigns context.
  */
 @Injectable()
 export class SceneTools {
   constructor(
-    private readonly sessions: SessionRepository,
-    private readonly checkpointService: CheckpointService,
-    private readonly checkpoints: CheckpointRepository,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -386,19 +384,13 @@ export class SceneTools {
     input: updateSceneStateInput,
     output: updateSceneStateOutput
   })
-  updateSceneState(
+  async updateSceneState(
     patch: z.output<typeof updateSceneStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof updateSceneStateOutput>> {
-    return promiseTry(() => {
-      const { sessionId } = session;
-      const scene = coerceSceneState(patch, this.currentScene(sessionId));
+    const scene = await this.commandBus.execute(new UpdateSceneCommand(session, patch));
 
-      this.sessions.setSceneState(sessionId, scene);
-      this.eventLog.append(sessionId, 'scene_updated', scene);
-
-      return { ok: true as const, scene };
-    });
+    return { ok: true as const, scene };
   }
   // …
 }

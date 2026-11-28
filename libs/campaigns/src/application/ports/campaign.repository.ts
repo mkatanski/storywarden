@@ -1,7 +1,11 @@
+import type { Campaign } from '../../domain/campaign';
 import type { CampaignRecord } from '../../domain/campaign.types';
 import type { PlayMode } from '../../domain/play-mode.types';
 
-/** Input of `CampaignRepository.ensure` and `create`; the locale and active version have defaults. */
+/**
+ * Input of `CampaignRepository.ensure` and `create`; the locale and active version have defaults,
+ * and `create` picks a new id when the input has none.
+ */
 export type CampaignInput = {
   id?: string;
   name: string;
@@ -23,9 +27,11 @@ export type SetActivePolicyInput = { id: string; activePolicyVersion: number; lo
 export abstract class CampaignRepository {
   /** Adds the campaign unless its id already exists, and returns the id. */
   abstract ensure(input: CampaignInput): string;
-  /** Adds a campaign under a new id, and returns the id. */
+  /** Adds a campaign under the input's id, or a new one, and returns the id; fails on a taken id. */
   abstract create(input: CampaignInput): string;
   abstract get(id: string): CampaignRecord | null;
+  /** The campaign with the lifecycle of its policy versions, or `null` when there is none. */
+  abstract load(id: string): Campaign | null;
   /** Newest first. */
   abstract list(): CampaignRecord[];
   /** Makes an existing policy version the active one and sets the campaign's locale. */

@@ -257,9 +257,7 @@ describe('the TUI controller in a session', () => {
     ]);
     expect(controller.getView().phase).toBe('session');
 
-    session.policy.show.mockImplementationOnce(() => {
-      throw new Error('policy file missing');
-    });
+    session.policy.show.mockRejectedValueOnce(new Error('policy file missing'));
     await expect(controller.submit('/policy show')).resolves.toEqual([
       system('Error: policy file missing')
     ]);
@@ -268,9 +266,7 @@ describe('the TUI controller in a session', () => {
     const storywarden = createFakeStorywarden();
     const failing = createTuiController(storywarden);
 
-    storywarden.createCampaign.mockImplementationOnce(() => {
-      throw new Error('disk full');
-    });
+    storywarden.createCampaign.mockRejectedValueOnce(new Error('disk full'));
     await failing.submit('/campaign create');
     await failing.submit('example-fantasy@0.2.0');
     await failing.submit('Misty Vale');

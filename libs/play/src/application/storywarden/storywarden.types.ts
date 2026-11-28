@@ -1,10 +1,4 @@
-import type { QueryBus } from '@nestjs/cqrs';
-import type { TransactionRunner } from '@storywarden/core/database';
-import type {
-  CampaignPolicyFiles,
-  CampaignRepository,
-  SessionRepository
-} from '@storywarden/campaigns';
+import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { GameSystemRegistry } from '@storywarden/game-systems';
 import type { CharacterHandles } from '../characters/campaign-characters';
 import type { LiveSessions } from '../live-session/live-sessions';
@@ -16,7 +10,7 @@ import type { LiveSessionOptions } from '../live-session/live-session.types';
  */
 export type StorywardenOptions = Pick<LiveSessionOptions, 'generateCharacterSuggestion'>;
 
-/** A `campaigns` row, as the campaign repository returns it. */
+/** A `campaigns` row, as the campaigns context's commands and queries return it. */
 export type { CampaignRecord } from '@storywarden/campaigns';
 
 /**
@@ -26,13 +20,9 @@ export type { CampaignRecord } from '@storywarden/campaigns';
  */
 export type StorywardenContext = {
   options: StorywardenOptions;
-  transaction: TransactionRunner;
-  /** Dispatches the queries of the other contexts, such as game-systems' module lookups. */
-  queryBus: QueryBus;
   systems: GameSystemRegistry;
-  campaigns: CampaignRepository;
-  policyFiles: CampaignPolicyFiles;
-  sessions: SessionRepository;
+  commandBus: CommandBus;
+  queryBus: QueryBus;
   characterHandles: CharacterHandles;
   liveSessions: LiveSessions;
 };

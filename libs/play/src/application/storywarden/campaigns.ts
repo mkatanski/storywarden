@@ -1,3 +1,4 @@
+import { CreateCampaignCommand, GetCampaignQuery } from '@storywarden/campaigns';
 import { GetSystemModuleQuery } from '@storywarden/game-systems';
 import type { CampaignOnboarding, CreateCampaignInput, ResumeOutcome } from '../api/handles.types';
 import type {
@@ -6,7 +7,6 @@ import type {
   SystemNotInstalled,
   UseCaseResult
 } from '../api/results.types';
-import { createCampaignWithPolicy } from './campaign-records';
 import { createCampaignOnboarding } from './onboarding';
 import { openCampaignSession } from './session-opening';
 import { findInstalledSystem } from './systems';
@@ -19,10 +19,10 @@ import type { StorywardenContext } from './storywarden.types';
  * its policy file cannot be written, and building the onboarding handle afterwards reads and
  * writes nothing, so a failure never leaves a campaign behind that a retry would create again.
  */
-export function createCampaign(
+export async function createCampaign(
   context: StorywardenContext,
   input: CreateCampaignInput
-): UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName> {
+): Promise<UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName>> {
   const { systemId, systemVersion, playMode } = input;
   const name = input.name.trim();
 
@@ -34,12 +34,13 @@ export function createCampaign(
     return { ok: false, error: { kind: 'empty_campaign_name' } };
   }
 
-  const campaign = createCampaignWithPolicy(context, {
-    name,
-    playMode,
-    systemModuleId: systemId,
-    systemModuleVersion: systemVersion
-  });
+  const campaign = await context.commandBus.execute(
+    new CreateCampaignCommand({
+      name,
+      playMode,
+      pin: { systemModuleId: systemId, systemModuleVersion: systemVersion }
+    })
+  );
 
   return { ok: true, value: createCampaignOnboarding(context, campaign) };
 }
@@ -53,7 +54,7 @@ export async function resumeCampaign(
   context: StorywardenContext,
   campaignId: string
 ): Promise<UseCaseResult<ResumeOutcome, CampaignNotFound>> {
-  const campaign = context.campaigns.get(campaignId);
+  const campaign = await context.queryBus.execute(new GetCampaignQuery(campaignId));
 
   if (!campaign) {
     return { ok: false, error: { kind: 'campaign_not_found', campaignId } };

@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
-import { promiseTry } from '@storywarden/shared/util';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
-import { CheckpointService, PolicyService, SessionRepository } from '@storywarden/campaigns';
+import { SaveCheckpointCommand, SessionRepository } from '@storywarden/campaigns';
 import { LookUpRulesCommand } from '@storywarden/rules';
 import type { SessionHandle } from '../api/handles.types';
 import type { CampaignDraftResult } from '../api/views.types';
@@ -25,8 +24,7 @@ export class SessionHandles {
     private readonly sessions: SessionRepository,
     private readonly eventLog: EventLogRepository,
     private readonly commandBus: CommandBus,
-    private readonly policyService: PolicyService,
-    private readonly checkpointService: CheckpointService,
+    private readonly queryBus: QueryBus,
     private readonly audits: SessionAudits,
     private readonly characterHandles: CharacterHandles
   ) {}
@@ -44,15 +42,20 @@ export class SessionHandles {
         suggest: setup.generateCharacterSuggestion,
         session
       }),
-      policy: createSessionPolicy(this.policyService, session),
+      policy: createSessionPolicy(
+        { commandBus: this.commandBus, queryBus: this.queryBus },
+        session
+      ),
       runGmTurn: narration.runGmTurn,
       searchRules: async (query) => {
         const hit = (await this.commandBus.execute(new LookUpRulesCommand(session, query))).at(0);
 
         return hit ? { title: hit.title } : null;
       },
-      saveCheckpoint: (label) =>
-        promiseTry(() => ({ id: this.checkpointService.save(session, label), label })),
+      saveCheckpoint: async (label) => ({
+        id: await this.commandBus.execute(new SaveCheckpointCommand(session, label)),
+        label
+      }),
       getAudit: audit.getAudit,
       explainTurn: audit.explainTurn,
       draftCampaign: (theme) => this.draftCampaign(setup, theme),
