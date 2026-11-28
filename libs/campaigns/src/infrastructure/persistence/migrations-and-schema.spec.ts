@@ -15,9 +15,12 @@ async function createTempDatabasePath() {
   return path.join(dir, 'codex-dm.sqlite');
 }
 
-function listAppliedMigrations(db: ReturnType<typeof createDatabase>) {
+function listAppliedMigrations(
+  db: ReturnType<typeof createDatabase>,
+  table = '__drizzle_migrations'
+) {
   return (
-    db.prepare('SELECT name FROM schema_migrations ORDER BY name').all() as Array<{ name: string }>
+    db.prepare(`SELECT name FROM ${table} ORDER BY name`).all() as Array<{ name: string }>
   ).map((row) => row.name);
 }
 
@@ -45,7 +48,7 @@ describe('game database migrations', () => {
 
     runMigrations(db);
 
-    expect(listAppliedMigrations(db)).toEqual(['0001_baseline.sql']);
+    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
     expect(listTables(db)).toEqual(
       expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'runtime_characters'])
     );
@@ -60,7 +63,7 @@ describe('game database migrations', () => {
     expect(() => {
       runMigrations(db);
     }).not.toThrow();
-    expect(listAppliedMigrations(db)).toEqual(['0001_baseline.sql']);
+    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
     expect(listTables(db)).toEqual(tablesAfterFirstRun);
   });
 
@@ -84,7 +87,10 @@ describe('game database migrations', () => {
         'upgraded (unknown migrations: 0001_init.sql and 1 more). Delete it ' +
         'and start again; a new database is created on the next run.'
     );
-    expect(listAppliedMigrations(db)).toEqual(['0001_init.sql', '0002_session_scene_state.sql']);
+    expect(listAppliedMigrations(db, 'schema_migrations')).toEqual([
+      '0001_init.sql',
+      '0002_session_scene_state.sql'
+    ]);
     expect(listTables(db)).toEqual(['campaigns', 'schema_migrations']);
   });
 

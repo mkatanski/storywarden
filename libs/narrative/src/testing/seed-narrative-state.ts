@@ -1,12 +1,12 @@
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn, gameDatabaseOn } from '@storywarden/core/testing';
+import { transactionRunnerOn, gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import {
-  SqliteExplanationRepository,
-  SqliteTurnRepository,
-  SqliteEventLogRepository
+  DrizzleExplanationRepository,
+  DrizzleTurnRepository,
+  DrizzleEventLogRepository
 } from '@storywarden/audit/testing';
 import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
 import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
@@ -28,15 +28,16 @@ export function seedNarrativeState() {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
 
   const campaigns = new SqliteCampaignRepository(database);
   const characters = new SqliteCharacterRepository(database);
   const narrativeRefs = new SqliteNarrativeRefRepository(database);
   const sessions = new SqliteSessionRepository(database);
-  const turns = new SqliteTurnRepository(database);
-  const explanations = new SqliteExplanationRepository(database);
+  const turns = new DrizzleTurnRepository(drizzle);
+  const explanations = new DrizzleExplanationRepository(drizzle);
   const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
-  const eventLog = new SqliteEventLogRepository(database);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',

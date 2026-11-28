@@ -125,7 +125,7 @@ Responsibilities:
 
 ### Persistence And Audit
 
-- `libs/core/src/database/` (`DatabaseModule`, which opens and migrates the one connection of an application context and closes it with the context; the transaction runner, row parsing, migrations)
+- `libs/core/src/database/` (`DatabaseModule`, which opens and migrates the one connection of an application context and closes it with the context, and provides the Drizzle client on it; the transaction runner, the Drizzle schema of every context's tables in `schema/`, Drizzle queries and row parsing, and the migrations in drizzle-kit's folder format with their runner)
 - `libs/core/src/config/` (`ConfigModule`, which provides the configuration read from the environment)
 - repositories, each in the library that owns it
 - `libs/audit/` (event log, turns, explanations, owner audit)

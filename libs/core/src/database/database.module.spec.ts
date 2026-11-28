@@ -7,6 +7,7 @@ import { seedCampaign } from '../testing/game-db-seeds';
 import type { GameDb } from './database';
 import { DatabaseModule } from './database.module';
 import { DatabaseOptions } from './database-options';
+import { DrizzleDatabase } from './drizzle-database';
 import { GameDatabase } from './game-database';
 import { TransactionRunner } from './transaction-runner';
 
@@ -51,18 +52,20 @@ afterEach(async () => {
 });
 
 describe('DatabaseModule', () => {
-  it('provides one migrated connection to the file its options name, and a transaction runner on it', async () => {
+  it('provides one migrated connection to the file its options name, the Drizzle client and a transaction runner on it', async () => {
     const file = await createDataFile();
     const app = await createContext(file);
 
     try {
       const { connection } = app.get<GameDatabase>(GameDatabase);
+      const { db } = app.get<DrizzleDatabase>(DrizzleDatabase);
       const transactions = app.get<TransactionRunner>(TransactionRunner);
 
       expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(file);
       expect(openedConnections).toEqual([connection]);
-      expect(connection.prepare('SELECT name FROM schema_migrations').all()).toEqual([
-        { name: '0001_baseline.sql' }
+      expect(db.$client).toBe(connection);
+      expect(connection.prepare('SELECT name FROM __drizzle_migrations').all()).toEqual([
+        { name: '20261128124509_baseline' }
       ]);
       expect(() =>
         transactions.run(() => {

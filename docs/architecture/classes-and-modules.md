@@ -9,9 +9,9 @@ Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one l
 **Repositories** are everything that runs SQL: the repositories and the event log. Each is a port plus an adapter:
 
 - The port is an abstract class with abstract members only, named for its role with the `Repository` suffix (`EventLogRepository`, `TurnRepository`, `RulesRepository`), in `src/application/ports/<name>.repository.ts`, with a doc comment. Methods use method syntax (`abstract get(id: string): TurnRecord | null;`), so `unbound-method` also checks calls made through it. The types of its parameters and results sit in the port file or in `domain/`, never in `infrastructure/`. `index.ts` exports the port as a value, because it is the injection token.
-- The adapter is `Sqlite<Name>Repository` in `src/infrastructure/persistence/`: `@Injectable()`, `extends` the port, calls `super()` first, injects `GameDatabase` and reads `database.connection` in its constructor, and marks each member `override`. The library's Nest module binds the port to it with `useClass`.
+- The adapter is `Drizzle<Name>Repository` in `src/infrastructure/persistence/`: `@Injectable()`, `extends` the port, calls `super()` first, injects `DrizzleDatabase` and reads `database.db` in its constructor, and marks each member `override`. The library's Nest module binds the port to it with `useClass`. Audit's adapters are on Drizzle since SW-86; the other libraries' adapters are still `Sqlite<Name>Repository`, which injects `GameDatabase` and runs raw SQL on `database.connection`, until SW-87 to SW-90 move them. Section 8.2 of `docs/architecture/nest-nx-target.md` ("Repositories on Drizzle") has the conventions.
 
-**Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`SqliteEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
+**Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase`, `DrizzleDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`DrizzleEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteDrizzleDatabase`, `DrizzleTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
 
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `ChecksService`), with no interface and no prefix:
 
@@ -37,26 +37,26 @@ export abstract class EventLogRepository {
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
 }
 
-// libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts
+// libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.ts
 @Injectable()
-export class SqliteEventLogRepository extends EventLogRepository {
-  private readonly db: GameDb;
-  private readonly selectRecent: RowQuery<EventRow>;
-  // …
+export class DrizzleEventLogRepository extends EventLogRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectRecent = prepareRowQuery(this.db, {
-      label: 'event log',
-      row: eventRowSchema,
-      sql: `…`
-    });
-    // …
+    this.db = database.db;
   }
 
   override listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
-    return this.selectRecent.all(sessionId, limit).map(toAuditEventEntry);
+    return selectRows(
+      this.db
+        .select(EVENT_COLUMNS)
+        .from(eventLog)
+        .where(eq(eventLog.sessionId, sessionId))
+        .orderBy(desc(eventLog.id))
+        .limit(limit),
+      eventRow
+    ).map(toAuditEventEntry);
   }
   // …
 }
@@ -97,9 +97,9 @@ export class RecoveryStateService {
 
 ## File Names
 
-- A file name carries its role as a NestJS suffix, `<name>.<role>.ts` in kebab-case (`combat.service.ts`, `sqlite-turn.repository.ts`, `combat.tools.ts`, `combat.types.ts`). The list of roles is closed (`docs/architecture/nest-nx-target.md`, section 3.1); a file with another role is named after its main class (`combatant-remover.ts` holds `CombatantRemover`). Each library's phase 2 issue renamed its classes to match their files, so `sqlite-checkpoint.repository.ts` holds `SqliteCheckpointRepository`.
+- A file name carries its role as a NestJS suffix, `<name>.<role>.ts` in kebab-case (`combat.service.ts`, `drizzle-turn.repository.ts`, `combat.tools.ts`, `combat.types.ts`). The list of roles is closed (`docs/architecture/nest-nx-target.md`, section 3.1); a file with another role is named after its main class (`combatant-remover.ts` holds `CombatantRemover`). Each library's phase 2 issue renamed its classes to match their files, so `sqlite-checkpoint.repository.ts` holds `SqliteCheckpointRepository`.
 - A library's Nest module lives at the root of its `src/`, in `<library>.module.ts` (`libs/audit/src/audit.module.ts`). play's entry files, which create the application context for callers outside Nest, sit next to its module as `<name>.entry.ts` (`libs/play/src/storywarden.entry.ts`).
-- Collaborators of a split class live in a folder named after the class's file (`sqlite-turn-repository/`), with files named by responsibility.
+- Collaborators of a split class live in a folder named after the class's file (`drizzle-turn-repository/`), with files named by responsibility.
 
 ## Splitting A Large Class
 
@@ -110,7 +110,7 @@ export class RecoveryStateService {
 
 | Class                         | Folder                             | Collaborators                                                                                                                                                                               |
 | ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SqliteTurnRepository`        | `sqlite-turn-repository/`          | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
+| `DrizzleTurnRepository`       | `drizzle-turn-repository/`         | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
 | `SqliteCombatStateRepository` | `sqlite-combat-state-repository/`  | one per table: `SessionStateTable`, `ElapsedStateTable`, `CounterStateTable`, `EncounterStateTable`, `CombatantStateTable`, `CombatantSlotStateTable`, `TravelStateTable`, `RestStateTable` |
 | `NarrativeStateService`       | `narrative-state-service/`         | one per concern: `NarrativeRefs`, `RelationshipStates`, `NarrativeConsequences`, `NarrativeThreads`, `NarrativeLifecycle`, `NarrativeStateRecords`, plus `NarrativeKindCatalog`             |
 | `CombatService`               | `combat-service/command-handlers/` | `CombatCommands`, `TimeAndTravelCommands`, `RestCommands`                                                                                                                                   |
@@ -121,14 +121,14 @@ export class RecoveryStateService {
 
 ```ts
 @Injectable()
-export class SqliteTurnRepository extends TurnRepository {
-  private readonly db: GameDb;
+export class DrizzleTurnRepository extends TurnRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: TurnQueries;
   private readonly commands: TurnCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new TurnQueries(this.db);
     this.commands = new TurnCommands(this.db);
   }
@@ -147,8 +147,8 @@ export class SqliteTurnRepository extends TurnRepository {
 ## Transactions
 
 - Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository runs a campaign insert and the seed of its policy version in one transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
-- A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`. A nested call becomes a savepoint. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
-- A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` and calls `transaction.run(() => …)`. The runner is an abstract class (`libs/core/src/database/transaction-runner.ts`) whose `run` takes only synchronous work: a callback that returns a promise does not compile, because writes after an `await` would land outside the transaction. `DatabaseModule` provides it, as `SqliteTransactionRunner` over `runInTransaction`, next to the connection, and every service and tool that needs it injects it.
+- A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`, where `this.db` is its connection or its Drizzle client: both run on the one connection, so their statements share the transaction. A nested call becomes a savepoint. A Drizzle adapter does not use Drizzle's own `db.transaction`, whose statements must go through the `tx` handle it passes. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
+- A class that runs no SQL never sees `GameDb` or `DrizzleDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` and calls `transaction.run(() => …)`. The runner is an abstract class (`libs/core/src/database/transaction-runner.ts`) whose `run` takes only synchronous work: a callback that returns a promise does not compile, because writes after an `await` would land outside the transaction. `DatabaseModule` provides it, as `DrizzleTransactionRunner` over `runInTransaction`, next to the connection and the Drizzle client, and every service and tool that needs it injects it; it rolls back work forced through a cast that returns a promise.
 - In SW-65, `TransactionRunner` replaced `RecoveryTransactionRunner`, `CadenceServiceInput.transaction`, the characters service's `options.transaction` and the tool context's `ToolTransactionRunner`; SW-77 turned it from a function type into the abstract class.
 - Specs pass `transactionRunnerOn(db)` for a connection they opened, or a `PassThroughTransactionRunner` when the writes go to fakes (`@storywarden/core/testing`).
 
@@ -178,14 +178,14 @@ definitions.push((instance) => {
 
 ## Nest Modules
 
-A library has one Nest module, `<Context>Module` in `src/<library>.module.ts`. It binds each port to its adapter, provides its services and tool classes, and exports the ports, services and tool classes other libraries use; `DatabaseModule` is global, so the adapters get `GameDatabase` without an import. `PlayModule` imports it (see "Play And The Application Context"). Its module spec compiles it with `Test.createTestingModule` on an in-memory `DatabaseModule`, next to a small `@Injectable()` consumer in the testing module's `providers` that injects every exported port. `moduleRef.get` also finds a provider the module does not export, so only that consumer proves the exports: a missing one fails the compile with "Nest can't resolve dependencies".
+A library has one Nest module, `<Context>Module` in `src/<library>.module.ts`. It binds each port to its adapter, provides its services and tool classes, and exports the ports, services and tool classes other libraries use; `DatabaseModule` is global, so the adapters get `DrizzleDatabase` or `GameDatabase` without an import. `PlayModule` imports it (see "Play And The Application Context"). Its module spec compiles it with `Test.createTestingModule` on an in-memory `DatabaseModule`, next to a small `@Injectable()` consumer in the testing module's `providers` that injects every exported port. `moduleRef.get` also finds a provider the module does not export, so only that consumer proves the exports: a missing one fails the compile with "Nest can't resolve dependencies".
 
 ```ts
 @Module({
   providers: [
-    { provide: EventLogRepository, useClass: SqliteEventLogRepository },
-    { provide: TurnRepository, useClass: SqliteTurnRepository },
-    { provide: ExplanationRepository, useClass: SqliteExplanationRepository }
+    { provide: EventLogRepository, useClass: DrizzleEventLogRepository },
+    { provide: TurnRepository, useClass: DrizzleTurnRepository },
+    { provide: ExplanationRepository, useClass: DrizzleExplanationRepository }
   ],
   exports: [EventLogRepository, TurnRepository, ExplanationRepository]
 })
@@ -194,7 +194,7 @@ export class AuditModule {}
 
 | Module                                       | Binds                                                                                                                                                                                                                                                                                |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AuditModule`                                | `EventLogRepository` → `SqliteEventLogRepository`, `TurnRepository` → `SqliteTurnRepository`, `ExplanationRepository` → `SqliteExplanationRepository`                                                                                                                                |
+| `AuditModule`                                | `EventLogRepository` → `DrizzleEventLogRepository`, `TurnRepository` → `DrizzleTurnRepository`, `ExplanationRepository` → `DrizzleExplanationRepository`                                                                                                                             |
 | `RulesModule`                                | `RulesRepository` → `SqliteRulesRepository`, and `RulesTools`; imports `AuditModule`; injects `RulesSystemSource`                                                                                                                                                                    |
 | `CharactersModule`                           | the seven repository ports to their `Sqlite*` adapters, `CharacterSchemas`, `CharacterCreationConfigs` and `CharacterSheetFiles` to their `FileSystem*` adapters, the services and the seven tool classes; imports `AuditModule` and `RulesModule`                                   |
 | `CombatModule`                               | `CombatStateRepository` → `SqliteCombatStateRepository`, `ProgressionRepository` → `SqliteProgressionRepository`, the projector, `CombatService`, `CombatantRemover` and `CombatTools`; imports `AuditModule` and `CharactersModule`; exports the service, the remover and the tools |
@@ -209,7 +209,7 @@ export class AuditModule {}
 
 Before phase 2, a library had a hand-written domain module per scope, which the scope classes built with `new`; SW-82 replaced the last of them, so each library now has one Nest module (see "Nest Modules").
 
-A library's `src/index.ts` exports its Nest module, the ports and the injectable services (as values, because they are injection tokens), the data types, pure functions and the tool classes; never a `Sqlite` class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the `Sqlite` classes and anything else that only specs in other projects need: a spec elsewhere constructs `SqliteEventLogRepository` from `@storywarden/audit/testing` on `gameDatabaseOn(db)` from `@storywarden/core/testing`, and a spec inside the library imports the class's file.
+A library's `src/index.ts` exports its Nest module, the ports and the injectable services (as values, because they are injection tokens), the data types, pure functions and the tool classes; never a `Drizzle` or `Sqlite` adapter class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the adapter classes and anything else that only specs in other projects need: a spec elsewhere constructs `DrizzleEventLogRepository` from `@storywarden/audit/testing` on `drizzleDatabaseOn(db)` from `@storywarden/core/testing` (a `Sqlite*` adapter on `gameDatabaseOn(db)`), and a spec inside the library imports the class's file.
 
 ## Play And The Application Context
 
@@ -318,7 +318,7 @@ const eventLog: Pick<EventLogRepository, 'append'> = {
 };
 ```
 
-- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new SqliteEventLogRepository(gameDatabaseOn(db))`.
+- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new DrizzleEventLogRepository(drizzleDatabaseOn(db))`.
 - An `@Injectable()` service types each dependency as its class or port, because Nest injects it by that type, so its spec cannot pass a literal: `no-unsafe-class-instance-assignment` rejects it. The spec builds the real collaborators on an in-memory database, a small subclass of a port where it needs a fake one (a port is abstract, and its fake is one more adapter), and replaces one method of a real instance with `vi.spyOn` where it checks a call. characters' `testing/` has the pieces: `StaticCharactersSystemSource` and `charactersSystem` for the pinned module, `StaticAdvancementProviders`, `StaticCharacterRulesLookups` for the lookups a spec sets, `charactersCampaign` and `charactersSession` for the contexts, and `createCharacterProviders` for all of the module's providers at once. Combat's and checks' `testing/` have `StaticCombatSystemSource` and `StaticChecksSystemSource`, and checks' `createChecksService` builds its service over the profiles and subject sheets a spec hands in; campaigns' and narrative's `testing/` have `createCampaignProviders`, `createNarrativeProviders` and `StaticNarrativeSystemSource`.
 
 ## Tools

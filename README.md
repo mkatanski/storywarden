@@ -60,7 +60,9 @@ A value a variable does not take stops the app at startup with an error that nam
 
 ### Local database
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server process the GM's tools run in write to it at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server process the GM's tools run in write to it at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+
+The migrations are Drizzle's, in drizzle-kit's folder format, and each one applied is recorded in the database's `__drizzle_migrations` table. A database from before Drizzle took over, whose history is the baseline in `schema_migrations`, is adopted the first time a newer version opens it: the baseline is recorded as applied and no data changes. A version of the app from before that change can no longer open an adopted database; it fails with `table campaigns already exists` and changes nothing. A database that a newer version migrated is refused with an error that names its unknown migrations.
 
 ### Default model
 

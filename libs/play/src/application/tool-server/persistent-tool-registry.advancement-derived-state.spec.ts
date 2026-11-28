@@ -16,7 +16,7 @@ import {
   SqliteRuntimeSubjectEffectRepository,
   SqliteRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { createPersistentToolRegistry } from '../../tool-server.entry';
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { closeToolRegistries, openToolRegistry } from '../../testing/tool-registries';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -221,6 +221,7 @@ describe('createPersistentToolRegistry', () => {
     const db = createDatabase(dataFile);
     runMigrations(db);
     const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
     const combatState = new SqliteCombatStateRepository(database);
@@ -231,7 +232,7 @@ describe('createPersistentToolRegistry', () => {
     const effects = new SqliteRuntimeSubjectEffectRepository(database);
     const policyVersions = new SqlitePolicyVersionRepository(database);
     const sessions = new SqliteSessionRepository(database);
-    const turns = new SqliteTurnRepository(database);
+    const turns = new DrizzleTurnRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({

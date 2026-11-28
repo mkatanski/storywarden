@@ -1,10 +1,14 @@
 import path from 'node:path';
 import { DatabaseOptions } from '@storywarden/core/database';
-import { SqliteGameDatabase, transactionRunnerOn } from '@storywarden/core/testing';
 import {
-  SqliteEventLogRepository,
-  SqliteExplanationRepository,
-  SqliteTurnRepository
+  SqliteGameDatabase,
+  transactionRunnerOn,
+  drizzleDatabaseOn
+} from '@storywarden/core/testing';
+import {
+  DrizzleEventLogRepository,
+  DrizzleExplanationRepository,
+  DrizzleTurnRepository
 } from '@storywarden/audit/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
@@ -37,13 +41,14 @@ import { createNarrativeProviders } from '@storywarden/narrative/testing';
 export function openPlayStorage(dataFile: string) {
   const database = SqliteGameDatabase.open(dataFile);
   const databaseOptions = new DatabaseOptions(dataFile);
+  const drizzle = drizzleDatabaseOn(database.connection);
   const transaction = transactionRunnerOn(database.connection);
-  const eventLog = new SqliteEventLogRepository(database);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
   const rules = new SqliteRulesRepository(database);
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
   const rulesLookups = new RegistryCharacterRulesLookups(systems, advancementProviders);
-  const explanations = new SqliteExplanationRepository(database);
+  const explanations = new DrizzleExplanationRepository(drizzle);
   const combatState = new SqliteCombatStateRepository(database);
   const characters = createCharacterProviders({
     database,
@@ -69,7 +74,7 @@ export function openPlayStorage(dataFile: string) {
     dataDir: path.dirname(dataFile),
     transaction,
     eventLog,
-    turns: new SqliteTurnRepository(database),
+    turns: new DrizzleTurnRepository(drizzle),
     explanations,
     rules,
     systems,

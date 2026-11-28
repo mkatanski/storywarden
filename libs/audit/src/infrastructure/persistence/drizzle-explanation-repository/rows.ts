@@ -1,36 +1,40 @@
 import { z } from 'zod';
+import { turnExplanations } from '@storywarden/core/database';
 import { type OwnerAuditEntry } from '../../../domain/audit.types';
 import { visibilitySchema } from '@storywarden/shared/domain';
 
 /** A `turn_explanations` row selected with `EXPLANATION_COLUMNS`. */
-export const explanationRowSchema = z.object({
-  explanationRef: z.string(),
-  eventId: z.number().int(),
-  turnId: z.string(),
-  policyVersionId: z.number().int(),
-  // NULL is reported by `parseStateIdsJson` with the malformed-column error.
-  stateIdsJson: z.string().nullable(),
-  visibility: visibilitySchema,
-  decisionKind: z.string(),
-  summary: z.string(),
-  outcomeEventId: z.number().int().nullable(),
-  createdAt: z.string()
-});
+export const explanationRow = {
+  label: 'turn explanation',
+  row: z.object({
+    explanationRef: z.string(),
+    eventId: z.number().int(),
+    turnId: z.string(),
+    policyVersionId: z.number().int(),
+    // NULL is reported by `parseStateIdsJson` with the malformed-column error.
+    stateIdsJson: z.string().nullable(),
+    visibility: visibilitySchema,
+    decisionKind: z.string(),
+    summary: z.string(),
+    outcomeEventId: z.number().int().nullable(),
+    createdAt: z.string()
+  })
+};
 
-export type ExplanationRow = z.infer<typeof explanationRowSchema>;
+type ExplanationRow = z.infer<typeof explanationRow.row>;
 
-export const EXPLANATION_COLUMNS = `
-  explanation_ref AS explanationRef,
-  event_log_id AS eventId,
-  turn_explanations.turn_id AS turnId,
-  turn_explanations.policy_version_id AS policyVersionId,
-  turn_explanations.state_ids_json AS stateIdsJson,
-  turn_explanations.visibility AS visibility,
-  turn_explanations.decision_kind AS decisionKind,
-  turn_explanations.summary AS summary,
-  turn_explanations.outcome_event_id AS outcomeEventId,
-  turn_explanations.created_at AS createdAt
-`;
+export const EXPLANATION_COLUMNS = {
+  explanationRef: turnExplanations.explanationRef,
+  eventId: turnExplanations.eventLogId,
+  turnId: turnExplanations.turnId,
+  policyVersionId: turnExplanations.policyVersionId,
+  stateIdsJson: turnExplanations.stateIdsJson,
+  visibility: turnExplanations.visibility,
+  decisionKind: turnExplanations.decisionKind,
+  summary: turnExplanations.summary,
+  outcomeEventId: turnExplanations.outcomeEventId,
+  createdAt: turnExplanations.createdAt
+};
 
 function parseStateIdsJson(stateIdsJson: string | null): string[] {
   if (stateIdsJson === null) {

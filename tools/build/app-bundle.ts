@@ -1,23 +1,31 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin, type RolldownOptions } from 'rolldown';
 
-/** The SQL migrations, which `libs/core/src/database/database.ts` reads from a folder next to itself. */
+/**
+ * The migrations, which `libs/core/src/database/migration-runner.ts` reads from a folder next to
+ * itself: one folder per migration in drizzle-kit's format, each with its `migration.sql`.
+ */
 const MIGRATIONS_DIR = new URL('../../libs/core/src/database/migrations/', import.meta.url);
 
 /**
- * Emits the migrations into `dist/migrations/`. Bundled, the database code's `import.meta.url` is
- * the bundle's, so that is where it looks for them.
+ * Emits each migration's `migration.sql` into `dist/migrations/<migration>/`. Bundled, the
+ * database code's `import.meta.url` is the bundle's, so that is where it looks for them. The
+ * snapshots next to them are drizzle-kit's, which nothing reads at run time.
  */
 function copyMigrations(): Plugin {
   return {
     name: 'storywarden:copy-migrations',
     generateBundle() {
-      for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith('.sql'))) {
-        this.emitFile({
-          type: 'asset',
-          fileName: `migrations/${file}`,
-          source: readFileSync(new URL(file, MIGRATIONS_DIR))
-        });
+      for (const migration of readdirSync(MIGRATIONS_DIR)) {
+        const sql = new URL(`${migration}/migration.sql`, MIGRATIONS_DIR);
+
+        if (existsSync(sql)) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `migrations/${migration}/migration.sql`,
+            source: readFileSync(sql)
+          });
+        }
       }
     }
   };

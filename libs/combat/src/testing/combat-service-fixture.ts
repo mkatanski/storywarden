@@ -4,9 +4,10 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn
+  gameDatabaseOn,
+  drizzleDatabaseOn
 } from '@storywarden/core/testing';
-import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
+import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import {
   CharacterEffectExpiry,
   CharacterScope,
@@ -41,9 +42,10 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   runMigrations(db);
 
   const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
-  const turns = new SqliteTurnRepository(database);
-  const eventLog = new SqliteEventLogRepository(database);
+  const turns = new DrizzleTurnRepository(drizzle);
+  const eventLog = new DrizzleEventLogRepository(drizzle);
   const progression = new SqliteProgressionRepository(database);
   const combatState = new SqliteCombatStateRepository(database);
   const characters = new SqliteCharacterRepository(database);

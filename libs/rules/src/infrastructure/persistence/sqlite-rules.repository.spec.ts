@@ -816,31 +816,11 @@ describe('SqliteRulesRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const service = new SqliteRulesRepository(
-      gameDatabaseOn({
-        exec: db.exec.bind(db),
-        prepare(sql: string) {
-          const statement = db.prepare(sql);
+    const service = new SqliteRulesRepository(gameDatabaseOn(db));
 
-          if (sql.includes('MATCH')) {
-            return {
-              run: statement.run.bind(statement),
-              get: statement.get.bind(statement),
-              all() {
-                throw new Error('no such table: rules_sections_fts');
-              }
-            };
-          }
-
-          return statement;
-        },
-        transaction: db.transaction.bind(db),
-        get open() {
-          return db.open;
-        },
-        close: db.close.bind(db)
-      })
-    );
+    // The search statements are prepared already; SQLite prepares them again on the next run,
+    // which fails with an error that is not an FTS syntax error.
+    db.exec('DROP TABLE rules_sections_fts');
 
     expect(() => service.search('stealth')).toThrow('no such table: rules_sections_fts');
   });

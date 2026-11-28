@@ -11,6 +11,7 @@
   "include": [
     "tools/build",
     "vitest.config.mts",
+    "drizzle.config.ts",
     "apps/*/rolldown.config.ts",
     "apps/*/package.json",
     "apps/*/vitest.config.mts",

@@ -1,0 +1,2 @@
+# drizzle-kit writes each migration's snapshot.json; GitHub collapses them in reviews.
+libs/core/src/database/migrations/*/snapshot.json linguist-generated=true
