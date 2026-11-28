@@ -212,8 +212,9 @@ export function runMigrations(db: GameDb, folder: URL = MIGRATIONS_FOLDER): void
   const migrations = readMigrationFiles({ migrationsFolder: fileURLToPath(folder) });
 
   // A database that is up to date takes no write lock, so a process that starts while another
-  // one writes does not wait.
-  if (isEmpty(planMigrations(db, migrations))) {
+  // one writes does not wait. The deferred transaction only reads, so the history comes from one
+  // snapshot even if another process migrates in the meantime.
+  if (isEmpty(db.transaction(() => planMigrations(db, migrations)).deferred())) {
     return;
   }
 

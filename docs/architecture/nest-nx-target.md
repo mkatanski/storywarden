@@ -1303,8 +1303,20 @@ error texts and transaction boundaries.
   database does not constrain (`event_log.visibility`).
 - An insert names the columns the old `INSERT` named. Drizzle writes every column: `NULL` for an
   omitted nullable one, and the schema's default for an omitted one with a default, which the
-  schema spec pins to the database's. Take an inserted id from `lastInsertRowid` as before; no
-  `.returning()`, which changes the SQL.
+  schema spec pins to the database's. Take an inserted id from `lastInsertRowid` as before. Use
+  `.returning({ … })` only where the old SQL had `RETURNING` (combat's progression repository),
+  and read it through `selectRow` or `selectRows`.
+- Conflict clauses keep their exact semantics:
+  - `ON CONFLICT (a, b) DO UPDATE SET c = excluded.c` becomes
+    ``.onConflictDoUpdate({ target: [t.a, t.b], set: { c: sql`excluded.c` } })``, with every
+    `excluded.` reference and every other `SET` term (`` updatedAt: sql`CURRENT_TIMESTAMP` ``) of
+    the old statement.
+  - `INSERT OR REPLACE` and `INSERT OR IGNORE` stay whole raw statements,
+    ``runStatement({ run: () => this.db.run(sql`INSERT OR REPLACE …`) })``. `OR REPLACE` deletes
+    the conflicting row first, so its `ON DELETE CASCADE` children go too (a replaced
+    `compendium_records` row takes its `compendium_facets` with it), which `onConflictDoUpdate`
+    does not do, and the insert builder has no `orReplace`. `OR IGNORE` also skips rows that break `NOT NULL` or `CHECK`, while
+    `onConflictDoNothing()` skips only uniqueness conflicts.
 - An update sets an expression with `sql`: `` completedAt: sql`CURRENT_TIMESTAMP` ``, or
   `` gmResponseEventId: sql`COALESCE(${turns.gmResponseEventId}, ${eventId})` ``.
 - Transactions keep their boundaries: `runInTransaction(this.db, () => …)` with the Drizzle client,

@@ -22,8 +22,9 @@ export class DrizzleTransactionRunner extends TransactionRunner {
     return runInTransaction(this.db, () => {
       const result = work();
 
-      // The type rejects async work. Work forced through a cast would commit at its first `await`
-      // and run the rest outside the transaction, so its synchronous part is rolled back instead.
+      // The type rejects async work. better-sqlite3 itself rolls back work forced through a cast,
+      // with "Transaction function cannot return a promise"; this check only replaces that message
+      // with a clearer one.
       if (result instanceof Promise) {
         throw new TypeError('Transaction work must be synchronous');
       }
