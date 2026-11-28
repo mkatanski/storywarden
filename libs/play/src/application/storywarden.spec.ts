@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it } from 'vitest';
+import type { INestApplicationContext } from '@nestjs/common';
+import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
-import type { AppScope } from './scopes/app.scope';
+import { GameDatabase } from '@storywarden/core/database';
+import { AppScope } from './scopes/app.scope';
 import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { parseGmInput } from '../testing/gm-input';
@@ -624,6 +626,21 @@ describe('openStorywarden', () => {
 
     // The session has no connection of its own, so the facade's dispose releases it too.
     expect(() => session.getAudit()).toThrow('The database connection is not open');
+  });
+
+  it('closes its application context when building the facade on it fails', async () => {
+    let created: INestApplicationContext | undefined;
+    const fromContext = vi.spyOn(AppScope, 'fromContext').mockImplementationOnce((app) => {
+      created = app;
+      throw new Error('scope failed');
+    });
+
+    try {
+      await expect(open(await createTempDir())).rejects.toThrow('scope failed');
+      expect(created?.get<GameDatabase>(GameDatabase).connection.open).toBe(false);
+    } finally {
+      fromContext.mockRestore();
+    }
   });
 
   it('closes its application context on dispose, and disposing twice is safe', async () => {

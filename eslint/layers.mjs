@@ -141,7 +141,8 @@ function layerPatterns(layer, withPorts) {
       : []),
     // `index.ts` and the module files at the library's root re-export or wire every layer. No index
     // or module file inside a layer has a folder next to it (tools/architecture pins that), so a
-    // climb onto one always leaves the layer.
+    // climb onto one always leaves the layer. The one other root file, play's staged
+    // `play-application.ts`, stays importable; tools/architecture pins that no other appears.
     pattern(
       '^(?:\\.\\./)+(?:index|[\\w.-]+\\.module)$|^\\.\\.(?:/\\.\\.)*/?$',
       `${layer}/ imports no file at the root of its library: index.ts and the module files reach every layer.`

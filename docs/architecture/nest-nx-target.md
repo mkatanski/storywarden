@@ -592,10 +592,22 @@ export class SqliteEventLogRepository extends EventLogRepository {
 Adapters `extends` the port. `strictTypeChecked` includes
 `@typescript-eslint/no-unsafe-class-instance-assignment` (typescript-eslint 8.74), which reports
 any value used where an instance of a class is expected unless that class or a subclass created
-it: an object literal, and an instance of a class that only `implements` the port. The port has no
-constructor, so an adapter's constructor only adds `super()`. SW-77 changed this from `implements`
-(see "How SW-77 applied it", section 14). `app.get()` and `moduleRef.get()` return `any` for an
-abstract token, so pass the type: `app.get<EventLogRepository>(EventLogRepository)`.
+it: an object literal, and an instance of a class that only `implements` the port. Nest's own
+wiring (`useClass`, `useValue`, `useExisting`) never trips it, but the scope classes and the specs
+hand instances over by hand, so the rule holds for every port. SW-77 changed this from
+`implements` (see "How SW-77 applied it", section 14). The rules:
+
+- **A port has abstract members only:** no constructor, no fields, no concrete methods.
+- **An adapter extends exactly one port**, calls `super()` first in its constructor, and marks each
+  member it implements `override`.
+- **A class that serves several ports extends none of them.** `GameSystemRegistry` (5.3) answers
+  every system port. Each port gets a thin adapter that extends it and delegates to the class, and
+  the binding uses `useClass` with that adapter, never `useExisting` with the class (5.4).
+- **A value Nest provides under a class token is an instance of that class**, built with `new`
+  (`AppConfig`, `DatabaseOptions`), not a plain object of its shape.
+
+`app.get()` and `moduleRef.get()` return `any` for an abstract token, so pass the type:
+`app.get<EventLogRepository>(EventLogRepository)`.
 
 Ports that exist today move as follows: each repository interface leaves its SQLite file for
 `application/ports/<name>.repository.ts` (the file map's note on each repository names it); each
@@ -716,8 +728,25 @@ export abstract class CombatSystemSource {
 }
 ```
 
-`GameSystemRegistry` satisfies every port, because `LoadedSystemModule` has every shape. The
-bindings live in `ContextPortsModule` (5.4).
+`LoadedSystemModule` has every shape, so `GameSystemRegistry` can answer every port, but it
+extends none of them (4.2). Each port gets a thin adapter in game-systems that extends the port and
+delegates to the registry:
+
+```ts
+// libs/game-systems/src/infrastructure/system-sources/registry-combat-system-source.ts (SW-81)
+@Injectable()
+export class RegistryCombatSystemSource extends CombatSystemSource {
+  constructor(private readonly registry: GameSystemRegistry) {
+    super();
+  }
+
+  override get(pin: SystemModulePin): CombatSystem {
+    return this.registry.get(pin);
+  }
+}
+```
+
+The bindings live in `ContextPortsModule` (5.4).
 
 ### 5.4 Ports implemented by a context that depends on the consumer
 
@@ -735,13 +764,13 @@ context fails at bootstrap. So SW-77 creates `ContextPortsModule` empty and `Pla
 it, and each phase 2 issue adds the bindings of the ports its newly converted providers inject, in
 the same PR:
 
-| Issue | Adds                                                                                                                                                                                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SW-79 | `AdvancementProviders` → `BuiltInAdvancementProviders`; imports `GameSystemsModule`                                                                                                       |
-| SW-80 | `CharactersSystemSource` → `GameSystemRegistry`; `CombatantRemoval` as a stopgap factory, because combat is not a Nest module yet                                                         |
-| SW-81 | `CombatSystemSource`, `ChecksSystemSource` → `GameSystemRegistry`; replaces the stopgap with `useExisting: CombatantRemover` and imports `CombatModule`, which exports `CombatantRemover` |
-| SW-82 | `NarrativeSystemSource` → `GameSystemRegistry`                                                                                                                                            |
-| SW-83 | `RulesSystemSource` → `GameSystemRegistry`, for the rules tools once they read the pack from the call's session                                                                           |
+| Issue | Adds                                                                                                                                                                                         |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SW-79 | `AdvancementProviders` → `BuiltInAdvancementProviders`; imports `GameSystemsModule`                                                                                                          |
+| SW-80 | `CharactersSystemSource` → `RegistryCharactersSystemSource`; `CombatantRemoval` as a stopgap factory, because combat is not a Nest module yet                                                |
+| SW-81 | `CombatSystemSource`, `ChecksSystemSource` → their registry adapters; replaces the stopgap with `useExisting: CombatantRemover` and imports `CombatModule`, which exports `CombatantRemover` |
+| SW-82 | `NarrativeSystemSource` → `RegistryNarrativeSystemSource`                                                                                                                                    |
+| SW-83 | `RulesSystemSource` → `RegistryRulesSystemSource`, for the rules tools once they read the pack from the call's session                                                                       |
 
 The stopgap of SW-80 builds today's remover on the shared connection, as `AppScope` does now:
 
@@ -762,13 +791,15 @@ After SW-83 the module reads:
 @Module({
   imports: [GameSystemsModule, CombatModule],
   providers: [
+    // A class that serves one port extends it, so the alias hands out the same instance.
     { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
-    { provide: CharactersSystemSource, useExisting: GameSystemRegistry },
-    { provide: CombatSystemSource, useExisting: GameSystemRegistry },
-    { provide: ChecksSystemSource, useExisting: GameSystemRegistry },
-    { provide: NarrativeSystemSource, useExisting: GameSystemRegistry },
-    { provide: RulesSystemSource, useExisting: GameSystemRegistry },
-    { provide: CombatantRemoval, useExisting: CombatantRemover }
+    { provide: CombatantRemoval, useExisting: CombatantRemover },
+    // The registry serves every system port, so each port gets its own delegating adapter (5.3).
+    { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
+    { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
+    { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
+    { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
+    { provide: RulesSystemSource, useClass: RegistryRulesSystemSource }
   ],
   exports: [
     AdvancementProviders,
@@ -783,7 +814,7 @@ After SW-83 the module reads:
 export class ContextPortsModule {}
 ```
 
-Each phase 2 issue's module spec proves that the application context resolves the aliases it
+Each phase 2 issue's module spec proves that the application context resolves the bindings it
 added. A context's own module spec provides the ports its module needs with a small global module
 from its own `testing/` folder (for example `provideCombatPorts({ systems })`).
 
@@ -834,8 +865,18 @@ SW-82, SW-83). The rules, set by SW-77:
   `createPlayApplication` in `libs/play/src/play-application.ts`, a file next to the module: the
   layer rule keeps every layer away from `index.ts` and the module files, and the entry points sit
   in `application/`. That holds while `PlayModule` wires no provider of play's own layers: once
-  SW-83 adds them, the context creation has to leave `application/`, or the import becomes a
-  cycle.
+  SW-83 adds them, the import would become a cycle. So SW-83 moves the functions that create a
+  context into entry files at the library root, next to `play.module.ts`, which may import every
+  layer, and drops `play-application.ts` from the staged root files that `tools/architecture`
+  pins (`layers.spec.ts`); SW-84 and SW-85 then hand the context creation to the apps' root
+  modules.
+- **No fallible work at bootstrap after the database.** Nest closes nothing when a provider fails
+  at bootstrap, and the rejected promise gives no context to close. `PlayModule` builds the
+  configuration and the agent runtime before it opens the database (section 14, "How SW-77 applied
+  it"). A provider built after it, such as a repository that prepares its statements, does no work
+  that can fail on data, files or the network in its constructor or factory: preparing a statement
+  against the migrated schema fails only on a programming error. Work that can fail runs on first
+  use.
 - **Scope classes read providers.** Until SW-83, the scope classes stay. They read every provider
   that is already a Nest provider from that context (`app.get<EventLogRepository>(EventLogRepository)`),
   and build the rest with `new`, as today.
@@ -1666,19 +1707,24 @@ Where putting the core on Nest forced a choice the sections above leave open, or
   does an object literal. `CodexRuntime`, `SqliteGameDatabase` and `SqliteTransactionRunner`
   extend their port, and the scripted runtime of `@storywarden/core/testing` is a class too. Specs
   take `transactionRunnerOn(db)` or a `PassThroughTransactionRunner` from there instead of a
-  literal runner. Two consequences for later issues: a value that Nest reads by a class token is
-  an instance of that class (`DatabaseOptions` is a concrete class with the file as its one field),
-  and a class that serves several ports, such as `GameSystemRegistry` (5.3), cannot extend them
-  all. Nest's `useExisting` alias still works at run time, but code that hands the registry over
-  where a port is typed fails the rule, so SW-79 to SW-83 choose how each port reaches it, for
-  example a small adapter per port that delegates to the registry.
+  literal runner. 4.2 lists the rules that follow for SW-78 to SW-83: ports with abstract members
+  only, one port per adapter, a delegating adapter per port for a class that serves several
+  (`GameSystemRegistry`, 5.3 and 5.4), and an instance, not a plain object, under every class
+  token: `AppConfig` and `DatabaseOptions` are concrete classes that `loadConfig` and the options
+  factory build with `new`.
+- **The rule's blind spot.** The rule treats a value of a mapped type as an instance, and zod's
+  inferred output types are mapped types. A zod-parsed object returned as a class, or a
+  `Pick<SomeClass, ...>` passed for one, gets through without being an instance. Do not rely on
+  that: build the instance.
 - **Nest's options.** `NestFactory.createApplicationContext` types its options as the class
-  `NestApplicationContextOptions`, which `@nestjs/common` exports only as a type from its internal
-  entry point, so the rule rejects an options literal. `createPlayApplication` passes a constant
-  typed `Pick<NestApplicationOptions, 'logger' | 'abortOnError'>` (`logger: false`, because the TUI
-  and the MCP server own stdout; `abortOnError: false`, so a failed bootstrap rejects instead of
-  ending the process). The core module specs compile their module with `Test.createTestingModule`,
-  which takes no options.
+  `NestApplicationContextOptions`, so the rule rejects an options literal. `@nestjs/common` marks
+  the class as public API but exports it from its index only as a type, so
+  `createPlayApplication` imports it from its own module
+  (`@nestjs/common/interfaces/nest-application-context-options.interface`, which the package's
+  `exports` map serves) and builds an instance: `logger: false`, because the TUI and the MCP server
+  own stdout; `abortOnError: false`, so a failed bootstrap rejects instead of ending the process.
+  The core module specs compile their module with `Test.createTestingModule`, which takes no
+  options.
 - **The entry points are async.** Creating a context is, so `openStorywarden`,
   `createLiveSession`, `openSessionToolRegistry` and `createPersistentToolRegistry` return promises,
   and the facade's `dispose()`, a standalone session's `close()` and the tools' `close()` return
@@ -1688,19 +1734,30 @@ Where putting the core on Nest forced a choice the sections above leave open, or
   their providers concurrently. The connection is the one resource a context holds, so `PlayModule`
   makes the database options factory inject the `AgentRuntime` as well as `AppConfig`: the
   configuration and the runtime are built, or fail, before the database opens. A failed migration
-  closes the connection inside `SqliteGameDatabase.open`.
-- **Configuration.** `AppConfig` is an abstract class, the token `ConfigModule.forRoot(env)`
-  provides `loadConfig(env)` under; the context reads the environment it is given, never
-  `process.env` itself. A value a variable does not take now fails with an error that names the
+  closes the connection inside `SqliteGameDatabase.open`. Providers built after the database do no
+  fallible work at bootstrap (5.7).
+- **No signal handling yet.** No entry point calls `enableShutdownHooks`, so SIGTERM and SIGHUP end
+  a process without closing its context, as before SW-77; under WAL that loses no committed data.
+  The entry points are library functions: specs create many contexts, and process listeners per
+  context would pile up there, and the TUI handles Ctrl+C itself. Signal handling goes with the
+  apps' root modules in SW-84 (TUI) and SW-85 (MCP server), once each app owns its context.
+- **One staged root file.** The entry points sit in `application/`, which the layer rule keeps
+  away from the module files, so they create the context through `play-application.ts`, a file at
+  play's root. `tools/architecture` (`layers.spec.ts`) pins it as the only root file of any
+  library besides `index.ts`, the module files and their specs; SW-83 removes it (5.7).
+- **Configuration.** `AppConfig` is a class, built by `loadConfig(env)`, and the token
+  `ConfigModule.forRoot(env)` provides it under; the context reads the environment it is given,
+  never `process.env` itself. A value a variable does not take now fails with an error that names the
   variable and its values (`readEnvChoice`, SW-59 item 3); the text for a missing API key stays.
   The MCP server process creates its context with an empty environment: its data file comes from
   its arguments, and it runs no agent.
 - **The database file.** `DatabaseModule.forRootAsync({ imports, inject, useFactory })` gets the
   file from a factory. `PlayModule` takes the entry point's `dataFile` or the configured data
-  directory's `codex-dm.sqlite`. Every connection now sets `busy_timeout` (5 s) and the WAL journal
-  mode next to `foreign_keys` (SW-28), because the MCP server process writes to the same file as
-  the app; `database.concurrency.spec.ts` holds the write lock in a worker thread to prove that a
-  write waits for it, and fails without the timeout.
+  directory's `codex-dm.sqlite`. Every connection now uses the WAL journal mode (SW-28), because
+  the MCP server process writes to the same file as the app, and it pins `busy_timeout` at 5 s,
+  which is also better-sqlite3's default, next to `foreign_keys`. `database.concurrency.spec.ts`
+  holds the write lock in a worker thread, released through a shared flag: a read goes through, a
+  write waits for the lock, and without the timeout it fails at once.
 - **Releasing.** The facade, a standalone live session, the MCP tool server and each module example
   close their context when they close, and when their setup or a startup check fails (SW-71). The
   MCP server process closes it when Codex closes its stdin. The `AgentRuntime` holds nothing to
@@ -1713,12 +1770,12 @@ Where putting the core on Nest forced a choice the sections above leave open, or
   method only for the base event type. Their constructors and that of `ValueObject` are public, so
   a subclass without its own parameters needs no constructor (`no-useless-constructor`). The
   entity base waits for SW-91 (1.5).
-- **Bundles.** Nest is part of every bundle: `DatabaseModule`'s decorators run when
-  `@storywarden/core/database` loads, even in module-check. The TUI keeps `@nestjs/common` and
-  `@nestjs/core` external and module-check `@nestjs/common`, as their `package.json` files list;
-  the MCP server bundles Nest and keeps only the optional packages Nest loads on demand external
-  (`@nestjs/microservices`, `@nestjs/platform-express`, `@nestjs/websockets`, `class-transformer`,
-  `class-validator`).
+- **Bundles.** Every app loads Nest: `DatabaseModule`'s decorators run when
+  `@storywarden/core/database` loads, even in module-check. The TUI and module-check keep
+  `@nestjs/common`, `@nestjs/core` and `@nestjs/cqrs` external, as their `package.json` files list,
+  so neither bundles a copy of Nest or rxjs; the MCP server bundles Nest and keeps only the
+  optional packages Nest loads on demand external (`@nestjs/microservices`,
+  `@nestjs/platform-express`, `@nestjs/websockets`, `class-transformer`, `class-validator`).
 - **Test time.** The spike's estimate held: each Vitest worker now loads Nest's packages once, which
   shows as a larger import share per project, and a context per test costs little. `npm test`
   without the cache took 24.2 s for 1399 tests before and 20.7 s for 1433 tests after, on the same

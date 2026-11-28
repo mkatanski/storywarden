@@ -1,5 +1,5 @@
 import { loadAiConfig } from '../ai/ai-config';
-import type { AppConfig } from './app-config';
+import { AppConfig } from './app-config';
 import { appConfigSchema } from './app-config.types';
 import type { EnvInput } from './env-input';
 
@@ -10,8 +10,10 @@ export type { EnvInput } from './env-input';
  * error that names the variable.
  */
 export function loadConfig(env: EnvInput): AppConfig {
-  return appConfigSchema.parse({
+  const { dataDir, ai } = appConfigSchema.parse({
     ai: loadAiConfig(env),
     dataDir: env.CODEX_DM_DATA_DIR?.trim() || '.codex-dm-data'
   });
+
+  return new AppConfig(dataDir, ai);
 }

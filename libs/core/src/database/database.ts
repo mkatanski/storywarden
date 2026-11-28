@@ -37,15 +37,19 @@ const Database = createRequire(import.meta.url)('better-sqlite3') as new (
 const databaseListRowSchema = z.object({ name: z.string(), file: z.string() });
 const migrationRowSchema = z.object({ name: z.string() });
 
-/** How long a statement waits for another connection's lock before it fails as busy. */
+/**
+ * How long a statement waits for another connection's lock before it fails as busy. It equals
+ * better-sqlite3's default; the connection sets it anyway, so the wait does not depend on the
+ * driver's.
+ */
 export const BUSY_TIMEOUT_MS = 5000;
 
 /**
  * Opens a connection to the database at `filename` (`:memory:` for an in-memory one), creating
- * its folder. The MCP server process writes to the same file as the app, so the connection waits
- * up to `BUSY_TIMEOUT_MS` for the other one's lock instead of failing at once, and the file uses
- * write-ahead logging, which lets one connection read while the other writes. An in-memory
- * database keeps its own journal mode. Foreign keys are enforced.
+ * its folder. The MCP server process writes to the same file as the app, so the file uses
+ * write-ahead logging, which lets one connection read while the other writes, and a write waits up
+ * to `BUSY_TIMEOUT_MS` for the other one's lock instead of failing at once. An in-memory database
+ * keeps its own journal mode. Foreign keys are enforced.
  */
 export function createDatabase(filename: string): GameDb {
   if (filename !== ':memory:') {
@@ -54,7 +58,7 @@ export function createDatabase(filename: string): GameDb {
 
   const db = new Database(filename);
 
-  // The busy timeout comes first, so switching the journal mode also waits for a lock.
+  // The busy timeout comes first, so switching the journal mode waits for a lock too.
   db.exec(`PRAGMA busy_timeout = ${String(BUSY_TIMEOUT_MS)}`);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');

@@ -16,28 +16,35 @@ export type { StorywardenOptions } from './storywarden/storywarden.types';
  * built MCP server at the paths the app passes in. The facade creates the process's one
  * application context, with its database connection and agent runtime, and every onboarding
  * handle, session handle and studio it opens shares them. `dispose()` closes the context, after
- * which none of them can be used; disposing twice is safe.
+ * which none of them can be used; disposing twice is safe. When building the facade on the context
+ * fails, the context is closed before the error is rethrown.
  */
 export async function openStorywarden(
   env: EnvInput,
   options: StorywardenOptions
 ): Promise<Storywarden> {
   const app = await createPlayApplication({ env, agentRuntime: options.agentRuntime });
-  const appScope = AppScope.fromContext(app);
-  const context: StorywardenContext = {
-    env,
-    // The context's runtime: the injected one, or the configured provider's.
-    options: { ...options, agentRuntime: app.get<AgentRuntime>(AgentRuntime) },
-    appScope,
-    // Built once per process in game-systems; every module this facade loads is checked against it.
-    advancementProviders: builtInAdvancementProviders
-  };
 
-  return {
-    listSystems: () => listSystemSummaries(options.systemsRoot, context.advancementProviders),
-    listCampaigns: () => listCampaignSummaries(appScope.campaign),
-    createCampaign: (input) => createCampaign(context, input),
-    resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),
-    dispose: () => app.close()
-  };
+  try {
+    const appScope = AppScope.fromContext(app);
+    const context: StorywardenContext = {
+      env,
+      // The context's runtime: the injected one, or the configured provider's.
+      options: { ...options, agentRuntime: app.get<AgentRuntime>(AgentRuntime) },
+      appScope,
+      // Built once per process in game-systems; every module this facade loads is checked against it.
+      advancementProviders: builtInAdvancementProviders
+    };
+
+    return {
+      listSystems: () => listSystemSummaries(options.systemsRoot, context.advancementProviders),
+      listCampaigns: () => listCampaignSummaries(appScope.campaign),
+      createCampaign: (input) => createCampaign(context, input),
+      resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),
+      dispose: () => app.close()
+    };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
 }

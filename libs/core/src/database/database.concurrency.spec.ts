@@ -7,17 +7,20 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUSY_TIMEOUT_MS, createDatabase, type GameDb } from './database';
 
-// A second connection in another thread: it takes the write lock, reports it, holds it for
-// `holdMs` and commits. better-sqlite3 blocks its thread while it waits for a lock, so the other
-// connection has to live in another thread for the two to overlap.
+// A second connection in another thread: it takes the write lock, reports it, and holds it until
+// the main thread signals, then for `holdAfterSignalMs` more, and commits. better-sqlite3 blocks
+// its thread while it waits for a lock, so the other connection has to live in another thread for
+// the two to overlap, and the signal is a shared flag rather than a message.
 const LOCK_HOLDER = `
 const { parentPort, workerData } = require('node:worker_threads');
 const Database = require(workerData.driver);
 const db = new Database(workerData.file);
+const signal = new Int32Array(workerData.signal);
 db.exec('BEGIN IMMEDIATE');
 db.prepare("INSERT INTO notes (text) VALUES ('worker')").run();
 parentPort.postMessage('locked');
-Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.holdMs);
+Atomics.wait(signal, 0, 0);
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.holdAfterSignalMs);
 db.exec('COMMIT');
 db.close();
 `;
@@ -38,20 +41,32 @@ async function createNotesDatabase() {
 }
 
 /**
- * Starts the lock holder on `file` and resolves once it holds the write lock, with a promise of
- * the moment it has committed and closed. The promise sits in an object, because an async function
- * that returned it would wait for it.
+ * Starts the lock holder on `file` and resolves once it holds the write lock. `signal()` lets it go
+ * on; `released` settles once it has committed and closed. Both sit in an object, because an async
+ * function that returned the promise would wait for it.
  */
-async function holdWriteLock(file: string, holdMs: number) {
+async function holdWriteLock(file: string, holdAfterSignalMs: number) {
+  const signal = new Int32Array(new SharedArrayBuffer(4));
   const worker = new Worker(LOCK_HOLDER, {
     eval: true,
-    workerData: { driver: createRequire(import.meta.url).resolve('better-sqlite3'), file, holdMs }
+    workerData: {
+      driver: createRequire(import.meta.url).resolve('better-sqlite3'),
+      file,
+      signal: signal.buffer,
+      holdAfterSignalMs
+    }
   });
   const released = once(worker, 'exit');
 
   await once(worker, 'message');
 
-  return { released };
+  return {
+    signal() {
+      Atomics.store(signal, 0, 1);
+      Atomics.notify(signal, 0);
+    },
+    released
+  };
 }
 
 function readPragma(db: GameDb, pragma: string) {
@@ -82,15 +97,17 @@ describe('createDatabase', () => {
     expect(readPragma(db, 'journal_mode')).toEqual({ journal_mode: 'memory' });
   });
 
-  it("waits for another connection's write lock instead of failing", async () => {
+  it("reads while another connection writes, and waits for that connection's write lock", async () => {
     const { db, file } = await createNotesDatabase();
-    const { released } = await holdWriteLock(file, 300);
+    const lock = await holdWriteLock(file, 100);
 
-    // While the other connection writes, this one still reads the last committed state.
+    // The reader is not blocked, and sees only what was committed.
     expect(db.prepare('SELECT text FROM notes').all()).toEqual([]);
 
+    // The holder keeps the lock for 100 ms after this signal, while the insert below waits for it.
+    lock.signal();
     db.prepare("INSERT INTO notes (text) VALUES ('main')").run();
-    await released;
+    await lock.released;
 
     expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([
       { text: 'worker' },
@@ -100,13 +117,17 @@ describe('createDatabase', () => {
 
   it('fails at once as locked without the busy timeout', async () => {
     const { db, file } = await createNotesDatabase();
-    const { released } = await holdWriteLock(file, 300);
+    const lock = await holdWriteLock(file, 0);
 
     db.exec('PRAGMA busy_timeout = 0');
 
-    expect(() => db.prepare("INSERT INTO notes (text) VALUES ('main')").run()).toThrow(
-      'database is locked'
-    );
-    await released;
+    try {
+      expect(() => db.prepare("INSERT INTO notes (text) VALUES ('main')").run()).toThrow(
+        'database is locked'
+      );
+    } finally {
+      lock.signal();
+    }
+    await lock.released;
   });
 });
