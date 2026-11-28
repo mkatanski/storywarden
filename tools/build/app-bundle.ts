@@ -38,8 +38,9 @@ export function defineAppBundle({ input, external }: AppBundleOptions): Rolldown
   return defineConfig({
     input,
     platform: 'node',
-    // Oxc compiles decorators as the tsconfig says: legacy decorators, with their metadata.
-    tsconfig: 'tsconfig.json',
+    // Oxc compiles the app's code as its tsconfig says: legacy decorators with their metadata, and
+    // the TUI's JSX.
+    tsconfig: 'tsconfig.app.json',
     external: (id) =>
       external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
     plugins: [copyMigrations()],

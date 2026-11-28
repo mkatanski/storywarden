@@ -1,18 +1,60 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"],
-    // The config files import the helpers in tools/build/ by their .ts name, which Vite's and
-    // rolldown's config loaders resolve as Node does.
-    "allowImportingTsExtensions": true
-  },
-  "include": [
-    "tools/build",
-    "vitest.config.mts",
-    "apps/*/rolldown.config.ts",
-    "apps/*/vitest.config.mts",
-    "libs/*/vitest.config.mts",
-    "libs/plugins/*/vitest.config.mts",
-    "tools/*/vitest.config.mts"
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.tools.json"
+    },
+    {
+      "path": "./apps/mcp-server-e2e"
+    },
+    {
+      "path": "./tools/architecture"
+    },
+    {
+      "path": "./libs/plugins/dnd5e-srd-v1"
+    },
+    {
+      "path": "./libs/game-systems"
+    },
+    {
+      "path": "./apps/module-check"
+    },
+    {
+      "path": "./libs/characters"
+    },
+    {
+      "path": "./apps/mcp-server"
+    },
+    {
+      "path": "./libs/campaigns"
+    },
+    {
+      "path": "./libs/narrative"
+    },
+    {
+      "path": "./libs/checks"
+    },
+    {
+      "path": "./libs/combat"
+    },
+    {
+      "path": "./libs/shared"
+    },
+    {
+      "path": "./libs/audit"
+    },
+    {
+      "path": "./libs/rules"
+    },
+    {
+      "path": "./libs/core"
+    },
+    {
+      "path": "./libs/play"
+    },
+    {
+      "path": "./apps/tui"
+    }
   ]
 }

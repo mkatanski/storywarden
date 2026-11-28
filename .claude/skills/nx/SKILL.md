@@ -43,11 +43,15 @@ Since SW-75 the code lives in the projects of the spec's 1.2: each has a `packag
 `vitest.config.mts` that calls `tools/build/vitest-project.ts`; npm workspaces link them, and the
 apps bundle them with rolldown (`tools/build/app-bundle.ts`). `nx.json` registers
 `@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`), `@nx/vitest` twice (`test`,
-and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`). `typecheck` is `tsc --noEmit` per
-project; SW-102 switches to project references, now that SW-76 has removed the cycles from the
-project graph (spec, section 14, "How SW-76 applied it"). The root `package.json` stays the Nx
-project `codex-dm` (tags `scope:tooling`, `type:tooling`), which lints and type-checks the
-workspace tooling. Since SW-76, `eslint.config.mjs` holds the `depConstraints` of the spec's 1.4
+and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`). Since SW-102 the repo is in the
+TS solution setup: `composite` and `emitDeclarationOnly` in `tsconfig.base.json`, a solution
+`tsconfig.json` at the root and in each app and library (referencing `tsconfig.lib.json` or
+`tsconfig.app.json`, and `tsconfig.spec.json`), declarations in each project's `out-tsc/`, and
+`typecheck` as `tsc --build --emitDeclarationOnly` after `^typecheck`, which `targetDefaults`
+prefix with deleting the project's `out-tsc/`, so Nx's cache key, not `tsc`'s timestamp test,
+decides when a project is checked (spec, section 14, "How SW-102 applied it"). Run `npx nx sync` after changing dependencies between projects. The root `package.json` stays the Nx
+project `codex-dm` (tags `scope:tooling`, `type:tooling`), which lints the workspace tooling and
+type-checks `tools/build/` and the config files (`tsconfig.tools.json`). Since SW-76, `eslint.config.mjs` holds the `depConstraints` of the spec's 1.4
 and `eslint/layers.mjs` the layer rule of 1.6; both run through `nx run-many -t lint`. Play's `test`
 and the `e2e` target depend on `@storywarden/mcp-server:build`; `module-check` has a
 `check-modules` target. `nx.json` sets `"analytics": false`: without a value, Nx 24 asks for

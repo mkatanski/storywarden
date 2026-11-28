@@ -9,6 +9,9 @@
     "skipLibCheck": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "noEmit": true
+    // Project references: tsc only type-checks, and writes no JavaScript; each project's
+    // declarations go to its git-ignored out-tsc/ for the projects that reference it.
+    "composite": true,
+    "emitDeclarationOnly": true
   }
 }

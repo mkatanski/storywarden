@@ -39,8 +39,13 @@ export function workspaceProjects(): Project[] {
   });
 }
 
-// Partial records: they hold only the plugins and rules that apply to the file.
-const resolvedConfigSchema = z.object({
+/** The parts of a resolved configuration the specs read: only what applies to the file. */
+type ResolvedConfig = {
+  plugins: Partial<Record<string, ESLint.Plugin>>;
+  rules: Partial<Record<string, Linter.RuleEntry>>;
+};
+
+const resolvedConfigSchema: z.ZodType<ResolvedConfig> = z.object({
   plugins: z.partialRecord(
     z.string(),
     z.custom<ESLint.Plugin>((value) => typeof value === 'object' && value !== null)
@@ -56,7 +61,7 @@ const resolvedConfigSchema = z.object({
 const eslint = new ESLint({ cwd: workspaceRoot });
 
 /** The plugins and rules ESLint applies to `file`, a path from the workspace root. */
-export async function configFor(file: string) {
+export async function configFor(file: string): Promise<ResolvedConfig> {
   return resolvedConfigSchema.parse(await eslint.calculateConfigForFile(file));
 }
 

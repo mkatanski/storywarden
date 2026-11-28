@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The config files import the helpers in tools/build/ by their .ts name, which Vite's and
+    // rolldown's config loaders resolve as Node does.
+    "allowImportingTsExtensions": true,
+    "outDir": "out-tsc/tools",
+    "tsBuildInfoFile": "out-tsc/tools/tsconfig.tools.tsbuildinfo"
+  },
+  "include": [
+    "tools/build",
+    "vitest.config.mts",
+    "apps/*/rolldown.config.ts",
+    "apps/*/package.json",
+    "apps/*/vitest.config.mts",
+    "libs/*/vitest.config.mts",
+    "libs/plugins/*/vitest.config.mts",
+    "tools/*/vitest.config.mts"
+  ]
+}
