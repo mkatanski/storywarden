@@ -3,11 +3,8 @@ import type { Narration } from '../api/views.types';
 import type { LiveSession } from '../live-session/live-session.types';
 import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
-/** What opening a session uses of the facade: the live sessions and the session rows. */
-export type SessionOpeningDeps = Pick<
-  StorywardenContext,
-  'env' | 'options' | 'sessions' | 'liveSessions'
->;
+/** What opening a session uses of the facade: its options, the live sessions and the session rows. */
+export type SessionOpeningDeps = Pick<StorywardenContext, 'options' | 'sessions' | 'liveSessions'>;
 
 export type OpenedLiveSession = { session: LiveSession; opening: Narration };
 
@@ -39,7 +36,7 @@ export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
 ): Promise<OpenedLiveSession> {
-  const { env, options, sessions } = deps;
+  const { options, sessions } = deps;
   const openSession = sessions.getLatestOpenByCampaign(campaign.id);
   const previousSessions = openSession ? [] : sessions.listByCampaign(campaign.id);
   const sessionTitle = openSession?.title ?? `Session ${previousSessions.length + 1}`;
@@ -53,9 +50,7 @@ export async function openCampaignSession(
       carryOverPreviousSession(sessions, previousSession, sessionId);
     }
 
-    const session = deps.liveSessions.open(env, {
-      systemsRoot: options.systemsRoot,
-      mcpServerEntry: options.mcpServerEntry,
+    const session = deps.liveSessions.open({
       campaignId: campaign.id,
       campaignName: campaign.name,
       playMode: campaign.playMode,

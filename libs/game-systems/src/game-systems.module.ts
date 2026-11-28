@@ -11,10 +11,10 @@ export type GameSystemsModuleOptions = {
 };
 
 /**
- * The game systems context: the built-in advancement providers, the registry of the installed
- * system modules, which discovers, validates and loads them under the systems root the entry
- * point passes in, and the module inspector the authoring checker reads module folders with. It
- * imports no context module, so module-check can boot it on its own.
+ * The game systems context: the systems root the app passes in (`GameSystemsOptions`), the
+ * built-in advancement providers, the registry of the installed system modules, which discovers,
+ * validates and loads them under that root, and the module inspector the authoring checker reads
+ * module folders with. It imports no context module, so module-check can boot it on its own.
  */
 @Module({})
 export class GameSystemsModule {
@@ -27,7 +27,12 @@ export class GameSystemsModule {
         GameSystemRegistry,
         { provide: ModuleInspector, useClass: FileSystemModuleInspector }
       ],
-      exports: [BuiltInAdvancementProviders, GameSystemRegistry, ModuleInspector]
+      exports: [
+        GameSystemsOptions,
+        BuiltInAdvancementProviders,
+        GameSystemRegistry,
+        ModuleInspector
+      ]
     };
   }
 }

@@ -7,17 +7,15 @@ import { createTuiController, type TuiController } from './create-controller';
 import type { Reply } from './state';
 import {
   openPlayStorage,
+  openStorywarden,
+  type DisposableStorywarden,
+  type OpenStorywardenOptions,
   type PlayStorage,
   testAppPaths,
   parseGmInput,
   createScriptedAgentRuntime
 } from '@storywarden/play/testing';
-import {
-  openStorywarden,
-  type AppPaths,
-  type Storywarden,
-  type StorywardenOptions
-} from '@storywarden/play';
+import type { AppPaths, Storywarden } from '@storywarden/play';
 
 const CHARACTER_ONBOARDING =
   'Create or import the first playable character before the campaign can start. Use /character create <prompt> or /character import <template-id>.';
@@ -30,7 +28,7 @@ const gm = (text: string): Reply => ({ role: 'gm', text });
 /** A second connection to the facade's database. */
 
 const tempDirs: string[] = [];
-const openFacades: Storywarden[] = [];
+const openFacades: DisposableStorywarden[] = [];
 const openStorages: PlayStorage[] = [];
 
 async function createTempDir() {
@@ -40,7 +38,7 @@ async function createTempDir() {
 }
 
 /** The facade on the repository's systems and MCP server bundle, with the test's injections. */
-async function open(dataDir: string, injected: Omit<StorywardenOptions, keyof AppPaths>) {
+async function open(dataDir: string, injected: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const storywarden = await openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
