@@ -140,18 +140,16 @@ function block(name, files, ignores, patterns) {
   };
 }
 
-/** The blocks of a library that `LIBRARIES_WITH_PORTS` or `SPEC_ONLY_FOLDERS` names. */
+/**
+ * The blocks of a library that `LIBRARIES_WITH_PORTS` or `SPEC_ONLY_FOLDERS` names. Files inside a
+ * spec-only folder import each other by `./` paths, which never name the folder.
+ */
 function libraryBlocks(library) {
   const src = `libs/${library}/src`;
-  const specOnly = (SPEC_ONLY_FOLDERS[library] ?? []).map((folder) => `${src}/${folder}/**`);
+  const hasSpecOnlyFolders = (SPEC_ONLY_FOLDERS[library] ?? []).length > 0;
   return [
-    block(
-      `${library}`,
-      [`${src}/${SOURCES}`],
-      [`${src}/testing/**`, ...specOnly],
-      patternsFor('other', library)
-    ),
-    ...(specOnly.length > 0
+    block(library, [`${src}/${SOURCES}`], [`${src}/testing/**`], patternsFor('other', library)),
+    ...(hasSpecOnlyFolders
       ? [
           block(
             `${library}/testing`,
@@ -162,12 +160,7 @@ function libraryBlocks(library) {
         ]
       : []),
     ...LAYERS.map((layer) =>
-      block(
-        `${library}/${layer}`,
-        [`${src}/${layer}/${SOURCES}`],
-        specOnly,
-        patternsFor(layer, library)
-      )
+      block(`${library}/${layer}`, [`${src}/${layer}/${SOURCES}`], [], patternsFor(layer, library))
     )
   ];
 }
