@@ -128,9 +128,9 @@ Why:
 - A library per layer only buys enforcement, and section 1.6 gets the same enforcement with one
   lint rule.
 
-Example: combat's service and its SQLite repository both live in `libs/combat`
+Example: combat's service and its Drizzle repository both live in `libs/combat`
 (`src/application/combat.service.ts`,
-`src/infrastructure/persistence/sqlite-combat-state.repository.ts`), and from phase 2 the service
+`src/infrastructure/persistence/drizzle-combat-state.repository.ts`), and from phase 2 the service
 reaches the repository through the port in `src/application/ports/`.
 
 ### 1.4 Tags and dependency constraints
@@ -2501,6 +2501,30 @@ open, or had to deviate:
   MCP server on a database the old runner created, with an earlier session in it, and checks the
   rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
   the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
+
+### How SW-89 applied it
+
+Combat's adapters on Drizzle, written to 8.2:
+
+- **Adapters.** `DrizzleProgressionRepository`, and `DrizzleCombatStateRepository` with its eight
+  table classes in `drizzle-combat-state-repository/`, one per table as before. The table classes
+  take the Drizzle client and build each query where it runs. Every statement was compared with the
+  one it replaces, as the SQL Drizzle hands the driver: the same columns, conditions, `ORDER BY`
+  terms and conflict clauses. The only `RETURNING` is the progression insert's `created_at`, now
+  `.returning({ createdAt })` read through `selectRow`. Literals the old SQL wrote inline
+  (`scope_type = 'session'`, `status = 'active'`) are bound parameters, with the same results.
+- **The roster diff.** `CombatantStateTable.replace` keeps what SW-69 made it do: it refuses a
+  roster that repeats a combatant id before writing, deletes only the combatants that leave, with
+  their action slots, and upserts the others in place. Its statements are built per call, as 8.2
+  says, where the raw-SQL version prepared them once in its constructor; the SQL is the same.
+- **Session scopes.** The elapsed-time and counter lists had the same `WHERE` clause written out
+  twice: a scope belongs to a session when it is the session, one of its encounters, a combatant of
+  those encounters or a character of its campaign. Both tables now build it with
+  `inSessionScopes(db, columns, sessionId)` (`session-scopes.ts`), from `inArray` over subqueries
+  and `eq` against the scalar subquery of the session's campaign.
+- **Specs.** The adapters are built on `drizzleDatabaseOn(db)`; no assertion changed. One new spec
+  pins which scopes the two lists return and their order across two campaigns, the branches the
+  rewritten `WHERE` clause has. It passes on the raw-SQL adapter too.
 
 ### Where this spec adds to the spike
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
-import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
 import { CombatProjector } from './combat-projector';
 import type { CombatDefinitionsDocument } from '../domain/combat.types';
 
@@ -24,7 +24,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -243,7 +243,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -325,7 +325,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -404,7 +404,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -476,7 +476,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -595,7 +595,7 @@ describe('CombatProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const combatState = new SqliteCombatStateRepository(gameDatabaseOn(db));
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',

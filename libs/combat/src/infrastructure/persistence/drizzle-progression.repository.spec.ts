@@ -1,25 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  seedCampaign,
-  seedSession,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
-import { SqliteProgressionRepository } from './sqlite-progression.repository';
-import { SqliteCombatStateRepository } from './sqlite-combat-state.repository';
+import { DrizzleProgressionRepository } from './drizzle-progression.repository';
+import { DrizzleCombatStateRepository } from './drizzle-combat-state.repository';
 
 describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const drizzle = drizzleDatabaseOn(db);
+    const database = drizzleDatabaseOn(db);
 
-    const turns = new DrizzleTurnRepository(drizzle);
-    const progression = new SqliteProgressionRepository(database);
-    const combatState = new SqliteCombatStateRepository(database);
+    const turns = new DrizzleTurnRepository(database);
+    const progression = new DrizzleProgressionRepository(database);
+    const combatState = new DrizzleCombatStateRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -130,10 +124,82 @@ describe('progression and cadence repositories', () => {
     });
   });
 
+  it("lists the elapsed time and counters of the session's scopes in scope order", () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
+    const combatant = (combatantId: string) => ({
+      combatantId,
+      subject: { kind: 'encounter_entity' as const, id: combatantId },
+      displayName: combatantId,
+      sideKey: null,
+      participationStatus: 'active' as const,
+      initiativeRank: null,
+      initiativeScore: null,
+      tieBreaker: null
+    });
+    // Two campaigns with one session each, an encounter with one combatant in each session, and a
+    // character in each campaign: only the first campaign's scopes belong to `sessionId`.
+    const scopesOf = (campaignId: string, suffix: string) => {
+      const sessionId = seedSession(db, { campaignId, title: `Session ${suffix}` });
+
+      db.prepare(
+        `INSERT INTO runtime_characters (
+           id, campaign_id, system_module_id, system_module_version, kind, sheet_version,
+           module_sheet_json
+         ) VALUES (?, ?, 'example-fantasy', '0.2.0', 'player', 1, '{}')`
+      ).run(`pc_${suffix}`, campaignId);
+      combatState.upsertEncounter({
+        encounterId: `enc_${suffix}`,
+        sessionId,
+        status: 'active',
+        activeCombatantId: null,
+        activeTurnNumber: 1,
+        initiativeOrderVersion: null
+      });
+      combatState.replaceCombatants(`enc_${suffix}`, [combatant(`wolf_${suffix}`)]);
+
+      return {
+        sessionId,
+        scopes: [
+          { scopeType: 'session' as const, scopeId: sessionId },
+          { scopeType: 'encounter' as const, scopeId: `enc_${suffix}` },
+          { scopeType: 'combatant' as const, scopeId: `wolf_${suffix}` },
+          { scopeType: 'character' as const, scopeId: `pc_${suffix}` }
+        ]
+      };
+    };
+    const own = scopesOf(seedCampaign(db), 'a');
+    const other = scopesOf(seedCampaign(db), 'b');
+    const { sessionId } = own;
+
+    for (const scope of [...own.scopes, ...other.scopes]) {
+      combatState.addElapsed({ ...scope, unit: 'minute', amount: 10 });
+      combatState.setCounter({ ...scope, counterKey: 'round', value: 2 });
+    }
+
+    combatState.addElapsed({ scopeType: 'session', scopeId: sessionId, unit: 'hour', amount: 1 });
+    combatState.addElapsed({ scopeType: 'session', scopeId: sessionId, unit: 'minute', amount: 5 });
+
+    expect(combatState.listElapsedBySession(sessionId)).toEqual([
+      { scopeType: 'character', scopeId: 'pc_a', unit: 'minute', totalAmount: 10 },
+      { scopeType: 'combatant', scopeId: 'wolf_a', unit: 'minute', totalAmount: 10 },
+      { scopeType: 'encounter', scopeId: 'enc_a', unit: 'minute', totalAmount: 10 },
+      { scopeType: 'session', scopeId: sessionId, unit: 'hour', totalAmount: 1 },
+      { scopeType: 'session', scopeId: sessionId, unit: 'minute', totalAmount: 15 }
+    ]);
+    expect(combatState.listCountersBySession(sessionId)).toEqual([
+      { scopeType: 'character', scopeId: 'pc_a', counterKey: 'round', value: 2 },
+      { scopeType: 'combatant', scopeId: 'wolf_a', counterKey: 'round', value: 2 },
+      { scopeType: 'encounter', scopeId: 'enc_a', counterKey: 'round', value: 2 },
+      { scopeType: 'session', scopeId: sessionId, counterKey: 'round', value: 2 }
+    ]);
+  });
+
   it('replaces a roster by deleting only the combatants that leave, with their action slots', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const database = drizzleDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -142,7 +208,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const combatState = new SqliteCombatStateRepository(database);
+    const combatState = new DrizzleCombatStateRepository(database);
     const combatant = (combatantId: string) => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -183,7 +249,7 @@ describe('progression and cadence repositories', () => {
   it('refuses a roster that names a combatant id twice, and leaves the roster as it was', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const database = drizzleDatabaseOn(db);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -192,7 +258,7 @@ describe('progression and cadence repositories', () => {
       systemModuleVersion: '0.2.0'
     });
     const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-    const combatState = new SqliteCombatStateRepository(database);
+    const combatState = new DrizzleCombatStateRepository(database);
     const combatant = (combatantId: string, participationStatus: 'active' | 'removed') => ({
       combatantId,
       subject: { kind: 'encounter_entity' as const, id: combatantId },
@@ -238,9 +304,9 @@ describe('progression and cadence repositories', () => {
   it('enforces encounter roster membership for active combatants and slot rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const database = drizzleDatabaseOn(db);
 
-    const combatState = new SqliteCombatStateRepository(database);
+    const combatState = new DrizzleCombatStateRepository(database);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',

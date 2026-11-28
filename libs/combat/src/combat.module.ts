@@ -6,8 +6,8 @@ import { CombatService } from './application/combat.service';
 import { CombatantRemover } from './application/combatant-remover';
 import { CombatStateRepository } from './application/ports/combat-state.repository';
 import { ProgressionRepository } from './application/ports/progression.repository';
-import { SqliteCombatStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
-import { SqliteProgressionRepository } from './infrastructure/persistence/sqlite-progression.repository';
+import { DrizzleCombatStateRepository } from './infrastructure/persistence/drizzle-combat-state.repository';
+import { DrizzleProgressionRepository } from './infrastructure/persistence/drizzle-progression.repository';
 import { CombatTools } from './presenters/mcp/combat.tools';
 
 /**
@@ -22,8 +22,8 @@ import { CombatTools } from './presenters/mcp/combat.tools';
   // characters' effects and resources.
   imports: [AuditModule, CharactersModule],
   providers: [
-    { provide: CombatStateRepository, useClass: SqliteCombatStateRepository },
-    { provide: ProgressionRepository, useClass: SqliteProgressionRepository },
+    { provide: CombatStateRepository, useClass: DrizzleCombatStateRepository },
+    { provide: ProgressionRepository, useClass: DrizzleProgressionRepository },
     CombatProjector,
     CombatService,
     CombatantRemover,
