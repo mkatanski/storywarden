@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
-import { promiseTry } from '@storywarden/shared/util';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { CombatService } from '../../application/combat.service';
+import { AddCombatantCommand } from '../../application/commands/add-combatant.command';
+import { AdvanceRoundCommand } from '../../application/commands/advance-round.command';
+import { AdvanceTimeCommand } from '../../application/commands/advance-time.command';
+import { CompleteRestCommand } from '../../application/commands/complete-rest.command';
+import { ConsumeActionSlotCommand } from '../../application/commands/consume-action-slot.command';
+import { EndCombatCommand } from '../../application/commands/end-combat.command';
+import { EndCombatTurnCommand } from '../../application/commands/end-combat-turn.command';
+import { InterruptRestCommand } from '../../application/commands/interrupt-rest.command';
+import { RemoveCombatantCommand } from '../../application/commands/remove-combatant.command';
+import { SetInitiativeOrderCommand } from '../../application/commands/set-initiative-order.command';
+import { SetTravelPaceCommand } from '../../application/commands/set-travel-pace.command';
+import { StartCombatCommand } from '../../application/commands/start-combat.command';
+import { StartCombatTurnCommand } from '../../application/commands/start-combat-turn.command';
+import { StartRestCommand } from '../../application/commands/start-rest.command';
+import { GetCombatStateQuery } from '../../application/queries/get-combat-state.query';
 import {
   characterSubjectRefInputSchema,
   nonEmptyStringInputSchema,
@@ -180,12 +194,16 @@ const interruptRestInput = z.object({
 
 /**
  * The tools for the session's combat state: combat, initiative, time, travel and rest. Each
- * mutating tool spreads its parsed input into one `CombatCommand`. Parsed input carries no keys for
- * absent optional fields, so the command omits them instead of setting them to `undefined`.
+ * mutating tool dispatches one command with its parsed input as the request, and
+ * `get_cadence_state` asks `GetCombatStateQuery`. Parsed input carries no keys for absent optional
+ * fields, so the request omits them instead of setting them to `undefined`.
  */
 @Injectable()
 export class CombatTools {
-  constructor(private readonly combatService: CombatService) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
+  ) {}
 
   @Tool({
     name: 'get_cadence_state',
@@ -197,7 +215,7 @@ export class CombatTools {
     _input: z.output<typeof getCombatStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatSnapshotSchema>> {
-    return promiseTry(() => this.combatService.getCombatState(session));
+    return this.queryBus.execute(new GetCombatStateQuery(session));
   }
 
   @Tool({
@@ -210,7 +228,7 @@ export class CombatTools {
     input: z.output<typeof startCombatInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'start_combat', ...input });
+    return this.commandBus.execute(new StartCombatCommand(session, input));
   }
 
   @Tool({
@@ -223,7 +241,7 @@ export class CombatTools {
     input: z.output<typeof endCombatInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'end_combat', ...input });
+    return this.commandBus.execute(new EndCombatCommand(session, input));
   }
 
   @Tool({
@@ -236,7 +254,7 @@ export class CombatTools {
     input: z.output<typeof addCombatantInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'add_combatant', ...input });
+    return this.commandBus.execute(new AddCombatantCommand(session, input));
   }
 
   @Tool({
@@ -249,7 +267,7 @@ export class CombatTools {
     input: z.output<typeof removeCombatantInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'remove_combatant', ...input });
+    return this.commandBus.execute(new RemoveCombatantCommand(session, input));
   }
 
   @Tool({
@@ -262,7 +280,7 @@ export class CombatTools {
     input: z.output<typeof setInitiativeOrderInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'set_initiative_order', ...input });
+    return this.commandBus.execute(new SetInitiativeOrderCommand(session, input));
   }
 
   @Tool({
@@ -275,7 +293,7 @@ export class CombatTools {
     input: z.output<typeof advanceRoundInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'advance_round', ...input });
+    return this.commandBus.execute(new AdvanceRoundCommand(session, input));
   }
 
   @Tool({
@@ -288,7 +306,7 @@ export class CombatTools {
     input: z.output<typeof combatTurnInputSchema>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'start_combat_turn', ...input });
+    return this.commandBus.execute(new StartCombatTurnCommand(session, input));
   }
 
   @Tool({
@@ -301,7 +319,7 @@ export class CombatTools {
     input: z.output<typeof combatTurnInputSchema>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'end_combat_turn', ...input });
+    return this.commandBus.execute(new EndCombatTurnCommand(session, input));
   }
 
   @Tool({
@@ -314,7 +332,7 @@ export class CombatTools {
     input: z.output<typeof consumeActionSlotInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'consume_action_slot', ...input });
+    return this.commandBus.execute(new ConsumeActionSlotCommand(session, input));
   }
 
   @Tool({
@@ -327,7 +345,7 @@ export class CombatTools {
     input: z.output<typeof advanceTimeInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'advance_time', ...input });
+    return this.commandBus.execute(new AdvanceTimeCommand(session, input));
   }
 
   @Tool({
@@ -340,7 +358,7 @@ export class CombatTools {
     input: z.output<typeof setTravelPaceInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'set_travel_pace', ...input });
+    return this.commandBus.execute(new SetTravelPaceCommand(session, input));
   }
 
   @Tool({
@@ -353,7 +371,7 @@ export class CombatTools {
     input: z.output<typeof startRestInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'start_rest', ...input });
+    return this.commandBus.execute(new StartRestCommand(session, input));
   }
 
   @Tool({
@@ -366,7 +384,7 @@ export class CombatTools {
     input: z.output<typeof completeRestInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'complete_rest', ...input });
+    return this.commandBus.execute(new CompleteRestCommand(session, input));
   }
 
   @Tool({
@@ -379,6 +397,6 @@ export class CombatTools {
     input: z.output<typeof interruptRestInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatMutationResultSchema>> {
-    return this.combatService.execute(session, { kind: 'interrupt_rest', ...input });
+    return this.commandBus.execute(new InterruptRestCommand(session, input));
   }
 }

@@ -96,8 +96,8 @@ The repo is therefore in this state:
 
 ### Combat, Time, And Cadence
 
-- store authoritative progression records for combat and time advancement
-- project current combat/time state into cadence read models
+- store authoritative progression records for combat and time advancement: each session's combat is an event-sourced aggregate replayed from them
+- project current combat/time state into cadence read models, in the same transaction as each change
 - support:
   - encounter roster
   - initiative order

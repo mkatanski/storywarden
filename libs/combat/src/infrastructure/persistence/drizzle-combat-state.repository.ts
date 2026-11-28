@@ -13,7 +13,7 @@ import type {
   RestState,
   SessionCombatState,
   TravelState
-} from '../../domain/combat-state.types';
+} from '../../domain/read-models/combat-state.types';
 import { CombatantSlotStateTable } from './drizzle-combat-state-repository/combatant-slot-state';
 import { CombatantStateTable } from './drizzle-combat-state-repository/combatant-state';
 import { CounterStateTable } from './drizzle-combat-state-repository/counter-state';
@@ -91,6 +91,13 @@ export class DrizzleCombatStateRepository extends CombatStateRepository {
     return this.encounters.get(encounterId);
   }
 
+  override upsertCombatant(
+    encounterId: string,
+    combatant: Omit<EncounterCombatantState, 'encounterId'>
+  ): void {
+    this.combatants.upsert(encounterId, combatant);
+  }
+
   override replaceCombatants(
     encounterId: string,
     combatants: Array<Omit<EncounterCombatantState, 'encounterId'>>
@@ -118,12 +125,20 @@ export class DrizzleCombatStateRepository extends CombatStateRepository {
     this.travel.upsert(input);
   }
 
+  override getTravelState(travelStateId: string): TravelState | null {
+    return this.travel.get(travelStateId);
+  }
+
   override getActiveTravelState(sessionId: string): TravelState | null {
     return this.travel.getActive(sessionId);
   }
 
   override upsertRestState(input: RestState): void {
     this.rests.upsert(input);
+  }
+
+  override getRestState(restStateId: string): RestState | null {
+    return this.rests.get(restStateId);
   }
 
   override getActiveRestState(sessionId: string): RestState | null {

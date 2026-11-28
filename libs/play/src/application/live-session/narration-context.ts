@@ -2,7 +2,7 @@ import type { QueryBus } from '@nestjs/cqrs';
 import type { CharacterScope } from '@storywarden/characters';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { EventLogRepository } from '@storywarden/audit';
-import type { CombatService } from '@storywarden/combat';
+import { GetCombatStateQuery } from '@storywarden/combat';
 import {
   type PlayMode,
   type SceneState,
@@ -36,9 +36,8 @@ export type NarrationContextDeps = {
    */
   campaign: CampaignContext;
   characterScope: CharacterScope;
-  /** Answers the narrative context query. */
+  /** Answers the narrative context and combat state queries. */
   queryBus: QueryBus;
-  combatService: CombatService;
   promptBundles: PromptBundles;
   loadRuntimeResources: () => CampaignRuntimeResources;
 };
@@ -109,10 +108,11 @@ export async function buildNarrationContext(
   deps: NarrationContextDeps,
   input: NarrationContextInput
 ): Promise<GmRunContext> {
-  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
+  const { sessionId, sessions, eventLog, characterScope, queryBus } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
+  const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
   const narrative = await narrativeContextOf(
     deps,
     scene,
@@ -128,7 +128,7 @@ export async function buildNarrationContext(
     contextPacket: buildContextPacket({
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
-      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
+      cadence,
       narrative,
       party,
       recap: input.recap,
@@ -147,10 +147,11 @@ export async function buildLifecycleContext(
   deps: NarrationContextDeps,
   input: LifecycleContextInput
 ): Promise<GmLifecycleContext> {
-  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
+  const { sessionId, sessions, eventLog, characterScope, queryBus } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
+  const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
   const narrative = await narrativeContextOf(
     deps,
     scene,
@@ -166,7 +167,7 @@ export async function buildLifecycleContext(
     contextPacket: buildContextPacket({
       rules: [],
       scene,
-      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
+      cadence,
       narrative,
       party,
       recap: input.recap,

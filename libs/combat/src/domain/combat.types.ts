@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { EffectExpiryContext } from '@storywarden/characters';
-import { type RuntimeSubjectRef, runtimeSubjectRefSchema } from '@storywarden/shared/domain';
+import { runtimeSubjectRefSchema } from '@storywarden/shared/domain';
 import type { ProgressionRecordKind, ProgressionScopeType } from './progression-record.types';
+import type { CombatSnapshotReadModel } from './read-models/combat-snapshot.read-model';
 
 export type {
   ProgressionRecord,
@@ -100,49 +101,6 @@ export const combatDefinitionsDocumentSchema = z
   });
 
 export type CombatDefinitionsDocument = z.infer<typeof combatDefinitionsDocumentSchema>;
-export type CombatSnapshot = {
-  activeEncounter: null | {
-    encounterId: string;
-    activeCombatantId: string | null;
-    activeTurnNumber: number;
-    primaryCounter: {
-      counterKey: string;
-      value: number | null;
-    } | null;
-    combatants: Array<{
-      combatantId: string;
-      subject: RuntimeSubjectRef;
-      displayName: string;
-      sideKey?: string;
-      initiativeRank?: number;
-      initiativeScore?: number;
-      participationStatus: string;
-    }>;
-    activeCombatantSlots: Array<{
-      slotKey: string;
-      state: 'open' | 'consumed' | 'unavailable';
-    }>;
-  };
-  activeTravel: null | {
-    paceId: string;
-  };
-  activeRest: null | {
-    restKindId: string;
-    status: 'in_progress' | 'completed' | 'interrupted';
-  };
-  elapsed: Array<{
-    scopeType: ProgressionScopeType;
-    scopeId: string;
-    unit: string;
-    totalAmount: number;
-  }>;
-  counters: Array<{
-    scopeType: ProgressionScopeType;
-    scopeId: string;
-    counterKey: string;
-    value: number;
-  }>;
-};
 
 export type CombatDerivedContext =
   | EffectExpiryContext
@@ -153,7 +111,7 @@ export type CombatDerivedContext =
 
 export type CombatMutationResult = {
   ok: true;
-  cadence: CombatSnapshot;
+  cadence: CombatSnapshotReadModel;
   committedRecords: Array<{
     id: string;
     kind: ProgressionRecordKind;
@@ -304,4 +262,28 @@ export const combatCommandSchema = z.discriminatedUnion('kind', [
     .strict()
 ]);
 
+/**
+ * One cadence command as data, by its `kind`: the shape of a module's cadence examples, and of the
+ * input of each combat tool, whose fields its command class carries as its request.
+ */
 export type CombatCommand = z.infer<typeof combatCommandSchema>;
+
+type CombatRequestOf<Kind extends CombatCommand['kind']> = Omit<
+  Extract<CombatCommand, { kind: Kind }>,
+  'kind'
+>;
+
+export type StartCombatRequest = CombatRequestOf<'start_combat'>;
+export type EndCombatRequest = CombatRequestOf<'end_combat'>;
+export type AddCombatantRequest = CombatRequestOf<'add_combatant'>;
+export type RemoveCombatantRequest = CombatRequestOf<'remove_combatant'>;
+export type SetInitiativeOrderRequest = CombatRequestOf<'set_initiative_order'>;
+export type AdvanceRoundRequest = CombatRequestOf<'advance_round'>;
+/** Starts or ends the combatant's turn, the request of both turn commands. */
+export type CombatTurnRequest = CombatRequestOf<'start_combat_turn'>;
+export type ConsumeActionSlotRequest = CombatRequestOf<'consume_action_slot'>;
+export type AdvanceTimeRequest = CombatRequestOf<'advance_time'>;
+export type SetTravelPaceRequest = CombatRequestOf<'set_travel_pace'>;
+export type StartRestRequest = CombatRequestOf<'start_rest'>;
+export type CompleteRestRequest = CombatRequestOf<'complete_rest'>;
+export type InterruptRestRequest = CombatRequestOf<'interrupt_rest'>;

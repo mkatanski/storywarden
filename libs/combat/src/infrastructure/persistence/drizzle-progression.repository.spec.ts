@@ -4,6 +4,7 @@ import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { DrizzleProgressionRepository } from './drizzle-progression.repository';
 import { DrizzleCombatStateRepository } from './drizzle-combat-state.repository';
+import { StaleCombatSessionError } from '../../domain/stale-combat-session.error';
 
 describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {
@@ -33,6 +34,7 @@ describe('progression and cadence repositories', () => {
 
     const records = progression.appendBatch({
       sessionId,
+      afterSequence: 0,
       originTurnId: turn.id,
       originPolicyVersionId: 1,
       records: [
@@ -122,6 +124,133 @@ describe('progression and cadence repositories', () => {
       counterKey: 'round',
       value: 1
     });
+  });
+
+  it('appends only a batch that follows the last record of its session, and stores nothing of a stale one', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const database = drizzleDatabaseOn(db);
+    const progression = new DrizzleProgressionRepository(database);
+    const campaignId = seedCampaign(db);
+    const sessionId = seedSession(db, { campaignId });
+    const turn = new DrizzleTurnRepository(database).start({ sessionId, policyVersionId: 1 });
+    const advanceTime = (afterSequence: number) =>
+      progression.appendBatch({
+        sessionId,
+        afterSequence,
+        originTurnId: turn.id,
+        originPolicyVersionId: 1,
+        records: [
+          {
+            scopeType: 'session',
+            scopeId: sessionId,
+            kind: 'time_advanced',
+            payload: { unit: 'minute', amount: 1 }
+          }
+        ]
+      });
+
+    advanceTime(0);
+
+    expect(() => advanceTime(0)).toThrow(new StaleCombatSessionError(sessionId, 0, 1));
+    expect(() => advanceTime(2)).toThrow(
+      `Combat of session ${sessionId} changed after it was loaded (loaded at progression sequence 2, stored at 1); nothing was saved, so the command can be retried`
+    );
+    expect(advanceTime(1).map((record) => record.sequence)).toEqual([2]);
+    expect(progression.listBySession(sessionId).map((record) => record.sequence)).toEqual([1, 2]);
+  });
+
+  it("never writes over another session's encounter, travel or rest of the same id", () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
+    const ownerId = seedSession(db, { campaignId: seedCampaign(db) });
+    const otherId = seedSession(db, { campaignId: seedCampaign(db) });
+    const encounter = {
+      encounterId: 'enc_1',
+      sessionId: ownerId,
+      status: 'active' as const,
+      activeCombatantId: null,
+      activeTurnNumber: 0,
+      initiativeOrderVersion: null
+    };
+    const travel = {
+      travelStateId: 'travel_1',
+      sessionId: ownerId,
+      paceId: 'steady',
+      status: 'active' as const,
+      metadataJson: '{}'
+    };
+    const rest = {
+      restStateId: 'rest_1',
+      sessionId: ownerId,
+      restKindId: 'breather',
+      status: 'in_progress' as const,
+      metadataJson: '{}'
+    };
+
+    combatState.upsertEncounter(encounter);
+    combatState.upsertTravelState(travel);
+    combatState.upsertRestState(rest);
+    combatState.upsertEncounter({ ...encounter, sessionId: otherId, status: 'ended' });
+    combatState.upsertTravelState({ ...travel, sessionId: otherId, paceId: 'cautious' });
+    combatState.upsertRestState({ ...rest, sessionId: otherId, status: 'completed' });
+
+    expect(combatState.getEncounter('enc_1')).toEqual(encounter);
+    expect(combatState.getTravelState('travel_1')).toEqual(travel);
+    expect(combatState.getRestState('rest_1')).toEqual(rest);
+
+    combatState.upsertTravelState({ ...travel, paceId: 'cautious' });
+
+    expect(combatState.getTravelState('travel_1')).toEqual({ ...travel, paceId: 'cautious' });
+    expect(combatState.getRestState('rest_9')).toBeNull();
+  });
+
+  it('writes one combatant of a roster in place, keeping its action slots and the others', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
+    const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
+    const combatant = (combatantId: string) => ({
+      combatantId,
+      subject: { kind: 'encounter_entity' as const, id: combatantId },
+      displayName: combatantId,
+      sideKey: null,
+      participationStatus: 'active' as const,
+      initiativeRank: null,
+      initiativeScore: null,
+      tieBreaker: null
+    });
+
+    combatState.upsertEncounter({
+      encounterId: 'enc_1',
+      sessionId,
+      status: 'active',
+      activeCombatantId: null,
+      activeTurnNumber: 0,
+      initiativeOrderVersion: null
+    });
+    combatState.upsertCombatant('enc_1', combatant('hero'));
+    combatState.upsertCombatant('enc_1', combatant('wolf'));
+    combatState.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'open' }]);
+    combatState.upsertCombatant('enc_1', {
+      ...combatant('hero'),
+      participationStatus: 'removed',
+      initiativeRank: 2
+    });
+
+    expect(combatState.listEncounterCombatants('enc_1')).toEqual([
+      { ...combatant('wolf'), encounterId: 'enc_1' },
+      {
+        ...combatant('hero'),
+        encounterId: 'enc_1',
+        participationStatus: 'removed',
+        initiativeRank: 2
+      }
+    ]);
+    expect(combatState.listCombatantSlots('enc_1', 'hero')).toEqual([
+      { slotKey: 'main', state: 'open' }
+    ]);
   });
 
   it("lists the elapsed time and counters of the session's scopes in scope order", () => {

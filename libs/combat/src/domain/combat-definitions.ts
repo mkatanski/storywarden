@@ -1,4 +1,11 @@
 import type { CombatDefinitionsDocument } from './combat.types';
+import { UnknownCombatDefinitionError } from './unknown-combat-definition.error';
+
+type RestKindDefinition = CombatDefinitionsDocument['restKinds'][number];
+
+/** When an action slot opens: as combat starts, as a combatant's turn starts, or each round. */
+export type ActionSlotTrigger =
+  CombatDefinitionsDocument['actionSlots'][number]['refreshOn'][number];
 
 // The first declared encounter counter is the primary encounter counter.
 export function getPrimaryEncounterCounterKey(
@@ -7,19 +14,39 @@ export function getPrimaryEncounterCounterKey(
   return definitions.counters[0]?.id ?? null;
 }
 
-export function hasCombatCounter(
+export function requireCounter(definitions: CombatDefinitionsDocument, counterKey: string): void {
+  if (!definitions.counters.some((counter) => counter.id === counterKey)) {
+    throw UnknownCombatDefinitionError.counter(counterKey);
+  }
+}
+
+export function requireTravelPace(definitions: CombatDefinitionsDocument, paceId: string): void {
+  if (!definitions.travelPaces.some((pace) => pace.id === paceId)) {
+    throw UnknownCombatDefinitionError.travelPace(paceId);
+  }
+}
+
+export function requireRestKind(
   definitions: CombatDefinitionsDocument,
-  counterKey: string
-): boolean {
-  return definitions.counters.some((counter) => counter.id === counterKey);
+  restKindId: string
+): RestKindDefinition {
+  const restKind = definitions.restKinds.find((candidate) => candidate.id === restKindId);
+
+  if (!restKind) {
+    throw UnknownCombatDefinitionError.restKind(restKindId);
+  }
+
+  return restKind;
 }
 
-export function hasTravelPace(definitions: CombatDefinitionsDocument, paceId: string): boolean {
-  return definitions.travelPaces.some((pace) => pace.id === paceId);
-}
-
-export function getRestKindDefinition(definitions: CombatDefinitionsDocument, restKindId: string) {
-  return definitions.restKinds.find((restKind) => restKind.id === restKindId) ?? null;
+/** The keys of the action slots that open on `trigger`, in their declared order. */
+export function slotsOpenedOn(
+  definitions: CombatDefinitionsDocument,
+  trigger: ActionSlotTrigger
+): string[] {
+  return definitions.actionSlots
+    .filter((slot) => slot.refreshOn.includes(trigger))
+    .map((slot) => slot.id);
 }
 
 /** The definitions of a module without a cadence contract: no counters, slots, paces or rests. */

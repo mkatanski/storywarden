@@ -3,7 +3,6 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { CampaignRepository, EndSessionCommand, SessionRepository } from '@storywarden/campaigns';
 import { CharacterScope } from '@storywarden/characters';
-import { CombatService } from '@storywarden/combat';
 import { GameSystemRegistry } from '@storywarden/game-systems';
 import { NarrativeInfluenceService } from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
@@ -49,7 +48,6 @@ export class LiveNarrations {
     private readonly characterScope: CharacterScope,
     private readonly queryBus: QueryBus,
     private readonly narrativeInfluenceService: NarrativeInfluenceService,
-    private readonly combatService: CombatService,
     private readonly systems: GameSystemRegistry,
     private readonly promptBundles: PromptBundles,
     private readonly turnContextFiles: TurnContextFiles
@@ -84,7 +82,6 @@ export class LiveNarrations {
       campaign: setup.campaign,
       characterScope: this.characterScope,
       queryBus: this.queryBus,
-      combatService: this.combatService,
       promptBundles,
       loadRuntimeResources
     };

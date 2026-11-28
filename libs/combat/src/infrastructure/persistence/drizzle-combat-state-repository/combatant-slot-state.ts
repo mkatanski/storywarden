@@ -8,7 +8,7 @@ import {
 import {
   combatantSlotRowSchema,
   type CombatantSlotState
-} from '../../../domain/combat-state.types';
+} from '../../../domain/read-models/combat-state.types';
 
 const combatantSlotRow = { label: 'combatant slot', row: combatantSlotRowSchema };
 

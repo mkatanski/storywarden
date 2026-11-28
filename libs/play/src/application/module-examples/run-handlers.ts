@@ -1,3 +1,4 @@
+import { combatCommandFor } from '@storywarden/combat';
 import {
   ApplyEffectCommand,
   ApplyRecoveryCommand,
@@ -125,7 +126,7 @@ function runRecoveryExample(runtime: ExampleRuntime, example: ExampleOfKind<'rec
 }
 
 function runCadenceExample(runtime: ExampleRuntime, example: ExampleOfKind<'cadence'>) {
-  return runtime.combatService.execute(runtime.session, example.request.command);
+  return runtime.commandBus.execute(combatCommandFor(runtime.session, example.request.command));
 }
 
 const exampleRunHandlers: { [K in ExampleKind]: ExampleRunHandler<K> } = {

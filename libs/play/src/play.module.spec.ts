@@ -27,7 +27,7 @@ import {
   SaveCheckpointCommand
 } from '@storywarden/campaigns';
 import { ChecksSystemSource, ResolveCheckCommand } from '@storywarden/checks';
-import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
+import { CombatantRemover, CombatSystemSource, GetCombatStateQuery } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
@@ -259,9 +259,9 @@ describe('PlayModule', () => {
         )
       )
     ).rejects.toThrow('Resolution profile not found: nope');
-    expect(
-      app.get(CombatService).getCombatState({ campaignId, system: pin, sessionId })
-    ).toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
+    await expect(
+      app.get(QueryBus).execute(new GetCombatStateQuery({ campaignId, system: pin, sessionId }))
+    ).resolves.toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
   });
 
   it('provides the rules tools their system source on the registry', async () => {
