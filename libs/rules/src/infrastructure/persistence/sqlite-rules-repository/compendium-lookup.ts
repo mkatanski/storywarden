@@ -1,6 +1,6 @@
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import { compendiumRecordRowSchema, materializeRecord, type CompendiumRecordRow } from './rows';
-import type { CompendiumLookupInput, CompendiumRecord } from './types';
+import type { CompendiumLookupInput, CompendiumRecord } from '../../../domain/rules-lookup.types';
 
 /** Finds single compendium records of a pack. The related records and play bundles share it. */
 export class CompendiumLookup {

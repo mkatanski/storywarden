@@ -6,7 +6,8 @@ import {
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
 import { SqlitePendingNarrativeInfluenceRepository } from './sqlite-pending-narrative-influence.repository';
-import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 describe('game repositories', () => {
   it('stores policy version metadata and turn-linked event ids', () => {
@@ -15,9 +16,9 @@ describe('game repositories', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const eventLog = new SqliteEventLog(db);
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -138,8 +139,8 @@ describe('game repositories', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(db);
-    const events = new SqliteEventLog(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const events = new SqliteEventLogRepository(gameDatabaseOn(db));
     const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
 
     const campaignId = campaigns.create({
@@ -230,7 +231,7 @@ describe('game repositories', () => {
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -292,9 +293,9 @@ describe('game repositories', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const eventLog = new SqliteEventLog(db);
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

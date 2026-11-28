@@ -10,12 +10,12 @@ import {
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
 import {
-  SqliteEventLog,
+  SqliteEventLogRepository,
   SqliteExplanationRepository,
   SqliteTurnRepository
 } from '@storywarden/audit/testing';
 import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
@@ -144,10 +144,10 @@ describe('createPersistentToolRegistry', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
-    const eventLog = new SqliteEventLog(db);
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     const campaignId = campaigns.create({
       name: 'Ashfall',

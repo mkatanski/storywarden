@@ -1,6 +1,6 @@
 import type { Visibility, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { ResourceMutationResult } from '../../application/state/resource-state.service';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 
 // The two actor-state events the tools write: `resource_state_changed` (the runtime-state and
 // recovery tools) and `effect_state_changed` (the effect and recovery tools). `source` tells which
@@ -8,7 +8,7 @@ import type { EventLog, EventMetadata } from '@storywarden/audit';
 
 /** Appends `resource_state_changed` for one resource mutation, with the mutation's visibility. */
 export function appendResourceStateChangedEvent(input: {
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   metadata?: EventMetadata;
   result: ResourceMutationResult;
   sessionId: string;
@@ -33,7 +33,7 @@ export function appendResourceStateChangedEvent(input: {
 
 /** Appends `effect_state_changed` for one effect state change. */
 export function appendEffectStateChangedEvent(input: {
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   metadata?: EventMetadata;
   sessionId: string;
   effectStateId: string;

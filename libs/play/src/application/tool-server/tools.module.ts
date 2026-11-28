@@ -12,7 +12,7 @@ import {
   RecoveryTools,
   RuntimeStateTools
 } from '@storywarden/characters';
-import type { AuditModule, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import { type CadenceSessionModule, CadenceTools } from '@storywarden/combat';
 import { type CampaignModule, SceneTools } from '@storywarden/campaigns';
 import {
@@ -23,7 +23,7 @@ import {
   NarrativeStateTools
 } from '@storywarden/narrative';
 import { type ResolutionCampaignModule, DiceTools, ResolutionTools } from '@storywarden/checks';
-import { type RulesModule, RulesTools } from '@storywarden/rules';
+import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
 
@@ -42,13 +42,14 @@ export type ToolsScope = {
 };
 
 /**
- * What the tools module receives: its scope, and every module of the app, campaign and session
- * scopes that a tool takes services from. A tool class picks its services from these.
+ * What the tools module receives: its scope, the providers of the application context and every
+ * module of the app, campaign and session scopes that a tool takes services from. A tool class
+ * picks its services from these.
  */
 export type ToolsModuleDeps = {
   scope: ToolsScope;
-  audit: AuditModule;
-  rules: RulesModule;
+  eventLog: EventLogRepository;
+  rules: RulesRepository;
   actors: ActorsModule;
   campaign: CampaignModule;
   narrative: NarrativeModule;
@@ -71,7 +72,7 @@ export class ToolsModule {
   readonly registry: ToolRegistry;
 
   constructor(deps: ToolsModuleDeps) {
-    const { scope, audit, actors, actorsCampaign, actorsSession, narrativeCampaign } = deps;
+    const { scope, eventLog, actors, actorsCampaign, actorsSession, narrativeCampaign } = deps;
     const { characterScope } = actorsCampaign;
     // The tools that change actor or narrative state run in the session's transactions and append
     // their events, with the turn metadata, to the session's event log. Scene, rules and resolution
@@ -79,7 +80,7 @@ export class ToolsModule {
     const sessionEvents = {
       sessionId: scope.sessionId,
       transaction: scope.transaction,
-      eventLog: audit.eventLog,
+      eventLog,
       getEventMetadata: scope.getEventMetadata
     };
     // The owned item and power tools take the same services: both mutate a character's owned
@@ -102,8 +103,8 @@ export class ToolsModule {
       new RulesTools({
         sessionId: scope.sessionId,
         rulesPackId: scope.rulesPackId,
-        rules: deps.rules.rules,
-        eventLog: audit.eventLog
+        rules: deps.rules,
+        eventLog
       }),
       new CharacterTools({
         campaignId: scope.campaignId,
@@ -115,7 +116,7 @@ export class ToolsModule {
       new SceneTools({
         sessionId: scope.sessionId,
         sessions: deps.campaign.sessions,
-        eventLog: audit.eventLog,
+        eventLog,
         checkpoints: deps.campaign.checkpoints,
         saveCheckpoint: scope.saveCheckpoint
       }),
@@ -156,11 +157,7 @@ export class ToolsModule {
         narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService
       }),
       new CadenceTools(deps.cadenceSession.cadenceService),
-      new ResolutionTools(
-        scope.sessionId,
-        deps.resolutionCampaign.resolutionService,
-        audit.eventLog
-      )
+      new ResolutionTools(scope.sessionId, deps.resolutionCampaign.resolutionService, eventLog)
     ]);
   }
 }

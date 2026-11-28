@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import { LINKED_RULE_KIND } from '../../domain/rules.types';
-import type { RulesService } from '../../infrastructure/persistence/sqlite-rules.repository';
+import type { RulesRepository } from '../../application/ports/rules.repository';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -162,17 +162,17 @@ const buildPlayRulesBundleOutput = z.object({
 });
 
 /**
- * What the rules tools use: the rules service, the rules pack pinned for the session, which
+ * What the rules tools use: the rules repository, the rules pack pinned for the session, which
  * scopes every lookup, and the session's event log.
  */
 export type RulesToolsDeps = {
   sessionId: string;
   rulesPackId: string;
   rules: Pick<
-    RulesService,
+    RulesRepository,
     'search' | 'getCompendiumEntry' | 'searchCompendium' | 'getRelated' | 'buildPlayBundle'
   >;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
 };
 
 /** The tools for rules sections and compendium entries, all scoped to the pinned rules pack. */

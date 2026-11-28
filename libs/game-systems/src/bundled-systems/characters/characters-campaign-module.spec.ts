@@ -9,10 +9,10 @@ import {
   ActorsModule,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
-import { seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
 import { loadPinnedSystemModule } from '../../infrastructure/system-module.loader';
 import { REPO_SYSTEMS_ROOT } from '../../testing/systems-root';
-import { RulesModule } from '@storywarden/rules';
+import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const tempDirs: string[] = [];
@@ -54,7 +54,7 @@ function buildModule(
       ownedRuntimeCollectionsLookup
     },
     actors,
-    rules: new RulesModule(db),
+    rules: new SqliteRulesRepository(gameDatabaseOn(db)),
     combatantRemoval: { removeSubjectCombatants }
   });
 

@@ -1,5 +1,5 @@
 import type { ActorsCampaignModule } from '@storywarden/characters';
-import type { AuditModule } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { CadenceModule } from './combat.module';
 import { emptyCadenceDefinitions } from './domain/combat-definitions';
@@ -16,11 +16,11 @@ export type CadenceSessionScope = {
   system: CadenceSystem;
 };
 
-/** What the cadence session module receives: its scope and the modules it imports. */
+/** What the cadence session module receives: its scope and what it imports. */
 export type CadenceSessionModuleDeps = {
   scope: CadenceSessionScope;
   cadence: CadenceModule;
-  audit: AuditModule;
+  eventLog: EventLogRepository;
   actors: ActorsCampaignModule;
 };
 
@@ -31,7 +31,7 @@ export type CadenceSessionModuleDeps = {
 export class CadenceSessionModule {
   readonly cadenceService: CadenceService;
 
-  constructor({ scope, cadence, audit, actors }: CadenceSessionModuleDeps) {
+  constructor({ scope, cadence, eventLog, actors }: CadenceSessionModuleDeps) {
     const definitions = scope.system.cadence?.definitions ?? emptyCadenceDefinitions();
 
     this.cadenceService = new CadenceService({
@@ -40,7 +40,7 @@ export class CadenceSessionModule {
       cadenceState: cadence.cadenceState,
       projector: new CadenceProjector(cadence.cadenceState, definitions),
       cadenceDefinitions: definitions,
-      eventLog: audit.eventLog,
+      eventLog,
       listCharacterIds: () => actors.characterScope.listSummaries().map((summary) => summary.id),
       effectService: actors.characterEffectExpiry,
       recoveryService: actors.recoveryService,

@@ -1,24 +1,23 @@
 // Public API of the audit library. Code outside libs/audit/ imports only from here.
-// It exports the module, the interfaces and data types, and pure functions. Only the module
-// constructs the `Sqlite*` classes, so they are not exported; specs import them from the `testing`
-// entry point.
+// It exports the module, its ports (the injection tokens of its repositories), the data types and
+// pure functions. The module binds the ports to the `Sqlite*` classes, so they are not exported
+// here; specs import them from the `testing` entry point.
 export { AuditModule } from './audit.module';
-export type { EventLog } from './infrastructure/persistence/sqlite-event-log.repository';
+export { EventLogRepository } from './application/ports/event-log.repository';
+export {
+  ExplanationRepository,
+  type CreateExplanationInput
+} from './application/ports/explanation.repository';
+export {
+  TurnRepository,
+  type CompleteTurnInput,
+  type FailTurnInput,
+  type RecordGmResponseEventIdInput,
+  type StartTurnInput
+} from './application/ports/turn.repository';
 export { buildTurnExplanationDossier } from './domain/turn-explanation-dossier';
-export type {
-  CreateExplanationInput,
-  ExplanationRepository
-} from './infrastructure/persistence/sqlite-explanation.repository';
 export { collectOwnerAuditEntries } from './domain/owner-audit';
-export type {
-  CompleteTurnInput,
-  FailTurnInput,
-  RecordGmResponseEventIdInput,
-  StartedTurn,
-  StartTurnInput,
-  TurnRecord,
-  TurnRepository
-} from './infrastructure/persistence/sqlite-turn.repository';
+export type { StartedTurn, TurnRecord } from './domain/turn.types';
 export type {
   AuditEventEntry,
   EventMetadata,

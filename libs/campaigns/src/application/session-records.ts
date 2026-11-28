@@ -1,5 +1,5 @@
 import type { CharacterRepository } from '@storywarden/characters';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { SceneState } from '../domain/scene.types';
 
 const DIALOGUE_EVENT_KINDS = new Set(['player_input', 'gm_response']);
@@ -58,7 +58,7 @@ export function coerceSceneState(input: Record<string, unknown>, current: SceneS
   return next;
 }
 
-export function listRecentDialogue(eventLog: EventLog, sessionId: string, limit: number) {
+export function listRecentDialogue(eventLog: EventLogRepository, sessionId: string, limit: number) {
   return eventLog
     .listRecent(sessionId, limit)
     .reverse()
@@ -81,7 +81,11 @@ export function listRecentDialogue(eventLog: EventLog, sessionId: string, limit:
     });
 }
 
-export function listCheckpointLabels(eventLog: EventLog, sessionId: string, limit: number) {
+export function listCheckpointLabels(
+  eventLog: EventLogRepository,
+  sessionId: string,
+  limit: number
+) {
   const labels = new Set<string>();
 
   for (const event of eventLog.listRecent(sessionId, limit).reverse()) {
@@ -106,7 +110,7 @@ export function buildCheckpointSnapshot(input: {
   sessionId: string;
   /** The party: checkpoint saving passes the campaign's character scope. */
   characters: Pick<CharacterRepository, 'listSummaries'>;
-  events: EventLog;
+  events: EventLogRepository;
 }) {
   return {
     party: input.characters.listSummaries(input.campaignId),

@@ -3,6 +3,8 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
+import { AuditModule } from '@storywarden/audit';
+import { RulesModule } from '@storywarden/rules';
 import { databaseFileIn } from './application/live-session/session-setup';
 import { ContextPortsModule } from './context-ports.module';
 
@@ -19,8 +21,9 @@ export type PlayModuleOptions = {
 };
 
 /**
- * The root module of the runtime: the configuration, the database and the agent runtime, and the
- * context port bindings. Every runtime entry point creates one application context of it.
+ * The root module of the runtime: the configuration, the database and the agent runtime, the
+ * context libraries that are Nest modules, and the context port bindings. Every runtime entry
+ * point creates one application context of it.
  */
 @Module({})
 export class PlayModule {
@@ -40,6 +43,8 @@ export class PlayModule {
           useFactory: (config: AppConfig) =>
             new DatabaseOptions(dataFile ?? databaseFileIn(path.resolve(config.dataDir)))
         }),
+        AuditModule,
+        RulesModule,
         ContextPortsModule
       ]
     };

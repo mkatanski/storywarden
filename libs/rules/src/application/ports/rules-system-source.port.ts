@@ -7,11 +7,11 @@ import type {
 } from '../../domain/rules.types';
 
 /**
- * The parts of a loaded system module that `createRulesPackFromModule` reads. The game-system
- * domain imports rules, so rules owns this port: a loaded module matches it by shape, and the
- * rules domain does not depend on the module loader's types.
+ * What the rules context reads from a system module: the parts `createRulesPackFromModule` builds a
+ * pack from. game-systems imports rules, so rules owns this shape: a loaded module matches it, and
+ * rules does not depend on the module loader's types.
  */
-export interface RulesPackSource {
+export interface RulesSystem {
   id: string;
   version: string;
   rules: z.infer<typeof rulesSectionSchema>[];

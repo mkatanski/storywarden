@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { CompendiumBlueprints } from './compendium-blueprints';
-import type { CompendiumRecord, RulesService } from '@storywarden/rules';
+import type { CompendiumRecord, RulesRepository } from '@storywarden/rules';
 
 function record(data: unknown): CompendiumRecord {
   return {
@@ -21,7 +21,7 @@ function record(data: unknown): CompendiumRecord {
 
 function blueprintsOver(entry: CompendiumRecord | null) {
   const getCompendiumEntry = vi.fn((): CompendiumRecord | null => entry);
-  const rules: Pick<RulesService, 'getCompendiumEntry'> = { getCompendiumEntry };
+  const rules: Pick<RulesRepository, 'getCompendiumEntry'> = { getCompendiumEntry };
 
   return {
     getCompendiumEntry,

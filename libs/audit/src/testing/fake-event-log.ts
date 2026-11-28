@@ -1,5 +1,5 @@
 import type { Visibility } from '@storywarden/shared/domain';
-import type { EventLog } from '../infrastructure/persistence/sqlite-event-log.repository';
+import type { EventLogRepository } from '../application/ports/event-log.repository';
 
 type FakeEvent = {
   sessionId: string;
@@ -10,7 +10,7 @@ type FakeEvent = {
 };
 
 /** An event log that keeps its appends in `events`, so tests can read them back. */
-type FakeEventLog = Pick<EventLog, 'append'> & { readonly events: FakeEvent[] };
+type FakeEventLog = Pick<EventLogRepository, 'append'> & { readonly events: FakeEvent[] };
 
 /** A fake event log; its `events` hold every append in order. */
 export function createFakeEventLog(): FakeEventLog {

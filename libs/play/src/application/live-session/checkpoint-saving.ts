@@ -16,7 +16,7 @@ export function saveSessionCheckpoint(
   const { appScope, campaign } = campaignScope;
   const { characterScope } = campaignScope.actors;
   const { sessions, checkpoints } = appScope.campaign;
-  const { eventLog } = appScope.audit;
+  const { eventLog } = appScope;
 
   return promiseTry(() => {
     const session = sessions.get(sessionId);

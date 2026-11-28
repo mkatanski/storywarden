@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { fakeStoredCharacter } from '../../testing/fake-stored-character';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
@@ -96,7 +96,7 @@ describe('recovery tools', () => {
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {
     let appendCount = 0;
-    const eventLog: Pick<EventLog, 'append'> = {
+    const eventLog: Pick<EventLogRepository, 'append'> = {
       append() {
         appendCount += 1;
 

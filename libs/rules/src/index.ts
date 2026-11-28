@@ -1,10 +1,12 @@
 // Public API of the rules library. Code outside libs/rules/ imports only from here.
-// It exports the module, the interfaces, the port and data types, functions, and the tool class
-// that play's tools module builds. Only the module constructs `SqliteRulesService`, so it is not
-// exported here; specs import it from the `testing` entry point.
+// It exports the module, its port (the injection token of its repository), the data types,
+// functions, and the tool class that play's tools module builds. The module binds the port to
+// `SqliteRulesRepository`, so it is not exported here; specs import it from the `testing` entry
+// point.
 export { loadCompendiumBundle } from './infrastructure/compendium.loader';
 export type { LoadedCompendiumRecordEntry } from './infrastructure/compendium.loader';
-export type { RulesPackSource } from './application/ports/rules-system-source.port';
+export type { RulesSystem } from './application/ports/rules-system-source.port';
+export { RulesRepository } from './application/ports/rules.repository';
 export { createRulesPackFromModule } from './application/rules-pack';
 export type { RulesPack } from './application/rules-pack';
 export { RulesModule } from './rules.module';
@@ -20,9 +22,8 @@ export type {
   RulesSearchOptions,
   RulesSectionRecord,
   RulesSectionResult,
-  RulesService,
   SearchCompendiumInput
-} from './infrastructure/persistence/sqlite-rules.repository';
+} from './domain/rules-lookup.types';
 export {
   LINKED_RULE_KIND,
   authoredRulesSectionSchema,

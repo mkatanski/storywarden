@@ -13,7 +13,7 @@ import type {
 } from '../../application/state/effect-state.service';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import {
@@ -169,7 +169,7 @@ export type EffectToolsDeps = {
   characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => EventMetadata | undefined;
   runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;

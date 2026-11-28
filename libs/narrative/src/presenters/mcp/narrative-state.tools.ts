@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { NarrativeStateService } from '../../application/narrative-state.service';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
@@ -112,7 +112,7 @@ function parseDetailJson(detailJson: string): unknown {
 export type NarrativeStateToolsDeps = {
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   getEventMetadata: () => EventMetadata | undefined;
   narrativeStateService: Pick<
     NarrativeStateService,

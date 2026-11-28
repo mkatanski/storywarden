@@ -25,9 +25,9 @@ describe('runSessionStartup', () => {
 
     const reconciled = listEvents(storage, 'character_state_reconciled');
 
-    expect(
-      storage.rules.rules.search('initiative', { packId: campaignScope.rulesPack.id })
-    ).not.toEqual([]);
+    expect(storage.rules.search('initiative', { packId: campaignScope.rulesPack.id })).not.toEqual(
+      []
+    );
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
 
@@ -61,7 +61,7 @@ describe('runSessionStartup', () => {
     const { storage, turn, campaignScope } = await createSessionFixture();
     const runtime = new SessionScope(campaignScope, sessionInput());
     // A GM response makes the influence finalizable, so a drain at startup would remove it.
-    const gmResponseEventId = storage.audit.eventLog.append(
+    const gmResponseEventId = storage.eventLog.append(
       SESSION_ID,
       'gm_response',
       { text: 'The door creaks open.' },
@@ -69,7 +69,7 @@ describe('runSessionStartup', () => {
       { turnId: turn.id, policyVersionId: 1 }
     );
 
-    storage.audit.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
+    storage.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
     storage.narrative.pendingNarrativeInfluences.enqueue({
       explanationRef: 'x',
       turnId: turn.id,

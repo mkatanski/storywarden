@@ -8,7 +8,9 @@ import { expect } from '@storywarden/shared/testing';
 import { AgentRuntime, AiModule, CodexRuntime } from '@storywarden/core/ai';
 import { AppConfig } from '@storywarden/core/config';
 import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/core/database';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import { RulesRepository } from '@storywarden/rules';
 import { createPlayApplication } from './play-application';
 
 const tempDirs: string[] = [];
@@ -47,6 +49,28 @@ describe('PlayModule', () => {
     expect(app.get<TransactionRunner>(TransactionRunner).run(() => 'done')).toBe('done');
     expect(app.get<AgentRuntime>(AgentRuntime)).toBeInstanceOf(CodexRuntime);
     expect(app.get<AgentRuntime>(AgentRuntime).description.model).toBe('gpt-test');
+  });
+
+  it('provides the audit and rules repositories on the one connection', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const { connection } = app.get<GameDatabase>(GameDatabase);
+    const sessionId = seedSession(connection, { campaignId: seedCampaign(connection) });
+    const turn = app.get<TurnRepository>(TurnRepository).start({ sessionId, policyVersionId: 1 });
+    const eventLog = app.get<EventLogRepository>(EventLogRepository);
+    const rules = app.get<RulesRepository>(RulesRepository);
+
+    eventLog.append(sessionId, 'rules_lookup', { query: 'stealth' }, 'public', { turnId: turn.id });
+    rules.indexPack({
+      id: 'demo@0.1.0',
+      system: 'demo',
+      version: '0.1.0',
+      sections: [{ id: 'stealth', title: 'Stealth', text: 'Roll stealth when sneaking.' }]
+    });
+
+    expect(eventLog.listRecent(sessionId)).toEqual([
+      expect.objectContaining({ kind: 'rules_lookup', turnId: turn.id, policyVersionId: 1 })
+    ]);
+    expect(rules.search('stealth', { packId: 'demo@0.1.0' })).toHaveLength(1);
   });
 
   it('opens the database file and serves the agent runtime it is given', async () => {

@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import type { CharacterScope } from '../../application/characters/character-scope';
 import type { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
@@ -61,7 +61,7 @@ export type OwnedItemToolsDeps = CharacterProjectionRefresh & {
   characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   getEventMetadata: () => EventMetadata | undefined;
   ownedRuntimeCollections: Pick<
     OwnedRuntimeCollectionsService,

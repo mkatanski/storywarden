@@ -1,5 +1,5 @@
 import type {
-  EventLog,
+  EventLogRepository,
   EventMetadata,
   ExplanationRepository,
   OwnerAuditEntry
@@ -14,7 +14,7 @@ import type {
 export type NarrativeInfluenceServiceDeps = {
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   explanations: Pick<ExplanationRepository, 'create'>;
   pending: Pick<
     PendingNarrativeInfluenceRepository,

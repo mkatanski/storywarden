@@ -7,23 +7,13 @@ import {
   type ExistsQuery,
   type RowQuery
 } from '@storywarden/core/database';
-import { turnStatusSchema, type StartedTurn } from './rows';
-
-export type StartTurnInput = { sessionId: string; policyVersionId: number };
-
-export type CompleteTurnInput = {
-  id: string;
-  playerInputEventId: number;
-  gmResponseEventId: number;
-};
-
-export type RecordGmResponseEventIdInput = { id: string; gmResponseEventId: number };
-
-export type FailTurnInput = {
-  id: string;
-  playerInputEventId?: number | null;
-  gmResponseEventId?: number | null;
-};
+import { turnStatusSchema, type StartedTurn } from '../../../domain/turn.types';
+import type {
+  CompleteTurnInput,
+  FailTurnInput,
+  RecordGmResponseEventIdInput,
+  StartTurnInput
+} from '../../../application/ports/turn.repository';
 
 /** The verb a command names in its errors. */
 type TurnChange = 'complete' | 'update' | 'fail';

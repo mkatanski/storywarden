@@ -1,4 +1,4 @@
-import type { RulesService } from '@storywarden/rules';
+import type { RulesRepository } from '@storywarden/rules';
 import type { EncounterBlueprint, EntityBlueprintRef } from '../../domain/encounter-entity.types';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -11,7 +11,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 export class CompendiumBlueprints {
   constructor(
-    private readonly rules: Pick<RulesService, 'getCompendiumEntry'>,
+    private readonly rules: Pick<RulesRepository, 'getCompendiumEntry'>,
     private readonly packId: string
   ) {}
 

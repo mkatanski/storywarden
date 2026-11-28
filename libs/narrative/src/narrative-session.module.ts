@@ -1,4 +1,4 @@
-import type { AuditModule } from '@storywarden/audit';
+import type { EventLogRepository, ExplanationRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { NarrativeInfluenceService } from './application/narrative-influence.service';
 import type { NarrativeModule } from './narrative.module';
@@ -16,12 +16,17 @@ export type NarrativeSessionScope = {
 export class NarrativeSessionModule {
   readonly narrativeInfluenceService: NarrativeInfluenceService;
 
-  constructor(scope: NarrativeSessionScope, narrative: NarrativeModule, audit: AuditModule) {
+  constructor(
+    scope: NarrativeSessionScope,
+    narrative: NarrativeModule,
+    eventLog: EventLogRepository,
+    explanations: ExplanationRepository
+  ) {
     this.narrativeInfluenceService = new NarrativeInfluenceService({
       sessionId: scope.sessionId,
       transaction: scope.transaction,
-      eventLog: audit.eventLog,
-      explanations: audit.explanations,
+      eventLog,
+      explanations,
       pending: narrative.pendingNarrativeInfluences
     });
   }

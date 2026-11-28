@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import type { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
@@ -47,7 +47,7 @@ const removeEncounterEntityOutput = z.object({
 export type EncounterEntityToolsDeps = {
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   getEventMetadata: () => EventMetadata | undefined;
   /** Removal also removes the entity's combatants, through the actors' combatant removal port. */
   entityInstantiation: Pick<EntityInstantiationService, 'instantiate' | 'remove'>;

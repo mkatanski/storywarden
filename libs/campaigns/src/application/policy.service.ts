@@ -6,7 +6,7 @@ import type {
   CampaignRecord,
   CampaignRepository
 } from '../infrastructure/persistence/sqlite-campaign.repository';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { PolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
 import { diffPolicies, type PolicyDiffEntry } from '../domain/policy/policy-diff';
 import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
@@ -19,7 +19,7 @@ export type PolicyServiceDeps = {
   sessionId: string;
   campaigns: CampaignRepository;
   policyVersions: PolicyVersionRepository;
-  eventLog: EventLog;
+  eventLog: EventLogRepository;
 };
 
 function loadPolicyVersion(campaignDir: string, version: number) {

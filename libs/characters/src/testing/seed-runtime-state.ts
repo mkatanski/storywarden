@@ -5,13 +5,18 @@ import { EffectStateService } from '../application/state/effect-state.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
 import { ResourceStateService } from '../application/state/resource-state.service';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
+import {
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn,
+  gameDatabaseOn
+} from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
 import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
 import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
 import { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
-import { SqliteEventLog } from '@storywarden/audit/testing';
+import { SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
 
 /**
@@ -175,7 +180,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     effectService: effectStateService,
     transaction
   });
-  const eventLog = new SqliteEventLog(db);
+  const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
   const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
     ownedItems: new SqliteOwnedItemRepository(db),
     preparedPowers: new SqlitePreparedPowerRepository(db),

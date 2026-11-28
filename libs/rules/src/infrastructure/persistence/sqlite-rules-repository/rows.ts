@@ -11,7 +11,7 @@ import type {
   CompendiumRelationship,
   PlayBundleRecipe,
   RulesSectionRecord
-} from './types';
+} from '../../../domain/rules-lookup.types';
 
 // Row schemas for the rules service queries. Each one lists the columns its SELECT aliases, with
 // the types SQLite hands back: TEXT as string, INTEGER as number, NULL as null. JSON columns stay

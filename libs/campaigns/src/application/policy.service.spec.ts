@@ -6,9 +6,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
 import { SqlitePolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
-import { SqliteEventLog } from '@storywarden/audit/testing';
+import { SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { PolicyService } from './policy.service';
 import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -30,7 +31,7 @@ describe('PolicyService', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const policyVersions = new SqlitePolicyVersionRepository(db);
-    const eventLog = new SqliteEventLog(db);
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
     const campaignId = campaigns.create({
       name: 'Ashfall',
       playMode: 'solo',

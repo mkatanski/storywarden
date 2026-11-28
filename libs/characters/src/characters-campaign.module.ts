@@ -1,4 +1,4 @@
-import type { RulesModule } from '@storywarden/rules';
+import type { RulesRepository } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { ActorsModule } from './characters.module';
 import { AdvancementDerivedStateService } from './application/advancement/advancement-derived-state.service';
@@ -44,11 +44,11 @@ export type ActorsCampaignScope = {
   generateCharacterSuggestion?: SuggestCharacterCreation;
 };
 
-/** What the actors campaign module receives: its scope, the modules it imports, and its port. */
+/** What the actors campaign module receives: its scope, what it imports, and its port. */
 export type ActorsCampaignModuleDeps = {
   scope: ActorsCampaignScope;
   actors: ActorsModule;
-  rules: RulesModule;
+  rules: RulesRepository;
   /** Removes an encounter entity's combatants; cadence's `CombatantRemover` implements it. */
   combatantRemoval: CombatantRemoval;
 };
@@ -122,7 +122,7 @@ export class ActorsCampaignModule {
     });
     this.entityInstantiation = new EntityInstantiationService({
       entities: actors.encounterEntities,
-      blueprints: new CompendiumBlueprints(rules.rules, scope.rulesPackId),
+      blueprints: new CompendiumBlueprints(rules, scope.rulesPackId),
       combatants: combatantRemoval,
       resources: actors.runtimeSubjectResources,
       effects: actors.runtimeSubjectEffects

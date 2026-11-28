@@ -6,7 +6,7 @@ import {
   materializeRelationship,
   type CompendiumRelationshipRow
 } from './rows';
-import type { GetRelatedInput, RelatedRecordResult } from './types';
+import type { GetRelatedInput, RelatedRecordResult } from '../../../domain/rules-lookup.types';
 
 /** Follows the relationship edges between compendium records of a pack. */
 export class RelatedRecords {

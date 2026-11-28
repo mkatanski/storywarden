@@ -7,7 +7,7 @@ import type {
 } from '../../application/state/recovery-state.service';
 import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { type RuntimeSubjectRef, mostRestrictiveVisibility } from '@storywarden/shared/domain';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { removeEffectResultSchema } from './effect.tools';
@@ -55,7 +55,7 @@ export type RecoveryToolsDeps = {
   characterScope: Pick<CharacterScope, 'require'>;
   sessionId: string;
   transaction: TransactionRunner;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   /** Read on every append, so events carry the turn metadata current at that moment. */
   getEventMetadata: () => EventMetadata | undefined;
   runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;

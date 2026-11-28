@@ -1,5 +1,5 @@
 import { mostRestrictiveVisibility, type Visibility } from '@storywarden/shared/domain';
-import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
 import type { RuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 
@@ -8,7 +8,7 @@ export type CharacterReconciliationRecorderDeps = {
   sessionId: string;
   /** Read on every append, so the event carries the turn metadata current at that moment. */
   getEventMetadata: () => EventMetadata | undefined;
-  eventLog: Pick<EventLog, 'append'>;
+  eventLog: Pick<EventLogRepository, 'append'>;
   resources: Pick<RuntimeSubjectResourceRepository, 'get'>;
 };
 

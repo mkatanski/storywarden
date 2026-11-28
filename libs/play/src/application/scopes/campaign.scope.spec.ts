@@ -65,9 +65,7 @@ describe('CampaignScope', () => {
     expect(appScope.campaign.sessions.listByCampaign(campaignId)).toEqual([]);
     expect(countRows(appScope, 'event_log')).toBe(0);
     expect(countRows(appScope, 'rules_sections')).toBe(0);
-    expect(
-      appScope.rules.rules.search('initiative', { packId: campaignScope.rulesPack.id })
-    ).toEqual([]);
+    expect(appScope.rules.search('initiative', { packId: campaignScope.rulesPack.id })).toEqual([]);
   });
 
   it('serves onboarding character import without a session', async () => {

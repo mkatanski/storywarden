@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const turnStatusSchema = z.enum(['in_progress', 'completed', 'failed']);
 
-/** A full `turns` row, as `get` and `getLatestForSession` return it. */
+/** A turn as the turn repository returns it: every column of its `turns` row. */
 export const turnRecordSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
@@ -17,7 +17,7 @@ export const turnRecordSchema = z.object({
 
 export type TurnRecord = z.infer<typeof turnRecordSchema>;
 
-/** What `start` returns: the new turn, still in progress. */
+/** What starting a turn returns: the new turn, still in progress. */
 export type StartedTurn = Pick<TurnRecord, 'id' | 'sessionId' | 'sequence' | 'policyVersionId'> & {
   status: 'in_progress';
 };

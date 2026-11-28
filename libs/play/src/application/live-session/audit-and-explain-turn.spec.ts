@@ -5,7 +5,7 @@ import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
 import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession } from '../bootstrap';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
@@ -16,7 +16,7 @@ import {
 import {
   SqliteExplanationRepository,
   SqliteTurnRepository,
-  SqliteEventLog
+  SqliteEventLogRepository
 } from '@storywarden/audit/testing';
 import { SqlitePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
@@ -61,8 +61,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -106,8 +106,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -155,9 +155,9 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
-    const eventLog = new SqliteEventLog(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
 
     await session.runGmTurn('Inspect the hidden chamber.');
 
@@ -209,8 +209,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -313,8 +313,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
     const latestTurn = turns.getLatestForSession(session.session.id);
 
     if (!latestTurn) {
@@ -348,9 +348,9 @@ describe('createLiveSession', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(db);
-    const eventLog = new SqliteEventLog(db);
-    const explanations = new SqliteExplanationRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const eventLog = new SqliteEventLogRepository(gameDatabaseOn(db));
+    const explanations = new SqliteExplanationRepository(gameDatabaseOn(db));
     const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
 
     campaigns.ensure({
@@ -501,7 +501,7 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const foreignTurn = turns.getLatestForSession(firstSession.session.id);
 
     if (!foreignTurn) {

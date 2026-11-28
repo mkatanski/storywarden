@@ -1,4 +1,4 @@
-import type { AuditModule } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import { buildCampaignDir } from './infrastructure/campaign-files';
 import type { CampaignModule } from './campaigns.module';
 import { PolicyService } from './application/policy.service';
@@ -18,14 +18,14 @@ export type CampaignSessionScope = {
 export class CampaignSessionModule {
   readonly policyService: PolicyService;
 
-  constructor(scope: CampaignSessionScope, campaign: CampaignModule, audit: AuditModule) {
+  constructor(scope: CampaignSessionScope, campaign: CampaignModule, eventLog: EventLogRepository) {
     this.policyService = new PolicyService({
       campaignDir: buildCampaignDir(scope.dataDir, scope.campaignId),
       campaignId: scope.campaignId,
       sessionId: scope.sessionId,
       campaigns: campaign.campaigns,
       policyVersions: campaign.policyVersions,
-      eventLog: audit.eventLog
+      eventLog
     });
   }
 }

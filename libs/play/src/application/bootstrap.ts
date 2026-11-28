@@ -34,7 +34,7 @@ function buildLiveSession(
     model: agentRuntime.description.model,
     runOpening: narration.runOpening,
     listEvents(limit = 50) {
-      return appScope.audit.eventLog.listRecent(sessionId, limit).reverse();
+      return appScope.eventLog.listRecent(sessionId, limit).reverse();
     }
   };
 }

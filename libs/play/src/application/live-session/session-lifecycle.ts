@@ -1,5 +1,5 @@
 import { toErrorMessage } from '@storywarden/shared/util';
-import type { EventLog } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { SessionRepository } from '@storywarden/campaigns';
 import type { Narration, SessionEndResult } from '../api/views.types';
 import type { GmSession } from './gm/gm-session';
@@ -10,7 +10,7 @@ import type { OpeningKind } from './live-session.types';
 export type SessionLifecycleDeps = {
   sessionId: string;
   sessions: SessionRepository;
-  eventLog: EventLog;
+  eventLog: EventLogRepository;
   gm: GmSession;
   buildLifecycleContext: (input: LifecycleContextInput) => GmLifecycleContext;
 };

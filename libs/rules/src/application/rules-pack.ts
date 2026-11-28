@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { RulesPackSource } from './ports/rules-system-source.port';
+import type { RulesSystem } from './ports/rules-system-source.port';
 import {
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
@@ -71,7 +71,7 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
   return result.data;
 }
 
-export function createRulesPackFromModule(input: RulesPackSource): RulesPack {
+export function createRulesPackFromModule(input: RulesSystem): RulesPack {
   return {
     id: `${input.id}@${input.version}`,
     system: input.id,

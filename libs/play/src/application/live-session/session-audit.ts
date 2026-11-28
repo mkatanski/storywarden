@@ -1,7 +1,7 @@
 import {
   buildTurnExplanationDossier,
   collectOwnerAuditEntries,
-  type EventLog,
+  type EventLogRepository,
   type ExplanationRepository,
   type TurnExplanationDossier,
   type TurnRepository
@@ -15,7 +15,7 @@ export type SessionAuditDeps = {
   campaigns: CampaignRepository;
   turns: TurnRepository;
   explanations: ExplanationRepository;
-  eventLog: EventLog;
+  eventLog: EventLogRepository;
 };
 
 /** The owner audit of one session: its hidden mechanics and the explanation of a turn. */

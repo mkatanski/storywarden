@@ -1,4 +1,4 @@
-import type { AuditModule, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 import type { ActorsModule } from './characters.module';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
 
@@ -16,11 +16,11 @@ export type ActorsSessionScope = {
 export class ActorsSessionModule {
   readonly reconciliationRecorder: CharacterReconciliationRecorder;
 
-  constructor(scope: ActorsSessionScope, actors: ActorsModule, audit: AuditModule) {
+  constructor(scope: ActorsSessionScope, actors: ActorsModule, eventLog: EventLogRepository) {
     this.reconciliationRecorder = new CharacterReconciliationRecorder({
       sessionId: scope.sessionId,
       getEventMetadata: scope.getEventMetadata,
-      eventLog: audit.eventLog,
+      eventLog,
       resources: actors.runtimeSubjectResources
     });
   }

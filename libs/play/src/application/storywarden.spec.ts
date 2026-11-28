@@ -313,10 +313,10 @@ describe('openStorywarden', () => {
     ]);
     expect(sessionStatuses(storage, onboarding.campaign.id)).toEqual(['open']);
     expect(
-      storage.audit.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
     ).not.toContain('character_imported');
     expect(
-      storage.audit.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
+      storage.eventLog.listRecent(session.session.id, 100).map((event) => event.kind)
     ).toContain('session_opening_completed');
   });
 

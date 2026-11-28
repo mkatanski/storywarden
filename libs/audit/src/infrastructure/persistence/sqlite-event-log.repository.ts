@@ -1,5 +1,7 @@
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  GameDatabase,
   type GameDb,
   parseJsonColumn,
   prepareRowQuery,
@@ -7,22 +9,7 @@ import {
 } from '@storywarden/core/database';
 import type { AuditEventEntry, EventMetadata } from '../../domain/audit.types';
 import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
-
-/** The append-only log of everything that happened in a session, with each entry's visibility. */
-export interface EventLog {
-  /** Appends one event and returns its id. A turn id must name a turn of the same session. */
-  append(
-    sessionId: string,
-    kind: string,
-    payload: unknown,
-    visibility?: Visibility,
-    metadata?: EventMetadata
-  ): number;
-  /** The newest `limit` events of the session, newest first. */
-  listRecent(sessionId: string, limit?: number): AuditEventEntry[];
-  /** Every non-public event of the session, oldest first. */
-  listOwnerAudit(sessionId: string): AuditEventEntry[];
-}
+import { EventLogRepository } from '../../application/ports/event-log.repository';
 
 const turnMetadataRowSchema = z.object({
   id: z.string(),
@@ -62,13 +49,18 @@ function toAuditEventEntry(row: EventRow): AuditEventEntry {
   };
 }
 
-export class SqliteEventLog implements EventLog {
+/** The event log in the `event_log` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteEventLogRepository extends EventLogRepository {
+  private readonly db: GameDb;
   private readonly selectTurnMetadata: RowQuery<TurnMetadataRow>;
   private readonly selectRecent: RowQuery<EventRow>;
   private readonly selectOwnerAudit: RowQuery<EventRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectTurnMetadata = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectTurnMetadata = prepareRowQuery(this.db, {
       label: 'event turn',
       row: turnMetadataRowSchema,
       sql: `SELECT
@@ -78,7 +70,7 @@ export class SqliteEventLog implements EventLog {
              FROM turns
              WHERE id = ?`
     });
-    this.selectRecent = prepareRowQuery(db, {
+    this.selectRecent = prepareRowQuery(this.db, {
       label: 'event log',
       row: eventRowSchema,
       sql: `SELECT
@@ -94,7 +86,7 @@ export class SqliteEventLog implements EventLog {
              ORDER BY id DESC
              LIMIT ?`
     });
-    this.selectOwnerAudit = prepareRowQuery(db, {
+    this.selectOwnerAudit = prepareRowQuery(this.db, {
       label: 'event log',
       row: eventRowSchema,
       sql: `SELECT
@@ -112,7 +104,7 @@ export class SqliteEventLog implements EventLog {
     });
   }
 
-  append(
+  override append(
     sessionId: string,
     kind: string,
     payload: unknown,
@@ -143,11 +135,11 @@ export class SqliteEventLog implements EventLog {
     return Number(result.lastInsertRowid);
   }
 
-  listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
+  override listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
     return this.selectRecent.all(sessionId, limit).map(toAuditEventEntry);
   }
 
-  listOwnerAudit(sessionId: string): AuditEventEntry[] {
+  override listOwnerAudit(sessionId: string): AuditEventEntry[] {
     return this.selectOwnerAudit.all(sessionId).map(toAuditEventEntry);
   }
 

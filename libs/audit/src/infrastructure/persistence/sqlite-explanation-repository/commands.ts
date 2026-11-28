@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { OwnerAuditEntry } from '../../../domain/audit.types';
-import type { Visibility } from '@storywarden/shared/domain';
+import type { CreateExplanationInput } from '../../../application/ports/explanation.repository';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   EXPLANATION_COLUMNS,
@@ -8,18 +8,6 @@ import {
   hydrateOwnerAuditEntry,
   type ExplanationRow
 } from './rows';
-
-export type CreateExplanationInput = {
-  explanationRef: string;
-  eventId: number;
-  turnId: string;
-  policyVersionId: number;
-  stateIds: string[];
-  visibility: Visibility;
-  decisionKind: string;
-  summary: string;
-  outcomeEventId?: number | null;
-};
 
 const explanationRefRowSchema = z.object({ explanationRef: z.string() });
 

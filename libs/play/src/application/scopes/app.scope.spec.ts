@@ -5,6 +5,8 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
+import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
+import { RulesRepository } from '@storywarden/rules';
 import { createPlayApplication } from '../../play-application';
 import { AppScope } from './app.scope';
 
@@ -41,6 +43,16 @@ describe('AppScope', () => {
     expect(appScope.dataFile).toBe(path.join(dir, 'codex-dm.sqlite'));
     expect(appScope.dataDir).toBe(dir);
     expect(appScope.campaign.campaigns.get(campaignId)?.name).toBe('Storage');
+  });
+
+  it('reads the audit and rules repositories from the application context', async () => {
+    const { app } = await createContext();
+    const appScope = AppScope.fromContext(app);
+
+    expect(appScope.eventLog).toBe(app.get<EventLogRepository>(EventLogRepository));
+    expect(appScope.turns).toBe(app.get<TurnRepository>(TurnRepository));
+    expect(appScope.explanations).toBe(app.get<ExplanationRepository>(ExplanationRepository));
+    expect(appScope.rules).toBe(app.get<RulesRepository>(RulesRepository));
   });
 
   it("rolls back a failed transaction of the context's transaction runner", async () => {

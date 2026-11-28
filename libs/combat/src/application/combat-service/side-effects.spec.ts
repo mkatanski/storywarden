@@ -1,7 +1,12 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession, transactionRunnerOn } from '@storywarden/core/testing';
+import {
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn,
+  gameDatabaseOn
+} from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
 import { SqliteCadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
@@ -165,7 +170,7 @@ describe('CadenceService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const turns = new SqliteTurnRepository(db);
+    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const progression = new SqliteProgressionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
     const campaignId = seedCampaign(db, {
