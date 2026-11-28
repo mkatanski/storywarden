@@ -5,23 +5,6 @@ import type { SceneState } from '../domain/scene.types';
 const DIALOGUE_EVENT_KINDS = new Set(['player_input', 'gm_response']);
 const RECAP_LINE_LIMIT = 12;
 
-export const DEFAULT_SCENE_STATE: SceneState = {
-  locationId: 'camp',
-  title: 'At Camp',
-  summary: 'The party regroups while the next scene takes shape.',
-  activeNpcIds: [],
-  openThreads: [],
-  round: 0
-};
-
-function coerceStringArray(value: unknown, fallback: string[]) {
-  if (!Array.isArray(value)) {
-    return fallback;
-  }
-
-  return value.map((entry) => String(entry));
-}
-
 export function appendRecap(previous: string, input: string, output: string) {
   const lines = previous
     .split('\n')
@@ -32,30 +15,6 @@ export function appendRecap(previous: string, input: string, output: string) {
   lines.push(`GM: ${output}`);
 
   return lines.slice(-RECAP_LINE_LIMIT).join('\n');
-}
-
-export function coerceSceneState(input: Record<string, unknown>, current: SceneState): SceneState {
-  const round =
-    typeof input.round === 'number' && Number.isInteger(input.round) && input.round >= 0
-      ? input.round
-      : current.round;
-  const next = {
-    locationId:
-      typeof input.locationId === 'string' && input.locationId.trim()
-        ? input.locationId
-        : current.locationId,
-    title: typeof input.title === 'string' && input.title.trim() ? input.title : current.title,
-    summary: typeof input.summary === 'string' ? input.summary : current.summary,
-    activeNpcIds: coerceStringArray(input.activeNpcIds, current.activeNpcIds),
-    openThreads: coerceStringArray(input.openThreads, current.openThreads),
-    round
-  } satisfies SceneState;
-
-  if (!next.locationId.trim() || !next.title.trim()) {
-    throw new Error('Scene updates must include non-empty location and title');
-  }
-
-  return next;
 }
 
 export function listRecentDialogue(eventLog: EventLogRepository, sessionId: string, limit: number) {

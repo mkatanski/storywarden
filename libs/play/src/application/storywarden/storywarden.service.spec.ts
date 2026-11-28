@@ -86,9 +86,9 @@ function expectOnboarding(outcome: ResumeOutcome): CampaignOnboarding {
   return outcome.onboarding;
 }
 
-function createExampleCampaign(facade: Storywarden, name = 'Ashfall') {
+async function createExampleCampaign(facade: Storywarden, name = 'Ashfall') {
   return unwrap(
-    facade.createCampaign({
+    await facade.createCampaign({
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       name,
@@ -178,12 +178,14 @@ describe('StorywardenService', () => {
       'example-fantasy@0.2.0'
     ]);
     expect(
-      facade.createCampaign({
-        systemId: 'example-fantasy',
-        systemVersion: '0.2.0',
-        name: 'Ashfall',
-        playMode: 'solo'
-      }).ok
+      (
+        await facade.createCampaign({
+          systemId: 'example-fantasy',
+          systemVersion: '0.2.0',
+          name: 'Ashfall',
+          playMode: 'solo'
+        })
+      ).ok
     ).toBe(true);
   });
 
@@ -209,7 +211,7 @@ describe('StorywardenService', () => {
     sessions.create({ campaignId: played, title: 'Session 7' });
 
     const facade = await open(dataDir);
-    const listed = facade.listCampaigns();
+    const listed = await facade.listCampaigns();
 
     expect(listed).toHaveLength(2);
     expect(listed).toEqual(
@@ -237,33 +239,33 @@ describe('StorywardenService', () => {
   it('returns system_not_installed and empty_campaign_name from createCampaign', async () => {
     const facade = await open(await createTempDir());
 
-    expect(
+    await expect(
       facade.createCampaign({
         systemId: 'missing-system',
         systemVersion: '9.9.9',
         name: 'Ashfall',
         playMode: 'solo'
       })
-    ).toEqual({
+    ).resolves.toEqual({
       ok: false,
       error: { kind: 'system_not_installed', systemId: 'missing-system', systemVersion: '9.9.9' }
     });
-    expect(
+    await expect(
       facade.createCampaign({
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         name: '   ',
         playMode: 'solo'
       })
-    ).toEqual({ ok: false, error: { kind: 'empty_campaign_name' } });
-    expect(facade.listCampaigns()).toEqual([]);
+    ).resolves.toEqual({ ok: false, error: { kind: 'empty_campaign_name' } });
+    await expect(facade.listCampaigns()).resolves.toEqual([]);
   });
 
   it('creates a campaign with its policy file and returns an onboarding handle', async () => {
     const dataDir = await createTempDir();
     const facade = await open(dataDir);
     const onboarding = unwrap(
-      facade.createCampaign({
+      await facade.createCampaign({
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         name: '  Misty Vale  ',
@@ -285,7 +287,9 @@ describe('StorywardenService', () => {
     expect(onboarding.characters.list()).toEqual([]);
     expect(onboarding.characters.hasPlayableCharacter()).toBe(false);
     expect(onboarding.characters.activeDraft()).toBeNull();
-    expect(facade.listCampaigns()).toEqual([{ ...onboarding.campaign, latestSession: null }]);
+    await expect(facade.listCampaigns()).resolves.toEqual([
+      { ...onboarding.campaign, latestSession: null }
+    ]);
   });
 
   it('rolls the campaign back when its policy file cannot be written, so a retry creates it once', async () => {
@@ -296,19 +300,21 @@ describe('StorywardenService', () => {
     // A file where the campaigns folder belongs makes the policy file unwritable.
     fs.writeFileSync(blocker, 'not a folder');
 
-    expect(() => createExampleCampaign(facade)).toThrow();
-    expect(facade.listCampaigns()).toEqual([]);
+    await expect(createExampleCampaign(facade)).rejects.toThrow();
+    await expect(facade.listCampaigns()).resolves.toEqual([]);
 
     fs.rmSync(blocker);
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
 
-    expect(facade.listCampaigns()).toEqual([{ ...onboarding.campaign, latestSession: null }]);
+    await expect(facade.listCampaigns()).resolves.toEqual([
+      { ...onboarding.campaign, latestSession: null }
+    ]);
   });
 
   it('refuses startSession without a playable character', async () => {
     const dataDir = await createTempDir();
     const facade = await open(dataDir, { agentRuntime: unusedRuntime() });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
 
     await expect(onboarding.startSession()).resolves.toEqual({
       ok: false,
@@ -325,7 +331,7 @@ describe('StorywardenService', () => {
       reply: 'Injected opening.'
     });
     const facade = await open(dataDir, { agentRuntime: scripted.runtime });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
 
@@ -343,7 +349,7 @@ describe('StorywardenService', () => {
       agentRuntime: replyingRuntime('GM opening: Briarbridge waits.')
     });
     const onboarding = unwrap(
-      facade.createCampaign({
+      await facade.createCampaign({
         systemId: 'dnd5e-basic',
         systemVersion: '1.0.0',
         name: 'Briarbridge',
@@ -389,7 +395,7 @@ describe('StorywardenService', () => {
           suggestedStepId: 'archetype'
         })
     });
-    const onboarding = createExampleCampaign(facade, 'Misty Vale');
+    const onboarding = await createExampleCampaign(facade, 'Misty Vale');
     const campaignId = onboarding.campaign.id;
     const { characters } = onboarding;
 
@@ -546,7 +552,7 @@ describe('StorywardenService', () => {
     scripted.queueOutputs({ title: 'Storm Frontier', synopsis: 'Built from storm frontier.' });
     const facade = await open(dataDir, { agentRuntime: scripted.runtime });
     const onboarding = unwrap(
-      facade.createCampaign({
+      await facade.createCampaign({
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         name: 'Ashfall',
@@ -605,7 +611,7 @@ describe('StorywardenService', () => {
         respond: () => Promise.reject(new Error('opening failed'))
       }).runtime
     });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
     onboarding.characters.importTemplate('apprentice-scout');
@@ -627,7 +633,7 @@ describe('StorywardenService', () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     const facade = await open(dataDir, { agentRuntime: unusedRuntime() });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
     const campaignId = onboarding.campaign.id;
 
     onboarding.characters.importTemplate('apprentice-scout');
@@ -659,7 +665,7 @@ describe('StorywardenService', () => {
             : 'Opening: new_session'
       }).runtime
     });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());
@@ -675,7 +681,7 @@ describe('StorywardenService', () => {
     const facade = await open(await createTempDir(), {
       agentRuntime: replyingRuntime('You arrive.')
     });
-    const onboarding = createExampleCampaign(facade);
+    const onboarding = await createExampleCampaign(facade);
 
     onboarding.characters.importTemplate('apprentice-scout');
     const { session } = unwrap(await onboarding.startSession());

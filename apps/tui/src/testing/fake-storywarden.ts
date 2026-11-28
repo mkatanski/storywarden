@@ -7,6 +7,7 @@ import type {
   CampaignSummary,
   CharacterDraftView,
   CharacterSummary,
+  CreateCampaignInput,
   ResumeOutcome,
   SessionHandle,
   SessionInfo,
@@ -155,12 +156,12 @@ export function createFakeCharacters(
 
 export function createFakePolicy(): FakePolicy {
   return {
-    show: vi.fn<SessionPolicy['show']>(() => ACTIVE_POLICY),
-    diff: vi.fn<SessionPolicy['diff']>(() => [
-      { path: 'tone.npcWarmth', from: 'neutral', to: 'warm' }
-    ]),
-    set: vi.fn<SessionPolicy['set']>(() => ({ version: 3 })),
-    activate: vi.fn<SessionPolicy['activate']>((version) => ({ version }))
+    show: vi.fn<SessionPolicy['show']>(() => Promise.resolve(ACTIVE_POLICY)),
+    diff: vi.fn<SessionPolicy['diff']>(() =>
+      Promise.resolve([{ path: 'tone.npcWarmth', from: 'neutral', to: 'warm' }])
+    ),
+    set: vi.fn<SessionPolicy['set']>(() => Promise.resolve({ version: 3 })),
+    activate: vi.fn<SessionPolicy['activate']>((version) => Promise.resolve({ version }))
   };
 }
 
@@ -236,6 +237,51 @@ export function createFakeOnboarding(
 }
 
 /**
+ * What the fake's `createCampaign` answers: an error for a system it does not list or a blank name,
+ * otherwise `onboarding` or a fresh onboarding for the new campaign, with the trimmed name.
+ */
+function createCampaignIn(
+  systems: SystemSummary[],
+  onboarding: FakeOnboarding | undefined,
+  input: CreateCampaignInput
+): Awaited<ReturnType<Storywarden['createCampaign']>> {
+  const system = systems.find(
+    (entry) => entry.id === input.systemId && entry.version === input.systemVersion
+  );
+
+  if (!system) {
+    return {
+      ok: false,
+      error: {
+        kind: 'system_not_installed',
+        systemId: input.systemId,
+        systemVersion: input.systemVersion
+      }
+    };
+  }
+
+  const name = input.name.trim();
+
+  if (!name) {
+    return { ok: false, error: { kind: 'empty_campaign_name' } };
+  }
+
+  return {
+    ok: true,
+    value:
+      onboarding ??
+      createFakeOnboarding({
+        campaign: fakeCampaign({
+          name,
+          playMode: input.playMode,
+          systemModuleId: system.id,
+          systemModuleVersion: system.version
+        })
+      })
+  };
+}
+
+/**
  * A facade over in-memory handles. `createCampaign` validates and trims the name like the real one
  * and returns `onboarding` (or a fresh onboarding for the new campaign); `resumeCampaign` answers from
  * `resumable` and reports every other id as not found.
@@ -252,43 +298,12 @@ export function createFakeStorywarden(
 
   return {
     listSystems: vi.fn<Storywarden['listSystems']>(() => systems),
-    listCampaigns: vi.fn<Storywarden['listCampaigns']>(() => options.campaigns ?? []),
-    createCampaign: vi.fn<Storywarden['createCampaign']>((input) => {
-      const system = systems.find(
-        (entry) => entry.id === input.systemId && entry.version === input.systemVersion
-      );
-
-      if (!system) {
-        return {
-          ok: false,
-          error: {
-            kind: 'system_not_installed',
-            systemId: input.systemId,
-            systemVersion: input.systemVersion
-          }
-        };
-      }
-
-      const name = input.name.trim();
-
-      if (!name) {
-        return { ok: false, error: { kind: 'empty_campaign_name' } };
-      }
-
-      return {
-        ok: true,
-        value:
-          options.onboarding ??
-          createFakeOnboarding({
-            campaign: fakeCampaign({
-              name,
-              playMode: input.playMode,
-              systemModuleId: system.id,
-              systemModuleVersion: system.version
-            })
-          })
-      };
-    }),
+    listCampaigns: vi.fn<Storywarden['listCampaigns']>(() =>
+      Promise.resolve(options.campaigns ?? [])
+    ),
+    createCampaign: vi.fn<Storywarden['createCampaign']>((input) =>
+      Promise.resolve(createCampaignIn(systems, options.onboarding, input))
+    ),
     resumeCampaign: vi.fn<Storywarden['resumeCampaign']>((campaignId) => {
       const outcome = options.resumable?.[campaignId];
 

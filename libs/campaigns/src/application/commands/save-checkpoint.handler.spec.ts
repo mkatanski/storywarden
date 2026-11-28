@@ -1,48 +1,37 @@
-import { describe, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
-import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
-import { CharacterScope } from '@storywarden/characters';
-import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
-import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
-import { DrizzleCheckpointRepository } from '../infrastructure/persistence/drizzle-checkpoint.repository';
-import { DrizzleSessionRepository } from '../infrastructure/persistence/drizzle-session.repository';
-import { CheckpointService } from './checkpoint.service';
+import { CheckpointSavedEvent } from '../../domain/events/checkpoint-saved.event';
+import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
+import { SaveCheckpointCommand } from './save-checkpoint.command';
+import { SaveCheckpointHandler } from './save-checkpoint.handler';
 
 const SESSION_ID = 'session-1';
 
-/** A checkpoint service on an in-memory database with one campaign and its session. */
-function createCheckpointFixture() {
-  const db = createDatabase(':memory:');
-  runMigrations(db);
-  const drizzle = drizzleDatabaseOn(db);
-  const sessions = new DrizzleSessionRepository(drizzle);
-  const eventLog = new DrizzleEventLogRepository(drizzle);
+afterEach(closeCampaigns);
+
+/** The campaigns context with one campaign and its session. */
+async function openCheckpointFixture() {
+  const fixture = await openCampaigns();
   const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
-  const campaignId = new DrizzleCampaignRepository(drizzle).create({
+  const campaignId = fixture.campaigns.create({
     name: 'Session runtime',
     playMode: 'solo',
     ...system
   });
-  sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-  const service = new CheckpointService(
-    sessions,
-    new DrizzleCheckpointRepository(drizzle),
-    eventLog,
-    new CharacterScope(new DrizzleCharacterRepository(drizzle))
-  );
+  fixture.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const session = (sessionId: string): SessionContext => ({ campaignId, system, sessionId });
 
-  return { service, eventLog, session };
+  return { ...fixture, session };
 }
 
-describe('CheckpointService', () => {
-  it('saves a checkpoint for the session', () => {
-    const { service, eventLog, session } = createCheckpointFixture();
+describe('SaveCheckpointHandler', () => {
+  it('saves a checkpoint for the session', async () => {
+    const { moduleRef, eventLog, session } = await openCheckpointFixture();
 
-    const checkpointId = service.save(session(SESSION_ID), 'camp');
+    const checkpointId = await moduleRef
+      .get(SaveCheckpointHandler)
+      .execute(new SaveCheckpointCommand(session(SESSION_ID), 'camp'));
     const latest = defined(eventLog.listRecent(SESSION_ID, 1).at(0), 'latest event');
 
     expect(checkpointId).toEqual(expect.any(String));
@@ -50,11 +39,32 @@ describe('CheckpointService', () => {
     expect(latest.payload).toEqual({ checkpointId, label: 'camp' });
   });
 
-  it('refuses a checkpoint when the session row is missing', () => {
-    const { service, session } = createCheckpointFixture();
+  it('snapshots the party, the recap, the recent dialogue and the scene, and publishes the save', async () => {
+    const { commandBus, checkpoints, eventLog, sessions, published, session } =
+      await openCheckpointFixture();
+    sessions.updateRecap(SESSION_ID, 'They rested.');
+    eventLog.append(SESSION_ID, 'player_input', { text: 'We wait.' });
+    eventLog.append(SESSION_ID, 'gm_response', { text: 'Dawn breaks.' });
 
-    expect(() => service.save(session('missing-session'), 'camp')).toThrow(
-      'Missing session: missing-session'
+    const checkpointId = await commandBus.execute(
+      new SaveCheckpointCommand(session(SESSION_ID), 'dawn')
     );
+
+    expect(checkpoints.load(checkpointId)).toEqual({
+      party: [],
+      recap: 'They rested.',
+      recentDialogue: ['Player: We wait.', 'GM: Dawn breaks.'],
+      scene: expect.objectContaining({ locationId: 'camp', title: 'At Camp' })
+    });
+    expect(published).toEqual([new CheckpointSavedEvent(SESSION_ID, checkpointId, 'dawn')]);
+  });
+
+  it('refuses a checkpoint when the session row is missing', async () => {
+    const { commandBus, published, session } = await openCheckpointFixture();
+
+    await expect(
+      commandBus.execute(new SaveCheckpointCommand(session('missing-session'), 'camp'))
+    ).rejects.toThrow('Missing session: missing-session');
+    expect(published).toEqual([]);
   });
 });

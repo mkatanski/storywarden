@@ -1,15 +1,28 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '@storywarden/audit';
 import { CharactersModule } from '@storywarden/characters';
-import { CheckpointService } from './application/checkpoint.service';
-import { PolicyService } from './application/policy.service';
+import { ActivatePolicyVersionHandler } from './application/commands/activate-policy-version.handler';
+import { CreateCampaignHandler } from './application/commands/create-campaign.handler';
+import { DraftPolicyVersionHandler } from './application/commands/draft-policy-version.handler';
+import { EndSessionHandler } from './application/commands/end-session.handler';
+import { EnsureCampaignHandler } from './application/commands/ensure-campaign.handler';
+import { EnsureSessionHandler } from './application/commands/ensure-session.handler';
+import { SaveCheckpointHandler } from './application/commands/save-checkpoint.handler';
+import { StartSessionHandler } from './application/commands/start-session.handler';
+import { UpdateSceneHandler } from './application/commands/update-scene.handler';
+import { WriteCampaignDraftHandler } from './application/commands/write-campaign-draft.handler';
 import { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
 import { CampaignRepository } from './application/ports/campaign.repository';
 import { CanonRepository } from './application/ports/canon.repository';
 import { CheckpointRepository } from './application/ports/checkpoint.repository';
 import { PolicyVersionRepository } from './application/ports/policy-version.repository';
 import { SessionRepository } from './application/ports/session.repository';
-import { StudioService } from './application/studio.service';
+import { DiffPolicyVersionsHandler } from './application/queries/diff-policy-versions.handler';
+import { GetActivePolicyHandler } from './application/queries/get-active-policy.handler';
+import { GetCampaignHandler } from './application/queries/get-campaign.handler';
+import { GetCheckpointHandler } from './application/queries/get-checkpoint.handler';
+import { GetSceneStateHandler } from './application/queries/get-scene-state.handler';
+import { ListCampaignsHandler } from './application/queries/list-campaigns.handler';
 import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
 import { DrizzleCampaignRepository } from './infrastructure/persistence/drizzle-campaign.repository';
 import { DrizzleCanonRepository } from './infrastructure/persistence/drizzle-canon.repository';
@@ -19,15 +32,16 @@ import { DrizzleSessionRepository } from './infrastructure/persistence/drizzle-s
 import { SceneTools } from './presenters/mcp/scene.tools';
 
 /**
- * The campaigns context: every campaign, its canon, policy versions and policy files, its
- * sessions with their recaps and scene states, and the checkpoints saved during play. Its services
- * are singletons that take the campaign or session of each call: the policy service, the studio
- * service that writes campaign drafts and promotes them to canon, and the checkpoint service; and
- * the scene tools.
+ * The campaigns context: every campaign, pinned to one system module version, its canon, policy
+ * versions and policy files, its sessions with their recaps and scenes, and the checkpoints saved
+ * during play; and the scene tools. Every write is a command and every read another context asks
+ * for is a query, whose handlers the buses of the root module's `CqrsModule` find here: creating
+ * and ensuring a campaign, drafting and activating a policy version, starting, ensuring and ending
+ * a session, updating its scene, saving a checkpoint, and writing a campaign draft into canon.
  */
 @Module({
-  // Policy changes and saved checkpoints are recorded in the event log; a checkpoint holds the
-  // campaign's party, as the character scope lists it.
+  // Policy changes, scene updates and saved checkpoints are recorded in the event log; a checkpoint
+  // holds the campaign's party, as the character scope lists it.
   imports: [AuditModule, CharactersModule],
   providers: [
     { provide: CampaignRepository, useClass: DrizzleCampaignRepository },
@@ -36,9 +50,22 @@ import { SceneTools } from './presenters/mcp/scene.tools';
     { provide: PolicyVersionRepository, useClass: DrizzlePolicyVersionRepository },
     { provide: CheckpointRepository, useClass: DrizzleCheckpointRepository },
     { provide: CampaignPolicyFiles, useClass: FileSystemCampaignPolicyFiles },
-    PolicyService,
-    StudioService,
-    CheckpointService,
+    CreateCampaignHandler,
+    EnsureCampaignHandler,
+    DraftPolicyVersionHandler,
+    ActivatePolicyVersionHandler,
+    StartSessionHandler,
+    EnsureSessionHandler,
+    EndSessionHandler,
+    UpdateSceneHandler,
+    SaveCheckpointHandler,
+    WriteCampaignDraftHandler,
+    GetCampaignHandler,
+    ListCampaignsHandler,
+    GetActivePolicyHandler,
+    DiffPolicyVersionsHandler,
+    GetSceneStateHandler,
+    GetCheckpointHandler,
     SceneTools
   ],
   exports: [
@@ -48,9 +75,6 @@ import { SceneTools } from './presenters/mcp/scene.tools';
     PolicyVersionRepository,
     CampaignPolicyFiles,
     CheckpointRepository,
-    PolicyService,
-    StudioService,
-    CheckpointService,
     SceneTools
   ]
 })

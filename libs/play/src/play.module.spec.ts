@@ -3,7 +3,7 @@ import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Injectable, type INestApplicationContext } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -21,7 +21,11 @@ import {
   CombatantRemoval
 } from '@storywarden/characters';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
+import {
+  CampaignRepository,
+  GetCampaignQuery,
+  SaveCheckpointCommand
+} from '@storywarden/campaigns';
 import { ChecksSystemSource, ResolveCheckCommand } from '@storywarden/checks';
 import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
 import {
@@ -188,7 +192,7 @@ describe('PlayModule', () => {
     expect(replaced.get<CharacterRulesLookups>(CharacterRulesLookups)).toBe(given);
   });
 
-  it('provides the campaigns and narrative services, with the narrative system source on the registry', async () => {
+  it('provides the campaigns handlers and the narrative services, with the narrative system source on the registry', async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<NarrativeSystemSource>(NarrativeSystemSource);
@@ -198,8 +202,16 @@ describe('PlayModule', () => {
     expect(systems).toBeInstanceOf(RegistryNarrativeSystemSource);
     expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
     expect(campaigns.get(campaignId)).toMatchObject({ id: campaignId, ...pin });
-    expect(app.get(PolicyService)).toBeInstanceOf(PolicyService);
-    expect(app.get(CheckpointService)).toBeInstanceOf(CheckpointService);
+    await expect(app.get(QueryBus).execute(new GetCampaignQuery(campaignId))).resolves.toEqual(
+      campaigns.get(campaignId)
+    );
+    await expect(
+      app
+        .get(CommandBus)
+        .execute(
+          new SaveCheckpointCommand({ campaignId, system: pin, sessionId: 'missing' }, 'camp')
+        )
+    ).rejects.toThrow('Missing session: missing');
     expect(
       app.get(NarrativeStateService).registerNarrativeRef(
         { campaignId, system: pin },

@@ -43,18 +43,18 @@ function answerNameStep(system: SystemSummary, line: string): RouteResult {
 }
 
 /** Creates the campaign and hands over to character onboarding; an error keeps this step. */
-function answerPlayModeStep(
+async function answerPlayModeStep(
   storywarden: Storywarden,
   current: { system: SystemSummary; name: string },
   line: string
-): RouteResult {
+): Promise<RouteResult> {
   const playMode = parsePlayMode(line);
 
   if (!playMode) {
     return answer('Play mode must be one of: solo, kids, mixed.');
   }
 
-  const created = storywarden.createCampaign({
+  const created = await storywarden.createCampaign({
     systemId: current.system.id,
     systemVersion: current.system.version,
     name: current.name,
@@ -80,7 +80,7 @@ export function routeDialog(
   state: DialogState,
   line: string,
   command: ParsedCommand | null
-): RouteResult | null {
+): RouteResult | Promise<RouteResult> | null {
   if (command) {
     return null;
   }

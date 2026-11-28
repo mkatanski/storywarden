@@ -198,6 +198,55 @@ describe('createLiveSession', () => {
     expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
   });
 
+  it('ends a session once: a second end narrates and writes nothing, and resolves with the first result', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const first = await session.end();
+    const eventsAfterFirst = session.listEvents(50);
+    const narrationsAfterFirst = scripted.inputs.length;
+    const second = await session.end();
+
+    expect(second).toEqual(first);
+    expect(scripted.inputs).toHaveLength(narrationsAfterFirst);
+    expect(session.listEvents(50)).toEqual(eventsAfterFirst);
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
+  });
+
+  it('shares one ending between two calls of end that overlap', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const [first, second] = await Promise.all([session.end(), session.end()]);
+
+    expect(second).toEqual(first);
+    expect(
+      session.listEvents(50).filter((event) => event.kind === 'session_wrap_up_started')
+    ).toHaveLength(1);
+  });
+
   it('closes the session row and returns wrap_up_failed when the wrap-up narration throws', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();

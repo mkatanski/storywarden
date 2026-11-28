@@ -100,7 +100,7 @@ describe('createLiveSession', () => {
     );
 
     await session.runGmTurn('Open the sealed door.');
-    session.policy.set('judgment.failForward', 'strong');
+    await session.policy.set('judgment.failForward', 'strong');
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
@@ -204,8 +204,8 @@ describe('createLiveSession', () => {
     );
 
     await session.runGmTurn('Inspect the archway.');
-    session.policy.set('judgment.failForward', 'strong');
-    session.policy.activate(2);
+    await session.policy.set('judgment.failForward', 'strong');
+    await session.policy.activate(2);
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);

@@ -1,55 +1,21 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
+import { afterEach, describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
-import { DrizzlePolicyVersionRepository } from '../infrastructure/persistence/drizzle-policy-version.repository';
-import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
-import { PolicyService } from './policy.service';
-import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
-import { FileSystemCampaignPolicyFiles } from '../infrastructure/file-system-campaign-policy-files';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { PolicyActivatedEvent } from '../../domain/events/policy-activated.event';
+import { PolicyVersionDraftedEvent } from '../../domain/events/policy-version-drafted.event';
+import { loadCampaignPolicy } from '../../infrastructure/campaign-policy.loader';
+import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
+import { DiffPolicyVersionsQuery } from '../queries/diff-policy-versions.query';
+import { GetActivePolicyQuery } from '../queries/get-active-policy.query';
+import { ActivatePolicyVersionCommand } from './activate-policy-version.command';
+import { DraftPolicyVersionCommand } from './draft-policy-version.command';
 
-const tempDirs: string[] = [];
+afterEach(closeCampaigns);
 
-async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-policy-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
-});
-
-describe('PolicyService', () => {
-  it('writes a draft version, diffs it, and activates it', async () => {
-    const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-    const db = createDatabase(dataFile);
-    runMigrations(db);
-    const drizzle = drizzleDatabaseOn(db);
-
-    const campaigns = new DrizzleCampaignRepository(drizzle);
-    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
-    const eventLog = new DrizzleEventLogRepository(drizzle);
-    const campaignId = campaigns.create({
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0',
-      locale: 'en',
-      activePolicyVersion: 1
-    });
-
-    const campaignDir = path.join(dataDir, 'campaigns', campaignId);
-    await fs.mkdir(path.join(campaignDir, 'policy'), { recursive: true });
-    await fs.writeFile(
-      path.join(campaignDir, 'policy', 'policy.v1.yaml'),
-      `schemaVersion: 1
+const POLICY_V1 = `schemaVersion: 1
 version: 1
 engine:
   locale: en
@@ -65,32 +31,58 @@ tone:
   narrationDensity: balanced
   npcWarmth: neutral
   kidSafetyLevel: standard
-`,
-      'utf8'
-    );
+`;
 
-    policyVersions.upsert({
-      campaignId,
-      version: 1,
-      status: 'active',
-      activatedAt: '2026-04-19T10:00:00.000Z'
-    });
+const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
-    const service = new PolicyService(
+/**
+ * The campaigns context with one campaign whose first policy version is active and written as a
+ * file, and a session of it.
+ */
+async function openPolicyCampaign() {
+  const fixture = await openCampaigns();
+  const { campaigns, policyVersions, dataDir } = fixture;
+  const campaignId = campaigns.create({
+    name: 'Ashfall',
+    playMode: 'solo',
+    ...system,
+    locale: 'en',
+    activePolicyVersion: 1
+  });
+  const campaignDir = path.join(dataDir, 'campaigns', campaignId);
+
+  await fs.mkdir(path.join(campaignDir, 'policy'), { recursive: true });
+  await fs.writeFile(path.join(campaignDir, 'policy', 'policy.v1.yaml'), POLICY_V1, 'utf8');
+  policyVersions.upsert({
+    campaignId,
+    version: 1,
+    status: 'active',
+    activatedAt: '2026-04-19T10:00:00.000Z'
+  });
+
+  const session: SessionContext = { campaignId, system, sessionId: 'session-1' };
+
+  return { ...fixture, campaignId, campaignDir, session };
+}
+
+describe('the policy commands and queries', () => {
+  it('write a draft version, diff it, and activate it', async () => {
+    const {
+      commandBus,
+      queryBus,
       campaigns,
       policyVersions,
       eventLog,
-      new FileSystemCampaignPolicyFiles(new DatabaseOptions(dataFile))
-    );
-    const session: SessionContext = {
       campaignId,
-      system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
-      sessionId: 'session-1'
-    };
+      campaignDir,
+      session
+    } = await openPolicyCampaign();
 
-    expect(service.showActivePolicy(session).version).toBe(1);
+    expect((await queryBus.execute(new GetActivePolicyQuery(session))).version).toBe(1);
 
-    const draft = service.setValue(session, 'judgment.failForward', 'strong');
+    const draft = await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'judgment.failForward', 'strong')
+    );
     expect(draft.version).toBe(2);
     expect(draft.judgment.failForward).toBe('strong');
 
@@ -100,7 +92,7 @@ tone:
     });
 
     expect(writtenDraft.judgment.failForward).toBe('strong');
-    expect(service.diffVersions(session, 1, 2)).toEqual([
+    await expect(queryBus.execute(new DiffPolicyVersionsQuery(session, 1, 2))).resolves.toEqual([
       {
         path: 'judgment.failForward',
         from: 'off',
@@ -108,7 +100,9 @@ tone:
       }
     ]);
 
-    const secondDraft = service.setValue(session, 'tone.npcWarmth', 'warm');
+    const secondDraft = await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm')
+    );
     expect(secondDraft.version).toBe(3);
 
     expect(
@@ -124,7 +118,7 @@ tone:
       }).tone.npcWarmth
     ).toBe('warm');
 
-    service.activateVersion(session, 2);
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2));
 
     expect(campaigns.get(campaignId)).toEqual(
       expect.objectContaining({
@@ -155,5 +149,74 @@ tone:
         version: 2
       })
     ]);
+  });
+
+  it('publish the drafted and the activated version after their writes', async () => {
+    const { commandBus, published, session, campaignId } = await openPolicyCampaign();
+
+    await commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'));
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2));
+
+    expect(published).toEqual([
+      new PolicyVersionDraftedEvent(campaignId, 2),
+      new PolicyActivatedEvent(campaignId, 2, 'en')
+    ]);
+  });
+
+  it('refuse a change the policy cannot take, and write and publish nothing', async () => {
+    const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
+      await openPolicyCampaign();
+    const draft = (pathExpression: string, rawValue: string) =>
+      commandBus.execute(new DraftPolicyVersionCommand(session, pathExpression, rawValue));
+
+    await expect(draft('.', 'warm')).rejects.toThrow('Policy path cannot be empty');
+    await expect(draft('version', '3')).rejects.toThrow('Policy path is read-only: version');
+    await expect(draft('tone.loudness', 'high')).rejects.toThrow(
+      'Invalid policy path: tone.loudness'
+    );
+    await expect(draft('tone.npcWarmth.level', 'high')).rejects.toThrow(
+      'Invalid policy path: tone.npcWarmth.level'
+    );
+    await expect(draft('tone.npcWarmth', 'scorching')).rejects.toThrow(/npcWarmth/);
+
+    expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
+    await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('refuse a draft and a read for a campaign that does not exist', async () => {
+    const { commandBus, queryBus } = await openPolicyCampaign();
+    const missing: SessionContext = { campaignId: 'missing', system, sessionId: 'session-1' };
+
+    await expect(
+      commandBus.execute(new DraftPolicyVersionCommand(missing, 'tone.npcWarmth', 'warm'))
+    ).rejects.toThrow('Missing campaign: missing');
+    await expect(queryBus.execute(new GetActivePolicyQuery(missing))).rejects.toThrow(
+      'Missing campaign: missing'
+    );
+  });
+
+  it('refuse to activate a version without its policy file, or without its lifecycle row', async () => {
+    const { commandBus, policyVersions, published, session, campaignId, campaignDir } =
+      await openPolicyCampaign();
+
+    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 4))).rejects.toThrow(
+      /policy\.v4\.yaml/
+    );
+
+    await fs.writeFile(
+      path.join(campaignDir, 'policy', 'policy.v4.yaml'),
+      POLICY_V1.replace('version: 1', 'version: 4'),
+      'utf8'
+    );
+
+    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 4))).rejects.toThrow(
+      `Cannot activate missing policy version 4 for campaign ${campaignId}`
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'active' })
+    ]);
+    expect(published).toEqual([]);
   });
 });

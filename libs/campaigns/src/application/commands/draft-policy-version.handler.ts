@@ -1,172 +1,69 @@
-import { Injectable } from '@nestjs/common';
+import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
 import YAML from 'yaml';
-import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { EventLogRepository } from '@storywarden/audit';
-import type { CampaignRecord } from '../domain/campaign.types';
-import { diffPolicies, type PolicyDiffEntry } from '../domain/policy/policy-diff';
-import { campaignPolicySchema, type CampaignPolicy } from '../domain/policy/policy.types';
-import { CampaignPolicyFiles } from './ports/campaign-policy-files.port';
-import { CampaignRepository } from './ports/campaign.repository';
-import { PolicyVersionRepository } from './ports/policy-version.repository';
+import { promiseTry } from '@storywarden/shared/util';
+import { CampaignNotFoundError } from '../../domain/campaign-not-found.error';
+import { InvalidPolicyChangeError } from '../../domain/invalid-policy-change.error';
+import { withPolicyValue } from '../../domain/policy/policy-change';
+import type { CampaignPolicy } from '../../domain/policy/policy.types';
+import { CampaignPolicyFiles } from '../ports/campaign-policy-files.port';
+import { CampaignRepository } from '../ports/campaign.repository';
+import { PolicyVersionRepository } from '../ports/policy-version.repository';
+import { DraftPolicyVersionCommand } from './draft-policy-version.command';
+import { appendPolicyChange } from './append-policy-change';
 
-function parsePolicyValue(rawValue: string) {
+function parsePolicyValue(rawValue: string): unknown {
   const parsed: unknown = YAML.parse(rawValue);
 
   if (parsed === undefined) {
-    throw new Error('Policy value cannot be empty');
+    throw InvalidPolicyChangeError.emptyValue();
   }
 
   return parsed;
 }
 
-function updatePolicyPath(policy: CampaignPolicy, pathExpression: string, value: unknown) {
-  const segments = pathExpression.split('.').filter(Boolean);
-
-  if (segments.length === 0) {
-    throw new Error('Policy path cannot be empty');
-  }
-
-  if (segments[0] === 'schemaVersion' || segments[0] === 'version') {
-    throw new Error(`Policy path is read-only: ${pathExpression}`);
-  }
-
-  const nextPolicy = structuredClone(policy) as Record<string, unknown>;
-  let current: Record<string, unknown> = nextPolicy;
-
-  for (const segment of segments.slice(0, -1)) {
-    const child = current[segment];
-
-    if (child === null || typeof child !== 'object' || Array.isArray(child)) {
-      throw new Error(`Invalid policy path: ${pathExpression}`);
-    }
-
-    current = child as Record<string, unknown>;
-  }
-
-  const leaf = segments.at(-1);
-
-  if (!leaf) {
-    throw new Error('Policy path cannot be empty');
-  }
-
-  if (!(leaf in current)) {
-    throw new Error(`Invalid policy path: ${pathExpression}`);
-  }
-
-  current[leaf] = value;
-
-  return campaignPolicySchema.parse(nextPolicy);
-}
-
 /**
- * Each campaign's policy as files and lifecycle rows: shows the active version, diffs two
- * versions, writes a changed value as a new draft version and activates a version. Each change
- * records a `policy_change` event in the owner audit of the session that made it.
+ * Reads the active policy, sets the value, has the campaign draft its next version, writes that
+ * version's file and lifecycle row, records `policy_change` and publishes
+ * `PolicyVersionDraftedEvent`. The writes run without a transaction, as before CQRS.
  */
-@Injectable()
-export class PolicyService {
+@CommandHandler(DraftPolicyVersionCommand)
+export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVersionCommand> {
   constructor(
     private readonly campaigns: CampaignRepository,
     private readonly policyVersions: PolicyVersionRepository,
+    private readonly files: CampaignPolicyFiles,
     private readonly eventLog: EventLogRepository,
-    private readonly files: CampaignPolicyFiles
+    private readonly publisher: EventPublisher
   ) {}
 
-  showActivePolicy(campaign: CampaignContext): CampaignPolicy {
-    return this.getActivePolicy(campaign.campaignId);
-  }
+  execute({ session, path, rawValue }: DraftPolicyVersionCommand): Promise<CampaignPolicy> {
+    return promiseTry(() => {
+      const { campaignId } = session;
+      const loaded = this.campaigns.load(campaignId);
 
-  diffVersions(
-    campaign: CampaignContext,
-    fromVersion: number,
-    toVersion: number
-  ): PolicyDiffEntry[] {
-    return diffPolicies(
-      this.files.read(campaign.campaignId, fromVersion),
-      this.files.read(campaign.campaignId, toVersion)
-    );
-  }
+      if (!loaded) {
+        throw new CampaignNotFoundError(campaignId);
+      }
 
-  /** Writes the active policy with `pathExpression` set to `rawValue` (YAML) as a new draft. */
-  setValue(session: SessionContext, pathExpression: string, rawValue: string): CampaignPolicy {
-    const { campaignId } = session;
-    const activePolicy = this.getActivePolicy(campaignId);
-    const nextVersion = this.getNextVersion(campaignId);
-    const nextPolicy = campaignPolicySchema.parse(
-      updatePolicyPath(activePolicy, pathExpression, parsePolicyValue(rawValue))
-    );
+      const campaign = this.publisher.mergeObjectContext(loaded);
+      const activePolicy = this.files.read(campaignId, campaign.activePolicyVersion);
+      const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(rawValue));
+      const draft = {
+        ...changedPolicy,
+        version: campaign.draftPolicyVersion()
+      } satisfies CampaignPolicy;
 
-    const draftPolicy = {
-      ...nextPolicy,
-      version: nextVersion
-    } satisfies CampaignPolicy;
-
-    this.files.write(campaignId, draftPolicy);
-    this.policyVersions.upsert({
-      campaignId,
-      version: nextVersion,
-      status: 'draft'
-    });
-    this.eventLog.append(
-      session.sessionId,
-      'policy_change',
-      {
+      this.files.write(campaignId, draft);
+      this.policyVersions.upsert({ campaignId, version: draft.version, status: 'draft' });
+      appendPolicyChange(this.eventLog, session, {
         changeKind: 'version_created',
-        path: pathExpression,
-        version: nextVersion
-      },
-      'owner_audit'
-    );
+        path,
+        version: draft.version
+      });
+      campaign.commit();
 
-    return draftPolicy;
-  }
-
-  activateVersion(session: SessionContext, version: number): CampaignPolicy {
-    const { campaignId } = session;
-    const policy = this.files.read(campaignId, version);
-    const activatedAt = new Date().toISOString();
-
-    this.policyVersions.activate({
-      campaignId,
-      version,
-      activatedAt
+      return draft;
     });
-    this.campaigns.setActivePolicy({
-      id: campaignId,
-      activePolicyVersion: policy.version,
-      locale: policy.engine.locale
-    });
-    this.eventLog.append(
-      session.sessionId,
-      'policy_change',
-      {
-        changeKind: 'version_activated',
-        version: policy.version
-      },
-      'owner_audit'
-    );
-
-    return policy;
-  }
-
-  private getCampaign(campaignId: string): CampaignRecord {
-    const campaign = this.campaigns.get(campaignId);
-
-    if (!campaign) {
-      throw new Error(`Missing campaign: ${campaignId}`);
-    }
-
-    return campaign;
-  }
-
-  private getActivePolicy(campaignId: string): CampaignPolicy {
-    return this.files.read(campaignId, this.getCampaign(campaignId).activePolicyVersion);
-  }
-
-  private getNextVersion(campaignId: string): number {
-    const activeVersion = this.getCampaign(campaignId).activePolicyVersion;
-    const versions = this.policyVersions.listByCampaign(campaignId).map((entry) => entry.version);
-
-    return Math.max(activeVersion, ...versions) + 1;
   }
 }

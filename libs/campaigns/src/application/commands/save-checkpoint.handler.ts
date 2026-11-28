@@ -1,51 +1,55 @@
-import { Injectable } from '@nestjs/common';
-import type { SessionContext } from '@storywarden/shared/domain';
+import { CommandHandler, EventBus, type ICommandHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { CharacterScope } from '@storywarden/characters';
-import { CheckpointRepository } from './ports/checkpoint.repository';
-import { SessionRepository } from './ports/session.repository';
-import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from './session-records';
+import { promiseTry } from '@storywarden/shared/util';
+import { CheckpointSavedEvent } from '../../domain/events/checkpoint-saved.event';
+import { SessionNotFoundError } from '../../domain/session-not-found.error';
+import { CheckpointRepository } from '../ports/checkpoint.repository';
+import { SessionRepository } from '../ports/session.repository';
+import { buildCheckpointSnapshot } from '../session-records';
+import { SaveCheckpointCommand } from './save-checkpoint.command';
 
 /**
- * Saves checkpoints of a session: the campaign's party, the session's recap, recent dialogue and
- * scene, under a label. The `save_checkpoint` tool and the live session's command save through it.
+ * Snapshots the session: the campaign's party, the session's recap, recent dialogue and scene.
+ * Saves the snapshot under the label, records `checkpoint_saved` and publishes
+ * `CheckpointSavedEvent`. A checkpoint is written once and never changes, so it is a record, not an
+ * aggregate. The `save_checkpoint` tool and the live session's command save through it.
  */
-@Injectable()
-export class CheckpointService {
+@CommandHandler(SaveCheckpointCommand)
+export class SaveCheckpointHandler implements ICommandHandler<SaveCheckpointCommand> {
   constructor(
     private readonly sessions: SessionRepository,
     private readonly checkpoints: CheckpointRepository,
     private readonly eventLog: EventLogRepository,
-    private readonly characterScope: CharacterScope
+    private readonly characterScope: CharacterScope,
+    private readonly eventBus: EventBus
   ) {}
 
-  /**
-   * Saves a checkpoint of the session under `label`, records `checkpoint_saved`, and returns the
-   * checkpoint id. Throws when the session row is missing.
-   */
-  save(session: SessionContext, label: string): string {
-    const { sessionId } = session;
-    const record = this.sessions.get(sessionId);
+  execute({ session: context, label }: SaveCheckpointCommand): Promise<string> {
+    return promiseTry(() => {
+      const { sessionId } = context;
+      const session = this.sessions.load(sessionId);
 
-    if (!record) {
-      throw new Error(`Missing session: ${sessionId}`);
-    }
+      if (!session) {
+        throw new SessionNotFoundError(sessionId);
+      }
 
-    const scene = this.sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
-    const snapshot = buildCheckpointSnapshot({
-      party: this.characterScope.listSummaries(session),
-      recap: record.recap,
-      scene,
-      sessionId,
-      events: this.eventLog
+      const snapshot = buildCheckpointSnapshot({
+        party: this.characterScope.listSummaries(context),
+        recap: session.recap,
+        scene: session.scene,
+        sessionId,
+        events: this.eventLog
+      });
+      const checkpointId = this.checkpoints.save(label, snapshot);
+
+      this.eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+      this.eventBus.publish(new CheckpointSavedEvent(sessionId, checkpointId, label));
+
+      return checkpointId;
     });
-    const checkpointId = this.checkpoints.save(label, snapshot);
-
-    this.eventLog.append(sessionId, 'checkpoint_saved', {
-      checkpointId,
-      label
-    });
-
-    return checkpointId;
   }
 }

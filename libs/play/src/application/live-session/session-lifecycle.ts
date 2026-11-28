@@ -13,6 +13,8 @@ export type SessionLifecycleDeps = {
   eventLog: EventLogRepository;
   gm: GmSession;
   buildLifecycleContext: (input: LifecycleContextInput) => GmLifecycleContext;
+  /** Ends the session in the campaigns context, which closes it if it is open. */
+  closeSession: () => Promise<void>;
 };
 
 /** Narrates the session opening (or the resume briefing) without starting a normal turn. */
@@ -103,7 +105,7 @@ async function runSessionWrapUp(deps: SessionLifecycleDeps): Promise<Narration> 
 }
 
 /**
- * Ends the session: narrates the wrap-up, then closes the session row whether or not the wrap-up
+ * Ends the session: narrates the wrap-up, then closes the session whether or not the wrap-up
  * succeeded. A failed wrap-up is reported as data, not thrown.
  */
 export async function endSession(deps: SessionLifecycleDeps): Promise<SessionEndResult> {
@@ -115,7 +117,7 @@ export async function endSession(deps: SessionLifecycleDeps): Promise<SessionEnd
     result = { kind: 'wrap_up_failed', message: toErrorMessage(error) };
   }
 
-  deps.sessions.close(deps.sessionId);
+  await deps.closeSession();
 
   return result;
 }

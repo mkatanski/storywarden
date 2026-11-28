@@ -65,8 +65,8 @@ function only<T>(items: T[], what: string): T {
   return item;
 }
 
-function onlyCampaignId(storywarden: Storywarden): string {
-  return only(storywarden.listCampaigns(), 'campaign').id;
+async function onlyCampaignId(storywarden: Storywarden): Promise<string> {
+  return only(await storywarden.listCampaigns(), 'campaign').id;
 }
 
 function onlyCharacterId(storage: PlayStorage, campaignId: string): string {
@@ -128,7 +128,7 @@ describe('the TUI controller on the real facade', () => {
     ]);
     await createCampaignThroughDialog(controller, 'Misty Vale');
 
-    const campaignId = onlyCampaignId(storywarden);
+    const campaignId = await onlyCampaignId(storywarden);
 
     expect(controller.getView()).toEqual({
       phase: 'campaign_create:character',
@@ -197,7 +197,7 @@ describe('the TUI controller on the real facade', () => {
 
     await createCampaignThroughDialog(controller, 'Ashfall');
 
-    const campaignId = onlyCampaignId(storywarden);
+    const campaignId = await onlyCampaignId(storywarden);
     const imported = await controller.submit('/character import apprentice-scout');
 
     expect(imported).toEqual([

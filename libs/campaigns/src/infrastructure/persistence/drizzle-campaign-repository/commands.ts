@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { campaigns, runStatement, type DrizzleDb } from '@storywarden/core/database';
 import type { CampaignInput } from '../../../application/ports/campaign.repository';
-
-const DEFAULT_LOCALE = 'en';
-const DEFAULT_ACTIVE_POLICY_VERSION = 1;
+import { DEFAULT_CAMPAIGN_LOCALE, FIRST_POLICY_VERSION } from '../../../domain/campaign';
 
 /**
  * The campaign inserts. `DrizzleCampaignRepository` runs each in one transaction with the seed of
@@ -26,9 +24,9 @@ export class CampaignCommands {
     return id;
   }
 
-  /** Inserts a campaign under a new id, and returns the id. */
+  /** Inserts a campaign under the input's id, or a new one, and returns the id. */
   createCampaign(input: CampaignInput): string {
-    const id = randomUUID();
+    const id = input.id ?? randomUUID();
 
     runStatement(this.db.insert(campaigns).values(this.campaignRow(id, input)));
 
@@ -42,8 +40,8 @@ export class CampaignCommands {
       playMode: input.playMode,
       systemModuleId: input.systemModuleId,
       systemModuleVersion: input.systemModuleVersion,
-      locale: input.locale ?? DEFAULT_LOCALE,
-      activePolicyVersion: input.activePolicyVersion ?? DEFAULT_ACTIVE_POLICY_VERSION
+      locale: input.locale ?? DEFAULT_CAMPAIGN_LOCALE,
+      activePolicyVersion: input.activePolicyVersion ?? FIRST_POLICY_VERSION
     };
   }
 }
