@@ -201,4 +201,4 @@ a turn context). Before switching libraries, check:
 - the protocol revision and handshake Codex uses (the `stdio.legacy` option; Codex 0.172 opens
   with `2025-06-18`, which SDK v2 supports);
 - that the name `@Tool` does not clash with the repo's own `@Tool` decorator in
-  `src/tools/tool-decorator.ts` (a legacy method decorator; see `toolchain.md`).
+  `libs/core/src/mcp/tool.decorator.ts` (a legacy method decorator; see `toolchain.md`).

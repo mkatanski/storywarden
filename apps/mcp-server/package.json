@@ -8,8 +8,9 @@
     "better-sqlite3": "^13.2.0"
   },
   "nx": {
-    "implicitDependencies": [
-      "codex-dm"
+    "tags": [
+      "scope:mcp-server",
+      "type:app"
     ]
   }
 }

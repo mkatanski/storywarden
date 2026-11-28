@@ -3,7 +3,6 @@ import nx from '@nx/eslint-plugin';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
-import { buildBoundaryConfigs } from './eslint/boundaries.mjs';
 import { localPlugin } from './eslint/no-type-import-injection.mjs';
 
 export default defineConfig(
@@ -13,7 +12,7 @@ export default defineConfig(
     ignores: ['**/dist/', 'coverage/', '.worktrees/', '.codex-dm-data/']
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx,mts}'],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -42,14 +41,13 @@ export default defineConfig(
   },
   {
     // Keep production code reviewable: short functions, and files split by responsibility.
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['{apps,libs}/**/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.spec.{ts,tsx}', '**/src/testing/**', 'apps/*-e2e/**'],
     rules: {
       'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }]
     }
   },
-  // Import boundaries between top-level folders of src/ and between domains.
-  ...buildBoundaryConfigs({ severity: 'error', requireDomainIndex: true }),
   {
     files: ['**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended]

@@ -1,0 +1,433 @@
+import { describe, expect, it } from 'vitest';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  SqliteCampaignRepository,
+  SqlitePolicyVersionRepository,
+  SqliteSessionRepository
+} from '@storywarden/campaigns/testing';
+import { SqlitePendingNarrativeInfluenceRepository } from './sqlite-pending-narrative-influence.repository';
+import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+
+describe('game repositories', () => {
+  it('stores policy version metadata and turn-linked event ids', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const eventLog = new SqliteEventLog(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const playerInputEventId = eventLog.append(
+      sessionId,
+      'player_input',
+      { text: 'I push the door open.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    const gmResponseEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      { text: 'The swollen wood gives way.' },
+      'public',
+      { turnId: turn.id }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId
+    });
+
+    expect(() => {
+      campaigns.setActivePolicy({
+        id: campaignId,
+        activePolicyVersion: 2,
+        locale: 'pl'
+      });
+    }).toThrow(/policy version/i);
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    campaigns.setActivePolicy({
+      id: campaignId,
+      activePolicyVersion: 2,
+      locale: 'pl'
+    });
+
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        campaignId,
+        version: 1,
+        status: 'superseded'
+      }),
+      expect.objectContaining({
+        campaignId,
+        version: 2,
+        status: 'active'
+      })
+    ]);
+
+    expect(turns.get(turn.id)).toEqual(
+      expect.objectContaining({
+        id: turn.id,
+        sessionId,
+        sequence: 1,
+        policyVersionId: 1,
+        status: 'completed',
+        playerInputEventId,
+        gmResponseEventId
+      })
+    );
+
+    expect(eventLog.listRecent(sessionId, 10)).toEqual([
+      expect.objectContaining({
+        eventId: gmResponseEventId,
+        turnId: turn.id,
+        policyVersionId: 1
+      }),
+      expect.objectContaining({
+        eventId: playerInputEventId,
+        turnId: turn.id,
+        policyVersionId: 1
+      })
+    ]);
+
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 2,
+        locale: 'pl'
+      })
+    );
+  });
+
+  it('persists pending narrative influences durably until finalization', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+    const events = new SqliteEventLog(db);
+    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    const playerInputEventId = events.append(
+      sessionId,
+      'player_input',
+      { text: 'I ask about the omen.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+    const outcomeEventId = events.append(
+      sessionId,
+      'gm_response',
+      { text: 'The omen redirects the party.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId: outcomeEventId
+    });
+
+    pendingNarrativeInfluences.enqueue({
+      explanationRef: 'exp-1',
+      turnId: turn.id,
+      policyVersionId: 1,
+      stateIds: ['state-1'],
+      visibility: 'public',
+      summary: 'The omen redirects the party.'
+    });
+
+    expect(new SqlitePendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-1',
+        turnId: turn.id,
+        policyVersionId: 1,
+        stateIds: ['state-1'],
+        visibility: 'public',
+        decisionKind: 'narrative_influence',
+        summary: 'The omen redirects the party.'
+      })
+    ]);
+
+    expect(
+      new SqlitePendingNarrativeInfluenceRepository(db).listFinalizableBySession(sessionId)
+    ).toEqual([
+      expect.objectContaining({
+        explanationRef: 'exp-1',
+        turnId: turn.id,
+        policyVersionId: 1,
+        stateIds: ['state-1'],
+        visibility: 'public',
+        decisionKind: 'narrative_influence',
+        summary: 'The omen redirects the party.',
+        outcomeEventId
+      })
+    ]);
+
+    expect(new SqlitePendingNarrativeInfluenceRepository(db).deleteByTurn(turn.id)).toEqual(
+      expect.objectContaining({
+        changes: 1
+      })
+    );
+    expect(new SqlitePendingNarrativeInfluenceRepository(db).listByTurn(turn.id)).toEqual([]);
+  });
+
+  it('rejects starting turns on draft or superseded policy versions', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 2,
+      status: 'draft'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toThrow(/active policy version/i);
+
+    policyVersions.activate({
+      campaignId,
+      version: 2,
+      activatedAt: '2026-04-19T12:00:00.000Z'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 1
+      })
+    ).toThrow(/active policy version/i);
+
+    expect(
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toEqual(
+      expect.objectContaining({
+        sessionId,
+        sequence: 1,
+        policyVersionId: 2,
+        status: 'in_progress'
+      })
+    );
+  });
+
+  it('validates turn and event linkage before persisting', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const eventLog = new SqliteEventLog(db);
+    const policyVersions = new SqlitePolicyVersionRepository(db);
+    const turns = new SqliteTurnRepository(db);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+
+    const sessionId = sessions.create({
+      campaignId,
+      title: 'Session 1'
+    });
+
+    policyVersions.upsert({
+      campaignId,
+      version: 1,
+      status: 'active',
+      activatedAt: '2026-04-19T10:00:00.000Z'
+    });
+
+    expect(() =>
+      turns.start({
+        sessionId,
+        policyVersionId: 2
+      })
+    ).toThrow(/policy version/i);
+
+    const turn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    expect(() =>
+      eventLog.append(sessionId, 'gm_response', { text: 'Missing turn' }, 'public', {
+        turnId: 'missing-turn'
+      })
+    ).toThrow(/turn/i);
+
+    expect(() =>
+      eventLog.append(sessionId, 'gm_response', { text: 'Policy mismatch' }, 'public', {
+        turnId: turn.id,
+        policyVersionId: 2
+      })
+    ).toThrow(/policy version/i);
+
+    expect(() =>
+      eventLog.append(sessionId, 'gm_response', { text: 'Standalone policy metadata' }, 'public', {
+        policyVersionId: 1
+      })
+    ).toThrow(/turn/i);
+
+    const playerInputEventId = eventLog.append(
+      sessionId,
+      'player_input',
+      { text: 'I push the door open.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    const unlinkedEventId = eventLog.append(sessionId, 'gm_response', {
+      text: 'Not linked to the turn.'
+    });
+
+    expect(() => {
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: 9999
+      });
+    }).toThrow(/event/i);
+
+    expect(() => {
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: unlinkedEventId
+      });
+    }).toThrow(/turn/i);
+
+    const gmResponseLinkedEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      { text: 'Linked but wrong policy' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    turns.complete({
+      id: turn.id,
+      playerInputEventId,
+      gmResponseEventId: gmResponseLinkedEventId
+    });
+
+    expect(turns.get(turn.id)).toEqual(
+      expect.objectContaining({
+        status: 'completed'
+      })
+    );
+
+    expect(() => {
+      turns.fail(turn.id);
+    }).toThrow(/in_progress/i);
+    expect(() => {
+      turns.complete({
+        id: turn.id,
+        playerInputEventId,
+        gmResponseEventId: gmResponseLinkedEventId
+      });
+    }).toThrow(/in_progress/i);
+
+    const secondTurn = turns.start({
+      sessionId,
+      policyVersionId: 1
+    });
+
+    turns.fail(secondTurn.id);
+
+    expect(turns.get(secondTurn.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed'
+      })
+    );
+
+    expect(() => {
+      turns.complete({
+        id: secondTurn.id,
+        playerInputEventId,
+        gmResponseEventId: gmResponseLinkedEventId
+      });
+    }).toThrow(/in_progress/i);
+    expect(() => {
+      turns.fail(secondTurn.id);
+    }).toThrow(/in_progress/i);
+  });
+});

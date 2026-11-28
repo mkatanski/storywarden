@@ -7,23 +7,17 @@
     "node": ">=22"
   },
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "libs/*",
+    "libs/plugins/*",
+    "tools/architecture"
   ],
-  "imports": {
-    "#apps/*": "./src/apps/*",
-    "#use-cases/*": "./src/use-cases/*",
-    "#tools/*": "./src/tools/*",
-    "#plugins/*": "./src/plugins/*",
-    "#domains/*": "./src/domains/*",
-    "#infra/*": "./src/infra/*",
-    "#shared/*": "./src/shared/*"
-  },
   "scripts": {
     "dev": "nx run @storywarden/tui:build --tui=false && node apps/tui/dist/main.js",
     "module:check": "nx run @storywarden/module-check:check-modules",
-    "test": "nx run codex-dm:test",
+    "test": "nx run-many -t test e2e",
     "test:watch": "nx run @storywarden/mcp-server:build --tui=false && vitest",
-    "check": "nx run codex-dm:typecheck",
+    "check": "nx run-many -t typecheck",
     "lint": "nx run-many -t lint",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -65,33 +59,39 @@
   "nx": {
     "includedScripts": [],
     "targets": {
-      "typecheck": {
-        "command": "tsc",
+      "lint": {
+        "command": "eslint . --ignore-pattern 'apps/**' --ignore-pattern 'libs/**' --ignore-pattern 'tools/architecture/**'",
         "cache": true,
         "inputs": [
-          "default",
-          "^default",
-          "{workspaceRoot}/apps/*/rolldown.config.ts",
-          "{workspaceRoot}/apps/*/package.json",
+          "{workspaceRoot}/tools/build/**/*",
+          "{workspaceRoot}/eslint/**/*",
+          "{workspaceRoot}/eslint.config.mjs",
+          "{workspaceRoot}/vitest.config.mts",
+          "{workspaceRoot}/tsconfig.json",
+          "{workspaceRoot}/tsconfig.base.json",
           {
             "externalDependencies": [
-              "typescript"
+              "eslint"
             ]
           }
         ]
       },
-      "lint": {
-        "options": {
-          "command": "eslint . --ignore-pattern 'apps/**'"
-        }
-      },
-      "test": {
-        "dependsOn": [
+      "typecheck": {
+        "command": "tsc --noEmit",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/tsconfig.json",
+          "{workspaceRoot}/tsconfig.base.json",
+          "{workspaceRoot}/tools/build/**/*",
+          "{workspaceRoot}/eslint/**/*",
+          "{workspaceRoot}/vitest.config.mts",
+          "{workspaceRoot}/apps/*/rolldown.config.ts",
+          "{workspaceRoot}/apps/*/package.json",
+          "{workspaceRoot}/{apps,libs,tools}/**/vitest.config.mts",
           {
-            "projects": [
-              "@storywarden/mcp-server"
-            ],
-            "target": "build"
+            "externalDependencies": [
+              "typescript"
+            ]
           }
         ]
       }

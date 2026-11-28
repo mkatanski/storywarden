@@ -1,0 +1,213 @@
+import type { PackScopedRef } from '@storywarden/rules';
+import { CharacterScope } from '../application/characters/character-scope';
+import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
+import { EffectStateService } from '../application/state/effect-state.service';
+import { RecoveryStateService } from '../application/state/recovery-state.service';
+import { ResourceStateService } from '../application/state/resource-state.service';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
+import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
+import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
+import { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { SqliteEventLog } from '@storywarden/audit/testing';
+import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
+
+/**
+ * Actor runtime state over a real in-memory database: one campaign with character `pc_1`, a
+ * second campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
+ * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Owned collections grant
+ * `options.grantedPowerRefs` to every owner. Reconciliations are recorded in the real event log,
+ * without turn metadata. It returns the real repositories and services; each tool test builds its
+ * tool class's deps from the ones that class takes.
+ */
+export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+
+  const campaigns = new SqliteCampaignRepository(db);
+  const characters = new SqliteCharacterRepository(db);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+  const sessions = new SqliteSessionRepository(db);
+  const campaignId = campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Ashfall',
+    playMode: 'solo'
+  });
+  const otherCampaignId = campaigns.create({
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    name: 'Blackglass',
+    playMode: 'solo'
+  });
+  const sessionId = sessions.ensure({ id: 'session_1', campaignId, title: 'Runtime Session' });
+
+  characters.upsert({
+    id: 'pc_1',
+    campaignId,
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    kind: 'player',
+    sheetVersion: 1,
+    moduleSheet: { identity: { name: 'Nim' } },
+    derivedCache: {}
+  });
+  characters.upsert({
+    id: 'pc_2',
+    campaignId: otherCampaignId,
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    kind: 'player',
+    sheetVersion: 1,
+    moduleSheet: { identity: { name: 'Vey' } },
+    derivedCache: {}
+  });
+
+  resourceRepo.upsert({
+    subject: { kind: 'character', id: 'pc_1' },
+    resourceId: 'stamina',
+    currentValue: 2,
+    maxValue: 6,
+    visibility: 'public'
+  });
+
+  effectRepo.create({
+    id: 'fx_public',
+    subject: { kind: 'character', id: 'pc_1' },
+    effectId: 'brief_haste',
+    status: 'active',
+    visibility: 'public',
+    durationJson: JSON.stringify({ kind: 'elapsed_time', unit: 'minute', remaining: 2 }),
+    stateJson: JSON.stringify({}),
+    appliedAt: '2026-04-19T10:00:00.000Z'
+  });
+  effectRepo.create({
+    id: 'fx_hidden',
+    subject: { kind: 'character', id: 'pc_1' },
+    effectId: 'shadow_clock',
+    status: 'active',
+    visibility: 'gm_hidden',
+    durationJson: JSON.stringify({ kind: 'step_count', counter: 'round', remaining: 2 }),
+    stateJson: JSON.stringify({}),
+    appliedAt: '2026-04-19T10:01:00.000Z'
+  });
+  effectRepo.create({
+    id: 'fx_recovery',
+    subject: { kind: 'character', id: 'pc_1' },
+    effectId: 'lingering_silence',
+    status: 'active',
+    visibility: 'gm_hidden',
+    durationJson: JSON.stringify({ kind: 'indefinite' }),
+    stateJson: JSON.stringify({}),
+    appliedAt: '2026-04-19T10:02:00.000Z'
+  });
+  effectRepo.create({
+    id: 'fx_other_campaign',
+    subject: { kind: 'character', id: 'pc_2' },
+    effectId: 'shadow_clock',
+    status: 'active',
+    visibility: 'gm_hidden',
+    durationJson: JSON.stringify({ kind: 'step_count', counter: 'round', remaining: 2 }),
+    stateJson: JSON.stringify({}),
+    appliedAt: '2026-04-19T10:03:00.000Z'
+  });
+
+  const transaction = <T>(work: () => T) => db.transaction(work)();
+  const resourceStateService = new ResourceStateService(resourceRepo, [
+    {
+      id: 'stamina',
+      visibility: 'public',
+      initialValue: { kind: 'fixed', value: 2 },
+      maxValue: { kind: 'fixed', value: 6 }
+    }
+  ]);
+  const effectStateService = new EffectStateService(effectRepo, [
+    {
+      id: 'brief_haste',
+      visibility: 'public',
+      exclusiveBehavior: 'reject',
+      duration: { kind: 'elapsed_time', unit: 'minute', amount: 2 }
+    },
+    {
+      id: 'shadow_clock',
+      visibility: 'gm_hidden',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'silver_guard',
+      visibility: 'public',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'veil_guard',
+      visibility: 'gm_hidden',
+      exclusiveSlotKey: 'stance',
+      exclusiveBehavior: 'supersede',
+      duration: { kind: 'step_count', counter: 'round', amount: 2 }
+    },
+    {
+      id: 'lingering_silence',
+      visibility: 'gm_hidden',
+      exclusiveBehavior: 'reject',
+      duration: { kind: 'indefinite' }
+    }
+  ]);
+  const recoveryService = new RecoveryStateService({
+    recoveries: [
+      {
+        id: 'breather',
+        requirements: {
+          minimumElapsed: { unit: 'minute', amount: 10 },
+          interruptionsInvalidate: true
+        },
+        resourceChanges: [{ resourceId: 'stamina', mode: 'restore_by_amount', amount: 2 }],
+        effectChanges: [{ effectId: 'lingering_silence', mode: 'remove_active' }]
+      }
+    ],
+    resourceDefinitions: [{ id: 'stamina' }],
+    effectDefinitions: [{ id: 'brief_haste' }, { id: 'shadow_clock' }, { id: 'lingering_silence' }],
+    resourceService: resourceStateService,
+    effectService: effectStateService,
+    transaction
+  });
+  const eventLog = new SqliteEventLog(db);
+  const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
+    ownedItems: new SqliteOwnedItemRepository(db),
+    preparedPowers: new SqlitePreparedPowerRepository(db),
+    grantedPowers: { listGrantedPowerRefs: () => options.grantedPowerRefs ?? [] }
+  });
+  const characterScope = new CharacterScope(characters, {
+    campaignId,
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
+  });
+  const reconciliationRecorder = new CharacterReconciliationRecorder({
+    sessionId,
+    getEventMetadata: () => undefined,
+    eventLog,
+    resources: resourceRepo
+  });
+
+  return {
+    db,
+    campaignId,
+    sessionId,
+    transaction,
+    eventLog,
+    characterScope,
+    effectRepo,
+    resourceRepo,
+    resourceStateService,
+    effectStateService,
+    recoveryService,
+    ownedRuntimeCollections,
+    reconciliationRecorder
+  };
+}

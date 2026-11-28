@@ -17,8 +17,11 @@
     "zod": "^4.1.0"
   },
   "nx": {
+    "tags": [
+      "scope:tui",
+      "type:app"
+    ],
     "implicitDependencies": [
-      "codex-dm",
       "@storywarden/mcp-server"
     ],
     "targets": {
@@ -26,6 +29,12 @@
         "command": "node apps/tui/dist/main.js",
         "dependsOn": [
           "build"
+        ]
+      },
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/README.md"
         ]
       }
     }

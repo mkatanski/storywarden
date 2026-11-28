@@ -44,18 +44,16 @@ What is not done yet:
 - D&D content beyond that slice: more classes, species, spells, monsters, items and progression
 - manual live-play proof of the `dnd5e-basic` slice through the GM runtime
 - vector retrieval
-- plugin/hybrid system-module execution: loading code that a system module ships, at runtime. `src/plugins/` holds only built-in provider code that is compiled into the app and registered in `src/use-cases/scopes/`
+- plugin/hybrid system-module execution: loading code that a system module ships, at runtime. `libs/plugins/` holds only built-in provider code that is compiled into the apps and registered in `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`
 
 Do not describe the repo as having a finished D&D game. It has a finished platform and a first, narrow D&D slice. `docs/current-state.md` has the details.
 
-## Planned Move to NestJS and Nx
+## Move to NestJS and Nx
 
-The repo is moving to an Nx monorepo of NestJS apps (`apps/`) and bounded-context libraries (`libs/`). Until that work lands, the layout and rules below describe the code as it is.
-
-The toolchain is in place (SW-74): the repo is an Nx workspace, `apps/` holds one app shell per app that bundles that app's code from `src/apps/` with rolldown, and the code and tests stay in `src/` and `tests/` as one Nx project (see "Key Paths" and "Commands").
+The repo is moving to an Nx monorepo of NestJS apps (`apps/`) and bounded-context libraries (`libs/`). Phase 1 has landed up to the layout: the toolchain (SW-74) and the move of the code into the apps and libraries, with NestJS file names and imports without `.js` (SW-75). The code itself is unchanged: hand-written module and scope classes, `Sqlite*` repositories, class names of the old layout (`CadenceService` in `combat.service.ts`). Next: SW-76 enforces the boundaries with Nx tags and a layer rule; phase 2 turns every library into a Nest module.
 
 - `docs/architecture/nest-nx-target.md` is the agreed design: the Nx layout, tags and the layer rule, the context map, file and class names, Nest modules and ports, how the campaign and session scopes map onto singletons, the MCP tool order, CQRS, transactions and the test layout. Where a later issue's text and this document disagree, the document wins.
-- `docs/architecture/nest-nx-file-map.csv` gives every file under `src/` and `tests/` its new path. `node tools/nest-nx-file-map.mjs` regenerates it and `--check` proves it covers every file; rerun both when you add, move or delete a file before the move lands.
+- `docs/architecture/nest-nx-file-map.csv` is the archived map of the move: every file of the old `src/` and `tests/` folders and its new path, with what later phases do to it. SW-98 deletes it.
 - `docs/architecture/nest-nx-spike.md` records the toolchain spike: the build, the tests, the MCP launch, decorators, Drizzle, ESLint and CI, with measurements and the configuration to use. Section 14 of the design takes its decisions.
 - The repo skills below describe the target framework and toolchain.
 
@@ -83,103 +81,103 @@ Use the matching skill before you write NestJS or Nx code or configuration. Add 
 - Hidden mechanics must be persisted with visibility metadata and remain available to `/audit`.
 - `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in Epic 7 tables.
 - Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.
-- Module `examples/` are authoring-only and must not affect runtime boot. The code structure guarantees this: example loading, validation and running live in `src/use-cases/authoring/`, and the module loader has no examples section or flag.
+- Module `examples/` are authoring-only and must not affect runtime boot. The code structure guarantees this: example loading and validation live in `libs/game-systems/src/application/authoring/`, the example harness in `libs/play/src/application/module-examples/`, which only specs import, and the module loader has no examples section or flag.
 
 ## Key Paths
 
-`src/` is split by kind of code at the top level, with the game logic grouped by domain under `src/domains/`. The dependency rules are in `docs/architecture/invariants.md` and are enforced by ESLint (`eslint/boundaries.mjs`).
+Runnable programs live in `apps/`, one library per bounded context in `libs/`, each an Nx project named `@storywarden/<name>` (`docs/architecture/nest-nx-target.md`, sections 1 to 3). Inside a library, `src/` has four layers as folders: `domain/` (types, schemas, pure rules), `application/` (services, ports, rule classes), `infrastructure/` (SQLite repositories, file loaders, adapters) and `presenters/mcp/` (the GM's tools), plus `testing/` (fakes, seeds and fixtures for specs), the library's hand-written module classes at its root, and `index.ts`, its public API. File names carry their role (`combat.service.ts`, `sqlite-turn.repository.ts`, `combat.tools.ts`, `combat.types.ts`); class names still follow the old layout until phase 2.
 
-- `src/use-cases/`: typed operations that know no player text and no slash syntax. `index.ts` is the public API. `openStorywarden(env, options)` (`storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. `characters/` holds `CampaignCharacters`, `api/` the contract types, and `live-session/` session setup, GM narration, and lifecycle. `live-session/gm/` is the GM agent: its contract and instructions, the turn and lifecycle inputs, the context packet, the prompt resolver, and the GM session on the AI runtime port. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the turn context file, and the persistent tool registry (`openSessionToolRegistry`). `authoring/` holds the `module:check` checker and the module examples (loading, validation, and the runner); the checker inspects a module first, then validates its examples. `scopes/` holds the three scope classes, which build the domain modules of each scope in dependency order: `AppScope` (`AppScope.open(dataFile)` opens and migrates the database, and `close()` closes it), `CampaignScope`, and `SessionScope`, which builds the `ToolsModule` last. The live session, the MCP server, onboarding, and module examples all build on them. `AppScope.createCampaignStudio` builds the campaign studio module, which needs no system module. `scopes/advancement-providers.ts` assembles the built-in advancement provider registry from `src/plugins/`. The scopes are only wiring: session startup and checkpoint saving are use cases in `live-session/`. `bootstrap.ts` exports `openLiveSession`, which opens a session handle on the caller's app scope (the facade's), and `createLiveSession`, which opens one on an app scope of its own that its `close()` closes (tests use it). One process opens one app scope: the facade's sessions and studio share it, and `dispose()` closes it
-- `src/apps/`: one folder per app, each a thin client of `use-cases/` with its process entry point in `main.ts(x)`. Each entry resolves the paths its app runs with (`AppPaths`: the `systems/` folder, and for the TUI the built MCP server) from its own location, three folders below the workspace root both in `src/` and in its bundle, and passes them to the use cases, which never compute a path from their own file. `apps/tui/` is the ink terminal app (`npm run dev`): `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. `apps/mcp-server/` is the MCP stdio server process that Codex launches; `server.ts` registers every tool from the session's registry in a loop. `apps/module-check/` is `npm run module:check`. A future web app would be `apps/web/`
-- `src/tools/`: every deterministic tool, defined once. Each area is a tool class (`DiceTools` in `dice.ts`, `EffectTools` in `effects.ts`, …) whose methods carry `@Tool` (name, description, zod input and output schemas) and which receives only the services its tools use through its constructor. Helpers that several areas share sit next to the classes, named for what they do (`schemas.ts`, `runtime-subjects.ts`, `runtime-state-events.ts`, `character-projection.ts`). `ToolsModule` (`tools-module.ts`) builds the tool classes of a session and the one registry over every tool, in registration order (`registry.ts`); see "Tools" in `docs/architecture/classes-and-modules.md`
-- `src/plugins/`: system-specific code, one folder per plugin with an `index.ts` public API. `dnd5e-srd-v1/` is the advancement-derived-state provider of the D&D 5e SRD modules. Plugins are registered where the app is wired (`src/use-cases/scopes/advancement-providers.ts`), and the use-case entry points pass that registry down; the domains receive it and never import a plugin
-- `src/domains/campaign/`: campaigns, canon, checkpoints, campaign files, `policy/` (campaign policy schema, loader, versions), `sessions/` (sessions, scene, recap), `drafts/` (campaign drafts)
-- `src/domains/actors/`: runtime subjects: `characters/` (schema, creation, import/export, reconciliation), `state/` (resources, effects, recovery, runtime projection), `advancement/` (derived state, and the provider registry mechanics; the provider contract itself is in `ports.ts`), `owned-collections/` (items, prepared powers), `encounter-entities/`
-- `src/domains/resolution/`: generic mechanical resolution contracts and evaluators, and dice
-- `src/domains/cadence/`: combat, initiative, travel, rest, and progression state
-- `src/domains/narrative/`: refs, narrative state, packet projection, and influence hooks
-- `src/domains/rules/`: rules packs, compendium, and rules search
-- `src/domains/audit/`: event log, turns, turn explanations, and owner audit
-- `src/domains/game-system/`: system module discovery, loading, containment, validation, and the capability contract. Loading and validation take the advancement provider registry as an argument
-- `src/infra/`: the SQLite connection, row parsing and migrations (`db/`), contained paths (`filesystem/`), env config (`config/`), and the AI runtime (`ai/`): the provider-neutral `AgentRuntime` port (`runtime.ts`), the `AiConfig` union (`config.ts`), `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`. `docs/architecture/ai-adapters.md` explains how to add a provider
-- `src/shared/`: small helpers used everywhere (errors, JSON schema and JSON pointer helpers, visibility)
+- `apps/tui/` (`scope:tui`): the ink terminal app (`npm run dev`), a thin client of `@storywarden/play`. `src/main.tsx` resolves the paths the app runs with (`AppPaths`: the `systems/` folder and the built MCP server) from its own location, three folders below the workspace root both in `src/` and in its bundle, and passes them to the use cases, which never compute a path from their own file. `commands/` (parser and command catalog), `controller/` (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all player-facing text), plus components and hooks. A future web app would be `apps/web/`
+- `apps/mcp-server/` (`scope:mcp-server`): the MCP stdio server process that Codex launches; `src/server.ts` registers every tool from the session's registry in a loop
+- `apps/module-check/` (`scope:module-check`): `npm run module:check`
+- `apps/mcp-server-e2e/` (`type:e2e`): the specs that drive the built MCP server, target `e2e`: the golden session, the MCP stdio test and its `tools/list` snapshot
+- `libs/play/` (`scope:play`): the use cases, typed operations that know no player text and no slash syntax. `openStorywarden(env, options)` (`application/storywarden.ts`, internals in `storywarden/`) returns the `Storywarden` facade, which hands out `CampaignOnboarding` and `SessionHandle` handles. In `application/`: `characters/` holds `CampaignCharacters`, `api/` the contract types, `live-session/` session setup, GM narration and lifecycle; `live-session/gm/` is the GM agent (contract and instructions, turn and lifecycle inputs, context packet, GM session on the AI runtime port), and its prompt bundle loader is `infrastructure/prompt-bundle.loader.ts`. `studio/` holds the campaign draft agent. `tool-server/` serves the tools of one session to the MCP server process: its launch and arguments, the persistent tool registry (`openSessionToolRegistry`) and `ToolsModule` (`tools.module.ts`), which builds the tool classes of a session and the one registry over every tool, in registration order; the turn context file is `infrastructure/turn-context-file.ts`. `module-examples/` runs module examples (only specs import it). `scopes/` holds the three scope classes, which build the domain modules of each scope in dependency order: `AppScope` (`AppScope.open(dataFile)` opens and migrates the database, and `close()` closes it), `CampaignScope`, and `SessionScope`, which builds the `ToolsModule` last. The live session, the MCP server, onboarding, and module examples all build on them. `AppScope.createCampaignStudio` builds the campaign studio module, which needs no system module. The scopes are only wiring: session startup and checkpoint saving are use cases in `live-session/`. `bootstrap.ts` exports `openLiveSession`, which opens a session handle on the caller's app scope (the facade's), and `createLiveSession`, which opens one on an app scope of its own that its `close()` closes (specs use it). One process opens one app scope: the facade's sessions and studio share it, and `dispose()` closes it
+- `libs/campaigns/` (`scope:campaigns`): campaigns, canon, checkpoints, campaign files, campaign policy (`domain/policy/`, `infrastructure/campaign-policy.loader.ts`, policy versions), sessions, scene and recap, campaign drafts and the studio service; the scene tools
+- `libs/characters/` (`scope:characters`): runtime subjects: characters (schema, creation, import/export, reconciliation), resources, effects and recovery, advancement (derived state, and the provider registry mechanics; the provider contract itself is in `application/ports/characters.ports.ts`), owned items and prepared powers, encounter entities; their tools and the helpers they share (`presenters/mcp/runtime-subjects.ts`, `runtime-state-events.ts`, `character-projection.ts`)
+- `libs/combat/` (`scope:combat`): combat, initiative, travel, rest, and progression state (the "cadence" of the old layout); the combat tools
+- `libs/checks/` (`scope:checks`): generic mechanical resolution contracts and evaluators, and dice; the dice and check tools
+- `libs/narrative/` (`scope:narrative`): refs, narrative state, packet projection, and influence hooks; the narrative tools
+- `libs/rules/` (`scope:rules`): rules packs, compendium, and rules search; the rules tools
+- `libs/audit/` (`scope:audit`): event log, turns, turn explanations, and owner audit
+- `libs/game-systems/` (`scope:game-systems`): system module discovery, loading, containment, validation, and the capability contract; loading and validation take the advancement provider registry as an argument. `application/authoring/` is module authoring: the `module:check` checker, which inspects a module first and then validates its examples, and example loading and validation. `infrastructure/built-in-advancement-providers.ts` assembles the built-in provider registry from `libs/plugins/`. `bundled-systems/` holds the specs of other libraries' classes that need a loaded system module
+- `libs/core/` (`scope:core`): one library with several entry points: `@storywarden/core/database` (the SQLite connection, row parsing, transactions, and the migrations in `src/database/migrations/`), `/filesystem` (contained paths), `/config` (env config), `/ai` (the provider-neutral `AgentRuntime` port in `agent-runtime.port.ts`, the `AiConfig` union in `ai-config.ts`, `create-agent-runtime.ts`, which picks the adapter, and the Codex SDK adapter in `adapters/codex/`; `docs/architecture/ai-adapters.md` explains how to add a provider), `/mcp` (the `@Tool` decorator, the tool registry, the tool contract, and `common.dto.ts`, the tool schemas every area shares) and `/testing` (the scripted agent runtime)
+- `libs/shared/` (`scope:shared`): `@storywarden/shared/domain` (the shared kernel: visibility and runtime subject refs), `/util` (errors, JSON schema and JSON pointer helpers) and `/testing` (`defined`, the typed `expect`, fakes)
+- `libs/plugins/dnd5e-srd-v1/` (`@storywarden/plugin-dnd5e-srd-v1`, `scope:plugins`): system-specific code, the advancement-derived-state provider of the D&D 5e SRD modules. Only game-systems imports a plugin, and the use-case entry points pass the registry down; the other libraries receive it and never import a plugin
+- `tools/architecture/` (`@storywarden/architecture`): specs that pin the workspace rules; today the spec of the local ESLint rule
+- `tools/build/`: `app-bundle.ts`, the rolldown config of every app (`apps/<app>/rolldown.config.ts`): one ESM bundle in `dist/`, with the SQL migrations copied to `dist/migrations/`; and `vitest-project.ts`, the Vitest config of every project (`vitest.config.mts`). Codex launches `node apps/mcp-server/dist/main.js`; the TUI's build builds the MCP server first (`implicitDependencies`)
 - `systems/`: versioned game systems
-- `tests/`: regression and integration coverage; mirrors `src/`. `tests/support/app-paths.ts` gives tests the `AppPaths` an app would pass: the repository's `systems/` and the MCP server bundle
-- `apps/<app>/`: the Nx app shells `@storywarden/tui`, `@storywarden/mcp-server` and `@storywarden/module-check`. Each has a `package.json` (`"type": "module"`, the packages its bundle imports at run time, its Nx settings) and a `rolldown.config.ts` that bundles `src/apps/<app>/main.ts(x)` into `dist/main.js`, with the SQL migrations copied to `dist/migrations/`. `tools/build/app-bundle.ts` holds the shared config. Codex launches `node apps/mcp-server/dist/main.js`; the TUI's build builds the MCP server first (`implicitDependencies`)
-- `nx.json`, `tsconfig.base.json`: the Nx plugins (`@nx/rolldown/plugin`, `@nx/vitest`, `@nx/eslint/plugin`) and the compiler options (`"module": "preserve"`, legacy decorators with metadata). The root `package.json` is the Nx project `codex-dm`, which owns `src/` and `tests/`, with the targets `test` (which depends on `@storywarden/mcp-server:build`), `typecheck` and `lint`
-- `eslint/`: `boundaries.mjs` (the import boundaries) and `no-type-import-injection.mjs` (the local rule that keeps an injected class out of `import type`)
+- `nx.json`, `tsconfig.base.json`: the Nx plugins (`@nx/js/typescript` for `typecheck`, `@nx/rolldown/plugin` for `build`, `@nx/vitest` for `test`, and `e2e` in `apps/*-e2e/`, `@nx/eslint/plugin` for `lint`) and the compiler options (`"module": "preserve"`, legacy decorators with metadata). Each project has a `package.json` (its name, its entry points in `exports`, its tags in `nx`), a `tsconfig.json` and a `vitest.config.mts`; npm workspaces link the projects. The root `package.json` is the Nx project `codex-dm`, which lints and type-checks the workspace tooling: `tools/build/`, `eslint/` and the config files that the root `tsconfig.json` includes
+- `eslint/`: `no-type-import-injection.mjs` (the local rule that keeps an injected class out of `import type`) and `boundaries.mjs`, the import boundaries of the old layout, which no config uses since the move; SW-76 replaces it with Nx tags and a layer rule
 
 ## Layout and Import Rules
 
-- Imports inside one top-level folder of `src/`, or inside one domain, are relative. Everything else uses the `#` aliases from `package.json` `imports`, for example `#domains/cadence/index.js`. Tests import source code only through aliases.
-- Each domain's `index.ts` is its public API and only re-exports. Code outside a domain imports it through that file.
-- Which folders may import which, and which domains may import which, is listed in `docs/architecture/invariants.md` and enforced by `eslint/boundaries.mjs`. A new domain-to-domain dependency is a one-line change to `DOMAIN_ALLOWLIST` there, and it must keep the domain graph acyclic.
-- A new top-level folder of `src/` needs an entry in `LAYER_RULES` and a `#<folder>/*` alias in `package.json`; a new domain needs an entry in `DOMAIN_ALLOWLIST`. Without one the folder gets no boundary rules, and `tests/architecture/layout.test.ts` fails.
-- Each folder under `src/apps/` is one app and must be listed in `APPS` in `eslint/boundaries.mjs`. Inside an app, imports are relative. An app imports `use-cases/` only through `#use-cases/index.js`, plus `#shared/*`; it never imports a domain or another app.
-- Each folder under `src/plugins/` is one plugin and must be listed in `PLUGINS` in `eslint/boundaries.mjs`. Only `use-cases/` imports `plugins/` (today only `use-cases/scopes/advancement-providers.ts`), through each plugin's `index.ts`. Inside a plugin, imports are relative; a plugin imports only domain indexes (`#domains/<domain>/index.js`) and `#shared/*`, and never another plugin.
-- `tests/architecture/` checks the boundary patterns and fails on any import cycle between top-level folders, domains and plugins.
-- Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them: one module per domain and scope (`ActorsModule`, `ActorsCampaignModule`, `CadenceSessionModule`, …). `docs/architecture/classes-and-modules.md` has the conventions and the list of modules. A rule that spans two domains is a named class owned by one domain, never code in a scope class in `src/use-cases/scopes/`.
+- An import from another project names one of its entry points: `@storywarden/<lib>`, `@storywarden/<lib>/testing`, or an entry point of core or shared (`@storywarden/core/database`, `@storywarden/shared/util`, …); never a path into its `src/`. Each project's `package.json` maps its entry points to their `index.ts` in `exports`.
+- Imports inside a project are relative and have no `.js` suffix (`./combat.service`). Code inside a library never imports its own entry point.
+- An entry point's `index.ts` only re-exports. A library exports the module classes, the interfaces and data types, the service classes as types, the functions and the tool classes other projects use; its `Sqlite*` classes and anything else only specs elsewhere need go to `testing/index.ts`.
+- Only specs and `testing/` folders import a `testing/` folder or a `/testing` entry point. An app has no entry points: its test helpers sit in `apps/<app>/src/testing/`.
+- Specs sit next to their subject as `<subject>.spec.ts` (`<subject>.<aspect>.spec.ts` when there are several, `.spec.tsx` for ink components). Specs never build paths from `process.cwd()`, because Nx runs each project's tests in its own folder: they take the systems root from `@storywarden/game-systems/testing` and other files relative to `import.meta.url`.
+- Each project has one `scope:` tag and one `type:` tag in its `package.json`. Which project may import which (the old domain allowlist with the new names) and the layer rule inside a library are in `docs/architecture/nest-nx-target.md`, sections 1.4 and 1.6. SW-76 enforces them with `@nx/enforce-module-boundaries` and `eslint/layers.mjs`; until then they hold by review, and some specs still reach the campaigns repositories from libraries that may not import campaigns (section 9.4 lists them).
+- A new app or library needs a `package.json` with its name, `exports` and tags, a `tsconfig.json` and a `vitest.config.mts`, like its siblings; run `npm install` so the workspace link exists.
+- Repositories are `Sqlite*` classes behind named interfaces, services are plain classes, and a domain module builds them: one module per library and scope (`ActorsModule`, `ActorsCampaignModule`, `CadenceSessionModule`, …). `docs/architecture/classes-and-modules.md` has the conventions and the list of modules. A rule that spans two libraries is a named class owned by one library, never code in a scope class in `libs/play/src/application/scopes/`.
 
 ## How To Work Safely
 
 - Never push to `main`. Work on a branch and open a pull request; the repo allows squash merges only, and the pull request title becomes the commit subject on `main`. `.githooks/pre-push` blocks pushes to `main` once `git config core.hooksPath .githooks` is set.
 - Preserve the separation between storytelling and mechanics.
-- Keep system-specific behavior in system modules, not in core runtime code. System-specific code that a module cannot express as data lives in `src/plugins/` and is registered at wiring time in `src/use-cases/scopes/`.
+- Keep system-specific behavior in system modules, not in core runtime code. System-specific code that a module cannot express as data lives in `libs/plugins/` and is registered at wiring time in `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`.
 - If you change bootstrap, the use-cases facade or a scope class, also inspect:
-  - `tests/use-cases/scopes/*.test.ts`
-  - `tests/use-cases/live-session/*.test.ts`
-  - `tests/use-cases/storywarden.test.ts`
-  - `tests/apps/tui/controller/*.test.ts`
-  - `tests/use-cases/live-session/gm/*.test.ts`
-  - `tests/e2e/golden-session.test.ts`
+  - `libs/play/src/application/scopes/*.spec.ts`
+  - `libs/play/src/application/live-session/*.spec.ts`
+  - `libs/play/src/application/storywarden.spec.ts`
+  - `apps/tui/src/controller/*.spec.ts`
+  - `libs/play/src/application/live-session/gm/*.spec.ts`
+  - `apps/mcp-server-e2e/src/golden-session.spec.ts`
 - If you change rules lookup behavior, inspect:
-  - `tests/domains/rules/rules-service.test.ts`
-  - `tests/use-cases/live-session/*.test.ts`
+  - `libs/rules/src/infrastructure/persistence/sqlite-rules.repository.spec.ts`
+  - `libs/play/src/application/live-session/*.spec.ts`
 - If you change prompt or policy loading, inspect:
-  - `tests/domains/campaign/policy/policy-loader.test.ts`
-  - `tests/use-cases/live-session/gm/prompt-resolver.test.ts`
-  - `tests/use-cases/live-session/gm/gm-input.test.ts`
-  - `tests/infra/ai/adapters/codex/codex-runtime.test.ts`
+  - `libs/campaigns/src/infrastructure/campaign-policy.loader.spec.ts`
+  - `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
+  - `libs/play/src/application/live-session/gm/gm-input.spec.ts`
+  - `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts`
 - If you change event-log or audit behavior, inspect:
-  - `tests/domains/audit/event-log.test.ts`
-  - `tests/domains/audit/turn-audit.test.ts`
-  - `tests/use-cases/live-session/*.test.ts`
+  - `libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.spec.ts`
+  - `libs/audit/src/domain/owner-audit.spec.ts`
+  - `libs/play/src/application/live-session/*.spec.ts`
 - If you change narrative-state behavior, inspect:
-  - `tests/domains/narrative/*.test.ts`
-  - `tests/tools/narrative.test.ts`
-  - `tests/use-cases/live-session/*.test.ts`
+  - `libs/narrative/src/**/*.spec.ts`, including `presenters/mcp/narrative-state.tools.spec.ts`
+  - `libs/play/src/application/live-session/*.spec.ts`
 - If you change MCP tool schemas, a tool class, the `@Tool` decorator or the tool registry, or update `@openai/codex-sdk` / `@modelcontextprotocol/sdk`, inspect:
-  - `tests/apps/mcp-server/server.test.ts`
-  - `tests/apps/mcp-server/server-stdio.test.ts` (including the `tools/list` snapshot in `tests/apps/mcp-server/__snapshots__/tools-list.json`)
-  - `tests/tools/tool-table.test.ts` (the registration order of all 57 tools, and the 56 without a turn context)
-  - `tests/tools/<area>.test.ts` for each tool class you change
-  - `tests/tools/registry.test.ts`, `tests/tools/tool-decorator.test.ts` and `tests/tools/tool-contract.test.ts` for the registry, the decorator and the call contract
-  - `tests/infra/ai/adapters/codex/*.test.ts`
+  - `apps/mcp-server/src/server.spec.ts`
+  - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` (including the `tools/list` snapshot in `apps/mcp-server-e2e/src/__snapshots__/tools-list.json`)
+  - `libs/play/src/application/tool-server/tools.module.spec.ts` (the registration order of all 57 tools, and the 56 without a turn context)
+  - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
+  - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts` for the registry, the decorator and the call contract
+  - `libs/core/src/ai/adapters/codex/*.spec.ts`
   - `docs/codex-runtime-notes.md`
 - If you change the AI runtime port, the AI config or an adapter, inspect:
-  - `tests/infra/ai/**/*.test.ts`
-  - `tests/use-cases/live-session/gm/*.test.ts`
-  - `tests/use-cases/studio/draft-agent.test.ts`
-  - `tests/e2e/golden-session.test.ts` and `tests/apps/mcp-server/server-stdio.test.ts`
+  - `libs/core/src/ai/**/*.spec.ts`
+  - `libs/play/src/application/live-session/gm/*.spec.ts`
+  - `libs/play/src/application/studio/draft-agent.spec.ts`
+  - `apps/mcp-server-e2e/src/*.spec.ts`
   - `docs/architecture/ai-adapters.md`
 - If you change module authoring contracts, inspect:
-  - `tests/use-cases/authoring/module-check*.test.ts` and `tests/apps/module-check/main.test.ts`
-  - `tests/domains/game-system/module-loader*.test.ts`
-  - `tests/use-cases/authoring/examples.test.ts`
-  - `tests/systems/dnd5e-basic/authoring-examples.test.ts`
+  - `libs/game-systems/src/application/authoring/module-check*.spec.ts` and `apps/module-check/src/main.spec.ts`
+  - `libs/game-systems/src/infrastructure/system-module.loader*.spec.ts`
+  - `libs/play/src/application/module-examples/runner*.spec.ts`
 - If you change a plugin, the advancement provider contract or the provider registry, inspect:
-  - `tests/plugins/**/*.test.ts`
-  - `tests/domains/actors/advancement/*.test.ts`
-  - `tests/use-cases/scopes/advancement-providers.test.ts`
-  - `tests/domains/game-system/module-loader-capabilities.test.ts`
-  - `tests/systems/dnd5e-basic/*.test.ts`
-- If you change the layout or the import rules, inspect:
-  - `eslint/boundaries.mjs`
-  - `tests/architecture/*.test.ts`
-  - `docs/architecture/invariants.md`
-- If you change the toolchain (`nx.json`, an app shell in `apps/`, `tools/build/app-bundle.ts`, the tsconfigs or `vitest.config.ts`), check:
+  - `libs/plugins/**/*.spec.ts`
+  - `libs/characters/src/application/advancement/*.spec.ts` and `libs/characters/src/infrastructure/persistence/sqlite-character-derived-state.repository.spec.ts`
+  - `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`
+  - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
+  - `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
+- If you add, move or rename a project, or change the import rules, inspect:
+  - each project's `package.json` (`exports`, tags) and `tsconfig.json`, and `nx show projects`
+  - `tools/architecture/src/*.spec.ts`
+  - `docs/architecture/nest-nx-target.md` (sections 1 and 10)
+- If you change the toolchain (`nx.json`, a project's `package.json`, `tsconfig.json` or `vitest.config.mts`, an app's `rolldown.config.ts`, or `tools/build/`), check:
   - `npm run dev` on a real terminal: the TUI renders and takes keys
-  - `tests/apps/mcp-server/server-stdio.test.ts`, `tests/e2e/golden-session.test.ts` and `tests/use-cases/tool-server/mcp-server-process.test.ts`, which start the MCP server bundle
+  - `apps/mcp-server-e2e/src/*.spec.ts` and `libs/play/src/application/tool-server/launch.spec.ts`, which start or check the MCP server bundle
   - `npm run module:check`, which runs the module-check bundle
   - `docs/architecture/nest-nx-target.md` (section 14) and the `nx` and `nestjs` skills
 
@@ -188,20 +186,20 @@ Use the matching skill before you write NestJS or Nx code or configuration. Add 
 The npm scripts run Nx targets, which Nx caches; add `--skip-nx-cache` to a target to run it again.
 
 - `npm run dev`: `nx run @storywarden/tui:build --tui=false && node apps/tui/dist/main.js`. Nx builds the TUI and the MCP server bundles, then `node` runs the TUI as npm's direct child, so ink owns the terminal. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without `--tui=false`, Nx's terminal UI takes the keystrokes
-- `npm test`: `nx run codex-dm:test`, Vitest over `tests/` (never `.worktrees/`), after building the MCP server bundle that the stdio, golden-session and launch tests start. Paths after `--` go to Vitest: `npm test -- tests/apps/tui`. Nx keeps the flags it has itself (`-t`, `-p`, `--exclude`, `--verbose`), so pass those after a second `--`, with everything Vitest should get: `npm test -- -- tests/tools -t 'binds each tool'`
-- `npm run check`: `nx run codex-dm:typecheck`, `tsc` without emitting
-- `npm run lint`: `nx run-many -t lint`, ESLint for every project; the root project's target skips `apps/`, whose projects lint their own files
+- `npm test`: `nx run-many -t test e2e`, every project's specs (`test`) and the end-to-end specs (`e2e`). Play's `test` and the `e2e` target build the MCP server bundle first, which the stdio, golden-session and launch specs use. One project: `npx nx test @storywarden/combat`. Everything after `--` goes to Vitest, and paths are relative to the project: `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`. Without the `--`, Nx keeps the flags it has itself (`-t`, `-p`, `--exclude`, `--verbose`)
+- `npm run check`: `nx run-many -t typecheck`, `tsc --noEmit` for each project, which also checks the sources it imports from other projects
+- `npm run lint`: `nx run-many -t lint`, ESLint for every project; the root project's target lints only the workspace tooling
 - `npm run module:check`: `nx run @storywarden/module-check:check-modules`, which builds the checker and runs it over `systems/`; `npm run module:check -- reference-adventure@0.1.0` checks one module
 - `npm run format` and `npm run format:check`: Prettier over every file
-- `npm run test:watch`: builds the MCP server bundle once, then runs Vitest in watch mode. The tests that start the MCP server keep using that bundle, so after changing code the server runs, rebuild it (`npx nx run @storywarden/mcp-server:build`) or restart the watch
+- `npm run test:watch`: builds the MCP server bundle once, then runs Vitest in watch mode over every project (the root `vitest.config.mts` lists them). The specs that start the MCP server keep using that bundle, so after changing code the server runs, rebuild it (`npx nx run @storywarden/mcp-server:build`) or restart the watch
 
 When an agent runs Nx, Nx prints only a summary and the path of each failed task's log; add `--output-style=stream` to see the output inline.
 
-Nx loads the root `.env` into the environment of every task it runs, tests and `module:check` included. Code reads its configuration from the env object it is given, and only the TUI's entry passes `process.env`, so no test may read `process.env`: a developer's `.env` must not change a test.
+Nx loads the root `.env` into the environment of every task it runs, tests and `module:check` included. Code reads its configuration from the env object it is given, and only the TUI's entry passes `process.env`, so no spec may read `process.env`: a developer's `.env` must not change a spec.
 
 ## Verification
 
-Run these before claiming completion. CI runs Prettier, `nx sync:check` and the same Nx targets (`lint`, `typecheck`, `test`, `build`, `check-modules`): on a pull request the tasks its change affects, on `main` all of them.
+Run these before claiming completion. CI runs Prettier, `nx sync:check` and the same Nx targets (`lint`, `typecheck`, `test`, `e2e`, `build`, `check-modules`): on a pull request the tasks its change affects, on `main` all of them.
 
 - `npm run format:check`
 - `npm run lint`
@@ -211,7 +209,7 @@ Run these before claiming completion. CI runs Prettier, `nx sync:check` and the 
 
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or per-file config; fix the type or the code instead.
 
-ESLint also caps code in `src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `src/domains/rules/rules-service.ts` does with `src/domains/rules/rules-service/`.
+ESLint also caps production code in `apps/*/src/` and `libs/**/src/` at 150 lines per function and 400 lines per file, not counting blank lines and comments; specs, `testing/` folders and e2e projects are exempt. When code outgrows that, split it by responsibility. Keep the module's path and exports stable so importers don't change, and move the internals into a folder named after the module, as `libs/rules/src/infrastructure/persistence/sqlite-rules.repository.ts` does with `sqlite-rules-repository/`.
 
 ## Important Docs
 

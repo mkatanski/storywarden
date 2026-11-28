@@ -6,9 +6,9 @@ The product uses one authoritative GM runtime for narration and pacing, with det
 
 High-level loop:
 
-1. terminal input arrives at the TUI (`src/apps/tui/`); its controller parses slash commands (`commands/`) and calls typed operations on the `Storywarden` facade or a `SessionHandle` (`src/use-cases/`); free text becomes a GM turn
-2. session setup (`src/use-cases/live-session/session-setup.ts`) loads campaign, pinned system module, policy, and prompt bundle
-3. `src/use-cases/live-session/narration-context.ts` assembles a context packet
+1. terminal input arrives at the TUI (`apps/tui/src/`); its controller parses slash commands (`commands/`) and calls typed operations on the `Storywarden` facade or a `SessionHandle` (`libs/play/`); free text becomes a GM turn
+2. session setup (`libs/play/src/application/live-session/session-setup.ts`) loads campaign, pinned system module, policy, and prompt bundle
+3. `libs/play/src/application/live-session/narration-context.ts` assembles a context packet
 4. Codex GM runs with prompt fragments plus live context
 5. Codex calls deterministic MCP tools when mechanics or durable state are involved
 6. tool results persist to SQLite
@@ -16,18 +16,18 @@ High-level loop:
 
 ## Major Subsystems
 
-The folder layout and the import rules between folders and domains are in `docs/architecture/invariants.md` ("Code Layout And Import Boundaries").
+The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Which project may import which, and the layer rule inside a library, are in its sections 1.4 and 1.6.
 
 ### Use Cases
 
-- `src/use-cases/index.ts` (public API) and `src/use-cases/storywarden.ts` (`openStorywarden`, the `Storywarden` facade)
-- `src/use-cases/bootstrap.ts` and `src/use-cases/live-session/`
-- `src/use-cases/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they open the database and build the domain modules of each scope, and the session scope builds the `ToolsModule`)
-- `src/use-cases/characters/` (`CampaignCharacters`)
-- `src/use-cases/studio.ts`
-- `src/use-cases/api/` (contract types)
-- `src/use-cases/tool-server/` (the MCP server process launch, the turn context file, and the persistent tool registry of one session)
-- `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner)
+- `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden.ts` (`openStorywarden`, the `Storywarden` facade)
+- `libs/play/src/application/bootstrap.ts` and `libs/play/src/application/live-session/`
+- `libs/play/src/application/scopes/` (`AppScope`, `CampaignScope` and `SessionScope`: they open the database and build the domain modules of each scope, and the session scope builds the `ToolsModule`)
+- `libs/play/src/application/characters/` (`CampaignCharacters`)
+- `libs/play/src/application/studio.ts`
+- `libs/play/src/application/api/` (contract types)
+- `libs/play/src/application/tool-server/` (the MCP server process launch and the persistent tool registry of one session) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
+- `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
 
@@ -41,11 +41,11 @@ Use cases are typed operations. They format no player text and know no slash syn
 
 ### Apps
 
-- `src/apps/tui/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks; `main.tsx` is the process entry point of `npm run dev`)
-- `src/apps/mcp-server/` (the MCP stdio server process that Codex launches: `main.ts` and `server.ts`)
-- `src/apps/module-check/` (`npm run module:check`: `main.ts`)
+- `apps/tui/src/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks; `main.tsx` is the process entry point of `npm run dev`)
+- `apps/mcp-server/src/` (the MCP stdio server process that Codex launches: `main.ts` and `server.ts`)
+- `apps/module-check/src/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client of `use-cases/`, and its process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js` (the Nx app shells in `apps/`), and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. Each entry passes the use cases the paths its app runs with (`AppPaths`), resolved from its own location. A web app is not built yet; it would live in `src/apps/web/`.
+Each app is a thin client: the TUI and the MCP server use `@storywarden/play`, `module-check` uses `@storywarden/game-systems`, and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
 
 Responsibilities:
 
@@ -55,12 +55,12 @@ Responsibilities:
 
 ### AI Runtime And Agents
 
-- `src/infra/ai/runtime.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
-- `src/infra/ai/config.ts` and `src/infra/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice)
-- `src/infra/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
-- `src/use-cases/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, prompt resolver, GM session)
-- `src/use-cases/studio/draft-agent.ts` (the campaign draft agent)
-- `src/use-cases/tool-server/launch.ts` and `turn-context-file.ts` (the MCP server launch and the turn context file)
+- `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
+- `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice)
+- `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
+- `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
+- `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent)
+- `libs/play/src/application/tool-server/launch.ts` and `libs/play/src/infrastructure/turn-context-file.ts` (the MCP server launch and the turn context file)
 
 Responsibilities:
 
@@ -71,15 +71,15 @@ Responsibilities:
 
 ### Deterministic Engine
 
-- `src/domains/actors/` (characters, resources, effects, recovery, advancement, owned collections, encounter entities)
-- `src/domains/resolution/` (including dice)
-- `src/domains/cadence/`
-- `src/domains/narrative/`
-- `src/domains/rules/`
-- `src/domains/campaign/checkpoints.ts`
-- `src/tools/` (one tool class per area, whose `@Tool` methods are the MCP tools; `ToolsModule` builds them at session scope, with the registry over every tool)
-- `src/use-cases/tool-server/` (`openSessionToolRegistry` and the persistent tool registry for the MCP server process)
-- `src/apps/mcp-server/` (`server.ts` and the `main.ts` process entry point)
+- `libs/characters/` (characters, resources, effects, recovery, advancement, owned collections, encounter entities)
+- `libs/checks/` (resolution, including dice)
+- `libs/combat/` (cadence: combat, initiative, travel, rest, progression)
+- `libs/narrative/`
+- `libs/rules/`
+- `libs/campaigns/src/infrastructure/persistence/sqlite-checkpoint.repository.ts`
+- each library's `src/presenters/mcp/` (one tool class per area, whose `@Tool` methods are the MCP tools) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
+- `libs/play/src/application/tool-server/` (`ToolsModule`, which builds the tool classes at session scope with the registry over every tool, and `openSessionToolRegistry` and the persistent tool registry for the MCP server process)
+- `apps/mcp-server/src/` (`server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
 
@@ -96,25 +96,25 @@ Responsibilities:
 
 ### Module System
 
-- `src/domains/game-system/` (public API in `index.ts`): `discovery.ts`, `module-loader.ts`, `module-root.ts`, `types.ts`, `validation/`, `capabilities.ts`
-- `src/domains/actors/ports.ts` (the advancement-derived-state provider contract) and `src/domains/actors/advancement/` (`withLookupCheck`, resolving a provider in a registry, and a provider's default lookup)
-- `src/plugins/` (system-specific code, one folder per plugin: `dnd5e-srd-v1/` is the advancement provider of the D&D 5e SRD modules)
-- `src/use-cases/scopes/advancement-providers.ts` (the built-in advancement provider registry)
-- `src/use-cases/authoring/` (`module:check`, and module examples: loading, validation and the runner in `examples/`)
-- `src/apps/module-check/` (the `npm run module:check` process)
+- `libs/game-systems/` (public API in `src/index.ts`): `infrastructure/module-discovery.ts`, `infrastructure/system-module.loader.ts`, `infrastructure/module-root.ts`, `infrastructure/system-module-inspection/`, `application/system-module.types.ts`, `domain/capability.types.ts`
+- `libs/characters/src/application/ports/characters.ports.ts` (the advancement-derived-state provider contract) and `libs/characters/src/application/advancement/` (`withLookupCheck`, resolving a provider in a registry, and a provider's default lookup)
+- `libs/plugins/` (system-specific code, one library per plugin: `dnd5e-srd-v1/`, `@storywarden/plugin-dnd5e-srd-v1`, is the advancement provider of the D&D 5e SRD modules)
+- `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` (the built-in advancement provider registry)
+- `libs/game-systems/src/application/authoring/` (`module:check`, and module examples: loading and validation in `examples/`) and `libs/play/src/application/module-examples/` (the example runner)
+- `apps/module-check/src/` (the `npm run module:check` process)
 
 Responsibilities:
 
 - discover installed systems
 - validate module manifests and rule files
-- validate authoring-only examples, in `use-cases/authoring/` only, after the module has loaded
+- validate authoring-only examples, in `libs/game-systems/src/application/authoring/` only, after the module has loaded
 - contain module roots inside `systems/`
-- keep system-specific code out of the core: it lives in `src/plugins/` and is registered at wiring time. `src/use-cases/scopes/advancement-providers.ts` assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
+- keep system-specific code out of the core: it lives in `libs/plugins/` and is registered at wiring time. Game-systems is the one library that imports a plugin: `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
 
 ### Policy And Prompts
 
-- `src/domains/campaign/policy/`
-- `src/use-cases/live-session/gm/prompt-resolver.ts`
+- `libs/campaigns/src/domain/policy/` and `libs/campaigns/src/infrastructure/campaign-policy.loader.ts`
+- `libs/play/src/infrastructure/prompt-bundle.loader.ts`
 
 Responsibilities:
 
@@ -124,10 +124,10 @@ Responsibilities:
 
 ### Persistence And Audit
 
-- `src/infra/db/` (connection, row parsing, migrations)
-- repositories, each in the domain that owns it
-- `src/domains/audit/` (event log, turns, explanations, owner audit)
-- `src/use-cases/live-session/gm/context-packet.ts` (context packet)
+- `libs/core/src/database/` (connection, row parsing, migrations)
+- repositories, each in the library that owns it
+- `libs/audit/` (event log, turns, explanations, owner audit)
+- `libs/play/src/application/live-session/gm/context-packet.ts` (context packet)
 
 Responsibilities:
 

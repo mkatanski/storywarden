@@ -1,9 +1,19 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "react"
+    "types": ["node"],
+    // The config files import the helpers in tools/build/ by their .ts name, which Vite's and
+    // rolldown's config loaders resolve as Node does.
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "tests", "tools/build", "apps/*/rolldown.config.ts", "vitest.config.ts"]
+  "include": [
+    "tools/build",
+    "eslint/*.d.mts",
+    "vitest.config.mts",
+    "apps/*/rolldown.config.ts",
+    "apps/*/vitest.config.mts",
+    "libs/*/vitest.config.mts",
+    "libs/plugins/*/vitest.config.mts",
+    "tools/*/vitest.config.mts"
+  ]
 }

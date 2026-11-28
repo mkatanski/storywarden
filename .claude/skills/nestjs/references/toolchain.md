@@ -32,7 +32,7 @@ decision; the spike has the measurements.
   constructor injection by type does not work with them.
 - **Legacy decorators are all or nothing.** `experimentalDecorators` switches every decorator
   in the compilation, so every decorator of the repo is a legacy one: the repo's own `@Tool`
-  (`src/tools/tool-decorator.ts`) records its methods on the class's prototype when the class is
+  (`libs/core/src/mcp/tool.decorator.ts`) records its methods on the class's prototype when the class is
   defined, and `toolsOf(instance)` binds them.
 - **CQRS looks event handlers up by class name** (`on${event.constructor.name}`), so anything
   that renames classes breaks aggregates silently. A bundler renames identifiers that collide
@@ -85,8 +85,8 @@ The rolldown config of each app comes from `defineAppBundle` in `tools/build/app
 The owner decided that imports carry no `.js` suffix. With ESM, Node cannot resolve
 `./encounter` on its own, so only the bundler and the type checker ever see the source: bundler
 resolution (`"module": "preserve"`) type-checks extensionless imports, rolldown and Vite resolve
-them, and nothing runs the sources with Node. Today's `.js` imports compile under it too; SW-75
-removes the suffixes.
+them, and nothing runs the sources with Node. SW-75 removed the `.js` suffixes from every
+relative import.
 
 The Nest docs' examples use `.js` suffixes because they target plain `nodenext` ESM. Do not copy
 the suffixes into this repo. Nx's Nest app generator writes CommonJS with webpack; Nx's plain

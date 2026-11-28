@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import YAML from 'yaml';
+import {
+  advancementDerivedActorStateConfigSchema,
+  type AdvancementDerivedActorStateConfig
+} from '@storywarden/characters';
+
+export function loadAdvancementDerivedActorStateConfig(
+  filePath: string
+): AdvancementDerivedActorStateConfig {
+  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  return advancementDerivedActorStateConfigSchema.parse(parsed);
+}

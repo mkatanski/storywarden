@@ -1,0 +1,122 @@
+import type * as z from 'zod';
+import { invokeTool, type ToolContract } from './tool-contract';
+
+/** What `@Tool` declares about one tool method. */
+export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject, This extends object> = {
+  name: string;
+  description: string;
+  input: I;
+  output: O;
+  /**
+   * Whether the registry lists the tool, asked of the instance when the registry is built.
+   * Defaults to always available. The predicate sits inside the class body, so it may read the
+   * instance's private fields, such as a scope flag the constructor received.
+   */
+  isAvailable?: (instance: This) => boolean;
+};
+
+/**
+ * The method signature `@Tool` accepts: the parsed input of the input schema, and a promise of the
+ * output of the output schema. A method may take fewer fields than the schema parses, or no
+ * parameter at all.
+ */
+export type ToolMethod<I extends z.ZodObject, O extends z.ZodObject, This> = (
+  this: This,
+  input: z.output<I>
+) => Promise<z.output<O>>;
+
+/** One `@Tool` method of one instance: its contract and availability, and `invoke` bound to it. */
+export type BoundTool = ToolContract & {
+  isAvailable(): boolean;
+  invoke(rawInput: unknown): Promise<Record<string, unknown>>;
+};
+
+/** Only `value`: `TypedPropertyDescriptor` also has `set`, which would make the check invariant. */
+type ToolDescriptor<M> = { value?: M };
+
+/** A decorator on a static method receives the constructor instead of the prototype. */
+type InstancePrototype<T> = T extends abstract new (...args: never) => unknown ? never : T;
+
+/** A `@Tool` method recorded on its class's prototype, which `toolsOf` binds to an instance. */
+type ToolDefinition = (instance: object) => BoundTool;
+
+const definitionsByPrototype = new WeakMap<object, ToolDefinition[]>();
+const toolsByInstance = new WeakMap<object, readonly BoundTool[]>();
+
+/**
+ * Marks a method of a tool class as one deterministic tool. The decorator runs once, when the class
+ * is defined, and records the method on the class's prototype; `toolsOf(instance)` binds the
+ * recorded methods to the instance and lists them in the order they are declared. `invoke` runs
+ * the tool's contract (`invokeTool`).
+ *
+ * The types make the method match the schemas: it takes `z.output<typeof input>` and returns
+ * `Promise<z.output<typeof output>>`, and TypeScript rejects the decorator on any other method.
+ * They also reject a `static` method, which belongs to the class instead of each instance, so
+ * `toolsOf(instance)` would never list it.
+ */
+export function Tool<I extends z.ZodObject, O extends z.ZodObject, This extends object = object>(
+  options: ToolOptions<I, O, This>
+) {
+  return function <T extends This>(
+    prototype: InstancePrototype<T>,
+    _propertyKey: string | symbol,
+    descriptor: ToolDescriptor<ToolMethod<I, O, T>>
+  ): void {
+    const method = descriptor.value;
+
+    if (typeof method !== 'function') {
+      throw new TypeError(`@Tool ${options.name} must decorate a method`);
+    }
+
+    /** Whether `instance` inherits from the decorated class, which makes it a `T`. */
+    function isInstance(instance: object): instance is T {
+      return Object.prototype.isPrototypeOf.call(prototype, instance);
+    }
+
+    const definitions = definitionsByPrototype.get(prototype) ?? [];
+
+    definitions.push((instance) => {
+      if (!isInstance(instance)) {
+        throw new TypeError(`${options.name} is not a tool of this instance`);
+      }
+
+      return {
+        name: options.name,
+        description: options.description,
+        input: options.input,
+        output: options.output,
+        isAvailable: () => options.isAvailable?.(instance) ?? true,
+        invoke: (rawInput) => invokeTool(options, rawInput, (input) => method.call(instance, input))
+      };
+    });
+    definitionsByPrototype.set(prototype, definitions);
+  };
+}
+
+/**
+ * The `@Tool` methods of a tool-class instance, bound to it, in declaration order; the methods of
+ * a base class come before those of the class that extends it.
+ */
+export function toolsOf(instance: object): readonly BoundTool[] {
+  const cached = toolsByInstance.get(instance);
+
+  if (cached) {
+    return cached;
+  }
+
+  const definitions: ToolDefinition[] = [];
+
+  for (
+    let prototype = Reflect.getPrototypeOf(instance);
+    prototype !== null;
+    prototype = Reflect.getPrototypeOf(prototype)
+  ) {
+    definitions.unshift(...(definitionsByPrototype.get(prototype) ?? []));
+  }
+
+  const tools = definitions.map((bindTo) => bindTo(instance));
+
+  toolsByInstance.set(instance, tools);
+
+  return tools;
+}

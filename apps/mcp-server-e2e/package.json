@@ -1,0 +1,27 @@
+{
+  "name": "@storywarden/mcp-server-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "tags": [
+      "scope:mcp-server",
+      "type:e2e"
+    ],
+    "implicitDependencies": [
+      "@storywarden/mcp-server"
+    ],
+    "targets": {
+      "e2e": {
+        "dependsOn": [
+          {
+            "projects": [
+              "@storywarden/mcp-server"
+            ],
+            "target": "build"
+          }
+        ]
+      }
+    }
+  }
+}

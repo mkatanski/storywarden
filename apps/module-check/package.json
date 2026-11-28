@@ -11,8 +11,9 @@
     "zod": "^4.1.0"
   },
   "nx": {
-    "implicitDependencies": [
-      "codex-dm"
+    "tags": [
+      "scope:module-check",
+      "type:app"
     ],
     "targets": {
       "check-modules": {

@@ -1,0 +1,85 @@
+import { afterEach, describe, it } from 'vitest';
+import { expect, defined } from '@storywarden/shared/testing';
+import { SessionScope } from '../scopes/session.scope';
+import type { EventMetadata } from '@storywarden/audit';
+import { runSessionStartup } from './session-startup';
+import {
+  closeSessionFixtures,
+  createSessionFixture,
+  listEvents,
+  seedCharactersNeedingReconciliation,
+  SESSION_ID,
+  sessionInput
+} from '../../testing/session-runtime-fixture';
+
+afterEach(closeSessionFixtures);
+
+describe('runSessionStartup', () => {
+  it('indexes rules and reconciles only scoped characters at startup', async () => {
+    const fixture = await createSessionFixture();
+    const { storage, campaignScope } = fixture;
+    const characterId = seedCharactersNeedingReconciliation(fixture);
+    const runtime = new SessionScope(campaignScope, sessionInput());
+
+    runSessionStartup(runtime);
+
+    const reconciled = listEvents(storage, 'character_state_reconciled');
+
+    expect(
+      storage.rules.rules.search('initiative', { packId: campaignScope.rulesPack.id })
+    ).not.toEqual([]);
+    expect(reconciled).toHaveLength(1);
+    expect(reconciled[0]?.payload).toEqual(expect.objectContaining({ characterId }));
+
+    runSessionStartup(runtime);
+
+    expect(listEvents(storage, 'character_state_reconciled')).toHaveLength(1);
+  });
+
+  it('stamps startup events with the metadata current at append time', async () => {
+    const fixture = await createSessionFixture();
+    const { storage, turn, campaignScope } = fixture;
+    let current: Required<EventMetadata> | undefined = undefined;
+    const runtime = new SessionScope(
+      campaignScope,
+      sessionInput({ getEventMetadata: () => current })
+    );
+
+    seedCharactersNeedingReconciliation(fixture);
+    current = { turnId: turn.id, policyVersionId: 1 };
+    runSessionStartup(runtime);
+
+    const reconciled = defined(
+      listEvents(storage, 'character_state_reconciled').at(0),
+      'reconciled event'
+    );
+
+    expect(reconciled.turnId).toBe(turn.id);
+  });
+
+  it('leaves pending narrative influences alone', async () => {
+    const { storage, turn, campaignScope } = await createSessionFixture();
+    const runtime = new SessionScope(campaignScope, sessionInput());
+    // A GM response makes the influence finalizable, so a drain at startup would remove it.
+    const gmResponseEventId = storage.audit.eventLog.append(
+      SESSION_ID,
+      'gm_response',
+      { text: 'The door creaks open.' },
+      'public',
+      { turnId: turn.id, policyVersionId: 1 }
+    );
+
+    storage.audit.turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId });
+    storage.narrative.pendingNarrativeInfluences.enqueue({
+      explanationRef: 'x',
+      turnId: turn.id,
+      policyVersionId: 1,
+      stateIds: [],
+      visibility: 'owner_audit',
+      summary: 's'
+    });
+    runSessionStartup(runtime);
+
+    expect(storage.narrative.pendingNarrativeInfluences.listByTurn(turn.id)).toHaveLength(1);
+  });
+});

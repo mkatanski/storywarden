@@ -188,8 +188,9 @@ Not needed while every library is non-buildable and nothing is published.
 
 ## Mapping this repo's current boundaries
 
-Today `eslint/boundaries.mjs` (`LAYER_RULES`, `DOMAIN_ALLOWLIST`, `APPS`, `PLUGINS`) and
-`tests/architecture/` enforce the import rules, documented in `docs/architecture/invariants.md`.
+Before the move, `eslint/boundaries.mjs` (`LAYER_RULES`, `DOMAIN_ALLOWLIST`, `APPS`, `PLUGINS`)
+and `tests/architecture/` enforced the import rules of the old `src/` layout, documented in
+`docs/architecture/invariants.md`; SW-75 switched them off and deleted the specs.
 With one library per context (target spec, 1.3), each allowlist entry
 maps to a `depConstraints` entry on `scope:` tags (a domain-to-domain dependency is one tag in
 `onlyDependOnLibsWithTags`), apps get `type:app`, and the plugin library gets `type:plugin`,

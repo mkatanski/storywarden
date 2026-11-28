@@ -1,0 +1,151 @@
+import { afterAll, describe, it } from 'vitest';
+import * as z from 'zod';
+import { defined, expect } from '@storywarden/shared/testing';
+import {
+  closeSessionFixtures,
+  createSessionFixture,
+  sessionInput
+} from '../../testing/session-runtime-fixture';
+import { SessionScope } from '../scopes/session.scope';
+import { toolFixtures } from '../../testing/tool-fixtures';
+
+// Every tool of a session with a turn context, in registration order, as the tools module lists
+// them. The table holds tool-class instances, so it needs a session to be built.
+const { campaignScope } = await createSessionFixture();
+const toolTable = new SessionScope(campaignScope, sessionInput()).tools.registry.tools;
+const toolTableWithoutTurnContext = new SessionScope(
+  campaignScope,
+  sessionInput({ turnContextAvailable: false })
+).tools.registry.tools;
+
+/**
+ * The registration order, which is what `tools/list` returns. This test is the one that pins it:
+ * the stdio snapshot sorts the tools by name before it compares them.
+ */
+const registrationOrder = [
+  'roll_dice',
+  'lookup_rules',
+  'get_compendium_entry',
+  'search_compendium',
+  'get_related_compendium',
+  'build_play_rules_bundle',
+  'list_characters',
+  'export_character_yaml',
+  'reload_character_yaml',
+  'get_scene_state',
+  'update_scene_state',
+  'save_checkpoint',
+  'load_checkpoint',
+  'list_owned_items',
+  'grant_owned_item',
+  'set_owned_item_location',
+  'list_power_state',
+  'prepare_power',
+  'unprepare_power',
+  'instantiate_encounter_entity',
+  'remove_encounter_entity',
+  'get_character_runtime_state',
+  'spend_resource',
+  'restore_resource',
+  'set_resource_value',
+  'apply_effect',
+  'remove_effect',
+  'evaluate_effect_expiry',
+  'expire_effects',
+  'apply_recovery',
+  'register_narrative_ref',
+  'upsert_relationship_state',
+  'record_narrative_consequence',
+  'advance_narrative_thread',
+  'promote_narrative_state',
+  'resolve_narrative_state',
+  'list_narrative_state',
+  'record_narrative_influence',
+  'get_cadence_state',
+  'start_combat',
+  'end_combat',
+  'add_combatant',
+  'remove_combatant',
+  'set_initiative_order',
+  'advance_round',
+  'start_combat_turn',
+  'end_combat_turn',
+  'consume_action_slot',
+  'advance_time',
+  'set_travel_pace',
+  'start_rest',
+  'complete_rest',
+  'interrupt_rest',
+  'resolve_check',
+  'resolve_save',
+  'resolve_attack',
+  'resolve_contest'
+];
+
+afterAll(closeSessionFixtures);
+
+function fixtureFor(name: string) {
+  return defined(toolFixtures.get(name), `${name} fixture`);
+}
+
+describe('tool table contract', () => {
+  it('registers every tool in the pinned order', () => {
+    expect(toolTable.map((tool) => tool.name)).toEqual(registrationOrder);
+  });
+
+  it('leaves out only record_narrative_influence without a turn context', () => {
+    expect(toolTableWithoutTurnContext.map((tool) => tool.name)).toEqual(
+      registrationOrder.filter((name) => name !== 'record_narrative_influence')
+    );
+    expect(toolTableWithoutTurnContext).toHaveLength(56);
+  });
+
+  it('has unique tool names', () => {
+    expect(new Set(toolTable.map((tool) => tool.name)).size).toBe(toolTable.length);
+  });
+
+  it('has a fixture for every tool', () => {
+    expect(toolTable.map((tool) => tool.name).filter((name) => !toolFixtures.has(name))).toEqual(
+      []
+    );
+  });
+
+  it('has a fixture for each of the 57 MCP tools', () => {
+    expect(toolFixtures.size).toBe(57);
+  });
+
+  describe.each(toolTable.map((tool) => [tool.name, tool] as const))('%s', (name, tool) => {
+    it('accepts its fixture input', () => {
+      expect(tool.input.safeParse(fixtureFor(name).input).success).toBe(true);
+    });
+
+    it('parses its input idempotently', () => {
+      const once = tool.input.parse(fixtureFor(name).input);
+
+      expect(tool.input.parse(once)).toEqual(once);
+    });
+
+    it('accepts its fixture output', () => {
+      expect(tool.output.safeParse(fixtureFor(name).output).success).toBe(true);
+    });
+
+    it('reports malformed input as validation issues instead of throwing', () => {
+      const wrongValues: unknown[] = [undefined, null, 0, '', 'x', [], {}];
+      const malformedInputs: unknown[] = [
+        ...wrongValues,
+        ...Object.keys(fixtureFor(name).input).flatMap((key) =>
+          wrongValues.map((value) => ({ ...fixtureFor(name).input, [key]: value }))
+        )
+      ];
+
+      for (const input of malformedInputs) {
+        expect(() => tool.input.safeParse(input), JSON.stringify(input)).not.toThrow();
+      }
+    });
+
+    it('converts to JSON Schema', () => {
+      expect(() => z.toJSONSchema(tool.input, { io: 'input' })).not.toThrow();
+      expect(() => z.toJSONSchema(tool.output, { io: 'output' })).not.toThrow();
+    });
+  });
+});

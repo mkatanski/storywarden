@@ -5,10 +5,9 @@ bounded-context libraries (Linear project "Storywarden on NestJS and Nx", issues
 Every later issue in the project builds on it. Where an issue's text and this document disagree,
 this document wins; an issue that changes a decision here updates this document in the same PR.
 
-Until the move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe the code as
-it is. This document describes where it goes. The file map,
-[`nest-nx-file-map.csv`](nest-nx-file-map.csv), gives every file under `src/` and `tests/` its new
-path.
+`CLAUDE.md` and the other files in `docs/architecture/` describe the code as it is. This document
+describes where it goes. The file map, [`nest-nx-file-map.csv`](nest-nx-file-map.csv), gave every
+file under `src/` and `tests/` its new path; the phase 1 move (SW-75) followed it.
 
 The toolchain (compiler, bundler, module format, test transform, MCP launch, transactions) comes
 from the toolchain spike, SW-73, in `docs/architecture/nest-nx-spike.md`. Section 14 records what
@@ -1216,16 +1215,17 @@ sample bad import of each kind, and the staging list of 1.6 only shrinks. Nx's o
   path the move rewrites, and the SW-76 change of 9.4.
 - A file that a later phase splits still has one new path, and its note says who splits it.
 
-It is generated, not written by hand: `node tools/nest-nx-file-map.mjs` writes it from the rules
+It was generated, not written by hand: `node tools/nest-nx-file-map.mjs` wrote it from the rules
 in that script (folder rules with per-file names for sources; colocation with the subject for
-specs; tables for test support). `node tools/nest-nx-file-map.mjs --check` fails unless the CSV is
-current and has exactly one row per file under `src/` and `tests/`, every target is under `apps/`
-or `libs/`, no two files share a target, and every test became a `.spec`. `--report` prints the
-project edges the map implies and checks them against 1.4 and 1.6.
+specs; tables for test support). `node tools/nest-nx-file-map.mjs --check` failed unless the CSV
+was current and had exactly one row per file under `src/` and `tests/`, every target was under
+`apps/` or `libs/`, no two files shared a target, and every test became a `.spec`. `--report`
+printed the project edges the map implies and checked them against 1.4 and 1.6.
 
-Why the generator is committed: PRs that merge before the move (SW-41, SW-69 and others) add or
-rename test files. SW-75 re-runs the generator, so new files get rows by the same rules, and the
-check proves coverage. SW-75 deletes the script after the move. SW-98 deletes the CSV; git keeps it.
+Why the generator was committed: PRs that merged before the move (SW-41, SW-69 and others) added
+or renamed test files. SW-75 re-ran the generator, so new files got rows by the same rules, and the
+check proved coverage; then it moved the files and deleted the script (git keeps it). The CSV stays
+as the archived map until SW-98 deletes it.
 
 What the move script (SW-75) does with the map:
 
@@ -1487,6 +1487,51 @@ Where the interim layout forced a choice the items above leave open:
   no cache step: Nx 24 binds its local cache to the machine, so it refused the `~/.nx` that
   `actions/cache` restored on another runner ("unrecognized artifacts"); SW-101 decides how CI
   reuses task results. SW-75 adds `e2e` with `apps/mcp-server-e2e`.
+
+### How SW-75 applied it
+
+Where the move forced a choice the items above leave open, or had to deviate:
+
+- **Type checking without project references (yet).** The import paths resolve as 1.2 says: npm
+  workspaces (`apps/*`, `libs/*`, `libs/plugins/*`, `tools/architecture`) link every project, and
+  each project's `package.json` maps its entry points to source in `exports`, which bundler
+  resolution, Vite and rolldown all read. Project references and `composite` wait for SW-102: until
+  SW-76 changes the specs of 9.4, the project graph has cycles through specs and `testing/`
+  (audit and characters with campaigns, shared with audit and characters through `fakes.ts`, the
+  plugin with game-systems), and neither TypeScript references nor Nx's `^typecheck` may form a
+  cycle. So each project has one `tsconfig.json` (its `src/`), and `@nx/js/typescript` infers
+  `typecheck` as `tsc --noEmit`, which also checks the sources the project imports from others.
+  `nx sync` has nothing to keep current yet.
+- **The root project stays, for the workspace tooling.** The root `package.json` is still the Nx
+  project `codex-dm`, with explicit `lint` and `typecheck` targets over `tools/build/`, `eslint/`
+  and the config files. The root `tsconfig.json` includes every `rolldown.config.ts` and
+  `vitest.config.mts`, with `allowImportingTsExtensions`: the configs import their helpers in
+  `tools/build/` by the `.ts` name, as Vite's native config loader requires, and no library code
+  falls under that option.
+- **Vitest.** Every project's `vitest.config.mts` calls `defineProjectTests` from
+  `tools/build/vitest-project.ts` (specs `src/**/*.spec.{ts,tsx}`, two workers, `FORCE_COLOR=0`).
+  `nx.json` registers `@nx/vitest` twice: `test` outside `apps/*-e2e/`, `e2e` inside. Specs read
+  files outside their project, so those files are inputs: `targetDefaults` add `systems/**` to both
+  targets, the TUI's `test` adds the README (its command catalog spec reads it), and
+  `tools/architecture`'s `test` adds `eslint/**` (its spec imports the local rule).
+  `tools/build/**` joins `sharedGlobals`. The root `vitest.config.mts` lists the projects for
+  `npm run test:watch`; `@nx/vitest` skips it.
+- **`tools/architecture` is a project already** (`package.json` with its tags, `tsconfig.json`,
+  `vitest.config.mts`), because the map moves the spec of the local ESLint rule there and it must
+  keep running; SW-76 adds the specs of 9.6.
+- **The old boundary rules are off.** `eslint.config.mjs` no longer builds the blocks of
+  `eslint/boundaries.mjs`, whose patterns match only `src/` and the `#` aliases; SW-76 deletes the
+  file with the tags and the layer rule. The length caps cover `apps/*/src/` and `libs/**/src/`,
+  without specs, `testing/` folders and e2e projects, as they covered `src/` before.
+- **Mocks follow the module their consumer imports.** Specs that mock a core module mock its
+  entry point (`@storywarden/core/database`, `@storywarden/core/ai`), through which play imports
+  it. `apps/mcp-server/src/server.spec.ts` mocks play's persistent tool registry by its file path,
+  because play's session registry imports that file directly; SW-85 moves the spec next to its
+  subject.
+- **Not detected as renames.** The squash merge cannot see 13 of the 588 moved files as renames:
+  the barrels whose every line is a path that changed (the eight domain `index.ts` files, the
+  use-cases index, `scopes/index.ts`, the TUI's `markdown/index.ts`, `tests/tools/tool-fixtures.ts`)
+  and `libs/core/src/config/env.ts`, a 12-line file whose four import lines changed.
 
 ### Where this spec adds to the spike
 

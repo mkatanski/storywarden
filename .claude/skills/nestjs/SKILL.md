@@ -47,10 +47,10 @@ The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`)
 the target document's section 14, and is in place since SW-74: ESM, rolldown with Oxc per app,
 legacy decorators with metadata, Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`
 (SW-85), and `parseArgs` instead of `nest-commander` (SW-84). `references/toolchain.md` has the
-details. Until the move lands, `CLAUDE.md` and the other files in `docs/architecture/` describe
-the code as it is.
+details. The code sits in its target layout since SW-75 but is not on Nest yet; `CLAUDE.md` and
+the other files in `docs/architecture/` describe it as it is.
 
-A trap in today's code that the move must handle: domain indexes export services with
+A trap in today's code that phase 2 must handle: library indexes export services with
 `export type` so outsiders cannot construct them. A class that Nest injects by type must be
 exported and imported as a value.
 
