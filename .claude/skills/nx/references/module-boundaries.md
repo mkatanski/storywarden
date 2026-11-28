@@ -25,7 +25,7 @@ dimensions so constraints stay short:
 - `scope:<context>`: which bounded context owns the project (`scope:combat`, `scope:shared`).
 - `type:<kind>`: what kind of project it is. This repo uses `type:app`, `type:e2e`,
   `type:feature`, `type:core`, `type:shared`, `type:plugin` and `type:tooling`; the examples here
-  follow it. The real tags and constraints are in `docs/architecture/nest-nx-target.md`, 1.4.
+  follow it. The real tags and constraints are in `docs/architecture/design.md`, section 1.4.
 
 A project whose tags match no constraint cannot depend on any library ("A project without tags
 matching at least one constraint cannot depend on any libraries"). A constraint with
@@ -52,7 +52,7 @@ export default [
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
           depConstraints: [
-            // An illustration, not the repo's rules: the target spec (1.4) has those.
+            // An illustration, not the repo's rules: design.md (section 1.4) has those.
             {
               sourceTag: 'type:app',
               onlyDependOnLibsWithTags: ['type:feature', 'type:core', 'type:shared', 'type:plugin']
@@ -157,7 +157,7 @@ In `sourceTag`, `onlyDependOnLibsWithTags` and the others a tag can be:
 - review only.
 
 This repo uses one library per context with a generated `@typescript-eslint/no-restricted-imports`
-layer rule, `eslint/layers.mjs` (target spec, 1.3 and 1.6). Flat config gives a file one setting
+layer rule, `eslint/layers.mjs` (`docs/architecture/design.md`, sections 1.3 and 1.6). Flat config gives a file one setting
 of a rule, from the last block that matches it, so each generated block carries every pattern
 for its files.
 
@@ -190,10 +190,10 @@ Not needed while every library is non-buildable and nothing is published.
 
 ## This repo's boundaries
 
-Since SW-76, `eslint.config.mjs` applies `@nx/enforce-module-boundaries` with the
-`depConstraints` of the target spec (1.4) to `{apps,libs,tools}/**/src/**`: each context's
+`eslint.config.mjs` applies `@nx/enforce-module-boundaries` with the `depConstraints` of
+`docs/architecture/design.md` (section 1.4) to `{apps,libs,tools}/**/src/**`: each context's
 allowed contexts are one `scope:` constraint, apps carry `type:app`, and the plugin library
-carries `type:plugin`, which only `game-systems` may depend on (2.4). The project config files
+carries `type:plugin`, which only `game-systems` may depend on (section 2.4). The project config files
 stay out, because they import `tools/build/` from the root project by relative path. The root
 project carries `scope:tooling` and `type:tooling` like `tools/architecture`. The rule's cycle
 check covers cycles between projects; `eslint/layers.mjs` covers the folders inside one, and

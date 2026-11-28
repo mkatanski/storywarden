@@ -110,14 +110,16 @@ For a CLI or a terminal app, an explicit `await app.close()` in a `finally` bloc
 "quit" action) is usually clearer than signal listeners. An MCP stdio server should close the
 context when its transport closes (stdin ends) as well as on signals.
 
-In this repo (SW-84): the TUI (`apps/tui/src/main.tsx`) closes its context in a `finally`
+In this repo the TUI (`apps/tui/src/main.tsx`) closes its context in a `finally`
 block, on its forced exit, and through `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`.
 Ink reads the terminal in raw mode, so Ctrl+C arrives as a key press, not as SIGINT. Ink's
 `signal-exit` listener acts only when it is the last listener of a signal, so on the first
 delivery Nest closes the context, removes its listeners and raises the signal again, and on
 that second delivery ink restores the terminal and the process ends with the signal (exit code
 143 for SIGTERM, 129 for SIGHUP). module-check closes its context in a `finally` block and
-listens to no signal: its check runs synchronously, so no handler could run before it ends.
+listens to no signal: its check runs synchronously, so no handler could run before it ends. The
+MCP server (`apps/mcp-server/src/main.ts`) closes its context when Codex closes stdin, and on
+SIGTERM, SIGHUP and SIGINT through `enableShutdownHooks`.
 
 ## Logging in a terminal app or a stdio server
 

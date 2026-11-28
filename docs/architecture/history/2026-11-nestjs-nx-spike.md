@@ -1,4 +1,10 @@
-# NestJS and Nx toolchain spike
+# NestJS and Nx toolchain spike (November 2026)
+
+> **Historical record.** This report was written on 2026-11-27, before the code moved to Nx and
+> NestJS, and is kept unchanged as the record of why the toolchain is what it is. Paths, versions
+> and plans in it are as they were then. The toolchain as it is now is in section 10 of
+> [`../design.md`](../design.md); how the move went is in
+> [`2026-11-nestjs-nx-migration.md`](2026-11-nestjs-nx-migration.md).
 
 This report answers the toolchain questions of SW-73 before phase 1 of the move to an Nx monorepo of NestJS apps. Each finding says what was tried, what worked, the numbers, and the configuration to use. The report ends with one recommended configuration and the risks that remain.
 

@@ -112,7 +112,7 @@ transforms emit:
 - `unplugin-swc` in the Vitest config replaces the transform with SWC on any Vite version
   (the Nest docs' recipe; see the `nestjs` skill's `references/testing.md`).
 
-The repo uses Vitest 5 on Vite 8 with the Oxc transform and no plugin (spike, section 3), so
+The repo uses Vitest 5 on Vite 8 with the Oxc transform and no plugin (`docs/architecture/design.md`, section 10), so
 the tests compile decorators exactly as the rolldown bundles do. `unplugin-swc` is the fallback.
 
 ## Vitest 5 traps
@@ -128,7 +128,7 @@ the tests compile decorators exactly as the rolldown bundles do. `unplugin-swc` 
 Specs live next to the code inside `src/` (`encounter.ts` → `encounter.spec.ts`). The default
 `include` above already picks them up, the `production` named input excludes them (so editing
 a spec does not invalidate build caches), and `tsconfig.lib.json` excludes them from the
-library build. The repo ends with no top-level `tests/` folder.
+library build. The repo has no top-level `tests/` folder.
 
 Shared test helpers belong to a library (a `testing/` folder exposed as a separate `exports`
 entry, or a dedicated `type:testing` library that only specs may import), never to an app.
@@ -145,8 +145,8 @@ The Nx convention: one e2e project per app, next to it.
   `@nx/node:app` also offers `vitest`, which `@nx/vitest` then infers.
 - The boundary rule forbids importing an e2e project or an app from anywhere.
 
-The generated e2e setup targets an HTTP server. This repo's e2e tests drive a terminal app, a
-stdio MCP server and a CLI: they spawn the built program (or boot its root module in memory)
-and assert on its output. Expect to replace the generated target's command and dependencies;
-the regression guards (the golden session test, the MCP stdio test with its `tools/list`
-snapshot) move into these projects.
+The generated e2e setup targets an HTTP server. This repo's one e2e project,
+`apps/mcp-server-e2e`, spawns the built MCP server and talks stdio: the golden session, the MCP
+stdio spec with its `tools/list` snapshot, the shutdown spec and a turn on a database the
+pre-Drizzle runner migrated. Expect to replace a generated target's command and dependencies;
+its `e2e` target depends on `@storywarden/mcp-server:build`.

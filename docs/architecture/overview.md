@@ -16,7 +16,7 @@ High-level loop:
 
 ## Major Subsystems
 
-The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Which project may import which, and the layer rule inside a library, are in its sections 1.4 and 1.6.
+The workspace layout is in `docs/architecture/design.md`, section 1. Which project may import which, and the layer rule inside a library, are in its sections 1.4 and 1.6; what each library owns is in section 2.1.
 
 ### Use Cases
 
@@ -46,7 +46,7 @@ Use cases are typed operations. They format no player text and know no slash syn
 - `apps/mcp-server/src/` (the MCP stdio server process that Codex launches: `main.ts`, `server.ts`, the root module `McpServerModule.forSession(args)` in `mcp-server.module.ts`, `SessionTools`, the tools of the session, and `StdioServer`, the thin wrapper over the MCP SDK)
 - `apps/module-check/src/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server, the composition root of its process, runs on an application context of its own root module, which imports `PlayModule`; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
+Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server runs on an application context of its own root module, which imports `PlayModule`, and checks the campaign and the session it serves through the campaigns queries; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
 
 Responsibilities:
 
@@ -73,8 +73,8 @@ Responsibilities:
 ### Deterministic Engine
 
 - `libs/characters/` (characters, resources, effects, recovery, advancement, owned collections, encounter entities)
-- `libs/checks/` (resolution, including dice)
-- `libs/combat/` (cadence: combat, initiative, travel, rest, progression)
+- `libs/checks/` (checks, saves, attacks and contests, and dice)
+- `libs/combat/` (combat, initiative, time, travel and rest, and their progression records)
 - `libs/narrative/`
 - `libs/rules/`
 - `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
@@ -88,7 +88,7 @@ Responsibilities:
 - character runtime and reconciliation
 - structured resolution
 - resource/effect/recovery state
-- cadence and progression state
+- combat, time and progression state
 - scene state
 - checkpoints
 - rules lookup
@@ -110,7 +110,7 @@ Responsibilities:
 - validate module manifests and rule files
 - validate authoring-only examples, in `libs/game-systems/src/application/authoring/` only, after the module has loaded
 - contain module roots inside `systems/`
-- keep system-specific code out of the core: it lives in `libs/plugins/` and is registered at wiring time. Game-systems is the one library that imports a plugin: `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` assembles the built-in provider registry once, the use-case entry points (the facade, the MCP tool server, `module:check`) pass it down, and module validation and the derived-state service receive it. A module naming a provider the registry lacks fails validation
+- keep system-specific code out of the core: it lives in `libs/plugins/` and is registered at wiring time. Game-systems is the one library that imports a plugin: `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` assembles the built-in provider registry, `BuiltInAdvancementProviders`, a provider of `GameSystemsModule`. `GameSystemRegistry` validates every module it loads against it, and characters' derived-state service receives it through characters' `AdvancementProviders` port, which play's `ContextPortsModule` binds to it. A module naming a provider the registry lacks fails validation
 
 ### Policy And Prompts
 
@@ -147,7 +147,7 @@ Responsibilities:
 - sessions
 - scene state
 - character summaries and runtime character state
-- cadence state and progression records
+- combat and time state, and progression records
 - narrative refs and narrative state
 - canon entries
 - checkpoints

@@ -102,7 +102,8 @@ holds its full output. Read that file, or rerun the one task with `--outputStyle
   refuses entries it has no metadata for: a `~/.nx` restored by `actions/cache` on another
   runner gives "Nx found unrecognized artifacts in the cache directory and will not be able to
   use them" (nx.dev `troubleshooting/unknown-local-cache`). `NX_REJECT_UNKNOWN_LOCAL_CACHE=0`
-  turns that check off, which is a security decision (SW-101 in this repo).
+  turns that check off, which is a security decision. This repo's CI has no Nx cache step yet;
+  how CI reuses task results is undecided.
 - `maxCacheSize` (default 10% of the disk, at most 10 GB; `0` = unlimited).
 - The local cache is a database since Nx 21; `tasksRunnerOptions` and custom task runners no
   longer work.

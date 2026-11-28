@@ -86,8 +86,8 @@ Current `dnd5e-basic@1.0.0` slice:
 - supports Champion and Life Domain
 - supports Human, Dwarf, Halfling, and Orc
 - supports Acolyte, Criminal, Sage, and Soldier
-- ships bounded spell, item, creature, resource, effect, resolution, cadence,
-  template, and authoring-example data
+- ships bounded spell, item, creature, resource, effect, resolution, combat and
+  time, template, and authoring-example data
 - keeps the named starter proof in `examples/` as authoring/checklist material,
   not runtime campaign data
 

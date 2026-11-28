@@ -17,8 +17,8 @@ checked 2026-11-27. New Nest 12 projects use Vitest.
 ## Where tests live
 
 Tests sit next to the code they test, as `<file>.spec.ts`
-(`start-encounter.handler.ts` → `start-encounter.handler.spec.ts`). The repo ends with no
-top-level `tests/` folder. Tests that drive a whole app (the golden session, the MCP stdio
+(`start-encounter.handler.ts` → `start-encounter.handler.spec.ts`). The repo has no top-level
+`tests/` folder. Tests that drive a whole app (the golden session, the MCP stdio
 test) live in the Nx e2e project of that app (see the `nx` skill). Shared fakes and fixtures
 go in a `testing/` folder of the library they fake, exported from a separate entry point so
 production code cannot import them by accident.
@@ -135,7 +135,8 @@ the transform:
   `vitest.config.ts` has no SWC plugin, only `resolve: { tsconfigPaths: true }`.
 - **Vite 7 and earlier** transform with esbuild, which drops the metadata. Dependencies are then
   silently `undefined`.
-- **`unplugin-swc`** (the Nest docs' SWC recipe, and this repo's fallback) replaces the
+- **`unplugin-swc`** (the Nest docs' SWC recipe, and the fallback this repo's toolchain names)
+  replaces the
   transform with SWC (it sets `esbuild: false, oxc: false`) and works on any Vite version:
 
 ```ts
@@ -163,8 +164,8 @@ export default defineConfig({
 - Vitest does not read `tsconfig` `paths`; resolve aliases with `resolve.alias` or a tsconfig
   paths plugin. In an Nx workspace with TS project references and package-manager workspaces,
   libraries resolve as packages and need no alias (see the `nx` skill).
-- Which of these the repo uses, and whether SWC also builds the apps, is a toolchain spike
-  decision (SW-73); see `toolchain.md`.
+- The repo uses Vite 8's Oxc transform with no plugin (`tools/build/vitest-project.ts`), and
+  rolldown, also on Oxc, builds the apps; SWC is not installed. See `toolchain.md`.
 
 Quick check that metadata is emitted: a test that builds a provider with one class-typed
 constructor parameter through `Test.createTestingModule` and asserts the dependency is

@@ -3,9 +3,8 @@
 Sources: `@nestjs/schematics` 12.0.17 templates, docs.nestjs.com "CLI > Usages", the CQRS
 recipe and `kamilmysliwiec/nest-cqrs-example`. Checked 2026-11-27.
 
-The owner decided that this repo uses NestJS file suffixes. The full, closed list for this
-repo is in `docs/architecture/nest-nx-target.md`, section 3; the tables below are the framework's
-background.
+This repo uses NestJS file suffixes. The full, closed list for this repo is in
+`docs/architecture/design.md`, section 3.1; the tables below are the framework's background.
 
 ## Rules
 
@@ -46,8 +45,8 @@ definition, `x.e2e-spec.ts` for e2e tests in a `test/` folder.
 ## CQRS and DDD suffixes
 
 The official CQRS sample and recipe use `kill-dragon.command.ts`, `kill-dragon.handler.ts`,
-`hero-killed-dragon.event.ts`, `get-heroes.query.ts`, `heroes-game.saga.ts`. The suffixes the
-owner listed for this repo, and the ones that follow from the same scheme:
+`hero-killed-dragon.event.ts`, `get-heroes.query.ts`, `heroes-game.saga.ts`. The suffixes this
+repo uses, and the ones that follow from the same scheme:
 
 | File                                                     | Holds                                                     |
 | -------------------------------------------------------- | --------------------------------------------------------- |
@@ -61,7 +60,7 @@ owner listed for this repo, and the ones that follow from the same scheme:
 | `encounter.mapper.ts`                                    | `EncounterMapper` (domain ↔ persistence)                  |
 | `encounter.factory.ts`                                   | `EncounterFactory`                                        |
 | `encounter.read-model.ts`                                | `EncounterReadModel`                                      |
-| `combat.service.ts`                                      | `CombatService` (application facade)                      |
+| `recovery-state.service.ts`                              | `RecoveryStateService` (application service)              |
 | `combat.tools.ts` (in `presenters/mcp/`)                 | `CombatTools` (MCP tools, the GM's controllers)           |
 | `start-encounter.dto.ts`                                 | `StartEncounterDto` / schema                              |
 | `combat.module.ts`                                       | `CombatModule`                                            |
@@ -69,4 +68,4 @@ owner listed for this repo, and the ones that follow from the same scheme:
 The sample groups handlers as `commands/impl/*.command.ts` plus `commands/handlers/*.handler.ts`,
 with a `handlers/index.ts` that defines an array of handlers spread into `providers`. In this
 repo an `index.ts` only re-exports, so the module lists the handlers in `providers` directly,
-and each handler sits next to its command or query (target spec, section 7.1).
+and each handler sits next to its command or query (`docs/architecture/design.md`, section 7.1).

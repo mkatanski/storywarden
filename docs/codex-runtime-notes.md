@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document clarifies what `codex-dm` gets from the Codex SDK runtime and what it does not.
+This document clarifies what Storywarden gets from the Codex SDK runtime and what it does not.
 
 It exists to prevent future sessions from overstating prompt control in `codex_subscription` mode.
 
@@ -51,7 +51,7 @@ Not:
 
 ## Practical Conclusion
 
-For `codex-dm` today:
+For Storywarden today:
 
 - Codex can be strongly steered into GM behavior
 - Codex can be prevented from acting like a normal repo-editing assistant during play
@@ -92,9 +92,9 @@ When updating the SDK again:
 
 ## MCP Tool Registration
 
-Every deterministic tool is defined once, as a method with `@Tool` (its name, description, and zod input and output schemas) on the tool class of its area, in the `src/presenters/mcp/` folder of the library that owns the area: `DiceTools` in `libs/checks/src/presenters/mcp/dice.tools.ts`, `EffectTools` in `libs/characters/src/presenters/mcp/effect.tools.ts`, and the others. The decorator, the registry and the tool contract are in `libs/core/src/mcp/`. Each class is a provider of its library's Nest module and injects only the services its tools use, or the buses its tools dispatch through (checks, campaigns); each tool method takes the session of its call. `TOOL_PROVIDERS` in `libs/play/src/application/tool-server/tool-providers.ts` lists the classes in registration order, and `ToolRegistries` in `tool-registries.ts` builds the registry over the instances the application context resolves. `libs/play/src/application/commands/open-live-session.handler.ts` takes the registry for the live session, bound to its session, and `SessionTools` in `apps/mcp-server/src/session-tools.ts` takes it for the MCP server process, bound to the session its arguments name.
+Every deterministic tool is defined once, as a method with `@Tool` (its name, description, and zod input and output schemas) on the tool class of its area, in the `src/presenters/mcp/` folder of the library that owns the area: `DiceTools` in `libs/checks/src/presenters/mcp/dice.tools.ts`, `EffectTools` in `libs/characters/src/presenters/mcp/effect.tools.ts`, and the others. The decorator, the registry and the tool contract are in `libs/core/src/mcp/`. Each class is a provider of its library's Nest module and injects the command and query buses its tools dispatch through (`DiceTools`, whose tools keep no state, injects nothing); each tool method takes the session of its call. `TOOL_PROVIDERS` in `libs/play/src/application/tool-server/tool-providers.ts` lists the classes in registration order, and `ToolRegistries` in `tool-registries.ts` builds the registry over the instances the application context resolves. `libs/play/src/application/commands/open-live-session.handler.ts` takes the registry for the live session, bound to its session, and `SessionTools` in `apps/mcp-server/src/session-tools.ts` takes it for the MCP server process, bound to the session its arguments name.
 
-`createToolRegistry(providers)` binds each tool-class instance's `@Tool` methods to that instance, in declaration order, and keeps only the tools that are available; `record_narrative_influence` needs a turn context. The MCP server process (`apps/mcp-server/src/main.ts`, bundled to `apps/mcp-server/dist/main.js`) runs on a Nest application context of `McpServerModule.forSession(args)`, created by `startMcpServer` in `apps/mcp-server/src/server.ts`. Its `StdioServer` (`apps/mcp-server/src/stdio-server.ts`) is a thin wrapper over the MCP SDK, not `@nestjs/mcp` (`docs/architecture/nest-nx-target.md`, section 6): it registers every tool of the session's registry in one loop, in registry order, with `inputSchema: tool.input` and `outputSchema: tool.output`, wraps each result with `buildReply`, and connects the stdio transport. No tool is registered by hand. Nest logs only to stderr (`StderrLogger`), because stdout carries the protocol. The process closes its application context, and the database connection with it, when Codex closes stdin, on SIGTERM, on SIGHUP and on SIGINT.
+`createToolRegistry(providers)` binds each tool-class instance's `@Tool` methods to that instance, in declaration order, and keeps only the tools that are available; `record_narrative_influence` needs a turn context. The MCP server process (`apps/mcp-server/src/main.ts`, bundled to `apps/mcp-server/dist/main.js`) runs on a Nest application context of `McpServerModule.forSession(args)`, created by `startMcpServer` in `apps/mcp-server/src/server.ts`. Its `StdioServer` (`apps/mcp-server/src/stdio-server.ts`) is a thin wrapper over the MCP SDK, not `@nestjs/mcp` (`docs/architecture/design.md`, section 6): it registers every tool of the session's registry in one loop, in registry order, with `inputSchema: tool.input` and `outputSchema: tool.output`, wraps each result with `buildReply`, and connects the stdio transport. No tool is registered by hand. Nest logs only to stderr (`StderrLogger`), because stdout carries the protocol. The process closes its application context, and the database connection with it, when Codex closes stdin, on SIGTERM, on SIGHUP and on SIGINT.
 
 The SDK parses the arguments with the input schema before calling the tool, and each tool's `invoke` (`invokeTool` in `libs/core/src/mcp/tool-contract.ts`) parses them again, so input transforms must be idempotent: trimming, and turning numeric ids into strings. `invoke` also validates the method's result against the output schema, so in-process callers get the same value and the same errors as MCP callers.
 
@@ -102,7 +102,7 @@ The SDK parses the arguments with the input schema before calling the tool, and 
 
 ## MCP Tool Schemas
 
-The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened on `main` until SW-8: four id schemas of the MCP server accepted `z.bigint()`. `libs/play/src/application/tool-server/tool-providers.spec.ts` converts every tool's schemas with `z.toJSONSchema` to catch this early.
+The MCP SDK converts every tool's zod input and output schema to JSON Schema when Codex calls `tools/list`. If one schema contains a type JSON Schema cannot express, such as `z.bigint()` or `z.date()`, the whole `tools/list` call fails and Codex gets none of the server's tools. This happened once on `main`: four id schemas of the MCP server accepted `z.bigint()`. `libs/play/src/application/tool-server/tool-providers.spec.ts` converts every tool's schemas with `z.toJSONSchema` to catch this early.
 
 `apps/mcp-server/src/server.spec.ts` mocks the MCP SDK, so it cannot catch this. `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` mocks nothing: a live session over a temporary data directory opens its GM session on the Codex adapter, the test launches the MCP server with the exact command that adapter gives Codex (the built bundle, which `npm test` builds first), and talks to it through the real MCP SDK client over stdio. It lists the tools, reads a character imported with `/character import`, resolves a hidden check, spends hit points, and reads the hidden check back through the live session's `/audit`. Keep it passing when adding or changing tools.
 

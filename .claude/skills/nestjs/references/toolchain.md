@@ -2,11 +2,10 @@
 
 Sources: docs.nestjs.com "Migration guide" (v12), "Recipes > SWC", "CLI > Workspaces";
 typescript-eslint blog "Changes to consistent-type-imports with decorators"; TypeScript 7.0
-release notes; the toolchain spike (`docs/architecture/nest-nx-spike.md`, SW-73) and section 14
-of `docs/architecture/nest-nx-target.md`. Checked 2026-11-27.
+release notes; section 10 of `docs/architecture/design.md` and the archived toolchain spike
+(`docs/architecture/history/2026-11-nestjs-nx-spike.md`). Checked 2026-11-27.
 
-The spike decided the toolchain and SW-74 set it up. This file lists the facts behind each
-decision; the spike has the measurements.
+This file lists the facts behind each toolchain decision; the spike report has the measurements.
 
 ## Contents
 
@@ -73,7 +72,7 @@ also on `forwardRef` injections.
 | Tests         | Vitest 5 on Vite 8 with the Oxc transform and no plugin, so tests compile decorators as the bundles do; `unplugin-swc` is the fallback                                                                                                              |
 | Type checking | `tsc --build` with project references only type-checks (`emitDeclarationOnly`, declarations in `out-tsc/`); it never emits JavaScript                                                                                                               |
 | Running       | every app runs from its bundle with plain `node`; no tsx, no loader                                                                                                                                                                                 |
-| Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (until 0.1), `nest-commander`, `@nestjs-cls/transactional`                                                                                               |
+| Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (0.0.x), `nest-commander`, `@nestjs-cls/transactional`                                                                                                   |
 
 The rolldown config of each app comes from `defineAppBundle` in `tools/build/app-bundle.ts`.
 `tui` and `module-check` keep the third-party packages in their `package.json` external;
@@ -82,11 +81,11 @@ The rolldown config of each app comes from `defineAppBundle` in `tools/build/app
 
 ## Imports without the `.js` suffix
 
-The owner decided that imports carry no `.js` suffix. With ESM, Node cannot resolve
+Imports in this repo carry no `.js` suffix. With ESM, Node cannot resolve
 `./encounter` on its own, so only the bundler and the type checker ever see the source: bundler
 resolution (`"module": "preserve"`) type-checks extensionless imports, rolldown and Vite resolve
-them, and nothing runs the sources with Node. SW-75 removed the `.js` suffixes from every
-relative import.
+them, and nothing runs the sources with Node. No relative import in the repo carries a `.js`
+suffix.
 
 The Nest docs' examples use `.js` suffixes because they target plain `nodenext` ESM. Do not copy
 the suffixes into this repo. Nx's Nest app generator writes CommonJS with webpack; Nx's plain
@@ -101,8 +100,9 @@ Neither is what this repo uses.
   then runs `node apps/tui/dist/main.js` as npm's direct child, so ink owns the terminal. Nx's
   terminal UI would take the keystrokes of a task it runs, so the build runs with `--tui=false`.
 - Codex launches `node <workspace>/apps/mcp-server/dist/main.js` with the session's arguments.
-- `reflect-metadata` is a peer dependency of `@nestjs/common` and `@nestjs/core`; install it
-  with Nest (phase 2), and make sure it loads once, before any decorated class.
+- `reflect-metadata` is a peer dependency of `@nestjs/common` and `@nestjs/core`. The root
+  `package.json` installs it, and both Nest packages import it in their entry points, so it loads
+  once, before any decorated class; the repo's code never imports it.
 
 ## tsconfig settings
 
@@ -134,7 +134,7 @@ extend the base.
 ## ESLint settings
 
 - **`@typescript-eslint/no-extraneous-class`** rejects empty decorated module classes. The
-  owner allows one relaxation, which `eslint.config.mjs` sets: `allowWithDecorator: true`. No
+  repo allows one relaxation, which `eslint.config.mjs` sets: `allowWithDecorator: true`. No
   other rule is relaxed or disabled, and no `eslint-disable` comments.
 - **`local/no-type-import-injection`** (`eslint/no-type-import-injection.mjs`) reports a
   constructor parameter of a decorated class whose type was imported with `import type`, unless

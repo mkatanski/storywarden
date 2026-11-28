@@ -2,13 +2,13 @@
 
 ## Purpose
 
-This document records the intended distribution model for `codex-dm` and the operational guardrails around authentication and billing.
+This document records the intended distribution model for Storywarden and the operational guardrails around authentication and billing.
 
 It is not legal advice. It is the repo's practical policy for how the project should be described and shipped.
 
 ## Intended Distribution Shape
 
-`codex-dm` is intended to be safe to distribute as:
+Storywarden is intended to be safe to distribute as:
 
 - a private local app
 - an open-source local app
@@ -32,7 +32,7 @@ The project itself does not provide AI entitlement.
 
 ## What This Project Must Not Do
 
-To stay within the intended model, `codex-dm` should not:
+To stay within the intended model, Storywarden should not:
 
 - route other users through the maintainer's personal ChatGPT subscription
 - proxy requests through the maintainer's personal API key
@@ -84,7 +84,7 @@ then this document is no longer sufficient and the auth/billing model must be re
 
 ## Short Version
 
-You can distribute `codex-dm` as long as it stays a user-owned-auth app:
+You can distribute Storywarden as long as it stays a user-owned-auth app:
 
 - user brings their own ChatGPT/Codex login or API key
 - project does not share or proxy someone else's entitlement

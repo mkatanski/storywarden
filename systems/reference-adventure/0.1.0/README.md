@@ -1,6 +1,6 @@
 # Reference Adventure
 
-This module is the practical Epic 9 reference pack.
+This module is the practical reference pack for module authoring.
 
 - It is not a D&D starter pack.
 - It demonstrates how the shipped runtime primitives fit together.

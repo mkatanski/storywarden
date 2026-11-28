@@ -28,7 +28,7 @@ libs/       nearly all code, grouped by scope (bounded context), plus shared lib
 
 Nx's guidance: most code in `libs/`, apps reduced to wiring. Its suggested library-type
 vocabulary is `feature`, `ui`, `data-access` and `util`; this repo's types are in
-`docs/architecture/nest-nx-target.md`, 1.4. `nx.json` still accepts `workspaceLayout: { appsDir, libsDir }`,
+`docs/architecture/design.md`, section 1.4. `nx.json` still accepts `workspaceLayout: { appsDir, libsDir }`,
 but generators take the directory you pass.
 
 ## Root files

@@ -21,13 +21,14 @@ Source: docs.nestjs.com "Recipes > CQRS", and the `nestjs/cqrs` source (`src/agg
 
 ## In this repo
 
-Section 7.7 of `docs/architecture/nest-nx-target.md` holds the conventions, from the checks pilot
-(`libs/checks/src/`, SW-91); it wins over this file. The rules that differ from the generic
-recipe below:
+Section 7.7 of `docs/architecture/design.md` holds the conventions, and the
+`storywarden-architecture` skill summarizes them; both win over this file. The rules that differ
+from the generic recipe below:
 
-- `CqrsModule.forRoot()` is imported once, by `PlayModule.forRoot`, the root of every runtime
-  context. Never import it in a context module; a context module lists its handlers in `providers`
-  and exports none of them.
+- `CqrsModule.forRoot()` is imported once per application context, by its root: `PlayModule.forRoot`
+  in every runtime context, and `ModuleCheckModule`, which does not import `PlayModule`. Never
+  import it in a context module; a context module lists its handlers in `providers` and exports
+  none of them.
 - A tool injects `CommandBus` or `QueryBus` and returns `bus.execute(new XCommand(session, input))`.
   A pure tool (`roll_dice`) calls the domain directly.
 - A command handler may first await reads the write does not depend on (the pinned module's
@@ -36,7 +37,7 @@ recipe below:
   runs the domain rules and writes; then it publishes. Every `await` lets another tool call run,
   because the MCP SDK starts each request of a stdin chunk without waiting, so a load, an `await`
   and a save would lose updates. Two or more writes go in one `TransactionRunner.run` with those
-  loads inside; a single write needs none, because transaction boundaries stay where they were.
+  loads inside; a single write needs none.
   Audit appends stay in the handler, with `session.turn` read at the append.
 - A context without state (checks) has no aggregate: stateless domain functions over value
   objects, and `eventBus.publish(event)` after the write. With state: merge the publisher, save,
@@ -46,8 +47,9 @@ recipe below:
   handler's synchronous part inline, and a handler that throws never reaches the caller (logged,
   sent to `UnhandledExceptionBus`; the TUI logs nothing). Merge the publisher with
   `mergeObjectContext`, never `@Publishable()` (see below).
-- Results that leave the context (tool output, event-log payloads) stay plain data in today's key
-  order; value objects carry the rules inside.
+- Results that leave the context (tool output, event-log payloads) stay plain data with a stable
+  key order, because the `tools/list` snapshot and the golden session pin them; value objects
+  carry the rules inside.
 - Tests: a library's `testing/` builds the handlers on real buses and calls `init()` (checks'
   `openChecks`); a tool spec spies on the handler's `execute` to see the dispatched command.
 
@@ -309,10 +311,14 @@ The pieces around it in the course:
   (`eventBus.subject$.next(event)`), which update the read models.
 - The version is not bumped after a commit; the next command loads the aggregate again.
 
-For this repo the target spec (section 7.4) maps the current combat code onto this shape: the
-aggregate is `CombatSession` with one stream per session, persisting happens in the repository's
-`save()` rather than a custom publisher, the projected tables update in the same transaction, and
-there are no snapshots.
+In this repo the event-sourced aggregate is combat's `CombatSession`
+(`libs/combat/src/domain/combat-session.ts`, design.md section 7.4): one stream per session, made
+of the session's progression records, whose last sequence number is the aggregate's version.
+`DrizzleCombatSessionRepository.load` replays the records; `save` appends the new events as
+records after the loaded version and writes the projected combat state (the read model) in the
+same transaction, instead of a custom publisher. There are no snapshots. One exception to pure
+replay: characters' removals of encounter entities write no record, so `load` derives them from
+the projected state and replays them last.
 
 ## Errors and unhandled exceptions
 

@@ -1,0 +1,344 @@
+# Context map
+
+What each app and library owns, how its Nest module is wired, and who may import it. Read it
+when you need to find where something lives, decide which library a change belongs to, or check
+whether an import is allowed. The design behind it is section 2 of `docs/architecture/design.md`;
+the tags and constraints are in its section 1.4 and in `eslint.config.mjs`.
+
+## Contents
+
+- Who may import whom
+- Apps: `tui`, `mcp-server`, `module-check`, `mcp-server-e2e`
+- `play`
+- `campaigns`
+- `characters`
+- `combat`
+- `checks`
+- `narrative`
+- `rules`
+- `audit`
+- `game-systems`
+- `core` and `shared`
+- Plugins
+- Workspace tooling and `systems/`
+
+## Who may import whom
+
+Every project has one `scope:` and one `type:` tag in its `package.json` (`nx.tags`).
+`@nx/enforce-module-boundaries` in `eslint.config.mjs` holds the constraints and reports cycles.
+Specs count as code of their project: a spec may import only what its project may.
+
+| Project (scope)                  | May import                                                          |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `shared`                         | nothing                                                             |
+| `core`                           | shared                                                              |
+| `audit`                          | core, shared                                                        |
+| `rules`                          | audit, core, shared                                                 |
+| `characters`                     | rules, audit, core, shared                                          |
+| `combat`, `checks`, `campaigns`  | characters, audit, core, shared                                     |
+| `narrative`                      | campaigns, characters, audit, core, shared                          |
+| `game-systems`                   | characters, combat, checks, narrative, rules, plugins, core, shared |
+| `play`                           | every feature library, core, shared                                 |
+| `plugins` (`dnd5e-srd-v1`)       | characters, rules, shared                                           |
+| `tui`                            | play, shared                                                        |
+| `mcp-server`, `mcp-server-e2e`   | every feature library, core, shared                                 |
+| `module-check`                   | game-systems, core, shared                                          |
+| `tooling` (`tools/architecture`) | nothing (it reads the ESLint configuration)                         |
+
+The contexts form one acyclic chain:
+`audit ← rules ← characters ← {combat, checks, campaigns} ← narrative ← game-systems ← play`.
+A new edge is one tag in one constraint, and only if the graph stays acyclic. When a library
+needs something from a library later in the chain (characters needs combat to remove
+combatants, every context needs game-systems for its pinned module), it owns a port and play
+binds it (`modules-and-ports.md`, "Ports implemented by a later library").
+
+Entry points: each context library has `@storywarden/<lib>` and `@storywarden/<lib>/testing`.
+Core has `@storywarden/core/ai`, `/config`, `/database`, `/filesystem`, `/mcp` and `/testing`;
+shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
+`@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
+
+## Apps
+
+**`apps/tui/`** (`scope:tui`, `npm run dev`): the ink terminal app, a thin client of play.
+`src/main.tsx` resolves `AppPaths` (the `systems/` folder and the built MCP server) from its
+own location, three folders below the workspace root in `src/` and in its bundle alike, and
+creates the application context of `TuiModule` (`src/tui.module.ts`, which imports
+`PlayModule.forRoot` with `process.env` and those paths; no use case computes a path from its
+own file). It takes the facade from the context (`StorywardenService.open()`), renders the app,
+and closes the context when the TUI exits, on the forced exit (a second Ctrl+C while the GM
+thinks) and on SIGTERM, SIGHUP or SIGINT. Folders: `commands/` (parser and command catalog),
+`controller/` (`createTuiController(storywarden)`: state machine, routing, dialog),
+`presenters/` (all player-facing text), components and hooks. React files keep React names,
+not Nest suffixes.
+
+**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process
+per session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), starts the
+server and closes its context when Codex closes stdin and on SIGTERM, SIGHUP and SIGINT.
+`server.ts` creates the context of `McpServerModule.forSession(args)` (`mcp-server.module.ts`,
+which imports `PlayModule` on the session's database file) with `StderrLogger`, because stdout
+carries the protocol. Providers: `McpServerArgs`; `SessionTools`, which checks the campaign, its
+pin and the session through the campaigns queries, runs the startup step and builds the
+session's registry with the turn read from the turn context file at each call; `StdioServer`,
+the thin wrapper over the MCP SDK that registers the registry's tools in order. Its
+`src/testing/` has `openToolRegistry` and `openMcpProcessRegistry`, the registry without stdio.
+
+**`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
+one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
+(`GameSystemsModule.forRoot` on the systems root it resolves from its own location, plus
+`CqrsModule.forRoot()` because it runs without play), dispatches `CheckModulesQuery`, prints the
+report and closes the context. No database, no environment.
+
+**`apps/mcp-server-e2e/`** (`type:e2e`, target `e2e`): specs that drive the built server bundle:
+`golden-session.spec.ts`, `mcp-stdio.spec.ts` with the `tools/list` snapshot in
+`src/__snapshots__/tools-list.json`, `shutdown.spec.ts` (the process closes its database when it
+stops) and `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated).
+
+## `play`
+
+`libs/play/` (`scope:play`): the use cases, typed operations that know no player text and no
+slash syntax, and the root module of the runtime.
+
+- `application/api/`: the contract types the apps use (handles, views, results, `AppPaths`).
+- `application/storywarden/`: the facade. `StorywardenService.open()` hands out `Storywarden`
+  with its `CampaignOnboarding` and `SessionHandle` handles; every operation dispatches a
+  command or query of play or another context.
+- `application/commands/` and `queries/`: play's own flows across the contexts.
+  `OpenLiveSessionCommand`, `NarrateOpeningCommand`, `PlayTurnCommand` (the GM turn, one
+  handler, design doc 7.6), `WrapUpSessionCommand`, `DraftCampaignCommand`; `ExplainTurnQuery`,
+  `GetRuntimeResourcesQuery`, and `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
+  context. For an operation another context already has a command or query for, the facade
+  dispatches that one.
+- `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
+- `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
+  the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
+  session, its GM and its turn in progress, keyed by the exact session value its commands
+  carry), `SessionStartup` (indexes the pinned rules pack, then repairs and reconciles the
+  session's characters). `gm/` is the GM agent: contract and instructions, turn and lifecycle
+  inputs, the context packet, the GM session on the `AgentRuntime` port.
+- `application/studio/`: the campaign draft agent.
+- `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
+  `ToolRegistries` (the registry per `turnContextAvailable`), the launch of the MCP server
+  process and its arguments, and `McpServerEntry`, the built server the app resolved.
+- `application/ports/`: `PromptBundles` and `TurnContextFiles`, with file-system adapters in
+  `infrastructure/`.
+- `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
+  session's `turn` is a getter read at each access.
+- `application/module-examples/`: runs module examples. Only specs import it, so authoring
+  examples never reach the runtime.
+- `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, and
+  the optional `dataFile`, `mcpServerEntry`, `agentRuntime` and `characterRulesLookups`. It
+  imports `ConfigModule`, `AiModule`, `DatabaseModule` (after the agent runtime, see
+  `modules-and-ports.md`), `CqrsModule.forRoot()`, every context module,
+  `GameSystemsModule.forRoot({ systemsRoot })` and
+  `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
+  providers and handlers, and exports the game systems module, `ToolRegistries`,
+  `SessionStartup` and `TurnContextFiles` for the MCP server's root module. `agentRuntime` and
+  `characterRulesLookups` are replacements only specs pass.
+- `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
+  implements (`modules-and-ports.md`).
+
+## `campaigns`
+
+`libs/campaigns/` (`scope:campaigns`): campaigns, canon, checkpoints, campaign files, campaign
+policy (`domain/policy/`, `infrastructure/campaign-policy.loader.ts`, policy versions),
+sessions, scene and recap, campaign drafts; the scene tools.
+
+- Aggregates: `Campaign` (its pin, which never changes, and its `PolicyVersion` entities, one
+  active) and `Session` (its lifecycle, which ends once, and its `Scene` value object).
+- Commands: create and ensure a campaign, draft and activate a policy version, start, ensure
+  and end a session, update the scene and the recap, save a checkpoint, write a campaign draft
+  into canon. Queries: a campaign, the campaign listing, the active policy, a policy diff, a
+  session, the scene, a checkpoint.
+- `CampaignsModule` imports `AuditModule` and `CharactersModule` (a checkpoint holds the party).
+  It binds and exports the five repository ports (`CampaignRepository`, `CanonRepository`,
+  `SessionRepository`, `PolicyVersionRepository`, `CheckpointRepository`) and
+  `CampaignPolicyFiles` (the policy files in each campaign's folder, with a new campaign's
+  default policy), and provides the handlers and `SceneTools`.
+
+## `characters`
+
+`libs/characters/` (`scope:characters`): runtime subjects. Characters (schema, creation,
+import and export, reconciliation), resources, effects and recovery, advancement (derived state
+and the provider registry mechanics), owned items and prepared powers, encounter entities; their
+tools.
+
+- Aggregates: `Character` (`domain/character.ts`: its module sheet, whose version counts each
+  sheet it was given, and its derived cache); `RuntimeSubjectState` (a subject's resources and
+  effects, with value objects such as `ResourcePool`, `EffectDuration` and `ReasonCode`; it
+  records each change as an event and reconciles a character's resources with its module and
+  sheet in `domain/state-reconciliation.ts`); `OwnedCollection` (items and prepared powers,
+  with the `OwnedItem` entity and the `ItemLocation` and `PackRef` value objects);
+  `EncounterEntity`. `CharacterCreation` (`domain/character-creation.ts`) holds the creation
+  rules.
+- Commands and queries: import a template, start a creation draft, answer a creation step,
+  create the character of a completed draft, export and reload its YAML sheet, the startup
+  repair and reconciliation, `ListCharactersQuery`; spend, restore and set a resource, apply,
+  remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
+  move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
+  instantiate and remove an encounter entity (the removal also removes its combatants through
+  the `CombatantRemoval` port and discards its runtime state).
+- Collaborators of the handlers, in `application/`: `characters/` (`NewCharacters`,
+  `CampaignSheets`, `CharacterProjections`, `CharacterScope`), `owned-collections/`
+  (`OwnedCollections`, which runs a collection change inside the caller's transaction),
+  `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
+  inside its own transaction), `advancement/`, `runtime-subjects.ts` (scope checks) and
+  `commands/collection-changes.ts`.
+- `CharactersModule` imports `AuditModule` and `RulesModule` (encounter blueprints come from the
+  compendium). It binds nine repository ports and the file ports `CharacterSchemas`,
+  `CharacterCreationConfigs` and `CharacterSheetFiles`, provides the services, handlers and
+  seven tool classes, and injects four ports other libraries implement:
+  `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups` (game-systems)
+  and `CombatantRemoval` (combat). The advancement provider contract the plugins implement is
+  in `application/ports/`.
+
+## `combat`
+
+`libs/combat/` (`scope:combat`): combat, initiative, time, travel, rest and progression state;
+the combat tools. The one event-sourced context (design doc 7.4).
+
+- Aggregate: `CombatSession` (`domain/combat-session.ts`, with the `Encounter` and `Combatant`
+  entities and one event class per progression record kind in `domain/events/`).
+  `CombatSessionRepository` replays it from the session's progression records, the event store,
+  and saves new events as records while it updates the projected combat state, the read model,
+  in the same transaction.
+- The fourteen mutating tools dispatch one command each. Every handler runs its change through
+  `CombatChanges` (`application/commands/combat-changes.ts`: load, the aggregate's method,
+  save, effect expiry and recovery through `ProgressionSideEffects`, the `progression_committed`
+  audit entry, the snapshot) in one synchronous transaction. `get_cadence_state` and play ask
+  `GetCombatStateQuery`; `combatCommandFor` turns a module example's command into a command.
+- `CombatModule` imports `AuditModule` and `CharactersModule`, binds `CombatStateRepository`,
+  `ProgressionRepository` and `CombatSessionRepository`, provides the handlers, `CombatantRemover`
+  (which serves characters' `CombatantRemoval`) and `CombatTools`, exports the remover and the
+  tools, and injects `CombatSystemSource`.
+
+## `checks`
+
+`libs/checks/` (`scope:checks`): generic mechanical resolution and dice; the dice and check
+tools. No aggregate: a check is a pure rule over value objects.
+
+- The check tools dispatch `ResolveCheckCommand`, `ResolveSaveCommand`, `ResolveAttackCommand`
+  and `ResolveContestCommand` (also exported for play's example harness). Each handler asks
+  `GetCheckProfileQuery` for the profile, reads the subjects through `CheckSubjects`, runs the
+  domain rules (`domain/check-resolution.ts` over `domain/value-objects/`), appends
+  `resolution_resolved` with the session's turn and publishes `CheckResolvedEvent` or a sibling.
+- `ChecksModule` imports `AuditModule` and `CharactersModule`, provides `CheckSubjects`, the
+  handlers, `DiceTools` and `ChecksTools`, exports the two tool classes, and injects
+  `ChecksSystemSource`.
+
+## `narrative`
+
+`libs/narrative/` (`scope:narrative`): narrative refs, relationships, consequences, threads,
+the packet projection for the GM, and narrative influences; the narrative tools.
+
+- Aggregates: `RegisteredNarrativeRef`, and `RelationshipState`, `NarrativeConsequence` and
+  `NarrativeThread` on the base `NarrativeState`, which guards the lifecycle (a terminal status
+  never changes again, though promotion still can; a retired ref is not registered again).
+- Seven commands for the tools; `ListNarrativeStateQuery` and `GetNarrativeContextQuery` (the
+  GM's context packet). Play's turn finalizes and discards its pending influences and the live
+  session drains those a crash left, with `FinalizeNarrativeInfluencesCommand`,
+  `DiscardNarrativeInfluencesCommand` and `DrainNarrativeInfluencesCommand`.
+- A pinned module's narrative kinds are `NarrativeKindCatalog` (`domain/`), compiled once per
+  pin by `NarrativeKindCatalogs` from the `NarrativeSystemSource` port.
+- `NarrativeModule` imports `AuditModule`, `CampaignsModule` and `CharactersModule` (refs
+  resolve against the campaign and its characters), binds and exports five repository ports,
+  and provides the ref resolver, the kind catalogs, the state store, `NarrativeInfluenceService`,
+  the handlers and the two tool classes.
+
+## `rules`
+
+`libs/rules/` (`scope:rules`): rules packs, the compendium and rules search; the rules tools.
+
+- Every lookup reads one pack, whose id `RulesRepository` requires; handlers take it from the
+  campaign's pin, which keeps lookups scoped to the pinned module.
+- `IndexRulesPackCommand` (session startup) indexes the pinned pack; `LookUpRulesCommand`
+  (`lookup_rules` and `/rules`) searches it and appends `rules_lookup` with the session's turn;
+  the compendium tools dispatch `GetCompendiumEntryQuery`, `GetCompendiumRecordsQuery`,
+  `GetRelatedRecordsQuery` and `GetPlayBundleQuery`; the GM context uses `SearchRulesQuery`,
+  which logs nothing.
+- `RulesModule` imports `AuditModule`, binds `RulesRepository` to `DrizzleRulesRepository`,
+  provides the handlers and `RulesTools`, exports both, and injects `RulesSystemSource`.
+
+## `audit`
+
+`libs/audit/` (`scope:audit`): the event log, turns, turn explanations and the owner audit.
+
+- `StartTurnCommand`, `RecordGmResponseCommand`, `CompleteTurnCommand` and `FailTurnCommand`
+  (play's GM turn); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
+  `/explain-turn`).
+- `AuditModule` binds `EventLogRepository`, `TurnRepository` and `ExplanationRepository`,
+  provides the handlers, and exports the event log and explanation ports. Every other context
+  appends to the event log inside its own transaction, so an audit entry commits or rolls back
+  with the change it records.
+
+## `game-systems`
+
+`libs/game-systems/` (`scope:game-systems`): system module discovery, loading, containment,
+validation, the capability contract, and module authoring.
+
+- `GameSystemsModule.forRoot({ systemsRoot })` provides and exports `GameSystemsOptions`,
+  `BuiltInAdvancementProviders` and `GameSystemRegistry`
+  (`infrastructure/game-system-registry.ts`, also bound as the `SystemModuleCatalog` port:
+  `get(pin)` loads and validates a pinned module once per process; `installed()` and `list()`
+  cover every installed module), and `ModuleInspector`. It imports no context module, so
+  module-check boots without play.
+- Queries: `ListInstalledSystemsQuery`, `GetSystemModuleQuery` (refuses a pin no installed
+  folder matches) and `CheckModulesQuery`. `domain/` holds the diagnostics and the `ModuleRef`
+  value object (`<id>@<version>`).
+- The loader functions are test support (`@storywarden/game-systems/testing`); the runtime loads
+  modules only through the registry.
+- `application/authoring/`: the `module:check` checker (inspects a module, then validates its
+  examples) and example loading and validation.
+- `infrastructure/built-in-advancement-providers.ts`: the built-in provider registry assembled
+  from `libs/plugins/`, which serves characters' `AdvancementProviders` port.
+- `infrastructure/system-sources/`: `Registry<Context>SystemSource` adapters for the system
+  ports of characters, combat, checks, narrative and rules, and `RegistryCharacterRulesLookups`.
+- `bundled-systems/`: specs only. They test other libraries' classes on real system modules,
+  which only game-systems can load.
+
+## `core` and `shared`
+
+`libs/core/` (`scope:core`), one library with several entry points:
+
+- `/database`: `DatabaseModule` (global; opens and migrates the one connection of an application
+  context with WAL and a busy timeout, provides it as `GameDatabase`, the Drizzle client as
+  `DrizzleDatabase`, and `TransactionRunner`, and closes it with the context), the Drizzle schema
+  of every table (`src/database/schema/`), the query helpers, row parsing, and the migrations
+  (`persistence.md`).
+- `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`.
+- `/ai`: the provider-neutral `AgentRuntime` port, the `AiConfig` union, the adapter choice
+  (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK adapter in `adapters/codex/`.
+  `docs/architecture/ai-adapters.md` explains how to add a provider.
+- `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
+  tool schemas every area shares.
+- `/filesystem`: contained paths, for every path built from an id or locale.
+- `/testing`: the scripted agent runtime and database helpers for specs (`testing.md`).
+
+`libs/shared/` (`scope:shared`): `/domain` is the shared kernel: visibility, runtime subject
+refs, pack-scoped refs, the play context values and the domain bases `AggregateRoot`,
+`VersionedAggregateRoot`, `Entity` and `ValueObject`. `/util` holds errors, JSON schema and JSON
+pointer helpers and `promiseTry`. `/testing` holds `defined`, the typed `expect` and
+`notStubbed`. Its folders are its entry points, not layers.
+
+## Plugins
+
+`libs/plugins/dnd5e-srd-v1/` (`@storywarden/plugin-dnd5e-srd-v1`, `scope:plugins`, a flat
+`src/`): the advancement-derived-state provider of the D&D 5e SRD modules, code a system module
+cannot express as data. Only game-systems imports a plugin and registers it in
+`built-in-advancement-providers.ts`; every other library receives the registry through the
+`AdvancementProviders` port. A system module cannot ship code that the runtime loads.
+
+## Workspace tooling and `systems/`
+
+- `tools/architecture/` (`scope:tooling`): specs that pin the workspace rules through the
+  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
+- `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
+  each migration's SQL copied to `dist/migrations/<migration>/`), and `vitest-project.ts`, the
+  Vitest config of every project. Codex launches `node apps/mcp-server/dist/main.js`; the TUI's
+  build builds the MCP server first (`implicitDependencies`).
+- `eslint.config.mjs` and `eslint/`: the flat config with the dependency constraints,
+  `layers.mjs` (generates the layer rule) and `no-type-import-injection.mjs`.
+- `nx.json`, `tsconfig.base.json` and each project's `package.json`, `tsconfig*.json` and
+  `vitest.config.mts`: the `nx` skill and design doc section 10. The root `package.json` is the
+  Nx project `codex-dm` (`scope:tooling`), which lints and type-checks the workspace tooling.
+- `systems/<system-id>/<version>/`: the versioned system modules (`dnd5e-basic`,
+  `example-fantasy`, `reference-adventure`), data only; `systems/README.md` describes the format.

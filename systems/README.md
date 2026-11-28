@@ -32,9 +32,9 @@ They may contain:
 
 - manifest metadata in `module.yaml`
 - schema files
-- optional `capabilities.families` declarations for approved Phase 1 capability families
+- optional `capabilities.families` declarations for the approved capability families
 - optional starter templates in `templates/characters/` for character imports
-- optional `resolution/`, `cadence/`, and `narrative/` definitions
+- optional `resolution/` (check profiles), `cadence/` (combat and time), and `narrative/` definitions
 - rule files
 - locale-aware prompt fragments
 - authoring-only `examples/` validated by `npm run module:check -- ...`
@@ -105,15 +105,10 @@ Minimum path:
 
 Keep the distinction between the minimal smoke pack (`systems/example-fantasy/0.2.0/`) and the richer reference pack (`systems/reference-adventure/0.1.0/`) clear. The smoke pack should stay small; the reference pack should demonstrate practical authoring patterns without introducing new runtime concepts.
 
-## Current Next System
+## Bundled Modules
 
-The next major system expected for this repo is the first real D&D module:
+- `example-fantasy/0.2.0/`: the minimal smoke pack
+- `reference-adventure/0.1.0/`: the reference pack for authoring patterns, with authoring-only `examples/`
+- `dnd5e-basic/1.0.0/`: the first real D&D module, a focused SRD-backed slice: Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It is not a complete D&D game; its `README.md` lists what it supports and what it defers.
 
-- `systems/dnd5e-basic/1.0.0/`
-
-Recommended approach:
-
-1. lock a narrow first playable slice
-2. decide the D&D derived-stats strategy
-3. scaffold the module skeleton
-4. author starter content and validate it with `module:check`
+The next step for `dnd5e-basic` is live-play proof through the GM runtime, then more content on the same capability families.

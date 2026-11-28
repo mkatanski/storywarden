@@ -2,8 +2,9 @@
 
 ## Summary
 
-`codex-dm` now has a completed platform layer and a focused first
-`dnd5e-basic` module slice.
+Storywarden has a completed platform layer and a focused first
+`dnd5e-basic` module slice. (The npm package, the MCP server name and the
+default data folder still carry the earlier name, `codex-dm`.)
 
 The platform-readiness epics are done. The first real D&D system module now
 exists as a narrow SRD-backed slice rather than a broad D&D implementation.
@@ -13,6 +14,26 @@ The repo is therefore in this state:
 - platform: ready
 - first serious game module: focused level 1-3 `dnd5e-basic@1.0.0` slice
 - architecture stance: still system-agnostic
+
+## Platform Architecture
+
+- an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server that
+  Codex launches, the module checker) and one library per bounded context in
+  `libs/` (audit, rules, characters, combat, checks, campaigns, narrative,
+  game-systems, play), plus `core`, `shared` and the system-specific plugins in
+  `libs/plugins/`
+- every library is a NestJS module; each app runs on a Nest application context
+  of its own root module, and the runtime's object graph is built by dependency
+  injection
+- every context follows CQRS: writes are commands, reads are queries, the rules
+  live in aggregates, entities and value objects, and each session's combat is
+  an event-sourced aggregate
+- persistence is Drizzle on SQLite, with drizzle-kit migrations
+- lint enforces which project may import which, and the layer rule inside each
+  library
+
+`docs/architecture/design.md` describes the code design in full, and
+`docs/architecture/overview.md` the runtime shape.
 
 ## What The App Can Do Right Now
 
@@ -25,7 +46,7 @@ The repo is therefore in this state:
 - build a bounded GM context packet with:
   - rules
   - scene framing
-  - cadence state
+  - combat and time state
   - narrative state
   - party summaries
   - recap
@@ -94,10 +115,10 @@ The repo is therefore in this state:
 - evaluate expiry from explicit progression contexts
 - apply module-defined recoveries to resource/effect state
 
-### Combat, Time, And Cadence
+### Combat And Time
 
 - store authoritative progression records for combat and time advancement: each session's combat is an event-sourced aggregate replayed from them
-- project current combat/time state into cadence read models, in the same transaction as each change
+- project current combat and time state into read models, in the same transaction as each change
 - support:
   - encounter roster
   - initiative order
@@ -106,7 +127,7 @@ The repo is therefore in this state:
   - elapsed time counters
   - travel pace
   - rest windows
-- keep cadence state separate from narrative `SceneState`
+- keep combat and time state separate from narrative `SceneState`
 
 ### Narrative State
 
@@ -149,7 +170,7 @@ The repo is therefore in this state:
 - load versioned system modules from `systems/<system-id>/<version>/`
 - validate module structure and cross-file integrity
 - allow optional explicit `capabilities.families` declarations in module manifests
-- approved Phase 1 capability family ids are:
+- the approved capability family ids are:
   - `rules_compendium_access`
   - `advancement_derived_actor_state`
   - `owned_runtime_collections`
@@ -159,10 +180,10 @@ The repo is therefore in this state:
 - index module rules sections and compendium records into SQLite
 - scope rules and compendium retrieval to the active module pack
 - expose deterministic compendium lookup, search, relationship traversal, and play-bundle assembly through the GM runtime
-- support optional module seams for:
-  - resolution
-  - cadence
-  - narrative definitions
+- support optional module seams, each a folder of the module:
+  - `resolution/` (check, save, attack and contest profiles)
+  - `cadence/` (combat and time definitions)
+  - `narrative/` (narrative kind definitions)
 - keep `templates/characters/` as starter character imports, separate from any future runtime entity blueprints
 
 ### Module Authoring Support
@@ -187,8 +208,8 @@ species coverage, full condition automation, full spellcasting edge cases,
 attunement, charges, rich containers, or a runtime adventure/campaign artifact
 model.
 
-Phase 1 still needs manual live-play proof through the GM runtime before this
-slice should be treated as fully play-validated.
+The slice still needs manual live-play proof through the GM runtime before it
+should be treated as fully play-validated.
 
 ## Operator-Facing Commands
 
@@ -245,16 +266,16 @@ Recommended order:
 
 1. run final module validation for `dnd5e-basic@1.0.0`
 2. run manual live-play proof scenarios through the GM runtime
-3. record any gaps as focused follow-up issues rather than expanding Phase 1
+3. record any gaps as focused follow-up issues rather than expanding the slice
    into a broad D&D implementation
 4. keep the proof boundary clear:
    - `npm run module:check -- dnd5e-basic@1.0.0`
    - authoring-only `examples/`
    - manual GM runtime play proof
 
-## After The First D&D Module
+## After The Slice Is Play-Validated
 
-Once the first playable D&D slice exists, the next likely work is:
+Once live play has proven the `dnd5e-basic` slice, the next likely work is:
 
 1. starter play validation with sample characters, encounters, rests, and spells
 2. content expansion for more monsters, spells, items, and edge cases
@@ -271,5 +292,10 @@ Read in this order:
 2. `README.md`
 3. `docs/architecture/overview.md`
 4. `docs/architecture/invariants.md`
-5. `docs/current-state.md`
-6. `docs/roadmap.md`
+5. `docs/architecture/design.md`
+6. `docs/current-state.md`
+7. `docs/roadmap.md`
+
+Before changing code, load the repo skills in `.claude/skills/`:
+`storywarden-architecture` (where code goes and the rules it follows), `nestjs`
+and `nx`.

@@ -102,7 +102,7 @@ where an instance of a class is expected unless that class or a subclass created
 implementation that only `implements` the port fails wherever it is passed as the port, and so
 does an object literal (a fake in a spec included: write a small subclass). Nest's own wiring
 never trips it, but specs hand instances over by hand. The rules
-(`docs/architecture/nest-nx-target.md`, section 4.2):
+(`docs/architecture/design.md`, section 4.2):
 
 - A port has abstract members only: no constructor, no fields, no concrete methods.
 - An adapter extends exactly one port, calls `super()` first, and marks each member `override`.
@@ -204,17 +204,17 @@ const tools = await this.moduleRef.resolve(SessionTools, contextId);
 
 ## Wiring run-time data (campaign and session scopes)
 
-The current code builds per-campaign and per-session object graphs from run-time data (the
-pinned system module, the session id). Nest has several ways to do that. This repo uses option
-1 for services and tools (a tool method takes the call's session as a parameter) and option 4 in
-the MCP server process (target spec, section 5):
+Much of the code depends on run-time data: the campaign's pinned system module, the session id,
+the current turn. Nest has several ways to wire that. This repo uses option 1 for services,
+handlers and tools (every provider is a singleton, and a tool method takes the call's session as a
+parameter) and option 4 in the MCP server process (`docs/architecture/design.md`, section 5):
 
 1. **Stateless singletons plus explicit context.** Services stay singletons and receive the
    campaign or session context as method arguments, or a singleton factory builds plain
    session objects (`sessions.open(sessionId)`). Simple, testable, no scope bubbling. In this
    repo the context values carry only identity (campaign id, pin, session id, turn): data derived
-   from the pin comes through a port, and data one call uses is an input of that call (target
-   spec, section 5.2).
+   from the pin comes through a port, and data one call uses is an input of that call
+   (`docs/architecture/design.md`, section 5.2).
 2. **Context in `AsyncLocalStorage`.** Singletons read the current session from an async
    local store that the session entry point fills; no scope bubbling, but the dependency is
    implicit.
@@ -223,8 +223,10 @@ the MCP server process (target spec, section 5):
    `registerRequestByContextId`, and resolves the root with `moduleRef.resolve(..., contextId)`.
    Scope bubbles up and lifecycle hooks do not run on those providers.
 4. **One application context per process.** The MCP server process serves exactly one session,
-   so its root module can be a dynamic module built from the process arguments
-   (`PlayModule.forSession({ sessionId })`), and every provider stays a singleton.
+   so its root module can be a dynamic module built from the process arguments, and every
+   provider stays a singleton. The repo's MCP server does this with
+   `McpServerModule.forSession(args)` (`apps/mcp-server/src/mcp-server.module.ts`), which imports
+   `PlayModule.forRoot` on the session's database file.
 5. **A child application context per session** (`NestFactory.createApplicationContext` of a
    session module, with shared singletons passed in by `useValue`). Heavier; rarely needed.
 
