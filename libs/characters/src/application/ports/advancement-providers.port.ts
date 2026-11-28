@@ -81,8 +81,9 @@ export interface RegisteredAdvancementDerivedStateProvider {
 }
 
 /**
- * The advancement-derived-state providers an app ships, keyed by provider id. The app assembles
- * it where it is wired and passes it to module validation and to the derived-state service.
+ * The advancement-derived-state providers an app ships, keyed by provider id. game-systems'
+ * `BuiltInAdvancementProviders` assembles it; module validation takes it as an argument, and the
+ * derived-state service reads it through `AdvancementProviders`.
  */
 export type AdvancementDerivedStateProviderRegistry = Readonly<
   Partial<Record<string, RegisteredAdvancementDerivedStateProvider>>

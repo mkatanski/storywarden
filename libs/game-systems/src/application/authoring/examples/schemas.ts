@@ -42,9 +42,8 @@ const exampleCharacterSchema = z
     id: exampleStringSchema,
     role: z.enum(['actor', 'opponent']).default('actor'),
     moduleSheet: exampleObjectSchema,
-    // An example seeds the derived cache directly, because check terms with
-    // `source: derived_cache` read it. It is not a derived-value engine: it only seeds the values
-    // the runtime reads.
+    // An example seeds the derived cache directly, because check terms with `source: derived_cache`
+    // read it. It is not a derived-value engine: it only seeds the values the runtime reads.
     derivedCache: exampleObjectSchema.default({})
   })
   .strict();
