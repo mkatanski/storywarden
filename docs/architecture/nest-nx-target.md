@@ -2671,6 +2671,48 @@ Characters' seven repositories on Drizzle, by 8.2:
   their codes, the JSON column errors, and writes inside the caller's transaction. Across the
   workspace the lines with `it(` went from 1319 to 1350 and `expect(` from 2753 to 2827.
 
+### How SW-90 applied it
+
+Campaigns' and narrative's ten adapters on Drizzle, written to 8.2. Where it forced a choice:
+
+- **Adapters.** `DrizzleCampaignRepository`, `DrizzlePolicyVersionRepository`,
+  `DrizzleSessionRepository`, `DrizzleCanonRepository` and `DrizzleCheckpointRepository`;
+  `DrizzleNarrativeRefRepository`, `DrizzleRelationshipStateRepository`,
+  `DrizzleNarrativeConsequenceRepository`, `DrizzleNarrativeThreadRepository` and
+  `DrizzlePendingNarrativeInfluenceRepository`. The split ones keep their collaborators; the
+  relationship repository's queries and commands share their columns through
+  `drizzle-relationship-state-repository/rows.ts`. `createCampaignProviders` and
+  `createNarrativeProviders` take `drizzle: DrizzleDatabase` in place of `database: GameDatabase`.
+- **Conflict clauses.** The upserts of policy versions (each with its own `COALESCE` order of
+  `activated_at`), scene states, narrative refs and relationships (by their natural key) are
+  `onConflictDoUpdate` with the old `excluded.` and `CURRENT_TIMESTAMP` terms. `ensure` of a
+  campaign and of a session had `ON CONFLICT (id) DO NOTHING`, which becomes
+  `onConflictDoNothing({ target: … .id })`: both skip only a conflict on that target. The policy
+  seed's `INSERT OR IGNORE INTO campaign_policy_versions` stays one raw statement.
+- **Transactions.** Unchanged: `create` and `ensure` run the campaign insert and the policy seed in
+  one transaction, the seed's sync nests as a savepoint, `setActivePolicy` wraps the sync, and each
+  policy version upsert and activation runs in one transaction.
+  `campaigns-and-policy.transactions.spec.ts` pins that trace. `openTracedDatabase`
+  (`@storywarden/core/testing`) opens a migrated in-memory database whose better-sqlite3 `verbose`
+  callback records every statement, the transaction statements included; the spec keeps those and
+  the writes, each named by verb, table, conflict clause and the columns it sets, sorted, because
+  Drizzle writes a `SET` clause in the table's column order. It passed on the raw-SQL adapters
+  before the move and passes after it, the failing seed's `ROLLBACK` and the failed sync's
+  `ROLLBACK TO` included, unchanged apart from sorting the `SET` columns and one fix: its first
+  version called `setActivePolicy` twice without the `locale` that `SetActivePolicyInput`
+  requires, which Vitest ran but `tsc` rejects. Both calls pass `locale` now; the sync without a
+  locale runs only under the seed, which the create and ensure traces pin.
+- **Order and scoping.** The sessions' `(status = 'open') DESC` is
+  ``desc(sql`(${sessions.status} = 'open')`)`` and the checkpoints' tie-break
+  ``desc(sql`rowid`)``. Narrative's queries are scoped as before: lists by campaign, a ref by
+  campaign, kind and id, a relationship, consequence or thread by its id.
+- **Deferral.** Neither context has a `DEFERRABLE` foreign key; both are combat's.
+- **The last raw-SQL adapters.** With campaigns and narrative, every library's adapters are on
+  Drizzle. `gameDatabaseOn` lost its last callers and left `@storywarden/core/testing`;
+  `drizzleDatabaseOn` builds the game database it needs itself.
+- **Specs.** Across the workspace the lines with `it(` went from 1312 to 1318 and `expect(` from
+  2736 to 2747, the new transaction spec.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

@@ -4,9 +4,9 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
-  SqliteCampaignRepository,
-  SqlitePolicyVersionRepository,
-  SqliteSessionRepository
+  DrizzleCampaignRepository,
+  DrizzlePolicyVersionRepository,
+  DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
 import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
@@ -24,7 +24,7 @@ import {
 } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
@@ -35,10 +35,10 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -72,10 +72,10 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -108,12 +108,11 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
-    const sessions = new SqliteSessionRepository(database);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -224,18 +223,17 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const combatState = new DrizzleCombatStateRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
     const entities = new DrizzleEncounterEntityRepository(drizzle);
     const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
     const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);

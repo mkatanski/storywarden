@@ -62,7 +62,7 @@ export function openPlayStorage(dataFile: string) {
     combatantRemoval: new CombatantRemover(combatState)
   });
   const campaign = createCampaignProviders({
-    database,
+    drizzle,
     databaseOptions,
     eventLog,
     characterScope: characters.characterScope
@@ -96,7 +96,7 @@ export function openPlayStorage(dataFile: string) {
     ),
     campaign,
     narrative: createNarrativeProviders({
-      database,
+      drizzle,
       transaction,
       eventLog,
       explanations,

@@ -1,18 +1,21 @@
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn, gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { transactionRunnerOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import {
+  DrizzleCampaignRepository,
+  DrizzleSessionRepository
+} from '@storywarden/campaigns/testing';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   DrizzleExplanationRepository,
   DrizzleTurnRepository,
   DrizzleEventLogRepository
 } from '@storywarden/audit/testing';
-import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
-import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
-import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
-import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { DrizzleNarrativeConsequenceRepository } from '../infrastructure/persistence/drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeRefRepository } from '../infrastructure/persistence/drizzle-narrative-ref.repository';
+import { DrizzleNarrativeThreadRepository } from '../infrastructure/persistence/drizzle-narrative-thread.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/drizzle-pending-narrative-influence.repository';
+import { DrizzleRelationshipStateRepository } from '../infrastructure/persistence/drizzle-relationship-state.repository';
 import { NarrativeInfluenceService } from '../application/narrative-influence.service';
 import { NarrativeRefResolver } from '../application/narrative-ref-resolver';
 import { NarrativeStateService } from '../application/narrative-state.service';
@@ -27,16 +30,15 @@ import { StaticNarrativeSystemSource } from './narrative-systems';
 export function seedNarrativeState() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
 
-  const campaigns = new SqliteCampaignRepository(database);
+  const campaigns = new DrizzleCampaignRepository(drizzle);
   const characters = new DrizzleCharacterRepository(drizzle);
-  const narrativeRefs = new SqliteNarrativeRefRepository(database);
-  const sessions = new SqliteSessionRepository(database);
+  const narrativeRefs = new DrizzleNarrativeRefRepository(drizzle);
+  const sessions = new DrizzleSessionRepository(drizzle);
   const turns = new DrizzleTurnRepository(drizzle);
   const explanations = new DrizzleExplanationRepository(drizzle);
-  const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
+  const pendingNarrativeInfluences = new DrizzlePendingNarrativeInfluenceRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const campaignId = campaigns.create({
     name: 'Ashfall',
@@ -99,9 +101,9 @@ export function seedNarrativeState() {
   });
   const narrativeStateService = new NarrativeStateService(
     narrativeRefs,
-    new SqliteRelationshipStateRepository(database),
-    new SqliteNarrativeConsequenceRepository(database),
-    new SqliteNarrativeThreadRepository(database),
+    new DrizzleRelationshipStateRepository(drizzle),
+    new DrizzleNarrativeConsequenceRepository(drizzle),
+    new DrizzleNarrativeThreadRepository(drizzle),
     new NarrativeRefResolver(campaigns, characters, narrativeRefs),
     systems
   );

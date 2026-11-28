@@ -1,4 +1,4 @@
-import type { GameDatabase, TransactionRunner } from '@storywarden/core/database';
+import type { DrizzleDatabase, TransactionRunner } from '@storywarden/core/database';
 import type { EventLogRepository, ExplanationRepository } from '@storywarden/audit';
 import type { CampaignRepository } from '@storywarden/campaigns';
 import type { CharacterRepository } from '@storywarden/characters';
@@ -7,15 +7,18 @@ import { NarrativeInfluenceService } from '../application/narrative-influence.se
 import { NarrativeRefResolver } from '../application/narrative-ref-resolver';
 import { NarrativeStateService } from '../application/narrative-state.service';
 import type { NarrativeSystemSource } from '../application/ports/narrative-system-source.port';
-import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
-import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
-import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
-import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { DrizzleNarrativeConsequenceRepository } from '../infrastructure/persistence/drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeRefRepository } from '../infrastructure/persistence/drizzle-narrative-ref.repository';
+import { DrizzleNarrativeThreadRepository } from '../infrastructure/persistence/drizzle-narrative-thread.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/drizzle-pending-narrative-influence.repository';
+import { DrizzleRelationshipStateRepository } from '../infrastructure/persistence/drizzle-relationship-state.repository';
 
-/** What `NarrativeModule` takes from the application: the database, and what it imports. */
+/**
+ * What `NarrativeModule` takes from the application: the Drizzle client on the database, and what
+ * it imports.
+ */
 export type NarrativeProviderInputs = {
-  database: GameDatabase;
+  drizzle: DrizzleDatabase;
   transaction: TransactionRunner;
   eventLog: EventLogRepository;
   explanations: ExplanationRepository;
@@ -29,12 +32,12 @@ export type NarrativeProviderInputs = {
  * without an application context.
  */
 export function createNarrativeProviders(inputs: NarrativeProviderInputs) {
-  const { database } = inputs;
-  const narrativeRefs = new SqliteNarrativeRefRepository(database);
-  const relationships = new SqliteRelationshipStateRepository(database);
-  const narrativeConsequences = new SqliteNarrativeConsequenceRepository(database);
-  const narrativeThreads = new SqliteNarrativeThreadRepository(database);
-  const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
+  const { drizzle } = inputs;
+  const narrativeRefs = new DrizzleNarrativeRefRepository(drizzle);
+  const relationships = new DrizzleRelationshipStateRepository(drizzle);
+  const narrativeConsequences = new DrizzleNarrativeConsequenceRepository(drizzle);
+  const narrativeThreads = new DrizzleNarrativeThreadRepository(drizzle);
+  const pendingNarrativeInfluences = new DrizzlePendingNarrativeInfluenceRepository(drizzle);
 
   return {
     narrativeRefs,

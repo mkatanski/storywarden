@@ -1,26 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import { DrizzleDatabase, runInTransaction, type DrizzleDb } from '@storywarden/core/database';
 import type { CampaignRecord } from '../../domain/campaign.types';
 import {
   CampaignRepository,
   type CampaignInput,
   type SetActivePolicyInput
 } from '../../application/ports/campaign.repository';
-import { ActivePolicyCommands } from './sqlite-campaign-repository/active-policy';
-import { CampaignCommands } from './sqlite-campaign-repository/commands';
-import { CampaignQueries } from './sqlite-campaign-repository/queries';
+import { ActivePolicyCommands } from './drizzle-campaign-repository/active-policy';
+import { CampaignCommands } from './drizzle-campaign-repository/commands';
+import { CampaignQueries } from './drizzle-campaign-repository/queries';
 
-/** The campaigns in the `campaigns` table, on the connection `DatabaseModule` provides. */
+/** The campaigns in the `campaigns` table, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
-export class SqliteCampaignRepository extends CampaignRepository {
-  private readonly db: GameDb;
+export class DrizzleCampaignRepository extends CampaignRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: CampaignQueries;
   private readonly activePolicy: ActivePolicyCommands;
   private readonly commands: CampaignCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new CampaignQueries(this.db);
     this.activePolicy = new ActivePolicyCommands(this.db);
     this.commands = new CampaignCommands(this.db);

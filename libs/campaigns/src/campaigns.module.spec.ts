@@ -28,11 +28,11 @@ import { SessionRepository } from './application/ports/session.repository';
 import { StudioService } from './application/studio.service';
 import { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
 import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
-import { SqliteCampaignRepository } from './infrastructure/persistence/sqlite-campaign.repository';
-import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon.repository';
-import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
-import { SqlitePolicyVersionRepository } from './infrastructure/persistence/sqlite-policy-version.repository';
-import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-session.repository';
+import { DrizzleCampaignRepository } from './infrastructure/persistence/drizzle-campaign.repository';
+import { DrizzleCanonRepository } from './infrastructure/persistence/drizzle-canon.repository';
+import { DrizzleCheckpointRepository } from './infrastructure/persistence/drizzle-checkpoint.repository';
+import { DrizzlePolicyVersionRepository } from './infrastructure/persistence/drizzle-policy-version.repository';
+import { DrizzleSessionRepository } from './infrastructure/persistence/drizzle-session.repository';
 import { SceneTools } from './presenters/mcp/scene.tools';
 
 /**
@@ -96,15 +96,15 @@ afterEach(async () => {
 });
 
 describe('CampaignsModule', () => {
-  it('exports each repository port, bound to its SQLite adapter, its services and its tools', async () => {
+  it('exports each repository port, bound to its Drizzle adapter, its services and its tools', async () => {
     const consumer = (await compileCampaignsModule()).moduleRef.get(CampaignsConsumer);
 
-    expect(consumer.campaigns).toBeInstanceOf(SqliteCampaignRepository);
-    expect(consumer.canon).toBeInstanceOf(SqliteCanonRepository);
-    expect(consumer.sessions).toBeInstanceOf(SqliteSessionRepository);
-    expect(consumer.policyVersions).toBeInstanceOf(SqlitePolicyVersionRepository);
+    expect(consumer.campaigns).toBeInstanceOf(DrizzleCampaignRepository);
+    expect(consumer.canon).toBeInstanceOf(DrizzleCanonRepository);
+    expect(consumer.sessions).toBeInstanceOf(DrizzleSessionRepository);
+    expect(consumer.policyVersions).toBeInstanceOf(DrizzlePolicyVersionRepository);
     expect(consumer.policyFiles).toBeInstanceOf(FileSystemCampaignPolicyFiles);
-    expect(consumer.checkpoints).toBeInstanceOf(SqliteCheckpointRepository);
+    expect(consumer.checkpoints).toBeInstanceOf(DrizzleCheckpointRepository);
     expect(consumer.policyService).toBeInstanceOf(PolicyService);
     expect(consumer.studioService).toBeInstanceOf(StudioService);
     expect(consumer.checkpointService).toBeInstanceOf(CheckpointService);

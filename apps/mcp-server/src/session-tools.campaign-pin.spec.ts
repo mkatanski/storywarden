@@ -2,9 +2,12 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import {
+  DrizzleCampaignRepository,
+  DrizzleSessionRepository
+} from '@storywarden/campaigns/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
@@ -248,10 +251,10 @@ describe('SessionTools', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const otherCampaignId = campaigns.create({
       name: 'Other Campaign',
       playMode: 'solo',

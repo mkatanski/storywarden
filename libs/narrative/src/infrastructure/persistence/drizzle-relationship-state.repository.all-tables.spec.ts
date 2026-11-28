@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
-import { SqliteNarrativeConsequenceRepository } from './sqlite-narrative-consequence.repository';
-import { SqliteNarrativeRefRepository } from './sqlite-narrative-ref.repository';
-import { SqliteNarrativeThreadRepository } from './sqlite-narrative-thread.repository';
-import { SqliteRelationshipStateRepository } from './sqlite-relationship-state.repository';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
+import { DrizzleNarrativeConsequenceRepository } from './drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeRefRepository } from './drizzle-narrative-ref.repository';
+import { DrizzleNarrativeThreadRepository } from './drizzle-narrative-thread.repository';
+import { DrizzleRelationshipStateRepository } from './drizzle-relationship-state.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 function seedNarrativeStateRepos() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
 
-  const campaigns = new SqliteCampaignRepository(database);
+  const campaigns = new DrizzleCampaignRepository(drizzle);
   const campaignId = campaigns.create({
     name: 'Ashfall',
     playMode: 'solo',
@@ -22,10 +22,10 @@ function seedNarrativeStateRepos() {
 
   return {
     campaignId,
-    consequenceRepo: new SqliteNarrativeConsequenceRepository(database),
-    narrativeRefRepo: new SqliteNarrativeRefRepository(database),
-    relationshipRepo: new SqliteRelationshipStateRepository(database),
-    threadRepo: new SqliteNarrativeThreadRepository(database)
+    consequenceRepo: new DrizzleNarrativeConsequenceRepository(drizzle),
+    narrativeRefRepo: new DrizzleNarrativeRefRepository(drizzle),
+    relationshipRepo: new DrizzleRelationshipStateRepository(drizzle),
+    threadRepo: new DrizzleNarrativeThreadRepository(drizzle)
   };
 }
 

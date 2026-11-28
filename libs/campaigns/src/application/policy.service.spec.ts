@@ -5,13 +5,13 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, DatabaseOptions, runMigrations } from '@storywarden/core/database';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
-import { SqlitePolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
+import { DrizzleCampaignRepository } from '../infrastructure/persistence/drizzle-campaign.repository';
+import { DrizzlePolicyVersionRepository } from '../infrastructure/persistence/drizzle-policy-version.repository';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { PolicyService } from './policy.service';
 import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
 import { FileSystemCampaignPolicyFiles } from '../infrastructure/file-system-campaign-policy-files';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -31,11 +31,10 @@ describe('PolicyService', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const eventLog = new DrizzleEventLogRepository(drizzle);
     const campaignId = campaigns.create({
       name: 'Ashfall',

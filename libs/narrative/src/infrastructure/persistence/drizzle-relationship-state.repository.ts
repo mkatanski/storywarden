@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase } from '@storywarden/core/database';
+import { DrizzleDatabase } from '@storywarden/core/database';
 import type {
   NarrativePromotion,
   RelationshipStateRow
@@ -8,22 +8,22 @@ import {
   RelationshipStateRepository,
   type UpsertRelationshipStateInput
 } from '../../application/ports/relationship-state.repository';
-import { RelationshipStateCommands } from './sqlite-relationship-state-repository/commands';
-import { RelationshipStateQueries } from './sqlite-relationship-state-repository/queries';
+import { RelationshipStateCommands } from './drizzle-relationship-state-repository/commands';
+import { RelationshipStateQueries } from './drizzle-relationship-state-repository/queries';
 
 /**
- * The relationships in the `relationship_states` table, on the connection `DatabaseModule`
+ * The relationships in the `relationship_states` table, on the Drizzle client `DatabaseModule`
  * provides.
  */
 @Injectable()
-export class SqliteRelationshipStateRepository extends RelationshipStateRepository {
+export class DrizzleRelationshipStateRepository extends RelationshipStateRepository {
   private readonly queries: RelationshipStateQueries;
   private readonly commands: RelationshipStateCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.queries = new RelationshipStateQueries(database.connection);
-    this.commands = new RelationshipStateCommands(database.connection);
+    this.queries = new RelationshipStateQueries(database.db);
+    this.commands = new RelationshipStateCommands(database.db);
   }
 
   override upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
