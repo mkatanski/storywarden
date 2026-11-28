@@ -8,7 +8,7 @@ import { REPO_SYSTEMS_ROOT } from './systems-root';
 /** The built-in provider registry, for specs that load or inspect a module without a context. */
 export const builtInAdvancementProviders = new BuiltInAdvancementProviders().registry;
 
-/** What module-check runs with outside specs: the filesystem inspector and the built-in providers. */
+/** For specs that call the checker: the filesystem inspector and the built-in providers. */
 export const builtInModuleCheck: ModuleCheckDeps = {
   inspector: new FileSystemModuleInspector(),
   advancementProviders: builtInAdvancementProviders

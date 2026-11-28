@@ -1915,12 +1915,15 @@ leave open, or had to deviate:
   left the public API for `@storywarden/game-systems/testing`, next to `builtInAdvancementProviders`
   and `createGameSystemRegistry()` for specs without a context.
 - **Each module loads once per process.** `get(pin)` validates, loads and caches by `id@version`,
-  and caches no failure. The facade's system listing, its check in `createCampaign`, onboarding,
-  session opening, the live session's resources (also when a policy activation reloads them) and
-  the MCP tool server all use it, which settles SW-56's leftover about loading every module on each
-  call. Listing now loads each module from its real path, as runtime boot always did, so a module
-  folder that is a symbolic link out of the systems root no longer lists; before, it listed but
-  could not be played.
+  and caches no failure. It refuses a folder that escapes the systems root, as runtime boot always
+  did, and a folder whose manifest names another id or version (`SystemModulePinMismatchError`),
+  as the MCP tool server's check of a module handed to it did. The facade's system listing, its
+  check in `createCampaign`, onboarding, session opening, the live session's resources (also when
+  a policy activation reloads them) and the MCP tool server all use it, which settles SW-56's
+  leftover about loading every module on each call. `list()` leaves out the folders `get` refuses
+  for those two reasons, so one such folder cannot break the system list or the check in
+  `createCampaign`; before, such a folder listed but could not be played. Any other failure, such
+  as a module that fails validation, still fails the list, as before.
 - **The MCP tool server.** It loaded the pinned module before creating its context, to build the
   default advancement lookup, and handed both to `createPersistentToolRegistry` (the options
   `system` and `advancementProviders`). Now the context's registry loads it, and

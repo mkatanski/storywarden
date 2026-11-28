@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
@@ -21,6 +21,31 @@ function createSystemsRoot() {
 }
 
 const exampleFantasy = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+
+/** Copies `example-fantasy@0.2.0` to `<id>/<version>/` under `systemsRoot`, as that module. */
+function copyAs(systemsRoot: string, id: string, version: string) {
+  const target = path.join(systemsRoot, id, version);
+  const manifest = path.join(target, 'module.yaml');
+
+  cpSync(path.join(REPO_SYSTEMS_ROOT, 'example-fantasy', '0.2.0'), target, { recursive: true });
+  writeFileSync(
+    manifest,
+    readFileSync(manifest, 'utf8')
+      .replace('id: example-fantasy', `id: ${id}`)
+      .replace('version: 0.2.0', `version: ${version}`)
+  );
+}
+
+/**
+ * Links `linked/` under `systemsRoot` to a folder outside it that holds `linked@1.0.0`, so the
+ * module folder `linked/1.0.0/` escapes the systems root.
+ */
+function linkModuleFromOutside(systemsRoot: string) {
+  const outside = mkdtempSync(path.join(os.tmpdir(), 'game-system-registry-outside-'));
+  tempDirs.push(outside);
+  copyAs(outside, 'linked', '1.0.0');
+  symlinkSync(path.join(outside, 'linked'), path.join(systemsRoot, 'linked'), 'dir');
+}
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -79,7 +104,16 @@ describe('GameSystemRegistry', () => {
     const registry = createGameSystemRegistry(systemsRoot);
     const missing = { systemModuleId: 'example-fantasy', systemModuleVersion: '9.9.9' };
 
-    expect(() => registry.get(missing)).toThrow();
+    expect(() => registry.get(missing)).toThrow(/ENOENT/);
+
+    copyAs(systemsRoot, 'example-fantasy', '9.9.9');
+
+    expect(registry.get(missing)).toMatchObject({ id: 'example-fantasy', version: '9.9.9' });
+  });
+
+  it('refuses a folder whose module names another pin, and leaves it out of the list', () => {
+    const systemsRoot = createSystemsRoot();
+    const registry = createGameSystemRegistry(systemsRoot);
 
     cpSync(
       path.join(systemsRoot, 'example-fantasy', '0.2.0'),
@@ -87,6 +121,29 @@ describe('GameSystemRegistry', () => {
       { recursive: true }
     );
 
-    expect(registry.get(missing)).toMatchObject({ id: 'example-fantasy', version: '0.2.0' });
+    expect(() =>
+      registry.get({ systemModuleId: 'example-fantasy', systemModuleVersion: '9.9.9' })
+    ).toThrow('System module folder example-fantasy/9.9.9 holds example-fantasy@0.2.0');
+    expect(registry.list().map((module) => `${module.id}@${module.version}`)).toEqual([
+      'example-fantasy@0.2.0'
+    ]);
+  });
+
+  it('leaves a module folder that escapes the systems root out of the list, and refuses its pin', () => {
+    const systemsRoot = createSystemsRoot();
+    const registry = createGameSystemRegistry(systemsRoot);
+
+    linkModuleFromOutside(systemsRoot);
+
+    expect(registry.installed()).toContainEqual({
+      systemModuleId: 'linked',
+      systemModuleVersion: '1.0.0'
+    });
+    expect(registry.list().map((module) => `${module.id}@${module.version}`)).toEqual([
+      'example-fantasy@0.2.0'
+    ]);
+    expect(() => registry.get({ systemModuleId: 'linked', systemModuleVersion: '1.0.0' })).toThrow(
+      /escapes systems root/
+    );
   });
 });
