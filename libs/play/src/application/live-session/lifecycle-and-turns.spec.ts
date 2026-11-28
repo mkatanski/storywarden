@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';

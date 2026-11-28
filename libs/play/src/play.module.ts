@@ -39,8 +39,8 @@ export type PlayModuleOptions = {
    */
   readonly dataFile?: string;
   /**
-   * The folder of the installed system modules, which the entry point resolves (`AppPaths`); specs
-   * pass the repository's.
+   * The folder of the installed system modules, which the app resolves (`AppPaths`); specs pass the
+   * repository's.
    */
   readonly systemsRoot: string;
   /**
@@ -63,10 +63,10 @@ export type PlayModuleOptions = {
  * The root module of the runtime: the configuration, the database and the agent runtime, every
  * context library, the context port bindings, and play's own providers: the facade, the live
  * sessions, the session startup and the tool registries. The apps' root modules import it (the
- * TUI's `TuiModule`, the MCP server's `McpServerModule`), and the remaining entry files create an
- * application context of it for specs. It exports what the MCP server needs to serve the tools of
- * one session: the game system registry, the tool registries, the session startup and the turn
- * context files.
+ * TUI's `TuiModule`, the MCP server's `McpServerModule`), and play's `testing/` creates an
+ * application context of it for specs (`createPlayApplication`). It exports what the MCP server
+ * needs to serve the tools of one session: the game system registry, the tool registries, the
+ * session startup and the turn context files.
  */
 @Module({})
 export class PlayModule {
