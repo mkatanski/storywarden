@@ -517,10 +517,11 @@ Each context library exposes one module, `<Context>Module` in `src/<context>.mod
 every provider of the library and exports only what other libraries inject.
 
 ```ts
-// libs/rules/src/rules.module.ts (from SW-83; SW-78 writes it without RulesTools, see 5.7)
+// libs/rules/src/rules.module.ts (from SW-87; SW-78 writes it with SqliteRulesRepository and
+// without RulesTools, see 5.7)
 @Module({
   imports: [AuditModule], // RulesTools logs rule lookups to the event log
-  providers: [{ provide: RulesRepository, useClass: SqliteRulesRepository }, RulesTools],
+  providers: [{ provide: RulesRepository, useClass: DrizzleRulesRepository }, RulesTools],
   exports: [RulesRepository, RulesTools]
 })
 export class RulesModule {}
@@ -2501,6 +2502,38 @@ open, or had to deviate:
   MCP server on a database the old runner created, with an earlier session in it, and checks the
   rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
   the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
+
+### How SW-87 applied it
+
+Rules on Drizzle, written to 8.2:
+
+- **The adapter.** `DrizzleRulesRepository` keeps its split: `PackIndexer`, `RulesSections`,
+  `CompendiumLookup`, `CompendiumSearch`, `RelatedRecords` and `PlayBundleBuilder` in
+  `drizzle-rules-repository/`, each building its queries per call. `rows.ts` holds the row shapes
+  with their labels and the column selections. Stored JSON is parsed with core's
+  `parseJsonColumn`, whose texts are those of rules' own parser, which it replaces.
+- **Full-text search stays pack-scoped.** Both searches select from the FTS5 table with
+  ``.from(sql`rules_sections_fts`)`` (or `compendium_records_fts`) and raw fields, with the pack,
+  the kind and the `MATCH` term as bound parameters of raw `sql` conditions and `ORDER BY rank`;
+  the compendium search joins `compendium_records` on the three key columns, as before. The pack
+  condition stays in the query, and the leakage specs pin it. An FTS5 syntax error still reaches
+  `isInvalidSearchTermError` as the driver's `SQLITE_ERROR`, so a malformed term still finds
+  nothing.
+- **Other raw `sql`.** The name lookup's `= ? COLLATE NOCASE`, the listing ordered by
+  `name COLLATE NOCASE`, and the alias lookup's join on `json_each`
+  (``innerJoin(sql`json_each(…) AS aliases`, sql`1 = 1`)``).
+- **Pack indexing.** The three `INSERT OR REPLACE` statements and the FTS5 inserts and deletes are
+  raw statements through `runStatement`; the other deletes and the inserts of facets and
+  relationships use the builders. The raw inserts bind every value with `sql.param` (`valuesOf`):
+  a bare `${undefined}` in a `sql` template renders nothing, while better-sqlite3 binds `undefined`
+  as NULL, which `INSERT OR REPLACE` replaces with the column's default, so a section built in
+  code without `source` still stores `[]`. `indexPack` keeps its one transaction.
+- **One diagnostic changed.** Drizzle decodes an INTEGER column with `Number`, so text stored in
+  one (a corrupt `play_bundle_recipes.max_records`) is read as `NaN`, and the row check reports
+  `expected number, received NaN` instead of `received string`; the label and the path stay.
+  Audit's integer columns have read this way since SW-86.
+- **Specs.** The spec for a non-FTS search error drops the FTS5 table before searching, with no
+  prepared statement involved. The spec lines with `it(` (1312) and `expect(` (2736) are unchanged.
 
 ### Where this spec adds to the spike
 

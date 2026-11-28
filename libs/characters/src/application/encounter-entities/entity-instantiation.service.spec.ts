@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations, type GameDatabase } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
-import { SqliteRulesRepository } from '@storywarden/rules/testing';
+import { drizzleDatabaseOn, gameDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { SqliteEncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
@@ -43,7 +43,7 @@ class CallbackSeeder extends EncounterEntitySeeder {
 /** Blueprints that resolve every ref to `blueprint`. */
 function blueprintsOf(database: GameDatabase, blueprint: EncounterBlueprint) {
   const blueprints = new CompendiumBlueprints(
-    new SqliteRulesRepository(database),
+    new DrizzleRulesRepository(drizzleDatabaseOn(database.connection)),
     new StaticCharactersSystemSource(charactersSystem())
   );
 

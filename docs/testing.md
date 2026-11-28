@@ -74,7 +74,7 @@ The specs that drive the built MCP server process, the golden session and the MC
 
 ### Rules Lookup
 
-- `npx nx test @storywarden/rules -- src/infrastructure/persistence/sqlite-rules.repository.spec.ts`
+- `npx nx test @storywarden/rules -- src/infrastructure/persistence/drizzle-rules.repository.spec.ts`
 
 ### Database Schema / Migrations / Transactions
 

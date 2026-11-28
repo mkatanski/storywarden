@@ -1,74 +1,66 @@
-import type { GameDb, RunResult } from '@storywarden/core/database';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import {
+  compendiumFacets,
+  compendiumRecords,
+  compendiumRelationships,
+  playBundleRecipes,
+  rulesSections,
+  runStatement,
+  type DrizzleDb
+} from '@storywarden/core/database';
 import type { ParsedRulesPack } from '../../../application/rules-pack';
 
 type PackCompendiumRecord = ParsedRulesPack['compendium']['records'][number];
 
-/** A prepared write statement; pack indexing only runs its statements. */
-type WriteStatement = { run(...params: unknown[]): RunResult };
+type PackFacet = PackCompendiumRecord['facets'][number];
+
+/** The value columns of one `compendium_facets` row; the facet's type decides which one is set. */
+type FacetValueColumns = {
+  stringValue: string | null;
+  numberValue: number | null;
+  booleanValue: number | null;
+};
+
+/** One row per value: a `string[]` facet stores each of its values, a boolean is stored as 0 or 1. */
+function facetValueRows(facet: PackFacet): FacetValueColumns[] {
+  switch (facet.type) {
+    case 'string':
+      return [{ stringValue: facet.value, numberValue: null, booleanValue: null }];
+    case 'string[]':
+      return facet.values.map((value) => ({
+        stringValue: value,
+        numberValue: null,
+        booleanValue: null
+      }));
+    case 'number':
+      return [{ stringValue: null, numberValue: facet.value, booleanValue: null }];
+    case 'boolean':
+      return [{ stringValue: null, numberValue: null, booleanValue: facet.value ? 1 : 0 }];
+  }
+}
+
+/**
+ * The `VALUES` clause of a raw insert, each value bound the way better-sqlite3 binds a parameter.
+ * `undefined` becomes NULL, which `INSERT OR REPLACE` turns into the column's default, so a
+ * section built in code without `source` stores `[]`; a bare `${undefined}` in a `sql` template
+ * would leave a gap in the statement instead.
+ */
+function valuesOf(values: unknown[]): SQL {
+  return sql`VALUES (${sql.join(
+    values.map((value) => sql.param(value)),
+    sql`, `
+  )})`;
+}
 
 /**
  * Writes a parsed rules pack into the rules tables: its sections, compendium records with their
  * facets and relationships, the full-text tables, and its play bundle recipes.
+ *
+ * Sections, records and recipes are written with `INSERT OR REPLACE`, which the insert builder
+ * cannot express, and the FTS5 tables have no Drizzle table, so those statements are raw `sql`.
  */
 export class PackIndexer {
-  private readonly insertSection: WriteStatement;
-  private readonly insertFts: WriteStatement;
-  private readonly clearSections: WriteStatement;
-  private readonly clearFts: WriteStatement;
-  private readonly insertCompendiumRecord: WriteStatement;
-  private readonly insertCompendiumFacet: WriteStatement;
-  private readonly insertCompendiumRelationship: WriteStatement;
-  private readonly insertCompendiumFts: WriteStatement;
-  private readonly insertPlayBundleRecipe: WriteStatement;
-  private readonly clearCompendiumRecords: WriteStatement;
-  private readonly clearCompendiumFacets: WriteStatement;
-  private readonly clearCompendiumRelationships: WriteStatement;
-  private readonly clearCompendiumFts: WriteStatement;
-  private readonly clearPlayBundleRecipes: WriteStatement;
-
-  constructor(db: GameDb) {
-    this.insertSection = db.prepare(
-      `INSERT OR REPLACE INTO rules_sections
-        (pack_id, section_id, title, summary, text, section_type, tags_json, linked_rules_json, relationships_json, source_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.insertFts = db.prepare(
-      'INSERT INTO rules_sections_fts (pack_id, section_id, title, summary, text) VALUES (?, ?, ?, ?, ?)'
-    );
-    this.clearSections = db.prepare('DELETE FROM rules_sections WHERE pack_id = ?');
-    this.clearFts = db.prepare('DELETE FROM rules_sections_fts WHERE pack_id = ?');
-    this.insertCompendiumRecord = db.prepare(
-      `INSERT OR REPLACE INTO compendium_records
-        (pack_id, kind, record_id, name, aliases_json, summary, text, tags_json, facets_json, linked_rules_json, relationships_json, source_json, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.insertCompendiumFacet = db.prepare(
-      `INSERT INTO compendium_facets
-        (pack_id, kind, record_id, facet_key, facet_type, string_value, number_value, boolean_value)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.insertCompendiumRelationship = db.prepare(
-      `INSERT INTO compendium_relationships
-        (pack_id, source_kind, source_id, relationship_kind, target_kind, target_id, qualifiers_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.insertCompendiumFts = db.prepare(
-      `INSERT INTO compendium_records_fts (pack_id, kind, record_id, name, aliases, summary, text)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.insertPlayBundleRecipe = db.prepare(
-      `INSERT OR REPLACE INTO play_bundle_recipes
-        (pack_id, recipe_id, seed_kinds_json, include_direct_linked_rules, relationship_kinds_json, allow_followup_hop, max_records, max_rules_sections, max_relationships)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    this.clearCompendiumRecords = db.prepare('DELETE FROM compendium_records WHERE pack_id = ?');
-    this.clearCompendiumFacets = db.prepare('DELETE FROM compendium_facets WHERE pack_id = ?');
-    this.clearCompendiumRelationships = db.prepare(
-      'DELETE FROM compendium_relationships WHERE pack_id = ?'
-    );
-    this.clearCompendiumFts = db.prepare('DELETE FROM compendium_records_fts WHERE pack_id = ?');
-    this.clearPlayBundleRecipes = db.prepare('DELETE FROM play_bundle_recipes WHERE pack_id = ?');
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   /**
    * Replaces everything indexed for `pack.id` with the pack's sections, compendium records and
@@ -81,14 +73,21 @@ export class PackIndexer {
     this.indexPlayBundleRecipes(pack);
   }
 
+  /** Runs one whole statement written in raw `sql`. */
+  private runRawStatement(statement: SQL): void {
+    runStatement({ run: () => this.db.run(statement) });
+  }
+
   private clearIndexedPack(packId: string): void {
-    this.clearSections.run(packId);
-    this.clearFts.run(packId);
-    this.clearCompendiumRecords.run(packId);
-    this.clearCompendiumFacets.run(packId);
-    this.clearCompendiumRelationships.run(packId);
-    this.clearCompendiumFts.run(packId);
-    this.clearPlayBundleRecipes.run(packId);
+    runStatement(this.db.delete(rulesSections).where(eq(rulesSections.packId, packId)));
+    this.runRawStatement(sql`DELETE FROM rules_sections_fts WHERE pack_id = ${packId}`);
+    runStatement(this.db.delete(compendiumRecords).where(eq(compendiumRecords.packId, packId)));
+    runStatement(this.db.delete(compendiumFacets).where(eq(compendiumFacets.packId, packId)));
+    runStatement(
+      this.db.delete(compendiumRelationships).where(eq(compendiumRelationships.packId, packId))
+    );
+    this.runRawStatement(sql`DELETE FROM compendium_records_fts WHERE pack_id = ${packId}`);
+    runStatement(this.db.delete(playBundleRecipes).where(eq(playBundleRecipes.packId, packId)));
   }
 
   private indexRulesSections(pack: ParsedRulesPack): void {
@@ -100,19 +99,24 @@ export class PackIndexer {
       }
 
       seenSectionIds.add(section.id);
-      this.insertSection.run(
-        pack.id,
-        section.id,
-        section.title,
-        section.summary ?? null,
-        section.text,
-        section.sectionType ?? null,
-        JSON.stringify(section.tags ?? []),
-        JSON.stringify(section.linkedRules),
-        JSON.stringify(section.relationships ?? []),
-        JSON.stringify(section.source)
-      );
-      this.insertFts.run(pack.id, section.id, section.title, section.summary ?? '', section.text);
+      this.runRawStatement(sql`
+        INSERT OR REPLACE INTO rules_sections
+          (pack_id, section_id, title, summary, text, section_type, tags_json, linked_rules_json, relationships_json, source_json)
+        ${valuesOf([
+          pack.id,
+          section.id,
+          section.title,
+          section.summary ?? null,
+          section.text,
+          section.sectionType ?? null,
+          JSON.stringify(section.tags ?? []),
+          JSON.stringify(section.linkedRules),
+          JSON.stringify(section.relationships ?? []),
+          JSON.stringify(section.source)
+        ])}`);
+      this.runRawStatement(sql`
+        INSERT INTO rules_sections_fts (pack_id, section_id, title, summary, text)
+        ${valuesOf([pack.id, section.id, section.title, section.summary ?? '', section.text])}`);
     }
   }
 
@@ -127,42 +131,49 @@ export class PackIndexer {
       }
 
       seenCompendiumRecordIds.add(recordRef);
-      this.insertCompendiumRecord.run(
-        pack.id,
-        record.kind,
-        record.id,
-        record.name,
-        JSON.stringify(record.aliases),
-        record.summary,
-        record.text ?? null,
-        JSON.stringify(record.tags),
-        JSON.stringify(record.facets),
-        JSON.stringify(record.linkedRules),
-        JSON.stringify(record.relationships),
-        JSON.stringify(record.source),
-        JSON.stringify(record.data)
-      );
-      this.insertCompendiumFts.run(
-        pack.id,
-        record.kind,
-        record.id,
-        record.name,
-        record.aliases.join(' '),
-        record.summary,
-        record.text ?? ''
-      );
+      this.runRawStatement(sql`
+        INSERT OR REPLACE INTO compendium_records
+          (pack_id, kind, record_id, name, aliases_json, summary, text, tags_json, facets_json, linked_rules_json, relationships_json, source_json, data_json)
+        ${valuesOf([
+          pack.id,
+          record.kind,
+          record.id,
+          record.name,
+          JSON.stringify(record.aliases),
+          record.summary,
+          record.text ?? null,
+          JSON.stringify(record.tags),
+          JSON.stringify(record.facets),
+          JSON.stringify(record.linkedRules),
+          JSON.stringify(record.relationships),
+          JSON.stringify(record.source),
+          JSON.stringify(record.data)
+        ])}`);
+      this.runRawStatement(sql`
+        INSERT INTO compendium_records_fts (pack_id, kind, record_id, name, aliases, summary, text)
+        ${valuesOf([
+          pack.id,
+          record.kind,
+          record.id,
+          record.name,
+          record.aliases.join(' '),
+          record.summary,
+          record.text ?? ''
+        ])}`);
 
       this.indexRecordFacets(pack.id, record);
 
       for (const relationship of record.relationships) {
-        this.insertCompendiumRelationship.run(
-          pack.id,
-          record.kind,
-          record.id,
-          relationship.kind,
-          relationship.target.kind,
-          relationship.target.id,
-          JSON.stringify(relationship.qualifiers)
+        runStatement(
+          this.db.insert(compendiumRelationships).values({
+            packId: pack.id,
+            sourceKind: record.kind,
+            sourceId: record.id,
+            relationshipKind: relationship.kind,
+            targetKind: relationship.target.kind,
+            targetId: relationship.target.id,
+            qualifiersJson: JSON.stringify(relationship.qualifiers)
+          })
         );
       }
     }
@@ -170,57 +181,17 @@ export class PackIndexer {
 
   private indexRecordFacets(packId: string, record: PackCompendiumRecord): void {
     for (const facet of record.facets) {
-      switch (facet.type) {
-        case 'string':
-          this.insertCompendiumFacet.run(
+      for (const values of facetValueRows(facet)) {
+        runStatement(
+          this.db.insert(compendiumFacets).values({
             packId,
-            record.kind,
-            record.id,
-            facet.key,
-            facet.type,
-            facet.value,
-            null,
-            null
-          );
-          break;
-        case 'string[]':
-          for (const value of facet.values) {
-            this.insertCompendiumFacet.run(
-              packId,
-              record.kind,
-              record.id,
-              facet.key,
-              facet.type,
-              value,
-              null,
-              null
-            );
-          }
-          break;
-        case 'number':
-          this.insertCompendiumFacet.run(
-            packId,
-            record.kind,
-            record.id,
-            facet.key,
-            facet.type,
-            null,
-            facet.value,
-            null
-          );
-          break;
-        case 'boolean':
-          this.insertCompendiumFacet.run(
-            packId,
-            record.kind,
-            record.id,
-            facet.key,
-            facet.type,
-            null,
-            null,
-            facet.value ? 1 : 0
-          );
-          break;
+            kind: record.kind,
+            recordId: record.id,
+            facetKey: facet.key,
+            facetType: facet.type,
+            ...values
+          })
+        );
       }
     }
   }
@@ -234,17 +205,20 @@ export class PackIndexer {
       }
 
       seenRecipeIds.add(recipe.id);
-      this.insertPlayBundleRecipe.run(
-        pack.id,
-        recipe.id,
-        JSON.stringify(recipe.seedKinds),
-        recipe.includeDirectLinkedRules ? 1 : 0,
-        JSON.stringify(recipe.relationshipKinds),
-        recipe.allowFollowupHop ? 1 : 0,
-        recipe.maxRecords,
-        recipe.maxRulesSections,
-        recipe.maxRelationships
-      );
+      this.runRawStatement(sql`
+        INSERT OR REPLACE INTO play_bundle_recipes
+          (pack_id, recipe_id, seed_kinds_json, include_direct_linked_rules, relationship_kinds_json, allow_followup_hop, max_records, max_rules_sections, max_relationships)
+        ${valuesOf([
+          pack.id,
+          recipe.id,
+          JSON.stringify(recipe.seedKinds),
+          recipe.includeDirectLinkedRules ? 1 : 0,
+          JSON.stringify(recipe.relationshipKinds),
+          recipe.allowFollowupHop ? 1 : 0,
+          recipe.maxRecords,
+          recipe.maxRulesSections,
+          recipe.maxRelationships
+        ])}`);
     }
   }
 }

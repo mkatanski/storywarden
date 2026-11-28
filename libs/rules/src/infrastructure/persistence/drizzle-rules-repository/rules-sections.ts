@@ -1,48 +1,26 @@
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { and, eq, sql } from 'drizzle-orm';
+import { rulesSections, selectRow, selectRows, type DrizzleDb } from '@storywarden/core/database';
 import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query';
-import { rulesSectionHitRowSchema, rulesSectionRowSchema, type RulesSectionRow } from './rows';
+import {
+  RULES_SECTION_COLUMNS,
+  rulesSectionHitRow,
+  rulesSectionRow,
+  type RulesSectionRow
+} from './rows';
 import type { RulesSearchOptions, RulesSectionResult } from '../../../domain/rules-lookup.types';
+
+// `rules_sections_fts` is an FTS5 table, which the Drizzle schema cannot declare, so the search
+// reads its columns as raw `sql` fields.
+const SECTION_HIT_FIELDS = {
+  packId: sql`pack_id`,
+  sectionId: sql`section_id`,
+  title: sql`title`,
+  text: sql`text`
+};
 
 /** The indexed rules sections: full-text search, and one section by id for play bundles. */
 export class RulesSections {
-  private readonly searchSections: RowQuery<RulesSectionResult>;
-  private readonly searchSectionsByPack: RowQuery<RulesSectionResult>;
-  private readonly selectById: RowQuery<RulesSectionRow>;
-
-  constructor(db: GameDb) {
-    this.searchSections = prepareRowQuery(db, {
-      label: 'rules section search hit',
-      row: rulesSectionHitRowSchema,
-      sql: `SELECT pack_id AS packId, section_id AS sectionId, title, text
-            FROM rules_sections_fts
-            WHERE rules_sections_fts MATCH ?
-            ORDER BY rank`
-    });
-    this.searchSectionsByPack = prepareRowQuery(db, {
-      label: 'rules section search hit',
-      row: rulesSectionHitRowSchema,
-      sql: `SELECT pack_id AS packId, section_id AS sectionId, title, text
-            FROM rules_sections_fts
-            WHERE pack_id = ?
-              AND rules_sections_fts MATCH ?
-            ORDER BY rank`
-    });
-    this.selectById = prepareRowQuery(db, {
-      label: 'rules section',
-      row: rulesSectionRowSchema,
-      sql: `SELECT section_id AS id,
-                   title,
-                   summary,
-                   text,
-                   section_type AS sectionType,
-                   tags_json AS tagsJson,
-                   linked_rules_json AS linkedRulesJson,
-                   relationships_json AS relationshipsJson,
-                   source_json AS sourceJson
-            FROM rules_sections
-            WHERE pack_id = ? AND section_id = ?`
-    });
-  }
+  constructor(private readonly db: DrizzleDb) {}
 
   /**
    * Full-text search over rules sections. With `options.packId` the search stays inside that
@@ -53,12 +31,17 @@ export class RulesSections {
       return [];
     }
 
-    const normalizedTerm = normalizeSearchTerm(term);
+    const matchesTerm = sql`rules_sections_fts MATCH ${normalizeSearchTerm(term)}`;
 
     try {
-      return options.packId
-        ? this.searchSectionsByPack.all(options.packId, normalizedTerm)
-        : this.searchSections.all(normalizedTerm);
+      return selectRows(
+        this.db
+          .select(SECTION_HIT_FIELDS)
+          .from(sql`rules_sections_fts`)
+          .where(options.packId ? and(sql`pack_id = ${options.packId}`, matchesTerm) : matchesTerm)
+          .orderBy(sql`rank`),
+        rulesSectionHitRow
+      );
     } catch (error) {
       if (isInvalidSearchTermError(error)) {
         return [];
@@ -70,6 +53,12 @@ export class RulesSections {
 
   /** The stored row of one section of the pack, or `undefined` when the pack has no such id. */
   getRowById(packId: string, sectionId: string): RulesSectionRow | undefined {
-    return this.selectById.get(packId, sectionId);
+    return selectRow(
+      this.db
+        .select(RULES_SECTION_COLUMNS)
+        .from(rulesSections)
+        .where(and(eq(rulesSections.packId, packId), eq(rulesSections.sectionId, sectionId))),
+      rulesSectionRow
+    );
   }
 }
