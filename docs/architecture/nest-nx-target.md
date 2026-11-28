@@ -321,11 +321,11 @@ dynamic import today, and review keeps it that way.
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
 `presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
-`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules. Each phase 2 issue moves
-its context's repository interfaces to `application/ports/` and puts its loaders behind ports or
-providers, then adds its library to the list. SW-83 adds the last one and deletes the list, so the
-rule applies to every library. Every other part of the layer rule applies to every library from
-SW-76 on.
+`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules, SW-79 game-systems. Each
+phase 2 issue moves its context's repository interfaces to `application/ports/` and puts its
+loaders behind ports or providers, then adds its library to the list. SW-83 adds the last one and
+deletes the list, so the rule applies to every library. Every other part of the layer rule applies
+to every library from SW-76 on.
 
 ---
 
@@ -559,7 +559,7 @@ Root modules:
 - **Each app** has one root module that imports what it runs (SW-84, SW-85): `TuiModule` imports
   `PlayModule`; `McpServerModule.forSession(args)` imports `PlayModule` for one session;
   `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`) imports `ConfigModule` and
-  `GameSystemsModule` only.
+  `GameSystemsModule.forRoot({ systemsRoot })` only.
 - **`GameSystemsModule` imports no context module**, only core ones, so module-check boots without
   `play` and without the contexts.
 
@@ -785,34 +785,41 @@ The stopgap of SW-80 builds today's remover on the shared connection, as `AppSco
 }
 ```
 
-After SW-83 the module reads:
+After SW-83 the module reads (`gameSystems` is the `GameSystemsModule.forRoot({ systemsRoot })`
+that `PlayModule` configures and imports too, so both share its providers; see "How SW-79 applied
+it", section 14):
 
 ```ts
 @Global()
-@Module({
-  imports: [GameSystemsModule, CombatModule],
-  providers: [
-    // A class that serves one port extends it, so the alias hands out the same instance.
-    { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
-    { provide: CombatantRemoval, useExisting: CombatantRemover },
-    // The registry serves every system port, so each port gets its own delegating adapter (5.3).
-    { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
-    { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
-    { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
-    { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
-    { provide: RulesSystemSource, useClass: RegistryRulesSystemSource }
-  ],
-  exports: [
-    AdvancementProviders,
-    CharactersSystemSource,
-    CombatSystemSource,
-    ChecksSystemSource,
-    NarrativeSystemSource,
-    RulesSystemSource,
-    CombatantRemoval
-  ]
-})
-export class ContextPortsModule {}
+@Module({})
+export class ContextPortsModule {
+  static forRoot(gameSystems: DynamicModule): DynamicModule {
+    return {
+      module: ContextPortsModule,
+      imports: [gameSystems, CombatModule],
+      providers: [
+        // A class that serves one port extends it, so the alias hands out the same instance.
+        { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
+        { provide: CombatantRemoval, useExisting: CombatantRemover },
+        // The registry serves every system port, so each port gets its own delegating adapter (5.3).
+        { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
+        { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
+        { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
+        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
+        { provide: RulesSystemSource, useClass: RegistryRulesSystemSource }
+      ],
+      exports: [
+        AdvancementProviders,
+        CharactersSystemSource,
+        CombatSystemSource,
+        ChecksSystemSource,
+        NarrativeSystemSource,
+        RulesSystemSource,
+        CombatantRemoval
+      ]
+    };
+  }
+}
 ```
 
 Each phase 2 issue's module spec proves that the application context resolves the bindings it
@@ -1879,6 +1886,60 @@ the sections above leave open:
   `@storywarden/core/testing`, and rules gets a `testing` entry point for `SqliteRulesRepository`.
 - **Transactions stay where they were.** The audit and rules adapters keep their own
   `runInTransaction` calls on the connection (section 8 keeps every boundary).
+
+### How SW-79 applied it
+
+Converting game-systems, with the checklist of 5.8. Where it forced a choice the sections above
+leave open, or had to deviate:
+
+- **The systems root.** `GameSystemRegistry` caches by pin alone, so it serves one systems root,
+  which `GameSystemsModule.forRoot({ systemsRoot })` provides as `GameSystemsOptions` (a class
+  built with `new`, like `DatabaseOptions`). As "Who computes the systems root" below says, each
+  entry point passes the root its app resolved (`AppPaths.systemsRoot`) to `createPlayApplication`:
+  the facade, `createLiveSession` and the MCP tool server had it already. The module-example
+  harness had none, so `runModuleExamples(system, examples, systemsRoot)` takes one, and its specs
+  pass `REPO_SYSTEMS_ROOT` from `@storywarden/game-systems/testing`; the harness hands the
+  example's module to the campaign scope as it is, so that module may live anywhere. SW-84's
+  `ModuleCheckModule` imports `GameSystemsModule.forRoot` with module-check's root.
+- **One `GameSystemsModule` per context.** It is a dynamic module, so `PlayModule` builds
+  `GameSystemsModule.forRoot(...)` once, imports it, and hands the same object to
+  `ContextPortsModule.forRoot(gameSystems)`, which imports it for the `AdvancementProviders` alias.
+  Nest identifies a dynamic module by reference, so both imports share its providers;
+  `play.module.spec.ts` checks that the port resolves to the one `BuiltInAdvancementProviders`.
+  The snippet of 5.4 has that shape.
+- **The loader stays functions.** `loadSystemModule`, `loadPinnedSystemModule` and
+  `inspectSystemModule` keep taking the provider registry as an argument, because specs check the
+  unknown-provider diagnostics with registries of their own. `GameSystemRegistry` injects
+  `BuiltInAdvancementProviders` and passes its registry. The registry is the runtime's one way to
+  load a module (`installed()` discovers, `get(pin)` and `list()` load), so the loader functions
+  left the public API for `@storywarden/game-systems/testing`, next to `builtInAdvancementProviders`
+  and `createGameSystemRegistry()` for specs without a context.
+- **Each module loads once per process.** `get(pin)` validates, loads and caches by `id@version`,
+  and caches no failure. The facade's system listing, its check in `createCampaign`, onboarding,
+  session opening, the live session's resources (also when a policy activation reloads them) and
+  the MCP tool server all use it, which settles SW-56's leftover about loading every module on each
+  call. Listing now loads each module from its real path, as runtime boot always did, so a module
+  folder that is a symbolic link out of the systems root no longer lists; before, it listed but
+  could not be played.
+- **The MCP tool server.** It loaded the pinned module before creating its context, to build the
+  default advancement lookup, and handed both to `createPersistentToolRegistry` (the options
+  `system` and `advancementProviders`). Now the context's registry loads it, and
+  `defaultAdvancementLookup: true` asks for the default lookup of the module's provider; the two
+  options went, and so did their specs. A missing module now fails after the campaign and session
+  checks, with the same error. The live session options and the facade lost their
+  `advancementProviders` too: the app scope reads the registry from the context
+  (`AppScope.advancementProviders`), and no caller passed another one.
+- **The authoring checker reads modules through a port.** game-systems joins
+  `LIBRARIES_WITH_PORTS` (5.8, step 8): it has no repositories, but its checker in `application/`
+  called discovery, inspection and a path helper of `infrastructure/`. They sit behind
+  `ModuleInspector` (`application/ports/module-inspector.port.ts`: `discover`, `inspect`,
+  `resolveExamplesDir`, with the types `InstalledModuleFolder` and `SystemModuleInspection`), which
+  `FileSystemModuleInspector` implements and `GameSystemsModule` binds and exports for SW-84's
+  `ModuleCheckModule`. `checkSystemModuleRoot` and `checkInstalledModules` take `ModuleCheckDeps`,
+  the inspector and the provider registry, without a default; module-check runs without an
+  application context until SW-84, so its `main` builds `FileSystemModuleInspector` and
+  `BuiltInAdvancementProviders` itself, and specs take `builtInModuleCheck` from game-systems'
+  `testing/`. The output of `npm run module:check` is unchanged.
 
 ### Where this spec adds to the spike
 
