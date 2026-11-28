@@ -7,8 +7,8 @@ The product uses one authoritative GM runtime for narration and pacing, with det
 High-level loop:
 
 1. terminal input arrives at the TUI (`apps/tui/src/`); its controller parses slash commands (`commands/`) and calls typed operations on the `Storywarden` facade or a `SessionHandle` (`libs/play/`); free text becomes a GM turn
-2. session setup (`libs/play/src/application/live-session/session-setup.ts`) loads campaign, pinned system module, policy, and prompt bundle
-3. `libs/play/src/application/live-session/narration-context.ts` assembles a context packet
+2. opening the live session (`OpenLiveSessionCommand`, `libs/play/src/application/commands/open-live-session.handler.ts`) loads the campaign, its pinned system module, policy and prompt bundle, and opens the GM; each turn is `PlayTurnCommand` (`play-turn.handler.ts`), the GM turn flow
+3. `GetTurnContextQuery` (`libs/play/src/application/queries/get-turn-context.handler.ts`) assembles a context packet
 4. Codex GM runs with prompt fragments plus live context
 5. Codex calls deterministic MCP tools when mechanics or durable state are involved
 6. tool results persist to SQLite
@@ -21,11 +21,11 @@ The workspace layout is in `docs/architecture/nest-nx-target.md`, section 1. Whi
 ### Use Cases
 
 - `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden/` (`StorywardenService`, whose `open()` hands out the `Storywarden` facade on the application context the app created)
-- `libs/play/src/application/live-session/` (`LiveSessions`, the session setup, startup, narration and handle), and `libs/play/src/testing/live-session.ts` (`createLiveSession`, a live session in an application context of its own, for specs)
+- `libs/play/src/application/commands/` and `queries/` (play's commands and queries: opening a live session, its opening narration, the GM turn flow, the wrap-up, campaign drafts, the turn explanation and the GM's context), `libs/play/src/application/live-session/` (`LiveSessions`, the session handles, the live sessions' runtimes, the startup step and the GM agent), and `libs/play/src/testing/live-session.ts` (`createLiveSession`, a live session in an application context of its own, for specs)
 - `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers); the apps import it into their own root modules, and specs create its application context with `createPlayApplication` (`libs/play/src/testing/play-application.ts`)
 - `libs/play/src/application/play-contexts.ts` (the campaign and session context values the services and tools take)
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
-- `libs/play/src/application/studio.ts` (`LocalStudios`)
+- `libs/play/src/application/studio/` (the campaign draft agent, which `DraftCampaignCommand` runs)
 - `libs/play/src/application/api/` (contract types)
 - `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS` and `ToolRegistries`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)

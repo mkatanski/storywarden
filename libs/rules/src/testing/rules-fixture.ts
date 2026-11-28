@@ -12,6 +12,7 @@ import { GetCompendiumEntryHandler } from '../application/queries/get-compendium
 import { GetCompendiumRecordsHandler } from '../application/queries/get-compendium-records.handler';
 import { GetPlayBundleHandler } from '../application/queries/get-play-bundle.handler';
 import { GetRelatedRecordsHandler } from '../application/queries/get-related-records.handler';
+import { SearchRulesHandler } from '../application/queries/search-rules.handler';
 import { DrizzleRulesRepository } from '../infrastructure/persistence/drizzle-rules.repository';
 import { StaticRulesSystemSource } from './rules-systems';
 
@@ -51,6 +52,7 @@ export async function openRules(...systems: RulesSystem[]): Promise<RulesFixture
       GetCompendiumRecordsHandler,
       GetRelatedRecordsHandler,
       GetPlayBundleHandler,
+      SearchRulesHandler,
       { provide: RulesRepository, useValue: rules },
       { provide: RulesSystemSource, useValue: new StaticRulesSystemSource(...systems) },
       { provide: EventLogRepository, useValue: eventLog }

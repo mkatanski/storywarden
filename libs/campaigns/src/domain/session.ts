@@ -1,9 +1,11 @@
 import { AggregateRoot } from '@storywarden/shared/domain';
+import { RecapUpdatedEvent } from './events/recap-updated.event';
 import { SceneUpdatedEvent } from './events/scene-updated.event';
 import { SessionEndedEvent } from './events/session-ended.event';
 import { SessionStartedEvent } from './events/session-started.event';
 import type { SceneState } from './scene.types';
 import type { SessionRecord, SessionStatus } from './session.types';
+import { Recap } from './value-objects/recap';
 import { Scene } from './value-objects/scene';
 
 /** What a new session is started with. */
@@ -18,7 +20,7 @@ export type NewSession = {
   previous?: Session;
 };
 
-type SessionEvent = SessionStartedEvent | SceneUpdatedEvent | SessionEndedEvent;
+type SessionEvent = SessionStartedEvent | SceneUpdatedEvent | RecapUpdatedEvent | SessionEndedEvent;
 
 /**
  * A play session of a campaign: open while it is played and closed once it ends, with the recap of
@@ -27,18 +29,20 @@ type SessionEvent = SessionStartedEvent | SceneUpdatedEvent | SessionEndedEvent;
  */
 export class Session extends AggregateRoot<SessionEvent> {
   private lifecycle: SessionStatus;
+  private currentRecap: Recap;
   private storedScene: Scene | null;
 
   private constructor(
     id: string,
     readonly campaignId: string,
     readonly title: string,
-    readonly recap: string,
+    recap: string,
     status: SessionStatus,
     scene: Scene | null
   ) {
     super(id);
     this.lifecycle = status;
+    this.currentRecap = Recap.of(recap);
     this.storedScene = scene;
   }
 
@@ -80,6 +84,11 @@ export class Session extends AggregateRoot<SessionEvent> {
     return this.lifecycle;
   }
 
+  /** What was said lately in the session, as its recap holds it. */
+  get recap(): string {
+    return this.currentRecap.text;
+  }
+
   /** The scene the session is at: the stored one, or the default scene without one. */
   get scene(): SceneState {
     return (this.storedScene ?? Scene.default()).toData();
@@ -116,6 +125,15 @@ export class Session extends AggregateRoot<SessionEvent> {
     return true;
   }
 
+  /** Adds an exchange between the player and the GM to the recap, and returns the new recap. */
+  recordExchange(playerInput: string, gmResponse: string): string {
+    const recap = this.currentRecap.withExchange(playerInput, gmResponse).text;
+
+    this.apply(new RecapUpdatedEvent(this.id, recap));
+
+    return recap;
+  }
+
   /** Closes an open session and returns true; a closed session stays as it is, and returns false. */
   end(): boolean {
     if (this.lifecycle === 'closed') {
@@ -129,6 +147,10 @@ export class Session extends AggregateRoot<SessionEvent> {
 
   protected onSceneUpdatedEvent(event: SceneUpdatedEvent): void {
     this.storedScene = Scene.of(event.scene);
+  }
+
+  protected onRecapUpdatedEvent(event: RecapUpdatedEvent): void {
+    this.currentRecap = Recap.of(event.recap);
   }
 
   protected onSessionEndedEvent(): void {

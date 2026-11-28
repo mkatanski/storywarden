@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { GameSystemRegistry, ListInstalledSystemsQuery } from '@storywarden/game-systems';
+import { ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
 import { CharacterHandles } from '../characters/campaign-characters';
 import { LiveSessions } from '../live-session/live-sessions';
@@ -12,12 +12,12 @@ import type { StorywardenContext, StorywardenOptions } from './storywarden.types
 /**
  * The use-cases facade of the application context: its system modules, its campaigns, and the
  * onboarding and session handles they open, all on the context's one connection and in its data
- * directory. The app that created the context closes it, after which none of them can be used.
+ * directory. Each operation dispatches the commands and queries of play and the other contexts.
+ * The app that created the context closes it, after which none of them can be used.
  */
 @Injectable()
 export class StorywardenService {
   constructor(
-    private readonly systems: GameSystemRegistry,
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
     private readonly characterHandles: CharacterHandles,
@@ -28,7 +28,6 @@ export class StorywardenService {
   open(options: StorywardenOptions = {}): Storywarden {
     const context: StorywardenContext = {
       options,
-      systems: this.systems,
       commandBus: this.commandBus,
       queryBus: this.queryBus,
       characterHandles: this.characterHandles,

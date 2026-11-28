@@ -43,17 +43,13 @@ export type LiveSessionOptions = AppPaths & {
    * the application context the session creates; specs pass their own.
    */
   characterRulesLookups?: CharacterRulesLookups;
+  /**
+   * The play mode of a campaign the session creates; an existing campaign plays in its own, which
+   * the GM and the draft agent read.
+   */
   playMode?: PlayMode;
   /** The runtime the GM and the draft agent run on; defaults to the configured provider. */
   agentRuntime?: AgentRuntime;
   sessionId?: string;
   sessionTitle?: string;
-};
-
-export type RuntimeTurnMetadata = { turnId: string; policyVersionId: number };
-
-/** Mutable state shared by the GM turn, the tool event metadata, and the character commands. */
-export type LiveSessionState = {
-  /** Set while a GM turn runs, so tool events carry that turn's metadata. */
-  activeRuntimeTurnMetadata: RuntimeTurnMetadata | null;
 };

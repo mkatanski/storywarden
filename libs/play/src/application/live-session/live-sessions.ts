@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { EventLogRepository } from '@storywarden/audit';
-import { LiveNarrations } from './narration';
-import { SessionHandles } from './session-handle';
+import { CommandBus } from '@nestjs/cqrs';
 import {
-  LiveSessionSetups,
-  liveSessionTargetIn,
-  type LiveSessionSetupOptions
-} from './session-setup';
-import type { LiveSession } from './live-session.types';
+  OpenLiveSessionCommand,
+  type OpenLiveSessionRequest
+} from '../commands/open-live-session.command';
+import { SessionHandles } from './session-handle';
+import type { LiveSession, LiveSessionOptions } from './live-session.types';
+
+/**
+ * What `LiveSessions.open` takes: the campaign and session to play, and what the handle asks for a
+ * new character draft's opening. The data directory, the app's paths, the agent runtime and the
+ * rules lookups are the application context's.
+ */
+export type OpenLiveSessionOptions = OpenLiveSessionRequest &
+  Pick<LiveSessionOptions, 'generateCharacterSuggestion'>;
 
 /**
  * Opens live sessions in the application context: each one plays in the context's data directory,
@@ -16,27 +22,17 @@ import type { LiveSession } from './live-session.types';
 @Injectable()
 export class LiveSessions {
   constructor(
-    private readonly setups: LiveSessionSetups,
-    private readonly narrations: LiveNarrations,
-    private readonly handles: SessionHandles,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly handles: SessionHandles
   ) {}
 
   /** Opens (or resumes) a campaign session and returns its typed handle. */
-  async open(options: LiveSessionSetupOptions): Promise<LiveSession> {
-    const target = liveSessionTargetIn(this.setups.dataDir, options);
-    const setup = await this.setups.setUp(target, options);
-    const narration = this.narrations.create(setup);
-    const { eventLog } = this;
+  async open(options: OpenLiveSessionOptions): Promise<LiveSession> {
+    const { campaignId, campaignName, playMode, sessionId, sessionTitle } = options;
+    const opened = await this.commandBus.execute(
+      new OpenLiveSessionCommand({ campaignId, campaignName, playMode, sessionId, sessionTitle })
+    );
 
-    return {
-      ...this.handles.create(setup, narration),
-      dataFile: setup.dataFile,
-      model: setup.agentRuntime.description.model,
-      runOpening: narration.runOpening,
-      listEvents(limit = 50) {
-        return eventLog.listRecent(setup.sessionId, limit).reverse();
-      }
-    };
+    return this.handles.create(opened, options.generateCharacterSuggestion);
   }
 }

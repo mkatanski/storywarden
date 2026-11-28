@@ -67,7 +67,7 @@ export function openPlayStorage(dataFile: string) {
     rulesLookups,
     characters,
     campaign,
-    narrative: createNarrativeProviders({ drizzle, transaction, eventLog, explanations })
+    narrative: createNarrativeProviders({ drizzle })
   };
 }
 

@@ -6,6 +6,7 @@ import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
 import { GetCampaignQuery } from './get-campaign.query';
 import { GetCheckpointQuery } from './get-checkpoint.query';
 import { GetSceneStateQuery } from './get-scene-state.query';
+import { GetSessionQuery } from './get-session.query';
 import { ListCampaignsQuery } from './list-campaigns.query';
 
 afterEach(closeCampaigns);
@@ -44,6 +45,19 @@ describe('the campaign queries', () => {
       id: openId,
       status: 'open'
     });
+  });
+
+  it('read a session by id, and refuse an id without one', async () => {
+    const { queryBus, campaigns, sessions } = await openCampaigns();
+    const campaignId = campaigns.create({ name: 'Ashfall', playMode: 'solo', ...system });
+    const sessionId = sessions.create({ campaignId, title: 'Session 1' });
+
+    await expect(queryBus.execute(new GetSessionQuery(sessionId))).resolves.toEqual(
+      sessions.get(sessionId)
+    );
+    await expect(queryBus.execute(new GetSessionQuery('missing'))).rejects.toThrow(
+      'Missing session: missing'
+    );
   });
 
   it("read the session's scene, or the default one", async () => {

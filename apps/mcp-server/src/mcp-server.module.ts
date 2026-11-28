@@ -1,5 +1,4 @@
 import { Module, type DynamicModule } from '@nestjs/common';
-import { CampaignsModule } from '@storywarden/campaigns';
 import type { CharacterRulesLookups } from '@storywarden/characters';
 import { PlayModule, type McpServerProcessOptions } from '@storywarden/play';
 import { McpServerArgs } from './mcp-server-args';
@@ -33,9 +32,7 @@ export class McpServerModule {
           dataFile: args.dataFile,
           systemsRoot: args.systemsRoot,
           characterRulesLookups
-        }),
-        // The campaign and session the arguments name are checked against their rows.
-        CampaignsModule
+        })
       ],
       providers: [
         { provide: McpServerArgs, useValue: new McpServerArgs(args) },

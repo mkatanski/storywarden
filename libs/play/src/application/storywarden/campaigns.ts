@@ -1,5 +1,5 @@
 import { CreateCampaignCommand, GetCampaignQuery } from '@storywarden/campaigns';
-import { GetSystemModuleQuery } from '@storywarden/game-systems';
+import { GetSystemModuleQuery, ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import type { CampaignOnboarding, CreateCampaignInput, ResumeOutcome } from '../api/handles.types';
 import type {
   CampaignNotFound,
@@ -26,7 +26,9 @@ export async function createCampaign(
   const { systemId, systemVersion, playMode } = input;
   const name = input.name.trim();
 
-  if (!findInstalledSystem(context.systems, systemId, systemVersion)) {
+  const installed = await context.queryBus.execute(new ListInstalledSystemsQuery());
+
+  if (!findInstalledSystem(installed, systemId, systemVersion)) {
     return { ok: false, error: { kind: 'system_not_installed', systemId, systemVersion } };
   }
 

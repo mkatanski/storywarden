@@ -10,19 +10,21 @@ export type SessionOpeningDeps = Pick<
   'options' | 'commandBus' | 'liveSessions'
 >;
 
-export type OpenedLiveSession = { session: LiveSession; opening: Narration };
+/** A live session on a campaign's session, and the narration that opened it. */
+export type OpenedCampaignSession = { session: LiveSession; opening: Narration };
 
 /**
  * Reuses the campaign's open session, or starts `Session N+1` with the previous session's recap
- * and scene carried over. Then opens a live session on it, in the facade's application context,
- * and runs the opening narration: `resume` for a reused session, `new_session` otherwise. A session
- * started here is ended again when setting up the live session or its opening fails, and the error
- * is rethrown; the failed session holds no connection of its own.
+ * and scene carried over (campaigns' `StartSessionCommand`). Then opens a live session on it, in the
+ * facade's application context (`OpenLiveSessionCommand`), and narrates the opening
+ * (`NarrateOpeningCommand`): `resume` for a reused session, `new_session` otherwise. A session
+ * started here is ended again (`EndSessionCommand`) when opening the live session or its narration
+ * fails, and the error is rethrown; the failed session holds no connection of its own.
  */
 export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
-): Promise<OpenedLiveSession> {
+): Promise<OpenedCampaignSession> {
   const { options, commandBus } = deps;
   const campaignContext = campaignContextOf(campaign);
   const { sessionId, title, resumed } = await commandBus.execute(

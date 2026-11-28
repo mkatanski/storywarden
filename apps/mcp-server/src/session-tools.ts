@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
+import { QueryBus } from '@nestjs/cqrs';
+import { GetCampaignQuery, GetSessionQuery } from '@storywarden/campaigns';
 import {
   assertAdvancementDerivedStateLookupConfigured,
   CharacterRulesLookups
@@ -23,8 +24,7 @@ import { McpServerArgs } from './mcp-server-args';
 export class SessionTools {
   constructor(
     private readonly args: McpServerArgs,
-    private readonly campaigns: CampaignRepository,
-    private readonly sessions: SessionRepository,
+    private readonly queryBus: QueryBus,
     private readonly systems: GameSystemRegistry,
     private readonly rulesLookups: CharacterRulesLookups,
     private readonly startup: SessionStartup,
@@ -33,13 +33,13 @@ export class SessionTools {
   ) {}
 
   /**
-   * Checks that the campaign and the session exist and fit the requested pin, runs the startup
-   * step and returns the session's tool registry. `record_narrative_influence` is listed only
-   * with a turn context file.
+   * Checks that the campaign and the session exist and fit the requested pin, through the
+   * campaigns context's queries, runs the startup step and returns the session's tool registry.
+   * `record_narrative_influence` is listed only with a turn context file.
    */
   async open(): Promise<SessionToolRegistry> {
     const { args } = this;
-    const campaign = this.campaigns.get(args.campaignId);
+    const campaign = await this.queryBus.execute(new GetCampaignQuery(args.campaignId));
 
     if (!campaign) {
       throw new Error(`Missing campaign: ${args.campaignId}`);
@@ -54,11 +54,8 @@ export class SessionTools {
       );
     }
 
-    const session = this.sessions.get(args.sessionId);
-
-    if (!session) {
-      throw new Error(`Missing session: ${args.sessionId}`);
-    }
+    // A missing session fails with `Missing session: <id>`.
+    const session = await this.queryBus.execute(new GetSessionQuery(args.sessionId));
 
     if (session.campaignId !== args.campaignId) {
       throw new Error(

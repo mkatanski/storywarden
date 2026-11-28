@@ -9,6 +9,7 @@ import { EnsureCampaignHandler } from './application/commands/ensure-campaign.ha
 import { EnsureSessionHandler } from './application/commands/ensure-session.handler';
 import { SaveCheckpointHandler } from './application/commands/save-checkpoint.handler';
 import { StartSessionHandler } from './application/commands/start-session.handler';
+import { UpdateRecapHandler } from './application/commands/update-recap.handler';
 import { UpdateSceneHandler } from './application/commands/update-scene.handler';
 import { WriteCampaignDraftHandler } from './application/commands/write-campaign-draft.handler';
 import { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
@@ -22,6 +23,7 @@ import { GetActivePolicyHandler } from './application/queries/get-active-policy.
 import { GetCampaignHandler } from './application/queries/get-campaign.handler';
 import { GetCheckpointHandler } from './application/queries/get-checkpoint.handler';
 import { GetSceneStateHandler } from './application/queries/get-scene-state.handler';
+import { GetSessionHandler } from './application/queries/get-session.handler';
 import { ListCampaignsHandler } from './application/queries/list-campaigns.handler';
 import { FileSystemCampaignPolicyFiles } from './infrastructure/file-system-campaign-policy-files';
 import { DrizzleCampaignRepository } from './infrastructure/persistence/drizzle-campaign.repository';
@@ -37,7 +39,8 @@ import { SceneTools } from './presenters/mcp/scene.tools';
  * during play; and the scene tools. Every write is a command and every read another context asks
  * for is a query, whose handlers the buses of the root module's `CqrsModule` find here: creating
  * and ensuring a campaign, drafting and activating a policy version, starting, ensuring and ending
- * a session, updating its scene, saving a checkpoint, and writing a campaign draft into canon.
+ * a session, updating its scene and its recap, saving a checkpoint, and writing a campaign draft
+ * into canon.
  */
 @Module({
   // Policy changes, scene updates and saved checkpoints are recorded in the event log; a checkpoint
@@ -58,12 +61,14 @@ import { SceneTools } from './presenters/mcp/scene.tools';
     EnsureSessionHandler,
     EndSessionHandler,
     UpdateSceneHandler,
+    UpdateRecapHandler,
     SaveCheckpointHandler,
     WriteCampaignDraftHandler,
     GetCampaignHandler,
     ListCampaignsHandler,
     GetActivePolicyHandler,
     DiffPolicyVersionsHandler,
+    GetSessionHandler,
     GetSceneStateHandler,
     GetCheckpointHandler,
     SceneTools
