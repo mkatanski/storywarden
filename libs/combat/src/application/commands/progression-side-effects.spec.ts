@@ -29,7 +29,7 @@ describe('combat command side effects', () => {
     });
   });
 
-  it('derives round-expiry contexts using combatant subjects from cadence state', async () => {
+  it('derives round-expiry contexts using combatant subjects from combat state', async () => {
     const { execute, session, effectService } = await openCombat();
 
     await execute(session, {

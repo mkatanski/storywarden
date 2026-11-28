@@ -1,10 +1,10 @@
-// The layer rule inside a library, from docs/architecture/nest-nx-target.md (section 1.6); change
-// the rule here and there together. `@nx/enforce-module-boundaries` sees only projects, so this
-// rule covers the folders inside one: `@typescript-eslint/no-restricted-imports` patterns on the
-// relative paths between the layers, and on the `@storywarden/*` paths a domain may reach. The
-// same rule keeps test support out of production code, and holds every import of another project
-// to an entry point it exports (section 1.2), which the Nx rule skips when it cannot resolve a
-// project. tools/architecture/src/layers.spec.ts and module-boundaries.spec.ts pin it.
+// The layer rule inside a library; the architecture docs describe it, so change both together.
+// `@nx/enforce-module-boundaries` sees only projects, so this rule covers the folders inside one:
+// `@typescript-eslint/no-restricted-imports` patterns on the relative paths between the layers,
+// and on the `@storywarden/*` paths a domain may reach. The same rule keeps test support out of
+// production code, and holds every import of another project to an entry point it exports, which
+// the Nx rule skips when it cannot resolve a project. tools/architecture/src/layers.spec.ts and
+// module-boundaries.spec.ts pin it.
 
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ export const LAYER_IMPORTS = {
 
 /**
  * Folders that only specs import, by library. Module examples are authoring-only: nothing on the
- * runtime path may reach the harness that runs them (section 2.2).
+ * runtime path may reach the harness that runs them.
  */
 export const SPEC_ONLY_FOLDERS = { play: ['application/module-examples'] };
 

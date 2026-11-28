@@ -109,7 +109,7 @@ function requireInStartingRoster(combatants: readonly CombatantProfile[], combat
  * counters, its elapsed time, travels and rests. Progression records are numbered per session, and
  * time, travel and rest share that sequence with the encounters, so the stream is the session and
  * the version is its last sequence number. Each command method checks the domain rules against the
- * state and the cadence definitions of the pinned module, then applies the events that record the
+ * state and the combat definitions of the pinned module, then applies the events that record the
  * change; the `on<Event>` handlers are the only code that changes the state, whether an event is
  * new or replayed from the session's records.
  */

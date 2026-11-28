@@ -69,8 +69,8 @@ function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
 
 /**
  * The narrative commands of a session of the `Ashfall` campaign, pinned to a module with
- * `definitions`, as the old `NarrativeStateService` offered them: each method takes the campaign
- * and dispatches its command or query on the bus. A second campaign, `Duskhollow`, has the
+ * `definitions`, one method per command or query: each method takes the campaign and dispatches
+ * its command or query on the bus. A second campaign, `Duskhollow`, has the
  * character `pc_2`; `Ashfall` has `pc_1`.
  */
 async function createServiceHarness(

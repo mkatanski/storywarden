@@ -30,6 +30,3 @@ export function createNarrativeProviders({ drizzle }: NarrativeProviderInputs) {
     pendingNarrativeInfluences
   };
 }
-
-/** The providers `createNarrativeProviders` builds. */
-export type NarrativeProviders = ReturnType<typeof createNarrativeProviders>;

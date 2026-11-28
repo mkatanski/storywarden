@@ -220,7 +220,7 @@ function createService() {
   );
 }
 
-describe('the resolution commands', () => {
+describe('the check commands', () => {
   it('resolves a public check and returns success_with_cost only on success', async () => {
     const service = await createService();
 

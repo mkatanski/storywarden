@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { lintWithRule, workspaceProjects, workspaceRoot } from './testing/workspace';
 
 /**
- * Pins the layer rule inside a library (`eslint/layers.mjs`, wired into `eslint.config.mjs`), from
- * docs/architecture/nest-nx-target.md, section 1.6, and the rule that only specs and `testing/`
- * folders import test support.
+ * Pins the layer rule inside a library (`eslint/layers.mjs`, wired into `eslint.config.mjs`), and
+ * the rule that only specs and `testing/` folders import test support.
  */
 
 const RULE = '@typescript-eslint/no-restricted-imports';

@@ -13,7 +13,7 @@ import { appendPolicyChange } from './append-policy-change';
  * Reads the version's policy file first, so a missing or invalid file refuses the activation; then
  * has the campaign activate the version with the file's locale, writes the lifecycle rows and the
  * campaign row, records `policy_change` and publishes `PolicyActivatedEvent`. The two writes keep
- * their own transactions, as before CQRS.
+ * their own transactions (SW-104).
  */
 @CommandHandler(ActivatePolicyVersionCommand)
 export class ActivatePolicyVersionHandler implements ICommandHandler<ActivatePolicyVersionCommand> {

@@ -9,7 +9,7 @@ import { DrizzlePendingNarrativeInfluenceRepository } from './drizzle-pending-na
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
-describe('game repositories', () => {
+describe('turn, event log and pending influence repositories', () => {
   it('stores policy version metadata and turn-linked event ids', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

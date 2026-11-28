@@ -87,7 +87,7 @@ export async function createExampleRuntime(
         kind: character.role === 'opponent' ? 'npc' : 'player',
         sheetVersion: 1,
         moduleSheet,
-        // Examples may seed derivedCache because today's runtime already depends on it.
+        // Examples may seed derivedCache, because check terms that read `derived_cache` need it.
         derivedCache: character.derivedCache
       });
     }

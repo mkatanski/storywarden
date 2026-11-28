@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { RulesSystem, RulesSystemSource } from './ports/rules-system-source.port';
 import {
@@ -73,7 +72,7 @@ export function parseRulesPack(input: unknown): ParsedRulesPack {
 }
 
 /** The id of the rules pack built from a system module: `<id>@<version>`. */
-export function rulesPackIdOf(system: Pick<RulesSystem, 'id' | 'version'>): string {
+function rulesPackIdOf(system: Pick<RulesSystem, 'id' | 'version'>): string {
   return `${system.id}@${system.version}`;
 }
 
@@ -97,19 +96,4 @@ export function createRulesPackFromModule(input: RulesSystem): RulesPack {
       recipes: input.compendium?.recipes ?? []
     }
   };
-}
-
-export function loadRulesPack(filePath: string): ParsedRulesPack {
-  const pack = parseRulesPack(JSON.parse(fs.readFileSync(filePath, 'utf8')));
-  const seenSectionIds = new Set<string>();
-
-  for (const section of pack.sections) {
-    if (seenSectionIds.has(section.id)) {
-      throw new Error(`Duplicate rules section id: ${section.id}`);
-    }
-
-    seenSectionIds.add(section.id);
-  }
-
-  return pack;
 }

@@ -111,7 +111,3 @@ export function loadModuleExampleEntries(examplesDir: string): ModuleExampleEntr
       } as const;
     });
 }
-
-export function loadModuleExamples(examplesDir: string): ModuleExample[] {
-  return loadModuleExampleEntries(examplesDir).flatMap((entry) => (entry.ok ? [entry.value] : []));
-}

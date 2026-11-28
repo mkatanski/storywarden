@@ -5,7 +5,7 @@ import { DrizzlePolicyVersionRepository } from './drizzle-policy-version.reposit
 import { DrizzleSessionRepository } from './drizzle-session.repository';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
-describe('game repositories', () => {
+describe('campaign, policy version and session repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

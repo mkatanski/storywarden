@@ -126,7 +126,7 @@ describe('buildContextPacket', () => {
     });
   });
 
-  it('keeps cadence separate from scene in the context packet', () => {
+  it('keeps the combat state (`cadence`) separate from the scene in the context packet', () => {
     const packet = buildContextPacket({
       rules: [],
       scene: {

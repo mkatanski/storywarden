@@ -12,7 +12,7 @@ function getCombatCommandSchema(): z.ZodType<CombatCommand> {
 }
 
 describe('combatCommandSchema', () => {
-  it('exports a shared cadence command schema', () => {
+  it('exports a shared combat command schema', () => {
     expect((combatTypes as Record<string, unknown>).combatCommandSchema).toBeDefined();
   });
 

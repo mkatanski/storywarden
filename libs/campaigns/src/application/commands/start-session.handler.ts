@@ -8,7 +8,7 @@ import { StartSessionCommand, type StartedSession } from './start-session.comman
 /**
  * Resumes the campaign's open session when it has one. Otherwise starts the next session, writes
  * its row, then the recap and the scene it carried over from the newest session before it, and
- * publishes `SessionStartedEvent`. The writes run without a transaction, as before CQRS.
+ * publishes `SessionStartedEvent`. The writes run without a common transaction (SW-104).
  */
 @CommandHandler(StartSessionCommand)
 export class StartSessionHandler implements ICommandHandler<StartSessionCommand> {

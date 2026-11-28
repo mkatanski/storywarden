@@ -13,8 +13,9 @@ import {
 import { turns } from './audit.schema';
 import { sessions } from './campaigns.schema';
 
-// The combat context's tables: progression records and cadence, elapsed time and counters, and the
-// encounters, travel and rests of each session.
+// The combat context's tables: progression records, each session's combat state
+// (`session_cadence_state`), elapsed time and counters, and the encounters, travel and rests of
+// each session.
 //
 // Two foreign keys are `DEFERRABLE INITIALLY DEFERRED` in the database, because an encounter and its
 // first combatant are inserted in one transaction and each references the other. Drizzle cannot

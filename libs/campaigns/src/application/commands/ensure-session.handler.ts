@@ -8,7 +8,7 @@ import { EnsureSessionCommand } from './ensure-session.command';
 /**
  * Refuses a session id another campaign's session holds. Starts the session when it does not
  * exist, gives it the default scene when it has none, writes what changed and publishes the
- * session's events. The writes run without a transaction, as before CQRS.
+ * session's events. The writes run without a common transaction (SW-104).
  */
 @CommandHandler(EnsureSessionCommand)
 export class EnsureSessionHandler implements ICommandHandler<EnsureSessionCommand> {

@@ -12,7 +12,7 @@ export const combatPin: SystemModulePin = {
 };
 
 /**
- * Cadence definitions for specs: manual initiative, one `round` counter, a `main` slot that opens
+ * Combat definitions for specs: manual initiative, one `round` counter, a `main` slot that opens
  * on each turn and a `response` slot that opens each round, two travel paces and one rest kind,
  * with the given fields on top.
  */

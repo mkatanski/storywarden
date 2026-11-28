@@ -17,5 +17,4 @@ export const runtimeSubjectRefSchema = z.discriminatedUnion('kind', [
     .strict()
 ]);
 
-export type RuntimeSubjectKind = z.infer<typeof runtimeSubjectKindSchema>;
 export type RuntimeSubjectRef = z.infer<typeof runtimeSubjectRefSchema>;

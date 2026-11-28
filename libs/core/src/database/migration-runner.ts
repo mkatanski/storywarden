@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
 import { z } from 'zod';
 import type { GameDb } from './database';
-import { prepareRowQuery } from './row-query';
+import type { RowShape } from './drizzle-queries';
+import { parseQueryResult } from './row-parsing';
 
 /**
  * The migrations, in drizzle-kit's folder format (`<timestamp>_<name>/migration.sql`). They sit
@@ -22,9 +23,15 @@ const LEGACY_TABLE = 'schema_migrations';
 const LEGACY_BASELINE = '0001_baseline.sql';
 const BASELINE = '20261128124509_baseline';
 
-const nameRowSchema = z.object({ name: z.string() });
-const databaseListRowSchema = z.object({ name: z.string(), file: z.string() });
-const foreignKeyViolationRowSchema = z.object({ table: z.string(), parent: z.string() });
+const appliedMigrationRow = { label: 'applied migration', row: z.object({ name: z.string() }) };
+const attachedDatabaseRow = {
+  label: 'attached database',
+  row: z.object({ name: z.string(), file: z.string() })
+};
+const foreignKeyViolationRow = {
+  label: 'foreign key violation',
+  row: z.object({ table: z.string(), parent: z.string() })
+};
 
 type MigrationPlan = {
   /** The legacy history exists and is replaced by Drizzle's. */
@@ -35,6 +42,15 @@ type MigrationPlan = {
   pending: MigrationMeta[];
 };
 
+/**
+ * Runs raw SQL and checks every row it returns against `shape.row`. The runner works on the
+ * connection itself: the migration histories and the pragmas it reads are not in the Drizzle
+ * schema.
+ */
+function readRows<Row>(db: GameDb, sql: string, shape: RowShape<Row>): Row[] {
+  return parseQueryResult(z.array(shape.row), db.prepare(sql).all(), shape.label);
+}
+
 function tableExists(db: GameDb, table: string): boolean {
   return (
     db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !==
@@ -43,24 +59,20 @@ function tableExists(db: GameDb, table: string): boolean {
 }
 
 function readNames(db: GameDb, table: string): Set<string> {
-  const rows = prepareRowQuery(db, {
-    label: 'applied migration',
-    row: nameRowSchema,
-    sql: `SELECT name FROM "${table}" WHERE name IS NOT NULL ORDER BY name`
-  }).all();
+  const rows = readRows(
+    db,
+    `SELECT name FROM "${table}" WHERE name IS NOT NULL ORDER BY name`,
+    appliedMigrationRow
+  );
 
   return new Set(rows.map((row) => row.name));
 }
 
 /** The absolute path SQLite resolved for the main database; empty for an in-memory database. */
 function describeLocation(db: GameDb) {
-  const main = prepareRowQuery(db, {
-    label: 'attached database',
-    row: databaseListRowSchema,
-    sql: 'PRAGMA database_list'
-  })
-    .all()
-    .find((entry) => entry.name === 'main');
+  const main = readRows(db, 'PRAGMA database_list', attachedDatabaseRow).find(
+    (entry) => entry.name === 'main'
+  );
 
   return main?.file ? `The database at ${main.file}` : 'The in-memory database';
 }
@@ -136,11 +148,7 @@ function recordMigration(db: GameDb, migration: MigrationMeta) {
 
 /** Fails the transaction when the migrations it ran left a row whose parent row is missing. */
 function assertForeignKeys(db: GameDb, pending: MigrationMeta[]) {
-  const violations = prepareRowQuery(db, {
-    label: 'foreign key violation',
-    row: foreignKeyViolationRowSchema,
-    sql: 'PRAGMA foreign_key_check'
-  }).all();
+  const violations = readRows(db, 'PRAGMA foreign_key_check', foreignKeyViolationRow);
 
   if (violations.length > 0) {
     const counts = new Map<string, number>();

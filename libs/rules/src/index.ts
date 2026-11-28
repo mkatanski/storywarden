@@ -12,7 +12,6 @@ export { RulesRepository } from './application/ports/rules.repository';
 export { IndexRulesPackCommand } from './application/commands/index-rules-pack.command';
 export { LookUpRulesCommand } from './application/commands/look-up-rules.command';
 export { SearchRulesQuery } from './application/queries/search-rules.query';
-export { createRulesPackFromModule } from './application/rules-pack';
 export type { RulesPack } from './application/rules-pack';
 export { RulesModule } from './rules.module';
 export type {

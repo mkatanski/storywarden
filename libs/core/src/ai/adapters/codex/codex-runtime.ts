@@ -80,6 +80,8 @@ async function generateWithCodex<S extends z.ZodType>(
   createClient: CreateCodexClient,
   request: StructuredRequest<S>
 ): Promise<z.output<S>> {
+  // A structured generation reads no files and writes none, so its read-only thread runs in the
+  // process's own working directory rather than a workspace of its own.
   const thread = createClient(config).startThread({
     ...SANDBOXED_THREAD,
     workingDirectory: process.cwd()
