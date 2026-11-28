@@ -53,6 +53,10 @@ export function presentSessionEnd(result: SessionEndResult): {
     return { gm: wrapUp.trim() === '' ? null : wrapUp, system: 'Session ended.' };
   }
 
+  if (result.kind === 'already_ended') {
+    return { gm: null, system: 'Session ended.' };
+  }
+
   return { gm: null, system: `GM wrap-up failed: ${result.message}\n\nSession ended.` };
 }
 

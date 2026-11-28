@@ -3049,6 +3049,100 @@ choice the sections above leave open, or had to deviate:
   entries, the published events and that a failed command logs and publishes nothing. Across the
   workspace the lines with `it(` went from 1392 to 1449 and `expect(` from 2922 to 3107.
 
+### How SW-95 applied it
+
+Campaigns on CQRS, by 7.7. Where it forced a choice the sections above leave open, or had to
+deviate:
+
+- **Aggregates.** `Campaign` (`domain/campaign.ts`) holds its pin, frozen when it is created and
+  never changed (`ensure` of an existing id keeps the stored pin), its locale and its policy
+  versions as `PolicyVersion` entities (`domain/policy-version.ts`): draft, active and superseded,
+  the names the table stores (the issue said retired), with one active. It drafts its next version,
+  numbered after the active one and every version it has, and activates a version, superseding the
+  active one and taking the locale of its policy; it refuses a version it does not have. `Session`
+  (`domain/session.ts`) holds its lifecycle and its scene, the `Scene` value object
+  (`domain/value-objects/scene.ts`, the rules of the former `coerceSceneState`): it starts with the
+  recap and the scene of the session before it, updates its scene, settles at the default scene
+  when it has none, and ends once. Both are roots that store their state (7.3).
+- **Checkpoint and canon entry are records.** Each is written once and never changes, so an
+  aggregate would only wrap its constructor (7.7, "Aggregates or not"). `SaveCheckpointHandler`
+  and `WriteCampaignDraftHandler` publish `CheckpointSavedEvent` and `CampaignDraftWrittenEvent`
+  with `EventBus.publish`, as checks does.
+- **Commands and queries.** `CreateCampaignCommand`, `EnsureCampaignCommand`,
+  `DraftPolicyVersionCommand`, `ActivatePolicyVersionCommand`, `StartSessionCommand` (the open
+  session, or the next one, `Session N`, with the carry-over), `EnsureSessionCommand`,
+  `EndSessionCommand`, `UpdateSceneCommand`, `SaveCheckpointCommand` and
+  `WriteCampaignDraftCommand`; `GetCampaignQuery`, `ListCampaignsQuery` (each campaign with its most
+  recent session, `domain/read-models/campaign-listing.read-model.ts`), `GetActivePolicyQuery`,
+  `DiffPolicyVersionsQuery`, `GetSceneStateQuery` and `GetCheckpointQuery`. The scene tools dispatch
+  four of them; play dispatches the rest, from the facade, the session opening, the live session's
+  setup, its handle, its end and the studio. `PolicyService`, `CheckpointService` and
+  `StudioService` are gone. A command or query without a campaign or session yet (creating, ensuring
+  and listing campaigns, writing a draft) takes its input alone, and `GetCheckpointQuery` takes only
+  the id, because checkpoints are stored by id alone (SW-27).
+- **What stays on the ports until SW-97.** Play's reads inside the GM turn and its context packet
+  (the session's recap and scene, the campaign row for the runtime resources, the session's title
+  for the handle) and the turn's recap write stay on the repository ports: SW-97 rebuilds the turn
+  as `PlayTurnHandler`. The module example harness seeds its campaign and session through the
+  repositories, as a fixture does, and the MCP server's `SessionTools` checks the campaign and
+  session rows through them.
+- **The facade's API.** A bus answers with a promise, so `Storywarden.createCampaign`,
+  `Storywarden.listCampaigns` and the four `SessionPolicy` methods return promises, and the TUI
+  awaits them (`routes-campaign.ts`, `routes-dialog.ts`, `routes-session.ts`, its fake facade). The
+  replies the player reads are unchanged. Inside play, `LiveSessions.open`,
+  `LiveSessionSetups.setUp` and `LocalStudios.create` became async.
+- **The studio as a command.** The draft agent stays in play (2.2): `LocalStudios` runs it and
+  dispatches `WriteCampaignDraftCommand` with the draft, so no callback crosses the bus. The handler
+  writes the file and promotes it to canon as `StudioService.generateCampaign` did, with the same
+  rollback and errors.
+- **Persisting.** The repositories keep their writes, whose transactions the SW-90 trace pins
+  (`campaigns-and-policy.transactions.spec.ts`, unchanged). A handler loads the aggregate with the
+  new `load` of `CampaignRepository` (the row and its policy version rows) or `SessionRepository`
+  (the row and its scene), calls its method, and saves the change with the repository write that
+  matches it. `create` of both repositories takes the id of the aggregate it saves.
+- **Transactions unchanged.** `CreateCampaignHandler` runs the insert, the seed and the policy file
+  in one transaction, as the facade did since SW-83. Ensuring a campaign, drafting and activating a
+  policy version, starting a session, updating a scene and saving a checkpoint keep their writes
+  outside a common transaction, as before, because section 8 keeps every boundary; 7.7, step 2,
+  would put them in one. SW-104 settles that. One case moved: a session start whose carry-over
+  write (recap or scene) fails now leaves the new session open without its carry-over, where the
+  session opening used to close it again; SW-104 covers it. Each handler loads, decides and writes in one
+  synchronous segment (`promiseTry`), so no tool call runs in between; only
+  `WriteCampaignDraftHandler` awaits, for its file writes, before the canon insert, which depends on
+  nothing they read.
+- **Two intended behaviour changes:**
+  - From SW-42: `scene_updated` carries the turn id and policy version of the turn in progress.
+    `UpdateSceneHandler` reads the turn once the update is valid and before its first write, so a
+    refused update never reads the turn context file, and with a corrupt turn context file an
+    update fails with nothing saved; `session-tools.corrupt-turn-context.spec.ts` moved
+    `update_scene_state` from the tools that ignore the turn to the ones that fail.
+    `checkpoint_saved` and `policy_change` still carry no turn, as before.
+  - From SW-55, the owner's decision: a second `end()` does nothing. `Session.end()` closes an
+    open session once, so `EndSessionCommand` on a closed or missing session writes and publishes
+    nothing. The wrap-up narration runs in play before the close, so `LiveNarrations` keeps the
+    promise of a handle's first `end()` and every later call returns it: no second narration, no
+    second event, no error, the same result. A handle whose session another handle ended (two
+    `resumeCampaign` calls on one open session) narrates and writes nothing either, and resolves
+    with the new `SessionEndResult` kind `already_ended`, which the TUI shows as "Session ended."
+    Two handles that end the same session at the same moment both find it open and both narrate,
+    because the narration is awaited before the close. `lifecycle-and-turns.spec.ts` pins a second
+    call, two overlapping ones, and a second handle.
+- **Unchanged otherwise:** the `tools/list` snapshot, the tool order (57 and 56), every error text,
+  event payload and policy file. Three paths that no caller reaches changed: `update_scene_state`
+  for a session without a row fails with `Missing session: <id>` instead of the foreign key error;
+  a campaign that a studio creates on its own gets its default policy file, as every created
+  campaign does (the live session creates its campaign before its studio); and activating a version
+  for a campaign without a row fails with the same "Cannot activate missing policy version" text,
+  now from the handler. `TuiModule`'s spec initializes its module, as the TUI's application context
+  does, so the buses know the handlers.
+- **Specs.** campaigns' `testing/` has `openCampaigns` and `closeCampaigns`, the handlers on real
+  buses over the Drizzle adapters in a data directory of their own; `createCampaignProviders`
+  builds the adapters only. The service specs run through the buses with their assertions
+  (`policy-commands.spec.ts`, `save-checkpoint.handler.spec.ts`,
+  `write-campaign-draft.handler.spec.ts`); the scene tools spec checks the commands it dispatches.
+  Across the workspace, against main after SW-93, the lines with `it(` went from 1231 to 1287 and
+  `expect(` from 3107 to 3262.
+
 ### How SW-94 applied it
 
 Characters on CQRS, in three pull requests: the runtime state of a subject (resources, effects and
@@ -3117,8 +3211,8 @@ reconciliation), then owned collections and encounter entities. The first, by 7.
   on this branch, on a copy of `reference-adventure` with an effect that rejects its slot and two
   more recoveries, and compared every result, every error text, the 32 event log rows and every
   resource and effect row: equal. Only the errors' classes differ, as in SW-91. Across the
-  workspace the lines with `it(` went from 1449 to 1497 and `expect(` from 3107 to 3268, on top of
-  SW-93.
+  workspace the lines with `it(` went from 1508 to 1556 and `expect(` from 3262 to 3423, on top of
+  SW-93 and SW-95.
 
 ### Where this spec adds to the spike
 

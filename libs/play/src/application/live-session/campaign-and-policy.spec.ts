@@ -340,11 +340,13 @@ tone:
     );
 
     await session.runGmTurn('First turn.');
-    expect(session.policy.set('judgment.failForward', 'strong')).toEqual({ version: 2 });
-    expect(session.policy.diff(1, 2)).toEqual([
+    await expect(session.policy.set('judgment.failForward', 'strong')).resolves.toEqual({
+      version: 2
+    });
+    await expect(session.policy.diff(1, 2)).resolves.toEqual([
       { path: 'judgment.failForward', from: 'off', to: 'strong' }
     ]);
-    expect(session.policy.activate(2)).toEqual({ version: 2 });
+    await expect(session.policy.activate(2)).resolves.toEqual({ version: 2 });
     await session.runGmTurn('Second turn.');
 
     expect(seenVersions).toEqual([1, 2]);
@@ -382,7 +384,7 @@ tone:
       testAppPaths
     );
 
-    expect(session.policy.show()).toEqual({
+    await expect(session.policy.show()).resolves.toEqual({
       version: 1,
       enginePolicy: {
         locale: 'en',

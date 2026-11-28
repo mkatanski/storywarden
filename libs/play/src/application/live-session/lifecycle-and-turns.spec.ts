@@ -201,6 +201,76 @@ describe('createLiveSession', () => {
     expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
   });
 
+  it('ends a session once: a second end narrates and writes nothing, and resolves with the first result', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const first = await session.end();
+    const eventsAfterFirst = session.listEvents(50);
+    const narrationsAfterFirst = scripted.inputs.length;
+    const second = await session.end();
+
+    expect(second).toEqual(first);
+    expect(scripted.inputs).toHaveLength(narrationsAfterFirst);
+    expect(session.listEvents(50)).toEqual(eventsAfterFirst);
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
+  });
+
+  it('shares one ending between two calls of end that overlap', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const [first, second] = await Promise.all([session.end(), session.end()]);
+
+    expect(second).toEqual(first);
+    expect(
+      session.listEvents(50).filter((event) => event.kind === 'session_wrap_up_started')
+    ).toHaveLength(1);
+  });
+
+  it('ends a session once across handles: a handle on a session another one ended narrates and writes nothing', async () => {
+    const dataDir = await createTempDir();
+    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const first = createScriptedAgentRuntime();
+    const second = createScriptedAgentRuntime();
+    const ending = await createLiveSession(env, { ...testAppPaths, agentRuntime: first.runtime });
+    const other = await createLiveSession(env, { ...testAppPaths, agentRuntime: second.runtime });
+    first.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    await ending.end();
+    const eventsAfterFirst = other.listEvents(50);
+
+    await expect(other.end()).resolves.toEqual({ kind: 'already_ended' });
+    expect(second.inputs).toEqual([]);
+    expect(other.listEvents(50)).toEqual(eventsAfterFirst);
+    expect(readSessionStatus(dataDir, other.session.id)).toBe('closed');
+  });
+
   it('closes the session row and returns wrap_up_failed when the wrap-up narration throws', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();

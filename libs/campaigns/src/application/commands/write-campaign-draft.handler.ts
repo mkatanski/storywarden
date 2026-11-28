@@ -1,71 +1,45 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Injectable } from '@nestjs/common';
-import type { PlayMode } from '../domain/play-mode.types';
+import { CommandHandler, EventBus, type ICommandHandler } from '@nestjs/cqrs';
 import {
   isPathInside,
   PathEscapeError,
   resolveContainedRealPath
 } from '@storywarden/core/filesystem';
-import { CanonRepository } from './ports/canon.repository';
-
-/** A campaign draft as its generator writes it. */
-export type CampaignDraft = {
-  slug: string;
-  title: string;
-  synopsis: string;
-};
-
-/** Writes a campaign draft for a theme; play passes its draft agent. */
-export type GenerateCampaignDraft = (input: {
-  theme: string;
-  playMode: PlayMode;
-}) => Promise<CampaignDraft>;
-
-/** What `StudioService.generateCampaign` drafts, where it writes it, and whose canon it joins. */
-export type GenerateCampaignInput = {
-  /** The folder the draft's own folder is written under. */
-  rootDir: string;
-  theme: string;
-  playMode: PlayMode;
-  generateDraft: GenerateCampaignDraft;
-  /**
-   * The campaign whose canon the written draft joins as a `campaign_draft`; without one, the
-   * draft is only written.
-   */
-  promoteToCampaignId?: string;
-};
-
-/** A written campaign draft: its file, slug and title, and the canon entry it joined, if any. */
-export type GeneratedCampaign = {
-  files: string[];
-  slug: string;
-  title: string;
-  canonEntryId: string | undefined;
-  canonPromoted: boolean;
-};
+import { CampaignDraftWrittenEvent } from '../../domain/events/campaign-draft-written.event';
+import { InvalidCampaignDraftError } from '../../domain/invalid-campaign-draft.error';
+import { CanonRepository } from '../ports/canon.repository';
+import {
+  WriteCampaignDraftCommand,
+  type WrittenCampaignDraft
+} from './write-campaign-draft.command';
 
 const CAMPAIGN_PATH_ESCAPE_MESSAGE = 'Generated campaign path must stay under rootDir';
 
 function assertValidSlug(slug: string): string {
   if (!/^[a-zA-Z0-9-]+$/.test(slug)) {
-    throw new Error('Generated campaign slug must be a single safe path segment');
+    throw InvalidCampaignDraftError.unsafeSlug();
   }
 
   return slug;
 }
 
 /**
- * Writes a generated campaign draft to `<rootDir>/<slug>/campaign.md`, then promotes it to the
- * canon of the campaign the call names, if it names one. A failed promotion removes the written
- * draft again.
+ * Writes the draft's file, never over another draft's, then promotes it to the canon of the
+ * campaign the command names, if it names one, and publishes `CampaignDraftWrittenEvent`. A failed
+ * promotion removes the written draft again. A canon entry is written once and never changes, so
+ * it is a record, not an aggregate. The file writes are awaited before the canon insert, which
+ * depends on nothing they read.
  */
-@Injectable()
-export class StudioService {
-  constructor(private readonly canon: CanonRepository) {}
+@CommandHandler(WriteCampaignDraftCommand)
+export class WriteCampaignDraftHandler implements ICommandHandler<WriteCampaignDraftCommand> {
+  constructor(
+    private readonly canon: CanonRepository,
+    private readonly eventBus: EventBus
+  ) {}
 
-  async generateCampaign(input: GenerateCampaignInput): Promise<GeneratedCampaign> {
-    const draft = await input.generateDraft({ theme: input.theme, playMode: input.playMode });
+  async execute({ input }: WriteCampaignDraftCommand): Promise<WrittenCampaignDraft> {
+    const { draft } = input;
     const rootDir = path.resolve(input.rootDir);
     const slug = assertValidSlug(draft.slug);
     const dir = path.resolve(rootDir, slug);
@@ -91,7 +65,7 @@ export class StudioService {
       });
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-        throw new Error(`Campaign draft already exists for slug: ${slug}`, { cause: error });
+        throw InvalidCampaignDraftError.slugTaken(slug, error);
       }
 
       throw error;
@@ -114,6 +88,16 @@ export class StudioService {
       await fs.rmdir(dir).catch(() => undefined);
       throw error;
     }
+
+    this.eventBus.publish(
+      new CampaignDraftWrittenEvent(
+        slug,
+        file,
+        input.promoteToCampaignId === undefined || canonEntryId === undefined
+          ? null
+          : { campaignId: input.promoteToCampaignId, canonEntryId }
+      )
+    );
 
     return {
       files: [file],

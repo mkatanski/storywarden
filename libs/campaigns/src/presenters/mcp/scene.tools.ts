@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { promiseTry } from '@storywarden/shared/util';
-import { EventLogRepository } from '@storywarden/audit';
-import { CheckpointService } from '../../application/checkpoint.service';
-import { CheckpointRepository } from '../../application/ports/checkpoint.repository';
-import { SessionRepository } from '../../application/ports/session.repository';
-import { coerceSceneState, DEFAULT_SCENE_STATE } from '../../application/session-records';
+import { SaveCheckpointCommand } from '../../application/commands/save-checkpoint.command';
+import { UpdateSceneCommand } from '../../application/commands/update-scene.command';
+import { GetCheckpointQuery } from '../../application/queries/get-checkpoint.query';
+import { GetSceneStateQuery } from '../../application/queries/get-scene-state.query';
 import {
   characterSummaryOutputSchema,
   matchesSchema,
@@ -63,16 +62,14 @@ const loadCheckpointOutput = z.object({
 });
 
 /**
- * The tools for the session's scene state, logged in its event log, and its checkpoints, which the
- * checkpoint service saves.
+ * The tools for the session's scene, whose updates the session's event log records, and its
+ * checkpoints. Each dispatches a command or a query of the campaigns context.
  */
 @Injectable()
 export class SceneTools {
   constructor(
-    private readonly sessions: SessionRepository,
-    private readonly checkpointService: CheckpointService,
-    private readonly checkpoints: CheckpointRepository,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -85,7 +82,7 @@ export class SceneTools {
     _input: z.output<typeof getSceneStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof sceneStateSchema>> {
-    return promiseTry(() => this.currentScene(session.sessionId));
+    return this.queryBus.execute(new GetSceneStateQuery(session));
   }
 
   @Tool({
@@ -94,19 +91,13 @@ export class SceneTools {
     input: updateSceneStateInput,
     output: updateSceneStateOutput
   })
-  updateSceneState(
+  async updateSceneState(
     patch: z.output<typeof updateSceneStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof updateSceneStateOutput>> {
-    return promiseTry(() => {
-      const { sessionId } = session;
-      const scene = coerceSceneState(patch, this.currentScene(sessionId));
+    const scene = await this.commandBus.execute(new UpdateSceneCommand(session, patch));
 
-      this.sessions.setSceneState(sessionId, scene);
-      this.eventLog.append(sessionId, 'scene_updated', scene);
-
-      return { ok: true as const, scene };
-    });
+    return { ok: true as const, scene };
   }
 
   @Tool({
@@ -115,13 +106,13 @@ export class SceneTools {
     input: saveCheckpointInput,
     output: saveCheckpointOutput
   })
-  saveCheckpoint(
+  async saveCheckpoint(
     { label }: z.output<typeof saveCheckpointInput>,
     session: SessionContext
   ): Promise<z.output<typeof saveCheckpointOutput>> {
-    return promiseTry(() => ({
-      checkpointId: this.checkpointService.save(session, label)
-    }));
+    return {
+      checkpointId: await this.commandBus.execute(new SaveCheckpointCommand(session, label))
+    };
   }
 
   @Tool({
@@ -130,21 +121,15 @@ export class SceneTools {
     input: loadCheckpointInput,
     output: loadCheckpointOutput
   })
-  loadCheckpoint({
+  async loadCheckpoint({
     checkpointId
   }: z.output<typeof loadCheckpointInput>): Promise<z.output<typeof loadCheckpointOutput>> {
-    return promiseTry(() => {
-      const checkpoint = this.checkpoints.load(checkpointId);
+    const checkpoint = await this.queryBus.execute(new GetCheckpointQuery(checkpointId));
 
-      if (checkpoint !== null && !matchesSchema(checkpointSnapshotSchema, checkpoint)) {
-        throw new Error(`Invalid checkpoint snapshot: ${checkpointId}`);
-      }
+    if (checkpoint !== null && !matchesSchema(checkpointSnapshotSchema, checkpoint)) {
+      throw new Error(`Invalid checkpoint snapshot: ${checkpointId}`);
+    }
 
-      return { checkpoint };
-    });
-  }
-
-  private currentScene(sessionId: string) {
-    return this.sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+    return { checkpoint };
   }
 }

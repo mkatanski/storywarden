@@ -11,7 +11,10 @@ import { TuiModule } from './tui.module';
 const tempDirs: string[] = [];
 const openModules: TestingModule[] = [];
 
-/** The TUI's root module on a fresh data directory, with the paths a bundle resolves. */
+/**
+ * The TUI's root module on a fresh data directory, with the paths a bundle resolves, initialized
+ * as the TUI's application context is, so the buses know the handlers.
+ */
 async function compileTuiModule() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-module-'));
   tempDirs.push(dataDir);
@@ -21,6 +24,7 @@ async function compileTuiModule() {
     ]
   }).compile();
   openModules.push(moduleRef);
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -39,7 +43,7 @@ describe('TuiModule', () => {
       'example-fantasy@0.2.0',
       'reference-adventure@0.1.0'
     ]);
-    expect(storywarden.listCampaigns()).toEqual([]);
+    await expect(storywarden.listCampaigns()).resolves.toEqual([]);
     expect(moduleRef.get(McpServerEntry).path).toBe(testAppPaths.mcpServerEntry);
   });
 
@@ -49,7 +53,9 @@ describe('TuiModule', () => {
 
     await moduleRef.close();
 
-    expect(() => storywarden.listCampaigns()).toThrow('The database connection is not open');
+    await expect(storywarden.listCampaigns()).rejects.toThrow(
+      'The database connection is not open'
+    );
     await expect(moduleRef.close()).resolves.toBeUndefined();
   });
 });
