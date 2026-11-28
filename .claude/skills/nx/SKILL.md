@@ -12,55 +12,45 @@ and use context7 (`/websites/nx_dev`) or `nx <command> --help` for anything not 
 
 ## This repo
 
-The repo is moving to an Nx monorepo of NestJS apps; the layout move has landed (SW-75).
+Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
 
-Decided by the owner:
+- **Projects**: apps `tui` (the ink terminal app), `mcp-server` (the MCP stdio server for one
+  session) and `module-check` (a CLI on a Nest application context), none of them HTTP, plus the
+  e2e project `apps/mcp-server-e2e`; one library per bounded context in `libs/` (`campaigns`,
+  `characters`, `combat`, `checks`, `narrative`, `rules`, `audit`, `game-systems`, `play`), plus
+  `core`, `shared` and `plugins/dnd5e-srd-v1`; `tools/architecture` holds the specs that pin the
+  boundaries. Each is named `@storywarden/<name>`. Some persisted and external names keep older
+  words (`cadence`, `resolution`; `docs/architecture/design.md` 3.2).
+- **Each project** has a `package.json` (its name, `exports` mapping its entry points to source,
+  its tags in `nx`), a `tsconfig.json` and a `vitest.config.mts` that calls
+  `tools/build/vitest-project.ts`. npm workspaces link the projects, and each app bundles them
+  with rolldown (`apps/<app>/rolldown.config.ts` over `tools/build/app-bundle.ts`).
+- **Plugins in `nx.json`**: `@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`),
+  `@nx/vitest` twice (`test`, and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`).
+  Play's `test` and the e2e project's `e2e` depend on `@storywarden/mcp-server:build`;
+  `module-check` has a `check-modules` target. `"analytics": false`, because without a value Nx 24
+  asks for analytics consent on its first run in a terminal and `npm run dev` would stop at the
+  prompt.
+- **TS solution setup**: `composite` and `emitDeclarationOnly` in `tsconfig.base.json`, a
+  solution `tsconfig.json` at the root and in each project (referencing `tsconfig.lib.json` or
+  `tsconfig.app.json`, and `tsconfig.spec.json`), declarations in each project's git-ignored
+  `out-tsc/`. `typecheck` is `tsc --build --emitDeclarationOnly` after `^typecheck`, which
+  `targetDefaults` prefix with deleting the project's `out-tsc/`, so Nx's cache key, not `tsc`'s
+  timestamp test, decides when a project is checked again. Run `npx nx sync` after changing
+  dependencies between projects; CI runs `nx sync:check`.
+- **The root `package.json`** is the Nx project `codex-dm` (`scope:tooling`, `type:tooling`),
+  which lints the workspace tooling and type-checks `tools/build/` and the config files
+  (`tsconfig.tools.json`).
+- **Boundaries**: `eslint.config.mjs` holds the `depConstraints` and `eslint/layers.mjs`
+  generates the layer rule inside each library; both run through `nx run-many -t lint`.
+- **The rest**: npm workspaces with `package-lock.json`, Node 26 (`.nvmrc`), Prettier, GitHub
+  Actions without Nx Cloud and without a cache step. The regression guards: the full CI set, the
+  golden session, the MCP stdio spec with its `tools/list` snapshot, the tool-order spec
+  (`libs/play/src/application/tool-server/tool-providers.spec.ts`) and `module:check`.
 
-- **Nx monorepo**: runnable programs in `apps/`, bounded contexts in `libs/`, boundaries
-  enforced by tags and `@nx/enforce-module-boundaries`.
-- **Context names**: `campaigns`, `characters`, `combat` (today `cadence`), `checks` (today
-  `resolution`), `narrative`, `rules`, `audit`, `game-systems`, `play` (the live session).
-- **NestJS file suffixes**, **imports without the `.js` suffix**, **Drizzle ORM**, **event
-  sourcing only for combat**.
-- **ESLint** stays on typescript-eslint `strictTypeChecked`; nothing is relaxed except
-  `no-extraneous-class` with `allowWithDecorator`.
-- **Tests** colocated as `*.spec.ts`, no top-level `tests/` folder at the end, e2e tests in Nx
-  e2e projects.
-
-The target layout is decided in `docs/architecture/nest-nx-target.md` (section 1): apps `tui`
-(the ink terminal app), `mcp-server` (the MCP stdio server for one session) and `module-check`
-(a CLI on a Nest application context), none of them HTTP, plus the e2e project `mcp-server-e2e`; one library
-per bounded context, plus `core` (config, database, AI runtime, MCP plumbing), `shared` (shared
-kernel, domain bases, utilities) and `plugins/dnd5e-srd-v1`. That document fixes the project
-names, the `@storywarden/...` import paths, the tags and `depConstraints`, the layer rule inside
-each library (`eslint/layers.mjs`, not one library per layer), and the specs in
-`tools/architecture/` that pin them. Its section 14 records the toolchain from the
-spike (SW-73): ESM, rolldown per app, the TS solution setup, Vitest 5 on Vite 8, lint and CI
-through Nx. `CLAUDE.md` ("Key Paths") describes the code as it is.
-
-Since SW-75 the code lives in the projects of the spec's 1.2: each has a `package.json` (its name,
-`exports` mapping its entry points to source, its tags in `nx`), a `tsconfig.json` and a
-`vitest.config.mts` that calls `tools/build/vitest-project.ts`; npm workspaces link them, and the
-apps bundle them with rolldown (`tools/build/app-bundle.ts`). `nx.json` registers
-`@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`), `@nx/vitest` twice (`test`,
-and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`). Since SW-102 the repo is in the
-TS solution setup: `composite` and `emitDeclarationOnly` in `tsconfig.base.json`, a solution
-`tsconfig.json` at the root and in each app and library (referencing `tsconfig.lib.json` or
-`tsconfig.app.json`, and `tsconfig.spec.json`), declarations in each project's `out-tsc/`, and
-`typecheck` as `tsc --build --emitDeclarationOnly` after `^typecheck`, which `targetDefaults`
-prefix with deleting the project's `out-tsc/`, so Nx's cache key, not `tsc`'s timestamp test,
-decides when a project is checked (spec, section 14, "How SW-102 applied it"). Run `npx nx sync` after changing dependencies between projects. The root `package.json` stays the Nx
-project `codex-dm` (tags `scope:tooling`, `type:tooling`), which lints the workspace tooling and
-type-checks `tools/build/` and the config files (`tsconfig.tools.json`). Since SW-76, `eslint.config.mjs` holds the `depConstraints` of the spec's 1.4
-and `eslint/layers.mjs` the layer rule of 1.6; both run through `nx run-many -t lint`. Play's `test`
-and the `e2e` target depend on `@storywarden/mcp-server:build`; `module-check` has a
-`check-modules` target. `nx.json` sets `"analytics": false`: without a value, Nx 24 asks for
-analytics consent on its first run in a terminal, which would stop `npm run dev` at a prompt.
-
-The rest of the setup, which the move keeps unless an issue says otherwise: npm workspaces with
-`package-lock.json`, Node 26, Prettier, GitHub Actions without Nx Cloud. The regression guards
-keep passing throughout: the full CI set, the golden session test, the MCP stdio test with its
-`tools/list` snapshot, the tool-table order test and `module:check`.
+The repo's own conventions win over this skill. The `storywarden-architecture` skill summarizes
+them; `docs/architecture/design.md` holds them in full: the projects (1.2), the tags and
+`depConstraints` (1.4), the layer rule (1.6), the tests (9) and the toolchain (10).
 
 ## Rules that prevent most bugs
 

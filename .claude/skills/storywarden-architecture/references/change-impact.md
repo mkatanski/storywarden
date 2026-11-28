@@ -1,0 +1,200 @@
+# Change impact
+
+Which specs and docs each kind of change must keep green. Read it before you finish a change:
+find every heading that matches what you touched, run the specs it lists
+(`npx nx test @storywarden/<project> -- <path relative to the project>`; e2e specs with
+`npx nx e2e @storywarden/mcp-server-e2e -- <path>`), then run the full verification set in
+`CLAUDE.md`. A change that matches several headings needs all of their lists.
+
+## Contents
+
+- App root modules, the facade, play's providers, `PlayModule`, core modules
+- A campaigns command, query, handler, aggregate, port or adapter
+- A characters command, query, handler, aggregate, service, port or adapter
+- A combat or checks command, query, handler, aggregate, port or adapter
+- Narrative state
+- Rules lookups
+- Event log and audit
+- Prompt or policy loading
+- MCP tools, the decorator, the registry, the Codex or MCP SDK
+- The AI runtime port, its config or an adapter
+- The Drizzle schema, migrations, the transaction runner, the query helpers
+- Module authoring contracts
+- A system module under `systems/`
+- A plugin, the advancement provider contract or the provider registry
+- Projects and import rules
+- The toolchain
+- Docs that change with the code
+
+## App root modules, the facade, play's providers, `PlayModule`, core modules
+
+- `libs/play/src/play.module.spec.ts`, `libs/core/src/{config,database,ai}/*.module.spec.ts` and
+  every context's module spec, `libs/{audit,rules,characters,combat,checks,campaigns,narrative,game-systems}/src/*.module.spec.ts`
+- `libs/play/src/application/tool-server/tool-providers.spec.ts` and `tool-registries.spec.ts`,
+  and `libs/play/src/application/live-session/session-startup.spec.ts`
+- `libs/play/src/application/live-session/*.spec.ts` and the specs of play's handlers,
+  `libs/play/src/application/{commands,queries}/*.spec.ts`
+- `libs/play/src/application/storywarden/storywarden.service.spec.ts`
+- `libs/play/src/application/live-session/gm/*.spec.ts`
+- `apps/tui/src/tui.module.spec.ts` and `apps/tui/src/controller/*.spec.ts`
+- `apps/mcp-server/src/mcp-server.module.spec.ts` (its root module imports `PlayModule`) and
+  `apps/mcp-server-e2e/src/golden-session.spec.ts`
+
+## A campaigns command, query, handler, aggregate, port or adapter
+
+Includes `CampaignsModule`.
+
+- `libs/campaigns/src/**/*.spec.ts`, including `campaigns.module.spec.ts`
+- `libs/play/src/application/live-session/*.spec.ts`, `libs/play/src/application/commands/*.spec.ts`,
+  `libs/play/src/application/storywarden/storywarden.service.spec.ts` and
+  `libs/play/src/play.module.spec.ts`
+- `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` (which tools read the turn)
+  and `apps/tui/src/controller/*.spec.ts`
+
+## A characters command, query, handler, aggregate, service, port or adapter
+
+Includes `CharactersModule`.
+
+- `libs/characters/src/**/*.spec.ts`, including `characters.module.spec.ts`
+- `libs/game-systems/src/bundled-systems/characters/*.spec.ts` (characters on real system
+  modules) and `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts`
+- `libs/play/src/application/characters/*.spec.ts`, `libs/play/src/application/live-session/*.spec.ts`,
+  `libs/play/src/application/module-examples/runner*.spec.ts` (the example harness dispatches the
+  resource, effect and recovery commands) and `libs/play/src/play.module.spec.ts`
+- the module specs of the libraries that import `CharactersModule`,
+  `libs/{combat,checks,campaigns,narrative}/src/*.module.spec.ts`
+
+## A combat or checks command, query, handler, aggregate, port or adapter
+
+Includes `CombatModule` and `ChecksModule`.
+
+- `libs/combat/src/**/*.spec.ts` and `libs/checks/src/**/*.spec.ts`, including their module specs
+- `libs/game-systems/src/bundled-systems/dnd5e-basic/runtime-mechanics.spec.ts` and
+  `libs/play/src/application/module-examples/runner*.spec.ts`
+- `libs/play/src/play.module.spec.ts`, `libs/play/src/application/tool-server/tool-registries.spec.ts`
+  and `libs/play/src/application/live-session/*.spec.ts`
+- For combat's event store or read model: the replay specs in
+  `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
+
+## Narrative state
+
+A narrative command, query, handler, aggregate, port or adapter, or `NarrativeModule`.
+
+- `libs/narrative/src/**/*.spec.ts`, including `narrative.module.spec.ts` and
+  `presenters/mcp/narrative-state.tools.spec.ts`
+- `libs/play/src/application/live-session/*.spec.ts` and `libs/play/src/play.module.spec.ts`
+
+## Rules lookups
+
+- `libs/rules/src/infrastructure/persistence/drizzle-rules.repository.spec.ts`,
+  `libs/rules/src/application/**/*.spec.ts` and `libs/rules/src/rules.module.spec.ts`
+- `libs/play/src/application/live-session/*.spec.ts`
+
+## Event log and audit
+
+- `libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.spec.ts` and
+  `libs/audit/src/audit.module.spec.ts`
+- `libs/audit/src/domain/owner-audit.spec.ts` and `libs/audit/src/application/**/*.spec.ts`
+- `libs/play/src/application/live-session/*.spec.ts`
+
+## Prompt or policy loading
+
+- `libs/campaigns/src/infrastructure/campaign-policy.loader.spec.ts` and
+  `libs/campaigns/src/application/commands/policy-commands.spec.ts`
+- `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
+- `libs/play/src/application/live-session/gm/gm-input.spec.ts`
+- `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts`
+
+## MCP tools, the decorator, the registry, the Codex or MCP SDK
+
+A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/codex-sdk` or
+`@modelcontextprotocol/sdk`.
+
+- `apps/mcp-server/src/*.spec.ts`: `server.spec.ts` (the registration loop),
+  `mcp-server.module.spec.ts` and the session's specs `session-tools.*.spec.ts`
+- `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` with the `tools/list` snapshot in
+  `apps/mcp-server-e2e/src/__snapshots__/tools-list.json` (update with `-u`, review the diff)
+- `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, and
+  the 56 without a turn context)
+- `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
+- `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
+- `libs/core/src/ai/adapters/codex/*.spec.ts`
+- `docs/codex-runtime-notes.md`
+
+## The AI runtime port, its config or an adapter
+
+- `libs/core/src/ai/**/*.spec.ts`
+- `libs/play/src/application/live-session/gm/*.spec.ts`
+- `libs/play/src/application/studio/draft-agent.spec.ts`
+- `apps/mcp-server-e2e/src/*.spec.ts`
+- `docs/architecture/ai-adapters.md`
+
+## The Drizzle schema, migrations, the transaction runner, the query helpers
+
+Includes the migration runner.
+
+- `libs/core/src/database/*.spec.ts` and `libs/core/src/database/schema/schema.spec.ts` (the
+  schema against the baseline and the newest snapshot)
+- `libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts`
+- `apps/mcp-server-e2e/src/legacy-database.spec.ts` and `golden-session.spec.ts`
+- Review every generated migration; write by hand one that rebuilds a table with a `DEFERRABLE`
+  foreign key or touches an FTS5 table (`persistence.md`, design doc 8.3)
+
+## Module authoring contracts
+
+- `libs/game-systems/src/application/authoring/module-check*.spec.ts`,
+  `libs/game-systems/src/application/queries/*.spec.ts`, `apps/module-check/src/main.spec.ts`
+  and `apps/module-check/src/module-check.module.spec.ts`
+- `libs/game-systems/src/infrastructure/system-module.loader*.spec.ts`
+- `libs/play/src/application/module-examples/runner*.spec.ts`
+
+## A system module under `systems/`
+
+- `npm run module:check` (or `npm run module:check -- <system-id>@<version>`)
+- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `dnd5e-basic`, and
+  `libs/play/src/application/module-examples/runner*.spec.ts`
+- The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
+
+## A plugin, the advancement provider contract or the provider registry
+
+- `libs/plugins/**/*.spec.ts`
+- `libs/characters/src/application/advancement/*.spec.ts` and
+  `libs/characters/src/infrastructure/persistence/drizzle-character-derived-state.repository.spec.ts`
+- `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`,
+  `game-system-registry.spec.ts` and `libs/game-systems/src/game-systems.module.spec.ts`
+- `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
+- `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and
+  `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
+
+## Projects and import rules
+
+Adding, moving or renaming a project, or changing the import rules.
+
+- each project's `package.json` (`exports`, tags) and `tsconfig.json`, and `npx nx show projects`
+- `npx nx sync` (CI runs `nx sync:check`)
+- the `depConstraints` in `eslint.config.mjs` and the lists in `eslint/layers.mjs`
+- `tools/architecture/src/*.spec.ts` (`module-boundaries.spec.ts`, `layers.spec.ts`,
+  `no-type-import-injection.spec.ts`)
+- `docs/architecture/design.md` sections 1.2, 1.4 and 1.6, and `context-map.md`
+
+## The toolchain
+
+`nx.json`, a project's `package.json`, tsconfig files or `vitest.config.mts`, an app's
+`rolldown.config.ts`, or `tools/build/`.
+
+- `npm run dev` on a real terminal: the TUI renders and takes keys
+- `apps/mcp-server-e2e/src/*.spec.ts` and `libs/play/src/application/tool-server/launch.spec.ts`,
+  which start or check the MCP server bundle
+- `npm run module:check`, which runs the module-check bundle
+- `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
+
+## Docs that change with the code
+
+When a change makes one of these wrong, fix it in the same change:
+
+- `CLAUDE.md` (status, key paths, rules, commands) and this skill (the reference that covers the
+  area, and this file's lists)
+- `docs/architecture/design.md` for a design decision, `docs/architecture/overview.md` for the
+  runtime flow, `docs/architecture/invariants.md` for an invariant
+- `docs/current-state.md` and `README.md` for what the platform can do
+- `docs/codex-runtime-notes.md` for anything Codex sees or launches

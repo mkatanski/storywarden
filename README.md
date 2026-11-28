@@ -1,24 +1,53 @@
-# Codex DM
+# Storywarden
 
-Local terminal-first AI dungeon master built with TypeScript, SQLite, the Codex SDK, and a local MCP tool bridge for deterministic game state.
+Storywarden is a local, terminal-first AI game master. One GM voice, run through the Codex SDK, narrates and paces the game, while deterministic local tools own the mechanics: dice, checks, resources, combat, time and narrative state. Every durable change goes through a tool, persists in SQLite and stays auditable, including the rolls the players do not see.
 
-## Commands
+The npm package, the MCP server name (`codex_dm`) and the default data folder (`.codex-dm-data`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`).
 
-Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use` picks it up.
+## Status
 
-- `npm install`
-- `npm run dev` (builds the TUI and the MCP server, then starts the TUI)
-- `npm run module:check -- reference-adventure@0.1.0`
-- `npm test`
-- `npm run check`
-- `npm run lint`
-- `npm run format` (or `npm run format:check`)
+The platform is finished: the live GM runtime, the deterministic MCP tools, SQLite persistence, versioned system modules, file-backed campaign policy and prompts, character creation and YAML export, structured checks, resources, effects, recovery, combat and time, narrative state, owner audit, and module authoring support with `module:check`.
 
-The repo is an [Nx](https://nx.dev) workspace: the apps live in `apps/` and the code, by bounded context, in libraries in `libs/`, with each spec next to the code it tests. The scripts above run Nx targets: each app is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test e2e build check-modules` runs every check at once, and `npx nx test @storywarden/combat` the specs of one library. Arguments after `--` go to Vitest, with paths relative to the project: `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`.
+The first D&D content is a narrow slice, not a finished D&D game. `dnd5e-basic@1.0.0` is SRD-backed and covers Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It still needs manual live-play proof through the GM runtime. `docs/current-state.md` has the details and the limits.
 
-CI runs Prettier and those Nx targets on pull requests to `main` (the tasks a change affects) and on pushes to `main` (all of them).
+The repo ships three system modules in `systems/<system-id>/<version>/`:
+
+- `example-fantasy@0.2.0`: a minimal smoke pack
+- `reference-adventure@0.1.0`: a reference pack that shows practical authoring patterns, with authoring-only `examples/`
+- `dnd5e-basic@1.0.0`: the focused SRD-backed D&D slice (`systems/dnd5e-basic/1.0.0/README.md`)
+
+## Requirements
+
+- Node.js 26 or newer. `.nvmrc` pins the version that development and CI use, so `nvm use` picks it up, and `package.json` declares it in `engines`.
+- Your own OpenAI authentication: a ChatGPT login for Codex (the default, `codex_subscription`) or an API key (`openai_api`). The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
+- A real terminal: the TUI needs a TTY.
+
+## Getting Started
+
+```sh
+nvm use
+npm ci
+npx codex login   # the Codex CLI that @openai/codex-sdk bundles; skip it in openai_api mode
+npm run dev
+```
+
+`npm run dev` builds the TUI and the MCP server bundles, then starts the TUI. Create a campaign with `/campaign create`, then play by typing free text; slash commands control everything else.
 
 `main` only changes through squash-merged pull requests. After cloning, run `git config core.hooksPath .githooks` once to enable the `pre-push` hook that blocks pushes to `main`.
+
+## Scripts
+
+- `npm run dev`: build and start the TUI
+- `npm test`: every project's specs and the end-to-end specs
+- `npm run check`: type checking
+- `npm run lint`: ESLint
+- `npm run format` (or `npm run format:check`): Prettier
+- `npm run module:check`: validate every module in `systems/`; `npm run module:check -- reference-adventure@0.1.0` checks one
+- `npm run test:watch`: Vitest in watch mode over every project
+
+Before a change is done, run the full set: `npm run format:check`, `npm run lint`, `npm run check`, `npm test` and `npm run module:check`. CI runs Prettier and the same checks on pull requests to `main` (the tasks a change affects) and on pushes to `main` (all of them). `docs/testing.md` explains the test layout and the targeted runs.
+
+## Playing
 
 In the live REPL:
 
@@ -56,7 +85,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
-A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
+`.env.example` lists them. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
 ### Local database
 
@@ -76,7 +105,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 ## Features
 
 - Codex SDK live GM runtime with local subscription or API-backed auth
-- deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, cadence, and narrative state
+- deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, combat and time, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`
 - per-campaign module pinning, locale, versioned policy files, and next-turn policy activation
@@ -85,7 +114,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - generic resolution primitives for checks, saves, attacks, and contests
 - passive, hidden-roll, auto-resolution, and success-with-cost semantics
 - persistent resources, effects, recoveries, and progression-aware expiry
-- progression-ledger-driven cadence for combat, initiative, time, travel, and rest hooks
+- combat, initiative, time, travel and rest, recorded in a progression ledger
 - durable narrative state for refs, relationships, consequences, threads, and narrative influence
 - durable turn identities linked to policy versions
 - owner-facing `/audit` and `/explain-turn` explanations without exposing hidden rulings during play
@@ -97,28 +126,39 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - terminal-independent use cases (`libs/play/`) with the ink TUI as a thin app on top (`apps/tui/`), explicit campaign/session lifecycle, and persistent live sessions
 - checkpoint, event-log, and scene-state recovery
 
-System modules are authored and validated directly in `systems/<system-id>/<version>/`.
-The repo ships a minimal smoke pack at `systems/example-fantasy/0.2.0/` and a richer
-reference pack at `systems/reference-adventure/0.1.0/`. Only the reference pack uses
-authoring-only `examples/` files that run through the shared module example harness.
+## Architecture
 
-## Next Steps
+The repo is an [Nx](https://nx.dev) workspace of TypeScript projects. Runnable programs live in `apps/`: the ink TUI (`apps/tui/`), the MCP stdio server that Codex launches for each GM session (`apps/mcp-server/`), and the module checker (`apps/module-check/`). The code lives in `libs/`, one library per bounded context (audit, rules, characters, combat, checks, campaigns, narrative, game-systems and play), plus `core` and `shared` and the system-specific plugins in `libs/plugins/`.
 
-The platform is ready for the first serious game module.
+Each library is a NestJS module, and each app runs on a Nest application context of its own root module. Inside a library the code sits in four layers, `domain/`, `application/`, `infrastructure/` and `presenters/mcp/`, and lint enforces both which project may import which and the direction between layers. Every context follows CQRS: each write is a command, each read a query, with the rules in aggregates, entities and value objects; a session's combat is an event-sourced aggregate. Persistence is Drizzle on SQLite, with the migrations in `libs/core/src/database/migrations/`. The GM's tools are methods of tool classes in each library's `presenters/mcp/`, served in process to the live session and over stdio to Codex by the MCP server.
 
-What is not in the repo yet:
+Each app is bundled with rolldown into `apps/<app>/dist/` and runs from that bundle. Nx runs every script as a cached target: `npx nx test @storywarden/combat` runs the specs of one library, and arguments after `--` go to Vitest, with paths relative to the project (`npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`).
 
-- a real D&D rules/content module
-- D&D classes, species, items, spells, monsters, and starter adventure content
-- the authored `dnd5e-basic` module that uses the shipped runtime seams
-- broader D&D-specific long-tail semantics such as spellbooks, attunement,
-  charges, and containers
+- `docs/architecture/overview.md`: the runtime shape, the subsystems and who owns which data
+- `docs/architecture/design.md`: the code design, from the Nx layout and the layer rule to NestJS modules, CQRS, persistence, the MCP tools, the tests and the toolchain
+- `docs/architecture/invariants.md`: the constraints that must hold
+- `docs/architecture/ai-adapters.md`: how to add an AI provider next to Codex
 
-The next recommended steps are:
+## Limits And Next Steps
 
-1. lock the first playable D&D slice
-2. scaffold `systems/dnd5e-basic/1.0.0/`
-3. author a starter playable rules/content slice on top of the shipped
-   capability families
-4. run end-to-end campaign validation and live-play proof with sample
-   characters and encounters
+What is not done yet:
+
+- D&D content beyond the `dnd5e-basic` slice: more classes, species, backgrounds, spells, monsters, items and progression
+- manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- broader D&D semantics such as spellbooks and known-spell classes, attunement, charges, containers and full condition automation
+- vector retrieval
+- loading code that a system module ships at runtime: `libs/plugins/` holds only built-in provider code, compiled into the apps
+
+The next step is to validate the `dnd5e-basic` slice in live play, then grow its content. `docs/roadmap.md` has the order.
+
+## Documentation
+
+- `docs/current-state.md`: what the app can do today, and its limits
+- `docs/roadmap.md`: what comes next
+- `docs/testing.md`: the test layout, the test helpers and the targeted runs
+- `docs/architecture/`: the architecture documents listed above
+- `docs/codex-runtime-notes.md`: what the Codex runtime does and does not guarantee
+- `systems/README.md`: how system modules are laid out and authored
+- `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo
+
+The dated documents in `docs/superpowers/` and `docs/architecture/history/` are historical design records; their paths and names are those of their time.

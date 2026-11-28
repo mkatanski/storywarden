@@ -2,14 +2,7 @@
 
 ## Purpose
 
-This document is now an implementation archive and completion checklist.
-
-The original purpose was to track the platform work required before building the first real D&D module. That platform work is now complete on `main`.
-
-Current interpretation:
-
-- platform-readiness epics: complete
-- next phase: first real D&D module
+This document is a record of completed work. It tracked the platform epics required before building the first real D&D module; all of them are done on `main`, and the first D&D module slice has been built on top of them. `docs/current-state.md` describes the app as it is, and `docs/roadmap.md` what comes next.
 
 ## Completion Summary
 
@@ -92,7 +85,7 @@ Status: done
 
 Delivered:
 
-- progression-ledger-driven cadence
+- combat and time recorded in a progression ledger
 - encounter roster and initiative order
 - turn/round lifecycle
 - action-slot state
@@ -151,30 +144,24 @@ The platform can now support:
 - deterministic mechanics
 - policy-controlled GM behavior
 - auditability of hidden decisions
-- module-defined resources, effects, cadence, and narrative state
+- module-defined resources, effects, combat and time, and narrative state
 - author-facing module validation and examples
 
-The repo still cannot claim a finished D&D game, because the actual D&D rules/content module is not written yet.
-
-Since this archive closed, four Phase 1 D&D-module platform/runtime epics have also
-landed on `main`:
+Since these epics closed, four D&D-module platform and runtime epics have also
+landed on `main`, followed by the first D&D module slice:
 
 - `Platform capability model`
 - `Rules and compendium foundation`
 - `Derived values and progression`
 - `Inventory, powers, and creatures runtime support`
+- `First dnd5e-basic module slice`: `systems/dnd5e-basic/1.0.0/`, Fighter and
+  Cleric at levels 1-3
+
+The repo still cannot claim a finished D&D game: `dnd5e-basic` is a narrow,
+SRD-backed slice, not a complete D&D implementation.
 
 ## What Comes Next
 
-The next major work is:
-
-- `systems/dnd5e-basic/1.0.0/`
-
-Recommended immediate sequence:
-
-1. lock the first playable D&D slice
-2. scaffold the module
-3. author starter data, prompts, and module-specific rules on top of the
-   shipped capability families
-4. validate with `module:check`, live-play proof scenarios, and end-to-end
-   sessions
+The next work is live-play proof of the `dnd5e-basic` slice through the GM
+runtime, then more D&D content on the same capability families.
+`docs/roadmap.md` holds the order.

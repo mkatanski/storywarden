@@ -13,7 +13,7 @@ level 1-3 proof, not a complete D&D game.
   Initiate Wizard, Savage Attacker, Skilled
 
 Human Versatile is bounded to Skilled. Acolyte Magic Initiate is bounded to the
-Phase 1 Cleric spell subset. Sage Wizard-origin spells are appendix spell
+slice's Cleric spell subset. Sage Wizard-origin spells are appendix spell
 records only; this module does not support the Wizard class.
 
 ## Spells
@@ -78,8 +78,8 @@ runs deterministic tools against character subjects.
 ## Runtime Mechanics
 
 The module declares resources, recoveries, effects, resolution profiles, and
-cadence definitions for the focused slice. Condition effects are runtime
-tracking markers only in this phase; they do not yet automate all D&D condition
+combat and time definitions (`cadence/`) for the focused slice. Condition
+effects are runtime tracking markers only in this slice; they do not yet automate all D&D condition
 modifiers such as disadvantage, movement denial, action denial, automatic save
 failures, or critical-hit behavior.
 

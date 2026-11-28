@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines how `codex-dm` should use OpenAI authentication and billing modes.
+This document defines how Storywarden should use OpenAI authentication and billing modes.
 
 The goal is to support two interchangeable runtime modes without mixing them:
 
@@ -51,7 +51,7 @@ Current code behavior:
 
 ## Non-Mixing Rule
 
-`codex-dm` should not blend subscription-backed usage and API-key-backed usage in the same runtime.
+Storywarden should not blend subscription-backed usage and API-key-backed usage in the same runtime.
 
 Current implementation already follows that rule:
 
@@ -138,7 +138,7 @@ OpenAI states that:
 
 ## Short Answer
 
-For `codex-dm` as it exists today:
+For Storywarden as it exists today:
 
 - yes, you can run it in a ChatGPT-subscription-backed mode
 - yes, the current code already keeps that separate from API-key mode

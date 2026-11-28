@@ -2,7 +2,7 @@
 
 The GM and the campaign draft agent run on one provider-neutral port, `AgentRuntime` in `libs/core/src/ai/agent-runtime.port.ts`. Codex is the only adapter today (`libs/core/src/ai/adapters/codex/`). This guide lists what a second adapter, for example one for Claude, has to provide. Nothing outside `libs/core/src/ai/` changes when you add one.
 
-The dependency rules keep the boundary: core may import only shared (`docs/architecture/nest-nx-target.md`, section 1.4), so an adapter never sees the GM, campaigns or turns. Agents live with the use cases that use them (`libs/play/src/application/live-session/gm/`, `libs/play/src/application/studio/draft-agent.ts`) and send the adapter only instructions, inputs, tools and schemas.
+The dependency rules keep the boundary: core may import only shared (`docs/architecture/design.md`, section 1.4), so an adapter never sees the GM, campaigns or turns. Agents live with the use cases that use them (`libs/play/src/application/live-session/gm/`, `libs/play/src/application/studio/draft-agent.ts`) and send the adapter only instructions, inputs, tools and schemas.
 
 ## 1. Implement `AgentRuntime`
 
@@ -29,7 +29,7 @@ Then register them in `libs/core/src/ai/ai-config.ts`: add the env values to the
 - Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `libs/core/src/ai/ai-config.ts`.
 - Add an entry for the provider to `RUNTIME_FACTORIES` in `libs/core/src/ai/create-agent-runtime.ts`, which builds the adapter from its config. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
 
-`createAgentRuntime(config.ai)` is the only place that picks an adapter. `AiModule` (`libs/core/src/ai/ai.module.ts`) provides its result as the `AgentRuntime` of the application context, built from the `AppConfig` that `ConfigModule` reads from the environment. One context serves a process: the facade (`StorywardenService`) hands its runtime to every session and studio it opens.
+`createAgentRuntime(config.ai)` is the only place that picks an adapter. `AiModule` (`libs/core/src/ai/ai.module.ts`) provides its result as the `AgentRuntime` of the application context, built from the `AppConfig` that `ConfigModule` reads from the environment. One context serves a process, so every session and studio in it runs on that one runtime: play's `OpenLiveSessionHandler` and `DraftCampaignHandler` inject it.
 
 ## 4. Choose a tool path
 

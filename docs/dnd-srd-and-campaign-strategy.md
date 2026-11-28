@@ -1,11 +1,11 @@
-# Codex DM System-Agnostic Platform Strategy With D&D SRD First, Campaign Authoring, And Text-First Import
+# Storywarden System-Agnostic Platform Strategy With D&D SRD First, Campaign Authoring, And Text-First Import
 
 Date: 2026-04-20
 Status: Draft approved in conversation, written for review
 
 ## 1. Summary
 
-This document defines one comprehensive strategy for taking `codex-dm` from:
+This document defines one comprehensive strategy for taking Storywarden from:
 
 - a finished system-agnostic platform
 
@@ -82,7 +82,7 @@ The current platform already covers a large part of the target architecture.
 - pack-scoped rules indexing and lookup
 - deterministic resolution for checks, saves, attacks, and contests
 - hidden-roll, passive, and auto-resolution paths
-- persistent resources, effects, recoveries, cadence, and combat state
+- persistent resources, effects, recoveries, combat, and time state
 - narrative refs, relationships, consequences, threads, and influence audit
 - persistent session recap, event log, and owner audit/explanation
 
@@ -90,7 +90,7 @@ This means the platform is already capable of hosting:
 
 - D&D-style d20 tests
 - hidden and passive information handling
-- rest and cadence-driven attrition
+- rest and time-driven attrition
 - bounded narrative context
 - one AI GM on top of deterministic mechanics
 
@@ -504,7 +504,7 @@ content, not only prose references.
 The generic platform requirement is:
 
 - store creature records separately from player-character sheets
-- instantiate them cleanly into encounters and cadence state
+- instantiate them cleanly into encounters and combat state
 - expose them through retrieval and GM-facing summaries
 
 The D&D realization needs:
@@ -516,7 +516,7 @@ The D&D realization needs:
 - attribution back to source SRD sections
 
 The platform should not require every monster to be modeled as a player-style
-character sheet, but it should allow the GM tools and cadence system to work
+character sheet, but it should allow the GM tools and the combat system to work
 with instantiated creatures consistently.
 
 ### 7.7 Progression capability
@@ -741,7 +741,7 @@ Rich authored campaigns need a stronger runtime assembly model.
 The runtime should eventually assemble context from six distinct sources:
 
 - rules bundle
-- scene and cadence state
+- scene, combat and time state
 - party and live mechanical state
 - narrative state
 - setting artifacts relevant to the current scene or question
@@ -929,7 +929,7 @@ Purpose:
 Purpose:
 
 - build bounded play-time packets from rules, campaign artifacts, scene, party,
-  cadence, narrative state, and relevant setting content
+  combat and time, narrative state, and relevant setting content
 
 ## 13. Delivery Phases
 
@@ -1076,11 +1076,11 @@ This claim requires:
 3. Define the normalized compendium shapes needed for that slice. `complete`
 4. Add the minimum generic inventory, powers, creature, and progression support
    needed by that slice. `complete`
-5. Lock the exact first playable `dnd5e-basic` slice.
+5. Lock the exact first playable `dnd5e-basic` slice. `complete`
 6. Scaffold and author the first playable SRD module on top of the shipped
-   capability families.
+   capability families. `complete`: `systems/dnd5e-basic/1.0.0/`
 7. Validate it end to end through module checks, local sessions, and live-play
-   proof scenarios.
+   proof scenarios. Module checks pass; live-play proof remains.
 8. After that, design the setting and campaign artifact model as the foundation
    for reusable worlds, AI campaign authoring, and text-first import.
 

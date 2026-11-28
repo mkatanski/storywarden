@@ -9,7 +9,7 @@ systems/*/*/compendium/
 # Generated MCP tools/list snapshot; byte-for-byte output of JSON.stringify.
 apps/mcp-server-e2e/src/__snapshots__/
 
-# Local agent workspace (git-ignored by its own .gitignore).
+# Local tool workspace (git-ignored by its own .gitignore).
 .superpowers/
 
 # drizzle-kit writes the migration snapshots and reads them back; they are never edited by hand.

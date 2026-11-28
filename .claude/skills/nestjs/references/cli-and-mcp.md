@@ -4,11 +4,11 @@ Sources: docs.nestjs.com "Recipes > nest-commander" and "MCP" (overview, primiti
 transports, testing, migration); nest-commander.jaymcdoniel.dev; the published packages.
 Checked 2026-11-27: `nest-commander` 3.21.0, `nest-commander-testing` 3.6.0, `@nestjs/mcp` 0.0.5.
 
-What this repo uses (spike sections 4 and 5, target spec section 14): `module-check` runs on a
+What this repo uses (`docs/architecture/design.md`, section 10): `module-check` runs on a
 plain Nest application context and parses its arguments with `node:util` `parseArgs`, not
 `nest-commander` (70 ms faster to start, no CommonJS dependency, no override); the MCP server
 is an own thin wrapper over the MCP SDK, not `@nestjs/mcp`, because of the registration, order
-and error points below. The rest of this file describes both libraries for when that changes.
+and error points below. The rest of this file describes both libraries in case that changes.
 
 ## Contents
 
@@ -18,7 +18,7 @@ and error points below. The rest of this file describes both libraries for when 
 - MCP on Nest: what exists
 - `@nestjs/mcp`: module, tools, stdio
 - `@nestjs/mcp`: results, errors, testing
-- Moving this repo's MCP server
+- If the repo switches to `@nestjs/mcp`
 
 ## `nest-commander`: commands, options, bootstrapping
 
@@ -94,7 +94,8 @@ Jest spies; with Vitest use `vi.spyOn`.
 - Third-party, maintained by Jay McDoniel; active (3.21.0 on 2026-08-31 moved to NestJS 12),
   about a million downloads a week.
 - **CommonJS package.** It `require`s the ESM-only Nest 12 packages through `require(esm)`
-  (Node 20.19+ / 22.12+). The spike ran 3.21 from an ESM build on Nest 12: named imports,
+  (Node 20.19+ / 22.12+). The toolchain spike (`docs/architecture/history/2026-11-nestjs-nx-spike.md`)
+  ran 3.21 from an ESM build on Nest 12: named imports,
   `--help` and injection by type work.
 - **Peer-dependency warning.** It pins `@golevelup/nestjs-discovery@7.0.3`, whose peers allow
   only Nest 11, so `npm install` with Nest 12 prints `ERESOLVE overriding peer dependency`
@@ -106,10 +107,10 @@ Jest spies; with Vitest use `vi.spyOn`.
 | Package                                                     | Who                                                 | Notes                                                                                                                                                                     |
 | ----------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@nestjs/mcp`                                               | official (Nest core team), first release 2026-11-04 | Nest 12, ESM only, MCP TypeScript SDK **v2** (`@modelcontextprotocol/server` ^2.4), Standard Schema (Zod ≥ 4.2), stdio and Streamable HTTP. Version 0.0.x: expect changes |
-| `@rekog/mcp-nest`                                           | community (rekog-labs), 2.x                         | most downloads today; CommonJS; SDK v2 packages; stdio through a Nest microservice strategy. The Nest docs have a migration page from it to `@nestjs/mcp`                 |
+| `@rekog/mcp-nest`                                           | community (rekog-labs), 2.x                         | most downloads (2026-11); CommonJS; SDK v2 packages; stdio through a Nest microservice strategy. The Nest docs have a migration page from it to `@nestjs/mcp`             |
 | `@nest-mcp/server`, `@nestjs-mcp/server`, `nestjs-mcp`, ... | small community packages                            | older SDK v1, older Nest peers, or low activity                                                                                                                           |
 
-The repo's MCP server today uses `@modelcontextprotocol/sdk` 1.x and `zod` 4.1. `@nestjs/mcp`
+The repo's MCP server uses `@modelcontextprotocol/sdk` 1.x and `zod` 4.1. `@nestjs/mcp`
 needs the SDK v2 packages and Zod 4.2 or later.
 
 ## `@nestjs/mcp`: module, tools, stdio
@@ -185,18 +186,20 @@ await app.close();
   this repo's domain errors ("Character not found: nope") would no longer reach Codex verbatim.
 - `tools/list` follows the module structure: root providers first, then imported modules, then
   the `providers` order, then method order. It is deterministic but implied, while this repo
-  pins an explicit order (the tool-table test). Registration happens once, by scanning at module
+  pins an explicit order (`TOOL_PROVIDERS`, pinned by `tool-providers.spec.ts`). Registration happens once, by scanning at module
   init; imperative registration (`McpRegistry.register()`) is an open pull request.
 - Tests: `connectMcpClient(moduleRef, { token? })` from `@nestjs/mcp/testing` connects an
   in-memory `@modelcontextprotocol/client` that goes through the whole pipeline.
 
-## Moving this repo's MCP server
+## If the repo switches to `@nestjs/mcp`
 
-The regression guards decide whether a move is safe: the MCP stdio test with its `tools/list`
-snapshot (byte for byte), and the tool-table test (57 tools in registration order, 56 without
-a turn context). Before switching libraries, check:
+The regression guards decide whether a switch is safe: the MCP stdio test with its `tools/list`
+snapshot (byte for byte), and the tool-order spec
+(`libs/play/src/application/tool-server/tool-providers.spec.ts`: 57 tools in registration order,
+56 without a turn context). Before switching libraries, check:
 
-- the order in which tools are listed (discovery order versus today's registry order);
+- the order in which tools are listed (discovery order versus the registry's `TOOL_PROVIDERS`
+  order);
 - the JSON Schema each library produces from the same Zod schema;
 - the protocol revision and handshake Codex uses (the `stdio.legacy` option; Codex 0.172 opens
   with `2025-06-18`, which SDK v2 supports);

@@ -5,8 +5,9 @@ Sources: nx.dev `technologies/typescript/introduction`, `kb/typescript-project-l
 (`packages/js/src/utils/typescript/ts-solution-setup.ts`, the `@nx/js` init templates).
 Checked 2026-11-27.
 
-Which setup this repo uses, and its module format, follows the toolchain spike (SW-73); the
-target spec records it in section 14. This file lays out both setups and their consequences.
+This repo uses the TS solution setup with ESM and bundler resolution (`docs/architecture/design.md`, section 10,
+which takes the archived toolchain spike's decisions). This file lays out both setups and their
+consequences.
 
 ## Contents
 
@@ -42,8 +43,7 @@ dependency graph is explicit in `package.json` files.
 3. `tsconfig.base.json` has `composite: true` and does not set `declaration: false`.
 
 Generators create the solution setup themselves only when workspaces exist **and neither root
-tsconfig exists**. This repo meets all three conditions since SW-102, so generators run in
-solution mode; the root project type-checks the tooling with a separate `tsconfig.tools.json`,
+tsconfig exists**. This repo meets all three conditions, so generators run in solution mode; the root project type-checks the tooling with a separate `tsconfig.tools.json`,
 which the solution file references.
 
 ## TS solution setup: files
@@ -146,7 +146,7 @@ another key in `exports`.
 | `bundler`          | yes             | extensionless allowed; a bundler or loader must resolve them at run time               |
 | `node` / `node10`  | no              | deprecated in TS 6, error in TS 7                                                      |
 
-Consequences for this repo (imports without `.js` is an owner decision):
+Consequences for this repo, whose imports carry no `.js` suffix:
 
 - Nx's TS-solution library generators write relative imports **with** `.js` under `nodenext`
   (`export * from './lib/foo.js'`). Remove the suffixes, and pick a resolution mode that allows
@@ -195,4 +195,4 @@ documented setup for workspaces that want TS 7's `tsc`:
 ```
 
 `@nx/js/typescript` can then use `compiler: 'tsgo'`. The Nest CLI and schematics need
-TypeScript 6. The repo pins `typescript` to `~6.0.3` (spike, section 2).
+TypeScript 6. The repo pins `typescript` to `~6.0.3` (`docs/architecture/design.md`, section 10).

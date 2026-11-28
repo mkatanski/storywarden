@@ -14,47 +14,39 @@ decisions (they discourage barrel files and CQRS in small apps), this repo's dec
 
 ## This repo
 
-The repo is moving to an Nx monorepo of NestJS apps and bounded-context libraries.
+Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries. What matters while
+writing Nest code here:
 
-Decided by the owner:
+- **The full NestJS toolbox**: modules, DI, `@nestjs/cqrs`, aggregates, entities, value objects
+  and domain events. No app serves HTTP; each runs on a standalone application context of its
+  root module (`TuiModule`, `McpServerModule.forSession(args)`, `ModuleCheckModule`).
+- **One Nest module per library**, with `domain/`, `application/`, `infrastructure/` and
+  `presenters/mcp/` (the GM's MCP tools are its controllers). The contexts are `campaigns`,
+  `characters`, `combat`, `checks`, `narrative`, `rules`, `audit`, `game-systems` and `play`
+  (the live session), plus `core`, `shared` and `plugins`. Some persisted and external names keep
+  older words (`cadence`, `resolution`); `docs/architecture/design.md` 3.2 lists them.
+- **Singletons only.** Every provider is a singleton of its application context. A method that
+  reads a campaign or a session takes it as a value (`CampaignContext`, `SessionContext`), and a
+  command or query carries it.
+- **CQRS in every context.** Tools dispatch commands and queries through the buses. Event
+  sourcing only for combat (`CombatSession`); other aggregates store their state and publish
+  domain events.
+- **Drizzle ORM** on SQLite: each repository is a `Drizzle<Name>Repository` adapter of an
+  abstract-class port.
+- **NestJS file suffixes** (`*.module.ts`, `*.command.ts`, `*.handler.ts`, `*.tools.ts`, ...),
+  **imports without the `.js` suffix**, and specs colocated as `*.spec.ts` (e2e specs in
+  `apps/mcp-server-e2e/`).
+- **ESLint** on typescript-eslint `strictTypeChecked`: only `@typescript-eslint/no-extraneous-class`
+  gets `allowWithDecorator: true`. Nothing else is relaxed or disabled.
+- **Toolchain**: ESM, rolldown with Oxc per app, legacy decorators with metadata, Vitest 5 on
+  Vite 8, an own thin wrapper over the MCP SDK instead of `@nestjs/mcp`, and `node:util`
+  `parseArgs` instead of `nest-commander`. → `references/toolchain.md`
 
-- **Real NestJS with its full toolbox**: modules, DI, `@nestjs/cqrs`, aggregates, entities,
-  value objects and domain events. The terminal app runs on a Nest application context or
-  `nest-commander`.
-- **Nx**: runnable programs in `apps/`, bounded contexts in `libs/`, boundaries enforced by
-  tags and `@nx/enforce-module-boundaries`.
-- **Context names**: `campaigns`, `characters`, `combat` (today `cadence`), `checks` (today
-  `resolution`), `narrative`, `rules`, `audit`, `game-systems`, `play` (the live session).
-- **NestJS file suffixes**: `*.module.ts`, `*.service.ts`, `*.repository.ts`, `*.command.ts`,
-  `*.query.ts`, `*.handler.ts`, `*.event.ts`, `*.tools.ts`, `*.dto.ts` and so on.
-- **Imports without the `.js` suffix.**
-- **ESLint**: only `@typescript-eslint/no-extraneous-class` gets `allowWithDecorator: true`.
-  Nothing else is relaxed or disabled.
-- **Drizzle ORM** for persistence.
-- **Event sourcing only for combat.** Other aggregates store state and publish domain events.
-- **Tests colocated** as `*.spec.ts`; no top-level `tests/` folder at the end; e2e tests in Nx
-  e2e projects.
-
-The target layout, the suffix list, the module wiring, how the campaign and session scopes map
-onto Nest, the MCP tool order and the CQRS conventions are decided in
-`docs/architecture/nest-nx-target.md`; where this skill and that document differ, the document
-wins. In short: apps `tui`, `mcp-server` (the MCP stdio server for one session) and
-`module-check`; one library per context, each one Nest module with `application/`, `domain/`,
-`infrastructure/` and `presenters/mcp/` (the GM's MCP tools as its controllers), plus `core`,
-`shared` and `plugins`. `references/ddd-feature-layout.md` uses this layout in its examples.
-
-The toolchain comes from the spike (SW-73, `docs/architecture/nest-nx-spike.md`), is recorded in
-the target document's section 14, and is in place since SW-74: ESM, rolldown with Oxc per app,
-legacy decorators with metadata, Vitest 5 on Vite 8, an own MCP wrapper instead of `@nestjs/mcp`
-(SW-85), and `parseArgs` instead of `nest-commander` (SW-84). `references/toolchain.md` has the
-details. The code sits in its target layout since SW-75. Since SW-77 the core is on Nest
-(`ConfigModule`, `DatabaseModule`, `AiModule`, and one application context of `PlayModule` behind
-every runtime entry point); the context libraries follow, one phase 2 issue each. `CLAUDE.md` and
-the other files in `docs/architecture/` describe the code as it is.
-
-A trap in today's code that phase 2 must handle: library indexes export services with
-`export type` so outsiders cannot construct them. A class that Nest injects by type must be
-exported and imported as a value.
+The repo's own conventions win over this skill. The `storywarden-architecture` skill summarizes
+them; `docs/architecture/design.md` holds them in full: the layer rule (1.6), file suffixes
+(3.1), Nest modules (4) and ports (4.2), the context values (5.2), MCP tools (6), CQRS (7.7),
+Drizzle repositories (8.2) and the toolchain (10). `references/ddd-feature-layout.md` uses the
+repo's layout in its examples.
 
 ## Rules that prevent most bugs
 
@@ -67,7 +59,9 @@ exported and imported as a value.
    Vite 8 (both Oxc) do; esbuild, tsx and Vitest on Vite 7 or older do not. Without metadata,
    dependencies are silently `undefined`. → `references/toolchain.md`
 4. **One module per bounded context.** Export only what other contexts use. `@Global()` only
-   for core infrastructure. Never list another module's provider in your own `providers`.
+   for core infrastructure (`ConfigModule`, `DatabaseModule`), play's `ContextPortsModule`, which
+   binds the ports one context owns and another implements, and the `*PortsModule.forSpec` test
+   modules. Never list another module's provider in your own `providers`.
 5. **No Nest log lines on stdout** in the TUI or the MCP server; the default logger writes
    there. Pass `logger: false`, a stderr logger, or `@nestjs/mcp`'s `McpStdioLogger`.
    → `references/application-context.md`
