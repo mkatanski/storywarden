@@ -57,7 +57,7 @@ export type CharacterProviders = {
   readonly reconciliationRecorder: CharacterReconciliationRecorder;
   readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService;
   readonly entityInstantiation: EntityInstantiationService;
-  /** The sheets that resolution reads the named subjects from. */
+  /** The sheets that checks read the named subjects from. */
   readonly subjectSheets: RuntimeSubjectSheets;
   readonly characterService: CharacterService;
   readonly creationService: CharacterCreationService;
