@@ -1,10 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import {
-  expect,
-  createFakeEventLog,
-  fakeStoredCharacter,
-  notStubbed
-} from '@storywarden/shared/testing';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
+import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import type { EventLog } from '@storywarden/audit';
 import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';

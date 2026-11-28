@@ -1,6 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { defined, expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { defined, expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { RuntimeStateTools, type RuntimeStateToolsDeps } from './runtime-state.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';

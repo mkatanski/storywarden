@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
-import { expect, fakeStoredCharacter, notStubbed } from '@storywarden/shared/testing';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import { CharacterScope } from '../../application/characters/character-scope';
 import { assertScopedCollectionOwner, assertScopedSubject } from './runtime-subjects';
 
