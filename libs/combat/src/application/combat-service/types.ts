@@ -8,23 +8,23 @@ import type {
 } from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
-import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
 import type { ProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
-import type { CadenceProjector } from '../combat-projector';
-import type { CadenceDefinitionsDocument } from '../../domain/combat.types';
+import type { CombatProjector } from '../combat-projector';
+import type { CombatDefinitionsDocument } from '../../domain/combat.types';
 
 /** The cadence state the commands and the side effects read. */
-export type CadenceStateReader = Pick<
-  CadenceStateRepository,
+export type CombatStateReader = Pick<
+  CombatStateRepository,
   'getEncounter' | 'listEncounterCombatants' | 'listCombatantSlots' | 'getActiveRestState'
 >;
 
-export type CadenceServiceDeps = {
+export type CombatServiceDeps = {
   sessionId: string;
   progression: Pick<ProgressionRepository, 'appendBatch'>;
-  cadenceState: CadenceStateReader;
-  projector: Pick<CadenceProjector, 'applyRecords' | 'buildSnapshot'>;
-  cadenceDefinitions: CadenceDefinitionsDocument;
+  combatState: CombatStateReader;
+  projector: Pick<CombatProjector, 'applyRecords' | 'buildSnapshot'>;
+  combatDefinitions: CombatDefinitionsDocument;
   eventLog: Pick<EventLogRepository, 'append'>;
   listCharacterIds: () => string[];
   /** The character effect expiry, on the session's campaign. */

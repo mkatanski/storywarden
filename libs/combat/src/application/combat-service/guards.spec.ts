@@ -1,10 +1,10 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { seedCadenceService } from '../../testing/combat-service-fixture';
+import { seedCombatService } from '../../testing/combat-service-fixture';
 
-describe('CadenceService', () => {
+describe('CombatService', () => {
   it('rejects initiative orders that reference combatants outside the encounter roster', async () => {
-    const { service } = seedCadenceService();
+    const { service } = seedCombatService();
 
     await expect(
       service.execute({
@@ -65,7 +65,7 @@ describe('CadenceService', () => {
   });
 
   it('rejects consuming a slot that is not currently open', async () => {
-    const { service } = seedCadenceService();
+    const { service } = seedCombatService();
 
     await service.execute({
       kind: 'start_combat',
@@ -100,7 +100,7 @@ describe('CadenceService', () => {
   });
 
   it('rejects unknown cadence ids on writes', async () => {
-    const { service } = seedCadenceService();
+    const { service } = seedCombatService();
 
     await expect(
       service.execute({
@@ -163,16 +163,16 @@ describe('CadenceService', () => {
   });
 
   it('rejects completing a rest whose persisted rest kind is unknown', async () => {
-    const { service, cadenceState, sessionId } = seedCadenceService();
+    const { service, combatState, sessionId } = seedCombatService();
 
-    cadenceState.upsertSession({
+    combatState.upsertSession({
       sessionId,
       activeEncounterId: null,
       activeTravelStateId: null,
       activeRestStateId: 'rest_unknown',
       lastProgressionSequence: 0
     });
-    cadenceState.upsertRestState({
+    combatState.upsertRestState({
       restStateId: 'rest_unknown',
       sessionId,
       restKindId: 'unknown',
@@ -196,7 +196,7 @@ describe('CadenceService', () => {
   });
 
   it('rejects a progression payload that fails validation and commits nothing', async () => {
-    const { service, progression, effectService, cadenceState, sessionId } = seedCadenceService();
+    const { service, progression, effectService, combatState, sessionId } = seedCombatService();
 
     await expect(
       service.execute({
@@ -206,21 +206,21 @@ describe('CadenceService', () => {
       })
     ).rejects.toThrow(/Invalid progression record "time_advanced"[\s\S]*payload\.amount/);
     expect(progression.listBySession(sessionId)).toEqual([]);
-    expect(cadenceState.getSession(sessionId)).toBeNull();
+    expect(combatState.getSession(sessionId)).toBeNull();
     expect(effectService.evaluateEffectExpiry).not.toHaveBeenCalled();
   });
 
   it('rejects completing a rest whose stored metadata is not a rest_started payload', async () => {
-    const { service, cadenceState, recoveryService, sessionId } = seedCadenceService();
+    const { service, combatState, recoveryService, sessionId } = seedCombatService();
 
-    cadenceState.upsertSession({
+    combatState.upsertSession({
       sessionId,
       activeEncounterId: null,
       activeTravelStateId: null,
       activeRestStateId: 'rest_1',
       lastProgressionSequence: 0
     });
-    cadenceState.upsertRestState({
+    combatState.upsertRestState({
       restStateId: 'rest_1',
       sessionId,
       restKindId: 'breather',
@@ -247,7 +247,7 @@ describe('CadenceService', () => {
   });
 
   it('rejects combat turn mutations for combatants outside the encounter roster', async () => {
-    const { service } = seedCadenceService();
+    const { service } = seedCombatService();
 
     await expect(
       service.execute({

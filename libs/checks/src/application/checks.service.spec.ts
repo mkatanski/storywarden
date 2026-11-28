@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { ResolutionService } from './checks.service';
+import { ChecksService } from './checks.service';
 import type {
   AttackResolutionRequest,
   CheckResolutionRequest,
@@ -76,7 +76,7 @@ const opponent = {
 };
 
 function createService() {
-  return new ResolutionService(
+  return new ChecksService(
     [
       {
         id: 'stealth',
@@ -194,7 +194,7 @@ function createService() {
   );
 }
 
-describe('ResolutionService', () => {
+describe('ChecksService', () => {
   it('resolves a public check and returns success_with_cost only on success', () => {
     const service = createService();
 
@@ -494,7 +494,7 @@ describe('ResolutionService', () => {
   });
 
   it('supports passive checks when the rolled modifier path is invalid but the passive path is valid', () => {
-    const service = new ResolutionService(
+    const service = new ChecksService(
       [
         {
           id: 'stealth',
@@ -694,7 +694,7 @@ describe('ResolutionService', () => {
   });
 
   it('rejects auto contests before evaluating invalid contest modifiers', () => {
-    const service = new ResolutionService(
+    const service = new ChecksService(
       [
         {
           id: 'broken_contest',

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 
-const sessionCadenceRowSchema = z.object({
+const sessionCombatRowSchema = z.object({
   sessionId: z.string(),
   activeEncounterId: z.string().nullable(),
   activeTravelStateId: z.string().nullable(),
@@ -9,19 +9,19 @@ const sessionCadenceRowSchema = z.object({
   lastProgressionSequence: z.number().int()
 });
 
-export type SessionCadenceState = z.infer<typeof sessionCadenceRowSchema>;
+export type SessionCombatState = z.infer<typeof sessionCombatRowSchema>;
 
 /**
  * Per-session cadence pointers: the active encounter, travel and rest, and the last applied
  * sequence.
  */
 export class SessionStateTable {
-  private readonly selectSession: RowQuery<SessionCadenceState>;
+  private readonly selectSession: RowQuery<SessionCombatState>;
 
   constructor(private readonly db: GameDb) {
     this.selectSession = prepareRowQuery(db, {
       label: 'session cadence state',
-      row: sessionCadenceRowSchema,
+      row: sessionCombatRowSchema,
       sql: `SELECT
                session_id AS sessionId,
                active_encounter_id AS activeEncounterId,
@@ -33,7 +33,7 @@ export class SessionStateTable {
     });
   }
 
-  upsert(input: SessionCadenceState): void {
+  upsert(input: SessionCombatState): void {
     this.db
       .prepare(
         `INSERT INTO session_cadence_state (
@@ -58,7 +58,7 @@ export class SessionStateTable {
       );
   }
 
-  get(sessionId: string): SessionCadenceState | null {
+  get(sessionId: string): SessionCombatState | null {
     return this.selectSession.get(sessionId) ?? null;
   }
 }

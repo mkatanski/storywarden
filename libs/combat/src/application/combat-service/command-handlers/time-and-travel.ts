@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CadenceDefinitionsDocument,
-  CadenceMutationResult
-} from '../../../domain/combat.types';
-import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch';
+import type { CombatDefinitionsDocument, CombatMutationResult } from '../../../domain/combat.types';
+import type { CombatCommandByKind, CombatCommandHandlers } from '../command-dispatch';
 import type { ProgressionCommitter } from '../commit';
 import { assertKnownTravelPace } from '../guards';
 
@@ -11,18 +8,18 @@ import { assertKnownTravelPace } from '../guards';
 export class TimeAndTravelCommands {
   constructor(
     private readonly sessionId: string,
-    private readonly cadenceDefinitions: CadenceDefinitionsDocument,
+    private readonly combatDefinitions: CombatDefinitionsDocument,
     private readonly committer: ProgressionCommitter
   ) {}
 
-  handlers(): Pick<CadenceCommandHandlers, 'advance_time' | 'set_travel_pace'> {
+  handlers(): Pick<CombatCommandHandlers, 'advance_time' | 'set_travel_pace'> {
     return {
       advance_time: (command) => this.advanceTime(command),
       set_travel_pace: (command) => this.setTravelPace(command)
     };
   }
 
-  private advanceTime(command: CadenceCommandByKind['advance_time']): CadenceMutationResult {
+  private advanceTime(command: CombatCommandByKind['advance_time']): CombatMutationResult {
     return this.committer.commit([
       {
         scopeType: 'session',
@@ -36,8 +33,8 @@ export class TimeAndTravelCommands {
     ]);
   }
 
-  private setTravelPace(command: CadenceCommandByKind['set_travel_pace']): CadenceMutationResult {
-    assertKnownTravelPace(this.cadenceDefinitions, command.paceId);
+  private setTravelPace(command: CombatCommandByKind['set_travel_pace']): CombatMutationResult {
+    assertKnownTravelPace(this.combatDefinitions, command.paceId);
     return this.committer.commit([
       {
         scopeType: 'session',

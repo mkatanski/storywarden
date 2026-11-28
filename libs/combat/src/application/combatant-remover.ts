@@ -1,6 +1,6 @@
 import { CombatantRemoval } from '@storywarden/characters';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { CadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 
 /**
  * Takes a subject out of an encounter's combat: removes its combatants and their action slots,
@@ -10,7 +10,7 @@ import type { CadenceStateRepository } from '../infrastructure/persistence/sqlit
 export class CombatantRemover extends CombatantRemoval {
   constructor(
     private readonly state: Pick<
-      CadenceStateRepository,
+      CombatStateRepository,
       | 'getEncounter'
       | 'listEncounterCombatants'
       | 'replaceCombatants'

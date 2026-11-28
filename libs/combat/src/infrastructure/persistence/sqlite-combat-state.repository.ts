@@ -25,7 +25,7 @@ import {
 import { RestStateTable, type RestState } from './sqlite-combat-state-repository/rest-state';
 import {
   SessionStateTable,
-  type SessionCadenceState
+  type SessionCombatState
 } from './sqlite-combat-state-repository/session-state';
 import { TravelStateTable, type TravelState } from './sqlite-combat-state-repository/travel-state';
 
@@ -39,7 +39,7 @@ export type {
 } from './sqlite-combat-state-repository/elapsed-state';
 export type { EncounterState } from './sqlite-combat-state-repository/encounter-state';
 export type { RestState } from './sqlite-combat-state-repository/rest-state';
-export type { SessionCadenceState } from './sqlite-combat-state-repository/session-state';
+export type { SessionCombatState } from './sqlite-combat-state-repository/session-state';
 export type { TravelState } from './sqlite-combat-state-repository/travel-state';
 
 /**
@@ -47,9 +47,9 @@ export type { TravelState } from './sqlite-combat-state-repository/travel-state'
  * encounters with their combatants and action slots, travel and rest. The projector writes it
  * from progression records; the cadence service reads it to check commands.
  */
-export interface CadenceStateRepository {
-  upsertSession(input: SessionCadenceState): void;
-  getSession(sessionId: string): SessionCadenceState | null;
+export interface CombatStateRepository {
+  upsertSession(input: SessionCombatState): void;
+  getSession(sessionId: string): SessionCombatState | null;
   /** Adds to the scope's elapsed total for the unit, starting from zero. */
   addElapsed(input: ElapsedIncrement): void;
   getElapsed(input: ElapsedKey): ElapsedState | null;
@@ -87,7 +87,7 @@ export interface CadenceStateRepository {
   getActiveRestState(sessionId: string): RestState | null;
 }
 
-export class SqliteCadenceStateRepository implements CadenceStateRepository {
+export class SqliteCombatStateRepository implements CombatStateRepository {
   private readonly sessions: SessionStateTable;
   private readonly elapsed: ElapsedStateTable;
   private readonly counters: CounterStateTable;
@@ -108,11 +108,11 @@ export class SqliteCadenceStateRepository implements CadenceStateRepository {
     this.rests = new RestStateTable(db);
   }
 
-  upsertSession(input: SessionCadenceState): void {
+  upsertSession(input: SessionCombatState): void {
     this.sessions.upsert(input);
   }
 
-  getSession(sessionId: string): SessionCadenceState | null {
+  getSession(sessionId: string): SessionCombatState | null {
     return this.sessions.get(sessionId);
   }
 

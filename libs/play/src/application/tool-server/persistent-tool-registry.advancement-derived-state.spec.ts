@@ -8,7 +8,7 @@ import {
   SqlitePolicyVersionRepository,
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
-import { SqliteCadenceStateRepository } from '@storywarden/combat/testing';
+import { SqliteCombatStateRepository } from '@storywarden/combat/testing';
 import {
   SqliteCharacterRepository,
   SqliteCharacterDerivedStateRepository,
@@ -220,7 +220,7 @@ describe('createPersistentToolRegistry', () => {
     const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const entities = new SqliteEncounterEntityRepository(database);
@@ -424,7 +424,7 @@ describe('createPersistentToolRegistry', () => {
     });
     expect(resources.listBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
     expect(effects.listActiveBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
-    expect(cadenceState.listEncounterCombatants('enc_1')).toEqual([
+    expect(combatState.listEncounterCombatants('enc_1')).toEqual([
       expect.objectContaining({
         combatantId: characterId,
         subject: { kind: 'character', id: characterId }

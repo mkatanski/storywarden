@@ -1,13 +1,13 @@
 import {
   getRestKindDefinition,
-  hasCadenceCounter,
+  hasCombatCounter,
   hasTravelPace
 } from '../../domain/combat-definitions';
-import type { CadenceDefinitionsDocument } from '../../domain/combat.types';
-import type { CadenceStateReader } from './types';
+import type { CombatDefinitionsDocument } from '../../domain/combat.types';
+import type { CombatStateReader } from './types';
 
-export function assertEncounter(cadenceState: CadenceStateReader, encounterId: string) {
-  const encounter = cadenceState.getEncounter(encounterId);
+export function assertEncounter(combatState: CombatStateReader, encounterId: string) {
+  const encounter = combatState.getEncounter(encounterId);
 
   if (!encounter || encounter.status !== 'active') {
     throw new Error(`Active encounter not found: ${encounterId}`);
@@ -17,11 +17,11 @@ export function assertEncounter(cadenceState: CadenceStateReader, encounterId: s
 }
 
 export function assertEncounterCombatant(
-  cadenceState: CadenceStateReader,
+  combatState: CombatStateReader,
   encounterId: string,
   combatantId: string
 ) {
-  const combatant = cadenceState
+  const combatant = combatState
     .listEncounterCombatants(encounterId)
     .find((entry) => entry.combatantId === combatantId);
 
@@ -51,8 +51,8 @@ export function assertInitiativeOrderReferencesRoster(
 }
 
 /** An encounter id names one encounter for good: an active or ended encounter never restarts. */
-export function assertNewEncounter(cadenceState: CadenceStateReader, encounterId: string) {
-  if (cadenceState.getEncounter(encounterId)) {
+export function assertNewEncounter(combatState: CombatStateReader, encounterId: string) {
+  if (combatState.getEncounter(encounterId)) {
     throw new Error(`Encounter already exists: ${encounterId}`);
   }
 }
@@ -75,11 +75,11 @@ export function assertUniqueCombatantIds(combatants: Array<{ combatantId: string
  * the roster, whether that one is active, defeated or removed.
  */
 export function assertNewCombatant(
-  cadenceState: CadenceStateReader,
+  combatState: CombatStateReader,
   encounterId: string,
   combatantId: string
 ) {
-  const roster = cadenceState.listEncounterCombatants(encounterId);
+  const roster = combatState.listEncounterCombatants(encounterId);
 
   if (roster.some((combatant) => combatant.combatantId === combatantId)) {
     throw new Error(`Encounter ${encounterId} already has a combatant with id ${combatantId}`);
@@ -87,28 +87,25 @@ export function assertNewCombatant(
 }
 
 export function assertKnownCounter(
-  cadenceDefinitions: CadenceDefinitionsDocument,
+  combatDefinitions: CombatDefinitionsDocument,
   counterKey: string
 ) {
-  if (!hasCadenceCounter(cadenceDefinitions, counterKey)) {
+  if (!hasCombatCounter(combatDefinitions, counterKey)) {
     throw new Error(`Unknown cadence counter: ${counterKey}`);
   }
 }
 
 export function assertKnownTravelPace(
-  cadenceDefinitions: CadenceDefinitionsDocument,
+  combatDefinitions: CombatDefinitionsDocument,
   paceId: string
 ) {
-  if (!hasTravelPace(cadenceDefinitions, paceId)) {
+  if (!hasTravelPace(combatDefinitions, paceId)) {
     throw new Error(`Unknown travel pace: ${paceId}`);
   }
 }
 
-export function getKnownRestKind(
-  cadenceDefinitions: CadenceDefinitionsDocument,
-  restKindId: string
-) {
-  const restKind = getRestKindDefinition(cadenceDefinitions, restKindId);
+export function getKnownRestKind(combatDefinitions: CombatDefinitionsDocument, restKindId: string) {
+  const restKind = getRestKindDefinition(combatDefinitions, restKindId);
 
   if (!restKind) {
     throw new Error(`Unknown rest kind: ${restKindId}`);
@@ -118,12 +115,12 @@ export function getKnownRestKind(
 }
 
 export function assertOpenSlot(
-  cadenceState: CadenceStateReader,
+  combatState: CombatStateReader,
   encounterId: string,
   combatantId: string,
   slotKey: string
 ) {
-  const slot = cadenceState
+  const slot = combatState
     .listCombatantSlots(encounterId, combatantId)
     .find((entry) => entry.slotKey === slotKey);
 
@@ -133,11 +130,11 @@ export function assertOpenSlot(
 }
 
 export function getActiveRestState(
-  cadenceState: CadenceStateReader,
+  combatState: CombatStateReader,
   sessionId: string,
   restStateId: string
 ) {
-  const activeRest = cadenceState.getActiveRestState(sessionId);
+  const activeRest = combatState.getActiveRestState(sessionId);
 
   if (!activeRest || activeRest.restStateId !== restStateId) {
     throw new Error(`Active rest not found: ${restStateId}`);

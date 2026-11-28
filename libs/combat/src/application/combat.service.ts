@@ -1,30 +1,26 @@
-import type {
-  CadenceCommand,
-  CadenceMutationResult,
-  CadenceSnapshot
-} from '../domain/combat.types';
+import type { CombatCommand, CombatMutationResult, CombatSnapshot } from '../domain/combat.types';
 import { promiseTry } from '@storywarden/shared/util';
 import {
-  dispatchCadenceCommand,
-  type CadenceCommandHandlers
+  dispatchCombatCommand,
+  type CombatCommandHandlers
 } from './combat-service/command-dispatch';
 import { CombatCommands } from './combat-service/command-handlers/combat';
 import { RestCommands } from './combat-service/command-handlers/rest';
 import { TimeAndTravelCommands } from './combat-service/command-handlers/time-and-travel';
 import { ProgressionCommitter } from './combat-service/commit';
 import { ProgressionSideEffects } from './combat-service/side-effects';
-import type { CadenceServiceDeps } from './combat-service/types';
+import type { CombatServiceDeps } from './combat-service/types';
 
-export type { CadenceServiceDeps } from './combat-service/types';
+export type { CombatServiceDeps } from './combat-service/types';
 
 /**
  * Runs one session's cadence commands. Each command is checked against the cadence state and
  * definitions, then committed as progression records in one transaction.
  */
-export class CadenceService {
-  private readonly handlers: CadenceCommandHandlers;
+export class CombatService {
+  private readonly handlers: CombatCommandHandlers;
 
-  constructor(private readonly deps: CadenceServiceDeps) {
+  constructor(private readonly deps: CombatServiceDeps) {
     const committer = new ProgressionCommitter({
       sessionId: deps.sessionId,
       progression: deps.progression,
@@ -36,22 +32,22 @@ export class CadenceService {
     });
 
     this.handlers = {
-      ...new CombatCommands(deps.cadenceState, deps.cadenceDefinitions, committer).handlers(),
-      ...new TimeAndTravelCommands(deps.sessionId, deps.cadenceDefinitions, committer).handlers(),
+      ...new CombatCommands(deps.combatState, deps.combatDefinitions, committer).handlers(),
+      ...new TimeAndTravelCommands(deps.sessionId, deps.combatDefinitions, committer).handlers(),
       ...new RestCommands({
         sessionId: deps.sessionId,
-        cadenceState: deps.cadenceState,
-        cadenceDefinitions: deps.cadenceDefinitions,
+        combatState: deps.combatState,
+        combatDefinitions: deps.combatDefinitions,
         committer
       }).handlers()
     };
   }
 
-  getCadenceState(): CadenceSnapshot {
+  getCombatState(): CombatSnapshot {
     return this.deps.projector.buildSnapshot(this.deps.sessionId);
   }
 
-  execute(command: CadenceCommand): Promise<CadenceMutationResult> {
-    return promiseTry(() => dispatchCadenceCommand(this.handlers, command.kind, command));
+  execute(command: CombatCommand): Promise<CombatMutationResult> {
+    return promiseTry(() => dispatchCombatCommand(this.handlers, command.kind, command));
   }
 }

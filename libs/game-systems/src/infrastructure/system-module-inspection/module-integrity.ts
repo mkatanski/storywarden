@@ -1,18 +1,18 @@
-import type { CadenceDefinitionsDocument } from '@storywarden/combat';
+import type { CombatDefinitionsDocument } from '@storywarden/combat';
 import type { EffectsDocument, ResourcesDocument } from '@storywarden/characters';
-import type { ResolutionProfile } from '@storywarden/checks';
+import type { CheckProfile } from '@storywarden/checks';
 import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
 import { validateLoadedCompendiumIntegrity } from './compendium-integrity';
 import { validateLoadedRuleIntegrity } from './rule-integrity';
 import type { CompendiumValidationInput, LoadedRuleDocument } from './types';
 
 type ResolutionIntegrityInput = {
-  profiles: ResolutionProfile[];
+  profiles: CheckProfile[];
   profilesFile: string;
 };
 
 type CadenceIntegrityInput = {
-  definitions: CadenceDefinitionsDocument;
+  definitions: CombatDefinitionsDocument;
   definitionsFile: string;
 };
 

@@ -1,11 +1,11 @@
 import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
-import type { CadenceDerivedContext } from '../../domain/combat.types';
+import type { CombatDerivedContext } from '../../domain/combat.types';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { CadenceServiceDeps } from './types';
+import type { CombatServiceDeps } from './types';
 
 export type ProgressionSideEffectsDeps = Pick<
-  CadenceServiceDeps,
-  'cadenceState' | 'listCharacterIds' | 'effectService' | 'recoveryService'
+  CombatServiceDeps,
+  'combatState' | 'listCharacterIds' | 'effectService' | 'recoveryService'
 >;
 
 function normalizeNonEmptyStrings(values: readonly unknown[]) {
@@ -39,7 +39,7 @@ export class ProgressionSideEffects {
       }
 
       if (record.kind === 'round_advanced') {
-        const subjects = this.deps.cadenceState
+        const subjects = this.deps.combatState
           .listEncounterCombatants(record.scopeId)
           .map((combatant) => combatant.subject);
 
@@ -79,7 +79,7 @@ export class ProgressionSideEffects {
 
   private applyEffectExpiry(
     subjects: RuntimeSubjectRef[],
-    context: Extract<CadenceDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
+    context: Extract<CombatDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
   ): void {
     for (const subject of subjects) {
       const evaluation = this.deps.effectService.evaluateEffectExpiry({

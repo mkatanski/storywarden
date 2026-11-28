@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ResolutionLookup, type ResolutionSubject } from './lookup';
-import type { ResolutionProfile, SummedValue } from '../../domain/check.types';
+import { CheckLookup, type CheckSubject } from './lookup';
+import type { CheckProfile, SummedValue } from '../../domain/check.types';
 
 const modifier: SummedValue = { terms: [{ label: 'Flat', source: 'constant', value: 1 }] };
 
-const profiles: ResolutionProfile[] = [
+const profiles: CheckProfile[] = [
   { id: 'stealth', kind: 'check', modifier },
   { id: 'dex_save', kind: 'save', modifier },
   {
@@ -28,15 +28,15 @@ const profiles: ResolutionProfile[] = [
   }
 ];
 
-const hero: ResolutionSubject = { moduleSheet: { name: 'Hero' }, derivedCache: {} };
+const hero: CheckSubject = { moduleSheet: { name: 'Hero' }, derivedCache: {} };
 
 function createLookup() {
-  return new ResolutionLookup(profiles, {
+  return new CheckLookup(profiles, {
     find: (subject) => (subject.kind === 'character' && subject.id === 'pc-1' ? hero : null)
   });
 }
 
-describe('ResolutionLookup', () => {
+describe('CheckLookup', () => {
   it('returns each profile by id from the getter for its kind', () => {
     const lookup = createLookup();
 

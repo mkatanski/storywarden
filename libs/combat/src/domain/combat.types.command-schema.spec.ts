@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import * as cadenceTypes from './combat.types';
-import type { CadenceCommand } from './combat.types';
+import * as combatTypes from './combat.types';
+import type { CombatCommand } from './combat.types';
 
-function getCadenceCommandSchema(): z.ZodType<CadenceCommand> {
-  const schema = (cadenceTypes as Record<string, unknown>).cadenceCommandSchema;
+function getCombatCommandSchema(): z.ZodType<CombatCommand> {
+  const schema = (combatTypes as Record<string, unknown>).combatCommandSchema;
 
   expect(schema).toBeDefined();
 
-  return schema as z.ZodType<CadenceCommand>;
+  return schema as z.ZodType<CombatCommand>;
 }
 
-describe('cadenceCommandSchema', () => {
+describe('combatCommandSchema', () => {
   it('exports a shared cadence command schema', () => {
-    expect((cadenceTypes as Record<string, unknown>).cadenceCommandSchema).toBeDefined();
+    expect((combatTypes as Record<string, unknown>).combatCommandSchema).toBeDefined();
   });
 
-  it.each<CadenceCommand>([
+  it.each<CombatCommand>([
     {
       kind: 'start_combat',
       counterKey: 'round',
@@ -129,14 +129,14 @@ describe('cadenceCommandSchema', () => {
       restStateId: 'rest-1'
     }
   ])('parses %s commands', (command) => {
-    const parsed = getCadenceCommandSchema().parse(command);
-    const typedCommand: CadenceCommand = parsed;
+    const parsed = getCombatCommandSchema().parse(command);
+    const typedCommand: CombatCommand = parsed;
 
     expect(typedCommand).toEqual(command);
   });
 
   it('rejects a combatant identified by characterId instead of subject', () => {
-    const startCombatResult = getCadenceCommandSchema().safeParse({
+    const startCombatResult = getCombatCommandSchema().safeParse({
       kind: 'start_combat',
       counterKey: 'round',
       combatants: [
@@ -173,7 +173,7 @@ describe('cadenceCommandSchema', () => {
       ])
     );
 
-    const addCombatantResult = getCadenceCommandSchema().safeParse({
+    const addCombatantResult = getCombatCommandSchema().safeParse({
       kind: 'add_combatant',
       encounterId: 'enc-1',
       combatantId: 'npc-1',
@@ -202,7 +202,7 @@ describe('cadenceCommandSchema', () => {
 
   it('rejects start_rest with characterIds instead of subjects, or with non-character subjects', () => {
     expect(
-      getCadenceCommandSchema().safeParse({
+      getCombatCommandSchema().safeParse({
         kind: 'start_rest',
         restKindId: 'breather',
         characterIds: ['char-1']
@@ -210,7 +210,7 @@ describe('cadenceCommandSchema', () => {
     ).toBe(false);
 
     expect(
-      getCadenceCommandSchema().safeParse({
+      getCombatCommandSchema().safeParse({
         kind: 'start_rest',
         restKindId: 'breather',
         subjects: [{ kind: 'encounter_entity', id: 'npc-1' }]
@@ -273,6 +273,6 @@ describe('cadenceCommandSchema', () => {
       kind: 'unknown'
     }
   ])('rejects malformed command shapes: %j', (command) => {
-    expect(() => getCadenceCommandSchema().parse(command)).toThrow();
+    expect(() => getCombatCommandSchema().parse(command)).toThrow();
   });
 });

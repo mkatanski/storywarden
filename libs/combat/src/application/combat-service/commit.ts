@@ -1,17 +1,17 @@
 import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
-import type { CadenceDerivedContext, CadenceMutationResult } from '../../domain/combat.types';
+import type { CombatDerivedContext, CombatMutationResult } from '../../domain/combat.types';
 import type { ProgressionSideEffects } from './side-effects';
-import type { CadenceServiceDeps } from './types';
+import type { CombatServiceDeps } from './types';
 
 export type ProgressionCommitterDeps = Pick<
-  CadenceServiceDeps,
+  CombatServiceDeps,
   'sessionId' | 'progression' | 'projector' | 'eventLog' | 'getEventMetadata' | 'transaction'
 > & {
   sideEffects: ProgressionSideEffects;
 };
 
-function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedContext[] {
-  const contexts: CadenceDerivedContext[] = [];
+function deriveContexts(records: Array<ProgressionRecordDraft>): CombatDerivedContext[] {
+  const contexts: CombatDerivedContext[] = [];
 
   for (const record of records) {
     if (record.kind === 'time_advanced') {
@@ -51,7 +51,7 @@ function deriveContexts(records: Array<ProgressionRecordDraft>): CadenceDerivedC
 export class ProgressionCommitter {
   constructor(private readonly deps: ProgressionCommitterDeps) {}
 
-  commit(records: Array<ProgressionRecordDraft>): CadenceMutationResult {
+  commit(records: Array<ProgressionRecordDraft>): CombatMutationResult {
     return this.deps.transaction.run(() => {
       const metadata = this.getMetadata();
       const committed = this.deps.progression.appendBatch({

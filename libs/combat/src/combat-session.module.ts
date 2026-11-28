@@ -7,20 +7,20 @@ import type { EventLogRepository } from '@storywarden/audit';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { CadenceModule } from './combat.module';
-import { emptyCadenceDefinitions } from './domain/combat-definitions';
-import type { CadenceSystem } from './application/ports/combat-system-source.port';
-import { CadenceProjector } from './application/combat-projector';
-import { CadenceService, type CadenceServiceDeps } from './application/combat.service';
+import { emptyCombatDefinitions } from './domain/combat-definitions';
+import type { CombatSystem } from './application/ports/combat-system-source.port';
+import { CombatProjector } from './application/combat-projector';
+import { CombatService, type CombatServiceDeps } from './application/combat.service';
 
 /** The session the cadence session module is built for, its campaign and the pinned module. */
 export type CadenceSessionScope = {
   sessionId: string;
   /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: CadenceServiceDeps['getEventMetadata'];
+  getEventMetadata: CombatServiceDeps['getEventMetadata'];
   transaction: TransactionRunner;
   /** The campaign whose characters progression lists, expires effects of and lets rest. */
   campaign: CampaignContext;
-  system: CadenceSystem;
+  system: CombatSystem;
 };
 
 /** What the cadence session module receives: its scope and the providers it uses. */
@@ -38,7 +38,7 @@ export type CadenceSessionModuleDeps = {
  * cadence definitions, or empty definitions when the module has none.
  */
 export class CadenceSessionModule {
-  readonly cadenceService: CadenceService;
+  readonly combatService: CombatService;
 
   constructor({
     scope,
@@ -49,14 +49,14 @@ export class CadenceSessionModule {
     recoveryService
   }: CadenceSessionModuleDeps) {
     const { campaign } = scope;
-    const definitions = scope.system.cadence?.definitions ?? emptyCadenceDefinitions();
+    const definitions = scope.system.cadence?.definitions ?? emptyCombatDefinitions();
 
-    this.cadenceService = new CadenceService({
+    this.combatService = new CombatService({
       sessionId: scope.sessionId,
       progression: cadence.progression,
-      cadenceState: cadence.cadenceState,
-      projector: new CadenceProjector(cadence.cadenceState, definitions),
-      cadenceDefinitions: definitions,
+      combatState: cadence.combatState,
+      projector: new CombatProjector(cadence.combatState, definitions),
+      combatDefinitions: definitions,
       eventLog,
       listCharacterIds: () => characterScope.listSummaries(campaign).map((summary) => summary.id),
       effectService: {

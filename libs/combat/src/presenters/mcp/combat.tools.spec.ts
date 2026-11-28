@@ -1,14 +1,14 @@
 import { describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import type {
-  CadenceCommand,
-  CadenceMutationResult,
-  CadenceSnapshot
+  CombatCommand,
+  CombatMutationResult,
+  CombatSnapshot
 } from '../../domain/combat.types';
-import { CadenceTools } from './combat.tools';
+import { CombatTools } from './combat.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 
-const emptySnapshot: CadenceSnapshot = {
+const emptySnapshot: CombatSnapshot = {
   activeEncounter: null,
   activeTravel: null,
   activeRest: null,
@@ -17,7 +17,7 @@ const emptySnapshot: CadenceSnapshot = {
 };
 
 function setup() {
-  const execute = vi.fn((command: CadenceCommand): Promise<CadenceMutationResult> =>
+  const execute = vi.fn((command: CombatCommand): Promise<CombatMutationResult> =>
     Promise.resolve({
       ok: true,
       cadence: emptySnapshot,
@@ -27,10 +27,10 @@ function setup() {
       derivedContexts: []
     })
   );
-  const getCadenceState = vi.fn(() => emptySnapshot);
-  const registry = createToolRegistry([new CadenceTools({ execute, getCadenceState })]);
+  const getCombatState = vi.fn(() => emptySnapshot);
+  const registry = createToolRegistry([new CombatTools({ execute, getCombatState })]);
 
-  return { execute, getCadenceState, registry };
+  return { execute, getCombatState, registry };
 }
 
 function lastCommand(execute: ReturnType<typeof setup>['execute']) {
@@ -59,15 +59,15 @@ describe('cadence tools', () => {
   });
 
   it('returns the projected cadence state', async () => {
-    const { registry, getCadenceState } = setup();
+    const { registry, getCombatState } = setup();
 
     await expect(registry.execute('get_cadence_state', {})).resolves.toEqual(emptySnapshot);
-    expect(getCadenceState).toHaveBeenCalledTimes(1);
+    expect(getCombatState).toHaveBeenCalledTimes(1);
   });
 
   it('routes each cadence tool to one cadence command', async () => {
     const { registry, execute } = setup();
-    const calls: Array<[string, Record<string, unknown>, CadenceCommand]> = [
+    const calls: Array<[string, Record<string, unknown>, CombatCommand]> = [
       [
         'start_combat',
         {

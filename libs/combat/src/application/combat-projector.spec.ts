@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
-import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
-import { CadenceProjector } from './combat-projector';
-import type { CadenceDefinitionsDocument } from '../domain/combat.types';
+import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatProjector } from './combat-projector';
+import type { CombatDefinitionsDocument } from '../domain/combat.types';
 
-const cadenceDefinitions: CadenceDefinitionsDocument = {
+const combatDefinitions: CombatDefinitionsDocument = {
   initiative: {
     mode: 'manual',
     ties: 'stable'
@@ -19,12 +19,12 @@ const cadenceDefinitions: CadenceDefinitionsDocument = {
   restKinds: [{ id: 'breather', completionRecoveries: ['breather'] }]
 };
 
-describe('CadenceProjector', () => {
+describe('CombatProjector', () => {
   it('projects combat, elapsed, counter, travel, and rest state from progression records', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -36,7 +36,7 @@ describe('CadenceProjector', () => {
       title: 'Session 1'
     });
 
-    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
+    const projector = new CombatProjector(combatState, combatDefinitions);
 
     projector.applyRecords(sessionId, [
       {
@@ -243,7 +243,7 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -255,8 +255,8 @@ describe('CadenceProjector', () => {
       title: 'Session 2'
     });
 
-    const projector = new CadenceProjector(cadenceState, {
-      ...cadenceDefinitions,
+    const projector = new CombatProjector(combatState, {
+      ...combatDefinitions,
       counters: [{ id: 'exchange' }]
     });
 
@@ -324,7 +324,7 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -336,7 +336,7 @@ describe('CadenceProjector', () => {
       title: 'Session Subject Seam'
     });
 
-    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
+    const projector = new CombatProjector(combatState, combatDefinitions);
 
     projector.applyRecords(sessionId, [
       {
@@ -373,7 +373,7 @@ describe('CadenceProjector', () => {
       }
     ]);
 
-    expect(cadenceState.listEncounterCombatants('enc_subject')).toEqual([
+    expect(combatState.listEncounterCombatants('enc_subject')).toEqual([
       expect.objectContaining({
         combatantId: 'npc_1',
         subject: {
@@ -382,9 +382,7 @@ describe('CadenceProjector', () => {
         }
       })
     ]);
-    expect(cadenceState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty(
-      'characterId'
-    );
+    expect(combatState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty('characterId');
     expect(projector.buildSnapshot(sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_subject',
@@ -405,7 +403,7 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -417,35 +415,35 @@ describe('CadenceProjector', () => {
       title: 'Session 3'
     });
 
-    cadenceState.upsertSession({
+    combatState.upsertSession({
       sessionId,
       activeEncounterId: null,
       activeTravelStateId: 'travel_1',
       activeRestStateId: 'rest_1',
       lastProgressionSequence: 0
     });
-    cadenceState.upsertTravelState({
+    combatState.upsertTravelState({
       travelStateId: 'travel_1',
       sessionId,
       paceId: 'steady',
       status: 'active',
       metadataJson: '{}'
     });
-    cadenceState.upsertTravelState({
+    combatState.upsertTravelState({
       travelStateId: 'travel_2',
       sessionId,
       paceId: 'cautious',
       status: 'active',
       metadataJson: '{}'
     });
-    cadenceState.upsertRestState({
+    combatState.upsertRestState({
       restStateId: 'rest_1',
       sessionId,
       restKindId: 'breather',
       status: 'in_progress',
       metadataJson: '{}'
     });
-    cadenceState.upsertRestState({
+    combatState.upsertRestState({
       restStateId: 'rest_2',
       sessionId,
       restKindId: 'camp',
@@ -453,8 +451,8 @@ describe('CadenceProjector', () => {
       metadataJson: '{}'
     });
 
-    const projector = new CadenceProjector(cadenceState, {
-      ...cadenceDefinitions,
+    const projector = new CombatProjector(combatState, {
+      ...combatDefinitions,
       restKinds: [
         { id: 'breather', completionRecoveries: ['breather'] },
         { id: 'camp', completionRecoveries: [] }
@@ -476,7 +474,7 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -488,8 +486,8 @@ describe('CadenceProjector', () => {
       title: 'Session 4'
     });
 
-    const projector = new CadenceProjector(cadenceState, {
-      ...cadenceDefinitions,
+    const projector = new CombatProjector(combatState, {
+      ...combatDefinitions,
       restKinds: [
         { id: 'breather', completionRecoveries: ['breather'] },
         { id: 'camp', completionRecoveries: [] }
@@ -594,7 +592,7 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -606,7 +604,7 @@ describe('CadenceProjector', () => {
       title: 'Session 5'
     });
 
-    const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
+    const projector = new CombatProjector(combatState, combatDefinitions);
 
     projector.applyRecords(sessionId, [
       {

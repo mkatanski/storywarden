@@ -9,13 +9,13 @@ import {
 } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
-import { SqliteCadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
-import { CadenceService } from '../combat.service';
-import { seedCadenceService } from '../../testing/combat-service-fixture';
+import { SqliteCombatStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatService } from '../combat.service';
+import { seedCombatService } from '../../testing/combat-service-fixture';
 
-describe('CadenceService', () => {
+describe('CombatService', () => {
   it('derives elapsed-time expiry contexts when time advances', async () => {
-    const { service, effectService } = seedCadenceService();
+    const { service, effectService } = seedCombatService();
 
     await service.execute({
       kind: 'advance_time',
@@ -39,7 +39,7 @@ describe('CadenceService', () => {
   });
 
   it('derives round-expiry contexts using combatant subjects from cadence state', async () => {
-    const { service, effectService } = seedCadenceService();
+    const { service, effectService } = seedCombatService();
 
     await service.execute({
       kind: 'start_combat',
@@ -97,7 +97,7 @@ describe('CadenceService', () => {
   });
 
   it('tracks travel pace and completes rests with recovery application', async () => {
-    const { service, recoveryService, cadenceState, progression, sessionId } = seedCadenceService();
+    const { service, recoveryService, combatState, progression, sessionId } = seedCombatService();
 
     const travelResult = await service.execute({
       kind: 'set_travel_pace',
@@ -130,7 +130,7 @@ describe('CadenceService', () => {
         recoveryId: 'breather'
       }
     ]);
-    expect(cadenceState.getActiveRestState(sessionId)).toBeNull();
+    expect(combatState.getActiveRestState(sessionId)).toBeNull();
     expect(progression.listBySession(sessionId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -172,7 +172,7 @@ describe('CadenceService', () => {
 
     const turns = new SqliteTurnRepository(gameDatabaseOn(db));
     const progression = new SqliteProgressionRepository(db);
-    const cadenceState = new SqliteCadenceStateRepository(db);
+    const combatState = new SqliteCombatStateRepository(db);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -188,10 +188,10 @@ describe('CadenceService', () => {
       sessionId,
       policyVersionId: 1
     });
-    const service = new CadenceService({
+    const service = new CombatService({
       sessionId,
       progression,
-      cadenceState,
+      combatState,
       projector: {
         applyRecords() {
           return undefined;
@@ -206,7 +206,7 @@ describe('CadenceService', () => {
           };
         }
       },
-      cadenceDefinitions: {
+      combatDefinitions: {
         counters: [],
         actionSlots: [],
         travelPaces: [{ id: 'steady' }],
@@ -260,6 +260,6 @@ describe('CadenceService', () => {
       })
     ).rejects.toThrow(/event log unavailable/);
     expect(progression.listBySession(sessionId)).toEqual([]);
-    expect(cadenceState.getSession(sessionId)).toBeNull();
+    expect(combatState.getSession(sessionId)).toBeNull();
   });
 });

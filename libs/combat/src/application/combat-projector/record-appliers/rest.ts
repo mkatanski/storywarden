@@ -1,10 +1,10 @@
-import type { CadenceStateRepository } from '../../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../../../infrastructure/persistence/sqlite-combat-state.repository';
 import type { ProgressionRecordByKind } from '../../../domain/progression-record.types';
 import { upsertSession } from '../session-state';
 
 // The rest state keeps the payload of the record that last changed it as its metadata.
 export function applyRestStarted(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['rest_started']
 ) {
   const previousRestState = state.getActiveRestState(record.sessionId);
@@ -30,7 +30,7 @@ export function applyRestStarted(
 }
 
 export function applyRestCompleted(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['rest_completed']
 ) {
   state.upsertRestState({
@@ -46,7 +46,7 @@ export function applyRestCompleted(
 }
 
 export function applyRestInterrupted(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['rest_interrupted']
 ) {
   state.upsertRestState({

@@ -50,12 +50,12 @@ describe('SessionScope', () => {
     seedMarkedCharacter('pc-current', '0.1.0');
     seedMarkedCharacter('pc-old', '0.0.9');
 
-    const { cadenceService } = new SessionScope(
+    const { combatService } = new SessionScope(
       campaignScope,
       sessionInput({ getEventMetadata: () => ({ turnId: turn.id, policyVersionId: 1 }) })
     ).cadence;
 
-    await cadenceService.execute({ kind: 'advance_time', unit: 'minute', amount: 30 });
+    await combatService.execute({ kind: 'advance_time', unit: 'minute', amount: 30 });
 
     expect(activeEffectCount('pc-current')).toBe(0);
     expect(activeEffectCount('pc-old')).toBe(1);

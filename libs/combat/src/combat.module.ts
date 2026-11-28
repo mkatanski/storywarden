@@ -1,7 +1,7 @@
 import type { GameDb } from '@storywarden/core/database';
 import {
-  SqliteCadenceStateRepository,
-  type CadenceStateRepository
+  SqliteCombatStateRepository,
+  type CombatStateRepository
 } from './infrastructure/persistence/sqlite-combat-state.repository';
 import { CombatantRemover } from './application/combatant-remover';
 import {
@@ -15,12 +15,12 @@ import {
  */
 export class CadenceModule {
   readonly progression: ProgressionRepository;
-  readonly cadenceState: CadenceStateRepository;
+  readonly combatState: CombatStateRepository;
   readonly combatantRemover: CombatantRemover;
 
   constructor(db: GameDb) {
     this.progression = new SqliteProgressionRepository(db);
-    this.cadenceState = new SqliteCadenceStateRepository(db);
-    this.combatantRemover = new CombatantRemover(this.cadenceState);
+    this.combatState = new SqliteCombatStateRepository(db);
+    this.combatantRemover = new CombatantRemover(this.combatState);
   }
 }

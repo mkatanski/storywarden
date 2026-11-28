@@ -10,7 +10,7 @@ import {
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { gameDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
-import { ResolutionService } from '@storywarden/checks/testing';
+import { ChecksService } from '@storywarden/checks/testing';
 import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/dnd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
@@ -211,7 +211,7 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
-    const service = new ResolutionService(system.resolution?.profiles ?? [], {
+    const service = new ChecksService(system.resolution?.profiles ?? [], {
       find(subject) {
         if (subject.id === 'cleric') {
           return cleric;

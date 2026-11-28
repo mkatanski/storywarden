@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CadenceDefinitionsDocument,
-  CadenceMutationResult
-} from '../../../domain/combat.types';
-import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch';
+import type { CombatDefinitionsDocument, CombatMutationResult } from '../../../domain/combat.types';
+import type { CombatCommandByKind, CombatCommandHandlers } from '../command-dispatch';
 import type { ProgressionCommitter } from '../commit';
 import { parseActiveRestMetadata } from '../../../domain/progression-record.types';
 import { getActiveRestState, getKnownRestKind } from '../guards';
 import { uniqueCharacterSubjects } from '../rest-subjects';
-import type { CadenceStateReader } from '../types';
+import type { CombatStateReader } from '../types';
 
 export type RestCommandsDeps = {
   sessionId: string;
-  cadenceState: CadenceStateReader;
-  cadenceDefinitions: CadenceDefinitionsDocument;
+  combatState: CombatStateReader;
+  combatDefinitions: CombatDefinitionsDocument;
   committer: ProgressionCommitter;
 };
 
@@ -21,7 +18,7 @@ export type RestCommandsDeps = {
 export class RestCommands {
   constructor(private readonly deps: RestCommandsDeps) {}
 
-  handlers(): Pick<CadenceCommandHandlers, 'start_rest' | 'complete_rest' | 'interrupt_rest'> {
+  handlers(): Pick<CombatCommandHandlers, 'start_rest' | 'complete_rest' | 'interrupt_rest'> {
     return {
       start_rest: (command) => this.startRest(command),
       complete_rest: (command) => this.completeRest(command),
@@ -29,8 +26,8 @@ export class RestCommands {
     };
   }
 
-  private startRest(command: CadenceCommandByKind['start_rest']): CadenceMutationResult {
-    getKnownRestKind(this.deps.cadenceDefinitions, command.restKindId);
+  private startRest(command: CombatCommandByKind['start_rest']): CombatMutationResult {
+    getKnownRestKind(this.deps.combatDefinitions, command.restKindId);
     return this.deps.committer.commit([
       {
         scopeType: 'session',
@@ -45,13 +42,13 @@ export class RestCommands {
     ]);
   }
 
-  private completeRest(command: CadenceCommandByKind['complete_rest']): CadenceMutationResult {
+  private completeRest(command: CombatCommandByKind['complete_rest']): CombatMutationResult {
     const activeRest = getActiveRestState(
-      this.deps.cadenceState,
+      this.deps.combatState,
       this.deps.sessionId,
       command.restStateId
     );
-    const restKind = getKnownRestKind(this.deps.cadenceDefinitions, activeRest.restKindId);
+    const restKind = getKnownRestKind(this.deps.combatDefinitions, activeRest.restKindId);
     const activeRestMetadata = parseActiveRestMetadata(
       activeRest.restStateId,
       activeRest.metadataJson
@@ -75,9 +72,9 @@ export class RestCommands {
     ]);
   }
 
-  private interruptRest(command: CadenceCommandByKind['interrupt_rest']): CadenceMutationResult {
+  private interruptRest(command: CombatCommandByKind['interrupt_rest']): CombatMutationResult {
     const activeRest = getActiveRestState(
-      this.deps.cadenceState,
+      this.deps.combatState,
       this.deps.sessionId,
       command.restStateId
     );

@@ -1,10 +1,10 @@
-import type { CadenceCommand } from '@storywarden/combat';
+import type { CombatCommand } from '@storywarden/combat';
 import { assertKnownSubjectRef, type ExampleReferenceContext } from './reference-context';
 import type { ExampleOfKind } from './types';
 
-type CadenceCommandKind = CadenceCommand['kind'];
-type CadenceCommandOfKind<K extends CadenceCommandKind> = Extract<CadenceCommand, { kind: K }>;
-type CadenceReferenceCheck<K extends CadenceCommandKind> = (
+type CombatCommandKind = CombatCommand['kind'];
+type CadenceCommandOfKind<K extends CombatCommandKind> = Extract<CombatCommand, { kind: K }>;
+type CadenceReferenceCheck<K extends CombatCommandKind> = (
   context: ExampleReferenceContext,
   command: CadenceCommandOfKind<K>
 ) => void;
@@ -71,7 +71,7 @@ function checkStartRestReferences(
 }
 
 /** Cadence commands that reference module ids or example characters; other commands have nothing to check. */
-const cadenceReferenceChecks: { [K in CadenceCommandKind]?: CadenceReferenceCheck<K> } = {
+const cadenceReferenceChecks: { [K in CombatCommandKind]?: CadenceReferenceCheck<K> } = {
   start_combat: checkStartCombatReferences,
   add_combatant: (context, command) => {
     assertKnownSubjectRef(
@@ -102,7 +102,7 @@ const cadenceReferenceChecks: { [K in CadenceCommandKind]?: CadenceReferenceChec
   start_rest: checkStartRestReferences
 };
 
-function checkCadenceCommandReferences<K extends CadenceCommandKind>(
+function checkCadenceCommandReferences<K extends CombatCommandKind>(
   context: ExampleReferenceContext,
   kind: K,
   command: CadenceCommandOfKind<K>

@@ -1,6 +1,6 @@
 import { evaluateSummedValue } from '../domain/summed-value-evaluator';
 import { resolveAutoClassification, resolveClassification } from './checks-service/classification';
-import { ResolutionLookup, type ResolutionSubjects } from './checks-service/lookup';
+import { CheckLookup, type CheckSubjects } from './checks-service/lookup';
 import { resolveParticipantTotal } from './checks-service/participant';
 import type {
   AttackResolutionRequest,
@@ -9,16 +9,14 @@ import type {
   CheckResolutionResult,
   ContestResolutionRequest,
   ContestResolutionResult,
-  ResolutionProfile,
-  ResolutionVisibility,
+  CheckProfile,
+  CheckVisibility,
   SaveResolutionRequest,
   SaveResolutionResult,
   SummedValue
 } from '../domain/check.types';
 
-function createAttackTargetValue(
-  profile: Extract<ResolutionProfile, { kind: 'attack' }>
-): SummedValue {
+function createAttackTargetValue(profile: Extract<CheckProfile, { kind: 'attack' }>): SummedValue {
   return {
     terms: [
       {
@@ -33,10 +31,7 @@ function createAttackTargetValue(
 }
 
 /** A contest is hidden when either side's roll is hidden. */
-function combineVisibilities(
-  left: ResolutionVisibility,
-  right: ResolutionVisibility
-): ResolutionVisibility {
+function combineVisibilities(left: CheckVisibility, right: CheckVisibility): CheckVisibility {
   return left === 'hidden' || right === 'hidden' ? 'hidden' : 'public';
 }
 
@@ -44,11 +39,11 @@ function combineVisibilities(
  * Resolves checks, saves, attacks and contests against the campaign's resolution profiles. Each
  * participant is rolled from its own seed, so the same request always gives the same result.
  */
-export class ResolutionService {
-  private readonly lookup: ResolutionLookup;
+export class ChecksService {
+  private readonly lookup: CheckLookup;
 
-  constructor(profiles: ResolutionProfile[], subjects: ResolutionSubjects) {
-    this.lookup = new ResolutionLookup(profiles, subjects);
+  constructor(profiles: CheckProfile[], subjects: CheckSubjects) {
+    this.lookup = new CheckLookup(profiles, subjects);
   }
 
   resolveCheck(input: CheckResolutionRequest): CheckResolutionResult {

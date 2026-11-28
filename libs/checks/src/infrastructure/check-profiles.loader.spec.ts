@@ -2,9 +2,9 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadResolutionProfiles } from './check-profiles.loader';
+import { loadCheckProfiles } from './check-profiles.loader';
 
-describe('loadResolutionProfiles', () => {
+describe('loadCheckProfiles', () => {
   it('parses check, attack, and contest profiles', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'resolution-profiles-'));
     const file = path.join(root, 'profiles.yaml');
@@ -55,7 +55,7 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(loadResolutionProfiles(file)).toEqual(
+    expect(loadCheckProfiles(file)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'stealth', kind: 'check' }),
         expect.objectContaining({ id: 'longsword_attack', kind: 'attack' }),
@@ -97,7 +97,7 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(() => loadResolutionProfiles(file)).toThrow(/Duplicate resolution profile id/i);
+    expect(() => loadCheckProfiles(file)).toThrow(/Duplicate resolution profile id/i);
   });
 
   it('rejects paths without a leading slash', () => {
@@ -121,7 +121,7 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(() => loadResolutionProfiles(file)).toThrow(/Invalid JSON Pointer/i);
+    expect(() => loadCheckProfiles(file)).toThrow(/Invalid JSON Pointer/i);
   });
 
   it('rejects unsafe pointer segments', () => {
@@ -145,6 +145,6 @@ describe('loadResolutionProfiles', () => {
       'utf8'
     );
 
-    expect(() => loadResolutionProfiles(file)).toThrow(/Dangerous JSON Pointer segment/i);
+    expect(() => loadCheckProfiles(file)).toThrow(/Dangerous JSON Pointer segment/i);
   });
 });

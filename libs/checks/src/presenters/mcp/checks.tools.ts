@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import type { EventLogRepository } from '@storywarden/audit';
-import type { ResolutionResult } from '../../domain/check.types';
-import type { ResolutionService } from '../../application/checks.service';
+import type { CheckResult } from '../../domain/check.types';
+import type { ChecksService } from '../../application/checks.service';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
@@ -10,7 +10,7 @@ import {
   Tool
 } from '@storywarden/core/mcp';
 
-const resolutionVisibilitySchema = z.enum(['public', 'hidden']);
+const checkVisibilitySchema = z.enum(['public', 'hidden']);
 
 const rollEdgeSchema = z.object({
   advantageCount: z.number().int().min(0),
@@ -33,13 +33,13 @@ const participantRequestInputSchema = z.discriminatedUnion('source', [
   })
 ]);
 
-const resolutionModifierSchema = z.object({
+const checkModifierSchema = z.object({
   label: z.string().min(1),
   value: z.number(),
   source: z.enum(['profile', 'module_sheet', 'derived_cache', 'ad_hoc'])
 });
 
-const resolutionRollSchema = z.object({
+const checkRollSchema = z.object({
   notation: z.enum(['1d20', '2d20']),
   seed: z.number().int(),
   rolls: z.array(z.number().int()),
@@ -54,42 +54,42 @@ const difficultyTargetOutputSchema = z.object({
   kind: z.literal('dc'),
   value: z.number(),
   label: z.string().min(1).optional(),
-  visibility: resolutionVisibilitySchema
+  visibility: checkVisibilitySchema
 });
 
 const difficultyTargetInputSchema = z.object({
   kind: z.literal('dc'),
   value: z.number(),
   label: nonEmptyStringInputSchema.optional(),
-  visibility: resolutionVisibilitySchema
+  visibility: checkVisibilitySchema
 });
 
 const attackTargetSchema = z.object({
   kind: z.enum(['armor_class', 'dc']),
   value: z.number(),
-  visibility: resolutionVisibilitySchema
+  visibility: checkVisibilitySchema
 });
 
 const opposedTotalTargetSchema = z.object({
   kind: z.literal('opposed_total'),
   participant: z.literal('opponent'),
   value: z.number(),
-  visibility: resolutionVisibilitySchema
+  visibility: checkVisibilitySchema
 });
 
-export const resolutionResultSchema = z.object({
+export const checkResultSchema = z.object({
   kind: z.enum(['check', 'save', 'attack', 'contest']),
   profileId: z.string().min(1),
   sourceOfResolution: z.enum(['rolled', 'hidden_roll', 'passive', 'auto']),
-  rollVisibility: resolutionVisibilitySchema,
+  rollVisibility: checkVisibilitySchema,
   classification: z.enum(['success', 'success_with_cost', 'failure']),
   appliedRollMode: z.enum(['normal', 'advantage', 'disadvantage']).optional(),
   reasonCode: z.string().min(1).optional(),
   actorSubject: runtimeSubjectRefOutputSchema,
   opponentSubject: runtimeSubjectRefOutputSchema.optional(),
-  rolls: z.array(resolutionRollSchema),
-  modifiers: z.array(resolutionModifierSchema),
-  opponentModifiers: z.array(resolutionModifierSchema).optional(),
+  rolls: z.array(checkRollSchema),
+  modifiers: z.array(checkModifierSchema),
+  opponentModifiers: z.array(checkModifierSchema).optional(),
   total: z.number(),
   target: z.union([difficultyTargetOutputSchema, attackTargetSchema, opposedTotalTargetSchema]),
   specialFlags: z.array(z.enum(['nat_1', 'nat_20']))
@@ -119,7 +119,7 @@ const resolveAttackInput = z.object({
   opponentSubject: runtimeSubjectRefInputSchema.optional(),
   actor: participantRequestInputSchema,
   targetOverride: attackTargetSchema.optional(),
-  targetVisibility: resolutionVisibilitySchema.optional(),
+  targetVisibility: checkVisibilitySchema.optional(),
   requestedClassification: requestedClassificationSchema
 });
 
@@ -132,7 +132,7 @@ const resolveContestInput = z.object({
   requestedClassification: requestedClassificationSchema
 });
 
-function resolutionEventVisibility(result: ResolutionResult) {
+function checkEventVisibility(result: CheckResult) {
   return result.rollVisibility === 'hidden' || result.target.visibility === 'hidden'
     ? 'gm_hidden'
     : 'public';
@@ -143,11 +143,11 @@ function resolutionEventVisibility(result: ResolutionResult) {
  * service, and log each result in the session's event log, hidden from players when its roll or
  * its target is hidden.
  */
-export class ResolutionTools {
+export class ChecksTools {
   constructor(
     private readonly sessionId: string,
-    private readonly resolutionService: Pick<
-      ResolutionService,
+    private readonly checksService: Pick<
+      ChecksService,
       'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
     >,
     private readonly eventLog: Pick<EventLogRepository, 'append'>
@@ -157,56 +157,56 @@ export class ResolutionTools {
     name: 'resolve_check',
     description: 'Resolve a module-defined check deterministically.',
     input: resolveCheckInput,
-    output: resolutionResultSchema
+    output: checkResultSchema
   })
   resolveCheck(
     input: z.output<typeof resolveCheckInput>
-  ): Promise<z.output<typeof resolutionResultSchema>> {
-    return promiseTry(() => this.logResolution(this.resolutionService.resolveCheck(input)));
+  ): Promise<z.output<typeof checkResultSchema>> {
+    return promiseTry(() => this.logResult(this.checksService.resolveCheck(input)));
   }
 
   @Tool({
     name: 'resolve_save',
     description: 'Resolve a module-defined save deterministically.',
     input: resolveSaveInput,
-    output: resolutionResultSchema
+    output: checkResultSchema
   })
   resolveSave(
     input: z.output<typeof resolveSaveInput>
-  ): Promise<z.output<typeof resolutionResultSchema>> {
-    return promiseTry(() => this.logResolution(this.resolutionService.resolveSave(input)));
+  ): Promise<z.output<typeof checkResultSchema>> {
+    return promiseTry(() => this.logResult(this.checksService.resolveSave(input)));
   }
 
   @Tool({
     name: 'resolve_attack',
     description: 'Resolve a module-defined attack deterministically.',
     input: resolveAttackInput,
-    output: resolutionResultSchema
+    output: checkResultSchema
   })
   resolveAttack(
     input: z.output<typeof resolveAttackInput>
-  ): Promise<z.output<typeof resolutionResultSchema>> {
-    return promiseTry(() => this.logResolution(this.resolutionService.resolveAttack(input)));
+  ): Promise<z.output<typeof checkResultSchema>> {
+    return promiseTry(() => this.logResult(this.checksService.resolveAttack(input)));
   }
 
   @Tool({
     name: 'resolve_contest',
     description: 'Resolve a module-defined contest deterministically.',
     input: resolveContestInput,
-    output: resolutionResultSchema
+    output: checkResultSchema
   })
   resolveContest(
     input: z.output<typeof resolveContestInput>
-  ): Promise<z.output<typeof resolutionResultSchema>> {
-    return promiseTry(() => this.logResolution(this.resolutionService.resolveContest(input)));
+  ): Promise<z.output<typeof checkResultSchema>> {
+    return promiseTry(() => this.logResult(this.checksService.resolveContest(input)));
   }
 
-  private logResolution<T extends ResolutionResult>(result: T): T {
+  private logResult<T extends CheckResult>(result: T): T {
     this.eventLog.append(
       this.sessionId,
       'resolution_resolved',
       result,
-      resolutionEventVisibility(result)
+      checkEventVisibility(result)
     );
 
     return result;

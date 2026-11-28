@@ -7,9 +7,9 @@ import {
   type ResourceStateService
 } from '@storywarden/characters';
 import type { CampaignContext, SystemModulePin } from '@storywarden/shared/domain';
-import type { CadenceService } from '@storywarden/combat';
+import type { CombatService } from '@storywarden/combat';
 import type { ModuleExample } from '@storywarden/game-systems';
-import type { ResolutionService } from '@storywarden/checks';
+import type { ChecksService } from '@storywarden/checks';
 import { createPlayApplication } from '../../play-application';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
@@ -19,11 +19,11 @@ export type ExampleRuntime = {
   campaign: CampaignContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
-  resolutionService: ResolutionService;
+  checksService: ChecksService;
   resourceService: ResourceStateService;
   effectService: EffectStateService;
   recoveryService: RecoveryStateService;
-  cadenceService: CadenceService;
+  combatService: CombatService;
   /** Closes the runtime's application context and its in-memory database. */
   close(): Promise<void>;
 };
@@ -88,7 +88,7 @@ export async function createExampleRuntime(
       system
     });
     const campaign = campaignScope.campaignContext;
-    const { cadenceService } = new SessionScope(campaignScope, {
+    const { combatService } = new SessionScope(campaignScope, {
       sessionId,
       getEventMetadata: () => ({
         turnId: turn.id,
@@ -115,11 +115,11 @@ export async function createExampleRuntime(
       campaign,
       characterSchemaValidator,
       characterRepo,
-      resolutionService: resolution.resolutionService,
+      checksService: resolution.checksService,
       resourceService: characters.resourceStateService,
       effectService: characters.effectStateService,
       recoveryService: characters.recoveryService,
-      cadenceService,
+      combatService,
       close: () => app.close()
     };
   } catch (error) {

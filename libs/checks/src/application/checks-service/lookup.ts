@@ -1,13 +1,13 @@
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type { RuntimeSubjectSheet } from '@storywarden/characters';
-import type { ResolutionProfile } from '../../domain/check.types';
+import type { CheckProfile } from '../../domain/check.types';
 
 /** A runtime subject as resolution reads it: its module sheet and derived cache. */
-export type ResolutionSubject = RuntimeSubjectSheet;
+export type CheckSubject = RuntimeSubjectSheet;
 
 /** Finds the runtime subject a request names, or null when the campaign has no such subject. */
-export type ResolutionSubjects = {
-  find: (subject: RuntimeSubjectRef) => ResolutionSubject | null;
+export type CheckSubjects = {
+  find: (subject: RuntimeSubjectRef) => CheckSubject | null;
 };
 
 /** Shape check only: an unknown kind or id is reported later as "subject not found". */
@@ -16,12 +16,12 @@ function isSubjectReference(value: unknown): value is RuntimeSubjectRef {
 }
 
 /** Finds the profile and the runtime subjects a resolution request names. */
-export class ResolutionLookup {
-  private readonly profiles: Map<string, ResolutionProfile>;
+export class CheckLookup {
+  private readonly profiles: Map<string, CheckProfile>;
 
   constructor(
-    profiles: ResolutionProfile[],
-    private readonly subjects: ResolutionSubjects
+    profiles: CheckProfile[],
+    private readonly subjects: CheckSubjects
   ) {
     this.profiles = new Map(profiles.map((profile) => [profile.id, profile] as const));
   }
@@ -68,7 +68,7 @@ export class ResolutionLookup {
 
   // A request built outside the typed tool path can lack a valid subject (for example one that
   // names its actor by character id), so the subject is checked as unknown input.
-  getRuntimeSubject(subject: unknown): ResolutionSubject {
+  getRuntimeSubject(subject: unknown): CheckSubject {
     if (!isSubjectReference(subject)) {
       throw new Error('Resolution subject not found: invalid subject reference');
     }
@@ -86,7 +86,7 @@ export class ResolutionLookup {
     return runtimeSubject;
   }
 
-  private getProfile(profileId: string): ResolutionProfile {
+  private getProfile(profileId: string): CheckProfile {
     const profile = this.profiles.get(profileId);
 
     if (!profile) {

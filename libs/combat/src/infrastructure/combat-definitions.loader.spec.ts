@@ -2,9 +2,9 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadCadenceDefinitions } from './combat-definitions.loader';
+import { loadCombatDefinitions } from './combat-definitions.loader';
 
-describe('loadCadenceDefinitions', () => {
+describe('loadCombatDefinitions', () => {
   it('parses initiative, counters, slots, travel paces, and rest kinds', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'cadence-defs-'));
     const file = path.join(root, 'definitions.yaml');
@@ -36,7 +36,7 @@ describe('loadCadenceDefinitions', () => {
       'utf8'
     );
 
-    expect(loadCadenceDefinitions(file)).toEqual({
+    expect(loadCombatDefinitions(file)).toEqual({
       initiative: {
         mode: 'manual',
         ties: 'stable'
@@ -63,7 +63,7 @@ describe('loadCadenceDefinitions', () => {
     mkdirSync(root, { recursive: true });
     writeFileSync(file, ['counters:', '  - id: exchange', '  - id: round'].join('\n'), 'utf8');
 
-    expect(loadCadenceDefinitions(file).counters.map((counter) => counter.id)).toEqual([
+    expect(loadCombatDefinitions(file).counters.map((counter) => counter.id)).toEqual([
       'exchange',
       'round'
     ]);
@@ -87,6 +87,6 @@ describe('loadCadenceDefinitions', () => {
       'utf8'
     );
 
-    expect(() => loadCadenceDefinitions(file)).toThrow(/duplicate cadence id/i);
+    expect(() => loadCombatDefinitions(file)).toThrow(/duplicate cadence id/i);
   });
 });

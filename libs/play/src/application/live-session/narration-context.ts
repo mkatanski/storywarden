@@ -1,7 +1,7 @@
 import type { CharacterScope } from '@storywarden/characters';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { EventLogRepository } from '@storywarden/audit';
-import type { CadenceService } from '@storywarden/combat';
+import type { CombatService } from '@storywarden/combat';
 import {
   type PlayMode,
   type SessionRepository,
@@ -32,7 +32,7 @@ export type NarrationContextDeps = {
   campaign: CampaignContext;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
-  cadenceService: CadenceService;
+  combatService: CombatService;
   loadRuntimeResources: () => CampaignRuntimeResources;
 };
 
@@ -84,7 +84,7 @@ export function buildNarrationContext(
   deps: NarrationContextDeps,
   input: NarrationContextInput
 ): GmRunContext {
-  const { sessionId, sessions, eventLog, characterScope, cadenceService } = deps;
+  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
@@ -98,7 +98,7 @@ export function buildNarrationContext(
     contextPacket: buildContextPacket({
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
-      cadence: cadenceService.getCadenceState(),
+      cadence: combatService.getCombatState(),
       narrative: deps.narrativeContextService.buildNarrativeContext({
         sceneRefIds: {
           npcIds: scene.activeNpcIds,
@@ -124,7 +124,7 @@ export function buildLifecycleContext(
   deps: NarrationContextDeps,
   input: LifecycleContextInput
 ): GmLifecycleContext {
-  const { sessionId, sessions, eventLog, characterScope, cadenceService } = deps;
+  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
@@ -138,7 +138,7 @@ export function buildLifecycleContext(
     contextPacket: buildContextPacket({
       rules: [],
       scene,
-      cadence: cadenceService.getCadenceState(),
+      cadence: combatService.getCombatState(),
       narrative: deps.narrativeContextService.buildNarrativeContext({
         sceneRefIds: {
           npcIds: scene.activeNpcIds,

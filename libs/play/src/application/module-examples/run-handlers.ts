@@ -31,12 +31,12 @@ function runResolutionExample(runtime: ExampleRuntime, example: ExampleOfKind<'r
   const payload = asRecord(example.request.payload);
 
   return method === 'check'
-    ? runtime.resolutionService.resolveCheck(payload as never)
+    ? runtime.checksService.resolveCheck(payload as never)
     : method === 'save'
-      ? runtime.resolutionService.resolveSave(payload as never)
+      ? runtime.checksService.resolveSave(payload as never)
       : method === 'attack'
-        ? runtime.resolutionService.resolveAttack(payload as never)
-        : runtime.resolutionService.resolveContest(payload as never);
+        ? runtime.checksService.resolveAttack(payload as never)
+        : runtime.checksService.resolveContest(payload as never);
 }
 
 function runResourceExample(runtime: ExampleRuntime, example: ExampleOfKind<'resource'>) {
@@ -94,7 +94,7 @@ function runRecoveryExample(runtime: ExampleRuntime, example: ExampleOfKind<'rec
 }
 
 function runCadenceExample(runtime: ExampleRuntime, example: ExampleOfKind<'cadence'>) {
-  return runtime.cadenceService.execute(example.request.command);
+  return runtime.combatService.execute(example.request.command);
 }
 
 const exampleRunHandlers: { [K in ExampleKind]: ExampleRunHandler<K> } = {

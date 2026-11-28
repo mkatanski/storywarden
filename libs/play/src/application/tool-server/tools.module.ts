@@ -20,7 +20,7 @@ import {
   RuntimeStateTools
 } from '@storywarden/characters';
 import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
-import { type CadenceSessionModule, CadenceTools } from '@storywarden/combat';
+import { type CadenceSessionModule, CombatTools } from '@storywarden/combat';
 import { type CampaignModule, SceneTools } from '@storywarden/campaigns';
 import {
   type NarrativeCampaignModule,
@@ -29,7 +29,7 @@ import {
   NarrativeInfluenceTools,
   NarrativeStateTools
 } from '@storywarden/narrative';
-import { type ResolutionCampaignModule, DiceTools, ResolutionTools } from '@storywarden/checks';
+import { type ResolutionCampaignModule, DiceTools, ChecksTools } from '@storywarden/checks';
 import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
@@ -181,8 +181,8 @@ export class ToolsModule {
         pendingNarrativeInfluences: deps.narrative.pendingNarrativeInfluences,
         narrativeInfluenceService: deps.narrativeSession.narrativeInfluenceService
       }),
-      new CadenceTools(deps.cadenceSession.cadenceService),
-      new ResolutionTools(scope.sessionId, deps.resolutionCampaign.resolutionService, eventLog)
+      new CombatTools(deps.cadenceSession.combatService),
+      new ChecksTools(scope.sessionId, deps.resolutionCampaign.checksService, eventLog)
     ]);
   }
 }

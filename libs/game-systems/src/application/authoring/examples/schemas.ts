@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cadenceCommandSchema } from '@storywarden/combat';
+import { combatCommandSchema } from '@storywarden/combat';
 
 const exampleStringSchema = z.string().min(1);
 const exampleObjectSchema = z.record(z.string(), z.unknown());
@@ -228,7 +228,7 @@ const cadenceExampleSchema = exampleBaseSchema.extend({
   kind: z.literal('cadence'),
   request: z
     .object({
-      command: cadenceCommandSchema
+      command: combatCommandSchema
     })
     .strict()
 });

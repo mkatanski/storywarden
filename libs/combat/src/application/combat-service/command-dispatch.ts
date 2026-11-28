@@ -1,18 +1,18 @@
-import type { CadenceCommand, CadenceMutationResult } from '../../domain/combat.types';
+import type { CombatCommand, CombatMutationResult } from '../../domain/combat.types';
 
-export type CadenceCommandByKind = { [Command in CadenceCommand as Command['kind']]: Command };
+export type CombatCommandByKind = { [Command in CombatCommand as Command['kind']]: Command };
 
-export type CadenceCommandKind = keyof CadenceCommandByKind;
+export type CombatCommandKind = keyof CombatCommandByKind;
 
-export type CadenceCommandHandlers = {
-  [Kind in CadenceCommandKind]: (command: CadenceCommandByKind[Kind]) => CadenceMutationResult;
+export type CombatCommandHandlers = {
+  [Kind in CombatCommandKind]: (command: CombatCommandByKind[Kind]) => CombatMutationResult;
 };
 
-export function dispatchCadenceCommand<Kind extends CadenceCommandKind>(
-  handlers: CadenceCommandHandlers,
+export function dispatchCombatCommand<Kind extends CombatCommandKind>(
+  handlers: CombatCommandHandlers,
   kind: Kind,
-  command: CadenceCommandByKind[Kind]
-): CadenceMutationResult {
+  command: CombatCommandByKind[Kind]
+): CombatMutationResult {
   if (!Object.hasOwn(handlers, kind)) {
     throw new Error(`Unsupported cadence command: ${kind}`);
   }

@@ -5,17 +5,17 @@
 export { CadenceModule } from './combat.module';
 export { CadenceSessionModule } from './combat-session.module';
 export type { CadenceSessionModuleDeps, CadenceSessionScope } from './combat-session.module';
-export type { CadenceStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
+export type { CombatStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
 export type { CombatantRemover } from './application/combatant-remover';
-export { loadCadenceDefinitions } from './infrastructure/combat-definitions.loader';
-export type { CadenceSystem } from './application/ports/combat-system-source.port';
+export { loadCombatDefinitions } from './infrastructure/combat-definitions.loader';
+export type { CombatSystem } from './application/ports/combat-system-source.port';
 export type { ProgressionRepository } from './infrastructure/persistence/sqlite-progression.repository';
-export type { CadenceProjector } from './application/combat-projector';
-export type { CadenceService, CadenceServiceDeps } from './application/combat.service';
-export { cadenceCommandSchema } from './domain/combat.types';
+export type { CombatProjector } from './application/combat-projector';
+export type { CombatService, CombatServiceDeps } from './application/combat.service';
+export { combatCommandSchema } from './domain/combat.types';
 export type {
-  CadenceCommand,
-  CadenceDefinitionsDocument,
-  CadenceSnapshot
+  CombatCommand,
+  CombatDefinitionsDocument,
+  CombatSnapshot
 } from './domain/combat.types';
-export { CadenceTools } from './presenters/mcp/combat.tools';
+export { CombatTools } from './presenters/mcp/combat.tools';

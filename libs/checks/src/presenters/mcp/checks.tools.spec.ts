@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
-import type { ResolutionService } from '../../application/checks.service';
+import type { ChecksService } from '../../application/checks.service';
 import type {
   AttackResolutionResult,
   CheckResolutionResult,
@@ -9,7 +9,7 @@ import type {
   SaveResolutionResult
 } from '../../domain/check.types';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { ResolutionTools } from './checks.tools';
+import { ChecksTools } from './checks.tools';
 
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };
@@ -33,13 +33,13 @@ const baseResult = {
   specialFlags: []
 };
 
-type ResolutionServiceFake = Pick<
-  ResolutionService,
+type ChecksServiceFake = Pick<
+  ChecksService,
   'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
 >;
 
-function setup(overrides: Partial<ResolutionServiceFake> = {}) {
-  const resolutionService = {
+function setup(overrides: Partial<ChecksServiceFake> = {}) {
+  const checksService = {
     resolveCheck: vi.fn((): CheckResolutionResult => ({
       ...baseResult,
       kind: 'check',
@@ -70,9 +70,9 @@ function setup(overrides: Partial<ResolutionServiceFake> = {}) {
     ...overrides
   };
   const eventLog = createFakeEventLog();
-  const tools = new ResolutionTools('session-1', resolutionService, eventLog);
+  const tools = new ChecksTools('session-1', checksService, eventLog);
 
-  return { eventLog, resolutionService, registry: createToolRegistry([tools]) };
+  return { eventLog, checksService, registry: createToolRegistry([tools]) };
 }
 
 describe('resolution tools', () => {
@@ -86,7 +86,7 @@ describe('resolution tools', () => {
   });
 
   it('routes resolution tools to the resolution service and logs resolution_resolved', async () => {
-    const { eventLog, registry, resolutionService } = setup();
+    const { eventLog, registry, checksService } = setup();
 
     await expect(
       registry.execute('resolve_check', {
@@ -123,20 +123,20 @@ describe('resolution tools', () => {
       })
     ).resolves.toMatchObject({ kind: 'contest' });
 
-    expect(resolutionService.resolveCheck).toHaveBeenCalledWith({
+    expect(checksService.resolveCheck).toHaveBeenCalledWith({
       profileId: 'stealth',
       actorSubject,
       actor: { source: 'rolled', seed: 7 },
       target: { kind: 'dc', value: 12, visibility: 'public' }
     });
-    expect(resolutionService.resolveSave).toHaveBeenCalledWith({
+    expect(checksService.resolveSave).toHaveBeenCalledWith({
       profileId: 'dex-save',
       actorSubject,
       actor: { source: 'rolled', seed: 8 },
       target: { kind: 'dc', value: 13, visibility: 'public' },
       requestedClassification: 'success_with_cost'
     });
-    expect(resolutionService.resolveContest).toHaveBeenCalledWith({
+    expect(checksService.resolveContest).toHaveBeenCalledWith({
       profileId: 'grapple',
       actorSubject,
       opponentSubject,
@@ -225,7 +225,7 @@ describe('resolution tools', () => {
   });
 
   it('rejects an unknown participant source before calling the resolution service', async () => {
-    const { registry, resolutionService } = setup();
+    const { registry, checksService } = setup();
 
     await expect(
       registry.execute('resolve_check', {
@@ -244,7 +244,7 @@ describe('resolution tools', () => {
         opponent: { source: 'rolled', seed: 11 }
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool resolve_contest: /);
-    expect(resolutionService.resolveCheck).not.toHaveBeenCalled();
-    expect(resolutionService.resolveContest).not.toHaveBeenCalled();
+    expect(checksService.resolveCheck).not.toHaveBeenCalled();
+    expect(checksService.resolveContest).not.toHaveBeenCalled();
   });
 });

@@ -8,14 +8,14 @@ import {
 } from '@storywarden/core/testing';
 import { SqliteTurnRepository, SqliteEventLogRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
-import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
-import { CadenceService } from '../application/combat.service';
-import type { CadenceDefinitionsDocument } from '../domain/combat.types';
-import { CadenceProjector } from '../application/combat-projector';
+import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatService } from '../application/combat.service';
+import type { CombatDefinitionsDocument } from '../domain/combat.types';
+import { CombatProjector } from '../application/combat-projector';
 
-export function createCadenceDefinitions(
-  overrides: Partial<CadenceDefinitionsDocument> = {}
-): CadenceDefinitionsDocument {
+export function createCombatDefinitions(
+  overrides: Partial<CombatDefinitionsDocument> = {}
+): CombatDefinitionsDocument {
   return {
     initiative: {
       mode: 'manual',
@@ -32,9 +32,9 @@ export function createCadenceDefinitions(
   };
 }
 
-export function seedCadenceService(
+export function seedCombatService(
   input: {
-    cadenceDefinitions?: CadenceDefinitionsDocument;
+    combatDefinitions?: CombatDefinitionsDocument;
   } = {}
 ) {
   const db = createDatabase(':memory:');
@@ -44,9 +44,9 @@ export function seedCadenceService(
   const turns = new SqliteTurnRepository(database);
   const eventLog = new SqliteEventLogRepository(database);
   const progression = new SqliteProgressionRepository(db);
-  const cadenceState = new SqliteCadenceStateRepository(db);
-  const cadenceDefinitions = input.cadenceDefinitions ?? createCadenceDefinitions();
-  const projector = new CadenceProjector(cadenceState, cadenceDefinitions);
+  const combatState = new SqliteCombatStateRepository(db);
+  const combatDefinitions = input.combatDefinitions ?? createCombatDefinitions();
+  const projector = new CombatProjector(combatState, combatDefinitions);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -82,12 +82,12 @@ export function seedCadenceService(
       effectChanges: []
     }))
   };
-  const service = new CadenceService({
+  const service = new CombatService({
     sessionId,
     progression,
-    cadenceState,
+    combatState,
     projector,
-    cadenceDefinitions,
+    combatDefinitions,
     eventLog,
     listCharacterIds: () => ['pc_1'],
     effectService: {
@@ -107,7 +107,7 @@ export function seedCadenceService(
   return {
     service,
     progression,
-    cadenceState,
+    combatState,
     effectService,
     recoveryService,
     eventLog,

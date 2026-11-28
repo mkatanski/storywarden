@@ -1,14 +1,14 @@
 import { getPointer } from '@storywarden/shared/util';
-import type { ResolutionModifier, SummedValue } from './check.types';
+import type { CheckModifier, SummedValue } from './check.types';
 
-type RuntimeResolutionCharacter = {
+type CheckCharacter = {
   moduleSheet: Record<string, unknown>;
   derivedCache: Record<string, unknown>;
 };
 
 type EvaluationContext = {
-  actor: RuntimeResolutionCharacter;
-  opponent: RuntimeResolutionCharacter | null;
+  actor: CheckCharacter;
+  opponent: CheckCharacter | null;
 };
 
 function resolvePointerValue(
@@ -30,7 +30,7 @@ function resolvePointerValue(
 }
 
 export function evaluateSummedValue(input: SummedValue, context: EvaluationContext) {
-  const modifiers: ResolutionModifier[] = [];
+  const modifiers: CheckModifier[] = [];
 
   for (const term of input.terms) {
     if (term.source === 'constant') {
