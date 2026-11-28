@@ -18,8 +18,7 @@ import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
   RegistryCharacterRulesLookups,
-  RegistryCharactersSystemSource,
-  RegistryNarrativeSystemSource
+  RegistryCharactersSystemSource
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
 import { createNarrativeProviders } from '@storywarden/narrative/testing';
@@ -53,12 +52,7 @@ export function openPlayStorage(dataFile: string) {
     rulesLookups,
     combatantRemoval: new CombatantRemover(combatState)
   });
-  const campaign = createCampaignProviders({
-    drizzle,
-    databaseOptions,
-    eventLog,
-    characterScope: characters.characterScope
-  });
+  const campaign = createCampaignProviders({ drizzle, databaseOptions });
 
   return {
     db: database.connection,
@@ -73,15 +67,7 @@ export function openPlayStorage(dataFile: string) {
     rulesLookups,
     characters,
     campaign,
-    narrative: createNarrativeProviders({
-      drizzle,
-      transaction,
-      eventLog,
-      explanations,
-      campaigns: campaign.campaigns,
-      characters: characters.characters,
-      systems: new RegistryNarrativeSystemSource(systems)
-    })
+    narrative: createNarrativeProviders({ drizzle, transaction, eventLog, explanations })
   };
 }
 

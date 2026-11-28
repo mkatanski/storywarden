@@ -3049,8 +3049,196 @@ leave open, or had to deviate:
   repository's spec, the events now saved where records were projected. New: the aggregate specs
   (`combat-session.*.spec.ts`, given a history from `givenHistory`, when a command, then events),
   `combat-changes.spec.ts` (published events, the audit entry, a refused change that reads no turn
-  and stores nothing), the replay and concurrency specs. Across the workspace the lines with `it(`
-  went from 1201 to 1250 and `expect(` from 2922 to 3066.
+  and stores nothing), the replay and concurrency specs. Across the workspace, against `main` with
+  SW-93 and SW-95 merged, the lines with `it(` went from 1326 to 1377 and `expect(` from 3262 to 3413.
+
+### How SW-93 applied it
+
+Narrative on CQRS, by 7.7, with aggregates that guard their lifecycle (SW-38). Where it forced a
+choice the sections above leave open, or had to deviate:
+
+- **Aggregates.** `RelationshipState`, `NarrativeConsequence` and `NarrativeThread` extend
+  `NarrativeState` (`domain/narrative-state.ts`), an `AggregateRoot` that holds what every state
+  shares: promotion, which changes only by `promote`, and the lifecycle, a status that ends in one
+  of the terminal statuses of its type (`resolve`), after which its status never changes again
+  (promotion still can).
+  A thread opens and advances, a relationship is created and updated, a consequence is recorded and
+  never edited. The issue offered an entity or a value object for a registered NPC or location;
+  it has a repository and a lifecycle of its own, so `RegisteredNarrativeRef` is an aggregate root
+  too, with `<refKind>:<refId>` as its id inside its campaign. Each aggregate stores its state:
+  `restore` builds it from a row, `toData()` hands its state to the repository.
+- **Typed refs and kinds.** A typed ref is the value object `TypedRef`; the plain union keeps its
+  name, `NarrativeRef`, as 7.7 asks. The kind catalog is the domain service `NarrativeKindCatalog`,
+  which hands out a `RelationshipKind`, `ConsequenceKind` or `ThreadKind` with the rules its
+  definition sets (role ref kinds, endpoint order, value modes, scopes, detail schema, visibility).
+  `NarrativeKindCatalogs`, which compiles a pin's catalog once, became an application provider.
+- **Repositories speak aggregates.** Each port keeps its row reads (`get`, `listByCampaign`), which
+  the queries and the handlers' read-backs use, and loads and stores the aggregate: `load` (and
+  `loadByNaturalKey` for relationships) and `save`, plus `add` for a new consequence or thread. The
+  ref and relationship saves are the upserts they were; a thread's save updates its title, summary,
+  promotion and status in one statement, a consequence's its promotion and status, where the
+  targeted updates wrote the same values before. `NarrativeRefRepository.updateStatus`, which no
+  production code called, is gone; specs store a retired ref by saving a restored one.
+- **Commands and queries.** The eight narrative tools dispatch `RegisterNarrativeRefCommand`,
+  `UpsertRelationshipStateCommand`, `RecordNarrativeConsequenceCommand`,
+  `AdvanceNarrativeThreadCommand`, `PromoteNarrativeStateCommand`, `ResolveNarrativeStateCommand`
+  and `RecordNarrativeInfluenceCommand`, and the query `ListNarrativeStateQuery`; they keep
+  `assertToolOutput`, which narrows a loosely typed row to the output schema with the registry's
+  own message. Each handler runs its reads, rules and writes in one synchronous segment inside
+  `transactions.run`, with no `await` (7.7, step 2): the kind catalog is read there too, because a
+  missing module must not win over a ref that does not resolve, as before. With nothing to await,
+  a handler's `execute` is not `async`, as 7.7 shows, but returns `promiseTry(() => …)`, as checks'
+  `GetCheckProfileHandler` does, so a thrown error still rejects the bus's promise. The context packet is
+  `GetNarrativeContextQuery`, over the pure projection `projectNarrativeContext` in
+  `domain/read-models/narrative-context.read-model.ts`; play's context builders dispatch it, so
+  `buildNarrationContext` and `buildLifecycleContext` became asynchronous and the turn and the
+  lifecycle await them, the one change in play's code. `NarrativeStateService` and
+  `NarrativeContextService` are gone.
+- **Audit entries from the events.** Each change records one event whose payload is what its
+  event-log entry stored before, key for key: `NarrativeRefRegisteredEvent`,
+  `RelationshipStateChangedEvent`, `NarrativeConsequenceRecordedEvent`,
+  `NarrativeThreadChangedEvent` (opening and advancing share `narrative_thread_changed`, so the
+  event is not named `ThreadAdvancedEvent`), `NarrativeStatePromotedEvent` and
+  `NarrativeStateResolvedEvent`. A handler saves the aggregate, reads the row back, appends one
+  entry per uncommitted event with the state's visibility and `session.turn`
+  (`append-narrative-audit.ts`), all in its transaction, and commits the aggregate after it (7.3,
+  7.5). `RecordNarrativeInfluenceHandler` has no aggregate and publishes
+  `NarrativeInfluenceRecordedEvent` with `EventBus.publish`.
+- **Pending influences stay a service.** Play's session setup drains them and its turn flow
+  finalizes and discards them, synchronously; turning those calls into commands would make the
+  session setup asynchronous, which is SW-97's turn flow. `NarrativeInfluenceService` keeps
+  `finalizePending`, `drainPending`, `discardPending` and `persist`, which the influence command
+  shares, with their semantics and audit linkage.
+- **Errors.** Domain classes with today's texts: `NarrativeStateNotFoundError`,
+  `NarrativeRefNotFoundError`, `UnknownNarrativeKindError`, `NarrativeKindViolationError`,
+  `NarrativeLifecycleError` and `NarrativeInfluenceError`, with a factory per rule.
+- **Intended changes, from SW-38**, each a `NarrativeLifecycleError`. Every new check runs after
+  all the checks that existed, so a request that failed before fails with the same text.
+  - Advancing a thread that is `resolved`, `closed` or `superseded`, with or without a next status:
+    `Cannot advance thread <id>: it is <status>`.
+  - Upserting a relationship that is `retired` or `superseded`:
+    `Cannot update relationship <id>: it is <status>`.
+  - Upserting a stored relationship with another visibility or promotion, which the upsert ignored:
+    `Cannot change relationship visibility for <id>` and
+    `Cannot change relationship promotion for <id>`, the texts a thread advance uses.
+  - Resolving a state that is already terminal: `Cannot resolve <stateType> <id>: it is <status>`.
+  - Naming a state as its own replacement:
+    `Cannot resolve <stateType> <id>: a state cannot replace itself`.
+  - Registering a retired NPC or location ref again, which made it active (the owner's decision):
+    `Cannot register narrative ref <refKind>:<refId>: it is retired`.
+
+  Promoting a terminal state and moving a thread between `open` and `advanced` stay allowed.
+
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every other error text,
+  and every tool output, event payload and stored row: a throwaway harness made the same 76 calls
+  of the eight narrative tools through the MCP server's registry on `main` and on this branch (35
+  results and 41 errors, every existing rule and error), and compared the outputs, the error texts,
+  the event log and the narrative tables, with ids and timestamps normalized. They were equal, except
+  for the order of two relationships updated in the same second, whose tie-break is their random
+  ids.
+- **Specs.** narrative's `testing/` has `openNarrative`, the handlers on real buses over an
+  in-memory database, and `closeNarrative`; `createNarrativeProviders` keeps the repositories and
+  the influence service, and `testing/index.ts` exports the aggregates, which play's specs seed
+  rows with. The old service spec runs through the buses as `narrative-state-commands.spec.ts`;
+  its one changed assertion is the upsert that asked a promoted relationship for promotion `none`,
+  which now fails. `narrative-state-commands.lifecycle.spec.ts` covers each SW-38 rejection through
+  the buses, the aggregate specs every lifecycle transition, and a spec per handler the audit
+  entries, the published events and that a failed command logs and publishes nothing. Across the
+  workspace the lines with `it(` went from 1392 to 1449 and `expect(` from 2922 to 3107.
+
+### How SW-95 applied it
+
+Campaigns on CQRS, by 7.7. Where it forced a choice the sections above leave open, or had to
+deviate:
+
+- **Aggregates.** `Campaign` (`domain/campaign.ts`) holds its pin, frozen when it is created and
+  never changed (`ensure` of an existing id keeps the stored pin), its locale and its policy
+  versions as `PolicyVersion` entities (`domain/policy-version.ts`): draft, active and superseded,
+  the names the table stores (the issue said retired), with one active. It drafts its next version,
+  numbered after the active one and every version it has, and activates a version, superseding the
+  active one and taking the locale of its policy; it refuses a version it does not have. `Session`
+  (`domain/session.ts`) holds its lifecycle and its scene, the `Scene` value object
+  (`domain/value-objects/scene.ts`, the rules of the former `coerceSceneState`): it starts with the
+  recap and the scene of the session before it, updates its scene, settles at the default scene
+  when it has none, and ends once. Both are roots that store their state (7.3).
+- **Checkpoint and canon entry are records.** Each is written once and never changes, so an
+  aggregate would only wrap its constructor (7.7, "Aggregates or not"). `SaveCheckpointHandler`
+  and `WriteCampaignDraftHandler` publish `CheckpointSavedEvent` and `CampaignDraftWrittenEvent`
+  with `EventBus.publish`, as checks does.
+- **Commands and queries.** `CreateCampaignCommand`, `EnsureCampaignCommand`,
+  `DraftPolicyVersionCommand`, `ActivatePolicyVersionCommand`, `StartSessionCommand` (the open
+  session, or the next one, `Session N`, with the carry-over), `EnsureSessionCommand`,
+  `EndSessionCommand`, `UpdateSceneCommand`, `SaveCheckpointCommand` and
+  `WriteCampaignDraftCommand`; `GetCampaignQuery`, `ListCampaignsQuery` (each campaign with its most
+  recent session, `domain/read-models/campaign-listing.read-model.ts`), `GetActivePolicyQuery`,
+  `DiffPolicyVersionsQuery`, `GetSceneStateQuery` and `GetCheckpointQuery`. The scene tools dispatch
+  four of them; play dispatches the rest, from the facade, the session opening, the live session's
+  setup, its handle, its end and the studio. `PolicyService`, `CheckpointService` and
+  `StudioService` are gone. A command or query without a campaign or session yet (creating, ensuring
+  and listing campaigns, writing a draft) takes its input alone, and `GetCheckpointQuery` takes only
+  the id, because checkpoints are stored by id alone (SW-27).
+- **What stays on the ports until SW-97.** Play's reads inside the GM turn and its context packet
+  (the session's recap and scene, the campaign row for the runtime resources, the session's title
+  for the handle) and the turn's recap write stay on the repository ports: SW-97 rebuilds the turn
+  as `PlayTurnHandler`. The module example harness seeds its campaign and session through the
+  repositories, as a fixture does, and the MCP server's `SessionTools` checks the campaign and
+  session rows through them.
+- **The facade's API.** A bus answers with a promise, so `Storywarden.createCampaign`,
+  `Storywarden.listCampaigns` and the four `SessionPolicy` methods return promises, and the TUI
+  awaits them (`routes-campaign.ts`, `routes-dialog.ts`, `routes-session.ts`, its fake facade). The
+  replies the player reads are unchanged. Inside play, `LiveSessions.open`,
+  `LiveSessionSetups.setUp` and `LocalStudios.create` became async.
+- **The studio as a command.** The draft agent stays in play (2.2): `LocalStudios` runs it and
+  dispatches `WriteCampaignDraftCommand` with the draft, so no callback crosses the bus. The handler
+  writes the file and promotes it to canon as `StudioService.generateCampaign` did, with the same
+  rollback and errors.
+- **Persisting.** The repositories keep their writes, whose transactions the SW-90 trace pins
+  (`campaigns-and-policy.transactions.spec.ts`, unchanged). A handler loads the aggregate with the
+  new `load` of `CampaignRepository` (the row and its policy version rows) or `SessionRepository`
+  (the row and its scene), calls its method, and saves the change with the repository write that
+  matches it. `create` of both repositories takes the id of the aggregate it saves.
+- **Transactions unchanged.** `CreateCampaignHandler` runs the insert, the seed and the policy file
+  in one transaction, as the facade did since SW-83. Ensuring a campaign, drafting and activating a
+  policy version, starting a session, updating a scene and saving a checkpoint keep their writes
+  outside a common transaction, as before, because section 8 keeps every boundary; 7.7, step 2,
+  would put them in one. SW-104 settles that. One case moved: a session start whose carry-over
+  write (recap or scene) fails now leaves the new session open without its carry-over, where the
+  session opening used to close it again; SW-104 covers it. Each handler loads, decides and writes in one
+  synchronous segment (`promiseTry`), so no tool call runs in between; only
+  `WriteCampaignDraftHandler` awaits, for its file writes, before the canon insert, which depends on
+  nothing they read.
+- **Two intended behaviour changes:**
+  - From SW-42: `scene_updated` carries the turn id and policy version of the turn in progress.
+    `UpdateSceneHandler` reads the turn once the update is valid and before its first write, so a
+    refused update never reads the turn context file, and with a corrupt turn context file an
+    update fails with nothing saved; `session-tools.corrupt-turn-context.spec.ts` moved
+    `update_scene_state` from the tools that ignore the turn to the ones that fail.
+    `checkpoint_saved` and `policy_change` still carry no turn, as before.
+  - From SW-55, the owner's decision: a second `end()` does nothing. `Session.end()` closes an
+    open session once, so `EndSessionCommand` on a closed or missing session writes and publishes
+    nothing. The wrap-up narration runs in play before the close, so `LiveNarrations` keeps the
+    promise of a handle's first `end()` and every later call returns it: no second narration, no
+    second event, no error, the same result. A handle whose session another handle ended (two
+    `resumeCampaign` calls on one open session) narrates and writes nothing either, and resolves
+    with the new `SessionEndResult` kind `already_ended`, which the TUI shows as "Session ended."
+    Two handles that end the same session at the same moment both find it open and both narrate,
+    because the narration is awaited before the close. `lifecycle-and-turns.spec.ts` pins a second
+    call, two overlapping ones, and a second handle.
+- **Unchanged otherwise:** the `tools/list` snapshot, the tool order (57 and 56), every error text,
+  event payload and policy file. Three paths that no caller reaches changed: `update_scene_state`
+  for a session without a row fails with `Missing session: <id>` instead of the foreign key error;
+  a campaign that a studio creates on its own gets its default policy file, as every created
+  campaign does (the live session creates its campaign before its studio); and activating a version
+  for a campaign without a row fails with the same "Cannot activate missing policy version" text,
+  now from the handler. `TuiModule`'s spec initializes its module, as the TUI's application context
+  does, so the buses know the handlers.
+- **Specs.** campaigns' `testing/` has `openCampaigns` and `closeCampaigns`, the handlers on real
+  buses over the Drizzle adapters in a data directory of their own; `createCampaignProviders`
+  builds the adapters only. The service specs run through the buses with their assertions
+  (`policy-commands.spec.ts`, `save-checkpoint.handler.spec.ts`,
+  `write-campaign-draft.handler.spec.ts`); the scene tools spec checks the commands it dispatches.
+  Across the workspace, against main after SW-93, the lines with `it(` went from 1231 to 1287 and
+  `expect(` from 3107 to 3262.
 
 ### Where this spec adds to the spike
 

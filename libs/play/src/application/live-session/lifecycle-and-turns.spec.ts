@@ -12,7 +12,10 @@ import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
   DrizzleNarrativeConsequenceRepository,
   DrizzleRelationshipStateRepository,
-  DrizzleNarrativeThreadRepository
+  DrizzleNarrativeThreadRepository,
+  NarrativeConsequence,
+  NarrativeThread,
+  RelationshipState
 } from '@storywarden/narrative/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { listCheckpointLabels } from '@storywarden/campaigns';
@@ -198,6 +201,76 @@ describe('createLiveSession', () => {
     expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
   });
 
+  it('ends a session once: a second end narrates and writes nothing, and resolves with the first result', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const first = await session.end();
+    const eventsAfterFirst = session.listEvents(50);
+    const narrationsAfterFirst = scripted.inputs.length;
+    const second = await session.end();
+
+    expect(second).toEqual(first);
+    expect(scripted.inputs).toHaveLength(narrationsAfterFirst);
+    expect(session.listEvents(50)).toEqual(eventsAfterFirst);
+    expect(readSessionStatus(dataDir, session.session.id)).toBe('closed');
+  });
+
+  it('shares one ending between two calls of end that overlap', async () => {
+    const dataDir = await createTempDir();
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    scripted.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    const [first, second] = await Promise.all([session.end(), session.end()]);
+
+    expect(second).toEqual(first);
+    expect(
+      session.listEvents(50).filter((event) => event.kind === 'session_wrap_up_started')
+    ).toHaveLength(1);
+  });
+
+  it('ends a session once across handles: a handle on a session another one ended narrates and writes nothing', async () => {
+    const dataDir = await createTempDir();
+    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const first = createScriptedAgentRuntime();
+    const second = createScriptedAgentRuntime();
+    const ending = await createLiveSession(env, { ...testAppPaths, agentRuntime: first.runtime });
+    const other = await createLiveSession(env, { ...testAppPaths, agentRuntime: second.runtime });
+    first.queueRuns({
+      inputIncludes: ['Lifecycle kind: session_wrap_up'],
+      reply: 'Wrap-up complete.'
+    });
+
+    await ending.end();
+    const eventsAfterFirst = other.listEvents(50);
+
+    await expect(other.end()).resolves.toEqual({ kind: 'already_ended' });
+    expect(second.inputs).toEqual([]);
+    expect(other.listEvents(50)).toEqual(eventsAfterFirst);
+    expect(readSessionStatus(dataDir, other.session.id)).toBe('closed');
+  });
+
   it('closes the session row and returns wrap_up_failed when the wrap-up narration throws', async () => {
     const dataDir = await createTempDir();
     const scripted = createScriptedAgentRuntime();
@@ -378,52 +451,58 @@ describe('createLiveSession', () => {
       }
     });
 
-    relationships.upsert({
-      id: 'rel-1',
-      campaignId,
-      kind: 'trust',
-      sourceRefKind: 'character',
-      sourceRefId: 'pc_1',
-      targetRefKind: 'npc',
-      targetRefId: 'keeper',
-      summary: 'The keeper trusts Nim.',
-      visibility: 'public',
-      promotion: 'gm_context',
-      status: 'active',
-      strengthValue: 2,
-      rankKey: null
-    });
+    relationships.save(
+      RelationshipState.restore({
+        id: 'rel-1',
+        campaignId,
+        kind: 'trust',
+        sourceRefKind: 'character',
+        sourceRefId: 'pc_1',
+        targetRefKind: 'npc',
+        targetRefId: 'keeper',
+        summary: 'The keeper trusts Nim.',
+        visibility: 'public',
+        promotion: 'gm_context',
+        status: 'active',
+        strengthValue: 2,
+        rankKey: null
+      })
+    );
 
-    consequences.create({
-      id: 'con-1',
-      campaignId,
-      kind: 'campaign_clock',
-      subjectRefKind: 'campaign',
-      subjectRefId: campaignId,
-      targetRefKind: 'campaign',
-      targetRefId: campaignId,
-      scope: 'campaign',
-      summary: 'The floodwaters keep rising.',
-      detailJson: JSON.stringify({ clock: 2 }),
-      visibility: 'owner_audit',
-      promotion: 'mechanical_candidate',
-      status: 'active'
-    });
+    consequences.add(
+      NarrativeConsequence.restore({
+        id: 'con-1',
+        campaignId,
+        kind: 'campaign_clock',
+        subjectRefKind: 'campaign',
+        subjectRefId: campaignId,
+        targetRefKind: 'campaign',
+        targetRefId: campaignId,
+        scope: 'campaign',
+        summary: 'The floodwaters keep rising.',
+        detailJson: JSON.stringify({ clock: 2 }),
+        visibility: 'owner_audit',
+        promotion: 'mechanical_candidate',
+        status: 'active'
+      })
+    );
 
-    threads.create({
-      id: 'thread-1',
-      campaignId,
-      kind: 'mystery',
-      title: 'Who sealed the door?',
-      subjectRefKind: 'location',
-      subjectRefId: 'flooded-ruins',
-      targetRefKind: 'npc',
-      targetRefId: 'keeper',
-      summary: 'The sealed door matters to the keeper.',
-      visibility: 'public',
-      promotion: 'none',
-      status: 'open'
-    });
+    threads.add(
+      NarrativeThread.restore({
+        id: 'thread-1',
+        campaignId,
+        kind: 'mystery',
+        title: 'Who sealed the door?',
+        subjectRefKind: 'location',
+        subjectRefId: 'flooded-ruins',
+        targetRefKind: 'npc',
+        targetRefId: 'keeper',
+        summary: 'The sealed door matters to the keeper.',
+        visibility: 'public',
+        promotion: 'none',
+        status: 'open'
+      })
+    );
 
     const packets: ParsedContextPacket[] = [];
     const restartedSession = await createLiveSession(

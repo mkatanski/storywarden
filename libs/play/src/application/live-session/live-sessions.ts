@@ -23,9 +23,9 @@ export class LiveSessions {
   ) {}
 
   /** Opens (or resumes) a campaign session and returns its typed handle. */
-  open(options: LiveSessionSetupOptions): LiveSession {
+  async open(options: LiveSessionSetupOptions): Promise<LiveSession> {
     const target = liveSessionTargetIn(this.setups.dataDir, options);
-    const setup = this.setups.setUp(target, options);
+    const setup = await this.setups.setUp(target, options);
     const narration = this.narrations.create(setup);
     const { eventLog } = this;
 

@@ -1,117 +1,83 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
-import { defined, expect, notStubbed } from '@storywarden/shared/testing';
-import { EventLogRepository } from '@storywarden/audit';
-import { createFakeEventLog } from '@storywarden/audit/testing';
-import { TransactionRunner } from '@storywarden/core/database';
-import { NarrativeInfluenceService } from '../../application/narrative-influence.service';
-import { NarrativeStateService } from '../../application/narrative-state.service';
-import { PendingNarrativeInfluenceRepository } from '../../application/ports/pending-narrative-influence.repository';
-import { NarrativeInfluenceTools } from './narrative-influence.tools';
-import { NarrativeStateTools } from './narrative-state.tools';
+import { defined, expect } from '@storywarden/shared/testing';
+import { AdvanceNarrativeThreadHandler } from '../../application/commands/advance-narrative-thread.handler';
+import { PromoteNarrativeStateCommand } from '../../application/commands/promote-narrative-state.command';
+import { PromoteNarrativeStateHandler } from '../../application/commands/promote-narrative-state.handler';
+import { RecordNarrativeConsequenceHandler } from '../../application/commands/record-narrative-consequence.handler';
+import { RecordNarrativeInfluenceCommand } from '../../application/commands/record-narrative-influence.command';
+import { RecordNarrativeInfluenceHandler } from '../../application/commands/record-narrative-influence.handler';
+import { RegisterNarrativeRefCommand } from '../../application/commands/register-narrative-ref.command';
+import { RegisterNarrativeRefHandler } from '../../application/commands/register-narrative-ref.handler';
+import { ResolveNarrativeStateCommand } from '../../application/commands/resolve-narrative-state.command';
+import { ResolveNarrativeStateHandler } from '../../application/commands/resolve-narrative-state.handler';
+import { UpsertRelationshipStateCommand } from '../../application/commands/upsert-relationship-state.command';
+import { UpsertRelationshipStateHandler } from '../../application/commands/upsert-relationship-state.handler';
+import { ListNarrativeStateHandler } from '../../application/queries/list-narrative-state.handler';
+import { ListNarrativeStateQuery } from '../../application/queries/list-narrative-state.query';
 import {
   createToolRegistry,
   type SessionToolRegistry,
   type ToolRegistryOptions
 } from '@storywarden/core/mcp';
+import {
+  closeNarrative,
+  openNarrative,
+  toolSpecDefinitions,
+  type NarrativeFixture
+} from '../../testing/narrative-fixture';
 import { narrativeToolOutputs } from '../../testing/narrative-tool-outputs';
-import { seedNarrativeState } from '../../testing/seed-narrative-state';
-import { PassThroughTransactionRunner } from '@storywarden/core/testing';
 
 const idSchema = z.object({ id: z.string() });
 
-/** The session of the stubbed services, without a turn. */
+/** The session of the specs whose handlers are spied on, without a turn. */
 const fakeSession: SessionContext = {
   campaignId: 'campaign-1',
   system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
   sessionId: 'session-1'
 };
 
-/** What the two narrative tool classes take. */
-type NarrativeToolServices = {
-  narrativeStateService: NarrativeStateService;
-  pendingNarrativeInfluences: PendingNarrativeInfluenceRepository;
-  narrativeInfluenceService: NarrativeInfluenceService;
-  eventLog: EventLogRepository;
-  transaction: TransactionRunner;
-};
-
-/** The registry of the narrative tool classes over `services`, in registration order. */
+/** The registry of the narrative tool classes of `fixture`, in registration order. */
 function narrativeRegistry(
-  services: NarrativeToolServices,
+  fixture: NarrativeFixture,
   options: ToolRegistryOptions = { turnContextAvailable: true }
 ) {
-  const { narrativeStateService, eventLog, transaction } = services;
-
-  return createToolRegistry(
-    [
-      new NarrativeStateTools(narrativeStateService, eventLog, transaction),
-      new NarrativeInfluenceTools(
-        narrativeStateService,
-        services.pendingNarrativeInfluences,
-        services.narrativeInfluenceService,
-        transaction
-      )
-    ],
-    options
-  );
+  return createToolRegistry([fixture.stateTools, fixture.influenceTools], options);
 }
 
 /**
- * The seeded services, with every method the tools reach replaced by one that throws until a test
- * stubs it, an event log that keeps its appends, and a transaction that runs the work as it is.
- * `stateMethods` holds the spies of the narrative state service.
+ * The narrative fixture with the `execute` of every handler the tools dispatch to replaced by a
+ * spy, so a spec sees the commands and queries the tools dispatch. `handlers` holds the spies.
  */
-function stubbedNarrativeServices() {
-  const { narrativeStateService, pendingNarrativeInfluences, narrativeInfluenceService } =
-    seedNarrativeState();
-  const stateMethods = {
-    registerNarrativeRef: vi
-      .spyOn(narrativeStateService, 'registerNarrativeRef')
-      .mockImplementation(notStubbed('narrativeStateService.registerNarrativeRef')),
-    upsertRelationshipState: vi
-      .spyOn(narrativeStateService, 'upsertRelationshipState')
-      .mockImplementation(notStubbed('narrativeStateService.upsertRelationshipState')),
-    recordNarrativeConsequence: vi
-      .spyOn(narrativeStateService, 'recordNarrativeConsequence')
-      .mockImplementation(notStubbed('narrativeStateService.recordNarrativeConsequence')),
-    advanceNarrativeThread: vi
-      .spyOn(narrativeStateService, 'advanceNarrativeThread')
-      .mockImplementation(notStubbed('narrativeStateService.advanceNarrativeThread')),
-    promoteNarrativeState: vi
-      .spyOn(narrativeStateService, 'promoteNarrativeState')
-      .mockImplementation(notStubbed('narrativeStateService.promoteNarrativeState')),
-    resolveNarrativeState: vi
-      .spyOn(narrativeStateService, 'resolveNarrativeState')
-      .mockImplementation(notStubbed('narrativeStateService.resolveNarrativeState')),
-    listNarrativeState: vi
-      .spyOn(narrativeStateService, 'listNarrativeState')
-      .mockImplementation(notStubbed('narrativeStateService.listNarrativeState'))
-  };
-  vi.spyOn(pendingNarrativeInfluences, 'enqueue').mockImplementation(
-    notStubbed('pendingNarrativeInfluences.enqueue')
-  );
-  vi.spyOn(narrativeInfluenceService, 'persist').mockImplementation(
-    notStubbed('narrativeInfluenceService.persist')
-  );
-  const services: NarrativeToolServices = {
-    narrativeStateService,
-    pendingNarrativeInfluences,
-    narrativeInfluenceService,
-    eventLog: createFakeEventLog(),
-    transaction: new PassThroughTransactionRunner()
+async function spiedNarrativeHandlers() {
+  const fixture = await openNarrative(toolSpecDefinitions());
+  const { moduleRef } = fixture;
+  const handlers = {
+    registerNarrativeRef: vi.spyOn(moduleRef.get(RegisterNarrativeRefHandler), 'execute'),
+    upsertRelationshipState: vi.spyOn(moduleRef.get(UpsertRelationshipStateHandler), 'execute'),
+    recordNarrativeConsequence: vi.spyOn(
+      moduleRef.get(RecordNarrativeConsequenceHandler),
+      'execute'
+    ),
+    advanceNarrativeThread: vi.spyOn(moduleRef.get(AdvanceNarrativeThreadHandler), 'execute'),
+    promoteNarrativeState: vi.spyOn(moduleRef.get(PromoteNarrativeStateHandler), 'execute'),
+    resolveNarrativeState: vi.spyOn(moduleRef.get(ResolveNarrativeStateHandler), 'execute'),
+    listNarrativeState: vi.spyOn(moduleRef.get(ListNarrativeStateHandler), 'execute'),
+    recordNarrativeInfluence: vi.spyOn(moduleRef.get(RecordNarrativeInfluenceHandler), 'execute')
   };
 
-  return { services, stateMethods };
+  return { fixture, handlers };
 }
 
-function toolNamed(name: string) {
+async function toolNamed(name: string) {
   return defined(
-    narrativeRegistry(seedNarrativeState()).tools.find((tool) => tool.name === name),
+    narrativeRegistry(await openNarrative()).tools.find((tool) => tool.name === name),
     `${name} tool`
   );
 }
+
+afterEach(closeNarrative);
 
 async function seedTrustRelationship(registry: SessionToolRegistry) {
   await registry.execute('register_narrative_ref', {
@@ -136,8 +102,8 @@ async function seedTrustRelationship(registry: SessionToolRegistry) {
 }
 
 describe('narrative tools', () => {
-  it('registers its tools in declaration order', () => {
-    expect(narrativeRegistry(seedNarrativeState()).tools.map((tool) => tool.name)).toEqual([
+  it('registers its tools in declaration order', async () => {
+    expect(narrativeRegistry(await openNarrative()).tools.map((tool) => tool.name)).toEqual([
       'register_narrative_ref',
       'upsert_relationship_state',
       'record_narrative_consequence',
@@ -150,7 +116,7 @@ describe('narrative tools', () => {
   });
 
   it('mirrors narrative mutations into visibility-aware event-log entries', async () => {
-    const seed = seedNarrativeState();
+    const seed = await openNarrative(toolSpecDefinitions());
     const { campaignId, eventLog, sessionId } = seed;
     const registry = narrativeRegistry(seed).forSession(seed.session);
 
@@ -276,7 +242,7 @@ describe('narrative tools', () => {
   });
 
   it('records narrative influence explanations with state ids and outcome links', async () => {
-    const seed = seedNarrativeState();
+    const seed = await openNarrative(toolSpecDefinitions());
     const { eventLog, explanations, sessionId, turn } = seed;
     const registry = narrativeRegistry(seed).forSession(seed.session);
     const relationship = await seedTrustRelationship(registry);
@@ -317,7 +283,7 @@ describe('narrative tools', () => {
   });
 
   it('defers an influence without a guessed outcome event id', async () => {
-    const seed = seedNarrativeState();
+    const seed = await openNarrative(toolSpecDefinitions());
     const { eventLog, sessionId } = seed;
     const registry = narrativeRegistry(seed).forSession(seed.session);
     const relationship = await seedTrustRelationship(registry);
@@ -341,7 +307,7 @@ describe('narrative tools', () => {
   });
 
   it('requires turn metadata for record_narrative_influence', async () => {
-    const seed = seedNarrativeState();
+    const seed = await openNarrative(toolSpecDefinitions());
     const { campaign, sessionId } = seed;
     const registry = narrativeRegistry(seed).forSession({ ...campaign, sessionId });
     const relationship = await seedTrustRelationship(registry);
@@ -355,7 +321,8 @@ describe('narrative tools', () => {
   });
 
   it('is unavailable without a turn context', async () => {
-    const registry = narrativeRegistry(stubbedNarrativeServices().services, {
+    const { fixture, handlers } = await spiedNarrativeHandlers();
+    const registry = narrativeRegistry(fixture, {
       turnContextAvailable: false
     }).forSession(fakeSession);
 
@@ -363,13 +330,14 @@ describe('narrative tools', () => {
     await expect(
       registry.execute('record_narrative_influence', { stateIds: ['rel-1'], summary: 'x' })
     ).rejects.toThrow('Unknown tool: record_narrative_influence');
+    expect(handlers.recordNarrativeInfluence).not.toHaveBeenCalled();
   });
 
   it('passes numeric state id 0 as "0" to promote and resolve', async () => {
     const row = narrativeToolOutputs.upsert_relationship_state;
-    const { services, stateMethods } = stubbedNarrativeServices();
-    const promoteNarrativeState = stateMethods.promoteNarrativeState.mockReturnValue(row);
-    const resolveNarrativeState = stateMethods.resolveNarrativeState.mockReturnValue({
+    const { fixture, handlers } = await spiedNarrativeHandlers();
+    const promoteNarrativeState = handlers.promoteNarrativeState.mockResolvedValue(row);
+    const resolveNarrativeState = handlers.resolveNarrativeState.mockResolvedValue({
       stateType: 'relationship',
       stateId: '0',
       fromStatus: 'active',
@@ -378,7 +346,7 @@ describe('narrative tools', () => {
       row: { ...row, status: 'superseded' },
       replacementStateId: '0'
     });
-    const registry = narrativeRegistry(services).forSession(fakeSession);
+    const registry = narrativeRegistry(fixture).forSession(fakeSession);
 
     await registry.execute('promote_narrative_state', {
       stateType: 'relationship',
@@ -393,24 +361,90 @@ describe('narrative tools', () => {
       replacementStateId: 0
     });
 
-    expect(promoteNarrativeState).toHaveBeenCalledWith(fakeSession, {
-      stateType: 'relationship',
-      stateId: '0',
-      promotion: 'gm_context'
-    });
-    expect(resolveNarrativeState).toHaveBeenCalledWith(fakeSession, {
-      stateType: 'relationship',
-      stateId: '0',
-      terminalStatus: 'superseded',
-      reasonCode: 'replaced',
-      replacementStateId: '0'
-    });
+    expect(promoteNarrativeState).toHaveBeenCalledWith(
+      new PromoteNarrativeStateCommand(fakeSession, {
+        stateType: 'relationship',
+        stateId: '0',
+        promotion: 'gm_context'
+      })
+    );
+    expect(resolveNarrativeState).toHaveBeenCalledWith(
+      new ResolveNarrativeStateCommand(fakeSession, {
+        stateType: 'relationship',
+        stateId: '0',
+        terminalStatus: 'superseded',
+        reasonCode: 'replaced',
+        replacementStateId: '0'
+      })
+    );
   });
 
-  it('rejects a whitespace-only summary before calling the narrative service', async () => {
-    const { services, stateMethods } = stubbedNarrativeServices();
-    const { upsertRelationshipState } = stateMethods;
-    const registry = narrativeRegistry(services).forSession(fakeSession);
+  it('dispatches the command or query of each tool with its parsed input and the session', async () => {
+    const { fixture, handlers } = await spiedNarrativeHandlers();
+    const registry = narrativeRegistry(fixture).forSession(fakeSession);
+    const relationship = {
+      kind: 'trust',
+      source: { kind: 'npc', id: 'seer' },
+      target: { kind: 'npc', id: 'oracle' },
+      summary: 'The seer trusts the oracle.'
+    } as const;
+
+    handlers.registerNarrativeRef.mockResolvedValue(narrativeToolOutputs.register_narrative_ref);
+    handlers.upsertRelationshipState.mockResolvedValue(
+      narrativeToolOutputs.upsert_relationship_state
+    );
+    const snapshot = narrativeToolOutputs.list_narrative_state;
+    const influence = narrativeToolOutputs.record_narrative_influence;
+
+    handlers.listNarrativeState.mockResolvedValue({
+      relationships: [...snapshot.relationships],
+      consequences: [...snapshot.consequences],
+      threads: [...snapshot.threads]
+    });
+    handlers.recordNarrativeInfluence.mockResolvedValue({
+      ...influence,
+      stateIds: [...influence.stateIds]
+    });
+
+    await expect(
+      registry.execute('register_narrative_ref', {
+        refKind: 'npc',
+        refId: 7,
+        displayName: 'The Seer'
+      })
+    ).resolves.toEqual(narrativeToolOutputs.register_narrative_ref);
+    await registry.execute('upsert_relationship_state', relationship);
+    await registry.execute('list_narrative_state', {});
+    await registry.execute('record_narrative_influence', {
+      stateIds: ['rel-1'],
+      summary: 'The omen steadies the party.'
+    });
+
+    expect(handlers.registerNarrativeRef).toHaveBeenCalledWith(
+      new RegisterNarrativeRefCommand(fakeSession, {
+        refKind: 'npc',
+        refId: '7',
+        displayName: 'The Seer'
+      })
+    );
+    expect(handlers.upsertRelationshipState).toHaveBeenCalledWith(
+      new UpsertRelationshipStateCommand(fakeSession, relationship)
+    );
+    expect(handlers.listNarrativeState).toHaveBeenCalledWith(
+      new ListNarrativeStateQuery(fakeSession)
+    );
+    expect(handlers.recordNarrativeInfluence).toHaveBeenCalledWith(
+      new RecordNarrativeInfluenceCommand(fakeSession, {
+        stateIds: ['rel-1'],
+        summary: 'The omen steadies the party.'
+      })
+    );
+  });
+
+  it('rejects a whitespace-only summary before dispatching a command', async () => {
+    const { fixture, handlers } = await spiedNarrativeHandlers();
+    const { upsertRelationshipState } = handlers;
+    const registry = narrativeRegistry(fixture).forSession(fakeSession);
 
     await expect(
       registry.execute('upsert_relationship_state', {
@@ -425,9 +459,9 @@ describe('narrative tools', () => {
     expect(upsertRelationshipState).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid narrative enum values and malformed state ids before calling services', async () => {
-    const { services, stateMethods } = stubbedNarrativeServices();
-    const registry = narrativeRegistry(services).forSession(fakeSession);
+  it('rejects invalid narrative enum values and malformed state ids before dispatching', async () => {
+    const { fixture, handlers } = await spiedNarrativeHandlers();
+    const registry = narrativeRegistry(fixture).forSession(fakeSession);
     const npc = { kind: 'npc', id: 'seer' };
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['register_narrative_ref', { refKind: 'campaign', refId: 'seer', displayName: 'The Seer' }],
@@ -464,8 +498,8 @@ describe('narrative tools', () => {
       );
     }
 
-    for (const method of Object.values(stateMethods)) {
-      expect(method).not.toHaveBeenCalled();
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled();
     }
   });
 });
@@ -480,41 +514,41 @@ describe('narrative tool schemas', () => {
     ['resolve_narrative_state', narrativeToolOutputs.resolve_narrative_state],
     ['list_narrative_state', narrativeToolOutputs.list_narrative_state],
     ['record_narrative_influence', narrativeToolOutputs.record_narrative_influence]
-  ])('%s output schema accepts a row', (toolName, output) => {
-    expect(toolNamed(toolName).output.safeParse(output).success).toBe(true);
+  ])('%s output schema accepts a row', async (toolName, output) => {
+    expect((await toolNamed(toolName)).output.safeParse(output).success).toBe(true);
   });
 
-  it('rejects unknown keys in narrative outputs', () => {
+  it('rejects unknown keys in narrative outputs', async () => {
     expect(
-      toolNamed('register_narrative_ref').output.safeParse({
+      (await toolNamed('register_narrative_ref')).output.safeParse({
         ...narrativeToolOutputs.register_narrative_ref,
         extra: true
       }).success
     ).toBe(false);
     expect(
-      toolNamed('list_narrative_state').output.safeParse({
+      (await toolNamed('list_narrative_state')).output.safeParse({
         ...narrativeToolOutputs.list_narrative_state,
         extra: true
       }).success
     ).toBe(false);
     expect(
-      toolNamed('promote_narrative_state').output.safeParse({
+      (await toolNamed('promote_narrative_state')).output.safeParse({
         row: { ...narrativeToolOutputs.upsert_relationship_state, extra: true }
       }).success
     ).toBe(false);
   });
 
-  it('record_narrative_influence output accepts a null event id', () => {
+  it('record_narrative_influence output accepts a null event id', async () => {
     expect(
-      toolNamed('record_narrative_influence').output.safeParse({
+      (await toolNamed('record_narrative_influence')).output.safeParse({
         ...narrativeToolOutputs.record_narrative_influence,
         eventId: null
       }).success
     ).toBe(true);
   });
 
-  it('advance_narrative_thread accepts advanced but not resolved as the next status', () => {
-    const schema = toolNamed('advance_narrative_thread').input;
+  it('advance_narrative_thread accepts advanced but not resolved as the next status', async () => {
+    const schema = (await toolNamed('advance_narrative_thread')).input;
     const threadInput = {
       threadId: 'thr-1',
       kind: 'search_party',
@@ -528,8 +562,8 @@ describe('narrative tool schemas', () => {
     expect(schema.safeParse({ ...threadInput, nextStatus: 'resolved' }).success).toBe(false);
   });
 
-  it('record_narrative_influence requires a state id but not an outcome event', () => {
-    const schema = toolNamed('record_narrative_influence').input;
+  it('record_narrative_influence requires a state id but not an outcome event', async () => {
+    const schema = (await toolNamed('record_narrative_influence')).input;
 
     expect(
       schema.safeParse({ stateIds: [], outcomeEventId: 9001, summary: 'The omen.' }).success

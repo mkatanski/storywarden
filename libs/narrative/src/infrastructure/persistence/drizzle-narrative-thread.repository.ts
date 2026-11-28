@@ -8,16 +8,12 @@ import {
   selectRows,
   type DrizzleDb
 } from '@storywarden/core/database';
+import { NarrativeThread, type NarrativeThreadData } from '../../domain/narrative-thread';
 import {
   narrativeThreadRowSchema,
   type NarrativeThreadRow
 } from '../../domain/narrative-thread.types';
-import type { NarrativePromotion } from '../../domain/relationship-state.types';
-import {
-  NarrativeThreadRepository,
-  type CreateNarrativeThreadInput,
-  type UpdateNarrativeThreadInput
-} from '../../application/ports/narrative-thread.repository';
+import { NarrativeThreadRepository } from '../../application/ports/narrative-thread.repository';
 
 const narrativeThreadRow = { label: 'narrative thread', row: narrativeThreadRowSchema };
 
@@ -38,6 +34,24 @@ const NARRATIVE_THREAD_COLUMNS = {
   updatedAt: narrativeThreads.updatedAt
 };
 
+/** A stored thread without its timestamps, as the aggregate holds it. */
+function threadDataOf(row: NarrativeThreadRow): NarrativeThreadData {
+  return {
+    id: row.id,
+    campaignId: row.campaignId,
+    kind: row.kind,
+    title: row.title,
+    subjectRefKind: row.subjectRefKind,
+    subjectRefId: row.subjectRefId,
+    targetRefKind: row.targetRefKind,
+    targetRefId: row.targetRefId,
+    summary: row.summary,
+    visibility: row.visibility,
+    promotion: row.promotion,
+    status: row.status
+  };
+}
+
 /**
  * The threads in the `narrative_threads` table, on the Drizzle client `DatabaseModule` provides.
  */
@@ -48,25 +62,6 @@ export class DrizzleNarrativeThreadRepository extends NarrativeThreadRepository 
   constructor(database: DrizzleDatabase) {
     super();
     this.db = database.db;
-  }
-
-  override create(input: CreateNarrativeThreadInput): void {
-    runStatement(
-      this.db.insert(narrativeThreads).values({
-        id: input.id,
-        campaignId: input.campaignId,
-        kind: input.kind,
-        title: input.title,
-        subjectRefKind: input.subjectRefKind ?? null,
-        subjectRefId: input.subjectRefId ?? null,
-        targetRefKind: input.targetRefKind ?? null,
-        targetRefId: input.targetRefId ?? null,
-        summary: input.summary,
-        visibility: input.visibility,
-        promotion: input.promotion,
-        status: input.status
-      })
-    );
   }
 
   override get(id: string): NarrativeThreadRow | null {
@@ -92,38 +87,47 @@ export class DrizzleNarrativeThreadRepository extends NarrativeThreadRepository 
     );
   }
 
-  override update(input: UpdateNarrativeThreadInput): void {
+  override load(id: string): NarrativeThread | null {
+    const row = this.get(id);
+
+    return row && NarrativeThread.restore(threadDataOf(row));
+  }
+
+  override add(thread: NarrativeThread): void {
+    const data = thread.toData();
+
+    runStatement(
+      this.db.insert(narrativeThreads).values({
+        id: data.id,
+        campaignId: data.campaignId,
+        kind: data.kind,
+        title: data.title,
+        subjectRefKind: data.subjectRefKind,
+        subjectRefId: data.subjectRefId,
+        targetRefKind: data.targetRefKind,
+        targetRefId: data.targetRefId,
+        summary: data.summary,
+        visibility: data.visibility,
+        promotion: data.promotion,
+        status: data.status
+      })
+    );
+  }
+
+  override save(thread: NarrativeThread): void {
+    const data = thread.toData();
+
     runStatement(
       this.db
         .update(narrativeThreads)
         .set({
-          title: input.title,
-          summary: input.summary,
-          status: input.status,
+          title: data.title,
+          summary: data.summary,
+          promotion: data.promotion,
+          status: data.status,
           updatedAt: sql`CURRENT_TIMESTAMP`
         })
-        .where(eq(narrativeThreads.id, input.id))
-    );
-  }
-
-  override updatePromotion(id: string, promotion: NarrativePromotion): void {
-    runStatement(
-      this.db
-        .update(narrativeThreads)
-        .set({ promotion, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(narrativeThreads.id, id))
-    );
-  }
-
-  override updateStatus(
-    id: string,
-    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
-  ): void {
-    runStatement(
-      this.db
-        .update(narrativeThreads)
-        .set({ status, updatedAt: sql`CURRENT_TIMESTAMP` })
-        .where(eq(narrativeThreads.id, id))
+        .where(eq(narrativeThreads.id, data.id))
     );
   }
 }

@@ -5,13 +5,14 @@ import type { EventLogRepository } from '@storywarden/audit';
 import { GetCombatStateQuery } from '@storywarden/combat';
 import {
   type PlayMode,
+  type SceneState,
   type SessionRepository,
   DEFAULT_SCENE_STATE,
   listCheckpointLabels,
   listRecentDialogue,
   toDirectoryUrl
 } from '@storywarden/campaigns';
-import type { NarrativeContextService } from '@storywarden/narrative';
+import { GetNarrativeContextQuery, type NarrativeContextPacket } from '@storywarden/narrative';
 import type { RulesRepository } from '@storywarden/rules';
 import type { PromptBundles } from '../ports/prompt-bundles.port';
 import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
@@ -35,8 +36,7 @@ export type NarrationContextDeps = {
    */
   campaign: CampaignContext;
   characterScope: CharacterScope;
-  narrativeContextService: NarrativeContextService;
-  /** Answers the combat snapshot of the session (`GetCombatStateQuery`). */
+  /** Answers the narrative context and combat state queries. */
   queryBus: QueryBus;
   promptBundles: PromptBundles;
   loadRuntimeResources: () => CampaignRuntimeResources;
@@ -85,6 +85,24 @@ function buildRulesContext(rules: RulesRepository, input: string, packId: string
   return Array.from(hits.values()).slice(0, 5);
 }
 
+/** The narrative section of the packet: the state around the scene and the party. */
+function narrativeContextOf(
+  deps: NarrationContextDeps,
+  scene: SceneState,
+  partyCharacterIds: string[]
+): Promise<NarrativeContextPacket> {
+  return deps.queryBus.execute(
+    new GetNarrativeContextQuery(deps.campaign, {
+      sceneRefIds: {
+        npcIds: scene.activeNpcIds,
+        locationId: scene.locationId
+      },
+      partyCharacterIds,
+      perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
+    })
+  );
+}
+
 /** Builds the GM context for a free-text turn, with rules hits for the player's input. */
 export async function buildNarrationContext(
   deps: NarrationContextDeps,
@@ -95,6 +113,11 @@ export async function buildNarrationContext(
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
   const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
+  const narrative = await narrativeContextOf(
+    deps,
+    scene,
+    party.map((summary) => summary.id)
+  );
 
   return {
     sessionId,
@@ -106,14 +129,7 @@ export async function buildNarrationContext(
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
       cadence,
-      narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
-        sceneRefIds: {
-          npcIds: scene.activeNpcIds,
-          locationId: scene.locationId
-        },
-        partyCharacterIds: party.map((summary) => summary.id),
-        perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
-      }),
+      narrative,
       party,
       recap: input.recap,
       dialogue: listRecentDialogue(eventLog, sessionId, 8),
@@ -136,6 +152,11 @@ export async function buildLifecycleContext(
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
   const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
+  const narrative = await narrativeContextOf(
+    deps,
+    scene,
+    party.map((summary) => summary.id)
+  );
 
   return {
     sessionId,
@@ -147,14 +168,7 @@ export async function buildLifecycleContext(
       rules: [],
       scene,
       cadence,
-      narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
-        sceneRefIds: {
-          npcIds: scene.activeNpcIds,
-          locationId: scene.locationId
-        },
-        partyCharacterIds: party.map((summary) => summary.id),
-        perCategoryLimit: NARRATIVE_CONTEXT_CATEGORY_LIMIT
-      }),
+      narrative,
       party,
       recap: input.recap,
       dialogue: listRecentDialogue(eventLog, sessionId, 8),

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DrizzleDatabase, runInTransaction, type DrizzleDb } from '@storywarden/core/database';
+import { Campaign } from '../../domain/campaign';
 import type { CampaignRecord } from '../../domain/campaign.types';
 import {
   CampaignRepository,
@@ -9,12 +10,14 @@ import {
 import { ActivePolicyCommands } from './drizzle-campaign-repository/active-policy';
 import { CampaignCommands } from './drizzle-campaign-repository/commands';
 import { CampaignQueries } from './drizzle-campaign-repository/queries';
+import { PolicyVersionQueries } from './drizzle-policy-version-repository/queries';
 
 /** The campaigns in the `campaigns` table, on the Drizzle client `DatabaseModule` provides. */
 @Injectable()
 export class DrizzleCampaignRepository extends CampaignRepository {
   private readonly db: DrizzleDb;
   private readonly queries: CampaignQueries;
+  private readonly policyVersions: PolicyVersionQueries;
   private readonly activePolicy: ActivePolicyCommands;
   private readonly commands: CampaignCommands;
 
@@ -22,6 +25,7 @@ export class DrizzleCampaignRepository extends CampaignRepository {
     super();
     this.db = database.db;
     this.queries = new CampaignQueries(this.db);
+    this.policyVersions = new PolicyVersionQueries(this.db);
     this.activePolicy = new ActivePolicyCommands(this.db);
     this.commands = new CampaignCommands(this.db);
   }
@@ -36,6 +40,12 @@ export class DrizzleCampaignRepository extends CampaignRepository {
 
   override get(id: string): CampaignRecord | null {
     return this.queries.get(id);
+  }
+
+  override load(id: string): Campaign | null {
+    const record = this.queries.get(id);
+
+    return record && Campaign.restore(record, this.policyVersions.listByCampaign(id));
   }
 
   override list(): CampaignRecord[] {

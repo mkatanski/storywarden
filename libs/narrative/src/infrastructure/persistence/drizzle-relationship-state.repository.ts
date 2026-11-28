@@ -1,15 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DrizzleDatabase } from '@storywarden/core/database';
-import type {
-  NarrativePromotion,
-  RelationshipStateRow
-} from '../../domain/relationship-state.types';
+import { RelationshipState } from '../../domain/relationship-state';
+import type { RelationshipStateRow } from '../../domain/relationship-state.types';
 import {
   RelationshipStateRepository,
-  type UpsertRelationshipStateInput
+  type RelationshipNaturalKey
 } from '../../application/ports/relationship-state.repository';
 import { RelationshipStateCommands } from './drizzle-relationship-state-repository/commands';
 import { RelationshipStateQueries } from './drizzle-relationship-state-repository/queries';
+import { relationshipDataOf } from './drizzle-relationship-state-repository/rows';
 
 /**
  * The relationships in the `relationship_states` table, on the Drizzle client `DatabaseModule`
@@ -26,10 +25,6 @@ export class DrizzleRelationshipStateRepository extends RelationshipStateReposit
     this.commands = new RelationshipStateCommands(database.db);
   }
 
-  override upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
-    return this.commands.upsert(input);
-  }
-
   override get(id: string): RelationshipStateRow | null {
     return this.queries.get(id);
   }
@@ -38,11 +33,19 @@ export class DrizzleRelationshipStateRepository extends RelationshipStateReposit
     return this.queries.listByCampaign(campaignId);
   }
 
-  override updatePromotion(id: string, promotion: NarrativePromotion): void {
-    this.commands.updatePromotion(id, promotion);
+  override load(id: string): RelationshipState | null {
+    const row = this.queries.get(id);
+
+    return row && RelationshipState.restore(relationshipDataOf(row));
   }
 
-  override updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void {
-    this.commands.updateStatus(id, status);
+  override loadByNaturalKey(key: RelationshipNaturalKey): RelationshipState | null {
+    const row = this.queries.getByNaturalKey(key);
+
+    return row && RelationshipState.restore(relationshipDataOf(row));
+  }
+
+  override save(relationship: RelationshipState): void {
+    this.commands.save(relationship);
   }
 }

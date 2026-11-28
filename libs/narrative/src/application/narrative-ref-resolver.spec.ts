@@ -4,6 +4,8 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
+import { RegisteredNarrativeRef } from '../domain/registered-narrative-ref';
+import { TypedRef } from '../domain/value-objects/typed-ref';
 import { DrizzleNarrativeRefRepository } from '../infrastructure/persistence/drizzle-narrative-ref.repository';
 import { NarrativeRefResolver } from './narrative-ref-resolver';
 
@@ -54,30 +56,36 @@ function seedResolverHarness() {
     derivedCache: {}
   });
 
-  narrativeRefs.upsert({
-    campaignId,
-    refKind: 'npc',
-    refId: 'warden_elsa',
-    displayName: 'Warden Elsa',
-    status: 'active',
-    metadataJson: JSON.stringify({ role: 'quartermaster' })
-  });
-  narrativeRefs.upsert({
-    campaignId,
-    refKind: 'location',
-    refId: 'broken_watchtower',
-    displayName: 'Broken Watchtower',
-    status: 'active',
-    metadataJson: JSON.stringify({ region: 'north road' })
-  });
-  narrativeRefs.upsert({
-    campaignId,
-    refKind: 'npc',
-    refId: 'retired_scout',
-    displayName: 'Retired Scout',
-    status: 'retired',
-    metadataJson: JSON.stringify({})
-  });
+  narrativeRefs.save(
+    RegisteredNarrativeRef.restore({
+      campaignId,
+      refKind: 'npc',
+      refId: 'warden_elsa',
+      displayName: 'Warden Elsa',
+      status: 'active',
+      metadataJson: JSON.stringify({ role: 'quartermaster' })
+    })
+  );
+  narrativeRefs.save(
+    RegisteredNarrativeRef.restore({
+      campaignId,
+      refKind: 'location',
+      refId: 'broken_watchtower',
+      displayName: 'Broken Watchtower',
+      status: 'active',
+      metadataJson: JSON.stringify({ region: 'north road' })
+    })
+  );
+  narrativeRefs.save(
+    RegisteredNarrativeRef.restore({
+      campaignId,
+      refKind: 'npc',
+      refId: 'retired_scout',
+      displayName: 'Retired Scout',
+      status: 'retired',
+      metadataJson: JSON.stringify({})
+    })
+  );
 
   const campaign: CampaignContext = {
     campaignId,
@@ -174,5 +182,17 @@ describe('NarrativeRefResolver', () => {
         id: campaignId + '_missing'
       })
     ).toThrow(`Narrative ref not found: campaign:${campaignId}_missing`);
+  });
+
+  it('resolves a ref into a typed ref, and no ref into none', () => {
+    const { campaign, resolver } = seedResolverHarness();
+
+    expect(resolver.resolve(campaign, { kind: 'npc', id: 'warden_elsa' })).toEqual(
+      TypedRef.of({ kind: 'npc', id: 'warden_elsa' })
+    );
+    expect(resolver.resolve(campaign, undefined)).toBeUndefined();
+    expect(() => resolver.resolve(campaign, { kind: 'npc', id: 'retired_scout' })).toThrow(
+      'Narrative ref not found: npc:retired_scout'
+    );
   });
 });

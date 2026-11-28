@@ -1,0 +1,55 @@
+import { CommandHandler, EventBus, type ICommandHandler } from '@nestjs/cqrs';
+import { EventLogRepository } from '@storywarden/audit';
+import { CharacterScope } from '@storywarden/characters';
+import { promiseTry } from '@storywarden/shared/util';
+import { CheckpointSavedEvent } from '../../domain/events/checkpoint-saved.event';
+import { SessionNotFoundError } from '../../domain/session-not-found.error';
+import { CheckpointRepository } from '../ports/checkpoint.repository';
+import { SessionRepository } from '../ports/session.repository';
+import { buildCheckpointSnapshot } from '../session-records';
+import { SaveCheckpointCommand } from './save-checkpoint.command';
+
+/**
+ * Snapshots the session: the campaign's party, the session's recap, recent dialogue and scene.
+ * Saves the snapshot under the label, records `checkpoint_saved` and publishes
+ * `CheckpointSavedEvent`. A checkpoint is written once and never changes, so it is a record, not an
+ * aggregate. The `save_checkpoint` tool and the live session's command save through it.
+ */
+@CommandHandler(SaveCheckpointCommand)
+export class SaveCheckpointHandler implements ICommandHandler<SaveCheckpointCommand> {
+  constructor(
+    private readonly sessions: SessionRepository,
+    private readonly checkpoints: CheckpointRepository,
+    private readonly eventLog: EventLogRepository,
+    private readonly characterScope: CharacterScope,
+    private readonly eventBus: EventBus
+  ) {}
+
+  execute({ session: context, label }: SaveCheckpointCommand): Promise<string> {
+    return promiseTry(() => {
+      const { sessionId } = context;
+      const session = this.sessions.load(sessionId);
+
+      if (!session) {
+        throw new SessionNotFoundError(sessionId);
+      }
+
+      const snapshot = buildCheckpointSnapshot({
+        party: this.characterScope.listSummaries(context),
+        recap: session.recap,
+        scene: session.scene,
+        sessionId,
+        events: this.eventLog
+      });
+      const checkpointId = this.checkpoints.save(label, snapshot);
+
+      this.eventLog.append(sessionId, 'checkpoint_saved', {
+        checkpointId,
+        label
+      });
+      this.eventBus.publish(new CheckpointSavedEvent(sessionId, checkpointId, label));
+
+      return checkpointId;
+    });
+  }
+}

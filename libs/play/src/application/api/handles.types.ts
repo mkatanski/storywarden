@@ -37,10 +37,10 @@ export type CampaignCharacters = {
   reloadFirst(): UseCaseResult<{ characterId: string; displayName: string }, NoCharacters>;
 };
 export type SessionPolicy = {
-  show(): ActivePolicyView;
-  diff(fromVersion: number, toVersion: number): PolicyDiffEntry[];
-  set(path: string, rawValue: string): { version: number };
-  activate(version: number): { version: number };
+  show(): Promise<ActivePolicyView>;
+  diff(fromVersion: number, toVersion: number): Promise<PolicyDiffEntry[]>;
+  set(path: string, rawValue: string): Promise<{ version: number }>;
+  activate(version: number): Promise<{ version: number }>;
 };
 export type SessionHandle = {
   readonly campaign: CampaignInfo;
@@ -72,9 +72,9 @@ export type CreateCampaignInput = {
 };
 export type Storywarden = {
   listSystems(): SystemSummary[];
-  listCampaigns(): CampaignSummary[];
+  listCampaigns(): Promise<CampaignSummary[]>;
   createCampaign(
     input: CreateCampaignInput
-  ): UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName>;
+  ): Promise<UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName>>;
   resumeCampaign(campaignId: string): Promise<UseCaseResult<ResumeOutcome, CampaignNotFound>>;
 };

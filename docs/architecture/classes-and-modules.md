@@ -13,7 +13,7 @@ Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one l
 
 **Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase`, `DrizzleDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`DrizzleEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteDrizzleDatabase`, `DrizzleTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
 
-**Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `CheckpointService`), with no interface and no prefix:
+**Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeInfluenceService`, `ProgressionSideEffects`), with no interface and no prefix:
 
 - Where a named type for the service exists (`EffectStateService`, `RecoveryStateService`, `ResourceStateService`, `CharacterStateProjectionService`, `EntityInstantiationService`, `OwnedRuntimeCollectionsService`), the class takes that name and the type goes away.
 - A service is an `@Injectable()` singleton, and `index.ts` exports it as a value, because Nest injects it by its class. What it took from a campaign or session scope is a parameter of each method that reads it: a `CampaignContext` or `SessionContext` (`@storywarden/shared/domain`), which carry only identity. It reads the pinned module's definitions through its library's system port at the call (`this.systems.get(campaign.system)`), other data derived from the pin through a port as well (characters' `CharacterRulesLookups` serves the advancement and legality lookups of a pin), and data only one call uses as an input of that call (`docs/architecture/nest-nx-target.md`, section 5.2).
@@ -105,15 +105,15 @@ export class RecoveryStateService {
 
 - Split a class only when it would pass the 400-line limit; a small repository stays one class. Split it by responsibility into collaborator classes, not into one class plus free functions that take a `*Deps` object.
 - Two levels at most: the class and its collaborators. A collaborator owns its queries and does not delegate further: it never constructs collaborators of its own. The main class may still hand one collaborator to another (`DrizzleRulesRepository` hands its `CompendiumLookup` to `RelatedRecords` and `PlayBundleBuilder`), so a call may run three deep.
-- The main class builds its private collaborators itself and may hand one to another (`NarrativeKindCatalogs` to the narrative concerns). Private collaborators need no interface. A collaborator that two classes of the module share, or that a test must replace, is built by the module and injected.
+- The main class builds its private collaborators itself and may hand one to another. Private collaborators need no interface. A collaborator that two classes of the module share, or that a test must replace, is built by the module and injected.
 - Never spread a class instance: its methods live on the prototype, so the spread drops them. Spread only plain objects, such as dispatch tables of arrows.
 
-| Class                            | Folder                               | Collaborators                                                                                                                                                                               |
-| -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DrizzleTurnRepository`          | `drizzle-turn-repository/`           | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
-| `DrizzleCombatStateRepository`   | `drizzle-combat-state-repository/`   | one per table: `SessionStateTable`, `ElapsedStateTable`, `CounterStateTable`, `EncounterStateTable`, `CombatantStateTable`, `CombatantSlotStateTable`, `TravelStateTable`, `RestStateTable` |
-| `NarrativeStateService`          | `narrative-state-service/`           | one per concern: `NarrativeRefs`, `RelationshipStates`, `NarrativeConsequences`, `NarrativeThreads`, `NarrativeLifecycle`, `NarrativeStateRecords`, plus `NarrativeKindCatalog`             |
-| `DrizzleCombatSessionRepository` | `drizzle-combat-session-repository/` | `detachedCombatants`, which finds the combatants characters removed from the read model, and `writeReadModelChanges`, which writes the rows a batch of new events changes                   |
+| Class                                | Folder                                   | Collaborators                                                                                                                                                                               |
+| ------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DrizzleTurnRepository`              | `drizzle-turn-repository/`               | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
+| `DrizzleCombatStateRepository`       | `drizzle-combat-state-repository/`       | one per table: `SessionStateTable`, `ElapsedStateTable`, `CounterStateTable`, `EncounterStateTable`, `CombatantStateTable`, `CombatantSlotStateTable`, `TravelStateTable`, `RestStateTable` |
+| `DrizzleRelationshipStateRepository` | `drizzle-relationship-state-repository/` | `RelationshipStateQueries`, `RelationshipStateCommands`, sharing their columns through `rows.ts`                                                                                            |
+| `DrizzleCombatSessionRepository`     | `drizzle-combat-session-repository/`     | `detachedCombatants`, which finds the combatants characters removed from the read model, and `writeReadModelChanges`, which writes the rows a batch of new events changes                   |
 
 - `DrizzleCombatStateRepository` keeps one flat API (`getEncounter`, `replaceCombatants`, …) with one-line methods that delegate to its table fields, so its callers see one repository. `ElapsedStateTable` and `CounterStateTable` share `inSessionScopes`, the condition that a scope belongs to a session.
 - Combat's fourteen command handlers share one collaborator, `CombatChanges` in `application/commands/`, which runs a change of a session's combat: load, the domain method the handler passes, save, side effects, event log, snapshot, in one transaction (`docs/architecture/nest-nx-target.md`, section 7.4 and the SW-92 note in section 14).
@@ -200,7 +200,7 @@ export class AuditModule {}
 | `CombatModule`                               | `CombatStateRepository` → `DrizzleCombatStateRepository`, `ProgressionRepository` → `DrizzleProgressionRepository`, `CombatSessionRepository` → `DrizzleCombatSessionRepository`, `ProgressionSideEffects`, `CombatChanges`, the fourteen command handlers and the state query's handler, `CombatantRemover` and `CombatTools`; imports `AuditModule` and `CharactersModule`; exports the remover and the tools |
 | `ChecksModule`                               | `CheckSubjects`, the profile query's and the four resolve commands' handlers, `DiceTools` and `ChecksTools`; imports `AuditModule` and `CharactersModule`; exports the tools                                                                                                                                                                                                                                    |
 | `CampaignsModule`                            | the five repository ports to their `Drizzle*` adapters, `CampaignPolicyFiles` to `FileSystemCampaignPolicyFiles`, the policy, studio and checkpoint services and `SceneTools`; imports `AuditModule` and `CharactersModule`                                                                                                                                                                                     |
-| `NarrativeModule`                            | the five repository ports to their `Drizzle*` adapters, the ref resolver, the state, context and influence services and the two narrative tool classes; imports `AuditModule`, `CampaignsModule` and `CharactersModule`                                                                                                                                                                                         |
+| `NarrativeModule`                            | the five repository ports to their `Drizzle*` adapters, the ref resolver, the kind catalogs, the state store, the influence service, the seven commands' and two queries' handlers and the two narrative tool classes; imports `AuditModule`, `CampaignsModule` and `CharactersModule`; exports the ports, the influence service and the tools                                                                  |
 | `GameSystemsModule.forRoot({ systemsRoot })` | `GameSystemsOptions` (the systems root), `BuiltInAdvancementProviders` and `GameSystemRegistry`; exports the last two                                                                                                                                                                                                                                                                                           |
 
 `GameSystemsModule` is configured with the systems root each entry point resolves, so it is a dynamic module. `PlayModule` imports the one `GameSystemsModule.forRoot(...)` it builds and hands the same module to `ContextPortsModule.forRoot(gameSystems)`, which binds the ports that a context module injects and another context implements (`docs/architecture/nest-nx-target.md`, section 5.4): `AdvancementProviders` to `BuiltInAdvancementProviders`; `CharactersSystemSource`, `CombatSystemSource`, `ChecksSystemSource`, `NarrativeSystemSource` and `RulesSystemSource` to game-systems' adapters over the registry (`RegistryCharactersSystemSource`, `RegistryCombatSystemSource`, `RegistryChecksSystemSource`, `RegistryNarrativeSystemSource`, `RegistryRulesSystemSource`); `CharacterRulesLookups` to `RegistryCharacterRulesLookups`, or to the lookups `PlayModule` is given (specs pass their own through the entry points' `characterRulesLookups` option); and `CombatantRemoval` to combat's `CombatantRemover`, with `useExisting`, which is why it imports `CombatModule` too. Importing the same module twice keeps one instance of each provider. A module spec provides those ports itself, with `CharactersPortsModule.forSpec(...)` (which also binds the rules system source of the `RulesModule` that `CharactersModule` imports, because a library that imports characters may not import rules), `RulesPortsModule.forSpec(...)`, `CombatPortsModule.forSpec(...)`, `ChecksPortsModule.forSpec(...)` and `NarrativePortsModule.forSpec(...)` from the libraries' `testing` entry points. `GameSystemRegistry.get(pin)` loads and validates a pinned module once per process; `installed()` lists the pins under the systems root, and `list()` loads every installed module through the same cache.
@@ -229,7 +229,7 @@ There are no scope objects. Every provider is a singleton of the application con
 | `SessionAudits`      | `live-session/session-audit.ts`      | the owner audit of a session and the explanation of a turn                                                  |
 | `SessionStartup`     | `live-session/session-startup.ts`    | indexes the pinned rules pack, repairs stale derived state and reconciles the session's characters          |
 | `CharacterHandles`   | `characters/campaign-characters.ts`  | the `CampaignCharacters` handle of a campaign, with or without a session                                    |
-| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent and the campaigns `StudioService`                                 |
+| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent, then the campaigns `WriteCampaignDraftCommand`                   |
 | `ToolRegistries`     | `tool-server/tool-registries.ts`     | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")   |
 | `PromptBundles`      | `ports/prompt-bundles.port.ts`       | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                         |
 | `TurnContextFiles`   | `ports/turn-context-files.port.ts`   | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles` |
@@ -239,7 +239,7 @@ There are no scope objects. Every provider is a singleton of the application con
 - One process creates one application context. The TUI creates it from its root module, `TuiModule` (`apps/tui/src/tui.module.ts`, which imports `PlayModule.forRoot` with the TUI's environment and paths), takes the facade from it (`StorywardenService.open()`), and closes it when the TUI exits, on a forced exit, and on SIGTERM, SIGHUP or SIGINT; every onboarding handle, session handle and studio of the facade shares the context and its agent runtime. module-check creates one of `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`: game-systems alone, no database). The MCP server process creates the context of its own root module, `McpServerModule.forSession(args)` (`apps/mcp-server/src/mcp-server.module.ts`), which imports `PlayModule` on the session's database file, and closes it when Codex closes stdin, on SIGTERM, SIGHUP and SIGINT, or when the session cannot be served: its `SessionTools` checks the campaign, its pin and the session, runs the startup step and builds the session's registry, and `StdioServer` serves it with the MCP SDK. Specs create contexts through play's `testing/`, with `createPlayApplication` (`testing/play-application.ts`): `createLiveSession` (`testing/live-session.ts`), for a spec without a facade, creates a context of its own and closes it with `close()`, also when the session setup fails; `openStorywarden` opens the facade on a context of its own, whose `dispose()` closes it; and each module example runs in a context its spec creates (`inMemoryPlayContexts`). No layer imports the module files (the layer rule), so `PlayModule` can wire play's providers without an import cycle.
 - `openPlayStorage(dataFile)` in `@storywarden/play/testing` builds the providers of the context libraries on a connection of their own, without an application context, for specs that seed rows or check what the code under test wrote; the spec closes it with `storage.db.close()`.
 - The built-in advancement provider registry lives in `BuiltInAdvancementProviders` (`libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`), a provider of `GameSystemsModule`: game-systems is the one library that imports a plugin. `AdvancementDerivedStateService` injects it through characters' `AdvancementProviders` port, and `RegistryCharacterRulesLookups` serves characters' `CharacterRulesLookups` port with the default lookup of a pinned module's provider. Every pinned module comes from the context's `GameSystemRegistry`, which also serves the characters, combat, checks, narrative and rules providers through their system sources.
-- Checkpoint saving is campaigns' `CheckpointService`, which `SceneTools` calls for the `save_checkpoint` tool and the session handle for its command.
+- Checkpoint saving is campaigns' `SaveCheckpointCommand`, which `SceneTools` dispatches for the `save_checkpoint` tool and the session handle for its command.
 
 ## Depending On Another Domain
 
@@ -318,7 +318,7 @@ const eventLog: Pick<EventLogRepository, 'append'> = {
 ```
 
 - No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new DrizzleEventLogRepository(drizzleDatabaseOn(db))`.
-- An `@Injectable()` service types each dependency as its class or port, because Nest injects it by that type, so its spec cannot pass a literal: `no-unsafe-class-instance-assignment` rejects it. The spec builds the real collaborators on an in-memory database, a small subclass of a port where it needs a fake one (a port is abstract, and its fake is one more adapter), and replaces one method of a real instance with `vi.spyOn` where it checks a call. characters' `testing/` has the pieces: `StaticCharactersSystemSource` and `charactersSystem` for the pinned module, `StaticAdvancementProviders`, `StaticCharacterRulesLookups` for the lookups a spec sets, `charactersCampaign` and `charactersSession` for the contexts, and `createCharacterProviders` for all of the module's providers at once. Combat's and checks' `testing/` have `StaticCombatSystemSource` and `StaticChecksSystemSource`, and checks' `openChecks` builds its command and query handlers on real buses over the profiles and subject sheets a spec hands in (`docs/architecture/nest-nx-target.md`, section 7.7); campaigns' and narrative's `testing/` have `createCampaignProviders`, `createNarrativeProviders` and `StaticNarrativeSystemSource`.
+- An `@Injectable()` service types each dependency as its class or port, because Nest injects it by that type, so its spec cannot pass a literal: `no-unsafe-class-instance-assignment` rejects it. The spec builds the real collaborators on an in-memory database, a small subclass of a port where it needs a fake one (a port is abstract, and its fake is one more adapter), and replaces one method of a real instance with `vi.spyOn` where it checks a call. characters' `testing/` has the pieces: `StaticCharactersSystemSource` and `charactersSystem` for the pinned module, `StaticAdvancementProviders`, `StaticCharacterRulesLookups` for the lookups a spec sets, `charactersCampaign` and `charactersSession` for the contexts, and `createCharacterProviders` for all of the module's providers at once. Combat's and checks' `testing/` have `StaticCombatSystemSource` and `StaticChecksSystemSource`, and checks' `openChecks` builds its command and query handlers on real buses over the profiles and subject sheets a spec hands in (`docs/architecture/nest-nx-target.md`, section 7.7); campaigns' and narrative's `testing/` have `createCampaignProviders`, `createNarrativeProviders` and `StaticNarrativeSystemSource`, and narrative's `openNarrative` builds its handlers on real buses over an in-memory database.
 
 ## Tools
 
@@ -348,7 +348,7 @@ The two narrative classes are split by responsibility so each file stays under 4
 ### The Class
 
 - A tool class is an `@Injectable()` service class, and "Constructors" applies: it injects only the services, repositories and the `TransactionRunner` its tools use, one by one, typed as their classes or ports, however many there are. It holds no session: each tool method receives the session of its call.
-- A context on CQRS (checks since SW-91) gives its tool class the `CommandBus` or `QueryBus` instead: each tool maps its input and session to a command or query and returns the bus's promise, and the handler does the work (`docs/architecture/nest-nx-target.md`, section 7.7).
+- A context on CQRS (checks since SW-91, narrative since SW-93, campaigns since SW-95) gives its tool class the `CommandBus` or `QueryBus` instead: each tool maps its input and session to a command or query and returns the bus's promise, and the handler does the work (`docs/architecture/nest-nx-target.md`, section 7.7).
 - Each tool is one method with `@Tool({ name, description, input, output })`, plus `isAvailable` when the tool is gated. Its parameters are the parsed input and the call's `SessionContext`; a tool that reads no input names the input parameter `_input`, and a tool that needs no session (`roll_dice`) leaves the second parameter out. The class's tools register in the order its methods are declared, and that order is part of the registration order.
 - The schemas are module-level constants (`updateSceneStateInput`, `updateSceneStateOutput`), because the method's types name them: its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`, written out.
 - A method that does synchronous work wraps it in `promiseTry` (`libs/shared/src/util/promise-try.ts`), so a thrown error becomes a rejected promise. A tool that writes several rows runs them in one `transaction.run(…)`.
@@ -356,20 +356,18 @@ The two narrative classes are split by responsibility so each file stays under 4
 - A tool reads `session.turn` only where it uses the turn, inside its transaction: the session's turn may be a getter over the turn context file (see "Play And The Application Context").
 - A method without `@Tool` is not a tool. Use `private` methods for helpers that read the class's fields, with the session as a parameter, and module-level functions for helpers that do not.
 
-From `libs/campaigns/src/presenters/mcp/scene.tools.ts`:
+From `libs/campaigns/src/presenters/mcp/scene.tools.ts`, a tool class on CQRS:
 
 ```ts
 /**
- * The tools for the session's scene state, logged in its event log, and its checkpoints, which the
- * checkpoint service saves.
+ * The tools for the session's scene, whose updates the session's event log records, and its
+ * checkpoints. Each dispatches a command or a query of the campaigns context.
  */
 @Injectable()
 export class SceneTools {
   constructor(
-    private readonly sessions: SessionRepository,
-    private readonly checkpointService: CheckpointService,
-    private readonly checkpoints: CheckpointRepository,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -378,19 +376,13 @@ export class SceneTools {
     input: updateSceneStateInput,
     output: updateSceneStateOutput
   })
-  updateSceneState(
+  async updateSceneState(
     patch: z.output<typeof updateSceneStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof updateSceneStateOutput>> {
-    return promiseTry(() => {
-      const { sessionId } = session;
-      const scene = coerceSceneState(patch, this.currentScene(sessionId));
+    const scene = await this.commandBus.execute(new UpdateSceneCommand(session, patch));
 
-      this.sessions.setSceneState(sessionId, scene);
-      this.eventLog.append(sessionId, 'scene_updated', scene);
-
-      return { ok: true as const, scene };
-    });
+    return { ok: true as const, scene };
   }
   // …
 }
@@ -449,7 +441,7 @@ A gated tool passes `isAvailable`, a predicate over the registry's options (`Too
 
 ### Testing A Tool Class
 
-- `libs/<library>/src/presenters/mcp/<area>.tools.spec.ts` builds its class with `new`, on real collaborators, and runs the tools through `createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)`. The collaborators come from a seed: `seedRuntimeState()` (`libs/characters/src/testing/seed-runtime-state.ts`) builds every characters provider over an in-memory database, with a campaign and a session, and `seedNarrativeState()` (`libs/narrative/src/testing/seed-narrative-state.ts`) the services of both narrative classes. Where a test fakes a call, it replaces the method of a real instance with `vi.spyOn`, and stubs every other method a tool could reach with `notStubbed(path)`; `createFakeEventLog()` from `@storywarden/audit/testing` is an `EventLogRepository` that keeps its appends.
+- `libs/<library>/src/presenters/mcp/<area>.tools.spec.ts` builds its class with `new`, on real collaborators, and runs the tools through `createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)`. The collaborators come from a seed: `seedRuntimeState()` (`libs/characters/src/testing/seed-runtime-state.ts`) builds every characters provider over an in-memory database, with a campaign and a session, and `openNarrative()` (`libs/narrative/src/testing/narrative-fixture.ts`) the narrative handlers on real buses, with the tool classes the testing module provides. Where a test fakes a call, it replaces the method of a real instance with `vi.spyOn`, and stubs every other method a tool could reach with `notStubbed(path)`; `createFakeEventLog()` from `@storywarden/audit/testing` is an `EventLogRepository` that keeps its appends.
 - A test that needs to reach a private helper tests the layer that owns the behavior instead: the domain service, or the shared helper file (`libs/characters/src/presenters/mcp/runtime-subjects.spec.ts`, `libs/characters/src/presenters/mcp/runtime-state-events.spec.ts`).
 - Each module spec's consumer injects the module's tool classes too, and checks the tools each lists.
 
