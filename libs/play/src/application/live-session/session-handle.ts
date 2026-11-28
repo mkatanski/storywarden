@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { promiseTry } from '@storywarden/shared/util';
 import type { SessionHandle } from '../api/handles.types';
 import type { CampaignDraftResult } from '../api/views.types';
 import { toCampaignInfo } from '../campaign-info';
@@ -76,7 +77,9 @@ export function createSessionHandle(
       suggest: campaignScope.generateCharacterSuggestion,
       session: { context: () => sessionScope.sessionContext(), eventLog }
     }),
-    policy: createSessionPolicy(setup.policyService),
+    policy: createSessionPolicy(appScope.campaign.policyService, () =>
+      sessionScope.sessionContext()
+    ),
     runGmTurn: narration.runGmTurn,
     searchRules(query) {
       const hit = rules.search(query, { packId: campaignScope.rulesPack.id }).at(0);
@@ -84,8 +87,8 @@ export function createSessionHandle(
 
       return hit ? { title: hit.title } : null;
     },
-    async saveCheckpoint(label) {
-      return { id: await setup.saveCheckpoint(label), label };
+    saveCheckpoint(label) {
+      return promiseTry(() => ({ id: setup.saveCheckpoint(label), label }));
     },
     getAudit: audit.getAudit,
     explainTurn: audit.explainTurn,

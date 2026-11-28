@@ -7,6 +7,7 @@ import {
 } from '@storywarden/audit/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
+import { createCampaignProviders } from '@storywarden/campaigns/testing';
 import { ChecksService } from '@storywarden/checks';
 import { CheckLookup } from '@storywarden/checks/testing';
 import { CombatantRemover, CombatService } from '@storywarden/combat';
@@ -19,9 +20,11 @@ import {
   BuiltInAdvancementProviders,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
-  RegistryCombatSystemSource
+  RegistryCombatSystemSource,
+  RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
+import { createNarrativeProviders } from '@storywarden/narrative/testing';
 import { AppScope } from '../application/scopes/app.scope';
 
 /**
@@ -38,7 +41,7 @@ export function openAppScope(dataFile: string): AppScope {
   const rules = new SqliteRulesRepository(database);
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
-
+  const explanations = new SqliteExplanationRepository(database);
   const combatState = new SqliteCombatStateRepository(database);
   const characters = createCharacterProviders({
     database,
@@ -50,6 +53,12 @@ export function openAppScope(dataFile: string): AppScope {
     advancementProviders,
     combatantRemoval: new CombatantRemover(combatState)
   });
+  const campaign = createCampaignProviders({
+    database,
+    databaseOptions,
+    eventLog,
+    characterScope: characters.characterScope
+  });
 
   return new AppScope({
     database,
@@ -57,7 +66,7 @@ export function openAppScope(dataFile: string): AppScope {
     transaction,
     eventLog,
     turns: new SqliteTurnRepository(database),
-    explanations: new SqliteExplanationRepository(database),
+    explanations,
     rules,
     systems,
     advancementProviders,
@@ -75,6 +84,16 @@ export function openAppScope(dataFile: string): AppScope {
     ),
     checksService: new ChecksService(
       new CheckLookup(new RegistryChecksSystemSource(systems), characters.subjectSheets)
-    )
+    ),
+    campaign,
+    narrative: createNarrativeProviders({
+      database,
+      transaction,
+      eventLog,
+      explanations,
+      campaigns: campaign.campaigns,
+      characters: characters.characters,
+      systems: new RegistryNarrativeSystemSource(systems)
+    })
   });
 }

@@ -10,8 +10,10 @@ import {
   BuiltInAdvancementProviders,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
-  RegistryCombatSystemSource
+  RegistryCombatSystemSource,
+  RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
+import { NarrativeSystemSource } from '@storywarden/narrative';
 
 /**
  * The bindings of the ports that point up the dependency graph: a port one context owns and a
@@ -39,14 +41,16 @@ export class ContextPortsModule {
         // The registry serves every system port, so each port gets its own delegating adapter.
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
-        { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource }
+        { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
+        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource }
       ],
       exports: [
         AdvancementProviders,
         CombatantRemoval,
         CharactersSystemSource,
         CombatSystemSource,
-        ChecksSystemSource
+        ChecksSystemSource,
+        NarrativeSystemSource
       ]
     };
   }

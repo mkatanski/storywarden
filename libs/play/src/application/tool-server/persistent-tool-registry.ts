@@ -3,10 +3,10 @@ import {
   createDefaultAdvancementLookup,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { assertContainedSegments } from '@storywarden/game-systems';
 import type { ToolRegistry } from '@storywarden/core/mcp';
 import { createPlayApplication } from '../../play-application';
-import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { runSessionStartup } from '../live-session/session-startup';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 import { readTurnContextMetadata } from '../../infrastructure/turn-context-file';
@@ -97,8 +97,7 @@ function buildSessionToolRegistry(
   const sessionScope = new SessionScope(campaignScope, {
     sessionId: options.sessionId,
     getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    turnContextAvailable: options.turnContextFile !== undefined,
-    saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, options.sessionId, label)
+    turnContextAvailable: options.turnContextFile !== undefined
   });
 
   runSessionStartup(sessionScope);
@@ -116,6 +115,9 @@ export async function createPersistentToolRegistry(
   options: PersistentToolRegistryOptions
 ): Promise<SessionTools> {
   assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
+  // The campaign's files live in a folder named after its id; refuse an id that could not name one
+  // before anything opens.
+  assertSafePathSegment(options.campaignId, 'campaignId');
 
   const app = await createPlayApplication({
     env: {},

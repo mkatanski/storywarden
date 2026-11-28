@@ -253,7 +253,7 @@ describe('createLiveSession', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
@@ -413,7 +413,7 @@ describe('createLiveSession', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const campaignId = 'campaign-dnd-owned-refresh';
@@ -560,7 +560,7 @@ describe('createLiveSession', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
     const combatState = new SqliteCombatStateRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);

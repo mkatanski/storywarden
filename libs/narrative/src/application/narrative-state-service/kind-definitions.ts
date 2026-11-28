@@ -1,5 +1,7 @@
+import type { SystemModulePin } from '@storywarden/shared/domain';
 import { compileJsonSchema, type JsonSchemaValidator } from '@storywarden/shared/util';
 import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
+import type { NarrativeSystemSource } from '../ports/narrative-system-source.port';
 
 export type RelationshipKindDefinition = NarrativeDefinitionsDocument['relationshipKinds'][number];
 export type ConsequenceKindDefinition = NarrativeDefinitionsDocument['consequenceKinds'][number];
@@ -90,5 +92,30 @@ export class NarrativeKindCatalog {
   /** The compiled validator of a detail schema, or `undefined` if the document has none by that id. */
   detailSchemaValidator(schemaId: string): DetailSchemaValidator | undefined {
     return this.detailSchemaValidators.get(schemaId);
+  }
+}
+
+/**
+ * The kind catalog of each pinned module, built on its first use and kept, as game-systems keeps
+ * the module itself: compiling the detail schemas once per pin, not once per call. A build that
+ * throws keeps nothing.
+ */
+export class NarrativeKindCatalogs {
+  private readonly catalogs = new Map<string, NarrativeKindCatalog>();
+
+  constructor(private readonly systems: NarrativeSystemSource) {}
+
+  get(pin: SystemModulePin): NarrativeKindCatalog {
+    const key = `${pin.systemModuleId}@${pin.systemModuleVersion}`;
+    const cached = this.catalogs.get(key);
+
+    if (cached) {
+      return cached;
+    }
+
+    const catalog = new NarrativeKindCatalog(this.systems.get(pin).narrative?.definitions);
+
+    this.catalogs.set(key, catalog);
+    return catalog;
   }
 }

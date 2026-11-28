@@ -196,8 +196,9 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const database = gameDatabaseOn(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const turns = new SqliteTurnRepository(database);
 
     campaigns.ensure({
       id: 'other-campaign',

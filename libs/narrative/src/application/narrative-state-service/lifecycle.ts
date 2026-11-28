@@ -1,4 +1,5 @@
-import type { NarrativePromotion } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { NarrativePromotion } from '../../domain/relationship-state.types';
 import type { NarrativeStateRecords } from './state-records';
 import type {
   NarrativeStateRow,
@@ -60,12 +61,15 @@ function assertReasonCode(reasonCode: string) {
   }
 }
 
-/** Promotes the campaign's state rows and moves them into terminal statuses. */
+/** Promotes each campaign's state rows and moves them into terminal statuses. */
 export class NarrativeLifecycle {
   constructor(private readonly deps: NarrativeLifecycleDeps) {}
 
-  promote(promotionInput: PromoteNarrativeStateInput): NarrativeStateRow {
-    this.deps.records.get(promotionInput.stateType, promotionInput.stateId);
+  promote(
+    campaign: CampaignContext,
+    promotionInput: PromoteNarrativeStateInput
+  ): NarrativeStateRow {
+    this.deps.records.get(campaign, promotionInput.stateType, promotionInput.stateId);
 
     const updated = this.updatePromotion(
       promotionInput.stateType,
@@ -81,16 +85,19 @@ export class NarrativeLifecycle {
   }
 
   /** Moves a state into a terminal status allowed for its type and reports the transition. */
-  resolve(resolveInput: ResolveNarrativeStateInput): NarrativeStateResolution {
+  resolve(
+    campaign: CampaignContext,
+    resolveInput: ResolveNarrativeStateInput
+  ): NarrativeStateResolution {
     assertReasonCode(resolveInput.reasonCode);
     assertTerminalStatusAllowed(resolveInput.stateType, resolveInput.terminalStatus);
 
-    const row = this.deps.records.get(resolveInput.stateType, resolveInput.stateId);
+    const row = this.deps.records.get(campaign, resolveInput.stateType, resolveInput.stateId);
     const fromStatus = row.status;
 
     if (
       resolveInput.replacementStateId &&
-      !this.deps.records.findAny(resolveInput.replacementStateId)
+      !this.deps.records.findAny(campaign, resolveInput.replacementStateId)
     ) {
       throw new Error(`Replacement narrative state not found: ${resolveInput.replacementStateId}`);
     }
@@ -112,7 +119,11 @@ export class NarrativeLifecycle {
       );
     }
 
-    const updatedRow = this.deps.records.get(resolveInput.stateType, resolveInput.stateId);
+    const updatedRow = this.deps.records.get(
+      campaign,
+      resolveInput.stateType,
+      resolveInput.stateId
+    );
 
     return {
       stateType: resolveInput.stateType,

@@ -1,0 +1,149 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { Injectable } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterEach, describe, it } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
+import type { SessionContext } from '@storywarden/shared/domain';
+import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
+import { EventLogRepository } from '@storywarden/audit';
+import { CombatantRemoval } from '@storywarden/characters';
+import {
+  CharactersPortsModule,
+  charactersSystem,
+  StaticAdvancementProviders,
+  StaticCharactersSystemSource
+} from '@storywarden/characters/testing';
+import { CampaignsModule } from './campaigns.module';
+import { CheckpointService } from './application/checkpoint.service';
+import { PolicyService } from './application/policy.service';
+import { CampaignRepository } from './application/ports/campaign.repository';
+import { CanonRepository } from './application/ports/canon.repository';
+import { CheckpointRepository } from './application/ports/checkpoint.repository';
+import { PolicyVersionRepository } from './application/ports/policy-version.repository';
+import { SessionRepository } from './application/ports/session.repository';
+import { StudioService } from './application/studio.service';
+import { buildCampaignDir, ensureCampaignPolicyFile } from './infrastructure/campaign-files';
+import { SqliteCampaignRepository } from './infrastructure/persistence/sqlite-campaign.repository';
+import { SqliteCanonRepository } from './infrastructure/persistence/sqlite-canon.repository';
+import { SqliteCheckpointRepository } from './infrastructure/persistence/sqlite-checkpoint.repository';
+import { SqlitePolicyVersionRepository } from './infrastructure/persistence/sqlite-policy-version.repository';
+import { SqliteSessionRepository } from './infrastructure/persistence/sqlite-session.repository';
+
+/**
+ * A provider outside `CampaignsModule` that injects every provider the module exports.
+ * `moduleRef.get` finds a provider the module does not export too, so only an importer proves the
+ * exports: a missing one fails the compile with "Nest can't resolve dependencies".
+ */
+@Injectable()
+class CampaignsConsumer {
+  constructor(
+    readonly campaigns: CampaignRepository,
+    readonly canon: CanonRepository,
+    readonly sessions: SessionRepository,
+    readonly policyVersions: PolicyVersionRepository,
+    readonly checkpoints: CheckpointRepository,
+    readonly policyService: PolicyService,
+    readonly studioService: StudioService,
+    readonly checkpointService: CheckpointService
+  ) {}
+}
+
+/** Combat implements the port that `CharactersModule` injects; no character here is in combat. */
+class NoCombatants extends CombatantRemoval {
+  override removeSubjectCombatants(): string[] {
+    return [];
+  }
+}
+
+const openModules: TestingModule[] = [];
+const tempDirs: string[] = [];
+
+/** The module on a database in a data directory of its own, where the policy files go. */
+async function compileCampaignsModule() {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'campaigns-module-'));
+  tempDirs.push(dataDir);
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRootAsync({
+        useFactory: () => new DatabaseOptions(path.join(dataDir, 'codex-dm.sqlite'))
+      }),
+      CharactersPortsModule.forSpec({
+        systems: new StaticCharactersSystemSource(charactersSystem()),
+        advancementProviders: new StaticAdvancementProviders(),
+        combatantRemoval: new NoCombatants()
+      }),
+      CampaignsModule
+    ],
+    providers: [CampaignsConsumer]
+  }).compile();
+  openModules.push(moduleRef);
+  return { moduleRef, dataDir };
+}
+
+afterEach(async () => {
+  await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+});
+
+describe('CampaignsModule', () => {
+  it('exports each repository port, bound to its SQLite adapter, and its services', async () => {
+    const consumer = (await compileCampaignsModule()).moduleRef.get(CampaignsConsumer);
+
+    expect(consumer.campaigns).toBeInstanceOf(SqliteCampaignRepository);
+    expect(consumer.canon).toBeInstanceOf(SqliteCanonRepository);
+    expect(consumer.sessions).toBeInstanceOf(SqliteSessionRepository);
+    expect(consumer.policyVersions).toBeInstanceOf(SqlitePolicyVersionRepository);
+    expect(consumer.checkpoints).toBeInstanceOf(SqliteCheckpointRepository);
+    expect(consumer.policyService).toBeInstanceOf(PolicyService);
+    expect(consumer.studioService).toBeInstanceOf(StudioService);
+    expect(consumer.checkpointService).toBeInstanceOf(CheckpointService);
+  });
+
+  it("plays one campaign's policy, draft and checkpoint through the exported services", async () => {
+    const { moduleRef, dataDir } = await compileCampaignsModule();
+    const consumer = moduleRef.get(CampaignsConsumer);
+    const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+    const campaignId = consumer.campaigns.create({ name: 'Ashfall', playMode: 'solo', ...system });
+    const sessionId = consumer.sessions.create({ campaignId, title: 'Session 1' });
+    const session: SessionContext = { campaignId, system, sessionId };
+
+    ensureCampaignPolicyFile({
+      campaignDir: buildCampaignDir(dataDir, campaignId),
+      locale: 'en',
+      version: 1
+    });
+    const draft = consumer.policyService.setValue(session, 'tone.npcWarmth', 'warm');
+    const drafted = await consumer.studioService.generateCampaign({
+      rootDir: path.join(dataDir, 'drafts'),
+      theme: 'mysterious ruins',
+      playMode: 'solo',
+      generateDraft: () =>
+        Promise.resolve({ slug: 'bell-of-tides', title: 'The Bell of Tides', synopsis: 'Below.' }),
+      promoteToCampaignId: campaignId
+    });
+    const checkpointId = consumer.checkpointService.save(session, 'camp');
+
+    expect(draft.version).toBe(2);
+    expect(consumer.policyService.diffVersions(session, 1, 2)).toEqual([
+      { path: 'tone.npcWarmth', from: 'neutral', to: 'warm' }
+    ]);
+    expect(consumer.policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'active' }),
+      expect.objectContaining({ version: 2, status: 'draft' })
+    ]);
+    expect(consumer.canon.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ id: drafted.canonEntryId, kind: 'campaign_draft' })
+    ]);
+    expect(consumer.checkpoints.load(checkpointId)).toEqual(
+      expect.objectContaining({ party: [], recap: '' })
+    );
+    expect(
+      moduleRef
+        .get<EventLogRepository>(EventLogRepository)
+        .listRecent(sessionId)
+        .map((event) => event.kind)
+    ).toEqual(['checkpoint_saved', 'policy_change']);
+  });
+});

@@ -35,9 +35,10 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -70,9 +71,10 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -104,9 +106,9 @@ describe('createPersistentToolRegistry', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
     const characters = new SqliteCharacterRepository(database);
-    const sessions = new SqliteSessionRepository(db);
+    const sessions = new SqliteSessionRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -219,15 +221,15 @@ describe('createPersistentToolRegistry', () => {
     runMigrations(db);
     const database = gameDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
+    const campaigns = new SqliteCampaignRepository(database);
     const combatState = new SqliteCombatStateRepository(database);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const entities = new SqliteEncounterEntityRepository(database);
     const resources = new SqliteRuntimeSubjectResourceRepository(database);
     const effects = new SqliteRuntimeSubjectEffectRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(db);
-    const sessions = new SqliteSessionRepository(db);
+    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const sessions = new SqliteSessionRepository(database);
     const turns = new SqliteTurnRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);

@@ -14,8 +14,6 @@ export type SyncActivePolicyVersionInput = {
   locale?: string;
 };
 
-export type SetActivePolicyInput = { id: string; activePolicyVersion: number; locale: string };
-
 const seedCampaignRowSchema = z.object({
   id: z.string(),
   activePolicyVersion: z.number().int()

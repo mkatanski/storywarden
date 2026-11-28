@@ -1,5 +1,5 @@
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-import { campaignRecordSchema, type CampaignRecord } from './rows';
+import { campaignRecordSchema, type CampaignRecord } from '../../../domain/campaign.types';
 
 /** Campaign reads, prepared once. */
 export class CampaignQueries {

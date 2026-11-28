@@ -4,7 +4,9 @@ import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
+import { CampaignsModule } from '@storywarden/campaigns';
 import { CharactersModule } from '@storywarden/characters';
+import { NarrativeModule } from '@storywarden/narrative';
 import { ChecksModule } from '@storywarden/checks';
 import { CombatModule } from '@storywarden/combat';
 import { RulesModule } from '@storywarden/rules';
@@ -58,6 +60,8 @@ export class PlayModule {
         CharactersModule,
         CombatModule,
         ChecksModule,
+        CampaignsModule,
+        NarrativeModule,
         gameSystems,
         ContextPortsModule.forRoot(gameSystems)
       ]

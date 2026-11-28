@@ -1,12 +1,20 @@
-import type { NarrativeConsequenceRow } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import type { NarrativeRefRow } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
-import type { NarrativeThreadRow } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
-import type { RelationshipStateRow } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { NarrativeConsequenceRow } from '../domain/narrative-consequence.types';
+import type { NarrativeRefRow } from '../domain/narrative-ref.types';
+import type { NarrativeThreadRow } from '../domain/narrative-thread.types';
+import type { RelationshipStateRow } from '../domain/relationship-state.types';
+import { NarrativeConsequenceRepository } from './ports/narrative-consequence.repository';
+import { NarrativeRefRepository } from './ports/narrative-ref.repository';
+import { NarrativeSystemSource } from './ports/narrative-system-source.port';
+import { NarrativeThreadRepository } from './ports/narrative-thread.repository';
+import { RelationshipStateRepository } from './ports/relationship-state.repository';
+import { NarrativeRefResolver } from './narrative-ref-resolver';
 import {
   NarrativeConsequences,
   type NarrativeConsequenceInput
 } from './narrative-state-service/consequences';
-import { NarrativeKindCatalog } from './narrative-state-service/kind-definitions';
+import { NarrativeKindCatalogs } from './narrative-state-service/kind-definitions';
 import {
   NarrativeLifecycle,
   type NarrativeStateResolution,
@@ -20,11 +28,7 @@ import {
 } from './narrative-state-service/relationships';
 import { NarrativeStateRecords } from './narrative-state-service/state-records';
 import { NarrativeThreads, type NarrativeThreadInput } from './narrative-state-service/threads';
-import type {
-  NarrativeStateRow,
-  NarrativeStateServiceDeps,
-  NarrativeStateSnapshot
-} from './narrative-state-service/types';
+import type { NarrativeStateRow, NarrativeStateSnapshot } from './narrative-state-service/types';
 
 export type { NarrativeConsequenceInput } from './narrative-state-service/consequences';
 export type {
@@ -38,15 +42,16 @@ export type { NarrativeThreadInput } from './narrative-state-service/threads';
 export type {
   NarrativeRef,
   NarrativeStateRow,
-  NarrativeStateServiceDeps,
   NarrativeStateSnapshot
 } from './narrative-state-service/types';
 
 /**
- * Narrative state for one campaign: typed refs plus relationship, consequence and thread state,
- * changed only through semantic mutations. Each concern is a collaborator in `./service/`; this
- * class builds them once, with one kind catalog, and delegates each method to one of them.
+ * The narrative state of every campaign: typed refs plus relationship, consequence and thread
+ * state, changed only through semantic mutations and checked against the kinds the campaign's
+ * pinned module defines. Each concern is a collaborator in `./narrative-state-service/`; this class
+ * builds them once, with one kind catalog per pin, and delegates each method to one of them.
  */
+@Injectable()
 export class NarrativeStateService {
   private readonly refs: NarrativeRefs;
   private readonly relationships: RelationshipStates;
@@ -55,69 +60,73 @@ export class NarrativeStateService {
   private readonly lifecycle: NarrativeLifecycle;
   private readonly records: NarrativeStateRecords;
 
-  constructor(deps: NarrativeStateServiceDeps) {
-    const { campaignId, resolver } = deps;
-    const kinds = new NarrativeKindCatalog(deps.definitions);
+  // Nest injects each collaborator by type, so they come one by one; the internals share them.
+  constructor(
+    refs: NarrativeRefRepository,
+    relationships: RelationshipStateRepository,
+    consequences: NarrativeConsequenceRepository,
+    threads: NarrativeThreadRepository,
+    resolver: NarrativeRefResolver,
+    systems: NarrativeSystemSource
+  ) {
+    const kinds = new NarrativeKindCatalogs(systems);
 
-    this.records = new NarrativeStateRecords({
-      campaignId,
-      relationships: deps.relationships,
-      consequences: deps.consequences,
-      threads: deps.threads
-    });
-    this.refs = new NarrativeRefs(campaignId, deps.refs);
-    this.relationships = new RelationshipStates({
-      campaignId,
-      resolver,
-      relationships: deps.relationships,
-      kinds
-    });
-    this.consequences = new NarrativeConsequences({
-      campaignId,
-      resolver,
-      consequences: deps.consequences,
-      kinds
-    });
-    this.threads = new NarrativeThreads({
-      campaignId,
-      resolver,
-      threads: deps.threads,
-      kinds,
-      records: this.records
-    });
+    this.records = new NarrativeStateRecords({ relationships, consequences, threads });
+    this.refs = new NarrativeRefs(refs);
+    this.relationships = new RelationshipStates({ resolver, relationships, kinds });
+    this.consequences = new NarrativeConsequences({ resolver, consequences, kinds });
+    this.threads = new NarrativeThreads({ resolver, threads, kinds, records: this.records });
     this.lifecycle = new NarrativeLifecycle({
-      relationships: deps.relationships,
-      consequences: deps.consequences,
-      threads: deps.threads,
+      relationships,
+      consequences,
+      threads,
       records: this.records
     });
   }
 
-  registerNarrativeRef(inputRef: RegisterNarrativeRefInput): NarrativeRefRow {
-    return this.refs.register(inputRef);
+  registerNarrativeRef(
+    campaign: CampaignContext,
+    inputRef: RegisterNarrativeRefInput
+  ): NarrativeRefRow {
+    return this.refs.register(campaign, inputRef);
   }
 
-  upsertRelationshipState(relationship: RelationshipStateInput): RelationshipStateRow {
-    return this.relationships.upsert(relationship);
+  upsertRelationshipState(
+    campaign: CampaignContext,
+    relationship: RelationshipStateInput
+  ): RelationshipStateRow {
+    return this.relationships.upsert(campaign, relationship);
   }
 
-  recordNarrativeConsequence(consequence: NarrativeConsequenceInput): NarrativeConsequenceRow {
-    return this.consequences.record(consequence);
+  recordNarrativeConsequence(
+    campaign: CampaignContext,
+    consequence: NarrativeConsequenceInput
+  ): NarrativeConsequenceRow {
+    return this.consequences.record(campaign, consequence);
   }
 
-  advanceNarrativeThread(thread: NarrativeThreadInput): NarrativeThreadRow {
-    return this.threads.advance(thread);
+  advanceNarrativeThread(
+    campaign: CampaignContext,
+    thread: NarrativeThreadInput
+  ): NarrativeThreadRow {
+    return this.threads.advance(campaign, thread);
   }
 
-  promoteNarrativeState(promotionInput: PromoteNarrativeStateInput): NarrativeStateRow {
-    return this.lifecycle.promote(promotionInput);
+  promoteNarrativeState(
+    campaign: CampaignContext,
+    promotionInput: PromoteNarrativeStateInput
+  ): NarrativeStateRow {
+    return this.lifecycle.promote(campaign, promotionInput);
   }
 
-  resolveNarrativeState(resolveInput: ResolveNarrativeStateInput): NarrativeStateResolution {
-    return this.lifecycle.resolve(resolveInput);
+  resolveNarrativeState(
+    campaign: CampaignContext,
+    resolveInput: ResolveNarrativeStateInput
+  ): NarrativeStateResolution {
+    return this.lifecycle.resolve(campaign, resolveInput);
   }
 
-  listNarrativeState(): NarrativeStateSnapshot {
-    return this.records.list();
+  listNarrativeState(campaign: CampaignContext): NarrativeStateSnapshot {
+    return this.records.list(campaign);
   }
 }

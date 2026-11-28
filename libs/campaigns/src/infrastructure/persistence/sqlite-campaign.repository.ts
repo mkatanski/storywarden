@@ -1,61 +1,48 @@
-import { runInTransaction, type GameDb } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import { GameDatabase, runInTransaction, type GameDb } from '@storywarden/core/database';
+import type { CampaignRecord } from '../../domain/campaign.types';
 import {
-  ActivePolicyCommands,
+  CampaignRepository,
+  type CampaignInput,
   type SetActivePolicyInput
-} from './sqlite-campaign-repository/active-policy';
-import { CampaignCommands, type CampaignInput } from './sqlite-campaign-repository/commands';
+} from '../../application/ports/campaign.repository';
+import { ActivePolicyCommands } from './sqlite-campaign-repository/active-policy';
+import { CampaignCommands } from './sqlite-campaign-repository/commands';
 import { CampaignQueries } from './sqlite-campaign-repository/queries';
-import type { CampaignRecord } from './sqlite-campaign-repository/rows';
 
-export type { SetActivePolicyInput } from './sqlite-campaign-repository/active-policy';
-export type { CampaignInput } from './sqlite-campaign-repository/commands';
-export type { CampaignRecord } from './sqlite-campaign-repository/rows';
-
-/**
- * The campaigns, each pinned to one system module version, with the policy version that is
- * active for it. Adding a campaign also seeds the lifecycle row of its active policy version, in
- * the same transaction.
- */
-export interface CampaignRepository {
-  /** Adds the campaign unless its id already exists, and returns the id. */
-  ensure(input: CampaignInput): string;
-  /** Adds a campaign under a new id, and returns the id. */
-  create(input: CampaignInput): string;
-  get(id: string): CampaignRecord | null;
-  /** Newest first. */
-  list(): CampaignRecord[];
-  /** Makes an existing policy version the active one and sets the campaign's locale. */
-  setActivePolicy(input: SetActivePolicyInput): void;
-}
-
-export class SqliteCampaignRepository implements CampaignRepository {
+/** The campaigns in the `campaigns` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteCampaignRepository extends CampaignRepository {
+  private readonly db: GameDb;
   private readonly queries: CampaignQueries;
   private readonly activePolicy: ActivePolicyCommands;
   private readonly commands: CampaignCommands;
 
-  constructor(private readonly db: GameDb) {
-    this.queries = new CampaignQueries(db);
-    this.activePolicy = new ActivePolicyCommands(db);
-    this.commands = new CampaignCommands(db);
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.queries = new CampaignQueries(this.db);
+    this.activePolicy = new ActivePolicyCommands(this.db);
+    this.commands = new CampaignCommands(this.db);
   }
 
-  ensure(input: CampaignInput): string {
+  override ensure(input: CampaignInput): string {
     return this.insertWithPolicySeed(() => this.commands.ensureCampaign(input));
   }
 
-  create(input: CampaignInput): string {
+  override create(input: CampaignInput): string {
     return this.insertWithPolicySeed(() => this.commands.createCampaign(input));
   }
 
-  get(id: string): CampaignRecord | null {
+  override get(id: string): CampaignRecord | null {
     return this.queries.get(id);
   }
 
-  list(): CampaignRecord[] {
+  override list(): CampaignRecord[] {
     return this.queries.list();
   }
 
-  setActivePolicy(input: SetActivePolicyInput): void {
+  override setActivePolicy(input: SetActivePolicyInput): void {
     runInTransaction(this.db, () => {
       this.activePolicy.syncActivePolicyVersion(input);
     });

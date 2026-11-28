@@ -1,5 +1,8 @@
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-import { policyVersionRowSchema, type PolicyVersionRow } from './rows';
+import {
+  policyVersionRowSchema,
+  type PolicyVersionRow
+} from '../../../domain/policy/policy-version.types';
 
 /** Policy version reads, prepared once. */
 export class PolicyVersionQueries {

@@ -1,71 +1,32 @@
-import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-import type { NarrativePromotion } from './sqlite-relationship-state.repository';
-import { narrativePromotionSchema } from './sqlite-relationship-state-repository/rows';
+import { Injectable } from '@nestjs/common';
+import {
+  GameDatabase,
+  prepareRowQuery,
+  type GameDb,
+  type RowQuery
+} from '@storywarden/core/database';
+import {
+  narrativeThreadRowSchema,
+  type NarrativeThreadRow
+} from '../../domain/narrative-thread.types';
+import type { NarrativePromotion } from '../../domain/relationship-state.types';
+import {
+  NarrativeThreadRepository,
+  type CreateNarrativeThreadInput,
+  type UpdateNarrativeThreadInput
+} from '../../application/ports/narrative-thread.repository';
 
-const narrativeThreadRowSchema = z.object({
-  id: z.string(),
-  campaignId: z.string(),
-  kind: z.string(),
-  title: z.string(),
-  subjectRefKind: z.string().nullable(),
-  subjectRefId: z.string().nullable(),
-  targetRefKind: z.string().nullable(),
-  targetRefId: z.string().nullable(),
-  summary: z.string(),
-  visibility: visibilitySchema,
-  promotion: narrativePromotionSchema,
-  status: z.enum(['open', 'advanced', 'resolved', 'closed', 'superseded']),
-  createdAt: z.string(),
-  updatedAt: z.string()
-});
-
-export type NarrativeThreadRow = z.infer<typeof narrativeThreadRowSchema>;
-
-export type CreateNarrativeThreadInput = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  title: string;
-  subjectRefKind?: string | null;
-  subjectRefId?: string | null;
-  targetRefKind?: string | null;
-  targetRefId?: string | null;
-  summary: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-};
-
-export type UpdateNarrativeThreadInput = {
-  id: string;
-  title: string;
-  summary: string;
-  status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded';
-};
-
-/** The story threads of every campaign, each with its subject and target refs. */
-export interface NarrativeThreadRepository {
-  create(input: CreateNarrativeThreadInput): void;
-  get(id: string): NarrativeThreadRow | null;
-  /** Most recently updated first, then by id, descending. */
-  listByCampaign(campaignId: string): NarrativeThreadRow[];
-  /** Sets the thread's title, summary and status. */
-  update(input: UpdateNarrativeThreadInput): void;
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(
-    id: string,
-    status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
-  ): void;
-}
-
-export class SqliteNarrativeThreadRepository implements NarrativeThreadRepository {
+/** The threads in the `narrative_threads` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteNarrativeThreadRepository extends NarrativeThreadRepository {
+  private readonly db: GameDb;
   private readonly selectById: RowQuery<NarrativeThreadRow>;
   private readonly selectByCampaign: RowQuery<NarrativeThreadRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectById = prepareRowQuery(this.db, {
       label: 'narrative thread',
       row: narrativeThreadRowSchema,
       sql: `SELECT
@@ -86,7 +47,7 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
            FROM narrative_threads
            WHERE id = ?`
     });
-    this.selectByCampaign = prepareRowQuery(db, {
+    this.selectByCampaign = prepareRowQuery(this.db, {
       label: 'narrative thread',
       row: narrativeThreadRowSchema,
       sql: `SELECT
@@ -110,7 +71,7 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
     });
   }
 
-  create(input: CreateNarrativeThreadInput): void {
+  override create(input: CreateNarrativeThreadInput): void {
     this.db
       .prepare(
         `INSERT INTO narrative_threads (
@@ -144,15 +105,15 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
       );
   }
 
-  get(id: string): NarrativeThreadRow | null {
+  override get(id: string): NarrativeThreadRow | null {
     return this.selectById.get(id) ?? null;
   }
 
-  listByCampaign(campaignId: string): NarrativeThreadRow[] {
+  override listByCampaign(campaignId: string): NarrativeThreadRow[] {
     return this.selectByCampaign.all(campaignId);
   }
 
-  update(input: UpdateNarrativeThreadInput): void {
+  override update(input: UpdateNarrativeThreadInput): void {
     this.db
       .prepare(
         `UPDATE narrative_threads
@@ -165,7 +126,7 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
       .run(input.title, input.summary, input.status, input.id);
   }
 
-  updatePromotion(id: string, promotion: NarrativePromotion): void {
+  override updatePromotion(id: string, promotion: NarrativePromotion): void {
     this.db
       .prepare(
         `UPDATE narrative_threads
@@ -176,7 +137,7 @@ export class SqliteNarrativeThreadRepository implements NarrativeThreadRepositor
       .run(promotion, id);
   }
 
-  updateStatus(
+  override updateStatus(
     id: string,
     status: 'open' | 'advanced' | 'resolved' | 'closed' | 'superseded'
   ): void {

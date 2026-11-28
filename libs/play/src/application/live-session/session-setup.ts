@@ -23,7 +23,6 @@ import {
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
   DEFAULT_SESSION_TITLE
 } from './defaults';
-import { saveSessionCheckpoint } from './checkpoint-saving';
 import { gmSessionPaths } from './gm/paths';
 import { loadCampaignRuntimeResources } from './runtime-resources';
 import { runSessionStartup } from './session-startup';
@@ -187,15 +186,15 @@ export function setUpLiveSession(
     title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
   });
 
-  const saveCheckpoint = (label: string) => saveSessionCheckpoint(campaignScope, sessionId, label);
   const sessionScope = new SessionScope(campaignScope, {
     sessionId,
     getEventMetadata: () => state.activeRuntimeTurnMetadata ?? undefined,
-    turnContextAvailable: true,
-    saveCheckpoint
+    turnContextAvailable: true
   });
+  const saveCheckpoint = (label: string) =>
+    appScope.campaign.checkpointService.save(sessionScope.sessionContext(), label);
 
-  sessionScope.narrative.narrativeInfluenceService.drainPending();
+  appScope.narrative.narrativeInfluenceService.drainPending(sessionScope.sessionContext());
   runSessionStartup(sessionScope);
 
   const { registry } = sessionScope.tools;
@@ -227,7 +226,6 @@ export function setUpLiveSession(
     campaignScope,
     sessionScope,
     saveCheckpoint,
-    policyService: sessionScope.campaign.policyService,
     state,
     agentRuntime,
     gmToolAccess,

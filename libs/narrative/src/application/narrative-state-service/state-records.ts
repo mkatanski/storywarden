@@ -1,3 +1,4 @@
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type {
   NarrativeStateRow,
   NarrativeStateServiceDeps,
@@ -5,19 +6,23 @@ import type {
   NarrativeStateType
 } from './types';
 
-/** The campaign's relationship, consequence and thread repositories. */
+/** The relationship, consequence and thread repositories. */
 export type NarrativeStateRecordsDeps = Pick<
   NarrativeStateServiceDeps,
-  'campaignId' | 'relationships' | 'consequences' | 'threads'
+  'relationships' | 'consequences' | 'threads'
 >;
 
-/** Reads the campaign's state rows, never another campaign's. */
+/** Reads a campaign's state rows, never another campaign's. */
 export class NarrativeStateRecords {
   constructor(private readonly deps: NarrativeStateRecordsDeps) {}
 
-  /** Loads a state row of the given type, or throws if the active campaign has none with that id. */
-  get(stateType: NarrativeStateType, stateId: string): NarrativeStateRow {
-    const { campaignId } = this.deps;
+  /** Loads a state row of the given type, or throws if the campaign has none with that id. */
+  get(
+    campaign: CampaignContext,
+    stateType: NarrativeStateType,
+    stateId: string
+  ): NarrativeStateRow {
+    const { campaignId } = campaign;
 
     if (stateType === 'relationship') {
       const row = this.deps.relationships.get(stateId);
@@ -48,9 +53,9 @@ export class NarrativeStateRecords {
     return row;
   }
 
-  /** Finds a state row of any type in the active campaign. */
-  findAny(stateId: string): NarrativeStateRow | null {
-    const { campaignId } = this.deps;
+  /** Finds a state row of any type in the campaign. */
+  findAny(campaign: CampaignContext, stateId: string): NarrativeStateRow | null {
+    const { campaignId } = campaign;
     const relationship = this.deps.relationships.get(stateId);
 
     if (relationship?.campaignId === campaignId) {
@@ -72,8 +77,8 @@ export class NarrativeStateRecords {
     return null;
   }
 
-  list(): NarrativeStateSnapshot {
-    const { campaignId } = this.deps;
+  list(campaign: CampaignContext): NarrativeStateSnapshot {
+    const { campaignId } = campaign;
 
     return {
       relationships: this.deps.relationships.listByCampaign(campaignId),

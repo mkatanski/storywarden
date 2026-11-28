@@ -1,3 +1,4 @@
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { appendRecap, type SessionRepository } from '@storywarden/campaigns';
 import type { NarrativeInfluenceService } from '@storywarden/narrative';
@@ -14,6 +15,8 @@ export type GmTurnDeps = {
   turns: TurnRepository;
   eventLog: EventLogRepository;
   narrativeInfluenceService: NarrativeInfluenceService;
+  /** The session as the narrative influence service takes it. */
+  session: () => SessionContext;
   state: LiveSessionState;
   gm: GmSession;
   loadRuntimeResources: () => CampaignRuntimeResources;
@@ -89,7 +92,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       id: turn.id,
       gmResponseEventId
     });
-    narrativeInfluenceService.finalizePending({
+    narrativeInfluenceService.finalizePending(deps.session(), {
       turnId: turn.id,
       policyVersionId: turn.policyVersionId,
       outcomeEventId: gmResponseEventId

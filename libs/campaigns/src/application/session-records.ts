@@ -1,4 +1,4 @@
-import type { CharacterRepository } from '@storywarden/characters';
+import type { CharacterSummary } from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { SceneState } from '../domain/scene.types';
 
@@ -104,16 +104,15 @@ export function listCheckpointLabels(
 }
 
 export function buildCheckpointSnapshot(input: {
-  campaignId: string;
+  /** The campaign's characters, as its character scope lists them. */
+  party: CharacterSummary[];
   recap: string;
   scene: SceneState;
   sessionId: string;
-  /** The party: checkpoint saving passes the campaign's character scope. */
-  characters: Pick<CharacterRepository, 'listSummaries'>;
   events: EventLogRepository;
 }) {
   return {
-    party: input.characters.listSummaries(input.campaignId),
+    party: input.party,
     recap: input.recap,
     recentDialogue: listRecentDialogue(input.events, input.sessionId, 8),
     scene: input.scene

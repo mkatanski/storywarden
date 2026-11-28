@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 import {
   SqliteCampaignRepository,
   SqlitePolicyVersionRepository,
@@ -24,17 +25,21 @@ async function openRegistryWithCorruptTurnContext() {
   const dataFile = path.join(dataDir, 'codex-dm.sqlite');
   const db = createDatabase(dataFile);
   runMigrations(db);
+  const database = gameDatabaseOn(db);
 
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = new SqliteCampaignRepository(database).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+  const sessionId = new SqliteSessionRepository(database).create({
+    campaignId,
+    title: 'Session 1'
+  });
 
-  new SqlitePolicyVersionRepository(db).upsert({
+  new SqlitePolicyVersionRepository(database).upsert({
     campaignId,
     version: 1,
     status: 'active',
@@ -80,6 +85,27 @@ describe('createPersistentToolRegistry with a corrupt turn context file', () => 
     await expect(registry.execute('end_combat', { encounterId: 'nope' })).rejects.toThrow(
       'Active encounter not found: nope'
     );
+    await expect(registry.execute('get_scene_state', {})).resolves.toMatchObject({
+      locationId: 'camp'
+    });
+    await expect(registry.execute('update_scene_state', { title: 'Ruins' })).resolves.toMatchObject(
+      { ok: true, scene: { title: 'Ruins' } }
+    );
+    await expect(registry.execute('save_checkpoint', { label: 'camp' })).resolves.toEqual({
+      checkpointId: expect.any(String)
+    });
+    await expect(registry.execute('list_narrative_state', {})).resolves.toEqual({
+      relationships: [],
+      consequences: [],
+      threads: []
+    });
+    await expect(
+      registry.execute('promote_narrative_state', {
+        stateType: 'relationship',
+        stateId: 'nope',
+        promotion: 'gm_context'
+      })
+    ).rejects.toThrow('Narrative relationship not found: nope');
   });
 
   it('reads the turn only when a mutation commits, and fails there', async () => {
@@ -88,5 +114,12 @@ describe('createPersistentToolRegistry with a corrupt turn context file', () => 
     await expect(registry.execute('advance_time', { unit: 'minute', amount: 10 })).rejects.toThrow(
       SyntaxError
     );
+    await expect(
+      registry.execute('register_narrative_ref', {
+        refKind: 'npc',
+        refId: 'seer',
+        displayName: 'The Seer'
+      })
+    ).rejects.toThrow(SyntaxError);
   });
 });

@@ -13,6 +13,7 @@ export { GameSystemRegistry } from './infrastructure/game-system-registry';
 export { RegistryCharactersSystemSource } from './infrastructure/system-sources/registry-characters-system-source';
 export { RegistryChecksSystemSource } from './infrastructure/system-sources/registry-checks-system-source';
 export { RegistryCombatSystemSource } from './infrastructure/system-sources/registry-combat-system-source';
+export { RegistryNarrativeSystemSource } from './infrastructure/system-sources/registry-narrative-system-source';
 export {
   ModuleInspector,
   type InstalledModuleFolder,

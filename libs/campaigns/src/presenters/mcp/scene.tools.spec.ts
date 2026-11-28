@@ -1,12 +1,14 @@
 import { describe, it, vi } from 'vitest';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { SceneState } from '../../domain/scene.types';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCheckpointService } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
+import { SqliteCheckpointRepository } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { SceneTools, type SceneToolsDeps } from './scene.tools';
 import { DEFAULT_SCENE_STATE } from '../../application/session-records';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 
 const ruins: SceneState = {
   locationId: 'ruins',
@@ -28,17 +30,23 @@ function createSceneStore(initial: SceneState | null) {
   };
 }
 
+const session: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1'
+};
+
 function setup(overrides: Partial<SceneToolsDeps> = {}) {
   const eventLog = createFakeEventLog();
   const tools = new SceneTools({
-    sessionId: 'session-1',
+    session: () => session,
     sessions: {
       getSceneState: notStubbed('sessions.getSceneState'),
       setSceneState: notStubbed('sessions.setSceneState')
     },
     eventLog,
+    checkpointService: { save: notStubbed('checkpointService.save') },
     checkpoints: { load: notStubbed('checkpoints.load') },
-    saveCheckpoint: notStubbed('saveCheckpoint'),
     ...overrides
   });
 
@@ -84,30 +92,30 @@ describe('scene tools', () => {
     ]);
   });
 
-  it('saves a checkpoint through the session', async () => {
-    const saveCheckpoint = vi.fn(() => Promise.resolve('cp_1'));
-    const { registry } = setup({ saveCheckpoint });
+  it('saves a checkpoint of the session', async () => {
+    const save = vi.fn(() => 'cp_1');
+    const { registry } = setup({ checkpointService: { save } });
 
     await expect(registry.execute('save_checkpoint', { label: ' before boss ' })).resolves.toEqual({
       checkpointId: 'cp_1'
     });
-    expect(saveCheckpoint).toHaveBeenCalledWith('before boss');
+    expect(save).toHaveBeenCalledWith(session, 'before boss');
   });
 
   it('rejects a whitespace-only checkpoint label', async () => {
-    const saveCheckpoint = vi.fn(() => Promise.resolve('cp_1'));
-    const { registry } = setup({ saveCheckpoint });
+    const save = vi.fn(() => 'cp_1');
+    const { registry } = setup({ checkpointService: { save } });
 
     await expect(registry.execute('save_checkpoint', { label: '   ' })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool save_checkpoint: /
     );
-    expect(saveCheckpoint).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('round-trips checkpoints through the database', async () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const checkpoints = new SqliteCheckpointService(db);
+    const checkpoints = new SqliteCheckpointRepository(gameDatabaseOn(db));
     const { registry } = setup({ checkpoints });
     const snapshot = {
       party: [],

@@ -1,60 +1,48 @@
-import type { GameDb } from '@storywarden/core/database';
-import {
-  RelationshipStateCommands,
-  type UpsertRelationshipStateInput
-} from './sqlite-relationship-state-repository/commands';
-import { RelationshipStateQueries } from './sqlite-relationship-state-repository/queries';
+import { Injectable } from '@nestjs/common';
+import { GameDatabase } from '@storywarden/core/database';
 import type {
   NarrativePromotion,
   RelationshipStateRow
-} from './sqlite-relationship-state-repository/rows';
-
-export type { UpsertRelationshipStateInput } from './sqlite-relationship-state-repository/commands';
-export type {
-  NarrativePromotion,
-  RelationshipStateRow
-} from './sqlite-relationship-state-repository/rows';
+} from '../../domain/relationship-state.types';
+import {
+  RelationshipStateRepository,
+  type UpsertRelationshipStateInput
+} from '../../application/ports/relationship-state.repository';
+import { RelationshipStateCommands } from './sqlite-relationship-state-repository/commands';
+import { RelationshipStateQueries } from './sqlite-relationship-state-repository/queries';
 
 /**
- * The relationships between narrative refs of every campaign. A relationship is unique by its
- * natural key: campaign, kind, and the source and target refs.
+ * The relationships in the `relationship_states` table, on the connection `DatabaseModule`
+ * provides.
  */
-export interface RelationshipStateRepository {
-  /** Inserts the relationship, or updates the one with the same natural key, and returns it. */
-  upsert(input: UpsertRelationshipStateInput): RelationshipStateRow;
-  get(id: string): RelationshipStateRow | null;
-  /** Most recently updated first, then by id, descending. */
-  listByCampaign(campaignId: string): RelationshipStateRow[];
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void;
-}
-
-export class SqliteRelationshipStateRepository implements RelationshipStateRepository {
+@Injectable()
+export class SqliteRelationshipStateRepository extends RelationshipStateRepository {
   private readonly queries: RelationshipStateQueries;
   private readonly commands: RelationshipStateCommands;
 
-  constructor(db: GameDb) {
-    this.queries = new RelationshipStateQueries(db);
-    this.commands = new RelationshipStateCommands(db);
+  constructor(database: GameDatabase) {
+    super();
+    this.queries = new RelationshipStateQueries(database.connection);
+    this.commands = new RelationshipStateCommands(database.connection);
   }
 
-  upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
+  override upsert(input: UpsertRelationshipStateInput): RelationshipStateRow {
     return this.commands.upsert(input);
   }
 
-  get(id: string): RelationshipStateRow | null {
+  override get(id: string): RelationshipStateRow | null {
     return this.queries.get(id);
   }
 
-  listByCampaign(campaignId: string): RelationshipStateRow[] {
+  override listByCampaign(campaignId: string): RelationshipStateRow[] {
     return this.queries.listByCampaign(campaignId);
   }
 
-  updatePromotion(id: string, promotion: NarrativePromotion): void {
+  override updatePromotion(id: string, promotion: NarrativePromotion): void {
     this.commands.updatePromotion(id, promotion);
   }
 
-  updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void {
+  override updateStatus(id: string, status: 'active' | 'retired' | 'superseded'): void {
     this.commands.updateStatus(id, status);
   }
 }

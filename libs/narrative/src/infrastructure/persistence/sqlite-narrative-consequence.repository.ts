@@ -1,61 +1,31 @@
-import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-import type { NarrativePromotion } from './sqlite-relationship-state.repository';
-import { narrativePromotionSchema } from './sqlite-relationship-state-repository/rows';
+import { Injectable } from '@nestjs/common';
+import {
+  GameDatabase,
+  prepareRowQuery,
+  type GameDb,
+  type RowQuery
+} from '@storywarden/core/database';
+import {
+  narrativeConsequenceRowSchema,
+  type NarrativeConsequenceRow
+} from '../../domain/narrative-consequence.types';
+import type { NarrativePromotion } from '../../domain/relationship-state.types';
+import {
+  NarrativeConsequenceRepository,
+  type CreateNarrativeConsequenceInput
+} from '../../application/ports/narrative-consequence.repository';
 
-const narrativeConsequenceRowSchema = z.object({
-  id: z.string(),
-  campaignId: z.string(),
-  kind: z.string(),
-  subjectRefKind: z.string().nullable(),
-  subjectRefId: z.string().nullable(),
-  targetRefKind: z.string().nullable(),
-  targetRefId: z.string().nullable(),
-  scope: z.enum(['scene', 'session', 'campaign']),
-  summary: z.string(),
-  detailJson: z.string(),
-  visibility: visibilitySchema,
-  promotion: narrativePromotionSchema,
-  status: z.enum(['active', 'resolved', 'superseded', 'retired']),
-  createdAt: z.string(),
-  updatedAt: z.string()
-});
-
-export type NarrativeConsequenceRow = z.infer<typeof narrativeConsequenceRowSchema>;
-
-export type CreateNarrativeConsequenceInput = {
-  id: string;
-  campaignId: string;
-  kind: string;
-  subjectRefKind?: string | null;
-  subjectRefId?: string | null;
-  targetRefKind?: string | null;
-  targetRefId?: string | null;
-  scope: 'scene' | 'session' | 'campaign';
-  summary: string;
-  detailJson: string;
-  visibility: Visibility;
-  promotion: NarrativePromotion;
-  status: 'active' | 'resolved' | 'superseded' | 'retired';
-};
-
-/** The consequences recorded in every campaign, each with its subject, target and scope. */
-export interface NarrativeConsequenceRepository {
-  create(input: CreateNarrativeConsequenceInput): void;
-  get(id: string): NarrativeConsequenceRow | null;
-  /** Most recently updated first, then by id, descending. */
-  listByCampaign(campaignId: string): NarrativeConsequenceRow[];
-  updatePromotion(id: string, promotion: NarrativePromotion): void;
-  updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired'): void;
-}
-
-export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenceRepository {
+/** The consequences in the `narrative_consequences` table, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteNarrativeConsequenceRepository extends NarrativeConsequenceRepository {
+  private readonly db: GameDb;
   private readonly selectById: RowQuery<NarrativeConsequenceRow>;
   private readonly selectByCampaign: RowQuery<NarrativeConsequenceRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectById = prepareRowQuery(this.db, {
       label: 'narrative consequence',
       row: narrativeConsequenceRowSchema,
       sql: `SELECT
@@ -77,7 +47,7 @@ export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenc
            FROM narrative_consequences
            WHERE id = ?`
     });
-    this.selectByCampaign = prepareRowQuery(db, {
+    this.selectByCampaign = prepareRowQuery(this.db, {
       label: 'narrative consequence',
       row: narrativeConsequenceRowSchema,
       sql: `SELECT
@@ -102,7 +72,7 @@ export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenc
     });
   }
 
-  create(input: CreateNarrativeConsequenceInput): void {
+  override create(input: CreateNarrativeConsequenceInput): void {
     this.db
       .prepare(
         `INSERT INTO narrative_consequences (
@@ -138,15 +108,15 @@ export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenc
       );
   }
 
-  get(id: string): NarrativeConsequenceRow | null {
+  override get(id: string): NarrativeConsequenceRow | null {
     return this.selectById.get(id) ?? null;
   }
 
-  listByCampaign(campaignId: string): NarrativeConsequenceRow[] {
+  override listByCampaign(campaignId: string): NarrativeConsequenceRow[] {
     return this.selectByCampaign.all(campaignId);
   }
 
-  updatePromotion(id: string, promotion: NarrativePromotion): void {
+  override updatePromotion(id: string, promotion: NarrativePromotion): void {
     this.db
       .prepare(
         `UPDATE narrative_consequences
@@ -157,7 +127,10 @@ export class SqliteNarrativeConsequenceRepository implements NarrativeConsequenc
       .run(promotion, id);
   }
 
-  updateStatus(id: string, status: 'active' | 'resolved' | 'superseded' | 'retired'): void {
+  override updateStatus(
+    id: string,
+    status: 'active' | 'resolved' | 'superseded' | 'retired'
+  ): void {
     this.db
       .prepare(
         `UPDATE narrative_consequences

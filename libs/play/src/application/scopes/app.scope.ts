@@ -30,12 +30,26 @@ import { EventLogRepository, ExplanationRepository, TurnRepository } from '@stor
 import { ChecksService } from '@storywarden/checks';
 import { CombatService } from '@storywarden/combat';
 import {
-  CampaignModule,
-  CampaignStudioModule,
-  type CampaignStudioScope
+  CampaignRepository,
+  CanonRepository,
+  CheckpointRepository,
+  CheckpointService,
+  PolicyService,
+  PolicyVersionRepository,
+  SessionRepository,
+  StudioService
 } from '@storywarden/campaigns';
 import { GameSystemRegistry } from '@storywarden/game-systems';
-import { NarrativeModule } from '@storywarden/narrative';
+import {
+  NarrativeConsequenceRepository,
+  NarrativeContextService,
+  NarrativeInfluenceService,
+  NarrativeRefRepository,
+  NarrativeStateService,
+  NarrativeThreadRepository,
+  PendingNarrativeInfluenceRepository,
+  RelationshipStateRepository
+} from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
 
 /**
@@ -87,6 +101,66 @@ function characterProvidersOf(app: INestApplicationContext): CharacterProviders 
   };
 }
 
+/**
+ * The providers of `CampaignsModule` that the scopes hand on: its repositories, and its services,
+ * singletons that take the campaign or session of each call.
+ */
+export type CampaignProviders = {
+  readonly campaigns: CampaignRepository;
+  readonly canon: CanonRepository;
+  readonly sessions: SessionRepository;
+  readonly policyVersions: PolicyVersionRepository;
+  readonly checkpoints: CheckpointRepository;
+  readonly policyService: PolicyService;
+  readonly studioService: StudioService;
+  readonly checkpointService: CheckpointService;
+};
+
+/** Reads the providers of `CampaignsModule` from the application context. */
+function campaignProvidersOf(app: INestApplicationContext): CampaignProviders {
+  return {
+    campaigns: app.get<CampaignRepository>(CampaignRepository),
+    canon: app.get<CanonRepository>(CanonRepository),
+    sessions: app.get<SessionRepository>(SessionRepository),
+    policyVersions: app.get<PolicyVersionRepository>(PolicyVersionRepository),
+    checkpoints: app.get<CheckpointRepository>(CheckpointRepository),
+    policyService: app.get(PolicyService),
+    studioService: app.get(StudioService),
+    checkpointService: app.get(CheckpointService)
+  };
+}
+
+/**
+ * The providers of `NarrativeModule` that the scopes hand on: its repositories, and its services,
+ * singletons that take the campaign or session of each call.
+ */
+export type NarrativeProviders = {
+  readonly narrativeRefs: NarrativeRefRepository;
+  readonly relationships: RelationshipStateRepository;
+  readonly narrativeConsequences: NarrativeConsequenceRepository;
+  readonly narrativeThreads: NarrativeThreadRepository;
+  readonly pendingNarrativeInfluences: PendingNarrativeInfluenceRepository;
+  readonly narrativeStateService: NarrativeStateService;
+  readonly narrativeContextService: NarrativeContextService;
+  readonly narrativeInfluenceService: NarrativeInfluenceService;
+};
+
+/** Reads the providers of `NarrativeModule` from the application context. */
+function narrativeProvidersOf(app: INestApplicationContext): NarrativeProviders {
+  return {
+    narrativeRefs: app.get<NarrativeRefRepository>(NarrativeRefRepository),
+    relationships: app.get<RelationshipStateRepository>(RelationshipStateRepository),
+    narrativeConsequences: app.get<NarrativeConsequenceRepository>(NarrativeConsequenceRepository),
+    narrativeThreads: app.get<NarrativeThreadRepository>(NarrativeThreadRepository),
+    pendingNarrativeInfluences: app.get<PendingNarrativeInfluenceRepository>(
+      PendingNarrativeInfluenceRepository
+    ),
+    narrativeStateService: app.get(NarrativeStateService),
+    narrativeContextService: app.get(NarrativeContextService),
+    narrativeInfluenceService: app.get(NarrativeInfluenceService)
+  };
+}
+
 /** The providers of the application context that the app scope takes. */
 export type AppScopeProviders = {
   readonly database: GameDatabase;
@@ -101,14 +175,14 @@ export type AppScopeProviders = {
   readonly characters: CharacterProviders;
   readonly combatService: CombatService;
   readonly checksService: ChecksService;
+  readonly campaign: CampaignProviders;
+  readonly narrative: NarrativeProviders;
 };
 
 /**
  * The app scope: the database connection, its transaction runner, the database file and its
- * directory, the providers of the context libraries that are Nest modules already, and the
- * app-scope module of each other library, which hold every other repository on the connection. It
- * builds what is not a Nest provider yet on what the application context provides; the context
- * owns the connection, and closing the context closes it.
+ * directory, and the providers of the context libraries, all read from the application context.
+ * The context owns the connection, and closing the context closes it.
  */
 export class AppScope {
   readonly db: GameDb;
@@ -127,10 +201,10 @@ export class AppScope {
   readonly characters: CharacterProviders;
   readonly combatService: CombatService;
   readonly checksService: ChecksService;
-  readonly campaign: CampaignModule;
-  readonly narrative: NarrativeModule;
+  readonly campaign: CampaignProviders;
+  readonly narrative: NarrativeProviders;
 
-  /** Builds the app-scope modules of the other libraries on the connection the providers share. */
+  /** Keeps the providers of the application context, and the connection and file they share. */
   constructor(providers: AppScopeProviders) {
     const db = providers.database.connection;
 
@@ -147,8 +221,8 @@ export class AppScope {
     this.characters = providers.characters;
     this.combatService = providers.combatService;
     this.checksService = providers.checksService;
-    this.campaign = new CampaignModule(db);
-    this.narrative = new NarrativeModule(db);
+    this.campaign = providers.campaign;
+    this.narrative = providers.narrative;
   }
 
   /** The app scope on the providers of `app`. */
@@ -165,15 +239,9 @@ export class AppScope {
       advancementProviders: app.get<AdvancementProviders>(AdvancementProviders),
       characters: characterProvidersOf(app),
       combatService: app.get(CombatService),
-      checksService: app.get(ChecksService)
+      checksService: app.get(ChecksService),
+      campaign: campaignProvidersOf(app),
+      narrative: narrativeProvidersOf(app)
     });
-  }
-
-  /**
-   * Builds the campaign studio module on this scope. It needs a campaign id and a draft generator,
-   * not the pinned system module, so it stands apart from `CampaignScope`.
-   */
-  createCampaignStudio(scope: CampaignStudioScope): CampaignStudioModule {
-    return new CampaignStudioModule(scope, this.campaign);
   }
 }

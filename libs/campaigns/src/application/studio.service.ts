@@ -1,25 +1,48 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { Injectable } from '@nestjs/common';
 import type { PlayMode } from '../domain/play-mode.types';
 import {
   isPathInside,
   PathEscapeError,
   resolveContainedRealPath
 } from '@storywarden/core/filesystem';
+import { CanonRepository } from './ports/canon.repository';
 
-type Draft = {
+/** A campaign draft as its generator writes it. */
+export type CampaignDraft = {
   slug: string;
   title: string;
   synopsis: string;
 };
 
-/**
- * What `StudioService` needs: the draft generator, and optionally a way to promote a written
- * draft to canon, which returns the canon entry id.
- */
-export type StudioServiceDeps = {
-  generateDraft: (input: { theme: string; playMode: PlayMode }) => Promise<Draft>;
-  promoteDraft?: (input: { draft: Draft; markdown: string }) => Promise<string> | string;
+/** Writes a campaign draft for a theme; play passes its draft agent. */
+export type GenerateCampaignDraft = (input: {
+  theme: string;
+  playMode: PlayMode;
+}) => Promise<CampaignDraft>;
+
+/** What `StudioService.generateCampaign` drafts, where it writes it, and whose canon it joins. */
+export type GenerateCampaignInput = {
+  /** The folder the draft's own folder is written under. */
+  rootDir: string;
+  theme: string;
+  playMode: PlayMode;
+  generateDraft: GenerateCampaignDraft;
+  /**
+   * The campaign whose canon the written draft joins as a `campaign_draft`; without one, the
+   * draft is only written.
+   */
+  promoteToCampaignId?: string;
+};
+
+/** A written campaign draft: its file, slug and title, and the canon entry it joined, if any. */
+export type GeneratedCampaign = {
+  files: string[];
+  slug: string;
+  title: string;
+  canonEntryId: string | undefined;
+  canonPromoted: boolean;
 };
 
 const CAMPAIGN_PATH_ESCAPE_MESSAGE = 'Generated campaign path must stay under rootDir';
@@ -33,14 +56,16 @@ function assertValidSlug(slug: string): string {
 }
 
 /**
- * Writes a generated campaign draft to `<rootDir>/<slug>/campaign.md`, then promotes it to canon
- * when a promoter is configured. A failed promotion removes the written draft again.
+ * Writes a generated campaign draft to `<rootDir>/<slug>/campaign.md`, then promotes it to the
+ * canon of the campaign the call names, if it names one. A failed promotion removes the written
+ * draft again.
  */
+@Injectable()
 export class StudioService {
-  constructor(private readonly deps: StudioServiceDeps) {}
+  constructor(private readonly canon: CanonRepository) {}
 
-  async generateCampaign(input: { rootDir: string; theme: string; playMode: PlayMode }) {
-    const draft = await this.deps.generateDraft(input);
+  async generateCampaign(input: GenerateCampaignInput): Promise<GeneratedCampaign> {
+    const draft = await input.generateDraft({ theme: input.theme, playMode: input.playMode });
     const rootDir = path.resolve(input.rootDir);
     const slug = assertValidSlug(draft.slug);
     const dir = path.resolve(rootDir, slug);
@@ -75,12 +100,15 @@ export class StudioService {
     let canonEntryId: string | undefined;
 
     try {
-      canonEntryId = this.deps.promoteDraft
-        ? await this.deps.promoteDraft({
-            draft,
-            markdown
-          })
-        : undefined;
+      canonEntryId =
+        input.promoteToCampaignId === undefined
+          ? undefined
+          : this.canon.promote({
+              campaignId: input.promoteToCampaignId,
+              kind: 'campaign_draft',
+              title: draft.title,
+              body: markdown
+            });
     } catch (error) {
       await fs.rm(file, { force: true });
       await fs.rmdir(dir).catch(() => undefined);

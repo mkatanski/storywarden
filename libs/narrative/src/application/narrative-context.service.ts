@@ -1,17 +1,11 @@
-import type { Visibility } from '@storywarden/shared/domain';
-import type {
-  NarrativeConsequenceRepository,
-  NarrativeConsequenceRow
-} from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import type {
-  NarrativeThreadRepository,
-  NarrativeThreadRow
-} from '../infrastructure/persistence/sqlite-narrative-thread.repository';
-import type {
-  NarrativePromotion,
-  RelationshipStateRepository,
-  RelationshipStateRow
-} from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext, Visibility } from '@storywarden/shared/domain';
+import type { NarrativeConsequenceRow } from '../domain/narrative-consequence.types';
+import type { NarrativeThreadRow } from '../domain/narrative-thread.types';
+import type { NarrativePromotion, RelationshipStateRow } from '../domain/relationship-state.types';
+import { NarrativeConsequenceRepository } from './ports/narrative-consequence.repository';
+import { NarrativeThreadRepository } from './ports/narrative-thread.repository';
+import { RelationshipStateRepository } from './ports/relationship-state.repository';
 
 type PromotedNarrativePromotion = Exclude<NarrativePromotion, 'none'>;
 type RelevantRefInput = {
@@ -91,13 +85,6 @@ export type BuildNarrativeContextInput = {
   sceneRefIds: { npcIds: string[]; locationId: string | null };
   partyCharacterIds: string[];
   perCategoryLimit: number;
-};
-
-export type NarrativeContextServiceDeps = {
-  campaignId: string;
-  relationships: Pick<RelationshipStateRepository, 'listByCampaign'>;
-  consequences: Pick<NarrativeConsequenceRepository, 'listByCampaign'>;
-  threads: Pick<NarrativeThreadRepository, 'listByCampaign'>;
 };
 
 function buildRelevantRefSet(input: RelevantRefInput) {
@@ -221,27 +208,35 @@ function selectBoundedRows<
 }
 
 /**
- * Projects one campaign's narrative state into the GM context packet: per category, the active
- * rows that touch the scene or the party, plus campaign-wide promoted rows, up to a limit.
+ * Projects a campaign's narrative state into the GM context packet: per category, the active rows
+ * that touch the scene or the party, plus campaign-wide promoted rows, up to a limit.
  */
+@Injectable()
 export class NarrativeContextService {
-  constructor(private readonly deps: NarrativeContextServiceDeps) {}
+  constructor(
+    private readonly relationships: RelationshipStateRepository,
+    private readonly consequences: NarrativeConsequenceRepository,
+    private readonly threads: NarrativeThreadRepository
+  ) {}
 
-  buildNarrativeContext(inputArgs: BuildNarrativeContextInput): NarrativeContextPacket {
-    const { campaignId } = this.deps;
+  buildNarrativeContext(
+    campaign: CampaignContext,
+    inputArgs: BuildNarrativeContextInput
+  ): NarrativeContextPacket {
+    const { campaignId } = campaign;
     const relevantRefs = buildRelevantRefSet({
       partyCharacterIds: inputArgs.partyCharacterIds,
       npcIds: inputArgs.sceneRefIds.npcIds,
       locationId: inputArgs.sceneRefIds.locationId
     });
     const perCategoryLimit = Math.max(0, inputArgs.perCategoryLimit);
-    const relationshipRows = this.deps.relationships
+    const relationshipRows = this.relationships
       .listByCampaign(campaignId)
       .filter((row) => row.status === 'active');
-    const consequenceRows = this.deps.consequences
+    const consequenceRows = this.consequences
       .listByCampaign(campaignId)
       .filter((row) => row.status === 'active');
-    const threadRows = this.deps.threads
+    const threadRows = this.threads
       .listByCampaign(campaignId)
       .filter((row) => row.status === 'open' || row.status === 'advanced');
 

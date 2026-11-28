@@ -1,16 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { PlayMode } from '../../../domain/play-mode.types';
 import type { GameDb } from '@storywarden/core/database';
-
-export type CampaignInput = {
-  id?: string;
-  name: string;
-  playMode: PlayMode;
-  systemModuleId: string;
-  systemModuleVersion: string;
-  locale?: string;
-  activePolicyVersion?: number;
-};
+import type { CampaignInput } from '../../../application/ports/campaign.repository';
 
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_ACTIVE_POLICY_VERSION = 1;
