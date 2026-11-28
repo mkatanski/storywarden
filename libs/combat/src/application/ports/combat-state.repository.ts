@@ -10,12 +10,14 @@ import type {
   RestState,
   SessionCombatState,
   TravelState
-} from '../../domain/combat-state.types';
+} from '../../domain/read-models/combat-state.types';
 
 /**
- * The projected combat state of every session: the session pointers, elapsed time, counters,
- * encounters with their combatants and action slots, travel and rest. The projector writes it
- * from progression records; the combat service reads it to check commands.
+ * The projected combat state of every session, the read model of combat: the session pointers,
+ * elapsed time, counters, encounters with their combatants and action slots, travel and rest.
+ * Saving a session's combat writes it from the new events in the same transaction, so a command
+ * reads its own writes; the combat snapshot is read from it. Characters' removal of an encounter
+ * entity takes the entity's combatants out of it directly (`CombatantRemover`).
  */
 export abstract class CombatStateRepository {
   abstract upsertSession(input: SessionCombatState): void;
@@ -31,6 +33,11 @@ export abstract class CombatStateRepository {
   abstract listCountersBySession(sessionId: string): CounterState[];
   abstract upsertEncounter(input: EncounterState): void;
   abstract getEncounter(encounterId: string): EncounterState | null;
+  /** Writes the combatant's row in the encounter's roster, keeping its action slots. */
+  abstract upsertCombatant(
+    encounterId: string,
+    combatant: Omit<EncounterCombatantState, 'encounterId'>
+  ): void;
   /**
    * Makes `combatants` the encounter's whole roster. The combatants that leave are deleted with
    * their action slots; the ones that stay keep their slots. Throws, and writes nothing, when

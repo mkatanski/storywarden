@@ -1,7 +1,8 @@
+import type { QueryBus } from '@nestjs/cqrs';
 import type { CharacterScope } from '@storywarden/characters';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { EventLogRepository } from '@storywarden/audit';
-import type { CombatService } from '@storywarden/combat';
+import { GetCombatStateQuery } from '@storywarden/combat';
 import {
   type PlayMode,
   type SessionRepository,
@@ -35,7 +36,8 @@ export type NarrationContextDeps = {
   campaign: CampaignContext;
   characterScope: CharacterScope;
   narrativeContextService: NarrativeContextService;
-  combatService: CombatService;
+  /** Answers the combat snapshot of the session (`GetCombatStateQuery`). */
+  queryBus: QueryBus;
   promptBundles: PromptBundles;
   loadRuntimeResources: () => CampaignRuntimeResources;
 };
@@ -84,14 +86,15 @@ function buildRulesContext(rules: RulesRepository, input: string, packId: string
 }
 
 /** Builds the GM context for a free-text turn, with rules hits for the player's input. */
-export function buildNarrationContext(
+export async function buildNarrationContext(
   deps: NarrationContextDeps,
   input: NarrationContextInput
-): GmRunContext {
-  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
+): Promise<GmRunContext> {
+  const { sessionId, sessions, eventLog, characterScope, queryBus } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
+  const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
 
   return {
     sessionId,
@@ -102,7 +105,7 @@ export function buildNarrationContext(
     contextPacket: buildContextPacket({
       rules: buildRulesContext(deps.rules, input.prompt, deps.rulesPackId),
       scene,
-      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
+      cadence,
       narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
         sceneRefIds: {
           npcIds: scene.activeNpcIds,
@@ -124,14 +127,15 @@ export function buildNarrationContext(
 }
 
 /** Builds the GM context for a session opening or wrap-up, with the lifecycle prompt fragments. */
-export function buildLifecycleContext(
+export async function buildLifecycleContext(
   deps: NarrationContextDeps,
   input: LifecycleContextInput
-): GmLifecycleContext {
-  const { sessionId, sessions, eventLog, characterScope, combatService } = deps;
+): Promise<GmLifecycleContext> {
+  const { sessionId, sessions, eventLog, characterScope, queryBus } = deps;
   const runtimeResources = deps.loadRuntimeResources();
   const scene = sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   const party = characterScope.listSummaries(deps.campaign);
+  const cadence = await queryBus.execute(new GetCombatStateQuery({ ...deps.campaign, sessionId }));
 
   return {
     sessionId,
@@ -142,7 +146,7 @@ export function buildLifecycleContext(
     contextPacket: buildContextPacket({
       rules: [],
       scene,
-      cadence: combatService.getCombatState({ ...deps.campaign, sessionId }),
+      cadence,
       narrative: deps.narrativeContextService.buildNarrativeContext(deps.campaign, {
         sceneRefIds: {
           npcIds: scene.activeNpcIds,

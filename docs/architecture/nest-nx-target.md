@@ -2952,6 +2952,88 @@ Campaigns' and narrative's ten adapters on Drizzle, written to 8.2. Where it for
 - **Specs.** Across the workspace the lines with `it(` went from 1312 to 1318 and `expect(` from
   2736 to 2747, the new transaction spec.
 
+### How SW-92 applied it
+
+Combat as the event-sourced `CombatSession` of 7.4. Where it forced a choice the sections above
+leave open, or had to deviate:
+
+- **The aggregate.** `CombatSession` (`libs/combat/src/domain/combat-session.ts`) extends
+  `VersionedAggregateRoot`, with `Encounter` and `Combatant` as entities and the session's travels
+  and rests as records inside the root. Its fourteen command methods, one per mutating tool, check
+  the rules in the order the old command handlers did and apply the events; its `on<Event>`
+  handlers replace the projector's record appliers and keep their quirks: ending any encounter
+  clears the session's active encounter, a new travel ends the active one, a new rest interrupts
+  the one in progress, and a second `combat_started` of one encounter (a database written before
+  SW-37 can hold one) restarts it with its roster and counters. A replayed record that names an
+  encounter this session's stream never started is left out (see the first behaviour change).
+- **The events.** Fifteen classes in `domain/events/`, one per progression record kind; every one
+  carries the `sessionId`. `turn_started` and `turn_ended` became `CombatTurnStartedEvent` and
+  `CombatTurnEndedEvent`, because a bare "turn" names the GM's turn in audit.
+  `infrastructure/persistence/progression-event.mapper.ts` maps records to events and back: an
+  encounter record names its encounter by its scope and an action slot record by its payload, as
+  the projector read them.
+- **Persisting.** `DrizzleCombatSessionRepository.save` appends the new events through
+  `ProgressionRepository.appendBatch` (the same kinds, payloads, validation and sequence) and writes
+  the rows of the projected state those events change, with the values the session holds after
+  them (`writeReadModelChanges`, the rows mapped by `combat-session.mapper.ts`), in one
+  transaction. A combatant is one upsert (`CombatStateRepository.upsertCombatant`), so a roster
+  change touches only the combatants it changes, which SW-69 asked for; a new initiative order
+  writes every combatant of its roster. Elapsed time is still added to its total.
+- **Characters' removal of an encounter entity.** `CombatantRemover` deletes the entity's
+  combatants from the projected state and writes no record. Replaying the records alone would keep
+  them, and the session would decide otherwise than before (a removed wolf could take a turn, and
+  the commit would then fail on the slot table's foreign key). So `load` reads each encounter's
+  stored roster and replays a `CombatantsDetachedEvent` for the combatants missing from it, last
+  and at the session's version: no later record names a detached combatant but one that adds it
+  again, which brings its row back. SW-105 tracks giving the removal a record of its own.
+- **Version and concurrency.** `appendBatch` takes `afterSequence`, the version the change was
+  decided on, and throws `StaleCombatSessionError`, appending nothing, when the session moved on.
+  The handlers await nothing: `CombatChanges` reads the definitions, then loads, changes and saves
+  the session, runs the side effects, appends the `progression_committed` entry and reads the
+  snapshot in one synchronous `TransactionRunner.run`, and publishes the events after the commit
+  (7.7). The old guards ran just before the transaction; the transaction holds the same writes.
+  `combat-commands.concurrency.spec.ts` starts two tool calls on one encounter before awaiting
+  either, and the repository spec saves a session another save overtook.
+- **Side effects** (effect expiry, recovery) run in `CombatChanges` after the save, in the
+  transaction and in record order, through `ProgressionSideEffects`: an application service, not a
+  domain service, because it calls characters' services, which a domain may not inject. It reads a
+  round's combatants from the projected state after the save, in roster order, as before.
+- **Reads.** `get_cadence_state` and play's GM context packet ask `GetCombatStateQuery`, so play's
+  `buildNarrationContext` and `buildLifecycleContext` became async. `start_combat` reads whether
+  any session's encounter has the requested id from the projected state, in its transaction,
+  because the session cannot see other sessions' encounters. `combatCommandFor` turns a module
+  example's cadence command into its command class for play's harness; `CombatService` and
+  `CombatProjector` are gone.
+- **Behaviour changes, intended:**
+  1. A combat command reaches only its own session's encounters, because the stream is the session.
+     Before, `end_combat`, `add_combatant` and the other encounter commands could act on another
+     session's encounter by its id (a part of SW-27). An id that any session's encounter has is
+     still refused by `start_combat`.
+  2. A stored progression record that no longer matches its kind now fails every combat command of
+     its session, with `Stored progression record … does not match its kind`, because loading the
+     session reads every record. The rest's metadata in the projected state is no longer read:
+     `complete_rest` takes the resting characters from the `rest_started` event, so the old
+     `Metadata of active rest … is invalid` error is gone, and its spec corrupts a record instead.
+  3. On a database whose projected state was written before SW-69, when a roster change wiped every
+     combatant's slots, the session decides on the slots its records opened, and a change writes a
+     combatant's slots back from them.
+- **Proof.** `libs/combat/src/testing/fixtures/projector-written-session.json` is a database
+  written by the combat service and projector before this change: 48 records from 25 commands that
+  cover every record kind and one removal of an encounter entity, its projected state and snapshot,
+  and the answers and rows of 15 follow-up commands, errors included.
+  `drizzle-combat-session.repository.replay.spec.ts` loads it, checks that the replayed session
+  holds exactly the stored rows, and that the follow-ups answer and write as they did.
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every error text (now the
+  messages of domain error classes such as `ActiveEncounterNotFoundError`), the tool results, the
+  `progression_committed` rows and the golden session.
+- **Specs.** The combat service's behaviour specs run through the command bus on `openCombat`
+  (`testing/combat-fixture.ts`) with their assertions; the projector spec became the session
+  repository's spec, the events now saved where records were projected. New: the aggregate specs
+  (`combat-session.*.spec.ts`, given a history from `givenHistory`, when a command, then events),
+  `combat-changes.spec.ts` (published events, the audit entry, a refused change that reads no turn
+  and stores nothing), the replay and concurrency specs. Across the workspace the lines with `it(`
+  went from 1201 to 1246 and `expect(` from 2922 to 3051.
+
 ### Where this spec adds to the spike
 
 - **The e2e target in CI.** The spike's workflow lists `lint typecheck test build check-modules`;

@@ -1,10 +1,11 @@
-import type { CombatDefinitionsDocument, CombatSnapshot } from '../../domain/combat.types';
-import type { CombatStateRepository } from '../ports/combat-state.repository';
 import { getPrimaryEncounterCounterKey } from '../../domain/combat-definitions';
+import type { CombatDefinitionsDocument } from '../../domain/combat.types';
+import type { CombatSnapshotReadModel } from '../../domain/read-models/combat-snapshot.read-model';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 
 function toSnapshotTravelState(
   travelState: ReturnType<CombatStateRepository['getActiveTravelState']>
-): CombatSnapshot['activeTravel'] {
+): CombatSnapshotReadModel['activeTravel'] {
   if (!travelState) {
     return null;
   }
@@ -16,7 +17,7 @@ function toSnapshotTravelState(
 
 function toSnapshotRestState(
   restState: ReturnType<CombatStateRepository['getActiveRestState']>
-): CombatSnapshot['activeRest'] {
+): CombatSnapshotReadModel['activeRest'] {
   if (!restState) {
     return null;
   }
@@ -31,7 +32,7 @@ function toPrimaryEncounterCounter(input: {
   definitions: CombatDefinitionsDocument;
   state: CombatStateRepository;
   encounterId: string;
-}): NonNullable<CombatSnapshot['activeEncounter']>['primaryCounter'] {
+}): NonNullable<CombatSnapshotReadModel['activeEncounter']>['primaryCounter'] {
   const counterKey = getPrimaryEncounterCounterKey(input.definitions);
 
   if (!counterKey) {
@@ -49,11 +50,15 @@ function toPrimaryEncounterCounter(input: {
   };
 }
 
-export function buildCombatSnapshot(
+/**
+ * The session's combat snapshot, read from the projected state; the definitions of its pinned
+ * module name the primary encounter counter.
+ */
+export function readCombatSnapshot(
   state: CombatStateRepository,
   definitions: CombatDefinitionsDocument,
   sessionId: string
-): CombatSnapshot {
+): CombatSnapshotReadModel {
   const session = state.getSession(sessionId);
   const activeEncounter = session?.activeEncounterId
     ? state.getEncounter(session.activeEncounterId)

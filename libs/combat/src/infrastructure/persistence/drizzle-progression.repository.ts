@@ -14,6 +14,7 @@ import {
   ProgressionRepository,
   type AppendBatchInput
 } from '../../application/ports/progression.repository';
+import { StaleCombatSessionError } from '../../domain/stale-combat-session.error';
 import {
   parseProgressionRecordDrafts,
   parseStoredProgressionRecord,
@@ -33,7 +34,11 @@ const insertedRecordRow = {
 // `parseStoredProgressionRecord` checks each row's columns and its payload against its kind.
 const storedRecordRow = { label: 'progression record', row: z.unknown() };
 
-/** The progression records, numbered per session, on the Drizzle client `DatabaseModule` provides. */
+/**
+ * The progression records, numbered per session, on the Drizzle client `DatabaseModule` provides.
+ * A batch must follow the session's last record, so a change decided on an older version of the
+ * session is refused; the unique `(session_id, sequence)` index holds the same rule in the table.
+ */
 @Injectable()
 export class DrizzleProgressionRepository extends ProgressionRepository {
   private readonly db: DrizzleDb;
@@ -84,9 +89,13 @@ export class DrizzleProgressionRepository extends ProgressionRepository {
         currentSequenceRow
       )?.currentSequence ?? 0;
 
+    if (currentSequence !== input.afterSequence) {
+      throw new StaleCombatSessionError(input.sessionId, input.afterSequence, currentSequence);
+    }
+
     return records.map((record, index) => {
       const id = randomUUID();
-      const sequence = currentSequence + index + 1;
+      const sequence = input.afterSequence + index + 1;
       // RETURNING hands back the row SQLite stored, so `createdAt` is its own timestamp.
       const inserted = selectRow(
         this.db

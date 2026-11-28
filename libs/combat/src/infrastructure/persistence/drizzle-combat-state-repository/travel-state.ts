@@ -6,7 +6,10 @@ import {
   travelStates,
   type DrizzleDb
 } from '@storywarden/core/database';
-import { travelStateRowSchema, type TravelState } from '../../../domain/combat-state.types';
+import {
+  travelStateRowSchema,
+  type TravelState
+} from '../../../domain/read-models/combat-state.types';
 
 const travelRow = { label: 'travel state', row: travelStateRowSchema };
 

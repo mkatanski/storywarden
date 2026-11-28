@@ -1,13 +1,48 @@
-import { describe, it } from 'vitest';
-import { expect } from '@storywarden/shared/testing';
-import { seedCombatService } from '../../testing/combat-service-fixture';
+import { afterEach, describe, it } from 'vitest';
+import type { SessionContext } from '@storywarden/shared/domain';
+import { defined, expect } from '@storywarden/shared/testing';
+import { closeCombat, openCombat } from '../../testing/combat-fixture';
+import type { ProgressionRepository } from '../ports/progression.repository';
 
-describe('CombatService', () => {
+/**
+ * Records that `pc_1` started the rest `rest_1` of the kind `restKindId`, as the first record of
+ * the session, without the rules a command would check.
+ */
+function recordRestStarted(
+  progression: ProgressionRepository,
+  session: SessionContext,
+  restKindId: string
+) {
+  const turn = defined(session.turn, 'turn');
+
+  return progression.appendBatch({
+    sessionId: session.sessionId,
+    afterSequence: 0,
+    originTurnId: turn.turnId,
+    originPolicyVersionId: turn.policyVersionId,
+    records: [
+      {
+        scopeType: 'session',
+        scopeId: session.sessionId,
+        kind: 'rest_started',
+        payload: {
+          restStateId: 'rest_1',
+          restKindId,
+          subjects: [{ kind: 'character', id: 'pc_1' }]
+        }
+      }
+    ]
+  });
+}
+
+afterEach(closeCombat);
+
+describe('combat commands', () => {
   it('rejects initiative orders that reference combatants outside the encounter roster', async () => {
-    const { service, session } = seedCombatService();
+    const { execute, session } = await openCombat();
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'start_combat',
         encounterId: 'enc_bad',
         counterKey: 'round',
@@ -27,7 +62,7 @@ describe('CombatService', () => {
       })
     ).rejects.toThrow(/Encounter combatant not found: ghost/);
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -53,7 +88,7 @@ describe('CombatService', () => {
     });
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'set_initiative_order',
         encounterId: 'enc_1',
         order: [
@@ -65,9 +100,9 @@ describe('CombatService', () => {
   });
 
   it('rejects consuming a slot that is not currently open', async () => {
-    const { service, session } = seedCombatService();
+    const { execute, session } = await openCombat();
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -82,7 +117,7 @@ describe('CombatService', () => {
       initiativeOrder: [{ combatantId: 'pc_1', rank: 1, score: 15 }],
       activeCombatantId: 'pc_1'
     });
-    await service.execute(session, {
+    await execute(session, {
       kind: 'consume_action_slot',
       encounterId: 'enc_1',
       combatantId: 'pc_1',
@@ -90,7 +125,7 @@ describe('CombatService', () => {
     });
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'consume_action_slot',
         encounterId: 'enc_1',
         combatantId: 'pc_1',
@@ -100,10 +135,10 @@ describe('CombatService', () => {
   });
 
   it('rejects unknown cadence ids on writes', async () => {
-    const { service, session } = seedCombatService();
+    const { execute, session } = await openCombat();
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'start_combat',
         encounterId: 'enc_bad',
         counterKey: 'exchange',
@@ -119,7 +154,7 @@ describe('CombatService', () => {
       })
     ).rejects.toThrow(/Unknown cadence counter: exchange/);
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -136,7 +171,7 @@ describe('CombatService', () => {
     });
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'advance_round',
         encounterId: 'enc_1',
         counterKey: 'exchange',
@@ -145,7 +180,7 @@ describe('CombatService', () => {
     ).rejects.toThrow(/Unknown cadence counter: exchange/);
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'set_travel_pace',
         travelStateId: 'travel_bad',
         paceId: 'dash'
@@ -153,7 +188,7 @@ describe('CombatService', () => {
     ).rejects.toThrow(/Unknown travel pace: dash/);
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'start_rest',
         restStateId: 'rest_bad',
         restKindId: 'camp',
@@ -162,30 +197,16 @@ describe('CombatService', () => {
     ).rejects.toThrow(/Unknown rest kind: camp/);
   });
 
-  it('rejects completing a rest whose persisted rest kind is unknown', async () => {
-    const { service, session, combatState, sessionId } = seedCombatService();
+  it('rejects completing a rest whose recorded rest kind is unknown', async () => {
+    const { execute, session, progression } = await openCombat();
 
-    combatState.upsertSession({
-      sessionId,
-      activeEncounterId: null,
-      activeTravelStateId: null,
-      activeRestStateId: 'rest_unknown',
-      lastProgressionSequence: 0
-    });
-    combatState.upsertRestState({
-      restStateId: 'rest_unknown',
-      sessionId,
-      restKindId: 'unknown',
-      status: 'in_progress',
-      metadataJson: JSON.stringify({
-        subjects: [{ kind: 'character', id: 'pc_1' }]
-      })
-    });
+    // The pinned module no longer declares the kind the rest started with.
+    recordRestStarted(progression, session, 'unknown');
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'complete_rest',
-        restStateId: 'rest_unknown',
+        restStateId: 'rest_1',
         elapsed: {
           unit: 'minute',
           amount: 10
@@ -196,11 +217,11 @@ describe('CombatService', () => {
   });
 
   it('rejects a progression payload that fails validation and commits nothing', async () => {
-    const { service, session, progression, effectService, combatState, sessionId } =
-      seedCombatService();
+    const { execute, session, progression, effectService, combatState, sessionId } =
+      await openCombat();
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'advance_time',
         unit: 'minute',
         amount: Number.NaN
@@ -211,30 +232,17 @@ describe('CombatService', () => {
     expect(effectService.evaluateEffectExpiry).not.toHaveBeenCalled();
   });
 
-  it('rejects completing a rest whose stored metadata is not a rest_started payload', async () => {
-    const { service, session, combatState, recoveryService, sessionId } = seedCombatService();
+  it('rejects completing a rest when a stored record of the session no longer matches its kind', async () => {
+    const { execute, session, db, progression, recoveryService } = await openCombat();
+    const [record] = recordRestStarted(progression, session, 'breather');
 
-    combatState.upsertSession({
-      sessionId,
-      activeEncounterId: null,
-      activeTravelStateId: null,
-      activeRestStateId: 'rest_1',
-      lastProgressionSequence: 0
-    });
-    combatState.upsertRestState({
-      restStateId: 'rest_1',
-      sessionId,
-      restKindId: 'breather',
-      status: 'in_progress',
-      metadataJson: JSON.stringify({
-        restStateId: 'rest_1',
-        restKindId: 'breather',
-        subjects: 'pc_1'
-      })
-    });
+    db.prepare('UPDATE progression_records SET payload_json = ? WHERE id = ?').run(
+      JSON.stringify({ restStateId: 'rest_1', restKindId: 'breather', subjects: 'pc_1' }),
+      defined(record, 'rest_started record').id
+    );
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'complete_rest',
         restStateId: 'rest_1',
         elapsed: {
@@ -243,15 +251,15 @@ describe('CombatService', () => {
         },
         interrupted: false
       })
-    ).rejects.toThrow(/Metadata of active rest rest_1 is invalid[\s\S]*subjects/);
+    ).rejects.toThrow(/Stored progression record .+ does not match its kind[\s\S]*subjects/);
     expect(recoveryService.applyRecovery).not.toHaveBeenCalled();
   });
 
   it('rejects combat turn mutations for combatants outside the encounter roster', async () => {
-    const { service, session } = seedCombatService();
+    const { execute, session } = await openCombat();
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'start_combat',
         encounterId: 'enc_bad',
         counterKey: 'round',
@@ -267,7 +275,7 @@ describe('CombatService', () => {
       })
     ).rejects.toThrow(/Encounter combatant not found: ghost/);
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -284,7 +292,7 @@ describe('CombatService', () => {
     });
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'start_combat_turn',
         encounterId: 'enc_1',
         combatantId: 'ghost',

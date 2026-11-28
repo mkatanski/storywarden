@@ -13,7 +13,7 @@ import type {
   RestState,
   SessionCombatState,
   TravelState
-} from '../../domain/combat-state.types';
+} from '../../domain/read-models/combat-state.types';
 import { CombatantSlotStateTable } from './drizzle-combat-state-repository/combatant-slot-state';
 import { CombatantStateTable } from './drizzle-combat-state-repository/combatant-state';
 import { CounterStateTable } from './drizzle-combat-state-repository/counter-state';
@@ -89,6 +89,13 @@ export class DrizzleCombatStateRepository extends CombatStateRepository {
 
   override getEncounter(encounterId: string): EncounterState | null {
     return this.encounters.get(encounterId);
+  }
+
+  override upsertCombatant(
+    encounterId: string,
+    combatant: Omit<EncounterCombatantState, 'encounterId'>
+  ): void {
+    this.combatants.upsert(encounterId, combatant);
   }
 
   override replaceCombatants(

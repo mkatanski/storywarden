@@ -144,6 +144,13 @@ export type ProgressionPayloadByKind = {
   [Kind in ProgressionRecordKind]: ProgressionRecordDraftByKind[Kind]['payload'];
 };
 
+/** A combatant's roster fields, as `combatant_added` records them. */
+export type CombatantProfile = ProgressionPayloadByKind['combatant_added'];
+
+/** One combatant's place in an initiative order, as `initiative_order_set` records it. */
+export type InitiativeOrderEntry =
+  ProgressionPayloadByKind['initiative_order_set']['order'][number];
+
 const progressionRecordMetadataSchema = z.strictObject({
   id: idSchema,
   sessionId: idSchema,
@@ -217,20 +224,4 @@ export function parseStoredProgressionRecord(row: unknown): ProgressionRecord {
   }
 
   return { ...metadata, ...draft.data };
-}
-
-// The metadata of an in-progress rest state is the payload of the `rest_started` record that
-// opened it.
-export function parseActiveRestMetadata(
-  restStateId: string,
-  metadataJson: string
-): ProgressionPayloadByKind['rest_started'] {
-  const label = `Metadata of active rest ${restStateId}`;
-  const result = restStartedPayloadSchema.safeParse(parseJson(metadataJson, label));
-
-  if (!result.success) {
-    throw new Error(`${label} is invalid:\n${z.prettifyError(result.error)}`);
-  }
-
-  return result.data;
 }

@@ -1,179 +1,142 @@
-import type { CombatStateRepository } from '../../ports/combat-state.repository';
-import type { ProgressionRecordByKind } from '../../../domain/progression-record.types';
-import { upsertSession } from '../session-state';
+import { Entity } from '@storywarden/shared/domain';
+import { Combatant } from './combatant';
+import { DuplicateCombatantError } from './duplicate-combatant.error';
+import { EncounterCombatantNotFoundError } from './encounter-combatant-not-found.error';
+import type { CombatantProfile, InitiativeOrderEntry } from './progression-record.types';
 
-export function applyCombatStarted(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['combat_started']
-) {
-  state.upsertEncounter({
-    encounterId: record.scopeId,
-    sessionId: record.sessionId,
-    status: 'active',
-    activeCombatantId: null,
-    activeTurnNumber: 0,
-    initiativeOrderVersion: null
-  });
-  upsertSession(state, record.sessionId, {
-    activeEncounterId: record.scopeId
-  });
-}
+export type EncounterStatus = 'active' | 'ended';
 
-export function applyCombatEnded(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['combat_ended']
-) {
-  const encounter = state.getEncounter(record.scopeId);
-  if (!encounter) {
-    throw new Error(`Encounter not found: ${record.scopeId}`);
+/**
+ * One encounter of a session: whether it is still active, its active combatant and turn, its
+ * roster, the version of its initiative order and its counters. It belongs to its session, whose
+ * event handlers are the only callers of its changing methods.
+ */
+export class Encounter extends Entity {
+  private currentStatus: EncounterStatus = 'active';
+  private activeCombatant: string | null = null;
+  private activeTurn = 0;
+  private orderVersion: number | null = null;
+  private readonly roster = new Map<string, Combatant>();
+  private readonly counterValues = new Map<string, number>();
+
+  get status(): EncounterStatus {
+    return this.currentStatus;
   }
 
-  state.upsertEncounter({
-    ...encounter,
-    status: 'ended',
-    activeCombatantId: null
-  });
-  upsertSession(state, record.sessionId, {
-    activeEncounterId: null
-  });
-}
+  get isActive(): boolean {
+    return this.currentStatus === 'active';
+  }
 
-export function applyCombatantAdded(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['combatant_added']
-) {
-  const encounter = state.getEncounter(record.scopeId);
-  const { payload } = record;
+  get activeCombatantId(): string | null {
+    return this.activeCombatant;
+  }
 
-  state.replaceCombatants(record.scopeId, [
-    ...state.listEncounterCombatants(record.scopeId),
-    {
-      combatantId: payload.combatantId,
-      subject: payload.subject,
-      displayName: payload.displayName,
-      sideKey: payload.sideKey ?? null,
-      participationStatus: 'active',
-      initiativeRank: null,
-      initiativeScore: null,
-      tieBreaker: null
+  get activeTurnNumber(): number {
+    return this.activeTurn;
+  }
+
+  /** How many initiative orders the encounter had; null before its first. */
+  get initiativeOrderVersion(): number | null {
+    return this.orderVersion;
+  }
+
+  /** The whole roster, removed and defeated combatants included, in the order they joined. */
+  get combatants(): readonly Combatant[] {
+    return [...this.roster.values()];
+  }
+
+  get counters(): ReadonlyMap<string, number> {
+    return this.counterValues;
+  }
+
+  combatant(combatantId: string): Combatant | undefined {
+    return this.roster.get(combatantId);
+  }
+
+  /** The combatant `combatantId`, when it is in the roster and still takes part. */
+  requireActiveCombatant(combatantId: string): Combatant {
+    const combatant = this.roster.get(combatantId);
+
+    if (!combatant?.isActive) {
+      throw new EncounterCombatantNotFoundError(combatantId);
     }
-  ]);
 
-  if (encounter) {
-    state.upsertEncounter(encounter);
-  }
-}
-
-export function applyCombatantRemoved(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['combatant_removed']
-) {
-  const removedCombatantId = record.payload.combatantId;
-  const encounter = state.getEncounter(record.scopeId);
-
-  if (encounter?.activeCombatantId === removedCombatantId) {
-    state.upsertEncounter({
-      ...encounter,
-      activeCombatantId: null,
-      activeTurnNumber: 0
-    });
+    return combatant;
   }
 
-  state.replaceCombatants(
-    record.scopeId,
-    state
-      .listEncounterCombatants(record.scopeId)
-      .map((combatant) =>
-        combatant.combatantId === removedCombatantId
-          ? { ...combatant, participationStatus: 'removed' as const }
-          : combatant
-      )
-  );
-  state.replaceCombatantSlots(record.scopeId, removedCombatantId, []);
-}
-
-export function applyInitiativeOrderSet(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['initiative_order_set']
-) {
-  state.replaceCombatants(
-    record.scopeId,
-    state.listEncounterCombatants(record.scopeId).map((combatant) => {
-      const orderEntry = record.payload.order.find(
-        (entry) => entry.combatantId === combatant.combatantId
-      );
-
-      return {
-        ...combatant,
-        initiativeRank: orderEntry?.rank ?? null,
-        initiativeScore: orderEntry?.score ?? null,
-        tieBreaker: orderEntry?.tieBreaker ?? null
-      };
-    })
-  );
-  state.upsertEncounter({
-    ...(state.getEncounter(record.scopeId) ?? {
-      encounterId: record.scopeId,
-      sessionId: record.sessionId,
-      status: 'active',
-      activeCombatantId: null,
-      activeTurnNumber: 0,
-      initiativeOrderVersion: 0
-    }),
-    initiativeOrderVersion: (state.getEncounter(record.scopeId)?.initiativeOrderVersion ?? 0) + 1
-  });
-}
-
-export function applyRoundAdvanced(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['round_advanced']
-) {
-  const { counterKey, amount } = record.payload;
-  const current = state.getCounter({
-    scopeType: 'encounter',
-    scopeId: record.scopeId,
-    counterKey
-  });
-
-  state.setCounter({
-    scopeType: 'encounter',
-    scopeId: record.scopeId,
-    counterKey,
-    value: (current?.value ?? 0) + amount
-  });
-}
-
-export function applyTurnStarted(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['turn_started']
-) {
-  const encounter = state.getEncounter(record.scopeId);
-  if (!encounter) {
-    throw new Error(`Encounter not found: ${record.scopeId}`);
+  /** A new combatant takes an id no combatant of the roster has, whatever its status. */
+  requireNewCombatant(combatantId: string): void {
+    if (this.roster.has(combatantId)) {
+      throw DuplicateCombatantError.inEncounter(this.id, combatantId);
+    }
   }
 
-  state.upsertEncounter({
-    ...encounter,
-    activeCombatantId: record.payload.combatantId,
-    activeTurnNumber: record.payload.turnNumber
-  });
-}
+  /** Every entry of an initiative order names a combatant of the roster, whatever its status. */
+  requireRanksRoster(order: readonly InitiativeOrderEntry[]): void {
+    for (const { combatantId } of order) {
+      if (!this.roster.has(combatantId)) {
+        throw new EncounterCombatantNotFoundError(combatantId);
+      }
+    }
+  }
 
-export function applyTurnEnded() {
-  // A finished turn changes no projected state beyond the session's last progression sequence.
-}
+  /**
+   * Starts over as an active encounter without an active combatant, turn or initiative order. Its
+   * roster and counters stay: a database written before encounter ids became unique can hold a
+   * second `combat_started` record for one encounter, and the projection kept both then.
+   */
+  restart(): void {
+    this.currentStatus = 'active';
+    this.activeCombatant = null;
+    this.activeTurn = 0;
+    this.orderVersion = null;
+  }
 
-// Handles both `action_slot_opened` and `action_slot_consumed`.
-export function applyActionSlotChanged(
-  state: CombatStateRepository,
-  record: ProgressionRecordByKind['action_slot_opened' | 'action_slot_consumed']
-) {
-  const { encounterId, combatantId, slotKey } = record.payload;
-  const existing = state.listCombatantSlots(encounterId, combatantId);
-  const nextState = record.kind === 'action_slot_opened' ? 'open' : 'consumed';
+  end(): void {
+    this.currentStatus = 'ended';
+    this.activeCombatant = null;
+  }
 
-  state.replaceCombatantSlots(encounterId, combatantId, [
-    ...existing.filter((slot) => slot.slotKey !== slotKey),
-    { slotKey, state: nextState }
-  ]);
+  addCombatant(profile: CombatantProfile): void {
+    this.roster.set(profile.combatantId, new Combatant(profile));
+  }
+
+  /** The combatant stays in the roster as removed; an active one takes the turn with it. */
+  removeCombatant(combatantId: string): void {
+    if (this.activeCombatant === combatantId) {
+      this.activeCombatant = null;
+      this.activeTurn = 0;
+    }
+
+    this.roster.get(combatantId)?.markRemoved();
+  }
+
+  /** Every combatant takes its entry's place, or none without an entry. */
+  setInitiativeOrder(order: readonly InitiativeOrderEntry[]): void {
+    for (const combatant of this.roster.values()) {
+      combatant.placeInInitiative(order.find((entry) => entry.combatantId === combatant.id));
+    }
+
+    this.orderVersion = (this.orderVersion ?? 0) + 1;
+  }
+
+  advanceCounter(counterKey: string, amount: number): void {
+    this.counterValues.set(counterKey, (this.counterValues.get(counterKey) ?? 0) + amount);
+  }
+
+  startTurn(combatantId: string, turnNumber: number): void {
+    this.activeCombatant = combatantId;
+    this.activeTurn = turnNumber;
+  }
+
+  /** The combatants leave the roster without a trace; an active one leaves its turn number. */
+  detachCombatants(combatantIds: readonly string[]): void {
+    for (const combatantId of combatantIds) {
+      this.roster.delete(combatantId);
+    }
+
+    if (this.activeCombatant !== null && combatantIds.includes(this.activeCombatant)) {
+      this.activeCombatant = null;
+    }
+  }
 }

@@ -1,21 +1,13 @@
-import type {
+import { Injectable } from '@nestjs/common';
+import {
   CharacterEffectExpiry,
   CharacterScope,
   RecoveryStateService
 } from '@storywarden/characters';
 import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
-import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
 import type { CombatDerivedContext } from '../../domain/combat.types';
-import type { CombatStateReader } from './types';
-
-export type ProgressionSideEffectsDeps = {
-  combatState: CombatStateReader;
-  /** Lists the characters of the session's campaign, whose effects count down as time passes. */
-  characterScope: CharacterScope;
-  characterEffectExpiry: CharacterEffectExpiry;
-  /** Applies a completed rest's recoveries; `rest_completed` subjects are always characters. */
-  recoveryService: RecoveryStateService;
-};
+import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
+import { CombatStateRepository } from '../ports/combat-state.repository';
 
 function normalizeNonEmptyStrings(values: readonly unknown[]) {
   return [...new Set(values)]
@@ -26,10 +18,19 @@ function normalizeNonEmptyStrings(values: readonly unknown[]) {
 /**
  * What committed progression does to the characters of the session's campaign and to the
  * combatants: time and rounds passing expire effects; a completed rest applies its kind's
- * recoveries to each resting character.
+ * recoveries to each resting character. The combat commands run it after saving, in their
+ * transaction and in the records' order, so a failure here rolls the change back.
  */
+@Injectable()
 export class ProgressionSideEffects {
-  constructor(private readonly deps: ProgressionSideEffectsDeps) {}
+  constructor(
+    private readonly state: CombatStateRepository,
+    /** Lists the characters of the session's campaign, whose effects count down as time passes. */
+    private readonly characterScope: CharacterScope,
+    private readonly characterEffectExpiry: CharacterEffectExpiry,
+    /** Applies a completed rest's recoveries; `rest_completed` subjects are always characters. */
+    private readonly recoveryService: RecoveryStateService
+  ) {}
 
   expireEffectsAndApplyRecoveries(
     session: SessionContext,
@@ -52,8 +53,9 @@ export class ProgressionSideEffects {
         continue;
       }
 
+      // The round's combatants as the projected state holds them after the save, in roster order.
       if (record.kind === 'round_advanced') {
-        const subjects = this.deps.combatState
+        const subjects = this.state
           .listEncounterCombatants(record.scopeId)
           .map((combatant) => combatant.subject);
 
@@ -74,7 +76,7 @@ export class ProgressionSideEffects {
 
       for (const subject of subjects) {
         for (const recoveryId of completionRecoveries) {
-          this.deps.recoveryService.applyRecovery(session, {
+          this.recoveryService.applyRecovery(session, {
             subject,
             recoveryId,
             context: {
@@ -92,7 +94,7 @@ export class ProgressionSideEffects {
   }
 
   private listCharacterIds(session: SessionContext): string[] {
-    return this.deps.characterScope.listSummaries(session).map((summary) => summary.id);
+    return this.characterScope.listSummaries(session).map((summary) => summary.id);
   }
 
   private applyEffectExpiry(
@@ -101,12 +103,12 @@ export class ProgressionSideEffects {
     context: Extract<CombatDerivedContext, { kind: 'elapsed_time' | 'step_advanced' }>
   ): void {
     for (const subject of subjects) {
-      const evaluation = this.deps.characterEffectExpiry.evaluateEffectExpiry({
+      const evaluation = this.characterEffectExpiry.evaluateEffectExpiry({
         subject,
         context
       });
 
-      this.deps.characterEffectExpiry.expireEffects(session, {
+      this.characterEffectExpiry.expireEffects(session, {
         effectStateIds: evaluation.expiringEffectIds,
         durationUpdates: evaluation.durationUpdates,
         reasonCode: 'cadence_progressed'

@@ -6,7 +6,7 @@ import {
   sessionCadenceState,
   type DrizzleDb
 } from '@storywarden/core/database';
-import { restStateRowSchema, type RestState } from '../../../domain/combat-state.types';
+import { restStateRowSchema, type RestState } from '../../../domain/read-models/combat-state.types';
 
 const restRow = { label: 'rest state', row: restStateRowSchema };
 

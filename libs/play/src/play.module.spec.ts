@@ -3,7 +3,7 @@ import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Injectable, type INestApplicationContext } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -23,7 +23,7 @@ import {
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
 import { ChecksSystemSource, ResolveCheckCommand } from '@storywarden/checks';
-import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
+import { CombatantRemover, CombatSystemSource, GetCombatStateQuery } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
@@ -239,9 +239,9 @@ describe('PlayModule', () => {
         )
       )
     ).rejects.toThrow('Resolution profile not found: nope');
-    expect(
-      app.get(CombatService).getCombatState({ campaignId, system: pin, sessionId })
-    ).toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
+    await expect(
+      app.get(QueryBus).execute(new GetCombatStateQuery({ campaignId, system: pin, sessionId }))
+    ).resolves.toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
   });
 
   it('provides the rules tools their system source on the registry', async () => {

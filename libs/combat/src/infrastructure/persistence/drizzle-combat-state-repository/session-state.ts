@@ -8,7 +8,7 @@ import {
 import {
   sessionCombatRowSchema,
   type SessionCombatState
-} from '../../../domain/combat-state.types';
+} from '../../../domain/read-models/combat-state.types';
 
 const sessionRow = { label: 'session cadence state', row: sessionCombatRowSchema };
 

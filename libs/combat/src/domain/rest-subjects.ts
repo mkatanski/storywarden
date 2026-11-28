@@ -1,4 +1,4 @@
-import type { CharacterSubject } from '../../domain/progression-record.types';
+import type { CharacterSubject } from './progression-record.types';
 
 // Drops repeated characters so a rest applies its recoveries once per character.
 export function uniqueCharacterSubjects(subjects: readonly CharacterSubject[]): CharacterSubject[] {

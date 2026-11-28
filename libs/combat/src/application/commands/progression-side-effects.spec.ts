@@ -1,12 +1,14 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { seedCombatService } from '../../testing/combat-service-fixture';
+import { closeCombat, openCombat } from '../../testing/combat-fixture';
 
-describe('CombatService', () => {
+afterEach(closeCombat);
+
+describe('combat command side effects', () => {
   it('derives elapsed-time expiry contexts when time advances', async () => {
-    const { service, session, effectService } = seedCombatService();
+    const { execute, session, effectService } = await openCombat();
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'advance_time',
       unit: 'minute',
       amount: 10
@@ -28,9 +30,9 @@ describe('CombatService', () => {
   });
 
   it('derives round-expiry contexts using combatant subjects from cadence state', async () => {
-    const { service, session, effectService } = seedCombatService();
+    const { execute, session, effectService } = await openCombat();
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_combat',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -58,7 +60,7 @@ describe('CombatService', () => {
     effectService.evaluateEffectExpiry.mockClear();
     effectService.expireEffects.mockClear();
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'advance_round',
       encounterId: 'enc_1',
       counterKey: 'round',
@@ -86,10 +88,10 @@ describe('CombatService', () => {
   });
 
   it('tracks travel pace and completes rests with recovery application', async () => {
-    const { service, session, recoveryService, combatState, progression, sessionId } =
-      seedCombatService();
+    const { execute, session, recoveryService, combatState, progression, sessionId } =
+      await openCombat();
 
-    const travelResult = await service.execute(session, {
+    const travelResult = await execute(session, {
       kind: 'set_travel_pace',
       travelStateId: 'travel_1',
       paceId: 'steady'
@@ -97,14 +99,14 @@ describe('CombatService', () => {
 
     expect(travelResult.cadence.activeTravel).toEqual({ paceId: 'steady' });
 
-    await service.execute(session, {
+    await execute(session, {
       kind: 'start_rest',
       restStateId: 'rest_1',
       restKindId: 'breather',
       subjects: [{ kind: 'character', id: 'pc_1' }]
     });
 
-    const result = await service.execute(session, {
+    const result = await execute(session, {
       kind: 'complete_rest',
       restStateId: 'rest_1',
       elapsed: {
@@ -157,7 +159,7 @@ describe('CombatService', () => {
   });
 
   it('rolls back progression writes when the mirrored audit event append fails', async () => {
-    const { service, session, progression, combatState, eventLog, sessionId } = seedCombatService({
+    const { execute, session, progression, combatState, eventLog, sessionId } = await openCombat({
       definitions: {
         counters: [],
         actionSlots: [],
@@ -172,7 +174,7 @@ describe('CombatService', () => {
     });
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'advance_time',
         unit: 'minute',
         amount: 10

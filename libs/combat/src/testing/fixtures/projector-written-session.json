@@ -1,0 +1,1816 @@
+{
+  "definitions": {
+    "initiative": {
+      "mode": "manual",
+      "ties": "stable"
+    },
+    "counters": [
+      {
+        "id": "round"
+      },
+      {
+        "id": "exchange"
+      }
+    ],
+    "actionSlots": [
+      {
+        "id": "main",
+        "refreshOn": ["turn_started"]
+      },
+      {
+        "id": "response",
+        "refreshOn": ["round_advanced"]
+      },
+      {
+        "id": "bonus",
+        "refreshOn": ["turn_started", "round_advanced"]
+      }
+    ],
+    "travelPaces": [
+      {
+        "id": "steady"
+      },
+      {
+        "id": "cautious"
+      }
+    ],
+    "restKinds": [
+      {
+        "id": "breather",
+        "completionRecoveries": ["breather"]
+      },
+      {
+        "id": "camp",
+        "completionRecoveries": []
+      }
+    ]
+  },
+  "history": [
+    {
+      "command": {
+        "kind": "start_combat",
+        "encounterId": "enc_1",
+        "counterKey": "round",
+        "combatants": [
+          {
+            "combatantId": "pc_1",
+            "displayName": "Nim",
+            "subject": {
+              "kind": "character",
+              "id": "pc_1"
+            },
+            "sideKey": "party"
+          },
+          {
+            "combatantId": "wolf_1",
+            "displayName": "Wolf",
+            "subject": {
+              "kind": "encounter_entity",
+              "id": "wolf_1"
+            },
+            "sideKey": "foes"
+          },
+          {
+            "combatantId": "wolf_2",
+            "displayName": "Wolf Two",
+            "subject": {
+              "kind": "encounter_entity",
+              "id": "wolf_2"
+            }
+          }
+        ],
+        "initiativeOrder": [
+          {
+            "combatantId": "pc_1",
+            "rank": 1,
+            "score": 15,
+            "tieBreaker": 2
+          },
+          {
+            "combatantId": "wolf_1",
+            "rank": 2,
+            "score": 12
+          }
+        ],
+        "activeCombatantId": "pc_1"
+      }
+    },
+    {
+      "command": {
+        "kind": "consume_action_slot",
+        "encounterId": "enc_1",
+        "combatantId": "pc_1",
+        "slotKey": "main"
+      }
+    },
+    {
+      "command": {
+        "kind": "add_combatant",
+        "encounterId": "enc_1",
+        "combatantId": "bandit_1",
+        "displayName": "Bandit",
+        "subject": {
+          "kind": "encounter_entity",
+          "id": "bandit_1"
+        },
+        "sideKey": "foes"
+      }
+    },
+    {
+      "command": {
+        "kind": "set_initiative_order",
+        "encounterId": "enc_1",
+        "order": [
+          {
+            "combatantId": "wolf_1",
+            "rank": 1,
+            "score": 18
+          },
+          {
+            "combatantId": "pc_1",
+            "rank": 2
+          },
+          {
+            "combatantId": "bandit_1",
+            "rank": 3,
+            "tieBreaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "command": {
+        "kind": "end_combat_turn",
+        "encounterId": "enc_1",
+        "combatantId": "pc_1",
+        "turnNumber": 1
+      }
+    },
+    {
+      "command": {
+        "kind": "start_combat_turn",
+        "encounterId": "enc_1",
+        "combatantId": "wolf_1",
+        "turnNumber": 2
+      }
+    },
+    {
+      "command": {
+        "kind": "consume_action_slot",
+        "encounterId": "enc_1",
+        "combatantId": "wolf_1",
+        "slotKey": "bonus"
+      }
+    },
+    {
+      "command": {
+        "kind": "advance_round",
+        "encounterId": "enc_1",
+        "counterKey": "round",
+        "amount": 1
+      }
+    },
+    {
+      "command": {
+        "kind": "advance_round",
+        "encounterId": "enc_1",
+        "counterKey": "exchange",
+        "amount": 2
+      }
+    },
+    {
+      "command": {
+        "kind": "remove_combatant",
+        "encounterId": "enc_1",
+        "combatantId": "wolf_1"
+      }
+    },
+    {
+      "remove": {
+        "encounterId": "enc_1",
+        "subject": {
+          "kind": "encounter_entity",
+          "id": "wolf_2"
+        }
+      }
+    },
+    {
+      "command": {
+        "kind": "start_combat_turn",
+        "encounterId": "enc_1",
+        "combatantId": "bandit_1",
+        "turnNumber": 3
+      }
+    },
+    {
+      "command": {
+        "kind": "advance_time",
+        "unit": "minute",
+        "amount": 10
+      }
+    },
+    {
+      "command": {
+        "kind": "advance_time",
+        "unit": "hour",
+        "amount": 1
+      }
+    },
+    {
+      "command": {
+        "kind": "advance_time",
+        "unit": "minute",
+        "amount": 5
+      }
+    },
+    {
+      "command": {
+        "kind": "set_travel_pace",
+        "travelStateId": "travel_1",
+        "paceId": "steady"
+      }
+    },
+    {
+      "command": {
+        "kind": "set_travel_pace",
+        "travelStateId": "travel_2",
+        "paceId": "cautious"
+      }
+    },
+    {
+      "command": {
+        "kind": "set_travel_pace",
+        "travelStateId": "travel_2",
+        "paceId": "steady"
+      }
+    },
+    {
+      "command": {
+        "kind": "start_rest",
+        "restStateId": "rest_1",
+        "restKindId": "breather",
+        "subjects": [
+          {
+            "kind": "character",
+            "id": "pc_1"
+          }
+        ]
+      }
+    },
+    {
+      "command": {
+        "kind": "start_rest",
+        "restStateId": "rest_2",
+        "restKindId": "camp",
+        "subjects": [
+          {
+            "kind": "character",
+            "id": "pc_1"
+          },
+          {
+            "kind": "character",
+            "id": "pc_2"
+          },
+          {
+            "kind": "character",
+            "id": "pc_1"
+          }
+        ]
+      }
+    },
+    {
+      "command": {
+        "kind": "complete_rest",
+        "restStateId": "rest_2",
+        "elapsed": {
+          "unit": "hour",
+          "amount": 1
+        },
+        "interrupted": false
+      }
+    },
+    {
+      "command": {
+        "kind": "start_rest",
+        "restStateId": "rest_3",
+        "restKindId": "breather",
+        "subjects": [
+          {
+            "kind": "character",
+            "id": "pc_1"
+          }
+        ]
+      }
+    },
+    {
+      "command": {
+        "kind": "interrupt_rest",
+        "restStateId": "rest_3"
+      }
+    },
+    {
+      "command": {
+        "kind": "end_combat",
+        "encounterId": "enc_1"
+      }
+    },
+    {
+      "command": {
+        "kind": "start_combat",
+        "encounterId": "enc_2",
+        "counterKey": "exchange",
+        "combatants": [
+          {
+            "combatantId": "pc_1",
+            "displayName": "Nim",
+            "subject": {
+              "kind": "character",
+              "id": "pc_1"
+            },
+            "sideKey": "party"
+          },
+          {
+            "combatantId": "ogre_1",
+            "displayName": "Ogre",
+            "subject": {
+              "kind": "encounter_entity",
+              "id": "ogre_1"
+            },
+            "sideKey": "foes"
+          },
+          {
+            "combatantId": "ogre_2",
+            "displayName": "Ogre",
+            "subject": {
+              "kind": "encounter_entity",
+              "id": "ogre_2"
+            },
+            "sideKey": "foes"
+          }
+        ],
+        "initiativeOrder": [
+          {
+            "combatantId": "ogre_1",
+            "rank": 1
+          },
+          {
+            "combatantId": "pc_1",
+            "rank": 2
+          },
+          {
+            "combatantId": "ogre_2",
+            "rank": 3
+          }
+        ],
+        "activeCombatantId": "ogre_1"
+      }
+    },
+    {
+      "remove": {
+        "encounterId": "enc_2",
+        "subject": {
+          "kind": "encounter_entity",
+          "id": "ogre_1"
+        }
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": "43cfb991-8088-4e72-8388-df30fb28eda2",
+      "session_id": "session_fixture",
+      "sequence": 1,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combat_started",
+      "payload_json": "{\"encounterId\":\"enc_1\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "ea912b34-6cf7-4da3-9548-2c2f7d4bf33b",
+      "session_id": "session_fixture",
+      "sequence": 2,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"pc_1\",\"displayName\":\"Nim\",\"subject\":{\"kind\":\"character\",\"id\":\"pc_1\"},\"sideKey\":\"party\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "26988fa7-c3da-426c-b58c-ccc8798843a7",
+      "session_id": "session_fixture",
+      "sequence": 3,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"wolf_1\",\"displayName\":\"Wolf\",\"subject\":{\"kind\":\"encounter_entity\",\"id\":\"wolf_1\"},\"sideKey\":\"foes\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "fa68dfe4-4c39-441c-84b7-250715089678",
+      "session_id": "session_fixture",
+      "sequence": 4,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"wolf_2\",\"displayName\":\"Wolf Two\",\"subject\":{\"kind\":\"encounter_entity\",\"id\":\"wolf_2\"}}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "7b68b94e-c368-4f00-aa0d-a0c21dd9c5e7",
+      "session_id": "session_fixture",
+      "sequence": 5,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "initiative_order_set",
+      "payload_json": "{\"order\":[{\"combatantId\":\"pc_1\",\"rank\":1,\"score\":15,\"tieBreaker\":2},{\"combatantId\":\"wolf_1\",\"rank\":2,\"score\":12}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "6759ee05-4840-4b14-be0d-2ed7a999322d",
+      "session_id": "session_fixture",
+      "sequence": 6,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "round_advanced",
+      "payload_json": "{\"counterKey\":\"round\",\"amount\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "011b0834-d8dd-41e3-a316-790e05939939",
+      "session_id": "session_fixture",
+      "sequence": 7,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "turn_started",
+      "payload_json": "{\"combatantId\":\"pc_1\",\"turnNumber\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "3eb8083f-b620-4466-8a72-8eac0f39cefe",
+      "session_id": "session_fixture",
+      "sequence": 8,
+      "scope_type": "combatant",
+      "scope_id": "pc_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"pc_1\",\"slotKey\":\"main\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "06cd57fd-5743-4254-a03a-85f872ca5ab5",
+      "session_id": "session_fixture",
+      "sequence": 9,
+      "scope_type": "combatant",
+      "scope_id": "pc_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"pc_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "334f7c94-40fc-4ad3-95d0-a761d4dbdd56",
+      "session_id": "session_fixture",
+      "sequence": 10,
+      "scope_type": "combatant",
+      "scope_id": "pc_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"pc_1\",\"slotKey\":\"response\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "66f33614-ed2f-484d-a813-b7b0798b7a13",
+      "session_id": "session_fixture",
+      "sequence": 11,
+      "scope_type": "combatant",
+      "scope_id": "pc_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"pc_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "ba02a322-ea4f-4b8d-a24e-b465e4bced83",
+      "session_id": "session_fixture",
+      "sequence": 12,
+      "scope_type": "combatant",
+      "scope_id": "pc_1",
+      "kind": "action_slot_consumed",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"pc_1\",\"slotKey\":\"main\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "c263ca9c-062a-4384-aed2-b6dd4259d158",
+      "session_id": "session_fixture",
+      "sequence": 13,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"bandit_1\",\"displayName\":\"Bandit\",\"subject\":{\"kind\":\"encounter_entity\",\"id\":\"bandit_1\"},\"sideKey\":\"foes\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "1c79a775-2934-461f-85ca-2b45f2b174ee",
+      "session_id": "session_fixture",
+      "sequence": 14,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "initiative_order_set",
+      "payload_json": "{\"order\":[{\"combatantId\":\"wolf_1\",\"rank\":1,\"score\":18},{\"combatantId\":\"pc_1\",\"rank\":2},{\"combatantId\":\"bandit_1\",\"rank\":3,\"tieBreaker\":1}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "7256046a-b701-4e61-9798-3ba261034cf3",
+      "session_id": "session_fixture",
+      "sequence": 15,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "turn_ended",
+      "payload_json": "{\"combatantId\":\"pc_1\",\"turnNumber\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "d0a45aee-2ff4-4fbc-a837-e9c29b8f513e",
+      "session_id": "session_fixture",
+      "sequence": 16,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "turn_started",
+      "payload_json": "{\"combatantId\":\"wolf_1\",\"turnNumber\":2}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "905fd2bb-c8bd-4370-b7a5-a617b62e8124",
+      "session_id": "session_fixture",
+      "sequence": 17,
+      "scope_type": "combatant",
+      "scope_id": "wolf_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"wolf_1\",\"slotKey\":\"main\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "903bd1fb-0734-40fa-88f9-a21a92cc80fc",
+      "session_id": "session_fixture",
+      "sequence": 18,
+      "scope_type": "combatant",
+      "scope_id": "wolf_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"wolf_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "470c17b9-395c-4180-a65e-4576ba732452",
+      "session_id": "session_fixture",
+      "sequence": 19,
+      "scope_type": "combatant",
+      "scope_id": "wolf_1",
+      "kind": "action_slot_consumed",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"wolf_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "18189038-fbc2-4f09-981d-795f68bdd3b7",
+      "session_id": "session_fixture",
+      "sequence": 20,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "round_advanced",
+      "payload_json": "{\"counterKey\":\"round\",\"amount\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "63067bbd-e3ef-40ed-a8b3-14c679a08415",
+      "session_id": "session_fixture",
+      "sequence": 21,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "round_advanced",
+      "payload_json": "{\"counterKey\":\"exchange\",\"amount\":2}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "8dfe4669-623a-4d59-ab88-cfac4bf7e6c1",
+      "session_id": "session_fixture",
+      "sequence": 22,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatant_removed",
+      "payload_json": "{\"combatantId\":\"wolf_1\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "0ee478f5-c8c1-4681-801d-855d97c8d267",
+      "session_id": "session_fixture",
+      "sequence": 23,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "turn_started",
+      "payload_json": "{\"combatantId\":\"bandit_1\",\"turnNumber\":3}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "cc257b6d-0306-4ff8-a291-20ba44147633",
+      "session_id": "session_fixture",
+      "sequence": 24,
+      "scope_type": "combatant",
+      "scope_id": "bandit_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"bandit_1\",\"slotKey\":\"main\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "67ffda6f-fce5-45a8-aa94-5678ab2ad478",
+      "session_id": "session_fixture",
+      "sequence": 25,
+      "scope_type": "combatant",
+      "scope_id": "bandit_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_1\",\"combatantId\":\"bandit_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "6fd9d27f-a5c8-4784-aa9c-cb38c3acdba8",
+      "session_id": "session_fixture",
+      "sequence": 26,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "time_advanced",
+      "payload_json": "{\"unit\":\"minute\",\"amount\":10}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "a059e331-c573-4ed9-9ae5-24236da4dbd4",
+      "session_id": "session_fixture",
+      "sequence": 27,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "time_advanced",
+      "payload_json": "{\"unit\":\"hour\",\"amount\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "9811cb1c-20d5-48a9-b286-a723a2e26448",
+      "session_id": "session_fixture",
+      "sequence": 28,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "time_advanced",
+      "payload_json": "{\"unit\":\"minute\",\"amount\":5}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "fc0dd03a-a6fa-4bba-bae4-327834938e74",
+      "session_id": "session_fixture",
+      "sequence": 29,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "travel_pace_set",
+      "payload_json": "{\"travelStateId\":\"travel_1\",\"paceId\":\"steady\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "413d3708-86fe-4ca9-a135-c817a272c4b3",
+      "session_id": "session_fixture",
+      "sequence": 30,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "travel_pace_set",
+      "payload_json": "{\"travelStateId\":\"travel_2\",\"paceId\":\"cautious\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "151d6deb-2dce-43aa-8100-d1971b3ed403",
+      "session_id": "session_fixture",
+      "sequence": 31,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "travel_pace_set",
+      "payload_json": "{\"travelStateId\":\"travel_2\",\"paceId\":\"steady\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "b929c295-d0fd-438e-8d1d-62028ea98cf7",
+      "session_id": "session_fixture",
+      "sequence": 32,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "rest_started",
+      "payload_json": "{\"restStateId\":\"rest_1\",\"restKindId\":\"breather\",\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "52114e4f-b457-45e8-ada0-c24780bea6df",
+      "session_id": "session_fixture",
+      "sequence": 33,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "rest_started",
+      "payload_json": "{\"restStateId\":\"rest_2\",\"restKindId\":\"camp\",\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"},{\"kind\":\"character\",\"id\":\"pc_2\"},{\"kind\":\"character\",\"id\":\"pc_1\"}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "61cef5f5-c9ca-4a90-8b22-85dd6b745b7e",
+      "session_id": "session_fixture",
+      "sequence": 34,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "rest_completed",
+      "payload_json": "{\"restStateId\":\"rest_2\",\"restKindId\":\"camp\",\"elapsedUnit\":\"hour\",\"elapsedAmount\":1,\"interrupted\":false,\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"},{\"kind\":\"character\",\"id\":\"pc_2\"}],\"completionRecoveries\":[]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "46f32526-4f84-43b1-bf01-c7409a9ea2bf",
+      "session_id": "session_fixture",
+      "sequence": 35,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "rest_started",
+      "payload_json": "{\"restStateId\":\"rest_3\",\"restKindId\":\"breather\",\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "850d17a6-321a-4db1-b809-bd946628522b",
+      "session_id": "session_fixture",
+      "sequence": 36,
+      "scope_type": "session",
+      "scope_id": "session_fixture",
+      "kind": "rest_interrupted",
+      "payload_json": "{\"restStateId\":\"rest_3\",\"restKindId\":\"breather\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "573eef2e-dc1a-4a34-b8b3-4fb32d8f6fe8",
+      "session_id": "session_fixture",
+      "sequence": 37,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combat_ended",
+      "payload_json": "{\"encounterId\":\"enc_1\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "d4aa4c7d-06f5-4767-a154-f7ea62ce3cec",
+      "session_id": "session_fixture",
+      "sequence": 38,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "combat_started",
+      "payload_json": "{\"encounterId\":\"enc_2\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "67208d16-463a-440e-a270-b44d07d6c69f",
+      "session_id": "session_fixture",
+      "sequence": 39,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"pc_1\",\"displayName\":\"Nim\",\"subject\":{\"kind\":\"character\",\"id\":\"pc_1\"},\"sideKey\":\"party\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "254bf531-06c5-4f05-94d3-a6f400b6d968",
+      "session_id": "session_fixture",
+      "sequence": 40,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"ogre_1\",\"displayName\":\"Ogre\",\"subject\":{\"kind\":\"encounter_entity\",\"id\":\"ogre_1\"},\"sideKey\":\"foes\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "a6236cd9-ca6f-41ad-b644-5fe0cbc1e5c1",
+      "session_id": "session_fixture",
+      "sequence": 41,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "combatant_added",
+      "payload_json": "{\"combatantId\":\"ogre_2\",\"displayName\":\"Ogre\",\"subject\":{\"kind\":\"encounter_entity\",\"id\":\"ogre_2\"},\"sideKey\":\"foes\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "48c3f123-33d2-4901-b1ff-be03f5a9ba44",
+      "session_id": "session_fixture",
+      "sequence": 42,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "initiative_order_set",
+      "payload_json": "{\"order\":[{\"combatantId\":\"ogre_1\",\"rank\":1},{\"combatantId\":\"pc_1\",\"rank\":2},{\"combatantId\":\"ogre_2\",\"rank\":3}]}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "b176f84b-a73a-421f-a4cf-efde1d819a9a",
+      "session_id": "session_fixture",
+      "sequence": 43,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "round_advanced",
+      "payload_json": "{\"counterKey\":\"exchange\",\"amount\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "5b935df6-688b-4ed8-952c-ac56aafd175d",
+      "session_id": "session_fixture",
+      "sequence": 44,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "turn_started",
+      "payload_json": "{\"combatantId\":\"ogre_1\",\"turnNumber\":1}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "5f87d69b-c53b-4c06-9efb-9d82b03383b0",
+      "session_id": "session_fixture",
+      "sequence": 45,
+      "scope_type": "combatant",
+      "scope_id": "ogre_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_2\",\"combatantId\":\"ogre_1\",\"slotKey\":\"main\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "531f1356-528b-47cd-9956-d82ca8d61ffd",
+      "session_id": "session_fixture",
+      "sequence": 46,
+      "scope_type": "combatant",
+      "scope_id": "ogre_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_2\",\"combatantId\":\"ogre_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "b8f2926f-9033-4169-b30a-caaa61801f59",
+      "session_id": "session_fixture",
+      "sequence": 47,
+      "scope_type": "combatant",
+      "scope_id": "ogre_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_2\",\"combatantId\":\"ogre_1\",\"slotKey\":\"response\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "ae2f37c4-42f7-4a68-9028-b82d29fb8128",
+      "session_id": "session_fixture",
+      "sequence": 48,
+      "scope_type": "combatant",
+      "scope_id": "ogre_1",
+      "kind": "action_slot_opened",
+      "payload_json": "{\"encounterId\":\"enc_2\",\"combatantId\":\"ogre_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    }
+  ],
+  "readModel": {
+    "session_cadence_state": [
+      {
+        "session_id": "session_fixture",
+        "active_encounter_id": "enc_2",
+        "active_travel_state_id": "travel_2",
+        "active_rest_state_id": null,
+        "last_progression_sequence": 48
+      }
+    ],
+    "encounter_states": [
+      {
+        "encounter_id": "enc_1",
+        "session_id": "session_fixture",
+        "status": "ended",
+        "active_combatant_id": null,
+        "active_turn_number": 3,
+        "initiative_order_version": 2
+      },
+      {
+        "encounter_id": "enc_2",
+        "session_id": "session_fixture",
+        "status": "active",
+        "active_combatant_id": null,
+        "active_turn_number": 1,
+        "initiative_order_version": 1
+      }
+    ],
+    "encounter_combatant_states": [
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "subject_kind": "encounter_entity",
+        "subject_id": "bandit_1",
+        "display_name": "Bandit",
+        "side_key": "foes",
+        "participation_status": "active",
+        "initiative_rank": 3,
+        "initiative_score": null,
+        "tie_breaker": 1
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "subject_kind": "character",
+        "subject_id": "pc_1",
+        "display_name": "Nim",
+        "side_key": "party",
+        "participation_status": "active",
+        "initiative_rank": 2,
+        "initiative_score": null,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "wolf_1",
+        "subject_kind": "encounter_entity",
+        "subject_id": "wolf_1",
+        "display_name": "Wolf",
+        "side_key": "foes",
+        "participation_status": "removed",
+        "initiative_rank": 1,
+        "initiative_score": 18,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "ogre_2",
+        "subject_kind": "encounter_entity",
+        "subject_id": "ogre_2",
+        "display_name": "Ogre",
+        "side_key": "foes",
+        "participation_status": "active",
+        "initiative_rank": 3,
+        "initiative_score": null,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "pc_1",
+        "subject_kind": "character",
+        "subject_id": "pc_1",
+        "display_name": "Nim",
+        "side_key": "party",
+        "participation_status": "active",
+        "initiative_rank": 2,
+        "initiative_score": null,
+        "tie_breaker": null
+      }
+    ],
+    "combatant_slot_states": [
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "slot_key": "bonus",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "slot_key": "main",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "bonus",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "main",
+        "state": "consumed"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "response",
+        "state": "open"
+      }
+    ],
+    "progression_counter_state": [
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_1",
+        "counter_key": "exchange",
+        "value": 2
+      },
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_1",
+        "counter_key": "round",
+        "value": 2
+      },
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_2",
+        "counter_key": "exchange",
+        "value": 1
+      }
+    ],
+    "progression_elapsed_state": [
+      {
+        "scope_type": "session",
+        "scope_id": "session_fixture",
+        "unit": "hour",
+        "total_amount": 1
+      },
+      {
+        "scope_type": "session",
+        "scope_id": "session_fixture",
+        "unit": "minute",
+        "total_amount": 15
+      }
+    ],
+    "travel_states": [
+      {
+        "travel_state_id": "travel_1",
+        "session_id": "session_fixture",
+        "pace_id": "steady",
+        "status": "ended",
+        "metadata_json": "{\"travelStateId\":\"travel_1\",\"paceId\":\"steady\"}"
+      },
+      {
+        "travel_state_id": "travel_2",
+        "session_id": "session_fixture",
+        "pace_id": "steady",
+        "status": "active",
+        "metadata_json": "{\"travelStateId\":\"travel_2\",\"paceId\":\"steady\"}"
+      }
+    ],
+    "rest_states": [
+      {
+        "rest_state_id": "rest_1",
+        "session_id": "session_fixture",
+        "rest_kind_id": "breather",
+        "status": "interrupted",
+        "metadata_json": "{\"restStateId\":\"rest_1\",\"restKindId\":\"breather\",\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"}]}"
+      },
+      {
+        "rest_state_id": "rest_2",
+        "session_id": "session_fixture",
+        "rest_kind_id": "camp",
+        "status": "completed",
+        "metadata_json": "{\"restStateId\":\"rest_2\",\"restKindId\":\"camp\",\"elapsedUnit\":\"hour\",\"elapsedAmount\":1,\"interrupted\":false,\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"},{\"kind\":\"character\",\"id\":\"pc_2\"}],\"completionRecoveries\":[]}"
+      },
+      {
+        "rest_state_id": "rest_3",
+        "session_id": "session_fixture",
+        "rest_kind_id": "breather",
+        "status": "interrupted",
+        "metadata_json": "{\"restStateId\":\"rest_3\",\"restKindId\":\"breather\"}"
+      }
+    ]
+  },
+  "snapshot": {
+    "activeEncounter": {
+      "encounterId": "enc_2",
+      "activeCombatantId": null,
+      "activeTurnNumber": 1,
+      "primaryCounter": {
+        "counterKey": "round",
+        "value": null
+      },
+      "combatants": [
+        {
+          "combatantId": "pc_1",
+          "subject": {
+            "kind": "character",
+            "id": "pc_1"
+          },
+          "displayName": "Nim",
+          "sideKey": "party",
+          "initiativeRank": 2,
+          "participationStatus": "active"
+        },
+        {
+          "combatantId": "ogre_2",
+          "subject": {
+            "kind": "encounter_entity",
+            "id": "ogre_2"
+          },
+          "displayName": "Ogre",
+          "sideKey": "foes",
+          "initiativeRank": 3,
+          "participationStatus": "active"
+        }
+      ],
+      "activeCombatantSlots": []
+    },
+    "activeTravel": {
+      "paceId": "steady"
+    },
+    "activeRest": null,
+    "elapsed": [
+      {
+        "scopeType": "session",
+        "scopeId": "session_fixture",
+        "unit": "hour",
+        "totalAmount": 1
+      },
+      {
+        "scopeType": "session",
+        "scopeId": "session_fixture",
+        "unit": "minute",
+        "totalAmount": 15
+      }
+    ],
+    "counters": [
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_1",
+        "counterKey": "exchange",
+        "value": 2
+      },
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_1",
+        "counterKey": "round",
+        "value": 2
+      },
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_2",
+        "counterKey": "exchange",
+        "value": 1
+      }
+    ]
+  },
+  "followUps": [
+    {
+      "command": {
+        "kind": "start_combat_turn",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_1",
+        "turnNumber": 2
+      },
+      "error": "Encounter combatant not found: ogre_1"
+    },
+    {
+      "command": {
+        "kind": "remove_combatant",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_1"
+      },
+      "error": "Encounter combatant not found: ogre_1"
+    },
+    {
+      "command": {
+        "kind": "add_combatant",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_1",
+        "displayName": "Ogre Again",
+        "subject": {
+          "kind": "encounter_entity",
+          "id": "ogre_1"
+        }
+      },
+      "committedRecords": [
+        {
+          "kind": "combatant_added",
+          "scopeType": "encounter",
+          "scopeId": "enc_2"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "start_combat_turn",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_2",
+        "turnNumber": 2
+      },
+      "committedRecords": [
+        {
+          "kind": "turn_started",
+          "scopeType": "encounter",
+          "scopeId": "enc_2"
+        },
+        {
+          "kind": "action_slot_opened",
+          "scopeType": "combatant",
+          "scopeId": "ogre_2"
+        },
+        {
+          "kind": "action_slot_opened",
+          "scopeType": "combatant",
+          "scopeId": "ogre_2"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "consume_action_slot",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_2",
+        "slotKey": "bonus"
+      },
+      "committedRecords": [
+        {
+          "kind": "action_slot_consumed",
+          "scopeType": "combatant",
+          "scopeId": "ogre_2"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "consume_action_slot",
+        "encounterId": "enc_2",
+        "combatantId": "ogre_2",
+        "slotKey": "bonus"
+      },
+      "error": "Slot is not open: bonus"
+    },
+    {
+      "command": {
+        "kind": "remove_combatant",
+        "encounterId": "enc_1",
+        "combatantId": "pc_1"
+      },
+      "error": "Active encounter not found: enc_1"
+    },
+    {
+      "command": {
+        "kind": "complete_rest",
+        "restStateId": "rest_3",
+        "elapsed": {
+          "unit": "minute",
+          "amount": 5
+        },
+        "interrupted": true
+      },
+      "error": "Active rest not found: rest_3"
+    },
+    {
+      "command": {
+        "kind": "start_combat",
+        "encounterId": "enc_1",
+        "counterKey": "round",
+        "combatants": [
+          {
+            "combatantId": "pc_1",
+            "displayName": "Nim",
+            "subject": {
+              "kind": "character",
+              "id": "pc_1"
+            }
+          }
+        ],
+        "initiativeOrder": [
+          {
+            "combatantId": "pc_1",
+            "rank": 1
+          }
+        ],
+        "activeCombatantId": "pc_1"
+      },
+      "error": "Encounter already exists: enc_1"
+    },
+    {
+      "command": {
+        "kind": "set_initiative_order",
+        "encounterId": "enc_2",
+        "order": [
+          {
+            "combatantId": "ogre_2",
+            "rank": 1
+          },
+          {
+            "combatantId": "ogre_1",
+            "rank": 2,
+            "score": 9
+          }
+        ]
+      },
+      "committedRecords": [
+        {
+          "kind": "initiative_order_set",
+          "scopeType": "encounter",
+          "scopeId": "enc_2"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "advance_round",
+        "encounterId": "enc_2",
+        "counterKey": "exchange",
+        "amount": 1
+      },
+      "committedRecords": [
+        {
+          "kind": "round_advanced",
+          "scopeType": "encounter",
+          "scopeId": "enc_2"
+        }
+      ],
+      "derivedContexts": [
+        {
+          "kind": "step_advanced",
+          "counter": "exchange",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "kind": "advance_time",
+        "unit": "minute",
+        "amount": 1
+      },
+      "committedRecords": [
+        {
+          "kind": "time_advanced",
+          "scopeType": "session",
+          "scopeId": "session_fixture"
+        }
+      ],
+      "derivedContexts": [
+        {
+          "kind": "elapsed_time",
+          "unit": "minute",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "kind": "set_travel_pace",
+        "travelStateId": "travel_3",
+        "paceId": "cautious"
+      },
+      "committedRecords": [
+        {
+          "kind": "travel_pace_set",
+          "scopeType": "session",
+          "scopeId": "session_fixture"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "start_rest",
+        "restStateId": "rest_4",
+        "restKindId": "breather",
+        "subjects": [
+          {
+            "kind": "character",
+            "id": "pc_1"
+          }
+        ]
+      },
+      "committedRecords": [
+        {
+          "kind": "rest_started",
+          "scopeType": "session",
+          "scopeId": "session_fixture"
+        }
+      ],
+      "derivedContexts": []
+    },
+    {
+      "command": {
+        "kind": "complete_rest",
+        "restStateId": "rest_4",
+        "elapsed": {
+          "unit": "minute",
+          "amount": 10
+        },
+        "interrupted": false
+      },
+      "committedRecords": [
+        {
+          "kind": "rest_completed",
+          "scopeType": "session",
+          "scopeId": "session_fixture"
+        }
+      ],
+      "derivedContexts": [
+        {
+          "kind": "recovery_completed",
+          "recoveryId": "breather"
+        }
+      ]
+    }
+  ],
+  "readModelAfterFollowUps": {
+    "session_cadence_state": [
+      {
+        "session_id": "session_fixture",
+        "active_encounter_id": "enc_2",
+        "active_travel_state_id": "travel_3",
+        "active_rest_state_id": null,
+        "last_progression_sequence": 59
+      }
+    ],
+    "encounter_states": [
+      {
+        "encounter_id": "enc_1",
+        "session_id": "session_fixture",
+        "status": "ended",
+        "active_combatant_id": null,
+        "active_turn_number": 3,
+        "initiative_order_version": 2
+      },
+      {
+        "encounter_id": "enc_2",
+        "session_id": "session_fixture",
+        "status": "active",
+        "active_combatant_id": "ogre_2",
+        "active_turn_number": 2,
+        "initiative_order_version": 2
+      }
+    ],
+    "encounter_combatant_states": [
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "subject_kind": "encounter_entity",
+        "subject_id": "bandit_1",
+        "display_name": "Bandit",
+        "side_key": "foes",
+        "participation_status": "active",
+        "initiative_rank": 3,
+        "initiative_score": null,
+        "tie_breaker": 1
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "subject_kind": "character",
+        "subject_id": "pc_1",
+        "display_name": "Nim",
+        "side_key": "party",
+        "participation_status": "active",
+        "initiative_rank": 2,
+        "initiative_score": null,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "wolf_1",
+        "subject_kind": "encounter_entity",
+        "subject_id": "wolf_1",
+        "display_name": "Wolf",
+        "side_key": "foes",
+        "participation_status": "removed",
+        "initiative_rank": 1,
+        "initiative_score": 18,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "ogre_1",
+        "subject_kind": "encounter_entity",
+        "subject_id": "ogre_1",
+        "display_name": "Ogre Again",
+        "side_key": null,
+        "participation_status": "active",
+        "initiative_rank": 2,
+        "initiative_score": 9,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "ogre_2",
+        "subject_kind": "encounter_entity",
+        "subject_id": "ogre_2",
+        "display_name": "Ogre",
+        "side_key": "foes",
+        "participation_status": "active",
+        "initiative_rank": 1,
+        "initiative_score": null,
+        "tie_breaker": null
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "pc_1",
+        "subject_kind": "character",
+        "subject_id": "pc_1",
+        "display_name": "Nim",
+        "side_key": "party",
+        "participation_status": "active",
+        "initiative_rank": null,
+        "initiative_score": null,
+        "tie_breaker": null
+      }
+    ],
+    "combatant_slot_states": [
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "slot_key": "bonus",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "bandit_1",
+        "slot_key": "main",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "bonus",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "main",
+        "state": "consumed"
+      },
+      {
+        "encounter_id": "enc_1",
+        "combatant_id": "pc_1",
+        "slot_key": "response",
+        "state": "open"
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "ogre_2",
+        "slot_key": "bonus",
+        "state": "consumed"
+      },
+      {
+        "encounter_id": "enc_2",
+        "combatant_id": "ogre_2",
+        "slot_key": "main",
+        "state": "open"
+      }
+    ],
+    "progression_counter_state": [
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_1",
+        "counter_key": "exchange",
+        "value": 2
+      },
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_1",
+        "counter_key": "round",
+        "value": 2
+      },
+      {
+        "scope_type": "encounter",
+        "scope_id": "enc_2",
+        "counter_key": "exchange",
+        "value": 2
+      }
+    ],
+    "progression_elapsed_state": [
+      {
+        "scope_type": "session",
+        "scope_id": "session_fixture",
+        "unit": "hour",
+        "total_amount": 1
+      },
+      {
+        "scope_type": "session",
+        "scope_id": "session_fixture",
+        "unit": "minute",
+        "total_amount": 16
+      }
+    ],
+    "travel_states": [
+      {
+        "travel_state_id": "travel_1",
+        "session_id": "session_fixture",
+        "pace_id": "steady",
+        "status": "ended",
+        "metadata_json": "{\"travelStateId\":\"travel_1\",\"paceId\":\"steady\"}"
+      },
+      {
+        "travel_state_id": "travel_2",
+        "session_id": "session_fixture",
+        "pace_id": "steady",
+        "status": "ended",
+        "metadata_json": "{\"travelStateId\":\"travel_2\",\"paceId\":\"steady\"}"
+      },
+      {
+        "travel_state_id": "travel_3",
+        "session_id": "session_fixture",
+        "pace_id": "cautious",
+        "status": "active",
+        "metadata_json": "{\"travelStateId\":\"travel_3\",\"paceId\":\"cautious\"}"
+      }
+    ],
+    "rest_states": [
+      {
+        "rest_state_id": "rest_1",
+        "session_id": "session_fixture",
+        "rest_kind_id": "breather",
+        "status": "interrupted",
+        "metadata_json": "{\"restStateId\":\"rest_1\",\"restKindId\":\"breather\",\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"}]}"
+      },
+      {
+        "rest_state_id": "rest_2",
+        "session_id": "session_fixture",
+        "rest_kind_id": "camp",
+        "status": "completed",
+        "metadata_json": "{\"restStateId\":\"rest_2\",\"restKindId\":\"camp\",\"elapsedUnit\":\"hour\",\"elapsedAmount\":1,\"interrupted\":false,\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"},{\"kind\":\"character\",\"id\":\"pc_2\"}],\"completionRecoveries\":[]}"
+      },
+      {
+        "rest_state_id": "rest_3",
+        "session_id": "session_fixture",
+        "rest_kind_id": "breather",
+        "status": "interrupted",
+        "metadata_json": "{\"restStateId\":\"rest_3\",\"restKindId\":\"breather\"}"
+      },
+      {
+        "rest_state_id": "rest_4",
+        "session_id": "session_fixture",
+        "rest_kind_id": "breather",
+        "status": "completed",
+        "metadata_json": "{\"restStateId\":\"rest_4\",\"restKindId\":\"breather\",\"elapsedUnit\":\"minute\",\"elapsedAmount\":10,\"interrupted\":false,\"subjects\":[{\"kind\":\"character\",\"id\":\"pc_1\"}],\"completionRecoveries\":[\"breather\"]}"
+      }
+    ]
+  },
+  "snapshotAfterFollowUps": {
+    "activeEncounter": {
+      "encounterId": "enc_2",
+      "activeCombatantId": "ogre_2",
+      "activeTurnNumber": 2,
+      "primaryCounter": {
+        "counterKey": "round",
+        "value": null
+      },
+      "combatants": [
+        {
+          "combatantId": "pc_1",
+          "subject": {
+            "kind": "character",
+            "id": "pc_1"
+          },
+          "displayName": "Nim",
+          "sideKey": "party",
+          "participationStatus": "active"
+        },
+        {
+          "combatantId": "ogre_2",
+          "subject": {
+            "kind": "encounter_entity",
+            "id": "ogre_2"
+          },
+          "displayName": "Ogre",
+          "sideKey": "foes",
+          "initiativeRank": 1,
+          "participationStatus": "active"
+        },
+        {
+          "combatantId": "ogre_1",
+          "subject": {
+            "kind": "encounter_entity",
+            "id": "ogre_1"
+          },
+          "displayName": "Ogre Again",
+          "initiativeRank": 2,
+          "initiativeScore": 9,
+          "participationStatus": "active"
+        }
+      ],
+      "activeCombatantSlots": [
+        {
+          "slotKey": "bonus",
+          "state": "consumed"
+        },
+        {
+          "slotKey": "main",
+          "state": "open"
+        }
+      ]
+    },
+    "activeTravel": {
+      "paceId": "cautious"
+    },
+    "activeRest": null,
+    "elapsed": [
+      {
+        "scopeType": "session",
+        "scopeId": "session_fixture",
+        "unit": "hour",
+        "totalAmount": 1
+      },
+      {
+        "scopeType": "session",
+        "scopeId": "session_fixture",
+        "unit": "minute",
+        "totalAmount": 16
+      }
+    ],
+    "counters": [
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_1",
+        "counterKey": "exchange",
+        "value": 2
+      },
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_1",
+        "counterKey": "round",
+        "value": 2
+      },
+      {
+        "scopeType": "encounter",
+        "scopeId": "enc_2",
+        "counterKey": "exchange",
+        "value": 2
+      }
+    ]
+  }
+}

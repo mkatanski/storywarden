@@ -1,191 +1,122 @@
+import type { IEvent } from '@nestjs/cqrs';
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
-import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
-import { CombatProjector } from './combat-projector';
-import type { CombatDefinitionsDocument } from '../domain/combat.types';
+import { DrizzleTurnRepository } from '@storywarden/audit/testing';
+import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn
+} from '@storywarden/core/testing';
+import { CombatantRemover } from '../../application/combatant-remover';
+import { readCombatSnapshot } from '../../application/queries/read-combat-snapshot';
+import type { CombatDefinitionsDocument } from '../../domain/combat.types';
+import { ActionSlotOpenedEvent } from '../../domain/events/action-slot-opened.event';
+import { CombatStartedEvent } from '../../domain/events/combat-started.event';
+import { CombatTurnStartedEvent } from '../../domain/events/combat-turn-started.event';
+import { CombatantAddedEvent } from '../../domain/events/combatant-added.event';
+import { CombatantRemovedEvent } from '../../domain/events/combatant-removed.event';
+import { InitiativeOrderSetEvent } from '../../domain/events/initiative-order-set.event';
+import { RestStartedEvent } from '../../domain/events/rest-started.event';
+import { RoundAdvancedEvent } from '../../domain/events/round-advanced.event';
+import { TimeAdvancedEvent } from '../../domain/events/time-advanced.event';
+import { TravelPaceSetEvent } from '../../domain/events/travel-pace-set.event';
+import { StaleCombatSessionError } from '../../domain/stale-combat-session.error';
+import { createCombatDefinitions } from '../../testing/combat-systems';
+import { DrizzleCombatSessionRepository } from './drizzle-combat-session.repository';
+import { DrizzleCombatStateRepository } from './drizzle-combat-state.repository';
+import { DrizzleProgressionRepository } from './drizzle-progression.repository';
 
-const combatDefinitions: CombatDefinitionsDocument = {
-  initiative: {
-    mode: 'manual',
-    ties: 'stable'
-  },
-  counters: [{ id: 'round' }],
-  actionSlots: [
-    { id: 'main', refreshOn: ['turn_started'] },
-    { id: 'response', refreshOn: ['round_advanced'] }
-  ],
-  travelPaces: [{ id: 'steady' }, { id: 'cautious' }],
-  restKinds: [{ id: 'breather', completionRecoveries: ['breather'] }]
-};
+const combatDefinitions: CombatDefinitionsDocument = createCombatDefinitions();
 
-describe('CombatProjector', () => {
-  it('projects combat, elapsed, counter, travel, and rest state from progression records', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
+/** A migrated in-memory database with one session in a turn, and the session repository on it. */
+function openSessions(title: string) {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
 
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 1'
-    });
+  const drizzle = drizzleDatabaseOn(db);
+  const combatState = new DrizzleCombatStateRepository(drizzle);
+  const progression = new DrizzleProgressionRepository(drizzle);
+  const campaignId = seedCampaign(db, {
+    name: 'Ashfall',
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0'
+  });
+  const sessionId = seedSession(db, { campaignId, title });
+  const turn = new DrizzleTurnRepository(drizzle).start({ sessionId, policyVersionId: 1 });
+  const sessions = new DrizzleCombatSessionRepository(
+    progression,
+    combatState,
+    transactionRunnerOn(db)
+  );
+  const origin = { turnId: turn.id, policyVersionId: 1 };
 
-    const projector = new CombatProjector(combatState);
+  return {
+    db,
+    combatState,
+    progression,
+    sessions,
+    sessionId,
+    origin,
+    /** Loads the session, applies `events` to it as new ones, and saves them. */
+    save: (events: IEvent[]) => {
+      const session = sessions.load(sessionId);
 
-    projector.applyRecords(sessionId, [
-      {
-        id: 'rec_1',
-        sessionId,
-        sequence: 1,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'combat_started',
-        payload: { encounterId: 'enc_1' },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:00.000Z'
-      },
-      {
-        id: 'rec_2',
-        sessionId,
-        sequence: 2,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'combatant_added',
-        payload: {
-          combatantId: 'pc_1',
-          displayName: 'Nim',
-          sideKey: 'party',
-          subject: {
-            kind: 'character',
-            id: 'pc_1'
-          }
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:01.000Z'
-      },
-      {
-        id: 'rec_3',
-        sessionId,
-        sequence: 3,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'initiative_order_set',
-        payload: {
-          order: [
-            {
-              combatantId: 'pc_1',
-              rank: 1,
-              score: 14
-            }
-          ]
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:02.000Z'
-      },
-      {
-        id: 'rec_4',
-        sessionId,
-        sequence: 4,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'round_advanced',
-        payload: {
-          counterKey: 'round',
-          amount: 1
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:03.000Z'
-      },
-      {
-        id: 'rec_5',
-        sessionId,
-        sequence: 5,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'turn_started',
-        payload: {
-          combatantId: 'pc_1',
-          turnNumber: 1
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:04.000Z'
-      },
-      {
-        id: 'rec_6',
-        sessionId,
-        sequence: 6,
-        scopeType: 'combatant',
-        scopeId: 'pc_1',
-        kind: 'action_slot_opened',
-        payload: {
-          encounterId: 'enc_1',
-          combatantId: 'pc_1',
-          slotKey: 'main'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:05.000Z'
-      },
-      {
-        id: 'rec_7',
-        sessionId,
-        sequence: 7,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'time_advanced',
-        payload: {
-          unit: 'minute',
-          amount: 10
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:06.000Z'
-      },
-      {
-        id: 'rec_8',
-        sessionId,
-        sequence: 8,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'travel_pace_set',
-        payload: {
-          travelStateId: 'travel_1',
-          paceId: 'cautious'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:07.000Z'
-      },
-      {
-        id: 'rec_9',
-        sessionId,
-        sequence: 9,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'rest_started',
-        payload: {
-          restStateId: 'rest_1',
-          restKindId: 'breather',
-          subjects: [{ kind: 'character', id: 'pc_1' }]
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:00:08.000Z'
+      for (const event of events) {
+        session.apply(event);
       }
+
+      return sessions.save(session, origin);
+    }
+  };
+}
+
+const nim = {
+  combatantId: 'pc_1',
+  displayName: 'Nim',
+  subject: { kind: 'character', id: 'pc_1' }
+} as const;
+
+describe('DrizzleCombatSessionRepository', () => {
+  it('saves combat, elapsed, counter, travel, and rest events into the projected state', () => {
+    const { save, combatState, progression, sessionId } = openSessions('Session 1');
+
+    const committed = save([
+      new CombatStartedEvent(sessionId, 'enc_1'),
+      new CombatantAddedEvent(sessionId, 'enc_1', { ...nim, sideKey: 'party' }),
+      new InitiativeOrderSetEvent(sessionId, 'enc_1', [
+        { combatantId: 'pc_1', rank: 1, score: 14 }
+      ]),
+      new RoundAdvancedEvent(sessionId, 'enc_1', 'round', 1),
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'pc_1', 1),
+      new ActionSlotOpenedEvent(sessionId, 'enc_1', 'pc_1', 'main'),
+      new TimeAdvancedEvent(sessionId, 'minute', 10),
+      new TravelPaceSetEvent(sessionId, 'travel_1', 'cautious'),
+      new RestStartedEvent(sessionId, 'rest_1', 'breather', [{ kind: 'character', id: 'pc_1' }])
     ]);
 
-    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
+    expect(committed).toEqual(progression.listBySession(sessionId));
+    expect(
+      committed.map(({ sequence, kind, scopeType, scopeId }) => [
+        sequence,
+        kind,
+        scopeType,
+        scopeId
+      ])
+    ).toEqual([
+      [1, 'combat_started', 'encounter', 'enc_1'],
+      [2, 'combatant_added', 'encounter', 'enc_1'],
+      [3, 'initiative_order_set', 'encounter', 'enc_1'],
+      [4, 'round_advanced', 'encounter', 'enc_1'],
+      [5, 'turn_started', 'encounter', 'enc_1'],
+      [6, 'action_slot_opened', 'combatant', 'pc_1'],
+      [7, 'time_advanced', 'session', sessionId],
+      [8, 'travel_pace_set', 'session', sessionId],
+      [9, 'rest_started', 'session', sessionId]
+    ]);
+    expect(combatState.getSession(sessionId)).toMatchObject({ lastProgressionSequence: 9 });
+    expect(readCombatSnapshot(combatState, combatDefinitions, sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_1',
         activeCombatantId: 'pc_1',
@@ -240,77 +171,19 @@ describe('CombatProjector', () => {
   });
 
   it('surfaces the module-defined primary encounter counter instead of assuming round', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 2'
-    });
-
+    const { save, combatState, sessionId } = openSessions('Session 2');
     const definitions: CombatDefinitionsDocument = {
       ...combatDefinitions,
       counters: [{ id: 'exchange' }]
     };
-    const projector = new CombatProjector(combatState);
 
-    projector.applyRecords(sessionId, [
-      {
-        id: 'rec_exchange_1',
-        sessionId,
-        sequence: 1,
-        scopeType: 'encounter',
-        scopeId: 'enc_exchange',
-        kind: 'combat_started',
-        payload: { encounterId: 'enc_exchange' },
-        originTurnId: 'turn_exchange',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:10:00.000Z'
-      },
-      {
-        id: 'rec_exchange_2',
-        sessionId,
-        sequence: 2,
-        scopeType: 'encounter',
-        scopeId: 'enc_exchange',
-        kind: 'combatant_added',
-        payload: {
-          combatantId: 'pc_1',
-          displayName: 'Nim',
-          subject: {
-            kind: 'character',
-            id: 'pc_1'
-          }
-        },
-        originTurnId: 'turn_exchange',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:10:01.000Z'
-      },
-      {
-        id: 'rec_exchange_3',
-        sessionId,
-        sequence: 3,
-        scopeType: 'encounter',
-        scopeId: 'enc_exchange',
-        kind: 'round_advanced',
-        payload: {
-          counterKey: 'exchange',
-          amount: 1
-        },
-        originTurnId: 'turn_exchange',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:10:02.000Z'
-      }
+    save([
+      new CombatStartedEvent(sessionId, 'enc_exchange'),
+      new CombatantAddedEvent(sessionId, 'enc_exchange', nim),
+      new RoundAdvancedEvent(sessionId, 'enc_exchange', 'exchange', 1)
     ]);
 
-    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
+    expect(readCombatSnapshot(combatState, definitions, sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_exchange',
         primaryCounter: {
@@ -322,56 +195,16 @@ describe('CombatProjector', () => {
   });
 
   it('preserves encounter-entity combatant subjects in state and snapshots', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
+    const { save, combatState, sessionId } = openSessions('Session Subject Seam');
 
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session Subject Seam'
-    });
-
-    const projector = new CombatProjector(combatState);
-
-    projector.applyRecords(sessionId, [
-      {
-        id: 'rec_subject_1',
-        sessionId,
-        sequence: 1,
-        scopeType: 'encounter',
-        scopeId: 'enc_subject',
-        kind: 'combat_started',
-        payload: { encounterId: 'enc_subject' },
-        originTurnId: 'turn_subject',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:15:00.000Z'
-      },
-      {
-        id: 'rec_subject_2',
-        sessionId,
-        sequence: 2,
-        scopeType: 'encounter',
-        scopeId: 'enc_subject',
-        kind: 'combatant_added',
-        payload: {
-          combatantId: 'npc_1',
-          displayName: 'Bandit',
-          sideKey: 'foes',
-          subject: {
-            kind: 'encounter_entity',
-            id: 'npc_1'
-          }
-        },
-        originTurnId: 'turn_subject',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:15:01.000Z'
-      }
+    save([
+      new CombatStartedEvent(sessionId, 'enc_subject'),
+      new CombatantAddedEvent(sessionId, 'enc_subject', {
+        combatantId: 'npc_1',
+        displayName: 'Bandit',
+        sideKey: 'foes',
+        subject: { kind: 'encounter_entity', id: 'npc_1' }
+      })
     ]);
 
     expect(combatState.listEncounterCombatants('enc_subject')).toEqual([
@@ -384,7 +217,7 @@ describe('CombatProjector', () => {
       })
     ]);
     expect(combatState.listEncounterCombatants('enc_subject')[0]).not.toHaveProperty('characterId');
-    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
+    expect(readCombatSnapshot(combatState, combatDefinitions, sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_subject',
         combatants: [
@@ -400,94 +233,8 @@ describe('CombatProjector', () => {
     });
   });
 
-  it('uses canonical session pointers for active travel and rest snapshots', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 3'
-    });
-
-    combatState.upsertSession({
-      sessionId,
-      activeEncounterId: null,
-      activeTravelStateId: 'travel_1',
-      activeRestStateId: 'rest_1',
-      lastProgressionSequence: 0
-    });
-    combatState.upsertTravelState({
-      travelStateId: 'travel_1',
-      sessionId,
-      paceId: 'steady',
-      status: 'active',
-      metadataJson: '{}'
-    });
-    combatState.upsertTravelState({
-      travelStateId: 'travel_2',
-      sessionId,
-      paceId: 'cautious',
-      status: 'active',
-      metadataJson: '{}'
-    });
-    combatState.upsertRestState({
-      restStateId: 'rest_1',
-      sessionId,
-      restKindId: 'breather',
-      status: 'in_progress',
-      metadataJson: '{}'
-    });
-    combatState.upsertRestState({
-      restStateId: 'rest_2',
-      sessionId,
-      restKindId: 'camp',
-      status: 'in_progress',
-      metadataJson: '{}'
-    });
-
-    const definitions: CombatDefinitionsDocument = {
-      ...combatDefinitions,
-      restKinds: [
-        { id: 'breather', completionRecoveries: ['breather'] },
-        { id: 'camp', completionRecoveries: [] }
-      ]
-    };
-    const projector = new CombatProjector(combatState);
-
-    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
-      activeTravel: {
-        paceId: 'steady'
-      },
-      activeRest: {
-        restKindId: 'breather',
-        status: 'in_progress'
-      }
-    });
-  });
-
   it('closes prior travel and rest rows when newer ones become active', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 4'
-    });
-
+    const { save, db, combatState, sessionId } = openSessions('Session 4');
     const definitions: CombatDefinitionsDocument = {
       ...combatDefinitions,
       restKinds: [
@@ -495,71 +242,13 @@ describe('CombatProjector', () => {
         { id: 'camp', completionRecoveries: [] }
       ]
     };
-    const projector = new CombatProjector(combatState);
+    const restingNim = [{ kind: 'character', id: 'pc_1' }] as const;
 
-    projector.applyRecords(sessionId, [
-      {
-        id: 'rec_travel_1',
-        sessionId,
-        sequence: 1,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'travel_pace_set',
-        payload: {
-          travelStateId: 'travel_1',
-          paceId: 'steady'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:20:00.000Z'
-      },
-      {
-        id: 'rec_travel_2',
-        sessionId,
-        sequence: 2,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'travel_pace_set',
-        payload: {
-          travelStateId: 'travel_2',
-          paceId: 'cautious'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:20:01.000Z'
-      },
-      {
-        id: 'rec_rest_1',
-        sessionId,
-        sequence: 3,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'rest_started',
-        payload: {
-          restStateId: 'rest_1',
-          restKindId: 'breather',
-          subjects: [{ kind: 'character', id: 'pc_1' }]
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:20:02.000Z'
-      },
-      {
-        id: 'rec_rest_2',
-        sessionId,
-        sequence: 4,
-        scopeType: 'session',
-        scopeId: sessionId,
-        kind: 'rest_started',
-        payload: {
-          restStateId: 'rest_2',
-          restKindId: 'camp',
-          subjects: [{ kind: 'character', id: 'pc_1' }]
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:20:03.000Z'
-      }
+    save([
+      new TravelPaceSetEvent(sessionId, 'travel_1', 'steady'),
+      new TravelPaceSetEvent(sessionId, 'travel_2', 'cautious'),
+      new RestStartedEvent(sessionId, 'rest_1', 'breather', restingNim),
+      new RestStartedEvent(sessionId, 'rest_2', 'camp', restingNim)
     ]);
 
     expect(
@@ -580,7 +269,7 @@ describe('CombatProjector', () => {
         )
         .get('rest_1') as { status: string } | undefined
     ).toEqual({ status: 'interrupted' });
-    expect(projector.buildSnapshot(sessionId, definitions)).toMatchObject({
+    expect(readCombatSnapshot(combatState, definitions, sessionId)).toMatchObject({
       activeTravel: {
         paceId: 'cautious'
       },
@@ -592,118 +281,18 @@ describe('CombatProjector', () => {
   });
 
   it('clears active combatant state when the active combatant is removed', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
+    const { save, combatState, sessionId } = openSessions('Session 5');
 
-    const combatState = new DrizzleCombatStateRepository(drizzleDatabaseOn(db));
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 5'
-    });
-
-    const projector = new CombatProjector(combatState);
-
-    projector.applyRecords(sessionId, [
-      {
-        id: 'rec_remove_1',
-        sessionId,
-        sequence: 1,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'combat_started',
-        payload: { encounterId: 'enc_1' },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:00.000Z'
-      },
-      {
-        id: 'rec_remove_2',
-        sessionId,
-        sequence: 2,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'combatant_added',
-        payload: {
-          combatantId: 'pc_1',
-          displayName: 'Nim',
-          subject: {
-            kind: 'character',
-            id: 'pc_1'
-          }
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:01.000Z'
-      },
-      {
-        id: 'rec_remove_3',
-        sessionId,
-        sequence: 3,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'round_advanced',
-        payload: {
-          counterKey: 'round',
-          amount: 1
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:02.000Z'
-      },
-      {
-        id: 'rec_remove_4',
-        sessionId,
-        sequence: 4,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'turn_started',
-        payload: {
-          combatantId: 'pc_1',
-          turnNumber: 1
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:03.000Z'
-      },
-      {
-        id: 'rec_remove_5',
-        sessionId,
-        sequence: 5,
-        scopeType: 'combatant',
-        scopeId: 'pc_1',
-        kind: 'action_slot_opened',
-        payload: {
-          encounterId: 'enc_1',
-          combatantId: 'pc_1',
-          slotKey: 'main'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:04.000Z'
-      },
-      {
-        id: 'rec_remove_6',
-        sessionId,
-        sequence: 6,
-        scopeType: 'encounter',
-        scopeId: 'enc_1',
-        kind: 'combatant_removed',
-        payload: {
-          combatantId: 'pc_1'
-        },
-        originTurnId: 'turn_1',
-        originPolicyVersionId: 1,
-        createdAt: '2026-04-19T10:30:05.000Z'
-      }
+    save([
+      new CombatStartedEvent(sessionId, 'enc_1'),
+      new CombatantAddedEvent(sessionId, 'enc_1', nim),
+      new RoundAdvancedEvent(sessionId, 'enc_1', 'round', 1),
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'pc_1', 1),
+      new ActionSlotOpenedEvent(sessionId, 'enc_1', 'pc_1', 'main'),
+      new CombatantRemovedEvent(sessionId, 'enc_1', 'pc_1')
     ]);
 
-    expect(projector.buildSnapshot(sessionId, combatDefinitions)).toMatchObject({
+    expect(readCombatSnapshot(combatState, combatDefinitions, sessionId)).toMatchObject({
       activeEncounter: {
         encounterId: 'enc_1',
         activeCombatantId: null,
@@ -716,5 +305,85 @@ describe('CombatProjector', () => {
         ]
       }
     });
+  });
+
+  it('loads a session by replaying its records, at the version of its last one', () => {
+    const { save, sessions, sessionId } = openSessions('Session 6');
+
+    save([
+      new CombatStartedEvent(sessionId, 'enc_1'),
+      new CombatantAddedEvent(sessionId, 'enc_1', nim),
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'pc_1', 1),
+      new ActionSlotOpenedEvent(sessionId, 'enc_1', 'pc_1', 'main')
+    ]);
+    save([new TimeAdvancedEvent(sessionId, 'minute', 10)]);
+
+    const session = sessions.load(sessionId);
+
+    expect(session.version).toBe(5);
+    expect(session.getUncommittedEvents()).toEqual([]);
+    expect(session.activeEncounterId).toBe('enc_1');
+    expect(session.encounter('enc_1')?.activeCombatantId).toBe('pc_1');
+    expect([...(session.encounter('enc_1')?.combatant('pc_1')?.actionSlots ?? [])]).toEqual([
+      ['main', 'open']
+    ]);
+    expect([...session.elapsed]).toEqual([['minute', 10]]);
+  });
+
+  it('loads a session without the combatants that left with their encounter entity', () => {
+    const { save, db, combatState, sessions, sessionId } = openSessions('Session 7');
+    const wolf = {
+      combatantId: 'wolf_1',
+      displayName: 'Wolf',
+      subject: { kind: 'encounter_entity', id: 'wolf_1' }
+    } as const;
+
+    save([
+      new CombatStartedEvent(sessionId, 'enc_1'),
+      new CombatantAddedEvent(sessionId, 'enc_1', nim),
+      new CombatantAddedEvent(sessionId, 'enc_1', wolf),
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'wolf_1', 3)
+    ]);
+    runInTransaction(db, () =>
+      new CombatantRemover(combatState).removeSubjectCombatants('enc_1', wolf.subject)
+    );
+
+    const encounter = sessions.load(sessionId).encounter('enc_1');
+
+    expect(encounter?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1']);
+    expect(encounter?.activeCombatantId).toBeNull();
+    expect(encounter?.activeTurnNumber).toBe(3);
+
+    save([new CombatantAddedEvent(sessionId, 'enc_1', wolf)]);
+
+    expect(
+      sessions
+        .load(sessionId)
+        .encounter('enc_1')
+        ?.combatants.map((combatant) => combatant.id)
+    ).toEqual(['pc_1', 'wolf_1']);
+  });
+
+  it('refuses to save a session that another save overtook, and stores nothing of it', () => {
+    const { save, combatState, progression, sessions, sessionId, origin } =
+      openSessions('Session 8');
+
+    save([new TimeAdvancedEvent(sessionId, 'minute', 10)]);
+
+    const first = sessions.load(sessionId);
+    const second = sessions.load(sessionId);
+
+    first.advanceTime({ unit: 'minute', amount: 5 });
+    sessions.save(first, origin);
+    second.advanceTime({ unit: 'hour', amount: 1 });
+
+    expect(() => sessions.save(second, origin)).toThrow(
+      new StaleCombatSessionError(sessionId, 1, 2)
+    );
+    expect(progression.listBySession(sessionId).map((record) => record.sequence)).toEqual([1, 2]);
+    expect(combatState.listElapsedBySession(sessionId)).toEqual([
+      { scopeType: 'session', scopeId: sessionId, unit: 'minute', totalAmount: 15 }
+    ]);
+    expect(combatState.getSession(sessionId)).toMatchObject({ lastProgressionSequence: 2 });
   });
 });

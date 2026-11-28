@@ -12,7 +12,6 @@ import {
   type CharacterSchemaValidator
 } from '@storywarden/characters';
 import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
-import { CombatService } from '@storywarden/combat';
 import { GameSystemRegistry, type ModuleExample } from '@storywarden/game-systems';
 import { campaignContextOf } from '../play-contexts';
 
@@ -26,16 +25,15 @@ export type OpenExampleContext = () => Promise<INestApplicationContext>;
 export type ExampleRuntime = {
   /** The example's campaign, which the resource, effect and recovery services take. */
   campaign: CampaignContext;
-  /** The example's session, in its turn, which the check commands and the combat service take. */
+  /** The example's session, in its turn, which the check and combat commands take. */
   session: SessionContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
-  /** The context's command bus, which dispatches the check commands. */
+  /** The context's command bus, which dispatches the check and combat commands. */
   commandBus: CommandBus;
   resourceService: ResourceStateService;
   effectService: EffectStateService;
   recoveryService: RecoveryStateService;
-  combatService: CombatService;
   /** Closes the runtime's application context and its in-memory database. */
   close(): Promise<void>;
 };
@@ -124,7 +122,6 @@ export async function createExampleRuntime(
       resourceService: app.get(ResourceStateService),
       effectService: app.get(EffectStateService),
       recoveryService: app.get(RecoveryStateService),
-      combatService: app.get(CombatService),
       close: () => app.close()
     };
   } catch (error) {

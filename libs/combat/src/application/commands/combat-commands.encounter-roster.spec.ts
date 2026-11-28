@@ -1,9 +1,11 @@
-import { describe, it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
+import { runInTransaction } from '@storywarden/core/database';
 import { expect } from '@storywarden/shared/testing';
-import type { CombatCommand } from '../../../domain/combat.types';
-import { seedCombatService } from '../../../testing/combat-service-fixture';
+import { CombatantRemover } from '../combatant-remover';
+import type { CombatCommand } from '../../domain/combat.types';
+import { closeCombat, openCombat } from '../../testing/combat-fixture';
 
-type StartCombatCommand = Extract<CombatCommand, { kind: 'start_combat' }>;
+type StartCombatData = Extract<CombatCommand, { kind: 'start_combat' }>;
 
 const nim = {
   combatantId: 'pc_1',
@@ -17,7 +19,7 @@ const bandit = {
 } as const;
 
 /** Nim and the bandit, Nim active: Nim gets the `main` and `response` slots. */
-const startCombat: StartCombatCommand = {
+const startCombat: StartCombatData = {
   kind: 'start_combat',
   encounterId: 'enc_1',
   counterKey: 'round',
@@ -29,7 +31,9 @@ const startCombat: StartCombatCommand = {
   activeCombatantId: 'pc_1'
 };
 
-describe('CombatService encounter roster', () => {
+afterEach(closeCombat);
+
+describe('combat commands on the encounter roster', () => {
   it.each<[string, CombatCommand]>([
     [
       'add_combatant',
@@ -54,23 +58,23 @@ describe('CombatService encounter roster', () => {
       }
     ]
   ])('keeps the action slots of the combatants that stay after %s', async (_kind, command) => {
-    const { service, session, combatState } = seedCombatService();
+    const { execute, session, combatState } = await openCombat();
 
-    await service.execute(session, startCombat);
-    await service.execute(session, {
+    await execute(session, startCombat);
+    await execute(session, {
       kind: 'consume_action_slot',
       encounterId: 'enc_1',
       combatantId: 'pc_1',
       slotKey: 'main'
     });
-    await service.execute(session, command);
+    await execute(session, command);
 
     expect(combatState.listCombatantSlots('enc_1', 'pc_1')).toEqual([
       { slotKey: 'main', state: 'consumed' },
       { slotKey: 'response', state: 'open' }
     ]);
     await expect(
-      service.execute(session, {
+      execute(session, {
         kind: 'consume_action_slot',
         encounterId: 'enc_1',
         combatantId: 'pc_1',
@@ -80,10 +84,10 @@ describe('CombatService encounter roster', () => {
   });
 
   it('rejects a start_combat roster that names a combatant id twice, and commits nothing', async () => {
-    const { service, session, progression, sessionId } = seedCombatService();
+    const { execute, session, progression, sessionId } = await openCombat();
 
     await expect(
-      service.execute(session, {
+      execute(session, {
         ...startCombat,
         combatants: [nim, { ...bandit, combatantId: 'pc_1' }],
         initiativeOrder: [{ combatantId: 'pc_1', rank: 1 }]
@@ -93,22 +97,18 @@ describe('CombatService encounter roster', () => {
   });
 
   it('rejects start_combat with the id of an active or ended encounter, and commits nothing', async () => {
-    const { service, session, progression, combatState, sessionId } = seedCombatService();
+    const { execute, session, progression, combatState, sessionId } = await openCombat();
 
-    await service.execute(session, startCombat);
+    await execute(session, startCombat);
     const recordCount = progression.listBySession(sessionId).length;
 
-    await expect(service.execute(session, startCombat)).rejects.toThrow(
-      'Encounter already exists: enc_1'
-    );
+    await expect(execute(session, startCombat)).rejects.toThrow('Encounter already exists: enc_1');
 
-    await service.execute(session, { kind: 'end_combat', encounterId: 'enc_1' });
+    await execute(session, { kind: 'end_combat', encounterId: 'enc_1' });
     const endedRecordCount = progression.listBySession(sessionId).length;
 
     expect(endedRecordCount).toBe(recordCount + 1);
-    await expect(service.execute(session, startCombat)).rejects.toThrow(
-      'Encounter already exists: enc_1'
-    );
+    await expect(execute(session, startCombat)).rejects.toThrow('Encounter already exists: enc_1');
     expect(progression.listBySession(sessionId)).toHaveLength(endedRecordCount);
     expect(combatState.getEncounter('enc_1')).toMatchObject({ status: 'ended' });
   });
@@ -122,16 +122,16 @@ describe('CombatService encounter roster', () => {
   ])(
     'rejects add_combatant with the id of %s in the encounter, and commits nothing',
     async (_status, before) => {
-      const { service, session, progression, sessionId } = seedCombatService();
+      const { execute, session, progression, sessionId } = await openCombat();
 
-      await service.execute(session, startCombat);
+      await execute(session, startCombat);
       for (const command of before) {
-        await service.execute(session, command);
+        await execute(session, command);
       }
       const recordCount = progression.listBySession(sessionId).length;
 
       await expect(
-        service.execute(session, {
+        execute(session, {
           kind: 'add_combatant',
           encounterId: 'enc_1',
           combatantId: 'npc_1',
@@ -142,4 +142,38 @@ describe('CombatService encounter roster', () => {
       expect(progression.listBySession(sessionId)).toHaveLength(recordCount);
     }
   );
+
+  it('keeps the combatants characters removed out of the roster, and lets their id join again', async () => {
+    const { execute, session, combatState, db, moduleRef } = await openCombat();
+    const rosterIds = () =>
+      combatState
+        .listEncounterCombatants('enc_1')
+        .map((combatant) => combatant.combatantId)
+        .toSorted();
+
+    await execute(session, startCombat);
+    // Characters removes an encounter entity's combatants in its own transaction.
+    runInTransaction(db, () =>
+      moduleRef.get(CombatantRemover).removeSubjectCombatants('enc_1', bandit.subject)
+    );
+    await execute(session, {
+      kind: 'set_initiative_order',
+      encounterId: 'enc_1',
+      order: [{ combatantId: 'pc_1', rank: 1 }]
+    });
+
+    expect(rosterIds()).toEqual(['pc_1']);
+    await expect(
+      execute(session, {
+        kind: 'start_combat_turn',
+        encounterId: 'enc_1',
+        combatantId: 'npc_1',
+        turnNumber: 2
+      })
+    ).rejects.toThrow('Encounter combatant not found: npc_1');
+    await expect(
+      execute(session, { kind: 'add_combatant', encounterId: 'enc_1', ...bandit })
+    ).resolves.toMatchObject({ ok: true });
+    expect(rosterIds()).toEqual(['npc_1', 'pc_1']);
+  });
 });

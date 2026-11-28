@@ -1,20 +1,25 @@
-import type { EventLogRepository } from '@storywarden/audit';
+import { Injectable } from '@nestjs/common';
+import { EventPublisher } from '@nestjs/cqrs';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
-import type { TransactionRunner } from '@storywarden/core/database';
-import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
-import type { CombatDerivedContext, CombatMutationResult } from '../../domain/combat.types';
-import type { CombatProjector } from '../combat-projector';
-import type { ProgressionRepository } from '../ports/progression.repository';
-import type { ProgressionSideEffects } from './side-effects';
-import type { CombatCall } from './types';
+import { promiseTry } from '@storywarden/shared/util';
+import type { CombatSession } from '../../domain/combat-session';
+import type {
+  CombatDefinitionsDocument,
+  CombatDerivedContext,
+  CombatMutationResult
+} from '../../domain/combat.types';
+import type { ProgressionRecord } from '../../domain/progression-record.types';
+import { pinnedCombatDefinitions } from '../pinned-combat-definitions';
+import { CombatSessionRepository } from '../ports/combat-session.repository';
+import { CombatStateRepository } from '../ports/combat-state.repository';
+import { CombatSystemSource } from '../ports/combat-system-source.port';
+import { readCombatSnapshot } from '../queries/read-combat-snapshot';
+import { ProgressionSideEffects } from './progression-side-effects';
 
-export type ProgressionCommitterDeps = {
-  progression: ProgressionRepository;
-  projector: CombatProjector;
-  eventLog: EventLogRepository;
-  transaction: TransactionRunner;
-  sideEffects: ProgressionSideEffects;
-};
+/** One change of a session's combat: a domain method of the session, given the definitions. */
+export type CombatChange = (combat: CombatSession, definitions: CombatDefinitionsDocument) => void;
 
 /**
  * The turn the records and their event belong to; a mutation outside a turn is refused. The turn
@@ -30,7 +35,7 @@ function requireTurn(session: SessionContext): TurnMetadata {
   return turn;
 }
 
-function deriveContexts(records: Array<ProgressionRecordDraft>): CombatDerivedContext[] {
+function deriveContexts(records: readonly ProgressionRecord[]): CombatDerivedContext[] {
   const contexts: CombatDerivedContext[] = [];
 
   for (const record of records) {
@@ -64,55 +69,74 @@ function deriveContexts(records: Array<ProgressionRecordDraft>): CombatDerivedCo
 }
 
 /**
- * Commits the records a combat command produced: appends them (the repository validates each
- * payload against its kind), projects them, applies effect expiry and recovery, and mirrors the
- * commit to the event log, all in one transaction.
+ * Runs one change of a session's combat for a command handler. In one synchronous transaction it
+ * loads the session, applies the change, saves the session's new events as progression records
+ * of the turn in progress (which updates the projected state), runs their side effects on the
+ * characters, mirrors the commit to the event log and reads the snapshot back. After the commit it
+ * publishes the events. The definitions are read before the transaction: no call changes them.
+ *
+ * Nothing between the load and the save awaits, so no other tool call can run in between: the MCP
+ * SDK runs pipelined calls concurrently at every `await`, and a session loaded before one and
+ * saved after it would overwrite the change another call saved meanwhile.
  */
-export class ProgressionCommitter {
-  constructor(private readonly deps: ProgressionCommitterDeps) {}
+@Injectable()
+export class CombatChanges {
+  constructor(
+    private readonly sessions: CombatSessionRepository,
+    private readonly state: CombatStateRepository,
+    private readonly systems: CombatSystemSource,
+    private readonly sideEffects: ProgressionSideEffects,
+    private readonly eventLog: EventLogRepository,
+    private readonly transactions: TransactionRunner,
+    private readonly publisher: EventPublisher
+  ) {}
 
-  commit(call: CombatCall, records: Array<ProgressionRecordDraft>): CombatMutationResult {
-    const { session, definitions } = call;
+  run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult> {
+    return promiseTry(() => {
+      const definitions = pinnedCombatDefinitions(this.systems, session);
+      const { combat, result } = this.transactions.run(() => {
+        const loaded = this.publisher.mergeObjectContext(this.sessions.load(session.sessionId));
 
-    return this.deps.transaction.run(() => {
-      const metadata = requireTurn(session);
-      const committed = this.deps.progression.appendBatch({
-        sessionId: session.sessionId,
-        originTurnId: metadata.turnId,
-        originPolicyVersionId: metadata.policyVersionId,
-        records
+        change(loaded, definitions);
+
+        return { combat: loaded, result: this.commit(session, loaded, definitions) };
       });
-      const derivedContexts = deriveContexts(committed);
 
-      this.deps.projector.applyRecords(session.sessionId, committed);
-      this.deps.sideEffects.expireEffectsAndApplyRecoveries(session, committed);
-      this.deps.eventLog.append(
-        session.sessionId,
-        'progression_committed',
-        {
-          committedRecords: committed.map((record) => ({
-            id: record.id,
-            kind: record.kind,
-            scopeType: record.scopeType,
-            scopeId: record.scopeId
-          })),
-          derivedContexts
-        },
-        'public',
-        metadata
-      );
+      combat.commit();
 
-      return {
-        ok: true,
-        cadence: this.deps.projector.buildSnapshot(session.sessionId, definitions),
-        committedRecords: committed.map((record) => ({
-          id: record.id,
-          kind: record.kind,
-          scopeType: record.scopeType,
-          scopeId: record.scopeId
-        })),
-        derivedContexts
-      };
+      return result;
     });
+  }
+
+  private commit(
+    session: SessionContext,
+    combat: CombatSession,
+    definitions: CombatDefinitionsDocument
+  ): CombatMutationResult {
+    const turn = requireTurn(session);
+    const committed = this.sessions.save(combat, turn);
+    const committedRecords = committed.map((record) => ({
+      id: record.id,
+      kind: record.kind,
+      scopeType: record.scopeType,
+      scopeId: record.scopeId
+    }));
+    const derivedContexts = deriveContexts(committed);
+
+    this.sideEffects.expireEffectsAndApplyRecoveries(session, committed);
+    this.eventLog.append(
+      session.sessionId,
+      'progression_committed',
+      { committedRecords, derivedContexts },
+      'public',
+      turn
+    );
+
+    return {
+      ok: true,
+      cadence: readCombatSnapshot(this.state, definitions, session.sessionId),
+      committedRecords,
+      derivedContexts
+    };
   }
 }

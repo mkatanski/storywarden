@@ -5,7 +5,10 @@ import {
   selectRow,
   type DrizzleDb
 } from '@storywarden/core/database';
-import { encounterRowSchema, type EncounterState } from '../../../domain/combat-state.types';
+import {
+  encounterRowSchema,
+  type EncounterState
+} from '../../../domain/read-models/combat-state.types';
 
 const encounterRow = { label: 'encounter state', row: encounterRowSchema };
 

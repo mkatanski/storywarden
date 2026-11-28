@@ -1,64 +1,89 @@
+import { CommandBus, CqrsModule, EventBus, type IEvent, QueryBus } from '@nestjs/cqrs';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  seedCampaign,
-  seedSession,
-  transactionRunnerOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
-import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
+import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import {
   CharacterEffectExpiry,
-  CharacterScope,
-  EffectStateService,
-  RecoveryStateService,
-  ResourceStateService
+  CharacterRepository,
+  CombatantRemoval,
+  RecoveryStateService
 } from '@storywarden/characters';
 import {
   charactersSystem,
-  DrizzleCharacterRepository,
-  DrizzleRuntimeSubjectEffectRepository,
-  DrizzleRuntimeSubjectResourceRepository,
+  CharactersPortsModule,
+  StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
+import {
+  DatabaseModule,
+  DatabaseOptions,
+  GameDatabase,
+  type GameDb
+} from '@storywarden/core/database';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';
-import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
-import { CombatService } from '../application/combat.service';
-import type { CombatDefinitionsDocument } from '../domain/combat.types';
-import { CombatProjector } from '../application/combat-projector';
+import { combatCommandFor } from '../application/commands/combat-command-for';
+import { CombatStateRepository } from '../application/ports/combat-state.repository';
+import { ProgressionRepository } from '../application/ports/progression.repository';
+import { GetCombatStateQuery } from '../application/queries/get-combat-state.query';
+import { CombatModule } from '../combat.module';
+import type {
+  CombatCommand,
+  CombatDefinitionsDocument,
+  CombatMutationResult
+} from '../domain/combat.types';
+import type { CombatSnapshotReadModel } from '../domain/read-models/combat-snapshot.read-model';
+import { CombatPortsModule } from './combat-ports';
 import { combatPin, createCombatDefinitions, StaticCombatSystemSource } from './combat-systems';
 
-/**
- * A combat service on a fresh in-memory database, with its collaborators built for real: a
- * campaign pinned to `combatPin` whose one character is `pc_1`, a session with a turn in
- * progress, and the given cadence definitions (`createCombatDefinitions()` by default). The
- * characters' effect expiry and recovery are spied on and return empty results, so a spec sees
- * what combat asks of them without the definitions they would need.
- */
-export function seedCombatService(input: { definitions?: CombatDefinitionsDocument } = {}) {
-  const db = createDatabase(':memory:');
-  runMigrations(db);
+/** The port characters injects; nothing in a combat spec removes an encounter entity. */
+class NoCombatants extends CombatantRemoval {
+  override removeSubjectCombatants(): string[] {
+    return [];
+  }
+}
 
-  const drizzle = drizzleDatabaseOn(db);
-  const transaction = transactionRunnerOn(db);
-  const turns = new DrizzleTurnRepository(drizzle);
-  const eventLog = new DrizzleEventLogRepository(drizzle);
-  const progression = new DrizzleProgressionRepository(drizzle);
-  const combatState = new DrizzleCombatStateRepository(drizzle);
-  const characters = new DrizzleCharacterRepository(drizzle);
+const openModules: TestingModule[] = [];
+
+/**
+ * `CombatModule` on a fresh in-memory database, with the buses of `CqrsModule`: a campaign pinned
+ * to `combatPin` whose one character is `pc_1`, a session with a turn in progress, and the given
+ * cadence definitions (`createCombatDefinitions()` by default). The characters' effect expiry and
+ * recovery are spied on and return empty results, so a spec sees what combat asks of them without
+ * the definitions they would need. `closeCombat` closes the module.
+ */
+export async function openCombat(input: { definitions?: CombatDefinitionsDocument } = {}) {
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      CqrsModule.forRoot(),
+      DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
+      CharactersPortsModule.forSpec({
+        systems: new StaticCharactersSystemSource(charactersSystem()),
+        advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
+        combatantRemoval: new NoCombatants()
+      }),
+      CombatPortsModule.forSpec({
+        systems: new StaticCombatSystemSource({
+          cadence: { definitions: input.definitions ?? createCombatDefinitions() }
+        })
+      }),
+      CombatModule
+    ]
+  }).compile();
+  openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps.
+  await moduleRef.init();
+
+  const db: GameDb = moduleRef.get<GameDatabase>(GameDatabase).connection;
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
-    playMode: 'solo',
     systemModuleId: combatPin.systemModuleId,
-    systemModuleVersion: combatPin.systemModuleVersion,
-    activePolicyVersion: 1
+    systemModuleVersion: combatPin.systemModuleVersion
   });
-  const sessionId = seedSession(db, {
-    campaignId,
-    title: 'Session 1'
-  });
-  const turn = turns.start({
+  const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
+  const turn = moduleRef.get<TurnRepository>(TurnRepository).start({
     sessionId,
     policyVersionId: 1
   });
@@ -69,7 +94,7 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
     turn: { turnId: turn.id, policyVersionId: 1 }
   };
 
-  characters.upsert({
+  moduleRef.get<CharacterRepository>(CharacterRepository).upsert({
     id: 'pc_1',
     campaignId,
     systemModuleId: combatPin.systemModuleId,
@@ -79,21 +104,7 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
     moduleSheet: {}
   });
 
-  const charactersSystems = new StaticCharactersSystemSource(charactersSystem());
-  const effectStateService = new EffectStateService(
-    new DrizzleRuntimeSubjectEffectRepository(drizzle),
-    charactersSystems
-  );
-  const characterEffectExpiry = new CharacterEffectExpiry(effectStateService);
-  const characterRecovery = new RecoveryStateService(
-    charactersSystems,
-    new ResourceStateService(
-      new DrizzleRuntimeSubjectResourceRepository(drizzle),
-      charactersSystems
-    ),
-    effectStateService,
-    transaction
-  );
+  const characterEffectExpiry = moduleRef.get(CharacterEffectExpiry);
   const effectService = {
     evaluateEffectExpiry: vi
       .spyOn(characterEffectExpiry, 'evaluateEffectExpiry')
@@ -105,7 +116,7 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
     })
   };
   const recoveryService = {
-    applyRecovery: vi.spyOn(characterRecovery, 'applyRecovery').mockReturnValue({
+    applyRecovery: vi.spyOn(moduleRef.get(RecoveryStateService), 'applyRecovery').mockReturnValue({
       subject: { kind: 'character', id: 'pc_1' },
       recoveryId: 'breather',
       reasonCode: 'rest_completed',
@@ -113,28 +124,44 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
       effectChanges: []
     })
   };
-  const service = new CombatService(
-    progression,
-    combatState,
-    new CombatProjector(combatState),
-    eventLog,
-    new StaticCombatSystemSource({
-      cadence: { definitions: input.definitions ?? createCombatDefinitions() }
-    }),
-    new CharacterScope(characters),
-    characterEffectExpiry,
-    characterRecovery,
-    transaction
-  );
+  const commandBus = moduleRef.get(CommandBus);
+  const queryBus = moduleRef.get(QueryBus);
+  const published: IEvent[] = [];
+
+  moduleRef.get(EventBus).subscribe((event) => {
+    published.push(event);
+  });
 
   return {
-    service,
+    moduleRef,
+    db,
+    commandBus,
+    queryBus,
+    /** Runs a cadence command, given as data, in `session` through the command bus. */
+    execute: (
+      commandSession: SessionContext,
+      command: CombatCommand
+    ): Promise<CombatMutationResult> =>
+      commandBus.execute(combatCommandFor(commandSession, command)),
+    /** The session's combat snapshot, through the query bus. */
+    getCombatState: (querySession: SessionContext): Promise<CombatSnapshotReadModel> =>
+      queryBus.execute(new GetCombatStateQuery(querySession)),
     session,
-    progression,
-    combatState,
+    sessionId,
+    progression: moduleRef.get<ProgressionRepository>(ProgressionRepository),
+    combatState: moduleRef.get<CombatStateRepository>(CombatStateRepository),
+    eventLog: moduleRef.get<EventLogRepository>(EventLogRepository),
     effectService,
     recoveryService,
-    eventLog,
-    sessionId
+    /** Every event the handlers published, in order. */
+    published
   };
+}
+
+/** What `openCombat` opens. */
+export type CombatFixture = Awaited<ReturnType<typeof openCombat>>;
+
+/** Closes every module `openCombat` opened, with its database; specs call it after each test. */
+export async function closeCombat(): Promise<void> {
+  await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
 }

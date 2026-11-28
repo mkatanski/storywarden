@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
-import { progressionScopeTypeSchema } from './progression-record.types';
+import { progressionScopeTypeSchema } from '../progression-record.types';
 
 // The records of the projected combat state, as the combat state repository reads and writes
 // them. Each schema is the row its table returns.
