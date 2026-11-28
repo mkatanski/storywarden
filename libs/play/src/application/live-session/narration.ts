@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CampaignRepository, EndSessionCommand, SessionRepository } from '@storywarden/campaigns';
 import { CharacterScope } from '@storywarden/characters';
 import { CombatService } from '@storywarden/combat';
 import { GameSystemRegistry } from '@storywarden/game-systems';
-import { NarrativeContextService, NarrativeInfluenceService } from '@storywarden/narrative';
+import { NarrativeInfluenceService } from '@storywarden/narrative';
 import { RulesRepository } from '@storywarden/rules';
 import { PromptBundles } from '../ports/prompt-bundles.port';
 import { TurnContextFiles } from '../ports/turn-context-files.port';
@@ -47,7 +47,7 @@ export class LiveNarrations {
     private readonly eventLog: EventLogRepository,
     private readonly rules: RulesRepository,
     private readonly characterScope: CharacterScope,
-    private readonly narrativeContextService: NarrativeContextService,
+    private readonly queryBus: QueryBus,
     private readonly narrativeInfluenceService: NarrativeInfluenceService,
     private readonly combatService: CombatService,
     private readonly systems: GameSystemRegistry,
@@ -84,7 +84,7 @@ export class LiveNarrations {
       rules: this.rules,
       campaign: setup.campaign,
       characterScope: this.characterScope,
-      narrativeContextService: this.narrativeContextService,
+      queryBus: this.queryBus,
       combatService: this.combatService,
       promptBundles,
       loadRuntimeResources

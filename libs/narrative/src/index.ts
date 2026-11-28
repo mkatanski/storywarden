@@ -1,42 +1,33 @@
 // Public API of the narrative library. Code outside libs/narrative/ imports only from here.
-// It exports the module, its ports (as values: they are injection tokens), the injectable services,
-// the data types, and the tool classes, providers of the module that play registers. Only the
-// module binds the adapters, so no `Drizzle*` class is exported; specs import them from the `testing` entry point.
+// It exports the module, its ports (as values: they are injection tokens), the command and the
+// queries other projects dispatch, the influence service play's turn flow calls, the data types,
+// and the tool classes, providers of the module that play registers. Only the module binds the
+// adapters, so no `Drizzle*` class is exported; specs import them from the `testing` entry point.
 export { NarrativeModule } from './narrative.module';
-export {
-  NarrativeConsequenceRepository,
-  type CreateNarrativeConsequenceInput
-} from './application/ports/narrative-consequence.repository';
-export {
-  NarrativeRefRepository,
-  type UpdateNarrativeRefStatusInput,
-  type UpsertNarrativeRefInput
-} from './application/ports/narrative-ref.repository';
+export { NarrativeConsequenceRepository } from './application/ports/narrative-consequence.repository';
+export { NarrativeRefRepository } from './application/ports/narrative-ref.repository';
 export {
   NarrativeSystemSource,
   type NarrativeSystem
 } from './application/ports/narrative-system-source.port';
-export {
-  NarrativeThreadRepository,
-  type CreateNarrativeThreadInput,
-  type UpdateNarrativeThreadInput
-} from './application/ports/narrative-thread.repository';
+export { NarrativeThreadRepository } from './application/ports/narrative-thread.repository';
 export {
   PendingNarrativeInfluenceRepository,
   type EnqueuePendingNarrativeInfluenceInput
 } from './application/ports/pending-narrative-influence.repository';
 export {
   RelationshipStateRepository,
-  type UpsertRelationshipStateInput
+  type RelationshipNaturalKey
 } from './application/ports/relationship-state.repository';
-export { NarrativeContextService } from './application/narrative-context.service';
+export { RegisterNarrativeRefCommand } from './application/commands/register-narrative-ref.command';
+export { GetNarrativeContextQuery } from './application/queries/get-narrative-context.query';
+export { ListNarrativeStateQuery } from './application/queries/list-narrative-state.query';
+export { NarrativeInfluenceService } from './application/narrative-influence.service';
+export type { FinalizePendingNarrativeInfluencesInput } from './application/narrative-influence.service';
 export type {
   BuildNarrativeContextInput,
   NarrativeContextPacket
-} from './application/narrative-context.service';
-export { NarrativeInfluenceService } from './application/narrative-influence.service';
-export type { FinalizePendingNarrativeInfluencesInput } from './application/narrative-influence.service';
-export { NarrativeStateService } from './application/narrative-state.service';
+} from './domain/read-models/narrative-context.read-model';
 export type {
   NarrativeConsequenceInput,
   NarrativeRef,
@@ -48,7 +39,7 @@ export type {
   RegisterNarrativeRefInput,
   RelationshipStateInput,
   ResolveNarrativeStateInput
-} from './application/narrative-state.service';
+} from './domain/narrative-state.types';
 export type { NarrativeConsequenceRow } from './domain/narrative-consequence.types';
 export type { NarrativeRefRow } from './domain/narrative-ref.types';
 export type { NarrativeThreadRow } from './domain/narrative-thread.types';

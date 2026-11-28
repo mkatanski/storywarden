@@ -39,7 +39,7 @@ import {
   RegistryNarrativeSystemSource,
   RegistryRulesSystemSource
 } from '@storywarden/game-systems';
-import { NarrativeStateService, NarrativeSystemSource } from '@storywarden/narrative';
+import { NarrativeSystemSource, RegisterNarrativeRefCommand } from '@storywarden/narrative';
 import { RulesSystemSource } from '@storywarden/rules';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { CharacterHandles } from './application/characters/campaign-characters';
@@ -192,7 +192,7 @@ describe('PlayModule', () => {
     expect(replaced.get<CharacterRulesLookups>(CharacterRulesLookups)).toBe(given);
   });
 
-  it('provides the campaigns handlers and the narrative services, with the narrative system source on the registry', async () => {
+  it('provides the campaigns and narrative handlers, with the narrative system source on the registry', async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<NarrativeSystemSource>(NarrativeSystemSource);
@@ -212,16 +212,22 @@ describe('PlayModule', () => {
           new SaveCheckpointCommand({ campaignId, system: pin, sessionId: 'missing' }, 'camp')
         )
     ).rejects.toThrow('Missing session: missing');
-    expect(
-      app.get(NarrativeStateService).registerNarrativeRef(
-        { campaignId, system: pin },
-        {
-          refKind: 'npc',
-          refId: 'seer',
-          displayName: 'The Seer'
-        }
+    await expect(
+      app.get(CommandBus).execute(
+        new RegisterNarrativeRefCommand(
+          {
+            campaignId,
+            system: pin,
+            sessionId: seedSession(app.get<GameDatabase>(GameDatabase).connection, { campaignId })
+          },
+          {
+            refKind: 'npc',
+            refId: 'seer',
+            displayName: 'The Seer'
+          }
+        )
       )
-    ).toMatchObject({ campaignId, refId: 'seer', status: 'active' });
+    ).resolves.toMatchObject({ campaignId, refId: 'seer', status: 'active' });
   });
 
   it('provides the combat service and the check commands, with their system sources on the registry', async () => {
