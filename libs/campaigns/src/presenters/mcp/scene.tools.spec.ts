@@ -1,12 +1,11 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import type { SceneState } from '#domains/campaign/sessions/types.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCheckpointService } from '#domains/campaign/checkpoints.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { SceneTools, type SceneToolsDeps } from '#tools/scene.js';
-import { DEFAULT_SCENE_STATE } from '#domains/campaign/sessions/support.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
+import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import type { SceneState } from '../../domain/scene.types';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCheckpointService } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { SceneTools, type SceneToolsDeps } from './scene.tools';
+import { DEFAULT_SCENE_STATE } from '../../application/session-records';
 
 const ruins: SceneState = {
   locationId: 'ruins',

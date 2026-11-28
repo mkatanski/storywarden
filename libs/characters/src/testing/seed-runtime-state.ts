@@ -1,19 +1,18 @@
-import type { PackScopedRef } from '#domains/rules/types.js';
-import { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
-import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
-import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
-import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import { CharacterScope } from '../application/characters/character-scope';
+import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
+import { EffectStateService } from '../application/state/effect-state.service';
+import { RecoveryStateService } from '../application/state/recovery-state.service';
+import { ResourceStateService } from '../application/state/resource-state.service';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '../infrastructure/persistence/sqlite-character.repository';
+import { SqliteOwnedItemRepository } from '../infrastructure/persistence/sqlite-owned-item.repository';
+import { SqlitePreparedPowerRepository } from '../infrastructure/persistence/sqlite-prepared-power.repository';
+import { SqliteRuntimeSubjectEffectRepository } from '../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { SqliteRuntimeSubjectResourceRepository } from '../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { SqliteEventLog } from '@storywarden/audit/testing';
+import { OwnedRuntimeCollectionsService } from '../application/owned-collections/owned-runtime-collections.service';
 
 /**
  * Actor runtime state over a real in-memory database: one campaign with character `pc_1`, a

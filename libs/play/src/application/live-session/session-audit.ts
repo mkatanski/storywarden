@@ -1,12 +1,13 @@
-import { buildTurnExplanationDossier, collectOwnerAuditEntries } from '#domains/audit/index.js';
-import type {
-  EventLog,
-  ExplanationRepository,
-  TurnExplanationDossier,
-  TurnRepository
-} from '#domains/audit/index.js';
-import type { CampaignRepository } from '#domains/campaign/index.js';
-import type { AuditEntry } from '../api/views.js';
+import {
+  buildTurnExplanationDossier,
+  collectOwnerAuditEntries,
+  type EventLog,
+  type ExplanationRepository,
+  type TurnExplanationDossier,
+  type TurnRepository
+} from '@storywarden/audit';
+import type { CampaignRepository } from '@storywarden/campaigns';
+import type { AuditEntry } from '../api/views.types';
 
 export type SessionAuditDeps = {
   campaignId: string;

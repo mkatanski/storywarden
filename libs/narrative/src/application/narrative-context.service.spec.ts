@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NarrativeContextService } from '#domains/narrative/context-service.js';
+import { NarrativeContextService } from './narrative-context.service';
 
 describe('NarrativeContextService', () => {
   it('orders selected rows by projection preference, recency, and id instead of repository order', () => {

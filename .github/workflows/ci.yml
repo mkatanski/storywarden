@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Format, lint, type-check, test, build and module check
+    name: Format, lint, type-check, test, e2e, build and module check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -52,10 +52,10 @@ jobs:
       # which also catches two pull requests that pass alone and fail together. One task at a
       # time: the runner has 2 vCPUs, which the two test workers already use, so lint and type
       # checking beside them only slow the tests down.
-      - name: Lint, type-check, test, build and module check (affected)
+      - name: Lint, type-check, test, e2e, build and module check (affected)
         if: github.event_name == 'pull_request'
-        run: npx nx affected -t lint typecheck test build check-modules --parallel=1
+        run: npx nx affected -t lint typecheck test e2e build check-modules --parallel=1
 
-      - name: Lint, type-check, test, build and module check (all)
+      - name: Lint, type-check, test, e2e, build and module check (all)
         if: github.event_name == 'push'
-        run: npx nx run-many -t lint typecheck test build check-modules --parallel=1
+        run: npx nx run-many -t lint typecheck test e2e build check-modules --parallel=1

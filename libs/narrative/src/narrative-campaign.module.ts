@@ -1,10 +1,10 @@
-import type { ActorsModule } from '#domains/actors/index.js';
-import type { CampaignModule } from '#domains/campaign/index.js';
-import { NarrativeContextService } from './context-service.js';
-import type { NarrativeModule } from './narrative-module.js';
-import type { NarrativeSystem } from './ports.js';
-import { NarrativeRefResolver } from './ref-resolver.js';
-import { NarrativeStateService } from './service.js';
+import type { ActorsModule } from '@storywarden/characters';
+import type { CampaignModule } from '@storywarden/campaigns';
+import { NarrativeContextService } from './application/narrative-context.service';
+import type { NarrativeModule } from './narrative.module';
+import type { NarrativeSystem } from './application/ports/narrative-system-source.port';
+import { NarrativeRefResolver } from './application/narrative-ref-resolver';
+import { NarrativeStateService } from './application/narrative-state.service';
 
 /** The campaign the narrative campaign module is built for, and its pinned module. */
 export type NarrativeCampaignScope = {

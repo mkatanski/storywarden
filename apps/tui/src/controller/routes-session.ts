@@ -1,6 +1,6 @@
-import type { SessionHandle, SessionPolicy } from '#use-cases/index.js';
-import type { ParsedCommand } from '../commands/parse-command.js';
-import { presentAudit, presentTurnExplanation } from '../presenters/audit.js';
+import type { SessionHandle, SessionPolicy } from '@storywarden/play';
+import type { ParsedCommand } from '../commands/parse-command';
+import { presentAudit, presentTurnExplanation } from '../presenters/audit';
 import {
   presentCheckpoint,
   presentPolicyActivated,
@@ -8,9 +8,9 @@ import {
   presentPolicyDraft,
   presentPolicyShown,
   presentRuleHit
-} from '../presenters/session.js';
-import { SESSION_CHARACTER_ACTIONS, SESSION_CHARACTER_USAGE } from './character-actions.js';
-import { answer, gmReply, type RouteResult } from './state.js';
+} from '../presenters/session';
+import { SESSION_CHARACTER_ACTIONS, SESSION_CHARACTER_USAGE } from './character-actions';
+import { answer, gmReply, type RouteResult } from './state';
 
 /** Runs one session slash command with its arguments; returns the system reply. */
 type SessionCommand = (session: SessionHandle, args: string[]) => string | Promise<string>;

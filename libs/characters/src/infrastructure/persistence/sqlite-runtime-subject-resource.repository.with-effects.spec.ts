@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from './sqlite-character.repository';
+import { SqliteRuntimeSubjectEffectRepository } from './sqlite-runtime-subject-effect.repository';
+import { SqliteRuntimeSubjectResourceRepository } from './sqlite-runtime-subject-resource.repository';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
 

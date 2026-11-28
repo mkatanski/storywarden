@@ -3,13 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { hasModuleErrors } from '#domains/game-system/diagnostics.js';
-import { checkSystemModuleRoot } from '#use-cases/authoring/checker.js';
+import { expect } from '@storywarden/shared/testing';
+import { hasModuleErrors } from '../../domain/module-diagnostics';
+import { checkSystemModuleRoot } from './module-check';
 
 function createModuleRootWithBrokenCompendium() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-compendium-'));
 
@@ -52,7 +52,7 @@ function createModuleRootWithBrokenCompendium() {
 
 function createModuleRootWithMissingCompendiumPath() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-missing-compendium-'));
 
@@ -71,7 +71,7 @@ function createModuleRootWithMissingCompendiumPath() {
 
 function createModuleRootWithEscapingCompendiumSchema() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-escaping-schema-'));
 
@@ -112,7 +112,7 @@ function createModuleRootWithEscapingCompendiumSchema() {
 
 function createModuleRootWithSemanticCompendiumViolations() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-semantic-compendium-'));
 
@@ -245,7 +245,7 @@ function createModuleRootWithSemanticCompendiumViolations() {
 
 function createModuleRootWithRuleIntegrityViolations() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-rule-integrity-'));
 
@@ -312,7 +312,7 @@ function createModuleRootWithRuleIntegrityViolations() {
 
 function createModuleRootWithMalformedMultiDocumentRule() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-rule-multidoc-'));
 
@@ -359,7 +359,7 @@ function createModuleRootWithMalformedMultiDocumentRule() {
 
 function createModuleRootWithMultiFileRecordViolation() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-multi-records-'));
 
@@ -430,7 +430,7 @@ function createModuleRootWithMultiFileRecordViolation() {
 
 function createModuleRootWithDuplicateCompendiumRecordIds() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-duplicate-records-'));
 
@@ -475,7 +475,7 @@ function createModuleRootWithDuplicateCompendiumRecordIds() {
 
 function createModuleRootWithDuplicateRecipeIds() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-duplicate-recipes-'));
 

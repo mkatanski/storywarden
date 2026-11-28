@@ -1,4 +1,4 @@
-import type { CharacterSummary, DraftChoiceOutcome } from '#use-cases/index.js';
+import type { CharacterSummary, DraftChoiceOutcome } from '@storywarden/play';
 
 export function presentCharacterList(characters: CharacterSummary[]): string {
   if (characters.length === 0) {

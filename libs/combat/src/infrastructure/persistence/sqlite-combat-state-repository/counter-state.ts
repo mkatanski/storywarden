@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { progressionScopeTypeSchema } from '../progression-records.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import { progressionScopeTypeSchema } from '../../../domain/progression-record.types';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 
 const counterRowSchema = z.object({
   scopeType: progressionScopeTypeSchema,

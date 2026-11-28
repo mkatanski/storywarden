@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { presentNoCharacters, presentUseCaseError } from '#apps/tui/presenters/errors.js';
-import { CHARACTER_ONBOARDING_MESSAGE } from '#apps/tui/presenters/messages.js';
+import { presentNoCharacters, presentUseCaseError } from './errors';
+import { CHARACTER_ONBOARDING_MESSAGE } from './messages';
 
 describe('presentUseCaseError', () => {
   it('names the missing system', () => {

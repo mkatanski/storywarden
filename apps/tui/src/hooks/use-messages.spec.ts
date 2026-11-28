@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messagesReducer, type Message } from '#apps/tui/hooks/use-messages.js';
+import { messagesReducer, type Message } from './use-messages';
 
 const base: Message = { id: 'a', role: 'user', text: 'hi' };
 

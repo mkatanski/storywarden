@@ -1,10 +1,9 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { expect } from '../support/expect.js';
-import { EffectTools, type EffectToolsDeps } from '#tools/effects.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { EffectTools, type EffectToolsDeps } from './effect.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();

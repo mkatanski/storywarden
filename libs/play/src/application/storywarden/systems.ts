@@ -1,15 +1,15 @@
 import {
   createDefaultAdvancementLookup,
   type AdvancementDerivedStateProviderRegistry
-} from '#domains/actors/index.js';
-import { toDirectoryUrl } from '#domains/campaign/index.js';
+} from '@storywarden/characters';
+import { toDirectoryUrl } from '@storywarden/campaigns';
 import {
   discoverInstalledModules,
   loadPinnedSystemModule,
   loadSystemModule,
   type LoadedSystemModule
-} from '#domains/game-system/index.js';
-import type { SystemSummary } from '../api/views.js';
+} from '@storywarden/game-systems';
+import type { SystemSummary } from '../api/views.types';
 
 type PinnedSystem = { systemModuleId: string; systemModuleVersion: string };
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from './sqlite-campaign.repository';
+import { SqlitePolicyVersionRepository } from './sqlite-policy-version.repository';
+import { SqliteSessionRepository } from './sqlite-session.repository';
 
 describe('game repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {

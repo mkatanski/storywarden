@@ -2,19 +2,21 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createTuiController, type TuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
+import { expect } from '@storywarden/shared/testing';
+import { createTuiController, type TuiController } from './create-controller';
+import type { Reply } from './state';
+import {
+  AppScope,
+  testAppPaths,
+  parseGmInput,
+  createScriptedAgentRuntime
+} from '@storywarden/play/testing';
 import {
   openStorywarden,
   type AppPaths,
   type Storywarden,
   type StorywardenOptions
-} from '#use-cases/index.js';
-import { testAppPaths } from '../../../support/app-paths.js';
-import { parseGmInput } from '../../../support/gm-input.js';
-import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
+} from '@storywarden/play';
 
 const CHARACTER_ONBOARDING =
   'Create or import the first playable character before the campaign can start. Use /character create <prompt> or /character import <template-id>.';

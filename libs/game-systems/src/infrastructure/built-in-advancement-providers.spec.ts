@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
-import { dnd5eSrdV1Provider } from '#plugins/dnd5e-srd-v1/index.js';
+import { expect } from '@storywarden/shared/testing';
+import { builtInAdvancementProviders } from './built-in-advancement-providers';
+import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
 
 describe('builtInAdvancementProviders', () => {
   it('registers the provider of the dnd5e-srd-v1 plugin under its id, with its lookup checked', () => {

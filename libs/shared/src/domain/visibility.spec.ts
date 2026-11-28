@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mostRestrictiveVisibility } from '#shared/visibility.js';
+import { mostRestrictiveVisibility } from './visibility';
 
 describe('mostRestrictiveVisibility', () => {
   it('uses explicit most-restrictive precedence rather than input order', () => {

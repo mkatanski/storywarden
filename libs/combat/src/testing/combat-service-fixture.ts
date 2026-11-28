@@ -1,14 +1,12 @@
 import { vi } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { CadenceService } from '#domains/cadence/service.js';
-import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
-import { CadenceProjector } from '#domains/cadence/projector.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
+import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CadenceService } from '../application/combat.service';
+import type { CadenceDefinitionsDocument } from '../domain/combat.types';
+import { CadenceProjector } from '../application/combat-projector';
 
 export function createCadenceDefinitions(
   overrides: Partial<CadenceDefinitionsDocument> = {}

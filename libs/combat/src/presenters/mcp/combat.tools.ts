@@ -1,12 +1,12 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type { CadenceService } from '#domains/cadence/index.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { CadenceService } from '../../application/combat.service';
 import {
   characterSubjectRefInputSchema,
   nonEmptyStringInputSchema,
-  runtimeSubjectRefInputSchema
-} from './schemas.js';
-import { Tool } from './tool-decorator.js';
+  runtimeSubjectRefInputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 
 const cadenceScopeTypeSchema = z.enum(['session', 'encounter', 'combatant', 'character']);
 

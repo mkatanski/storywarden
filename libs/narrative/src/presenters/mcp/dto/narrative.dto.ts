@@ -1,7 +1,7 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#shared/visibility.js';
-import { narrativeRefKindSchema } from '#domains/narrative/index.js';
-import { stringOrNumberIdInputSchema } from '../schemas.js';
+import { visibilitySchema } from '@storywarden/shared/domain';
+import { narrativeRefKindSchema } from '../../../domain/narrative.types';
+import { stringOrNumberIdInputSchema } from '@storywarden/core/mcp';
 
 export const narrativeRegisterRefKindSchema = z.enum(['npc', 'location']);
 export const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);

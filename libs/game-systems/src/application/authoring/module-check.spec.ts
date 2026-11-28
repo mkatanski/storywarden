@@ -3,18 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { formatModuleDiagnostics, hasModuleErrors } from '#domains/game-system/diagnostics.js';
+import { expect } from '@storywarden/shared/testing';
+import { formatModuleDiagnostics, hasModuleErrors } from '../../domain/module-diagnostics';
 import {
   checkInstalledModules,
   checkSystemModuleRoot,
   formatModuleCheckRun,
   parseModuleTarget
-} from '#use-cases/authoring/checker.js';
+} from './module-check';
 import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
-} from './support/module-check-fixtures.js';
+} from '../../testing/module-check-fixtures';
 
 function writeModuleManifest(rootDir: string, lines: string[]) {
   writeFileSync(path.join(rootDir, 'module.yaml'), lines.join('\n'));
@@ -61,7 +61,7 @@ function createModuleRootWithAdvancementDerivedStateProvider(provider: string) {
 
 function createModuleRootWithCompendiumMissingCapability() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-missing-capability-'));
 
@@ -79,7 +79,7 @@ function createModuleRootWithCompendiumMissingCapability() {
 
 function createModuleRootWithCapabilityMissingCompendium() {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-missing-compendium-block-'));
 
@@ -258,7 +258,7 @@ describe('module diagnostics', () => {
 
   it('checks installed modules against the provider registry it is given', () => {
     const result = checkInstalledModules({
-      systemsRoot: new URL('../../../systems/', import.meta.url),
+      systemsRoot: new URL('../../../../../systems/', import.meta.url),
       target: parseModuleTarget('dnd5e-basic@1.0.0'),
       advancementProviders: {}
     });
@@ -303,7 +303,7 @@ describe('module diagnostics', () => {
 
   it('validates the richer reference module through checkInstalledModules', () => {
     const result = checkInstalledModules({
-      systemsRoot: new URL('../../../systems/', import.meta.url),
+      systemsRoot: new URL('../../../../../systems/', import.meta.url),
       target: parseModuleTarget('reference-adventure@0.1.0')
     });
 
@@ -318,7 +318,7 @@ describe('module diagnostics', () => {
 
   it('formats the installed module check output with both bundled modules', () => {
     const result = checkInstalledModules({
-      systemsRoot: new URL('../../../systems/', import.meta.url)
+      systemsRoot: new URL('../../../../../systems/', import.meta.url)
     });
 
     expect(formatModuleCheckRun(result)).toContain('reference-adventure@0.1.0');

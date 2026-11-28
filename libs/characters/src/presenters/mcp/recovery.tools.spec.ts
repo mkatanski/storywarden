@@ -1,10 +1,14 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import type { EventLog } from '#domains/audit/index.js';
-import { RecoveryTools, type RecoveryToolsDeps } from '#tools/recovery.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, fakeStoredCharacter, notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import {
+  expect,
+  createFakeEventLog,
+  fakeStoredCharacter,
+  notStubbed
+} from '@storywarden/shared/testing';
+import type { EventLog } from '@storywarden/audit';
+import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;

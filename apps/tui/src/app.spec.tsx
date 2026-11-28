@@ -1,12 +1,12 @@
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '#apps/tui/app.js';
-import { COMMAND_CATALOG } from '#apps/tui/commands/catalog.js';
-import type { TuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { FORCE_EXIT_HINT, THINKING_LABEL } from '#apps/tui/text.js';
-import { waitForFrame } from '../../support/wait-for-frame.js';
+import { App } from './app';
+import { COMMAND_CATALOG } from './commands/catalog';
+import type { TuiController } from './controller/create-controller';
+import type { Reply } from './controller/state';
+import { promiseTry } from '@storywarden/shared/util';
+import { FORCE_EXIT_HINT, THINKING_LABEL } from './text';
+import { waitForFrame } from './testing/wait-for-frame';
 
 type StubController = Pick<
   TuiController,

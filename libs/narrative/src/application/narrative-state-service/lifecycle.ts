@@ -1,11 +1,11 @@
-import type { NarrativePromotion } from '../relationship-state-repository.js';
-import type { NarrativeStateRecords } from './state-records.js';
+import type { NarrativePromotion } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { NarrativeStateRecords } from './state-records';
 import type {
   NarrativeStateRow,
   NarrativeStateServiceDeps,
   NarrativeStateType,
   NarrativeTerminalStatus
-} from './types.js';
+} from './types';
 
 export type PromoteNarrativeStateInput = {
   stateType: NarrativeStateType;

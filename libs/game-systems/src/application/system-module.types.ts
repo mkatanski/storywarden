@@ -3,12 +3,12 @@ import type {
   AdvancementDerivedActorStateConfig,
   EffectsDocument,
   ResourcesDocument
-} from '#domains/actors/index.js';
-import { safeJsonPointerPathSchema } from '#shared/json-pointer.js';
-import { capabilityDeclarationSchema } from './capabilities.js';
-import type { CadenceDefinitionsDocument } from '#domains/cadence/index.js';
-import type { NarrativeDefinitionsDocument } from '#domains/narrative/index.js';
-import type { ResolutionProfile } from '#domains/resolution/index.js';
+} from '@storywarden/characters';
+import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
+import { capabilityDeclarationSchema } from '../domain/capability.types';
+import type { CadenceDefinitionsDocument } from '@storywarden/combat';
+import type { NarrativeDefinitionsDocument } from '@storywarden/narrative';
+import type { ResolutionProfile } from '@storywarden/checks';
 import {
   authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
@@ -16,7 +16,7 @@ import {
   playBundleRecipeSchema,
   rulesSectionSchema,
   sourceCatalogDocumentSchema
-} from '#domains/rules/index.js';
+} from '@storywarden/rules';
 
 export const characterMappingsSchema = z
   .object({

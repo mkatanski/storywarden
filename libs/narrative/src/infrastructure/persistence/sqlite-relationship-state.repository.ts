@@ -1,19 +1,19 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   RelationshipStateCommands,
   type UpsertRelationshipStateInput
-} from './relationship-state-repository/commands.js';
-import { RelationshipStateQueries } from './relationship-state-repository/queries.js';
+} from './sqlite-relationship-state-repository/commands';
+import { RelationshipStateQueries } from './sqlite-relationship-state-repository/queries';
 import type {
   NarrativePromotion,
   RelationshipStateRow
-} from './relationship-state-repository/rows.js';
+} from './sqlite-relationship-state-repository/rows';
 
-export type { UpsertRelationshipStateInput } from './relationship-state-repository/commands.js';
+export type { UpsertRelationshipStateInput } from './sqlite-relationship-state-repository/commands';
 export type {
   NarrativePromotion,
   RelationshipStateRow
-} from './relationship-state-repository/rows.js';
+} from './sqlite-relationship-state-repository/rows';
 
 /**
  * The relationships between narrative refs of every campaign. A relationship is unique by its

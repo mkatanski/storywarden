@@ -1,7 +1,7 @@
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { localPlugin } from '../../eslint/no-type-import-injection.mjs';
+import { localPlugin } from '../../../eslint/no-type-import-injection.mjs';
 
 /**
  * Pins `local/no-type-import-injection`: a constructor parameter of a decorated class whose type

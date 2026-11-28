@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadCharacterStateDefinitions } from '#domains/actors/state/definition-loader.js';
+import { loadCharacterStateDefinitions } from './character-state-definitions.loader';
 
 function writeDefinitionFiles(resourcesYaml: string, effectsYaml: string) {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'character-state-definitions-'));

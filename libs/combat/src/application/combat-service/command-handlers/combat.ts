@@ -2,10 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type {
   ProgressionPayloadByKind,
   ProgressionRecordDraftByKind
-} from '../../progression-records.js';
-import type { CadenceDefinitionsDocument, CadenceMutationResult } from '../../types.js';
-import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch.js';
-import type { ProgressionCommitter } from '../commit.js';
+} from '../../../domain/progression-record.types';
+import type {
+  CadenceDefinitionsDocument,
+  CadenceMutationResult
+} from '../../../domain/combat.types';
+import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch';
+import type { ProgressionCommitter } from '../commit';
 import {
   assertEncounter,
   assertEncounterCombatant,
@@ -16,8 +19,8 @@ import {
   assertOpenSlot,
   assertRosterContainsCombatant,
   assertUniqueCombatantIds
-} from '../guards.js';
-import type { CadenceStateReader } from '../types.js';
+} from '../guards';
+import type { CadenceStateReader } from '../types';
 
 type CombatCommandKind =
   | 'start_combat'

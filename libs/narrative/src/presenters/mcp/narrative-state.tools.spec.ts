@@ -1,12 +1,11 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { NarrativeInfluenceTools, NarrativeStateTools } from '#tools/narrative.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { narrativeToolOutputs } from './tool-fixtures.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
-import { seedNarrativeState, type NarrativeToolsDeps } from './support/seed-narrative-state.js';
+import { defined, expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { NarrativeInfluenceTools } from './narrative-influence.tools';
+import { NarrativeStateTools } from './narrative-state.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { narrativeToolOutputs } from '../../testing/narrative-tool-outputs';
+import { seedNarrativeState, type NarrativeToolsDeps } from '../../testing/seed-narrative-state';
 
 const idSchema = z.object({ id: z.string() });
 

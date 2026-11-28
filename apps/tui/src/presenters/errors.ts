@@ -4,8 +4,8 @@ import type {
   NoActiveDraft,
   NoPlayableCharacter,
   SystemNotInstalled
-} from '#use-cases/index.js';
-import { CHARACTER_ONBOARDING_MESSAGE } from './messages.js';
+} from '@storywarden/play';
+import { CHARACTER_ONBOARDING_MESSAGE } from './messages';
 
 type PresentableUseCaseError =
   SystemNotInstalled | EmptyCampaignName | CampaignNotFound | NoPlayableCharacter | NoActiveDraft;

@@ -5,7 +5,7 @@ import {
   presentCampaignStatus,
   presentSessionEnd,
   presentSystems
-} from '#apps/tui/presenters/campaigns.js';
+} from './campaigns';
 
 describe('presentSystems', () => {
   it('reports no systems', () => {

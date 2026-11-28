@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin, type RolldownOptions } from 'rolldown';
 
-/** The SQL migrations, which `src/infra/db/database.ts` reads from a folder next to itself. */
-const MIGRATIONS_DIR = new URL('../../src/infra/db/migrations/', import.meta.url);
+/** The SQL migrations, which `libs/core/src/database/database.ts` reads from a folder next to itself. */
+const MIGRATIONS_DIR = new URL('../../libs/core/src/database/migrations/', import.meta.url);
 
 /**
  * Emits the migrations into `dist/migrations/`. Bundled, the database code's `import.meta.url` is
@@ -39,7 +39,7 @@ export function defineAppBundle({ input, external }: AppBundleOptions): Rolldown
     input,
     platform: 'node',
     // Oxc compiles decorators as the tsconfig says: legacy decorators, with their metadata.
-    tsconfig: '../../tsconfig.json',
+    tsconfig: 'tsconfig.json',
     external: (id) =>
       external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
     plugins: [copyMigrations()],

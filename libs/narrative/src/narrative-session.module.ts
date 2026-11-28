@@ -1,7 +1,7 @@
-import type { AuditModule } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { NarrativeInfluenceService } from './narrative-influence-service.js';
-import type { NarrativeModule } from './narrative-module.js';
+import type { AuditModule } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { NarrativeInfluenceService } from './application/narrative-influence.service';
+import type { NarrativeModule } from './narrative.module';
 
 /** The session the narrative session module is built for, and the transaction runner. */
 export type NarrativeSessionScope = {

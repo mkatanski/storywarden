@@ -5,9 +5,8 @@ import {
   createModuleDiagnostic,
   formatModuleDiagnostics,
   parseModuleTarget
-} from '#use-cases/index.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { toErrorMessage } from '#shared/error-message.js';
+} from '@storywarden/game-systems';
+import { promiseTry, toErrorMessage } from '@storywarden/shared/util';
 
 // The bundle, `apps/module-check/dist/main.js`, sits three folders below the workspace root, as
 // this file does in the source tree.

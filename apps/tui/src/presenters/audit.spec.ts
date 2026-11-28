@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presentAudit, presentTurnExplanation } from '#apps/tui/presenters/audit.js';
+import { presentAudit, presentTurnExplanation } from './audit';
 
 describe('presentAudit', () => {
   it('reports an empty audit', () => {

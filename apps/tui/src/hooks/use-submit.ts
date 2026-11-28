@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import type { Message } from './use-messages.js';
-import type { TuiController } from '../controller/create-controller.js';
-import { toErrorMessage } from '#shared/error-message.js';
+import type { Message } from './use-messages';
+import type { TuiController } from '../controller/create-controller';
+import { toErrorMessage } from '@storywarden/shared/util';
 
 type Dispatch = (action: { type: 'append'; message: Message }) => void;
 

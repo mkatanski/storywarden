@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { CharacterEffectExpiry } from '#domains/actors/state/character-effect-expiry.js';
-import type { EffectStateService } from '#domains/actors/state/effect-state-service.js';
+import { expect } from '@storywarden/shared/testing';
+import { CharacterEffectExpiry } from './character-effect-expiry';
+import type { EffectStateService } from './effect-state.service';
 
 const context = { kind: 'step_advanced', counter: 'round', amount: 1 } as const;
 const evaluation = {

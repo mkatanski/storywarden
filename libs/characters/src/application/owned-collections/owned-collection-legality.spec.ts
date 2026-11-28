@@ -1,10 +1,10 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import type { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import type { StoredRuntimeCharacter } from '#domains/actors/characters/character-repository.js';
-import { OwnedCollectionLegality } from '#domains/actors/owned-collections/collection-legality.js';
-import type { OwnedItemInstance } from '#domains/actors/owned-collections/types.js';
-import type { OwnedRuntimeCollectionsLookup } from '#domains/actors/ports.js';
+import { expect } from '@storywarden/shared/testing';
+import type { CharacterScope } from '../characters/character-scope';
+import type { StoredRuntimeCharacter } from '../../infrastructure/persistence/sqlite-character.repository';
+import { OwnedCollectionLegality } from './owned-collection-legality';
+import type { OwnedItemInstance } from '../../domain/owned-collection.types';
+import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
 
 const owner = { kind: 'character', id: 'pc_1' } as const;
 const bless = { kind: 'spell', id: 'bless' };

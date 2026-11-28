@@ -1,0 +1,17 @@
+{
+  "name": "@storywarden/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./domain": "./src/domain/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./util": "./src/util/index.ts"
+  },
+  "nx": {
+    "tags": [
+      "scope:shared",
+      "type:shared"
+    ]
+  }
+}

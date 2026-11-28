@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildGmLifecycleInput, buildGmTurnInput } from '#use-cases/live-session/gm/gm-input.js';
-import { baseGmLifecycleContext, baseGmRunContext } from '../../../support/gm-contexts.js';
+import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
+import { baseGmLifecycleContext, baseGmRunContext } from '../../../testing/gm-contexts';
 
 describe('buildGmTurnInput', () => {
   it('carries the player input, the prompt fragments, the policy and the session packet', () => {

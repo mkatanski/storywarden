@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { toErrorMessage } from '#shared/error-message.js';
-import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../diagnostics.js';
-import { moduleManifestSchema, type ModuleManifest } from '../types.js';
-import { parseYamlDocument } from './yaml-documents.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../../domain/module-diagnostics';
+import { moduleManifestSchema, type ModuleManifest } from '../../application/system-module.types';
+import { parseYamlDocument } from './yaml-documents';
 
 function formatZodIssues(error: z.ZodError) {
   return error.issues

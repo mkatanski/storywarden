@@ -1,22 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import { normalizeReasonCode } from './resource-state-service.js';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { normalizeReasonCode } from './resource-state.service';
 import type {
   RuntimeSubjectEffectRepository,
   RuntimeSubjectEffectStateRow
-} from './runtime-subject-effect-repository.js';
+} from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import {
   buildDefinitionMap,
   buildRuntimeDuration,
   getEffectDefinition
-} from './effect-state-service/definitions.js';
-import { assertActiveEffect, nowIso } from './effect-state-service/effect-rows.js';
+} from './effect-state-service/definitions';
+import { assertActiveEffect, nowIso } from './effect-state-service/effect-rows';
 import {
   assertValidDurationUpdate,
   evaluateActiveEffectExpiry,
   normalizeExpiryTargets
-} from './effect-state-service/expiry.js';
-import { parseEffectExpiryContext, parseEffectStateId } from './effect-state-service/schemas.js';
+} from './effect-state-service/expiry';
+import { parseEffectExpiryContext, parseEffectStateId } from './effect-state-service/schemas';
 import type {
   ApplyEffectInput,
   ApplyEffectResult,
@@ -26,14 +26,14 @@ import type {
   ExpireEffectsResult,
   RemoveEffectInput,
   RemoveEffectResult
-} from './effect-state-service/types.js';
-import type { EffectDefinition } from './types.js';
+} from './effect-state-service/types';
+import type { EffectDefinition } from '../../domain/character-state.types';
 
 export {
   parseEffectExpiryContext,
   parseEffectStateId,
   parseRuntimeDuration
-} from './effect-state-service/schemas.js';
+} from './effect-state-service/schemas';
 export type {
   ApplyEffectInput,
   ApplyEffectResult,
@@ -45,7 +45,7 @@ export type {
   RemoveEffectInput,
   RemoveEffectResult,
   RuntimeDuration
-} from './effect-state-service/types.js';
+} from './effect-state-service/types';
 
 /** The effect rows `EffectStateService` reads and writes. */
 type EffectRows = Pick<

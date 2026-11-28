@@ -1,4 +1,4 @@
-import type { CampaignInfo } from './api/views.js';
+import type { CampaignInfo } from './api/views.types';
 
 /** The campaign fields the use-case API exposes, from any row that carries them. */
 export function toCampaignInfo(campaign: CampaignInfo): CampaignInfo {

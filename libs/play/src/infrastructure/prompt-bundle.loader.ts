@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
 
 function readIfPresent(filePath: string) {
   return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').trim() : null;

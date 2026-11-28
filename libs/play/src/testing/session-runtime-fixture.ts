@@ -1,13 +1,12 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { defined } from './defined.js';
-import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { REPO_SYSTEMS_ROOT } from './systems-root.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
-import type { SessionScopeInput } from '#use-cases/scopes/session-scope.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { defined } from '@storywarden/shared/testing';
+import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { AppScope } from '../application/scopes/app.scope';
+import { CampaignScope } from '../application/scopes/campaign.scope';
+import type { SessionScopeInput } from '../application/scopes/session.scope';
 
 /**
  * A campaign and a session on a temp database, with the campaign scope built and a turn started,

@@ -5,17 +5,17 @@ import {
   runMigrations,
   type GameDb,
   type TransactionRunner
-} from '#infra/db/database.js';
-import { ActorsModule } from '#domains/actors/index.js';
-import { AuditModule } from '#domains/audit/index.js';
-import { CadenceModule } from '#domains/cadence/index.js';
+} from '@storywarden/core/database';
+import { ActorsModule } from '@storywarden/characters';
+import { AuditModule } from '@storywarden/audit';
+import { CadenceModule } from '@storywarden/combat';
 import {
   CampaignModule,
   CampaignStudioModule,
   type CampaignStudioScope
-} from '#domains/campaign/index.js';
-import { NarrativeModule } from '#domains/narrative/index.js';
-import { RulesModule } from '#domains/rules/index.js';
+} from '@storywarden/campaigns';
+import { NarrativeModule } from '@storywarden/narrative';
+import { RulesModule } from '@storywarden/rules';
 
 /**
  * The app scope: the database, its transaction runner, the database file and its directory, and

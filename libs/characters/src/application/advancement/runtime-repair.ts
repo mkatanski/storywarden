@@ -1,11 +1,14 @@
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
-} from '../characters/summary.js';
-import type { CharacterRepository } from '../characters/character-repository.js';
-import type { RuntimeCharacter } from '../characters/types.js';
-import type { AdvancementDerivedStateService } from './service.js';
-import type { AdvancementDerivedStateLookup, DerivedRuntimeCollectionsView } from '../ports.js';
+} from '../../domain/character-summary';
+import type { CharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import type { RuntimeCharacter } from '../../domain/character.types';
+import type { AdvancementDerivedStateService } from './advancement-derived-state.service';
+import type {
+  AdvancementDerivedStateLookup,
+  DerivedRuntimeCollectionsView
+} from '../ports/characters.ports';
 
 /**
  * What a rebuild uses of the derived-state service. Without `isEnabled`, a service counts as

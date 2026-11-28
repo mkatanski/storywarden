@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { collectOwnerAuditEntries } from '#domains/audit/turn-audit.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
+import { collectOwnerAuditEntries } from './owner-audit';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteExplanationRepository } from '../infrastructure/persistence/sqlite-explanation.repository';
+import { SqliteEventLog } from '../infrastructure/persistence/sqlite-event-log.repository';
+import { SqliteTurnRepository } from '../infrastructure/persistence/sqlite-turn.repository';
 
 describe('collectOwnerAuditEntries', () => {
   it('returns owner-visible hidden mechanics while excluding public chatter', () => {

@@ -1,4 +1,4 @@
-import type { Visibility } from '#shared/visibility.js';
+import type { Visibility } from '@storywarden/shared/domain';
 
 function getCreatedAt(entry: { createdAt?: string | null }) {
   return typeof entry.createdAt === 'string' ? entry.createdAt : null;

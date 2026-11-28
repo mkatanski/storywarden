@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createTuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
-import { presentTurnExplanation } from '#apps/tui/presenters/audit.js';
-import { presentPolicyDiff, presentPolicyShown } from '#apps/tui/presenters/session.js';
+import { createTuiController } from './create-controller';
+import type { Reply } from './state';
+import { presentTurnExplanation } from '../presenters/audit';
+import { presentPolicyDiff, presentPolicyShown } from '../presenters/session';
 import {
   ACTIVE_POLICY,
   createFakeCharacters,
   createFakeSession,
   createFakeStorywarden,
   type FakeSession
-} from './fake-storywarden.js';
+} from '../testing/fake-storywarden';
 
 const POLICY_USAGE =
   'Usage: /policy show | /policy diff <from> <to> | /policy set <path> <value> | /policy activate <version>';

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 
 const participationStatusSchema = z.enum(['active', 'removed', 'defeated']);
 

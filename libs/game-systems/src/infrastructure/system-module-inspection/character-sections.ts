@@ -1,10 +1,9 @@
-import { creationConfigSchema, loadCharacterStateDefinitions } from '#domains/actors/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
-import { compileJsonSchema } from '#shared/json-schema.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { ModuleManifest } from '../types.js';
-import { resolveReadableModulePath } from './module-paths.js';
-import { parseYamlDocument } from './yaml-documents.js';
+import { creationConfigSchema, loadCharacterStateDefinitions } from '@storywarden/characters';
+import { toErrorMessage, compileJsonSchema } from '@storywarden/shared/util';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { ModuleManifest } from '../../application/system-module.types';
+import { resolveReadableModulePath } from './module-paths';
+import { parseYamlDocument } from './yaml-documents';
 
 function validateCharacterSchemaDocument(
   sink: ModuleDiagnosticsSink,

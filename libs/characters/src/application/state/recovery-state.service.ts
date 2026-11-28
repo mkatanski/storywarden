@@ -1,15 +1,18 @@
 import { z } from 'zod';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import type { RemoveEffectResult, EffectStateService } from './effect-state-service.js';
-import type { ResourceMutationResult, ResourceStateService } from './resource-state-service.js';
-import { normalizeReasonCode } from './resource-state-service.js';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { RemoveEffectResult, EffectStateService } from './effect-state.service';
+import {
+  type ResourceMutationResult,
+  type ResourceStateService,
+  normalizeReasonCode
+} from './resource-state.service';
 import type {
   EffectDefinition,
   RecoveryDefinition,
   RecoveryResourceChange,
   ResourceDefinition
-} from './types.js';
+} from '../../domain/character-state.types';
 
 const nonEmptyStringSchema = z.string().trim().min(1);
 const positiveIntegerSchema = z.number().int().positive();

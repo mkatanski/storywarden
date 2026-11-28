@@ -1,8 +1,8 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { expect } from '../support/expect.js';
-import { nonEmptyStringInputSchema } from '#tools/schemas.js';
-import { invokeTool } from '#tools/tool-contract.js';
+import { expect } from '@storywarden/shared/testing';
+import { nonEmptyStringInputSchema } from './common.dto';
+import { invokeTool } from './tool-contract';
 
 const echoInput = z.object({ text: nonEmptyStringInputSchema });
 const echoOutput = z.object({ text: z.string() }).strict();

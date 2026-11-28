@@ -1,11 +1,11 @@
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
-import { parseRulesPack, type RulesPack } from './rules-pack.js';
-import { CompendiumLookup } from './rules-service/compendium-lookup.js';
-import { CompendiumSearch } from './rules-service/compendium-search.js';
-import { PackIndexer } from './rules-service/pack-indexing.js';
-import { PlayBundleBuilder } from './rules-service/play-bundle.js';
-import { RelatedRecords } from './rules-service/related-records.js';
-import { RulesSections } from './rules-service/rules-sections.js';
+import { runInTransaction, type GameDb } from '@storywarden/core/database';
+import { parseRulesPack, type RulesPack } from '../../application/rules-pack';
+import { CompendiumLookup } from './sqlite-rules-repository/compendium-lookup';
+import { CompendiumSearch } from './sqlite-rules-repository/compendium-search';
+import { PackIndexer } from './sqlite-rules-repository/pack-indexing';
+import { PlayBundleBuilder } from './sqlite-rules-repository/play-bundle';
+import { RelatedRecords } from './sqlite-rules-repository/related-records';
+import { RulesSections } from './sqlite-rules-repository/rules-sections';
 import type {
   BuildPlayBundleInput,
   CompendiumLookupInput,
@@ -16,7 +16,7 @@ import type {
   RulesSearchOptions,
   RulesSectionResult,
   SearchCompendiumInput
-} from './rules-service/types.js';
+} from './sqlite-rules-repository/types';
 
 export type {
   BuildPlayBundleInput,
@@ -31,7 +31,7 @@ export type {
   RulesSectionRecord,
   RulesSectionResult,
   SearchCompendiumInput
-} from './rules-service/types.js';
+} from './sqlite-rules-repository/types';
 
 /**
  * Indexes rules packs into SQLite and answers rules and compendium lookups. Compendium lookups

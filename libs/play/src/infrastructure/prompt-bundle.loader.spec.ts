@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePromptBundle } from '#use-cases/live-session/gm/prompt-resolver.js';
+import { resolvePromptBundle } from './prompt-bundle.loader';
 
 describe('resolvePromptBundle', () => {
   it('prefers campaign overrides and otherwise uses the module locale file', () => {
     const bundle = resolvePromptBundle({
-      campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+      campaignDir: new URL(
+        '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+        import.meta.url
+      ),
       locale: 'pl',
       modulePromptsRoot: new URL(
         '../../../../systems/example-fantasy/0.2.0/prompts/',
@@ -20,7 +23,10 @@ describe('resolvePromptBundle', () => {
 
   it('falls back to the module default locale when a locale fragment is missing', () => {
     const bundle = resolvePromptBundle({
-      campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+      campaignDir: new URL(
+        '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+        import.meta.url
+      ),
       locale: 'fr',
       modulePromptsRoot: new URL(
         '../../../../systems/example-fantasy/0.2.0/prompts/',
@@ -36,7 +42,10 @@ describe('resolvePromptBundle', () => {
   it('errors deterministically when a fragment is missing from every location', () => {
     expect(() =>
       resolvePromptBundle({
-        campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+        campaignDir: new URL(
+          '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+          import.meta.url
+        ),
         locale: 'pl',
         modulePromptsRoot: new URL(
           '../../../../systems/example-fantasy/0.2.0/prompts/',
@@ -50,7 +59,10 @@ describe('resolvePromptBundle', () => {
 
   it('loads optional lifecycle fragments when present and ignores them when absent', () => {
     const bundle = resolvePromptBundle({
-      campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+      campaignDir: new URL(
+        '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+        import.meta.url
+      ),
       locale: 'en',
       modulePromptsRoot: new URL(
         '../../../../systems/example-fantasy/0.2.0/prompts/',
@@ -69,7 +81,10 @@ describe('resolvePromptBundle', () => {
   it('rejects locales that are not a single safe path segment', () => {
     expect(() =>
       resolvePromptBundle({
-        campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+        campaignDir: new URL(
+          '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+          import.meta.url
+        ),
         locale: '../outside',
         modulePromptsRoot: new URL(
           '../../../../systems/example-fantasy/0.2.0/prompts/',

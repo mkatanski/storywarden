@@ -1,46 +1,46 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   CombatantSlotStateTable,
   type CombatantSlotState
-} from './cadence-state-repository/combatant-slot-state.js';
+} from './sqlite-combat-state-repository/combatant-slot-state';
 import {
   CombatantStateTable,
   type EncounterCombatantState
-} from './cadence-state-repository/combatant-state.js';
+} from './sqlite-combat-state-repository/combatant-state';
 import {
   CounterStateTable,
   type CounterKey,
   type CounterState
-} from './cadence-state-repository/counter-state.js';
+} from './sqlite-combat-state-repository/counter-state';
 import {
   ElapsedStateTable,
   type ElapsedIncrement,
   type ElapsedKey,
   type ElapsedState
-} from './cadence-state-repository/elapsed-state.js';
+} from './sqlite-combat-state-repository/elapsed-state';
 import {
   EncounterStateTable,
   type EncounterState
-} from './cadence-state-repository/encounter-state.js';
-import { RestStateTable, type RestState } from './cadence-state-repository/rest-state.js';
+} from './sqlite-combat-state-repository/encounter-state';
+import { RestStateTable, type RestState } from './sqlite-combat-state-repository/rest-state';
 import {
   SessionStateTable,
   type SessionCadenceState
-} from './cadence-state-repository/session-state.js';
-import { TravelStateTable, type TravelState } from './cadence-state-repository/travel-state.js';
+} from './sqlite-combat-state-repository/session-state';
+import { TravelStateTable, type TravelState } from './sqlite-combat-state-repository/travel-state';
 
-export type { CombatantSlotState } from './cadence-state-repository/combatant-slot-state.js';
-export type { EncounterCombatantState } from './cadence-state-repository/combatant-state.js';
-export type { CounterKey, CounterState } from './cadence-state-repository/counter-state.js';
+export type { CombatantSlotState } from './sqlite-combat-state-repository/combatant-slot-state';
+export type { EncounterCombatantState } from './sqlite-combat-state-repository/combatant-state';
+export type { CounterKey, CounterState } from './sqlite-combat-state-repository/counter-state';
 export type {
   ElapsedIncrement,
   ElapsedKey,
   ElapsedState
-} from './cadence-state-repository/elapsed-state.js';
-export type { EncounterState } from './cadence-state-repository/encounter-state.js';
-export type { RestState } from './cadence-state-repository/rest-state.js';
-export type { SessionCadenceState } from './cadence-state-repository/session-state.js';
-export type { TravelState } from './cadence-state-repository/travel-state.js';
+} from './sqlite-combat-state-repository/elapsed-state';
+export type { EncounterState } from './sqlite-combat-state-repository/encounter-state';
+export type { RestState } from './sqlite-combat-state-repository/rest-state';
+export type { SessionCadenceState } from './sqlite-combat-state-repository/session-state';
+export type { TravelState } from './sqlite-combat-state-repository/travel-state';
 
 /**
  * The projected cadence state of every session: the session pointers, elapsed time, counters,

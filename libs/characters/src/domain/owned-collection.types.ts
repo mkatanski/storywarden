@@ -1,5 +1,5 @@
-import type { PackScopedRef } from '#domains/rules/index.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 
 /** The owner of a collection: only characters own items and prepared powers. */
 export type CharacterOwnerRef = Extract<RuntimeSubjectRef, { kind: 'character' }>;

@@ -1,5 +1,4 @@
-import { playModeSchema } from '#domains/campaign/index.js';
-import type { PlayMode } from '#domains/campaign/index.js';
+import { playModeSchema, type PlayMode } from '@storywarden/campaigns';
 
 export const PLAY_MODES: readonly PlayMode[] = playModeSchema.options;
 

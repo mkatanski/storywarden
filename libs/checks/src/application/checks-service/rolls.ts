@@ -1,5 +1,9 @@
-import { rollDice } from '../dice.js';
-import type { ParticipantRequest, ResolutionSpecialFlag, ResolutionVisibility } from '../types.js';
+import { rollDice } from '../../domain/dice';
+import type {
+  ParticipantRequest,
+  ResolutionSpecialFlag,
+  ResolutionVisibility
+} from '../../domain/check.types';
 
 type RolledParticipantRequest = Extract<ParticipantRequest, { source: 'rolled' | 'hidden_roll' }>;
 

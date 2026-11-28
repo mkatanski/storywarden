@@ -1,6 +1,6 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { main as runModuleCheckCli } from '#apps/module-check/main.js';
+import { expect } from '@storywarden/shared/testing';
+import { main as runModuleCheckCli } from './main';
 
 describe('module-check app', () => {
   it('checks a module of the workspace systems folder', async () => {

@@ -1,8 +1,8 @@
-import { useMouse } from './use-mouse.js';
-import type { ScrollbackViewport } from './use-scrollback-viewport.js';
-import type { SelectionTracking } from './use-selection-tracking.js';
-import { extractSelection } from '../mouse/extract-selection.js';
-import { buildOsc52 } from '../mouse/osc52.js';
+import { useMouse } from './use-mouse';
+import type { ScrollbackViewport } from './use-scrollback-viewport';
+import type { SelectionTracking } from './use-selection-tracking';
+import { extractSelection } from '../mouse/extract-selection';
+import { buildOsc52 } from '../mouse/osc52';
 
 /** Width of the role label ("you ▸ ") in front of every scrollback line. */
 const LABEL_WIDTH = 6;

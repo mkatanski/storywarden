@@ -1,15 +1,15 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
-import { NarrativeStateService } from '#domains/narrative/service.js';
-import type { NarrativeDefinitionsDocument } from '#domains/narrative/types.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
+import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { NarrativeRefResolver } from './narrative-ref-resolver';
+import { NarrativeStateService } from './narrative-state.service';
+import type { NarrativeDefinitionsDocument } from '../domain/narrative.types';
 
 function createNarrativeDefinitions(): NarrativeDefinitionsDocument {
   return {

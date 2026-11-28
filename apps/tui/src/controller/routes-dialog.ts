@@ -1,8 +1,8 @@
-import { parsePlayMode, type Storywarden, type SystemSummary } from '#use-cases/index.js';
-import type { ParsedCommand } from '../commands/parse-command.js';
-import { presentUseCaseError } from '../presenters/errors.js';
-import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages.js';
-import { answer, systemReply, type RouteResult, type TuiState } from './state.js';
+import { parsePlayMode, type Storywarden, type SystemSummary } from '@storywarden/play';
+import type { ParsedCommand } from '../commands/parse-command';
+import { presentUseCaseError } from '../presenters/errors';
+import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages';
+import { answer, systemReply, type RouteResult, type TuiState } from './state';
 
 type DialogState = Extract<TuiState, { kind: 'dialog' }>;
 

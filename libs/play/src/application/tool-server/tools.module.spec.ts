@@ -1,14 +1,13 @@
 import { afterAll, describe, it } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
+import { defined, expect } from '@storywarden/shared/testing';
 import {
   closeSessionFixtures,
   createSessionFixture,
   sessionInput
-} from '../support/session-runtime-fixture.js';
-import { SessionScope } from '#use-cases/scopes/session-scope.js';
-import { toolFixtures } from './tool-fixtures.js';
+} from '../../testing/session-runtime-fixture';
+import { SessionScope } from '../scopes/session.scope';
+import { toolFixtures } from '../../testing/tool-fixtures';
 
 // Every tool of a session with a turn context, in registration order, as the tools module lists
 // them. The table holds tool-class instances, so it needs a session to be built.

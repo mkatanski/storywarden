@@ -1,4 +1,4 @@
-import type { LoadedCompendiumValidationBundle } from './types.js';
+import type { LoadedCompendiumValidationBundle } from './types';
 
 /** Lookup tables over one compendium bundle, shared by the rule and compendium integrity checks. */
 export type CompendiumIndex = ReturnType<typeof indexCompendiumBundle>;

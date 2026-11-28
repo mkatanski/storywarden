@@ -1,13 +1,14 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { ResolutionResult, ResolutionService } from '#domains/resolution/index.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { EventLog } from '@storywarden/audit';
+import type { ResolutionResult } from '../../domain/check.types';
+import type { ResolutionService } from '../../application/checks.service';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
-  runtimeSubjectRefOutputSchema
-} from './schemas.js';
-import { Tool } from './tool-decorator.js';
+  runtimeSubjectRefOutputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 
 const resolutionVisibilitySchema = z.enum(['public', 'hidden']);
 

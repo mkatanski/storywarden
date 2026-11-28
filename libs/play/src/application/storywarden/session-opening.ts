@@ -1,11 +1,11 @@
-import type { EnvInput } from '#infra/config/env.js';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import type { SessionRepository } from '#domains/campaign/index.js';
-import type { Narration } from '../api/views.js';
-import { openLiveSession, type LiveSession } from '../bootstrap.js';
-import type { AppScope } from '../scopes/index.js';
-import { loadInstalledSystem, resolveAdvancementLookup } from './systems.js';
-import type { CampaignRecord, StorywardenOptions } from './types.js';
+import type { EnvInput } from '@storywarden/core/config';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import type { SessionRepository } from '@storywarden/campaigns';
+import type { Narration } from '../api/views.types';
+import { openLiveSession, type LiveSession } from '../bootstrap';
+import type { AppScope } from '../scopes';
+import { loadInstalledSystem, resolveAdvancementLookup } from './systems';
+import type { CampaignRecord, StorywardenOptions } from './storywarden.types';
 
 export type SessionOpeningDeps = {
   env: EnvInput;

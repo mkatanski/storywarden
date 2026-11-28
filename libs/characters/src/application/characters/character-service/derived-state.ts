@@ -1,6 +1,12 @@
-import type { CompiledCharacterDerivedState, DerivedRuntimeCollectionsView } from '../../ports.js';
-import { mergeCharacterSummaryIntoDerivedCache, summarizeModuleSheet } from '../summary.js';
-import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types.js';
+import type {
+  CompiledCharacterDerivedState,
+  DerivedRuntimeCollectionsView
+} from '../../ports/characters.ports';
+import {
+  mergeCharacterSummaryIntoDerivedCache,
+  summarizeModuleSheet
+} from '../../../domain/character-summary';
+import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types';
 
 export type DerivedStateCompilerDeps = Pick<
   CharacterServiceDeps,

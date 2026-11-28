@@ -1,14 +1,21 @@
-import type { CadenceCommand, CadenceMutationResult, CadenceSnapshot } from './types.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { dispatchCadenceCommand, type CadenceCommandHandlers } from './service/command-dispatch.js';
-import { CombatCommands } from './service/command-handlers/combat.js';
-import { RestCommands } from './service/command-handlers/rest.js';
-import { TimeAndTravelCommands } from './service/command-handlers/time-and-travel.js';
-import { ProgressionCommitter } from './service/commit.js';
-import { ProgressionSideEffects } from './service/side-effects.js';
-import type { CadenceServiceDeps } from './service/types.js';
+import type {
+  CadenceCommand,
+  CadenceMutationResult,
+  CadenceSnapshot
+} from '../domain/combat.types';
+import { promiseTry } from '@storywarden/shared/util';
+import {
+  dispatchCadenceCommand,
+  type CadenceCommandHandlers
+} from './combat-service/command-dispatch';
+import { CombatCommands } from './combat-service/command-handlers/combat';
+import { RestCommands } from './combat-service/command-handlers/rest';
+import { TimeAndTravelCommands } from './combat-service/command-handlers/time-and-travel';
+import { ProgressionCommitter } from './combat-service/commit';
+import { ProgressionSideEffects } from './combat-service/side-effects';
+import type { CadenceServiceDeps } from './combat-service/types';
 
-export type { CadenceServiceDeps } from './service/types.js';
+export type { CadenceServiceDeps } from './combat-service/types';
 
 /**
  * Runs one session's cadence commands. Each command is checked against the cadence state and

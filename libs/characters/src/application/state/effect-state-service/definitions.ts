@@ -1,5 +1,5 @@
-import type { EffectDefinition } from '../types.js';
-import type { RuntimeDuration } from './types.js';
+import type { EffectDefinition } from '../../../domain/character-state.types';
+import type { RuntimeDuration } from './types';
 
 export function buildDefinitionMap(effectDefinitions: EffectDefinition[]) {
   return new Map(effectDefinitions.map((definition) => [definition.id, definition] as const));

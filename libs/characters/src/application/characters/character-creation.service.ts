@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import YAML from 'yaml';
 import { z } from 'zod';
-import { safeJsonPointerPathSchema, setPointer } from '#shared/json-pointer.js';
-import type { CharacterCreationDraft } from './creation-types.js';
-import { CreationStepHasNoOptionsError } from './creation-errors.js';
-import type { CharacterSchemaValidator } from './schema-validator.js';
+import { safeJsonPointerPathSchema, setPointer } from '@storywarden/shared/util';
+import type { CharacterCreationDraft } from '../../domain/character-creation.types';
+import { CreationStepHasNoOptionsError } from '../../domain/creation-step-has-no-options.error';
+import type { CharacterSchemaValidator } from '../../infrastructure/character-schema-validator';
 
 export const creationOperationSchema = z
   .object({

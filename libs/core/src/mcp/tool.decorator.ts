@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import { invokeTool, type ToolContract } from './tool-contract.js';
+import { invokeTool, type ToolContract } from './tool-contract';
 
 /** What `@Tool` declares about one tool method. */
 export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject, This extends object> = {

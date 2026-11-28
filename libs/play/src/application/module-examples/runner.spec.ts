@@ -3,14 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
+import { expect } from '@storywarden/shared/testing';
 import {
+  loadSystemModule,
   loadModuleExampleEntries,
   loadModuleExamples,
-  runModuleExamples
-} from '#use-cases/authoring/examples.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+  builtInAdvancementProviders
+} from '@storywarden/game-systems';
+import { runModuleExamples } from './runner';
 
 function createExamplesDir() {
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-examples-'));
@@ -24,7 +24,7 @@ function createExamplesDir() {
 describe('module examples', () => {
   it('loads authoring-only resolution examples and executes them against real services', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const examplesDir = createExamplesDir();
@@ -89,11 +89,11 @@ describe('module examples', () => {
 
   it('runs all approved example kinds from the richer reference module', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/reference-adventure/0.1.0/', import.meta.url),
+      new URL('../../../../../systems/reference-adventure/0.1.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const examplesDir = fileURLToPath(
-      new URL('../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
+      new URL('../../../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
     );
     const examples = loadModuleExamples(examplesDir);
     const results = await runModuleExamples(system, examplesDir, examples);
@@ -483,7 +483,7 @@ describe('module examples', () => {
 
   it('isolates runtime failures per example instead of aborting the batch', async () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 

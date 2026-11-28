@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { gmSessionPaths } from '#use-cases/live-session/gm/paths.js';
+import { gmSessionPaths } from './paths';
 
 describe('gmSessionPaths', () => {
   it('puts the work directory and the turn context file under the data directory', () => {

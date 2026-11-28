@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildGmEnginePolicy,
-  buildGmPolicySummary
-} from '#domains/campaign/policy/policy-summary.js';
-import type { CampaignPolicy } from '#domains/campaign/policy/types.js';
+import { buildGmEnginePolicy, buildGmPolicySummary } from './policy-summary';
+import type { CampaignPolicy } from './policy.types';
 
 const policy: CampaignPolicy = {
   schemaVersion: 1,

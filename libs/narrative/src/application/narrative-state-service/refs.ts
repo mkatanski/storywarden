@@ -1,5 +1,5 @@
-import type { NarrativeRefRow } from '../narrative-ref-repository.js';
-import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
+import type { NarrativeRefRow } from '../../infrastructure/persistence/sqlite-narrative-ref.repository';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type RegisterNarrativeRefInput = {
   refKind: 'npc' | 'location';

@@ -1,4 +1,4 @@
-import type { RequestedClassification, ResolutionClassification } from '../types.js';
+import type { RequestedClassification, ResolutionClassification } from '../../domain/check.types';
 
 export function resolveClassification(
   passed: boolean,

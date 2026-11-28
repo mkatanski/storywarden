@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadCampaignPolicy } from '#domains/campaign/policy/policy-loader.js';
+import { loadCampaignPolicy } from './campaign-policy.loader';
 
 describe('loadCampaignPolicy', () => {
   it('loads the richer versioned campaign policy shape', () => {
     const policy = loadCampaignPolicy({
-      campaignDir: new URL('../../../fixtures/campaign-alpha/', import.meta.url),
+      campaignDir: new URL('../testing/fixtures/campaign-alpha/', import.meta.url),
       version: 2
     });
 
@@ -32,7 +32,7 @@ describe('loadCampaignPolicy', () => {
   it('rejects unknown top-level fields in the policy file', () => {
     expect(() =>
       loadCampaignPolicy({
-        campaignDir: new URL('../../../fixtures/campaign-invalid/', import.meta.url),
+        campaignDir: new URL('../testing/fixtures/campaign-invalid/', import.meta.url),
         version: 2
       })
     ).toThrow(/unrecognized_keys|unexpected|Zod/i);
@@ -41,7 +41,7 @@ describe('loadCampaignPolicy', () => {
   it('rejects a policy file when the YAML version does not match the requested version', () => {
     expect(() =>
       loadCampaignPolicy({
-        campaignDir: new URL('../../../fixtures/campaign-version-mismatch/', import.meta.url),
+        campaignDir: new URL('../testing/fixtures/campaign-version-mismatch/', import.meta.url),
         version: 2
       })
     ).toThrow(/Policy version mismatch/i);

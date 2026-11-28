@@ -1,7 +1,7 @@
 import { Chalk } from 'chalk';
 import { Marked } from 'marked';
 import { markedTerminal } from 'marked-terminal';
-import { terminalSize } from '../terminal-size.js';
+import { terminalSize } from '../terminal-size';
 
 const MAX_BYTES = 8 * 1024;
 

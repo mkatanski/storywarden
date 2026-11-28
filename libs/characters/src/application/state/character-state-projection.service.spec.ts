@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
-import type { EffectsDocument, ResourcesDocument } from '#domains/actors/state/types.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { defined } from '../../../support/defined.js';
+import { CharacterStateProjectionService } from './character-state-projection.service';
+import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { defined } from '@storywarden/shared/testing';
 
 function createContext() {
   const db = createDatabase(':memory:');

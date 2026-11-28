@@ -1,5 +1,5 @@
-import { buildGmInstructions, buildGmLifecycleInstructions } from './instructions.js';
-import type { GmLifecycleContext, GmRunContext } from './types.js';
+import { buildGmInstructions, buildGmLifecycleInstructions } from './instructions';
+import type { GmLifecycleContext, GmRunContext } from './gm.types';
 
 function buildLocaleSection(enginePolicy: GmRunContext['enginePolicy']) {
   return typeof enginePolicy.locale === 'string' && enginePolicy.locale.length > 0

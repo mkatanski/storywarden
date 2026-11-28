@@ -1,6 +1,9 @@
-import type { CharacterRepository, StoredRuntimeCharacter } from './character-repository.js';
-import { isCharacterInScope, type ScopeCoordinates } from './scope.js';
-import type { CharacterSummary } from './types.js';
+import type {
+  CharacterRepository,
+  StoredRuntimeCharacter
+} from '../../infrastructure/persistence/sqlite-character.repository';
+import { isCharacterInScope, type ScopeCoordinates } from '../../domain/scope-coordinates';
+import type { CharacterSummary } from '../../domain/character.types';
 
 /**
  * Every character lookup the runtime makes, bound to one campaign and its pinned module version.

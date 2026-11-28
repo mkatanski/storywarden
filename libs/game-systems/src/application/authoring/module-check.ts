@@ -1,17 +1,19 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import { discoverInstalledModules } from '../../infrastructure/module-discovery';
 import {
-  discoverInstalledModules,
   formatModuleDiagnostics,
   hasModuleErrors,
-  type ModuleDiagnostic,
+  type ModuleDiagnostic
+} from '../../domain/module-diagnostics';
+import {
   inspectSystemModule,
   type SystemModuleInspection
-} from '#domains/game-system/index.js';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
-import { builtInAdvancementProviders } from '../scopes/index.js';
-import { validateLoadedModuleExamples } from './examples/module-examples.js';
+} from '../../infrastructure/system-module-inspection';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { validateLoadedModuleExamples } from './examples/module-examples';
 
 export type ModuleTarget = {
   id: string;

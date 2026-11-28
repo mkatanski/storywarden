@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { EntityBlueprintRef } from './types.js';
-import type { GameDb } from '#infra/db/database.js';
-import type { InstantiatedEncounterEntity } from './types.js';
-import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import type {
+  EntityBlueprintRef,
+  InstantiatedEncounterEntity
+} from '../../domain/encounter-entity.types';
+import {
+  type GameDb,
+  parseJsonColumn,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 
 const encounterEntityRowSchema = z.object({
   id: z.string(),

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 /**
  * Copies `example-fantasy@0.2.0` under `systemsRoot` as a new module with the advancement-derived
@@ -11,7 +12,7 @@ import YAML from 'yaml';
 export async function createCapabilityEnabledSystem(systemsRoot: string) {
   const systemId = `advancement-derived-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const systemVersion = '0.0.1';
-  const sourceRoot = path.join(process.cwd(), 'systems', 'example-fantasy', '0.2.0');
+  const sourceRoot = path.join(REPO_SYSTEMS_ROOT, 'example-fantasy', '0.2.0');
   const targetRoot = path.join(systemsRoot, systemId, systemVersion);
   const modulePath = path.join(targetRoot, 'module.yaml');
 

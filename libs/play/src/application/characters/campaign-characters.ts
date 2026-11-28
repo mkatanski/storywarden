@@ -4,12 +4,12 @@ import {
   type CharacterCreationDraft,
   type CharacterReconciliationRecorder,
   type CharacterStateReconciliation
-} from '#domains/actors/index.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { CampaignCharacters } from '../api/handles.js';
-import type { CharacterDraftView } from '../api/views.js';
-import { commitCharacterReconciliation } from './character-persistence.js';
+} from '@storywarden/characters';
+import type { EventLog } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { CampaignCharacters } from '../api/handles.types';
+import type { CharacterDraftView } from '../api/views.types';
+import { commitCharacterReconciliation } from './character-persistence';
 
 export type CharacterSessionContext = {
   sessionId: string;

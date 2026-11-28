@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { discoverInstalledModules } from '#domains/game-system/discovery.js';
+import { discoverInstalledModules } from './module-discovery';
 
 describe('discoverInstalledModules', () => {
   it('finds versioned modules under systems/<id>/<version>', () => {
-    const modules = discoverInstalledModules(new URL('../../../systems', import.meta.url));
+    const modules = discoverInstalledModules(new URL('../../../../systems', import.meta.url));
 
     expect(modules).toEqual(
       expect.arrayContaining([

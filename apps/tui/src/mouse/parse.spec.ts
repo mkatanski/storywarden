@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMouseEvents } from '#apps/tui/mouse/parse.js';
+import { parseMouseEvents } from './parse';
 
 describe('parseMouseEvents', () => {
   it('returns an empty array for input with no SGR mouse sequence', () => {

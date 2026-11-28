@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { PlayMode } from '../types.js';
+import type { PlayMode } from '../domain/play-mode.types';
 import {
   isPathInside,
   PathEscapeError,
   resolveContainedRealPath
-} from '#infra/filesystem/contained-path.js';
+} from '@storywarden/core/filesystem';
 
 type Draft = {
   slug: string;

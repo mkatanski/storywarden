@@ -1,11 +1,15 @@
-// Public API of the audit domain. Code outside src/domains/audit/ imports only from here.
+// Public API of the audit library. Code outside libs/audit/ imports only from here.
 // It exports the module, the interfaces and data types, and pure functions. Only the module
-// constructs the `Sqlite*` classes, so they are not exported.
-export { AuditModule } from './audit-module.js';
-export type { EventLog } from './event-log.js';
-export { buildTurnExplanationDossier } from './explain-turn.js';
-export type { CreateExplanationInput, ExplanationRepository } from './explanation-repository.js';
-export { collectOwnerAuditEntries } from './turn-audit.js';
+// constructs the `Sqlite*` classes, so they are not exported; specs import them from the `testing`
+// entry point.
+export { AuditModule } from './audit.module';
+export type { EventLog } from './infrastructure/persistence/sqlite-event-log.repository';
+export { buildTurnExplanationDossier } from './domain/turn-explanation-dossier';
+export type {
+  CreateExplanationInput,
+  ExplanationRepository
+} from './infrastructure/persistence/sqlite-explanation.repository';
+export { collectOwnerAuditEntries } from './domain/owner-audit';
 export type {
   CompleteTurnInput,
   FailTurnInput,
@@ -14,10 +18,10 @@ export type {
   StartTurnInput,
   TurnRecord,
   TurnRepository
-} from './turn-repository.js';
+} from './infrastructure/persistence/sqlite-turn.repository';
 export type {
   AuditEventEntry,
   EventMetadata,
   OwnerAuditEntry,
   TurnExplanationDossier
-} from './types.js';
+} from './domain/audit.types';

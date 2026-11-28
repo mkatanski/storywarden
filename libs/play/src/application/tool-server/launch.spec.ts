@@ -3,17 +3,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { BUILT_MCP_SERVER_ENTRY } from '../../support/app-paths.js';
-import { expect } from '../../support/expect.js';
-import {
-  buildMcpServerLaunch,
-  parseMcpServerArgs,
-  type McpServerProcessOptions
-} from '#use-cases/tool-server/launch.js';
-import {
-  readTurnContextMetadata,
-  writeTurnContext
-} from '#use-cases/tool-server/turn-context-file.js';
+import { BUILT_MCP_SERVER_ENTRY } from '../../testing/app-paths';
+import { expect } from '@storywarden/shared/testing';
+import { buildMcpServerLaunch, parseMcpServerArgs, type McpServerProcessOptions } from './launch';
+import { readTurnContextMetadata, writeTurnContext } from '../../infrastructure/turn-context-file';
 
 const tempDirs: string[] = [];
 

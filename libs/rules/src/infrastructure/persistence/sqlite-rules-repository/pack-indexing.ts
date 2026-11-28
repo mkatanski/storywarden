@@ -1,5 +1,5 @@
-import type { GameDb } from '#infra/db/database.js';
-import type { ParsedRulesPack } from '../rules-pack.js';
+import type { GameDb } from '@storywarden/core/database';
+import type { ParsedRulesPack } from '../../../application/rules-pack';
 
 type PackCompendiumRecord = ParsedRulesPack['compendium']['records'][number];
 

@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { AppScope } from '../scopes/app.scope';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 // Records every app scope the use cases open, so a test can check that it was closed again.
 const openAppScope = vi.spyOn(AppScope, 'open');

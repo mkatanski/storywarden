@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runtimeSubjectRefSchema } from '#domains/actors/runtime-subject.js';
+import { runtimeSubjectRefSchema } from './runtime-subject';
 
 describe('runtimeSubjectRefSchema', () => {
   it('accepts character and encounter_entity subject refs', () => {

@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
 import {
+  runInTransaction,
+  type GameDb,
   prepareExistsQuery,
   prepareRowQuery,
   type ExistsQuery,
   type RowQuery
-} from '#infra/db/row-query.js';
+} from '@storywarden/core/database';
 
 export type SyncActivePolicyVersionInput = {
   id: string;

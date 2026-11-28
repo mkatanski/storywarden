@@ -1,5 +1,5 @@
-import type { CampaignModule } from './campaign-module.js';
-import { StudioService, type StudioServiceDeps } from './drafts/studio-service.js';
+import type { CampaignModule } from './campaigns.module';
+import { StudioService, type StudioServiceDeps } from './application/studio.service';
 
 /** The campaign the studio drafts for, its draft generator, and whether drafts go to canon. */
 export type CampaignStudioScope = {

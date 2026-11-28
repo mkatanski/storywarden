@@ -1,6 +1,6 @@
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { ModuleManifest } from '../types.js';
-import { resolveReadableModulePath } from './module-paths.js';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { ModuleManifest } from '../../application/system-module.types';
+import { resolveReadableModulePath } from './module-paths';
 
 /** Resolves `prompts.root`, the directory prompt fragments load from. */
 export function resolvePromptsRoot(manifest: ModuleManifest, sink: ModuleDiagnosticsSink) {

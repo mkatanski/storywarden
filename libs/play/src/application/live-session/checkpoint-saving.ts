@@ -1,6 +1,6 @@
-import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '#domains/campaign/index.js';
-import { promiseTry } from '#shared/promise-try.js';
-import type { CampaignScope } from '../scopes/index.js';
+import { buildCheckpointSnapshot, DEFAULT_SCENE_STATE } from '@storywarden/campaigns';
+import { promiseTry } from '@storywarden/shared/util';
+import type { CampaignScope } from '../scopes';
 
 /**
  * Saves a checkpoint of the session's party, recap, recent dialogue and scene under `label`,

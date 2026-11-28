@@ -1,6 +1,5 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import { relationshipStateRowSchema, type RelationshipStateRow } from './rows.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { relationshipStateRowSchema, type RelationshipStateRow } from './rows';
 
 /** Relationship reads, prepared once, when the repository is created. */
 export class RelationshipStateQueries {

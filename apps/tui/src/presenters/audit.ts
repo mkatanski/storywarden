@@ -1,4 +1,4 @@
-import type { AuditEntry, TurnExplanationDossier } from '#use-cases/index.js';
+import type { AuditEntry, TurnExplanationDossier } from '@storywarden/play';
 
 export function presentAudit(entries: AuditEntry[]): string {
   if (entries.length === 0) {

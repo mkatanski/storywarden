@@ -2,18 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { dnd5eSrdV1Provider } from '#plugins/dnd5e-srd-v1/index.js';
-import type { RuntimeSubjectResourceStateRow } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
-import { defined } from '../../support/defined.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
+import type { RuntimeSubjectResourceStateRow } from '@storywarden/characters';
+import { loadSystemModule } from '../infrastructure/system-module.loader';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { defined } from '@storywarden/shared/testing';
+import { builtInAdvancementProviders } from '../infrastructure/built-in-advancement-providers';
 
 // Shared fixtures for the dnd5e-basic module tests: module paths, starter templates,
 // derived-cache compilation, and compendium lookups.
-export const moduleUrl = new URL('../../../systems/dnd5e-basic/1.0.0/', import.meta.url);
+export const moduleUrl = new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url);
 export const promptsRoot = fileURLToPath(
-  new URL('../../../systems/dnd5e-basic/1.0.0/prompts', import.meta.url)
+  new URL('../../../../systems/dnd5e-basic/1.0.0/prompts', import.meta.url)
 );
 export const moduleRoot = fileURLToPath(moduleUrl);
 export const examplesRoot = path.join(moduleRoot, 'examples');

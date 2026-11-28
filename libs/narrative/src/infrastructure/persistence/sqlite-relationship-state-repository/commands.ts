@@ -1,11 +1,10 @@
-import type { Visibility } from '#shared/visibility.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import type { Visibility } from '@storywarden/shared/domain';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   relationshipStateRowSchema,
   type NarrativePromotion,
   type RelationshipStateRow
-} from './rows.js';
+} from './rows';
 
 export type UpsertRelationshipStateInput = {
   id: string;

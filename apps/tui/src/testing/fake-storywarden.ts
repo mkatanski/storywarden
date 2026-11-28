@@ -13,7 +13,7 @@ import type {
   SessionPolicy,
   Storywarden,
   SystemSummary
-} from '#use-cases/index.js';
+} from '@storywarden/play';
 
 /** Every method of `T` as a Vitest mock, declared as a property so tests can assert on it. */
 type Fake<T> = {

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { toCodexOutputSchema } from '#infra/ai/adapters/codex/output-schema.js';
-import {
-  buildStudioPrompt,
-  campaignDraftSchema,
-  createDraftGenerator
-} from '#use-cases/studio/draft-agent.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
+import { toCodexOutputSchema } from '@storywarden/core/ai';
+import { buildStudioPrompt, campaignDraftSchema, createDraftGenerator } from './draft-agent';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
 describe('createDraftGenerator', () => {
   it('generates a draft through the runtime with the studio prompt', async () => {

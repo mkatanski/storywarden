@@ -1,7 +1,7 @@
 import { useReducer } from 'react';
-import type { SelectionAnchor } from '../mouse/extract-selection.js';
+import type { SelectionAnchor } from '../mouse/extract-selection';
 
-export type { SelectionAnchor } from '../mouse/extract-selection.js';
+export type { SelectionAnchor } from '../mouse/extract-selection';
 
 export type Selection = {
   anchor: SelectionAnchor;

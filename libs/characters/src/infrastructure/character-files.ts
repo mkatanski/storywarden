@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
 
 export function buildLibraryCharacterPath(
   root: string,

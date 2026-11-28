@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { defined } from '../../../support/defined.js';
+import { AdvancementDerivedStateService } from './advancement-derived-state.service';
+import { defined } from '@storywarden/shared/testing';
 
 describe('AdvancementDerivedStateService', () => {
   it('marks missing or mismatched persisted projections as stale and upserts compiled documents', () => {

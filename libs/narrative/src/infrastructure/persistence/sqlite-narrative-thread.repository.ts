@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '#shared/visibility.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import type { NarrativePromotion } from './relationship-state-repository.js';
-import { narrativePromotionSchema } from './relationship-state-repository/rows.js';
+import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import type { NarrativePromotion } from './sqlite-relationship-state.repository';
+import { narrativePromotionSchema } from './sqlite-relationship-state-repository/rows';
 
 const narrativeThreadRowSchema = z.object({
   id: z.string(),

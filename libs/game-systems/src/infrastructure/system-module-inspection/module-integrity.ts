@@ -1,10 +1,10 @@
-import type { CadenceDefinitionsDocument } from '#domains/cadence/index.js';
-import type { EffectsDocument, ResourcesDocument } from '#domains/actors/index.js';
-import type { ResolutionProfile } from '#domains/resolution/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import { validateLoadedCompendiumIntegrity } from './compendium-integrity.js';
-import { validateLoadedRuleIntegrity } from './rule-integrity.js';
-import type { CompendiumValidationInput, LoadedRuleDocument } from './types.js';
+import type { CadenceDefinitionsDocument } from '@storywarden/combat';
+import type { EffectsDocument, ResourcesDocument } from '@storywarden/characters';
+import type { ResolutionProfile } from '@storywarden/checks';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import { validateLoadedCompendiumIntegrity } from './compendium-integrity';
+import { validateLoadedRuleIntegrity } from './rule-integrity';
+import type { CompendiumValidationInput, LoadedRuleDocument } from './types';
 
 type ResolutionIntegrityInput = {
   profiles: ResolutionProfile[];

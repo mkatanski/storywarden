@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { getPointer } from '#shared/json-pointer.js';
-import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { ResolutionService } from '#domains/resolution/service.js';
+import { getPointer } from '@storywarden/shared/util';
+import { CharacterStateProjectionService } from '@storywarden/characters/testing';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { ResolutionService } from '@storywarden/checks/testing';
 import {
   compileStarterDerivedCache,
   createMemoryResourceRepo,
   moduleUrl,
   pointerTerms
-} from './support.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+} from '../../testing/dnd5e-basic';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 describe('dnd5e-basic module', () => {
   it('declares dnd5e-basic runtime mechanics definitions', () => {

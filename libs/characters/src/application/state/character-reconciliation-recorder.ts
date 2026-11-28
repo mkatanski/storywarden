@@ -1,7 +1,7 @@
-import { mostRestrictiveVisibility, type Visibility } from '#shared/visibility.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { CharacterStateReconciliation } from './projection-service.js';
-import type { RuntimeSubjectResourceRepository } from './runtime-subject-resource-repository.js';
+import { mostRestrictiveVisibility, type Visibility } from '@storywarden/shared/domain';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { CharacterStateReconciliation } from './character-state-projection.service';
+import type { RuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 
 /** What the recorder needs: the session it records into, and where it reads visibility. */
 export type CharacterReconciliationRecorderDeps = {

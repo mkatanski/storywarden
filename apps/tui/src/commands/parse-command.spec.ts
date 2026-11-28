@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCommand } from '#apps/tui/commands/parse-command.js';
+import { parseCommand } from './parse-command';
 
 describe('parseCommand', () => {
   it('parses /rules and /checkpoint commands', () => {

@@ -1,7 +1,7 @@
-import type { AuditModule } from '#domains/audit/index.js';
-import { buildCampaignDir } from './campaign-files.js';
-import type { CampaignModule } from './campaign-module.js';
-import { PolicyService } from './policy/policy-service.js';
+import type { AuditModule } from '@storywarden/audit';
+import { buildCampaignDir } from './infrastructure/campaign-files';
+import type { CampaignModule } from './campaigns.module';
+import { PolicyService } from './application/policy.service';
 
 /** The session the campaign session module is built for, its campaign, and the data directory. */
 export type CampaignSessionScope = {

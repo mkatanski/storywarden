@@ -1,6 +1,5 @@
 import { afterEach, describe, it } from 'vitest';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
+import { defined, expect } from '@storywarden/shared/testing';
 import {
   createCampaignDataDir,
   FIGHTER_TEMPLATE_ID,
@@ -9,12 +8,11 @@ import {
   releaseStdioResources,
   STDIO_CAMPAIGN_ID,
   stdioAdvancementDerivedStateLookup
-} from '../support/mcp-stdio.js';
-import { createScriptedCodexClient, type ScriptedGmRun } from '../support/scripted-codex.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
-import { loadConfig } from '#infra/config/env.js';
-import { testAppPaths } from '../support/app-paths.js';
+} from './support/mcp-stdio';
+import { createScriptedCodexClient, type ScriptedGmRun } from './support/scripted-codex';
+import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { createCodexAgentRuntime } from '@storywarden/core/ai';
+import { loadConfig } from '@storywarden/core/config';
 
 /**
  * A short solo session played end to end. Only the model is scripted: a stand-in for the Codex SDK

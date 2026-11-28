@@ -1,13 +1,12 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import type { CompendiumLookup } from './compendium-lookup.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import type { CompendiumLookup } from './compendium-lookup';
 import {
   compendiumRelationshipRowSchema,
   materializeRecord,
   materializeRelationship,
   type CompendiumRelationshipRow
-} from './rows.js';
-import type { GetRelatedInput, RelatedRecordResult } from './types.js';
+} from './rows';
+import type { GetRelatedInput, RelatedRecordResult } from './types';
 
 /** Follows the relationship edges between compendium records of a pack. */
 export class RelatedRecords {

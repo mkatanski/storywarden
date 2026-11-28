@@ -1,13 +1,12 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { CadenceService } from '#domains/cadence/service.js';
-import { seedCadenceService } from './support.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { SqliteProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
+import { SqliteCadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import { CadenceService } from '../combat.service';
+import { seedCadenceService } from '../../testing/combat-service-fixture';
 
 describe('CadenceService', () => {
   it('derives elapsed-time expiry contexts when time advances', async () => {

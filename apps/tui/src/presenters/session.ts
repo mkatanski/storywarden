@@ -1,9 +1,4 @@
-import type {
-  ActivePolicyView,
-  CheckpointInfo,
-  PolicyDiffEntry,
-  RuleHit
-} from '#use-cases/index.js';
+import type { ActivePolicyView, CheckpointInfo, PolicyDiffEntry, RuleHit } from '@storywarden/play';
 
 export function presentRuleHit(hit: RuleHit | null, query: string): string {
   return hit ? `Rule: ${hit.title} (${query})` : 'Rule: not found';

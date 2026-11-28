@@ -1,5 +1,5 @@
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import { loadPinnedSystemModule } from '#domains/game-system/index.js';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import { loadPinnedSystemModule } from '@storywarden/game-systems';
 import {
   type CampaignRepository,
   loadCampaignPolicy,
@@ -7,9 +7,9 @@ import {
   buildGmPolicySummary,
   buildCampaignDir,
   toDirectoryUrl
-} from '#domains/campaign/index.js';
-import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
-import { resolvePromptBundle } from './gm/prompt-resolver.js';
+} from '@storywarden/campaigns';
+import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
+import { resolvePromptBundle } from '../../infrastructure/prompt-bundle.loader';
 
 type PersistedCampaignConfig = {
   systemModuleId: string;

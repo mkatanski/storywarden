@@ -1,9 +1,8 @@
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { defined } from '../../support/defined.js';
-import { SessionScope } from '#use-cases/scopes/session-scope.js';
-import type { EventMetadata } from '#domains/audit/index.js';
-import { runSessionStartup } from '#use-cases/live-session/session-startup.js';
+import { expect, defined } from '@storywarden/shared/testing';
+import { SessionScope } from '../scopes/session.scope';
+import type { EventMetadata } from '@storywarden/audit';
+import { runSessionStartup } from './session-startup';
 import {
   closeSessionFixtures,
   createSessionFixture,
@@ -11,7 +10,7 @@ import {
   seedCharactersNeedingReconciliation,
   SESSION_ID,
   sessionInput
-} from '../../support/session-runtime-fixture.js';
+} from '../../testing/session-runtime-fixture';
 
 afterEach(closeSessionFixtures);
 

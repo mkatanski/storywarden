@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { toErrorMessage } from './error-message.js';
+import { toErrorMessage } from './error-message';
 
 function decodeSegment(segment: string) {
   return segment.replace(/~1/g, '/').replace(/~0/g, '~');

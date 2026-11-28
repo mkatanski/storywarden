@@ -1,13 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
-import { resolveAdvancementDerivedStateProviderFrom } from '#domains/actors/advancement/provider-registry.js';
-import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from '#plugins/dnd5e-srd-v1/index.js';
-import type {
-  AdvancementDerivedStateLookup,
-  AdvancementDerivedStateProvider
-} from '#domains/actors/ports.js';
-import { defined } from '../../support/defined.js';
+import { expect, defined } from '@storywarden/shared/testing';
+import { builtInAdvancementProviders } from '@storywarden/game-systems';
+import {
+  resolveAdvancementDerivedStateProviderFrom,
+  type AdvancementDerivedStateLookup,
+  type AdvancementDerivedStateProvider
+} from '@storywarden/characters';
+import { dnd5eSrdV1Provider, type Dnd5eSrdLookup } from './provider';
 
 describe('dnd5eSrdV1Provider', () => {
   it('is typed by its own lookup, which cannot be widened to an untyped one', () => {

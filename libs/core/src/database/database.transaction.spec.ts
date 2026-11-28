@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runInTransaction, type GameDb } from '#infra/db/database.js';
+import { createDatabase, runInTransaction, type GameDb } from './database';
 
 function openNotesDb() {
   const db = createDatabase(':memory:');

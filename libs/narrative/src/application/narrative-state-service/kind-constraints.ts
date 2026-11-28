@@ -1,5 +1,5 @@
-import type { Visibility } from '#shared/visibility.js';
-import type { NarrativeRef } from './types.js';
+import type { Visibility } from '@storywarden/shared/domain';
+import type { NarrativeRef } from './types';
 
 type VisibilityPolicyDefinition = {
   defaultVisibility: Visibility;

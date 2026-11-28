@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { GameDb } from '#infra/db/database.js';
-import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import {
+  type GameDb,
+  parseJsonColumn,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 
 const snapshotRowSchema = z.object({ snapshotJson: z.string() });
 const checkpointSummaryRowSchema = z.object({ id: z.string(), label: z.string() });

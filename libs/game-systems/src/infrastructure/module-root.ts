@@ -1,8 +1,5 @@
 import path from 'node:path';
-import {
-  assertLexicallyContained,
-  resolveContainedRealPath
-} from '#infra/filesystem/contained-path.js';
+import { assertLexicallyContained, resolveContainedRealPath } from '@storywarden/core/filesystem';
 
 function escapesSystemsRootMessage(rootDir: string, segments: string[]) {
   return `Resolved module root path "${path.join(...segments)}" escapes systems root "${rootDir}"`;

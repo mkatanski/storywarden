@@ -1,10 +1,10 @@
-import { loadCadenceDefinitions } from '#domains/cadence/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
-import { loadNarrativeDefinitions } from '#domains/narrative/index.js';
-import { loadResolutionProfiles } from '#domains/resolution/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { ModuleManifest } from '../types.js';
-import { resolveReadableModulePath } from './module-paths.js';
+import { loadCadenceDefinitions } from '@storywarden/combat';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { loadNarrativeDefinitions } from '@storywarden/narrative';
+import { loadResolutionProfiles } from '@storywarden/checks';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { ModuleManifest } from '../../application/system-module.types';
+import { resolveReadableModulePath } from './module-paths';
 
 // Each optional definitions section resolves its file first and loads it in a separate step,
 // because inspection interleaves cadence and narrative path checks with their loading.

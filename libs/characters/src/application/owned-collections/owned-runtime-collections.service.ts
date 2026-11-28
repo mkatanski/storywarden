@@ -1,9 +1,9 @@
-import type { PackScopedRef } from '#domains/rules/index.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import type { OwnedCollectionLegality } from './collection-legality.js';
-import type { AdvancementGrantedPowers } from './granted-powers.js';
-import type { OwnedItemRepository } from './owned-item-repository.js';
-import type { PreparedPowerRepository } from './prepared-power-repository.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { OwnedCollectionLegality } from './owned-collection-legality';
+import type { AdvancementGrantedPowers } from './advancement-granted-powers';
+import type { OwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
+import type { PreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';
 import type {
   CharacterOwnerRef,
   GrantedPowerAccessView,
@@ -11,7 +11,7 @@ import type {
   OwnedItemLocation,
   PowerStateView,
   PreparedPowerState
-} from './types.js';
+} from '../../domain/owned-collection.types';
 
 /** An item whose assignment became illegal, which reconciliation moved back to `carried`. */
 export type IllegalItemAssignment = {

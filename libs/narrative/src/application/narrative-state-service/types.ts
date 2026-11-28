@@ -1,20 +1,20 @@
 import type {
   NarrativeConsequenceRepository,
   NarrativeConsequenceRow
-} from '../narrative-consequence-repository.js';
-import type { NarrativeRefRepository } from '../narrative-ref-repository.js';
+} from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import type { NarrativeRefRepository } from '../../infrastructure/persistence/sqlite-narrative-ref.repository';
 import type {
   NarrativeThreadRepository,
   NarrativeThreadRow
-} from '../narrative-thread-repository.js';
-import type { NarrativeRefResolver } from '../ref-resolver.js';
+} from '../../infrastructure/persistence/sqlite-narrative-thread.repository';
+import type { NarrativeRefResolver } from '../narrative-ref-resolver';
 import type {
   RelationshipStateRepository,
   RelationshipStateRow
-} from '../relationship-state-repository.js';
-import type { NarrativeDefinitionsDocument } from '../types.js';
+} from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
 
-export type { NarrativeRef } from '../types.js';
+export type { NarrativeRef } from '../../domain/narrative.types';
 
 export type NarrativeStateType = 'relationship' | 'consequence' | 'thread';
 export type NarrativeTerminalStatus = 'resolved' | 'superseded' | 'retired' | 'closed';

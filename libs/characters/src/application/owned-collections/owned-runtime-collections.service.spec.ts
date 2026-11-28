@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PackScopedRef } from '#domains/rules/types.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
-import type { OwnedItemInstance } from '#domains/actors/owned-collections/types.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteOwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
+import { SqlitePreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';
+import { OwnedRuntimeCollectionsService } from './owned-runtime-collections.service';
+import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 
 const characterOwner = {
   kind: 'character',

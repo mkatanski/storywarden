@@ -7,14 +7,14 @@ import {
   compendiumRecordsDocumentSchema,
   playBundleRecipeDocumentSchema,
   sourceCatalogDocumentSchema
-} from './types.js';
-import { toErrorMessage } from '#shared/error-message.js';
+} from '../domain/rules.types';
 import {
+  toErrorMessage,
   compileJsonSchema,
   formatJsonSchemaErrors,
   type JsonSchemaValidator
-} from '#shared/json-schema.js';
-import { resolveContainedReadablePath } from '#infra/filesystem/contained-path.js';
+} from '@storywarden/shared/util';
+import { resolveContainedReadablePath } from '@storywarden/core/filesystem';
 
 export type LoadedCompendiumRecordEntry = {
   record: z.infer<typeof compendiumRecordsDocumentSchema>['records'][number];

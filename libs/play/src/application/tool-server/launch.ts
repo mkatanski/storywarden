@@ -1,4 +1,4 @@
-import type { McpStdioServer } from '#infra/ai/runtime.js';
+import type { McpStdioServer } from '@storywarden/core/ai';
 
 /** What the MCP server process needs to serve the tools of one session. */
 export type McpServerProcessOptions = {

@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import type { CommandSuggestion } from '../commands/catalog.js';
+import type { CommandSuggestion } from '../commands/catalog';
 
 type Props = {
   commands: CommandSuggestion[];

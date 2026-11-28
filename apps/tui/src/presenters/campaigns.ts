@@ -3,7 +3,7 @@ import type {
   CampaignSummary,
   SessionEndResult,
   SystemSummary
-} from '#use-cases/index.js';
+} from '@storywarden/play';
 
 export function presentSystems(systems: SystemSummary[]): string {
   if (systems.length === 0) {

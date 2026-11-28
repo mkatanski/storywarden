@@ -3,9 +3,9 @@ import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
+import { expect } from '@storywarden/shared/testing';
+import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 const tempDirs: string[] = [];
 

@@ -1,11 +1,11 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
-import type { RuntimeSubjectRef } from '#domains/actors/runtime-subject.js';
+import { expect } from '@storywarden/shared/testing';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { EffectStateService } from './effect-state.service';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 
 const characterSubject: RuntimeSubjectRef = {
   kind: 'character',

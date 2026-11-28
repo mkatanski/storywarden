@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { stripMouseFragments } from '../mouse/strip-fragments.js';
+import { stripMouseFragments } from '../mouse/strip-fragments';
 
 type InputBoxProps = {
   value: string;

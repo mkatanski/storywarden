@@ -1,13 +1,13 @@
-import type { RuntimeSubjectEffectStateRow } from '../runtime-subject-effect-repository.js';
-import type { EffectDefinition } from '../types.js';
-import { getEffectDefinition } from './definitions.js';
-import { parseEffectStateId, parseRuntimeDuration, parseRuntimeDurationJson } from './schemas.js';
+import type { RuntimeSubjectEffectStateRow } from '../../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import type { EffectDefinition } from '../../../domain/character-state.types';
+import { getEffectDefinition } from './definitions';
+import { parseEffectStateId, parseRuntimeDuration, parseRuntimeDurationJson } from './schemas';
 import type {
   EffectExpiryContext,
   EffectExpiryEvaluation,
   ExpireEffectsInput,
   RuntimeDuration
-} from './types.js';
+} from './types';
 
 /** The checked targets of one `expireEffects` call. */
 export type ExpiryTargets = {

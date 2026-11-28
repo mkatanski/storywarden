@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { EffectStateService } from '#domains/actors/state/effect-state-service.js';
-import { RecoveryStateService } from '#domains/actors/state/recovery-service.js';
-import { ResourceStateService } from '#domains/actors/state/resource-state-service.js';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { EffectStateService } from './effect-state.service';
+import { RecoveryStateService } from './recovery-state.service';
+import { ResourceStateService } from './resource-state.service';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
 

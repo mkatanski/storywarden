@@ -1,40 +1,46 @@
-import type { NarrativeConsequenceRow } from './narrative-consequence-repository.js';
-import type { NarrativeRefRow } from './narrative-ref-repository.js';
-import type { NarrativeThreadRow } from './narrative-thread-repository.js';
-import type { RelationshipStateRow } from './relationship-state-repository.js';
-import { NarrativeConsequences, type NarrativeConsequenceInput } from './service/consequences.js';
-import { NarrativeKindCatalog } from './service/kind-definitions.js';
+import type { NarrativeConsequenceRow } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import type { NarrativeRefRow } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import type { NarrativeThreadRow } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
+import type { RelationshipStateRow } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import {
+  NarrativeConsequences,
+  type NarrativeConsequenceInput
+} from './narrative-state-service/consequences';
+import { NarrativeKindCatalog } from './narrative-state-service/kind-definitions';
 import {
   NarrativeLifecycle,
   type NarrativeStateResolution,
   type PromoteNarrativeStateInput,
   type ResolveNarrativeStateInput
-} from './service/lifecycle.js';
-import { NarrativeRefs, type RegisterNarrativeRefInput } from './service/refs.js';
-import { RelationshipStates, type RelationshipStateInput } from './service/relationships.js';
-import { NarrativeStateRecords } from './service/state-records.js';
-import { NarrativeThreads, type NarrativeThreadInput } from './service/threads.js';
+} from './narrative-state-service/lifecycle';
+import { NarrativeRefs, type RegisterNarrativeRefInput } from './narrative-state-service/refs';
+import {
+  RelationshipStates,
+  type RelationshipStateInput
+} from './narrative-state-service/relationships';
+import { NarrativeStateRecords } from './narrative-state-service/state-records';
+import { NarrativeThreads, type NarrativeThreadInput } from './narrative-state-service/threads';
 import type {
   NarrativeStateRow,
   NarrativeStateServiceDeps,
   NarrativeStateSnapshot
-} from './service/types.js';
+} from './narrative-state-service/types';
 
-export type { NarrativeConsequenceInput } from './service/consequences.js';
+export type { NarrativeConsequenceInput } from './narrative-state-service/consequences';
 export type {
   NarrativeStateResolution,
   PromoteNarrativeStateInput,
   ResolveNarrativeStateInput
-} from './service/lifecycle.js';
-export type { RegisterNarrativeRefInput } from './service/refs.js';
-export type { RelationshipStateInput } from './service/relationships.js';
-export type { NarrativeThreadInput } from './service/threads.js';
+} from './narrative-state-service/lifecycle';
+export type { RegisterNarrativeRefInput } from './narrative-state-service/refs';
+export type { RelationshipStateInput } from './narrative-state-service/relationships';
+export type { NarrativeThreadInput } from './narrative-state-service/threads';
 export type {
   NarrativeRef,
   NarrativeStateRow,
   NarrativeStateServiceDeps,
   NarrativeStateSnapshot
-} from './service/types.js';
+} from './narrative-state-service/types';
 
 /**
  * Narrative state for one campaign: typed refs plus relationship, consequence and thread state,

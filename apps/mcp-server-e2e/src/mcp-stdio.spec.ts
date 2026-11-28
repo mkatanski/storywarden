@@ -1,7 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
-import { expect } from '../../support/expect.js';
+import { expect } from '@storywarden/shared/testing';
 import {
   callTool,
   connectMcpClient,
@@ -14,19 +14,18 @@ import {
   releaseStdioResources,
   STDIO_CAMPAIGN_ID,
   stdioAdvancementDerivedStateLookup
-} from '../../support/mcp-stdio.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createCodexAgentRuntime } from '#infra/ai/adapters/codex/codex-runtime.js';
-import { loadConfig } from '#infra/config/env.js';
-import { runtimeStateEnvelopeSchema } from '#tools/runtime-state.js';
-import { testAppPaths } from '../../support/app-paths.js';
+} from './support/mcp-stdio';
+import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { createCodexAgentRuntime } from '@storywarden/core/ai';
+import { loadConfig } from '@storywarden/core/config';
+import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
 /**
- * Unlike `server.test.ts`, nothing here is mocked. A real live session over a temporary data
+ * Unlike `server.spec.ts`, nothing here is mocked. A real live session over a temporary data
  * directory hands its MCP launch config to a stub Codex client; the test launches the MCP server
  * with exactly that command and talks to it through the real MCP SDK client over stdio, the way
  * Codex does in production. Mechanics that the server writes are then read back through the live
- * session, for example with `/audit`. `tests/e2e/golden-session.test.ts` plays a whole session
+ * session, for example with `/audit`. `golden-session.spec.ts` plays a whole session
  * over the same harness.
  */
 

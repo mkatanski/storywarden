@@ -1,20 +1,20 @@
-import type { EnvInput } from '#infra/config/env.js';
-import { createLiveNarration } from './live-session/narration.js';
-import { createSessionHandle } from './live-session/session-handle.js';
+import type { EnvInput } from '@storywarden/core/config';
+import { createLiveNarration } from './live-session/narration';
+import { createSessionHandle } from './live-session/session-handle';
 import {
   databaseFileIn,
   resolveLiveSessionTarget,
   setUpLiveSession,
   type LiveSessionTarget
-} from './live-session/session-setup.js';
+} from './live-session/session-setup';
 import type {
   LiveSession,
   LiveSessionOptions,
   StandaloneLiveSession
-} from './live-session/types.js';
-import { AppScope } from './scopes/index.js';
+} from './live-session/live-session.types';
+import { AppScope } from './scopes';
 
-export type { LiveSession, StandaloneLiveSession } from './live-session/types.js';
+export type { LiveSession, StandaloneLiveSession } from './live-session/live-session.types';
 
 function buildLiveSession(
   appScope: AppScope,

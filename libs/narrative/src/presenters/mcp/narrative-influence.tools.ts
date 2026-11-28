@@ -1,20 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import { mostRestrictiveVisibility } from '#shared/visibility.js';
-import type { EventMetadata } from '#domains/audit/index.js';
-import type {
-  NarrativeConsequenceRow,
-  NarrativeInfluenceService,
-  NarrativeStateService,
-  NarrativeThreadRow,
-  PendingNarrativeInfluenceRepository,
-  RelationshipStateRow
-} from '#domains/narrative/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { Tool } from '../tool-decorator.js';
-import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
-import { narrativeInfluenceExplanationSchema } from './schemas.js';
+import { promiseTry } from '@storywarden/shared/util';
+import { mostRestrictiveVisibility } from '@storywarden/shared/domain';
+import type { EventMetadata } from '@storywarden/audit';
+import type { NarrativeConsequenceRow } from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import type { NarrativeInfluenceService } from '../../application/narrative-influence.service';
+import type { NarrativeStateService } from '../../application/narrative-state.service';
+import type { NarrativeThreadRow } from '../../infrastructure/persistence/sqlite-narrative-thread.repository';
+import type { PendingNarrativeInfluenceRepository } from '../../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
+import type { RelationshipStateRow } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import type { TransactionRunner } from '@storywarden/core/database';
+import {
+  Tool,
+  nonEmptyStringInputSchema,
+  stringOrNumberIdInputSchema
+} from '@storywarden/core/mcp';
+import { narrativeInfluenceExplanationSchema } from './dto/narrative.dto';
 
 type NarrativeStateRow = RelationshipStateRow | NarrativeConsequenceRow | NarrativeThreadRow;
 

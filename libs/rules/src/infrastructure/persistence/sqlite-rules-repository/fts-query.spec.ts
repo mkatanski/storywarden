@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase } from '#infra/db/database.js';
-import {
-  isInvalidSearchTermError,
-  normalizeSearchTerm
-} from '#domains/rules/rules-service/fts-query.js';
+import { createDatabase } from '@storywarden/core/database';
+import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query';
 
 function openFtsTable() {
   const db = createDatabase(':memory:');

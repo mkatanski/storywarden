@@ -6,7 +6,7 @@ import {
   presentPolicyDraft,
   presentPolicyShown,
   presentRuleHit
-} from '#apps/tui/presenters/session.js';
+} from './session';
 
 describe('presentRuleHit', () => {
   it('names the hit and the query', () => {

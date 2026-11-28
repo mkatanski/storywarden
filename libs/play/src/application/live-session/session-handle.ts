@@ -1,12 +1,12 @@
 import path from 'node:path';
-import type { SessionHandle } from '../api/handles.js';
-import type { CampaignDraftResult } from '../api/views.js';
-import { toCampaignInfo } from '../campaign-info.js';
-import { createCampaignCharacters } from '../characters/campaign-characters.js';
-import type { LiveNarration } from './narration.js';
-import { createSessionAudit } from './session-audit.js';
-import { createSessionPolicy } from './session-policy.js';
-import type { LiveSessionSetup } from './session-setup.js';
+import type { SessionHandle } from '../api/handles.types';
+import type { CampaignDraftResult } from '../api/views.types';
+import { toCampaignInfo } from '../campaign-info';
+import { createCampaignCharacters } from '../characters/campaign-characters';
+import type { LiveNarration } from './narration';
+import { createSessionAudit } from './session-audit';
+import { createSessionPolicy } from './session-policy';
+import type { LiveSessionSetup } from './session-setup';
 
 /** The persisted title of the session, read once when the handle is built. */
 function readSessionTitle(setup: LiveSessionSetup) {

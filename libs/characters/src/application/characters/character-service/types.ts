@@ -1,14 +1,14 @@
-import type { CharacterRepository } from '../character-repository.js';
-import type { CharacterSchemaValidator } from '../schema-validator.js';
+import type { CharacterRepository } from '../../../infrastructure/persistence/sqlite-character.repository';
+import type { CharacterSchemaValidator } from '../../../infrastructure/character-schema-validator';
 import type {
   CharacterStateProjectionService,
   CharacterStateReconciliation
-} from '../../state/projection-service.js';
-import type { AdvancementDerivedStateService } from '../../advancement/service.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { OwnedItemLocation } from '../../owned-collections/types.js';
-import type { OwnedRuntimeCollectionsService } from '../../owned-collections/service.js';
-import type { OwnedRuntimeCollectionsLookup } from '../../ports.js';
+} from '../../state/character-state-projection.service';
+import type { AdvancementDerivedStateService } from '../../advancement/advancement-derived-state.service';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { OwnedItemLocation } from '../../../domain/owned-collection.types';
+import type { OwnedRuntimeCollectionsService } from '../../owned-collections/owned-runtime-collections.service';
+import type { OwnedRuntimeCollectionsLookup } from '../../ports/characters.ports';
 
 export type RuntimeCharacterRecord = {
   id: string;

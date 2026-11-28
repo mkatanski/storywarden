@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useInput } from 'ink';
-import { parseMouseEvents, type MouseEvent } from '../mouse/parse.js';
+import { parseMouseEvents, type MouseEvent } from '../mouse/parse';
 
 export function useMouse(onEvent: (event: MouseEvent) => void): void {
   useInput((input) => {

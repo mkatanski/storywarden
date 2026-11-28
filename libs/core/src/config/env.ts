@@ -1,8 +1,8 @@
-import { loadAiConfig } from '../ai/config.js';
-import type { EnvInput } from './env-input.js';
-import { appConfigSchema, type AppConfig } from './types.js';
+import { loadAiConfig } from '../ai/ai-config';
+import type { EnvInput } from './env-input';
+import { appConfigSchema, type AppConfig } from './app-config.types';
 
-export type { EnvInput } from './env-input.js';
+export type { EnvInput } from './env-input';
 
 export function loadConfig(env: EnvInput): AppConfig {
   return appConfigSchema.parse({

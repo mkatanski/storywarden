@@ -1,4 +1,4 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 
 export type UpsertRuntimeCharacterInput = {
   id: string;

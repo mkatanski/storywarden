@@ -1,5 +1,5 @@
-import type { CharacterSummary } from './types.js';
-import { getPointer } from '#shared/json-pointer.js';
+import type { CharacterSummary } from './character.types';
+import { getPointer } from '@storywarden/shared/util';
 
 export type ModuleSheetSummaryInput = {
   id: string;

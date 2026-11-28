@@ -1,17 +1,17 @@
-import type { Storywarden } from '#use-cases/index.js';
+import type { Storywarden } from '@storywarden/play';
 import {
   presentCampaignDrafted,
   presentCampaigns,
   presentCampaignStatus,
   presentSessionEnd
-} from '../presenters/campaigns.js';
-import { presentUseCaseError } from '../presenters/errors.js';
+} from '../presenters/campaigns';
+import { presentUseCaseError } from '../presenters/errors';
 import {
   CHARACTER_ONBOARDING_MESSAGE,
   NO_ACTIVE_CAMPAIGN_MESSAGE,
   presentCampaignHelp
-} from '../presenters/messages.js';
-import { answer, gmReply, systemReply, type RouteResult, type TuiState } from './state.js';
+} from '../presenters/messages';
+import { answer, gmReply, systemReply, type RouteResult, type TuiState } from './state';
 
 type CampaignAction = (
   storywarden: Storywarden,

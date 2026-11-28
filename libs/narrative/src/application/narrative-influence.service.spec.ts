@@ -1,15 +1,15 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../../support/defined.js';
-import { expect } from '../../support/expect.js';
-import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { NarrativeInfluenceService } from '#domains/narrative/narrative-influence-service.js';
-import { SqlitePendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
+import { defined, expect } from '@storywarden/shared/testing';
+import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import {
+  SqliteEventLog,
+  SqliteExplanationRepository,
+  SqliteTurnRepository
+} from '@storywarden/audit/testing';
+import { NarrativeInfluenceService } from './narrative-influence.service';
+import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 
 const influencePayloadSchema = z.object({
   stateIds: z.array(z.string()),

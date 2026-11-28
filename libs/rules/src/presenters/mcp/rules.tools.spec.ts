@@ -1,8 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { RulesTools, type RulesToolsDeps } from '#tools/rules.js';
-import { createFakeEventLog } from './support/fakes.js';
+import { expect, createFakeEventLog } from '@storywarden/shared/testing';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { RulesTools, type RulesToolsDeps } from './rules.tools';
 
 type RulesStubs = RulesToolsDeps['rules'];
 

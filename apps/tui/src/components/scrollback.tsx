@@ -2,9 +2,9 @@ import { stripVTControlCharacters } from 'node:util';
 import React, { useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { Spinner } from '@inkjs/ui';
-import type { Message } from '../hooks/use-messages.js';
-import type { Selection } from '../hooks/use-selection.js';
-import { renderMarkdown } from '../markdown/render.js';
+import type { Message } from '../hooks/use-messages';
+import type { Selection } from '../hooks/use-selection';
+import { renderMarkdown } from '../markdown/render';
 
 type MessageRole = Message['role'];
 

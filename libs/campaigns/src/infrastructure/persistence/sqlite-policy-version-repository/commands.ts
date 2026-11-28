@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import type { GameDb } from '#infra/db/database.js';
 import {
+  type GameDb,
   prepareExistsQuery,
   prepareRowQuery,
   type ExistsQuery,
   type RowQuery
-} from '#infra/db/row-query.js';
-import type { PolicyVersionStatus } from './rows.js';
+} from '@storywarden/core/database';
+import type { PolicyVersionStatus } from './rows';
 
 export type UpsertPolicyVersionInput = {
   campaignId: string;

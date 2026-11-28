@@ -1,8 +1,12 @@
-import type { CadenceDefinitionsDocument, CadenceSnapshot, ProgressionRecord } from './types.js';
-import type { CadenceStateRepository } from './cadence-state-repository.js';
-import { applyProgressionRecord } from './projector/apply-record.js';
-import { upsertSession } from './projector/session-state.js';
-import { buildCadenceSnapshot } from './projector/snapshot.js';
+import type {
+  CadenceDefinitionsDocument,
+  CadenceSnapshot,
+  ProgressionRecord
+} from '../domain/combat.types';
+import type { CadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { applyProgressionRecord } from './combat-projector/apply-record';
+import { upsertSession } from './combat-projector/session-state';
+import { buildCadenceSnapshot } from './combat-projector/snapshot';
 
 /**
  * Projects committed progression records onto the cadence state, and reads a session's cadence

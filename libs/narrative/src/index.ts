@@ -1,57 +1,61 @@
-// Public API of the narrative domain. Code outside src/domains/narrative/ imports only from here.
-// It exports the modules, the interfaces, the port and the data types, and the service classes as
-// types. Only the modules construct the classes, so no `Sqlite*` class is exported.
-export type { NarrativeContextService } from './context-service.js';
+// Public API of the narrative library. Code outside libs/narrative/ imports only from here.
+// It exports the modules, the interfaces, the port and the data types, the service classes as
+// types, and the tool classes that play's tools module builds. Only the modules construct the other
+// classes, so no `Sqlite*` class is exported; specs import them from the `testing` entry point.
+export type { NarrativeContextService } from './application/narrative-context.service';
 export type {
   BuildNarrativeContextInput,
   NarrativeContextPacket,
   NarrativeContextServiceDeps
-} from './context-service.js';
-export { loadNarrativeDefinitions } from './definition-loader.js';
-export { NarrativeCampaignModule } from './narrative-campaign-module.js';
+} from './application/narrative-context.service';
+export { loadNarrativeDefinitions } from './infrastructure/narrative-definitions.loader';
+export { NarrativeCampaignModule } from './narrative-campaign.module';
 export type {
   NarrativeCampaignModuleDeps,
   NarrativeCampaignScope
-} from './narrative-campaign-module.js';
+} from './narrative-campaign.module';
 export type {
   CreateNarrativeConsequenceInput,
   NarrativeConsequenceRepository,
   NarrativeConsequenceRow
-} from './narrative-consequence-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-consequence.repository';
 export type {
   FinalizePendingNarrativeInfluencesInput,
   NarrativeInfluenceService,
   NarrativeInfluenceServiceDeps
-} from './narrative-influence-service.js';
-export { NarrativeModule } from './narrative-module.js';
+} from './application/narrative-influence.service';
+export { NarrativeModule } from './narrative.module';
 export type {
   NarrativeRefRepository,
   NarrativeRefRow,
   UpdateNarrativeRefStatusInput,
   UpsertNarrativeRefInput
-} from './narrative-ref-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-ref.repository';
 export type {
   CreateNarrativeThreadInput,
   NarrativeThreadRepository,
   NarrativeThreadRow,
   UpdateNarrativeThreadInput
-} from './narrative-thread-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-thread.repository';
 export type {
   EnqueuePendingNarrativeInfluenceInput,
   FinalizablePendingNarrativeInfluenceRow,
   PendingNarrativeInfluenceRepository,
   PendingNarrativeInfluenceRow
-} from './pending-narrative-influence-repository.js';
-export { NarrativeSessionModule } from './narrative-session-module.js';
-export type { NarrativeSessionScope } from './narrative-session-module.js';
-export type { NarrativeSystem } from './ports.js';
-export type { NarrativeRefResolver, NarrativeRefResolverDeps } from './ref-resolver.js';
+} from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
+export { NarrativeSessionModule } from './narrative-session.module';
+export type { NarrativeSessionScope } from './narrative-session.module';
+export type { NarrativeSystem } from './application/ports/narrative-system-source.port';
+export type {
+  NarrativeRefResolver,
+  NarrativeRefResolverDeps
+} from './application/narrative-ref-resolver';
 export type {
   NarrativePromotion,
   RelationshipStateRepository,
   RelationshipStateRow,
   UpsertRelationshipStateInput
-} from './relationship-state-repository.js';
+} from './infrastructure/persistence/sqlite-relationship-state.repository';
 export type {
   NarrativeConsequenceInput,
   NarrativeRef,
@@ -65,6 +69,8 @@ export type {
   RegisterNarrativeRefInput,
   RelationshipStateInput,
   ResolveNarrativeStateInput
-} from './service.js';
-export { narrativeRefKindSchema } from './types.js';
-export type { NarrativeDefinitionsDocument } from './types.js';
+} from './application/narrative-state.service';
+export { narrativeRefKindSchema } from './domain/narrative.types';
+export type { NarrativeDefinitionsDocument } from './domain/narrative.types';
+export { NarrativeInfluenceTools } from './presenters/mcp/narrative-influence.tools';
+export { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';

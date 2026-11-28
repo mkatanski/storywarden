@@ -1,10 +1,10 @@
-import { ActorsSessionModule } from '#domains/actors/index.js';
-import type { EventMetadata } from '#domains/audit/index.js';
-import { CadenceSessionModule } from '#domains/cadence/index.js';
-import { CampaignSessionModule } from '#domains/campaign/index.js';
-import { NarrativeSessionModule } from '#domains/narrative/index.js';
-import { ToolsModule } from '#tools/tools-module.js';
-import type { CampaignScope } from './campaign-scope.js';
+import { ActorsSessionModule } from '@storywarden/characters';
+import type { EventMetadata } from '@storywarden/audit';
+import { CadenceSessionModule } from '@storywarden/combat';
+import { CampaignSessionModule } from '@storywarden/campaigns';
+import { NarrativeSessionModule } from '@storywarden/narrative';
+import { ToolsModule } from '../tool-server/tools.module';
+import type { CampaignScope } from './campaign.scope';
 
 export type SessionScopeInput = {
   sessionId: string;

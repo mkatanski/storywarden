@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { render, type Instance } from 'ink';
-import { openStorywarden, type AppPaths, type Storywarden } from '#use-cases/index.js';
-import { App } from './app.js';
-import { createTuiController } from './controller/create-controller.js';
-import { toErrorMessage } from '#shared/error-message.js';
+import { openStorywarden, type AppPaths, type Storywarden } from '@storywarden/play';
+import { App } from './app';
+import { createTuiController } from './controller/create-controller';
+import { toErrorMessage } from '@storywarden/shared/util';
 
 /** The exit code of a process ended by Ctrl+C (128 + SIGINT). */
 const FORCED_EXIT_CODE = 130;

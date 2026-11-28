@@ -5,7 +5,7 @@ import {
   resourcesDocumentSchema,
   type EffectsDocument,
   type ResourcesDocument
-} from './types.js';
+} from '../domain/character-state.types';
 
 type ValidationIssue = {
   path: string;

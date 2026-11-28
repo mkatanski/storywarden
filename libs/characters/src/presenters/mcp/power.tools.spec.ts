@@ -1,10 +1,9 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import type { PackScopedRef } from '#domains/rules/index.js';
-import { PowerTools, type PowerToolsDeps } from '#tools/powers.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import type { PackScopedRef } from '@storywarden/rules';
+import { PowerTools, type PowerToolsDeps } from './power.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 /**
  * The power tools over seeded runtime state, with `overrides` replacing some of their deps. Every

@@ -1,15 +1,14 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createLiveSession } from '../bootstrap';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteEventLog, SqliteTurnRepository } from '@storywarden/audit/testing';
+import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 

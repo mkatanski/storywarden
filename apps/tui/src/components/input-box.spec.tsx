@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { InputBox } from '#apps/tui/components/input-box.js';
-import { waitForFrame } from '../../support/wait-for-frame.js';
+import { InputBox } from './input-box';
+import { waitForFrame } from '../testing/wait-for-frame';
 
 type HarnessProps = {
   onSubmit?: (value: string) => void;

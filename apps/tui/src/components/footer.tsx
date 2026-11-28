@@ -1,6 +1,6 @@
 import { Box, Text } from 'ink';
 import { Spinner } from '@inkjs/ui';
-import { FORCE_EXIT_HINT, THINKING_LABEL } from '../text.js';
+import { FORCE_EXIT_HINT, THINKING_LABEL } from '../text';
 
 type Props = { pending: boolean; status?: string | null; forceExitArmed?: boolean };
 

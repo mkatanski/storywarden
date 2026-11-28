@@ -1,5 +1,5 @@
-import { compileJsonSchema, type JsonSchemaValidator } from '#shared/json-schema.js';
-import type { NarrativeDefinitionsDocument } from '../types.js';
+import { compileJsonSchema, type JsonSchemaValidator } from '@storywarden/shared/util';
+import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
 
 export type RelationshipKindDefinition = NarrativeDefinitionsDocument['relationshipKinds'][number];
 export type ConsequenceKindDefinition = NarrativeDefinitionsDocument['consequenceKinds'][number];

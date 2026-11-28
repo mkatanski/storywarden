@@ -1,6 +1,5 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import { policyVersionRowSchema, type PolicyVersionRow } from './rows.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { policyVersionRowSchema, type PolicyVersionRow } from './rows';
 
 /** Policy version reads, prepared once. */
 export class PolicyVersionQueries {

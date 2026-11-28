@@ -1,26 +1,29 @@
 import * as z from 'zod';
-import { mostRestrictiveVisibility, visibilitySchema } from '#shared/visibility.js';
+import {
+  mostRestrictiveVisibility,
+  visibilitySchema,
+  type RuntimeSubjectRef
+} from '@storywarden/shared/domain';
 import type {
   ApplyEffectResult,
-  CharacterScope,
   EffectExpiryContext,
   EffectExpiryEvaluation,
   EffectStateService,
-  RuntimeDuration,
-  RuntimeSubjectEffectRepository,
-  RuntimeSubjectRef
-} from '#domains/actors/index.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { promiseTry } from '#shared/promise-try.js';
+  RuntimeDuration
+} from '../../application/state/effect-state.service';
+import type { CharacterScope } from '../../application/characters/character-scope';
+import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { promiseTry } from '@storywarden/shared/util';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefOutputSchema,
-  stringOrIntIdInputSchema
-} from './schemas.js';
-import { appendEffectStateChangedEvent } from './runtime-state-events.js';
-import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
-import { Tool } from './tool-decorator.js';
+  stringOrIntIdInputSchema,
+  Tool
+} from '@storywarden/core/mcp';
+import { appendEffectStateChangedEvent } from './runtime-state-events';
+import { assertScopedSubject, characterSubject } from './runtime-subjects';
 
 const runtimeDurationOutputSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
   z.object({

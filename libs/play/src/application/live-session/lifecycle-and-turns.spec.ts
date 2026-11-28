@@ -1,23 +1,23 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { listCheckpointLabels } from '#domains/campaign/index.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { gmSessionPaths } from '#use-cases/live-session/gm/paths.js';
-import { parseGmInput, type ParsedContextPacket } from '../../support/gm-input.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import {
+  SqliteNarrativeConsequenceRepository,
+  SqliteRelationshipStateRepository,
+  SqliteNarrativeThreadRepository
+} from '@storywarden/narrative/testing';
+import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
+import { listCheckpointLabels } from '@storywarden/campaigns';
+import { gmSessionPaths } from './gm/paths';
+import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 

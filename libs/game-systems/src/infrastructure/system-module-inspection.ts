@@ -1,30 +1,33 @@
 import { fileURLToPath } from 'node:url';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import { compendiumRecordSchema, rulesSectionSchema } from '#domains/rules/index.js';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import { compendiumRecordSchema, rulesSectionSchema } from '@storywarden/rules';
 import {
   createModuleDiagnostic,
   hasModuleErrors,
   ModuleDiagnosticsSink,
   type ModuleDiagnostic
-} from './diagnostics.js';
-import type { LoadedSystemModule, ModuleManifest } from './types.js';
-import { loadAdvancementDerivedActorStateSection } from './validation/advancement-derived-state-section.js';
+} from '../domain/module-diagnostics';
+import type { LoadedSystemModule, ModuleManifest } from '../application/system-module.types';
+import { loadAdvancementDerivedActorStateSection } from './system-module-inspection/advancement-derived-state-section';
 import {
   loadCharacterDocumentSections,
   loadCharacterStateSection
-} from './validation/character-sections.js';
-import { loadCompendiumSection } from './validation/compendium-section.js';
+} from './system-module-inspection/character-sections';
+import { loadCompendiumSection } from './system-module-inspection/compendium-section';
 import {
   loadCadenceSection,
   loadNarrativeSection,
   loadResolutionSection,
   resolveCadenceDefinitionsPath,
   resolveNarrativeDefinitionsPath
-} from './validation/definition-sections.js';
-import { loadTemplatesSection, resolvePromptsRoot } from './validation/directory-sections.js';
-import { validateModuleManifest } from './validation/manifest.js';
-import { validateLoadedModuleIntegrity } from './validation/module-integrity.js';
-import { loadRuleDocuments } from './validation/rule-documents.js';
+} from './system-module-inspection/definition-sections';
+import {
+  loadTemplatesSection,
+  resolvePromptsRoot
+} from './system-module-inspection/directory-sections';
+import { validateModuleManifest } from './system-module-inspection/manifest';
+import { validateLoadedModuleIntegrity } from './system-module-inspection/module-integrity';
+import { loadRuleDocuments } from './system-module-inspection/rule-documents';
 
 export type SystemModuleInspection = {
   rootDir: string;

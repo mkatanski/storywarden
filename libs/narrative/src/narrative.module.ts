@@ -1,24 +1,24 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   SqliteNarrativeConsequenceRepository,
   type NarrativeConsequenceRepository
-} from './narrative-consequence-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-consequence.repository';
 import {
   SqliteNarrativeRefRepository,
   type NarrativeRefRepository
-} from './narrative-ref-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-ref.repository';
 import {
   SqliteNarrativeThreadRepository,
   type NarrativeThreadRepository
-} from './narrative-thread-repository.js';
+} from './infrastructure/persistence/sqlite-narrative-thread.repository';
 import {
   SqlitePendingNarrativeInfluenceRepository,
   type PendingNarrativeInfluenceRepository
-} from './pending-narrative-influence-repository.js';
+} from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 import {
   SqliteRelationshipStateRepository,
   type RelationshipStateRepository
-} from './relationship-state-repository.js';
+} from './infrastructure/persistence/sqlite-relationship-state.repository';
 
 /**
  * The narrative domain at app scope: the narrative refs, relationships, consequences and threads

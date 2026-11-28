@@ -1,5 +1,6 @@
-import type { CombatantRemoval, RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { CadenceStateRepository } from './cadence-state-repository.js';
+import type { CombatantRemoval } from '@storywarden/characters';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { CadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 
 /**
  * Takes a subject out of an encounter's combat: removes its combatants and their action slots,

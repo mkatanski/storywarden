@@ -3,12 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { PolicyService } from '#domains/campaign/policy/policy-service.js';
-import { loadCampaignPolicy } from '#domains/campaign/policy/policy-loader.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '../infrastructure/persistence/sqlite-campaign.repository';
+import { SqlitePolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
+import { SqliteEventLog } from '@storywarden/audit/testing';
+import { PolicyService } from './policy.service';
+import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
 
 const tempDirs: string[] = [];
 

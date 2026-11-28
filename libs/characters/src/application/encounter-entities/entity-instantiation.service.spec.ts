@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { EntityInstantiationService } from '#domains/actors/encounter-entities/service.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteEncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
+import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { EntityInstantiationService } from './entity-instantiation.service';
 
 describe('EntityInstantiationService', () => {
   it('instantiates a creature blueprint into an encounter entity with stable source linkage', () => {

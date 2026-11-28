@@ -9,8 +9,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ModuleDiagnosticsSink } from '#domains/game-system/diagnostics.js';
-import { resolveReadableModulePath } from '#domains/game-system/validation/module-paths.js';
+import { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import { resolveReadableModulePath } from './module-paths';
 
 function createModuleTree() {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'module-paths-')));

@@ -2,15 +2,15 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createDatabase, type GameDb } from '#infra/db/database.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, type GameDb } from '@storywarden/core/database';
+import { AppScope } from './app.scope';
 
 // Records every database connection opened in this file, so a test can check that one was closed.
 const { openedDatabases } = vi.hoisted(() => ({ openedDatabases: [] as GameDb[] }));
 
-vi.mock('#infra/db/database.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#infra/db/database.js')>();
+vi.mock('@storywarden/core/database', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@storywarden/core/database')>();
 
   return {
     ...actual,

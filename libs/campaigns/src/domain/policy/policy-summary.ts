@@ -1,5 +1,4 @@
-import type { GmEnginePolicy, GmPolicySummary } from './types.js';
-import type { CampaignPolicy } from './types.js';
+import type { GmEnginePolicy, GmPolicySummary, CampaignPolicy } from './policy.types';
 
 export function buildGmEnginePolicy(policy: CampaignPolicy): GmEnginePolicy {
   return {

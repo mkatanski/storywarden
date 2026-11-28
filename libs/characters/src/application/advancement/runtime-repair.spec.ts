@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rebuildCharacterDerivedStateIfStale } from '#domains/actors/advancement/runtime-repair.js';
+import { rebuildCharacterDerivedStateIfStale } from './runtime-repair';
 
 describe('rebuildCharacterDerivedStateIfStale', () => {
   it('rebuilds stale provider projections, replaces compatibility cache, and preserves summary fields', () => {

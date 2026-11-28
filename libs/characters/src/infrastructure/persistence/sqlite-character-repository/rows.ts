@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { CharacterSummary } from '../types.js';
-import { parseJsonColumn } from '#infra/db/row-query.js';
+import type { CharacterSummary } from '../../../domain/character.types';
+import { parseJsonColumn } from '@storywarden/core/database';
 
 /** A `runtime_characters` row with its JSON columns still serialized. */
 export const runtimeCharacterRowSchema = z.object({

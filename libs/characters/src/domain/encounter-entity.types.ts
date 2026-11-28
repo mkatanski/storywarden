@@ -1,4 +1,4 @@
-import { packScopedRefSchema, type PackScopedRef } from '#domains/rules/index.js';
+import { packScopedRefSchema, type PackScopedRef } from '@storywarden/rules';
 
 export const entityBlueprintRefSchema = packScopedRefSchema;
 export type EntityBlueprintRef = PackScopedRef;

@@ -1,6 +1,6 @@
-import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../types.js';
-import type { CadenceStateRepository } from '../cadence-state-repository.js';
-import { getPrimaryEncounterCounterKey } from '../definitions.js';
+import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../../domain/combat.types';
+import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import { getPrimaryEncounterCounterKey } from '../../domain/combat-definitions';
 
 function toSnapshotTravelState(
   travelState: ReturnType<CadenceStateRepository['getActiveTravelState']>

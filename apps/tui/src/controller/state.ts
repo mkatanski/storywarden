@@ -1,5 +1,5 @@
-import { toErrorMessage } from '#shared/error-message.js';
-import type { CampaignOnboarding, SessionHandle, SystemSummary } from '#use-cases/index.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { CampaignOnboarding, SessionHandle, SystemSummary } from '@storywarden/play';
 
 /** One message the TUI shows, marked as GM narration or a system message. */
 export type Reply = { role: 'gm' | 'system'; text: string };

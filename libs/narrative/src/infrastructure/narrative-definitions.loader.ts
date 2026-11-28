@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import YAML from 'yaml';
-import { narrativeDefinitionsDocumentSchema, type NarrativeDefinitionsDocument } from './types.js';
-import { toErrorMessage } from '#shared/error-message.js';
-import { compileJsonSchema } from '#shared/json-schema.js';
+import {
+  narrativeDefinitionsDocumentSchema,
+  type NarrativeDefinitionsDocument
+} from '../domain/narrative.types';
+import { toErrorMessage, compileJsonSchema } from '@storywarden/shared/util';
 
 function validateDetailSchemas(definitions: NarrativeDefinitionsDocument) {
   for (const [schemaId, schema] of Object.entries(definitions.detailSchemas)) {

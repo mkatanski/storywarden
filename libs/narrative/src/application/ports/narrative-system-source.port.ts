@@ -1,4 +1,4 @@
-import type { NarrativeDefinitionsDocument } from './types.js';
+import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
 
 /**
  * The part of a loaded system module that the narrative campaign module reads: its optional

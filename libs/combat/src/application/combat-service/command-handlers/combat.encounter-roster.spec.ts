@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import type { CadenceCommand } from '#domains/cadence/types.js';
-import { seedCadenceService } from './support.js';
+import { expect } from '@storywarden/shared/testing';
+import type { CadenceCommand } from '../../../domain/combat.types';
+import { seedCadenceService } from '../../../testing/combat-service-fixture';
 
 type StartCombatCommand = Extract<CadenceCommand, { kind: 'start_combat' }>;
 

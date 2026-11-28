@@ -1,6 +1,9 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createCadenceDefinitions, seedCadenceService } from './support.js';
+import { expect } from '@storywarden/shared/testing';
+import {
+  createCadenceDefinitions,
+  seedCadenceService
+} from '../../../testing/combat-service-fixture';
 
 describe('CadenceService', () => {
   it('starts combat, opens slots, and mirrors progression events', async () => {

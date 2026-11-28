@@ -1,4 +1,4 @@
-import type { CadenceDefinitionsDocument } from './types.js';
+import type { CadenceDefinitionsDocument } from './combat.types';
 
 // The first declared encounter counter is the primary encounter counter.
 export function getPrimaryEncounterCounterKey(

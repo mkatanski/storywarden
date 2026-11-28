@@ -1,4 +1,3 @@
-export * from './app-scope.js';
-export * from './campaign-scope.js';
-export * from './session-scope.js';
-export * from './advancement-providers.js';
+export * from './app.scope';
+export * from './campaign.scope';
+export * from './session.scope';

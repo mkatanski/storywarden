@@ -1,7 +1,5 @@
-import type {
-  CharacterReconciliationRecorder,
-  CharacterStateReconciliation
-} from '#domains/actors/index.js';
+import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import type { CharacterStateReconciliation } from '../../application/state/character-state-projection.service';
 
 // The character projection refresh that the owned item and power tools run after each mutation of
 // a character's owned runtime collections.

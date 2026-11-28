@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadModuleExampleEntries, runModuleExamples } from '#use-cases/authoring/examples.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { examplesRoot, moduleUrl } from './support.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import {
+  loadModuleExampleEntries,
+  loadSystemModule,
+  builtInAdvancementProviders
+} from '@storywarden/game-systems';
+import { runModuleExamples } from './runner';
+import { examplesRoot, moduleUrl } from '@storywarden/game-systems/testing';
 
 describe('dnd5e-basic module', () => {
   it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {

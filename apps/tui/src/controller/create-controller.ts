@@ -1,14 +1,14 @@
-import type { Storywarden } from '#use-cases/index.js';
-import { COMMAND_CATALOG, type CommandSuggestion } from '../commands/catalog.js';
-import { parseCommand, type ParsedCommand } from '../commands/parse-command.js';
-import { presentWelcome } from '../presenters/messages.js';
-import { routeCampaign } from './routes-campaign.js';
-import { routeDialog } from './routes-dialog.js';
-import { routeOutsideSession, routeSystems } from './routes-idle.js';
-import { routeOnboarding } from './routes-onboarding.js';
-import { routeSession } from './routes-session.js';
-import { errorReply, systemReply, type Reply, type RouteResult, type TuiState } from './state.js';
-import { buildHeaderView, phaseOf, type HeaderView } from './view.js';
+import type { Storywarden } from '@storywarden/play';
+import { COMMAND_CATALOG, type CommandSuggestion } from '../commands/catalog';
+import { parseCommand, type ParsedCommand } from '../commands/parse-command';
+import { presentWelcome } from '../presenters/messages';
+import { routeCampaign } from './routes-campaign';
+import { routeDialog } from './routes-dialog';
+import { routeOutsideSession, routeSystems } from './routes-idle';
+import { routeOnboarding } from './routes-onboarding';
+import { routeSession } from './routes-session';
+import { errorReply, systemReply, type Reply, type RouteResult, type TuiState } from './state';
+import { buildHeaderView, phaseOf, type HeaderView } from './view';
 
 export type TuiController = {
   welcome(): Reply;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cadenceCommandSchema } from '#domains/cadence/index.js';
+import { cadenceCommandSchema } from '@storywarden/combat';
 
 const exampleStringSchema = z.string().min(1);
 const exampleObjectSchema = z.record(z.string(), z.unknown());

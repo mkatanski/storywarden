@@ -1,5 +1,5 @@
-import { getPointer } from '#shared/json-pointer.js';
-import type { ResolutionModifier, SummedValue } from './types.js';
+import { getPointer } from '@storywarden/shared/util';
+import type { ResolutionModifier, SummedValue } from './check.types';
 
 type RuntimeResolutionCharacter = {
   moduleSheet: Record<string, unknown>;

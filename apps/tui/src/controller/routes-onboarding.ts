@@ -3,12 +3,12 @@ import type {
   NoPlayableCharacter,
   SessionOpened,
   UseCaseResult
-} from '#use-cases/index.js';
-import type { ParsedCommand } from '../commands/parse-command.js';
-import { presentUseCaseError } from '../presenters/errors.js';
-import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages.js';
-import { ONBOARDING_CHARACTER_ACTIONS, ONBOARDING_CHARACTER_USAGE } from './character-actions.js';
-import { answer, errorReply, gmReply, systemReply, type RouteResult } from './state.js';
+} from '@storywarden/play';
+import type { ParsedCommand } from '../commands/parse-command';
+import { presentUseCaseError } from '../presenters/errors';
+import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages';
+import { ONBOARDING_CHARACTER_ACTIONS, ONBOARDING_CHARACTER_USAGE } from './character-actions';
+import { answer, errorReply, gmReply, systemReply, type RouteResult } from './state';
 
 /**
  * Starts the first session once a character operation produced a playable character. The

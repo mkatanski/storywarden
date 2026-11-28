@@ -1,7 +1,7 @@
-import { evaluateSummedValue } from './evaluator.js';
-import { resolveAutoClassification, resolveClassification } from './service/classification.js';
-import { ResolutionLookup, type ResolutionSubjects } from './service/lookup.js';
-import { resolveParticipantTotal } from './service/participant.js';
+import { evaluateSummedValue } from '../domain/summed-value-evaluator';
+import { resolveAutoClassification, resolveClassification } from './checks-service/classification';
+import { ResolutionLookup, type ResolutionSubjects } from './checks-service/lookup';
+import { resolveParticipantTotal } from './checks-service/participant';
 import type {
   AttackResolutionRequest,
   AttackResolutionResult,
@@ -14,7 +14,7 @@ import type {
   SaveResolutionRequest,
   SaveResolutionResult,
   SummedValue
-} from './types.js';
+} from '../domain/check.types';
 
 function createAttackTargetValue(
   profile: Extract<ResolutionProfile, { kind: 'attack' }>

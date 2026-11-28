@@ -1,12 +1,12 @@
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
-import type { OwnerAuditEntry } from './types.js';
+import { runInTransaction, type GameDb } from '@storywarden/core/database';
+import type { OwnerAuditEntry } from '../../domain/audit.types';
 import {
   ExplanationCommands,
   type CreateExplanationInput
-} from './explanation-repository/commands.js';
-import { ExplanationQueries } from './explanation-repository/queries.js';
+} from './sqlite-explanation-repository/commands';
+import { ExplanationQueries } from './sqlite-explanation-repository/queries';
 
-export type { CreateExplanationInput } from './explanation-repository/commands.js';
+export type { CreateExplanationInput } from './sqlite-explanation-repository/commands';
 
 /** Structured explanations of hidden mechanics, each linked to one event of a recorded turn. */
 export interface ExplanationRepository {

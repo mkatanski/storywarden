@@ -1,12 +1,12 @@
-import type { EventLog, TurnRepository } from '#domains/audit/index.js';
-import { appendRecap, type SessionRepository } from '#domains/campaign/index.js';
-import type { NarrativeInfluenceService } from '#domains/narrative/index.js';
-import type { Narration } from '../api/views.js';
-import type { GmSession } from './gm/gm-session.js';
-import type { GmRunContext } from './gm/types.js';
-import type { NarrationContextInput } from './narration-context.js';
-import type { CampaignRuntimeResources } from './runtime-resources.js';
-import type { LiveSessionState } from './types.js';
+import type { EventLog, TurnRepository } from '@storywarden/audit';
+import { appendRecap, type SessionRepository } from '@storywarden/campaigns';
+import type { NarrativeInfluenceService } from '@storywarden/narrative';
+import type { Narration } from '../api/views.types';
+import type { GmSession } from './gm/gm-session';
+import type { GmRunContext } from './gm/gm.types';
+import type { NarrationContextInput } from './narration-context';
+import type { CampaignRuntimeResources } from './runtime-resources';
+import type { LiveSessionState } from './live-session.types';
 
 export type GmTurnDeps = {
   sessionId: string;

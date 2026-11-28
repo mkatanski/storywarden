@@ -1,13 +1,13 @@
-import type { ModuleDiagnostic } from '#domains/game-system/index.js';
-import { checkCadenceReferences } from './cadence-references.js';
-import { addExampleDiagnostic } from './example-diagnostics.js';
+import type { ModuleDiagnostic } from '../../../domain/module-diagnostics';
+import { checkCadenceReferences } from './combat-references';
+import { addExampleDiagnostic } from './example-diagnostics';
 import {
   assertKnownCharacterId,
   assertKnownSubjectRef,
   type ExampleReferenceContext
-} from './reference-context.js';
-import type { ModuleExample } from './schemas.js';
-import type { ExampleIdentity, ExampleKind, ExampleKnownIds, ExampleOfKind } from './types.js';
+} from './reference-context';
+import type { ModuleExample } from './schemas';
+import type { ExampleIdentity, ExampleKind, ExampleKnownIds, ExampleOfKind } from './types';
 
 type KindReferenceCheck<K extends ExampleKind> = (
   context: ExampleReferenceContext,

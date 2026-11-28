@@ -4,7 +4,7 @@ import {
   type Selection,
   type SelectionAction,
   type SelectionState
-} from './use-selection.js';
+} from './use-selection';
 
 export type SelectionTracking = {
   selectionState: SelectionState;

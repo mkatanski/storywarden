@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { createLocalStudio } from '#use-cases/studio.js';
-import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
+import { AppScope } from './scopes/app.scope';
+import { createLocalStudio } from './studio';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
 const openStorages: AppScope[] = [];

@@ -1,7 +1,7 @@
-import type { CharacterRepository } from '#domains/actors/index.js';
-import type { CampaignRepository } from '#domains/campaign/index.js';
-import type { NarrativeRefRepository } from './narrative-ref-repository.js';
-import type { NarrativeRef } from './types.js';
+import type { CharacterRepository } from '@storywarden/characters';
+import type { CampaignRepository } from '@storywarden/campaigns';
+import type { NarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import type { NarrativeRef } from '../domain/narrative.types';
 
 export type NarrativeRefResolverDeps = {
   campaignId: string;

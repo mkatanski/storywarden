@@ -1,5 +1,5 @@
-import type { RuntimeSubjectRef } from '../../runtime-subject.js';
-import type { EffectDefinition } from '../types.js';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { EffectDefinition } from '../../../domain/character-state.types';
 
 export type RuntimeDuration =
   | { kind: 'indefinite' }

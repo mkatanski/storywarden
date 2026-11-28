@@ -4,18 +4,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Ajv } from 'ajv';
 import YAML from 'yaml';
 import { describe, it } from 'vitest';
-import { defined } from '../../support/defined.js';
-import { expect } from '../../support/expect.js';
-import { loadPinnedSystemModule, loadSystemModule } from '#domains/game-system/module-loader.js';
-import { assertContainedSegments } from '#domains/game-system/module-root.js';
-import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
-import { createModuleRoot, writeCadenceDefinitions } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { defined, expect } from '@storywarden/shared/testing';
+import { loadPinnedSystemModule, loadSystemModule } from './system-module.loader';
+import { assertContainedSegments } from './module-root';
+import { REPO_SYSTEMS_ROOT } from '../testing/systems-root';
+import { createModuleRoot, writeCadenceDefinitions } from '../testing/module-loader-fixtures';
+import { builtInAdvancementProviders } from './built-in-advancement-providers';
 
 describe('loadSystemModule', () => {
   it('loads a declarative module with prompt roots and rules text', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -23,7 +22,7 @@ describe('loadSystemModule', () => {
     expect(system.version).toBe('0.2.0');
     expect(system.defaultLocale).toBe('en');
     expect(system.promptsRoot).toBe(
-      fileURLToPath(new URL('../../../systems/example-fantasy/0.2.0/prompts', import.meta.url))
+      fileURLToPath(new URL('../../../../systems/example-fantasy/0.2.0/prompts', import.meta.url))
     );
     expect(system.rules).toEqual(
       expect.arrayContaining([
@@ -40,7 +39,7 @@ describe('loadSystemModule', () => {
 
   it('loads character schema mappings and creation metadata', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -58,7 +57,7 @@ describe('loadSystemModule', () => {
 
   it('loads resource, effect, and recovery definitions from the module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -112,7 +111,7 @@ describe('loadSystemModule', () => {
 
   it('loads optional cadence definitions from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -141,7 +140,7 @@ describe('loadSystemModule', () => {
 
   it('loads optional narrative kind definitions from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -214,7 +213,7 @@ describe('loadSystemModule', () => {
 
   it('loads optional resolution profiles from the system module', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
 
@@ -240,7 +239,7 @@ describe('loadSystemModule', () => {
 
   it('validates the example library character against the example schema', () => {
     const system = loadSystemModule(
-      new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const ajv = new Ajv({ allErrors: true, strict: true });

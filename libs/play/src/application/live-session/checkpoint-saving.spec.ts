@@ -1,12 +1,11 @@
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { defined } from '../../support/defined.js';
-import { saveSessionCheckpoint } from '#use-cases/live-session/checkpoint-saving.js';
+import { expect, defined } from '@storywarden/shared/testing';
+import { saveSessionCheckpoint } from './checkpoint-saving';
 import {
   closeSessionFixtures,
   createSessionFixture,
   SESSION_ID
-} from '../../support/session-runtime-fixture.js';
+} from '../../testing/session-runtime-fixture';
 
 afterEach(closeSessionFixtures);
 

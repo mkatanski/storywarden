@@ -1,9 +1,9 @@
-import { getPointer } from '#shared/json-pointer.js';
+import { getPointer } from '@storywarden/shared/util';
 import {
   advancementStateSchema,
   type AdvancementDerivedStateProvider,
   type ProviderAdvancementView
-} from '#domains/actors/index.js';
+} from '@storywarden/characters';
 import {
   abilityModifier,
   armorClass,
@@ -13,19 +13,15 @@ import {
   spellcasting,
   sumTrackRanks,
   weaponHitBonus
-} from './derived-values.js';
-import { dedupeRefs, originGrantedAccess } from './granted-access.js';
-import {
-  createDnd5eSrdV1DefaultLookup,
-  dnd5eSrdLookupSchema,
-  type Dnd5eSrdLookup
-} from './lookup.js';
+} from './derived-values';
+import { dedupeRefs, originGrantedAccess } from './granted-access';
+import { createDnd5eSrdV1DefaultLookup, dnd5eSrdLookupSchema, type Dnd5eSrdLookup } from './lookup';
 import {
   abilitiesFromSheet,
   classNameFromSheet,
   preparedSpellIds,
   speciesIdFromSheet
-} from './sheet-readers.js';
+} from './sheet-readers';
 
 export { createDnd5eSrdV1DefaultLookup, type Dnd5eSrdLookup };
 

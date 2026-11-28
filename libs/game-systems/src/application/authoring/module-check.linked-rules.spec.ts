@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { parseDocument } from 'yaml';
-import { expect } from '../../support/expect.js';
-import { checkSystemModuleRoot } from '#use-cases/authoring/checker.js';
+import { expect } from '@storywarden/shared/testing';
+import { checkSystemModuleRoot } from './module-check';
 
 type LinkedRuleRef = {
   kind: string;
@@ -47,7 +47,7 @@ const owners: LinkedRulesOwner[] = [
 /** Copies the smoke pack, replaces one `linkedRules` list, and runs module-check on the copy. */
 function checkWithLinkedRules(owner: LinkedRulesOwner, linkedRules: LinkedRuleRef[]) {
   const sourceRoot = fileURLToPath(
-    new URL('../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
   const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-linked-rules-'));
 

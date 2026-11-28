@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOsc52 } from '#apps/tui/mouse/osc52.js';
+import { buildOsc52 } from './osc52';
 
 describe('buildOsc52', () => {
   it('wraps base64 of UTF-8 text in the OSC 52 sequence', () => {

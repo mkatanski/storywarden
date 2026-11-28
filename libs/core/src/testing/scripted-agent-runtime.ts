@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import type { AgentRuntime, AgentSessionSpec, StructuredRequest } from '#infra/ai/runtime.js';
+import type { AgentRuntime, AgentSessionSpec, StructuredRequest } from '../ai/agent-runtime.port';
 
 export type ScriptedToolCall = {
   name: string;

@@ -4,27 +4,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
-import { expect } from '../support/expect.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
-import { createScriptedAgentRuntime } from '../support/scripted-agent-runtime.js';
-import { parseGmInput } from '../support/gm-input.js';
-import { testAppPaths } from '../support/app-paths.js';
-import {
-  openStorywarden,
-  type AppPaths,
-  type CampaignOnboarding,
-  type ResumeOutcome,
-  type SessionOpened,
-  type Storywarden,
-  type StorywardenOptions,
-  type UseCaseResult
-} from '#use-cases/index.js';
+import { expect } from '@storywarden/shared/testing';
+import { AppScope } from './scopes/app.scope';
+import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
+import { createAgentRuntime } from '@storywarden/core/ai';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { parseGmInput } from '../testing/gm-input';
+import { testAppPaths } from '../testing/app-paths';
+import { openStorywarden, type StorywardenOptions } from './storywarden';
+import type { AppPaths } from './api/app-paths.types';
+import type {
+  CampaignOnboarding,
+  ResumeOutcome,
+  SessionOpened,
+  Storywarden
+} from './api/handles.types';
+import type { UseCaseResult } from './api/results.types';
 
 // The configured provider's runtime, unchanged unless a test makes building it fail.
-vi.mock('#infra/ai/create-agent-runtime.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#infra/ai/create-agent-runtime.js')>();
+vi.mock('@storywarden/core/ai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@storywarden/core/ai')>();
 
   return { ...actual, createAgentRuntime: vi.fn(actual.createAgentRuntime) };
 });

@@ -1,4 +1,4 @@
-import type { TransactionRunner } from '#infra/db/database.js';
+import type { TransactionRunner } from '@storywarden/core/database';
 
 /** Runs a character write and its audit events in one transaction, so a failed append rolls back. */
 export function commitCharacterReconciliation<

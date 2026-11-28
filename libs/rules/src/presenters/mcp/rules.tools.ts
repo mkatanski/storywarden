@@ -1,13 +1,14 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type { EventLog } from '#domains/audit/index.js';
-import { LINKED_RULE_KIND, type RulesService } from '#domains/rules/index.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { EventLog } from '@storywarden/audit';
+import { LINKED_RULE_KIND } from '../../domain/rules.types';
+import type { RulesService } from '../../infrastructure/persistence/sqlite-rules.repository';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
-  packScopedRefOutputSchema
-} from './schemas.js';
-import { Tool } from './tool-decorator.js';
+  packScopedRefOutputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 
 const ruleHitSchema = z.object({
   packId: z.string(),

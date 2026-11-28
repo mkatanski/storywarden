@@ -1,5 +1,5 @@
-import type { ToolContract } from './tool-contract.js';
-import { toolsOf, type BoundTool } from './tool-decorator.js';
+import type { ToolContract } from './tool-contract';
+import { toolsOf, type BoundTool } from './tool.decorator';
 
 /** A tool ready to call, bound to its tool-class instance. */
 export type RegisteredTool = ToolContract & {

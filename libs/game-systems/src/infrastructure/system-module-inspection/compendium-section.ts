@@ -1,8 +1,8 @@
-import { toErrorMessage } from '#shared/error-message.js';
-import { loadCompendiumBundle } from '#domains/rules/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { ModuleManifest } from '../types.js';
-import { resolveReadableModulePath } from './module-paths.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { loadCompendiumBundle } from '@storywarden/rules';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { ModuleManifest } from '../../application/system-module.types';
+import { resolveReadableModulePath } from './module-paths';
 
 type CompendiumContract = NonNullable<ModuleManifest['compendium']>;
 

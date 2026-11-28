@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from './sqlite-campaign.repository';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { SqliteSessionRepository } from './sqlite-session.repository';
 
 // Repositories check every row they read against a schema, so a column that holds something the
 // row type does not allow fails at the query, naming it, instead of later in the caller.

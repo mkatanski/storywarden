@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadAdvancementDerivedActorStateConfig } from '#domains/game-system/validation/advancement-derived-state-config.js';
+import { loadAdvancementDerivedActorStateConfig } from './advancement-derived-state-config';
 
 function writeConfig(contents: string) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'derived-config-'));

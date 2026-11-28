@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { campaignPolicySchema } from './types.js';
+import { campaignPolicySchema } from '../domain/policy/policy.types';
 
 export function loadCampaignPolicy(input: { campaignDir: URL; version: number }) {
   const campaignDir = fileURLToPath(input.campaignDir);

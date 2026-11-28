@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadResolutionProfiles } from '#domains/resolution/profile-loader.js';
+import { loadResolutionProfiles } from './check-profiles.loader';
 
 describe('loadResolutionProfiles', () => {
   it('parses check, attack, and contest profiles', () => {

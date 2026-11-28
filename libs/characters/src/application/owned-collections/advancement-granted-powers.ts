@@ -1,6 +1,6 @@
-import type { PackScopedRef } from '#domains/rules/index.js';
-import type { AdvancementDerivedStateService } from '../advancement/service.js';
-import type { CharacterOwnerRef } from './types.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import type { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import type { CharacterOwnerRef } from '../../domain/owned-collection.types';
 
 /**
  * The powers a character is granted: the access refs among the outputs its advancement provider

@@ -1,16 +1,13 @@
 import { z } from 'zod';
-import {
-  type EffectExpiryContext,
-  type RuntimeSubjectRef,
-  runtimeSubjectRefSchema
-} from '#domains/actors/index.js';
-import type { ProgressionRecordKind, ProgressionScopeType } from './progression-records.js';
+import type { EffectExpiryContext } from '@storywarden/characters';
+import { type RuntimeSubjectRef, runtimeSubjectRefSchema } from '@storywarden/shared/domain';
+import type { ProgressionRecordKind, ProgressionScopeType } from './progression-record.types';
 
 export type {
   ProgressionRecord,
   ProgressionRecordKind,
   ProgressionScopeType
-} from './progression-records.js';
+} from './progression-record.types';
 
 const definitionIdSchema = z.string().trim().min(1);
 

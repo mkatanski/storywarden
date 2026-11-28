@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { CadenceDefinitionsDocument, CadenceMutationResult } from '../../types.js';
-import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch.js';
-import type { ProgressionCommitter } from '../commit.js';
-import { parseActiveRestMetadata } from '../../progression-records.js';
-import { getActiveRestState, getKnownRestKind } from '../guards.js';
-import { uniqueCharacterSubjects } from '../rest-subjects.js';
-import type { CadenceStateReader } from '../types.js';
+import type {
+  CadenceDefinitionsDocument,
+  CadenceMutationResult
+} from '../../../domain/combat.types';
+import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch';
+import type { ProgressionCommitter } from '../commit';
+import { parseActiveRestMetadata } from '../../../domain/progression-record.types';
+import { getActiveRestState, getKnownRestKind } from '../guards';
+import { uniqueCharacterSubjects } from '../rest-subjects';
+import type { CadenceStateReader } from '../types';
 
 export type RestCommandsDeps = {
   sessionId: string;

@@ -1,11 +1,15 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
-import { CharacterTools, type CharacterToolsDeps } from '#tools/characters.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, fakeStoredCharacter, notStubbed } from './support/fakes.js';
+import {
+  expect,
+  createFakeEventLog,
+  fakeStoredCharacter,
+  notStubbed
+} from '@storywarden/shared/testing';
+import { CharacterScope } from '../../application/characters/character-scope';
+import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import { CharacterTools, type CharacterToolsDeps } from './character.tools';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',

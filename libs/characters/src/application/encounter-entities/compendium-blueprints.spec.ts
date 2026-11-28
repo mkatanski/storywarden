@@ -1,7 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { CompendiumBlueprints } from '#domains/actors/encounter-entities/compendium-blueprints.js';
-import type { CompendiumRecord, RulesService } from '#domains/rules/rules-service.js';
+import { expect } from '@storywarden/shared/testing';
+import { CompendiumBlueprints } from './compendium-blueprints';
+import type { CompendiumRecord, RulesService } from '@storywarden/rules';
 
 function record(data: unknown): CompendiumRecord {
   return {

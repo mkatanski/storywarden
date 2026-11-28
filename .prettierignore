@@ -7,7 +7,7 @@ docs/superpowers/
 systems/*/*/compendium/
 
 # Generated MCP tools/list snapshot; byte-for-byte output of JSON.stringify.
-tests/apps/mcp-server/__snapshots__/
+apps/mcp-server-e2e/src/__snapshots__/
 
 # Local agent workspace (git-ignored by its own .gitignore).
 .superpowers/

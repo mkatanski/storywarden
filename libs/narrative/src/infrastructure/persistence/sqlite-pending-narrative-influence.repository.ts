@@ -1,7 +1,11 @@
 import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '#shared/visibility.js';
-import type { GameDb, RunResult } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
+import {
+  type GameDb,
+  type RunResult,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 
 export type PendingNarrativeInfluenceRow = {
   explanationRef: string;

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import {
   idsByKind,
   moduleUrl,
   recordData,
   recordSourceLocators,
   relationshipTargets
-} from './support.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+} from '../../testing/dnd5e-basic';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 describe('dnd5e-basic module', () => {
   it('loads portable SRD source metadata and the Fighter seed record', () => {

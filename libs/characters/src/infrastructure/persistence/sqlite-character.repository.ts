@@ -1,15 +1,15 @@
-import type { GameDb } from '#infra/db/database.js';
-import type { CharacterSummary } from './types.js';
+import type { GameDb } from '@storywarden/core/database';
+import type { CharacterSummary } from '../../domain/character.types';
 import {
   CharacterCommands,
   type UpsertRuntimeCharacterInput
-} from './character-repository/commands.js';
-import { CharacterQueries, type CharacterIdRow } from './character-repository/queries.js';
-import type { StoredRuntimeCharacter } from './character-repository/rows.js';
+} from './sqlite-character-repository/commands';
+import { CharacterQueries, type CharacterIdRow } from './sqlite-character-repository/queries';
+import type { StoredRuntimeCharacter } from './sqlite-character-repository/rows';
 
-export type { UpsertRuntimeCharacterInput } from './character-repository/commands.js';
-export type { CharacterIdRow } from './character-repository/queries.js';
-export type { StoredRuntimeCharacter } from './character-repository/rows.js';
+export type { UpsertRuntimeCharacterInput } from './sqlite-character-repository/commands';
+export type { CharacterIdRow } from './sqlite-character-repository/queries';
+export type { StoredRuntimeCharacter } from './sqlite-character-repository/rows';
 
 /**
  * The runtime characters of every campaign: each one's module sheet, sheet version and derived

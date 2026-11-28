@@ -3,17 +3,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { inspectSystemModule } from '#domains/game-system/validation.js';
-import { checkSystemModuleRoot } from '#use-cases/authoring/checker.js';
+import { expect } from '@storywarden/shared/testing';
+import { loadSystemModule } from './system-module.loader';
+import { inspectSystemModule } from './system-module-inspection';
+import { checkSystemModuleRoot } from '../application/authoring/module-check';
 import {
   createModuleRoot,
   createRuleFileLines,
   writeCadenceDefinitions,
   writeResolutionProfiles
-} from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+} from '../testing/module-loader-fixtures';
+import { builtInAdvancementProviders } from './built-in-advancement-providers';
 
 /** Makes `examples` something the authoring checker rejects, so any read of it would surface. */
 const unreadableExamples = {

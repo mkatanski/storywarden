@@ -10,7 +10,7 @@ import {
   PathMissingError,
   resolveContainedReadablePath,
   resolveContainedRealPath
-} from '#infra/filesystem/contained-path.js';
+} from './contained-path';
 
 const escapeMessage = 'escapes root';
 

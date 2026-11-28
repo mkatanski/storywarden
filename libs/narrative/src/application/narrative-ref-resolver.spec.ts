@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import { NarrativeRefResolver } from './narrative-ref-resolver';
 
 function seedResolverHarness() {
   const db = createDatabase(':memory:');

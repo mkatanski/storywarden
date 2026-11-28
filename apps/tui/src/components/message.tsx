@@ -1,6 +1,6 @@
 import { Box, Text } from 'ink';
-import { renderMarkdown } from '../markdown/render.js';
-import type { Message } from '../hooks/use-messages.js';
+import { renderMarkdown } from '../markdown/render';
+import type { Message } from '../hooks/use-messages';
 
 const LABELS = { user: 'you', gm: 'GM ', system: 'sys' } as const;
 const COLORS = { user: 'cyan', gm: 'green', system: 'gray' } as const;

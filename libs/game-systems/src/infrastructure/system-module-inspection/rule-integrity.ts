@@ -1,12 +1,12 @@
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import { indexCompendiumBundle, type CompendiumIndex } from './compendium-index.js';
-import { validateLinkedRules } from './linked-rule-checks.js';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import { indexCompendiumBundle, type CompendiumIndex } from './compendium-index';
+import { validateLinkedRules } from './linked-rule-checks';
 import {
   validateRelationshipAgainstDefinition,
   type RelationshipEdge,
   type RelationshipScope
-} from './relationship-checks.js';
-import type { CompendiumValidationInput, LoadedRuleDocument } from './types.js';
+} from './relationship-checks';
+import type { CompendiumValidationInput, LoadedRuleDocument } from './types';
 
 type RuleIntegrityContext = {
   sink: ModuleDiagnosticsSink;

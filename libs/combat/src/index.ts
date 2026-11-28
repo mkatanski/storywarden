@@ -1,15 +1,21 @@
-// Public API of the cadence domain. Code outside src/domains/cadence/ imports only from here.
-// It exports the modules, the interfaces, the port and the data types, and the service classes as
-// types. Only the modules construct the classes, so no `Sqlite*` class is exported.
-export { CadenceModule } from './cadence-module.js';
-export { CadenceSessionModule } from './cadence-session-module.js';
-export type { CadenceSessionModuleDeps, CadenceSessionScope } from './cadence-session-module.js';
-export type { CadenceStateRepository } from './cadence-state-repository.js';
-export type { CombatantRemover } from './combatant-remover.js';
-export { loadCadenceDefinitions } from './definition-loader.js';
-export type { CadenceSystem } from './ports.js';
-export type { ProgressionRepository } from './progression-repository.js';
-export type { CadenceProjector } from './projector.js';
-export type { CadenceService, CadenceServiceDeps } from './service.js';
-export { cadenceCommandSchema } from './types.js';
-export type { CadenceCommand, CadenceDefinitionsDocument, CadenceSnapshot } from './types.js';
+// Public API of the combat library. Code outside libs/combat/ imports only from here.
+// It exports the modules, the interfaces, the port and the data types, the service classes as
+// types, and the tool class that play's tools module builds. Only the modules construct the other
+// classes, so no `Sqlite*` class is exported; specs import them from the `testing` entry point.
+export { CadenceModule } from './combat.module';
+export { CadenceSessionModule } from './combat-session.module';
+export type { CadenceSessionModuleDeps, CadenceSessionScope } from './combat-session.module';
+export type { CadenceStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
+export type { CombatantRemover } from './application/combatant-remover';
+export { loadCadenceDefinitions } from './infrastructure/combat-definitions.loader';
+export type { CadenceSystem } from './application/ports/combat-system-source.port';
+export type { ProgressionRepository } from './infrastructure/persistence/sqlite-progression.repository';
+export type { CadenceProjector } from './application/combat-projector';
+export type { CadenceService, CadenceServiceDeps } from './application/combat.service';
+export { cadenceCommandSchema } from './domain/combat.types';
+export type {
+  CadenceCommand,
+  CadenceDefinitionsDocument,
+  CadenceSnapshot
+} from './domain/combat.types';
+export { CadenceTools } from './presenters/mcp/combat.tools';

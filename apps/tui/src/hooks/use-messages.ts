@@ -1,5 +1,5 @@
 import { useEffect, useReducer, type Dispatch } from 'react';
-import type { TuiController } from '../controller/create-controller.js';
+import type { TuiController } from '../controller/create-controller';
 
 export type MessageRole = 'user' | 'gm' | 'system';
 

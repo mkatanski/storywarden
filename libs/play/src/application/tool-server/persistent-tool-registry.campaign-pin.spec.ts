@@ -1,17 +1,15 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { REPO_SYSTEMS_ROOT } from '../../../support/systems-root.js';
-import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
-import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 
@@ -102,7 +100,7 @@ describe('createPersistentToolRegistry', () => {
     createPersistentToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemsRoot: REPO_SYSTEMS_ROOT,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: session.session.id
@@ -154,7 +152,7 @@ describe('createPersistentToolRegistry', () => {
     const registry = createPersistentToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemsRoot: REPO_SYSTEMS_ROOT,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: session.session.id
@@ -217,7 +215,7 @@ describe('createPersistentToolRegistry', () => {
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
-        systemsRoot: path.join(process.cwd(), 'systems'),
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '9.9.9',
         sessionId: session.session.id
@@ -262,7 +260,7 @@ describe('createPersistentToolRegistry', () => {
       createPersistentToolRegistry({
         campaignId: 'missing-campaign',
         dataFile,
-        systemsRoot: path.join(process.cwd(), 'systems'),
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         sessionId: session.session.id
@@ -301,7 +299,7 @@ describe('createPersistentToolRegistry', () => {
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
-        systemsRoot: path.join(process.cwd(), 'systems'),
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         sessionId: otherSessionId
@@ -329,7 +327,7 @@ describe('createPersistentToolRegistry', () => {
       createPersistentToolRegistry({
         campaignId: 'default-campaign',
         dataFile,
-        systemsRoot: path.join(process.cwd(), 'systems'),
+        systemsRoot: REPO_SYSTEMS_ROOT,
         systemId: 'example-fantasy',
         systemVersion: '0.2.0',
         sessionId: 'missing-session'
@@ -350,7 +348,7 @@ describe('createPersistentToolRegistry', () => {
     const registry = createPersistentToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemsRoot: REPO_SYSTEMS_ROOT,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: session.session.id

@@ -1,12 +1,16 @@
-import { getPointer } from '#shared/json-pointer.js';
-import type { RuntimeCharacter } from '../characters/types.js';
-import type { RuntimeSubjectEffectRepository } from './runtime-subject-effect-repository.js';
+import { getPointer } from '@storywarden/shared/util';
+import type { RuntimeCharacter } from '../../domain/character.types';
+import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import type {
   RuntimeSubjectResourceRepository,
   RuntimeSubjectResourceStateRow
-} from './runtime-subject-resource-repository.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import type { EffectsDocument, ResourceNumericSource, ResourcesDocument } from './types.js';
+} from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type {
+  EffectsDocument,
+  ResourceNumericSource,
+  ResourcesDocument
+} from '../../domain/character-state.types';
 
 export type CharacterStateReconciliation = {
   trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';

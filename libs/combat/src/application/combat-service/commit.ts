@@ -1,7 +1,7 @@
-import type { ProgressionRecordDraft } from '../progression-records.js';
-import type { CadenceDerivedContext, CadenceMutationResult } from '../types.js';
-import type { ProgressionSideEffects } from './side-effects.js';
-import type { CadenceServiceDeps } from './types.js';
+import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
+import type { CadenceDerivedContext, CadenceMutationResult } from '../../domain/combat.types';
+import type { ProgressionSideEffects } from './side-effects';
+import type { CadenceServiceDeps } from './types';
 
 export type ProgressionCommitterDeps = Pick<
   CadenceServiceDeps,

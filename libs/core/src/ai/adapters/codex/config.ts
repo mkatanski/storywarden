@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EnvInput } from '../../../config/env-input.js';
+import type { EnvInput } from '../../../config/env-input';
 
 // Mirrors `ModelReasoningEffort` from `@openai/codex-sdk`; a type test fails when they drift.
 // Which levels a model actually supports is decided by the Codex model catalog, not here.

@@ -1,4 +1,4 @@
-import { evaluateSummedValue } from '../evaluator.js';
+import { evaluateSummedValue } from '../../domain/summed-value-evaluator';
 import type {
   AppliedRollMode,
   ParticipantRequest,
@@ -7,9 +7,9 @@ import type {
   ResolutionSpecialFlag,
   ResolutionVisibility,
   SummedValue
-} from '../types.js';
-import type { ResolutionSubject } from './lookup.js';
-import { resolveRolledTotal } from './rolls.js';
+} from '../../domain/check.types';
+import type { ResolutionSubject } from './lookup';
+import { resolveRolledTotal } from './rolls';
 
 export type ResolvedParticipant = {
   sourceOfResolution: ParticipantRequest['source'];

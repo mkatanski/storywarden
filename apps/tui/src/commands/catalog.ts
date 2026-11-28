@@ -1,4 +1,4 @@
-import type { Phase } from '../controller/state.js';
+import type { Phase } from '../controller/state';
 
 export type CommandSuggestion = {
   name: string;

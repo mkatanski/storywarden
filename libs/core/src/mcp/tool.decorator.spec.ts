@@ -1,8 +1,7 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { Tool, toolsOf } from '#tools/tool-decorator.js';
+import { defined, expect } from '@storywarden/shared/testing';
+import { Tool, toolsOf } from './tool.decorator';
 
 const rollInput = z.object({ notation: z.string(), seed: z.number().int() });
 const totalOutput = z.object({ total: z.number().int() });

@@ -4,10 +4,10 @@ import {
   type CampaignModule,
   type CampaignRepository,
   type PlayMode
-} from '#domains/campaign/index.js';
-import type { CampaignSummary } from '../api/views.js';
-import { toCampaignInfo } from '../campaign-info.js';
-import type { CampaignRecord } from './types.js';
+} from '@storywarden/campaigns';
+import type { CampaignSummary } from '../api/views.types';
+import { toCampaignInfo } from '../campaign-info';
+import type { CampaignRecord } from './storywarden.types';
 
 type CampaignRepos = Pick<CampaignModule, 'campaigns' | 'sessions'>;
 

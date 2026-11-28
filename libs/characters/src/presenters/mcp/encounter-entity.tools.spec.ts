@@ -1,9 +1,8 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import { EncounterEntityTools, type EncounterEntityToolsDeps } from '#tools/encounter-entities.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { EncounterEntityTools, type EncounterEntityToolsDeps } from './encounter-entity.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 type InstantiateInput = Parameters<
   EncounterEntityToolsDeps['entityInstantiation']['instantiate']

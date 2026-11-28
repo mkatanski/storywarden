@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '#domains/game-system/index.js';
-import type { ExampleIdentity } from './types.js';
+import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../../../domain/module-diagnostics';
+import type { ExampleIdentity } from './types';
 
 export function addExampleDiagnostic(
   diagnostics: ModuleDiagnostic[],

@@ -1,8 +1,7 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query.js';
-import { rulesSectionHitRowSchema, rulesSectionRowSchema, type RulesSectionRow } from './rows.js';
-import type { RulesSearchOptions, RulesSectionResult } from './types.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query';
+import { rulesSectionHitRowSchema, rulesSectionRowSchema, type RulesSectionRow } from './rows';
+import type { RulesSearchOptions, RulesSectionResult } from './types';
 
 /** The indexed rules sections: full-text search, and one section by id for play bundles. */
 export class RulesSections {

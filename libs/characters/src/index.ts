@@ -1,89 +1,97 @@
-// Public API of the actors domain. Code outside src/domains/actors/ imports only from here.
-// It exports the modules, the interfaces, ports and data types, the service classes as types, and
-// functions. Only the modules construct the classes, so no `Sqlite*` class is exported.
-export { ActorsCampaignModule } from './actors-campaign-module.js';
-export type { ActorsCampaignModuleDeps, ActorsCampaignScope } from './actors-campaign-module.js';
-export { ActorsModule } from './actors-module.js';
-export { ActorsSessionModule } from './actors-session-module.js';
-export type { ActorsSessionScope } from './actors-session-module.js';
+// Public API of the characters library. Code outside libs/characters/ imports only from here.
+// It exports the modules, the interfaces, ports and data types, the service classes as types,
+// functions, and the tool classes that play's tools module builds. Only the modules construct the
+// other classes, so no `Sqlite*` class is exported; specs import them from the `testing` entry
+// point.
+export { ActorsCampaignModule } from './characters-campaign.module';
+export type { ActorsCampaignModuleDeps, ActorsCampaignScope } from './characters-campaign.module';
+export { ActorsModule } from './characters.module';
+export { ActorsSessionModule } from './characters-session.module';
+export type { ActorsSessionScope } from './characters-session.module';
 export type {
   CharacterDerivedStateRecord,
   CharacterDerivedStateRepository
-} from './advancement/character-derived-state-repository.js';
+} from './infrastructure/persistence/sqlite-character-derived-state.repository';
 export {
   createDefaultAdvancementLookup,
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
-} from './advancement/provider-registry.js';
-export { rebuildCharacterDerivedStateIfStale } from './advancement/runtime-repair.js';
-export { assertAdvancementDerivedStateLookupConfigured } from './advancement/service.js';
+} from './application/advancement/provider-registry';
+export { rebuildCharacterDerivedStateIfStale } from './application/advancement/runtime-repair';
+export { assertAdvancementDerivedStateLookupConfigured } from './application/advancement/advancement-derived-state.service';
 export type {
   AdvancementDerivedStateService,
   AdvancementDerivedStateServiceDeps,
   CompileCharacterDerivedStateInput
-} from './advancement/service.js';
+} from './application/advancement/advancement-derived-state.service';
 export {
   advancementDerivedActorStateConfigSchema,
   advancementStateSchema
-} from './advancement/types.js';
-export type { AdvancementDerivedActorStateConfig, AdvancementState } from './advancement/types.js';
-export type { CharacterScope } from './characters/character-scope.js';
+} from './domain/advancement.types';
+export type {
+  AdvancementDerivedActorStateConfig,
+  AdvancementState
+} from './domain/advancement.types';
+export type { CharacterScope } from './application/characters/character-scope';
 export type {
   CharacterRepository,
   StoredRuntimeCharacter,
   UpsertRuntimeCharacterInput
-} from './characters/character-repository.js';
-export { CreationStepHasNoOptionsError } from './characters/creation-errors.js';
-export { creationConfigSchema } from './characters/creation-service.js';
+} from './infrastructure/persistence/sqlite-character.repository';
+export { CreationStepHasNoOptionsError } from './domain/creation-step-has-no-options.error';
+export { creationConfigSchema } from './application/characters/character-creation.service';
 export type {
   CharacterCreationService,
   CharacterCreationSuggestion,
   SuggestCharacterCreation
-} from './characters/creation-service.js';
-export type { CharacterCreationDraft } from './characters/creation-types.js';
-export { createCharacterSchemaValidator } from './characters/schema-validator.js';
-export type { CharacterSchemaValidator } from './characters/schema-validator.js';
-export { isCharacterInScope } from './characters/scope.js';
-export type { ScopeCoordinates } from './characters/scope.js';
-export type { CharacterService, CharacterServiceDeps } from './characters/service.js';
-export type { CharacterSummary } from './characters/types.js';
-export type { CompendiumBlueprints } from './encounter-entities/compendium-blueprints.js';
+} from './application/characters/character-creation.service';
+export type { CharacterCreationDraft } from './domain/character-creation.types';
+export { createCharacterSchemaValidator } from './infrastructure/character-schema-validator';
+export type { CharacterSchemaValidator } from './infrastructure/character-schema-validator';
+export { isCharacterInScope } from './domain/scope-coordinates';
+export type { ScopeCoordinates } from './domain/scope-coordinates';
+export type {
+  CharacterService,
+  CharacterServiceDeps
+} from './application/characters/character.service';
+export type { CharacterSummary } from './domain/character.types';
+export type { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
 export type {
   CreateEncounterEntityInput,
   EncounterEntityRepository
-} from './encounter-entities/encounter-entity-repository.js';
+} from './infrastructure/persistence/sqlite-encounter-entity.repository';
 export type {
   EncounterEntitySeeder,
   EntityInstantiationService,
   EntityInstantiationServiceDeps,
   InstantiateEncounterEntityInput,
   RemoveEncounterEntityInput
-} from './encounter-entities/service.js';
-export type { EncounterBlueprint } from './encounter-entities/types.js';
+} from './application/encounter-entities/entity-instantiation.service';
+export type { EncounterBlueprint } from './domain/encounter-entity.types';
 export type {
   ItemLocationChange,
   OwnedCollectionLegality,
   PowerPreparation
-} from './owned-collections/collection-legality.js';
-export type { AdvancementGrantedPowers } from './owned-collections/granted-powers.js';
+} from './application/owned-collections/owned-collection-legality';
+export type { AdvancementGrantedPowers } from './application/owned-collections/advancement-granted-powers';
 export type {
   CreateOwnedItemInput,
   OwnedItemRepository,
   UpdateOwnedItemLocationInput
-} from './owned-collections/owned-item-repository.js';
+} from './infrastructure/persistence/sqlite-owned-item.repository';
 export type {
   CreatePreparedPowerInput,
   PreparedPowerRepository
-} from './owned-collections/prepared-power-repository.js';
+} from './infrastructure/persistence/sqlite-prepared-power.repository';
 export type {
   CharacterCollectionsReconciliation,
   IllegalItemAssignment,
   OwnedRuntimeCollectionsService,
   OwnedRuntimeCollectionsServiceDeps,
   ReconcileCharacterCollectionsInput
-} from './owned-collections/service.js';
-export type { CharacterOwnerRef, OwnedItemInstance } from './owned-collections/types.js';
+} from './application/owned-collections/owned-runtime-collections.service';
+export type { CharacterOwnerRef, OwnedItemInstance } from './domain/owned-collection.types';
 export type {
   ActorsSystem,
   AdvancementDerivedActorStateContract,
@@ -100,17 +108,18 @@ export type {
   ProviderAdvancementTrackView,
   ProviderAdvancementView,
   RegisteredAdvancementDerivedStateProvider
-} from './ports.js';
-export { runtimeSubjectKindSchema, runtimeSubjectRefSchema } from './runtime-subject.js';
-export type { RuntimeSubjectRef } from './runtime-subject.js';
-export type { RuntimeSubjectSheet, RuntimeSubjectSheets } from './runtime-subject-sheets.js';
-export type { CharacterEffectExpiry } from './state/character-effect-expiry.js';
+} from './application/ports/characters.ports';
+export type {
+  RuntimeSubjectSheet,
+  RuntimeSubjectSheets
+} from './application/runtime-subject-sheets';
+export type { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 export type {
   CharacterReconciliationRecorder,
   CharacterReconciliationRecorderDeps,
   RecordCharacterReconciliationInput
-} from './state/character-reconciliation-recorder.js';
-export { loadCharacterStateDefinitions } from './state/definition-loader.js';
+} from './application/state/character-reconciliation-recorder';
+export { loadCharacterStateDefinitions } from './infrastructure/character-state-definitions.loader';
 export type {
   ApplyEffectInput,
   ApplyEffectResult,
@@ -121,26 +130,26 @@ export type {
   ExpireEffectsInput,
   RemoveEffectInput,
   RuntimeDuration
-} from './state/effect-state-service.js';
+} from './application/state/effect-state.service';
 export type {
   CharacterStateProjectionService,
   CharacterStateProjectionServiceDeps,
   CharacterStateReconciliation,
   ReconcileCharacterStateInput
-} from './state/projection-service.js';
+} from './application/state/character-state-projection.service';
 export type {
   ApplyRecoveryInput,
   RecoveryApplicationResult,
   RecoveryContext,
   RecoveryServiceDeps,
   RecoveryStateService
-} from './state/recovery-service.js';
+} from './application/state/recovery-state.service';
 export type {
   ResourceAmountChangeInput,
   ResourceMutationResult,
   ResourceStateService,
   SetResourceValueInput
-} from './state/resource-state-service.js';
+} from './application/state/resource-state.service';
 export type {
   CreateRuntimeSubjectEffectInput,
   RuntimeSubjectEffectRepository,
@@ -148,10 +157,19 @@ export type {
   RuntimeSubjectEffectStatus,
   UpdateRuntimeSubjectEffectDurationInput,
   UpdateRuntimeSubjectEffectStatusInput
-} from './state/runtime-subject-effect-repository.js';
+} from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 export type {
   RuntimeSubjectResourceRepository,
   RuntimeSubjectResourceStateRow,
   UpsertRuntimeSubjectResourceInput
-} from './state/runtime-subject-resource-repository.js';
-export type { EffectsDocument, ResourcesDocument } from './state/types.js';
+} from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+export type { EffectsDocument, ResourcesDocument } from './domain/character-state.types';
+export { CharacterTools } from './presenters/mcp/character.tools';
+export { EffectTools } from './presenters/mcp/effect.tools';
+export { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
+export type { OwnedItemToolsDeps } from './presenters/mcp/owned-item.tools';
+export { OwnedItemTools } from './presenters/mcp/owned-item.tools';
+export type { PowerToolsDeps } from './presenters/mcp/power.tools';
+export { PowerTools } from './presenters/mcp/power.tools';
+export { RecoveryTools } from './presenters/mcp/recovery.tools';
+export { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';

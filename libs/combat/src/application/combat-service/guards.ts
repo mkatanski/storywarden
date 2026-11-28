@@ -1,6 +1,10 @@
-import { getRestKindDefinition, hasCadenceCounter, hasTravelPace } from '../definitions.js';
-import type { CadenceDefinitionsDocument } from '../types.js';
-import type { CadenceStateReader } from './types.js';
+import {
+  getRestKindDefinition,
+  hasCadenceCounter,
+  hasTravelPace
+} from '../../domain/combat-definitions';
+import type { CadenceDefinitionsDocument } from '../../domain/combat.types';
+import type { CadenceStateReader } from './types';
 
 export function assertEncounter(cadenceState: CadenceStateReader, encounterId: string) {
   const encounter = cadenceState.getEncounter(encounterId);

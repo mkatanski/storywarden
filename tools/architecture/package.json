@@ -1,0 +1,12 @@
+{
+  "name": "@storywarden/architecture",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "tags": [
+      "scope:tooling",
+      "type:tooling"
+    ]
+  }
+}

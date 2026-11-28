@@ -1,33 +1,33 @@
-import type { RulesModule } from '#domains/rules/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { ActorsModule } from './actors-module.js';
-import { AdvancementDerivedStateService } from './advancement/service.js';
-import { CharacterScope } from './characters/character-scope.js';
+import type { RulesModule } from '@storywarden/rules';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { ActorsModule } from './characters.module';
+import { AdvancementDerivedStateService } from './application/advancement/advancement-derived-state.service';
+import { CharacterScope } from './application/characters/character-scope';
 import {
   CharacterCreationService,
   loadCharacterCreationConfig,
   type SuggestCharacterCreation
-} from './characters/creation-service.js';
-import { createCharacterSchemaValidator } from './characters/schema-validator.js';
-import { CharacterService } from './characters/service.js';
-import { CompendiumBlueprints } from './encounter-entities/compendium-blueprints.js';
-import { EntityInstantiationService } from './encounter-entities/service.js';
-import { OwnedCollectionLegality } from './owned-collections/collection-legality.js';
-import { AdvancementGrantedPowers } from './owned-collections/granted-powers.js';
-import { OwnedRuntimeCollectionsService } from './owned-collections/service.js';
+} from './application/characters/character-creation.service';
+import { createCharacterSchemaValidator } from './infrastructure/character-schema-validator';
+import { CharacterService } from './application/characters/character.service';
+import { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
+import { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
+import { OwnedCollectionLegality } from './application/owned-collections/owned-collection-legality';
+import { AdvancementGrantedPowers } from './application/owned-collections/advancement-granted-powers';
+import { OwnedRuntimeCollectionsService } from './application/owned-collections/owned-runtime-collections.service';
 import type {
   ActorsSystem,
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProviderRegistry,
   CombatantRemoval,
   OwnedRuntimeCollectionsLookup
-} from './ports.js';
-import { RuntimeSubjectSheets } from './runtime-subject-sheets.js';
-import { CharacterEffectExpiry } from './state/character-effect-expiry.js';
-import { EffectStateService } from './state/effect-state-service.js';
-import { CharacterStateProjectionService } from './state/projection-service.js';
-import { RecoveryStateService } from './state/recovery-service.js';
-import { ResourceStateService } from './state/resource-state-service.js';
+} from './application/ports/characters.ports';
+import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
+import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
+import { EffectStateService } from './application/state/effect-state.service';
+import { CharacterStateProjectionService } from './application/state/character-state-projection.service';
+import { RecoveryStateService } from './application/state/recovery-state.service';
+import { ResourceStateService } from './application/state/resource-state.service';
 
 /** The campaign and pinned system module the actors campaign module is built for. */
 export type ActorsCampaignScope = {

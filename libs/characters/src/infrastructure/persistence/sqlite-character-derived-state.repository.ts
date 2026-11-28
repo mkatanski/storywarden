@@ -4,9 +4,13 @@ import {
   derivedOutputDocumentSchema,
   type AdvancementState,
   type DerivedOutputDocument
-} from './types.js';
-import type { GameDb } from '#infra/db/database.js';
-import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+} from '../../domain/advancement.types';
+import {
+  type GameDb,
+  parseJsonColumn,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 
 const characterDerivedStateRowSchema = z.object({
   characterId: z.string(),

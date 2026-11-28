@@ -1,7 +1,14 @@
-import { buildCampaignCharacterPath, readYamlFile, writeYamlFile } from '../files.js';
-import { mergeCharacterSummaryIntoDerivedCache, summarizeModuleSheet } from '../summary.js';
-import type { DerivedStateCompiler } from './derived-state.js';
-import type { CharacterServiceDeps, ReloadCharacterResult } from './types.js';
+import {
+  buildCampaignCharacterPath,
+  readYamlFile,
+  writeYamlFile
+} from '../../../infrastructure/character-files';
+import {
+  mergeCharacterSummaryIntoDerivedCache,
+  summarizeModuleSheet
+} from '../../../domain/character-summary';
+import type { DerivedStateCompiler } from './derived-state';
+import type { CharacterServiceDeps, ReloadCharacterResult } from './types';
 
 export type CampaignSheetFilesDeps = Pick<
   CharacterServiceDeps,

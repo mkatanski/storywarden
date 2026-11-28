@@ -1,4 +1,4 @@
-import { createSeededRandom } from './random.js';
+import { createSeededRandom } from './seeded-random';
 
 export function rollDice(notation: string, seed: number) {
   const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(notation);

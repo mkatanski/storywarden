@@ -1,11 +1,11 @@
 import { afterEach, describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { SessionScope } from '#use-cases/scopes/session-scope.js';
+import { expect } from '@storywarden/shared/testing';
+import { SessionScope } from './session.scope';
 import {
   closeSessionFixtures,
   createSessionFixture,
   sessionInput
-} from '../../support/session-runtime-fixture.js';
+} from '../../testing/session-runtime-fixture';
 
 afterEach(closeSessionFixtures);
 

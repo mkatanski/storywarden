@@ -1,9 +1,9 @@
 import { Box } from 'ink';
-import { Scrollback } from './scrollback.js';
-import type { Message } from '../hooks/use-messages.js';
-import type { ScrollbackViewport } from '../hooks/use-scrollback-viewport.js';
-import type { Selection } from '../hooks/use-selection.js';
-import { THINKING_LABEL } from '../text.js';
+import { Scrollback } from './scrollback';
+import type { Message } from '../hooks/use-messages';
+import type { ScrollbackViewport } from '../hooks/use-scrollback-viewport';
+import type { Selection } from '../hooks/use-selection';
+import { THINKING_LABEL } from '../text';
 
 type Props = {
   messages: Message[];

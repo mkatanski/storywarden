@@ -1,21 +1,21 @@
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
+import { runInTransaction, type GameDb } from '@storywarden/core/database';
 import {
   TurnCommands,
   type CompleteTurnInput,
   type FailTurnInput,
   type RecordGmResponseEventIdInput,
   type StartTurnInput
-} from './turn-repository/commands.js';
-import { TurnQueries } from './turn-repository/queries.js';
-import type { StartedTurn, TurnRecord } from './turn-repository/rows.js';
+} from './sqlite-turn-repository/commands';
+import { TurnQueries } from './sqlite-turn-repository/queries';
+import type { StartedTurn, TurnRecord } from './sqlite-turn-repository/rows';
 
 export type {
   CompleteTurnInput,
   FailTurnInput,
   RecordGmResponseEventIdInput,
   StartTurnInput
-} from './turn-repository/commands.js';
-export type { StartedTurn, TurnRecord } from './turn-repository/rows.js';
+} from './sqlite-turn-repository/commands';
+export type { StartedTurn, TurnRecord } from './sqlite-turn-repository/rows';
 
 /**
  * The turns of every session. A turn links the player input and the GM response events, and pins

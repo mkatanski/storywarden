@@ -1,7 +1,7 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import { rollDice } from '#domains/resolution/index.js';
-import { Tool } from './tool-decorator.js';
+import { promiseTry } from '@storywarden/shared/util';
+import { rollDice } from '../../domain/dice';
+import { Tool } from '@storywarden/core/mcp';
 
 const rollDiceInput = z.object({
   notation: z.string(),

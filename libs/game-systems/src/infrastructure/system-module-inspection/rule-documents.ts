@@ -1,9 +1,9 @@
-import { toErrorMessage } from '#shared/error-message.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import { moduleRuleSchema } from '../types.js';
-import { resolveReadableModulePath } from './module-paths.js';
-import type { LoadedRuleDocument } from './types.js';
-import { parseYamlDocuments } from './yaml-documents.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import { moduleRuleSchema } from '../../application/system-module.types';
+import { resolveReadableModulePath } from './module-paths';
+import type { LoadedRuleDocument } from './types';
+import { parseYamlDocuments } from './yaml-documents';
 
 /** Resolves and parses every `rules[]` file; a file may hold several rule documents. */
 export function loadRuleDocuments(sink: ModuleDiagnosticsSink, rules: string[]) {

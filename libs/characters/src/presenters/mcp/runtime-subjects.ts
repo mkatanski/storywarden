@@ -1,4 +1,5 @@
-import type { CharacterScope, RuntimeSubjectRef } from '#domains/actors/index.js';
+import type { CharacterScope } from '../../application/characters/character-scope';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 
 // The runtime subjects the tools act on, and the checks that keep them inside the campaign. A
 // character must be in the campaign's character scope (`CharacterScope.require`, which throws

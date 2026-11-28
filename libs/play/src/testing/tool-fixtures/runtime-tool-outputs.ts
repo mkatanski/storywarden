@@ -1,4 +1,4 @@
-import type { CadenceSnapshot } from '#domains/cadence/types.js';
+import type { CadenceSnapshot } from '@storywarden/combat';
 
 function createCadenceSnapshot(): CadenceSnapshot {
   return {

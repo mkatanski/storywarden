@@ -1,14 +1,14 @@
-import type { CombatantRemoval } from '../ports.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import type { RuntimeSubjectEffectRepository } from '../state/runtime-subject-effect-repository.js';
-import type { RuntimeSubjectResourceRepository } from '../state/runtime-subject-resource-repository.js';
-import type { CompendiumBlueprints } from './compendium-blueprints.js';
-import type { EncounterEntityRepository } from './encounter-entity-repository.js';
+import type { CombatantRemoval } from '../ports/characters.ports';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import type { RuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import type { CompendiumBlueprints } from './compendium-blueprints';
+import type { EncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
 import type {
   EncounterBlueprint,
   EntityBlueprintRef,
   InstantiatedEncounterEntity
-} from './types.js';
+} from '../../domain/encounter-entity.types';
 
 /**
  * Seeds a new encounter entity's runtime state from its blueprint. No system seeds any state yet,

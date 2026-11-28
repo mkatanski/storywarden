@@ -1,6 +1,6 @@
-import type { ScopeCoordinates, StoredRuntimeCharacter } from '#domains/actors/index.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { Visibility } from '#shared/visibility.js';
+import type { ScopeCoordinates, StoredRuntimeCharacter } from '@storywarden/characters';
+import type { EventLog } from '@storywarden/audit';
+import type { Visibility } from '../domain/visibility';
 
 export type FakeEvent = {
   sessionId: string;

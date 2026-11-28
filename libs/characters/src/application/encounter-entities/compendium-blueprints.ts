@@ -1,5 +1,5 @@
-import type { RulesService } from '#domains/rules/index.js';
-import type { EncounterBlueprint, EntityBlueprintRef } from './types.js';
+import type { RulesService } from '@storywarden/rules';
+import type { EncounterBlueprint, EntityBlueprintRef } from '../../domain/encounter-entity.types';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);

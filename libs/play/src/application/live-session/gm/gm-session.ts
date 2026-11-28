@@ -1,8 +1,8 @@
-import { writeTurnContext } from '../../tool-server/turn-context-file.js';
-import type { AgentRuntime, AgentToolAccess } from '#infra/ai/runtime.js';
-import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input.js';
-import { GM_SESSION_INSTRUCTIONS } from './instructions.js';
-import type { GmLifecycleContext, GmRunContext } from './types.js';
+import { writeTurnContext } from '../../../infrastructure/turn-context-file';
+import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
+import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
+import { GM_SESSION_INSTRUCTIONS } from './instructions';
+import type { GmLifecycleContext, GmRunContext } from './gm.types';
 
 export type GmSessionDeps = {
   runtime: AgentRuntime;

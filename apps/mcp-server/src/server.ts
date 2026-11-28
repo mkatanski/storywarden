@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { openSessionToolRegistry, type McpServerProcessOptions } from '#use-cases/index.js';
+import { openSessionToolRegistry, type McpServerProcessOptions } from '@storywarden/play';
 
 export type McpServerOptions = McpServerProcessOptions;
 

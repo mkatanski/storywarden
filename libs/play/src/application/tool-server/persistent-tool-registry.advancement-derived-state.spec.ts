@@ -1,24 +1,28 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  SqliteCampaignRepository,
+  SqlitePolicyVersionRepository,
+  SqliteSessionRepository
+} from '@storywarden/campaigns/testing';
+import { SqliteCadenceStateRepository } from '@storywarden/combat/testing';
+import {
+  SqliteCharacterRepository,
+  SqliteCharacterDerivedStateRepository,
+  SqliteEncounterEntityRepository,
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteRuntimeSubjectResourceRepository
+} from '@storywarden/characters/testing';
+import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { createPersistentToolRegistry } from './persistent-tool-registry';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantLookup
-} from '../../../support/capability-enabled-system.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
+} from '../../testing/capability-enabled-system';
+import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
 
 afterEach(cleanupTempDirs);
 

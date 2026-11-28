@@ -1,17 +1,20 @@
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
+import { runInTransaction, type GameDb } from '@storywarden/core/database';
 import {
   PolicyVersionCommands,
   type ActivatePolicyVersionInput,
   type UpsertPolicyVersionInput
-} from './policy-version-repository/commands.js';
-import { PolicyVersionQueries } from './policy-version-repository/queries.js';
-import type { PolicyVersionRow } from './policy-version-repository/rows.js';
+} from './sqlite-policy-version-repository/commands';
+import { PolicyVersionQueries } from './sqlite-policy-version-repository/queries';
+import type { PolicyVersionRow } from './sqlite-policy-version-repository/rows';
 
 export type {
   ActivatePolicyVersionInput,
   UpsertPolicyVersionInput
-} from './policy-version-repository/commands.js';
-export type { PolicyVersionRow, PolicyVersionStatus } from './policy-version-repository/rows.js';
+} from './sqlite-policy-version-repository/commands';
+export type {
+  PolicyVersionRow,
+  PolicyVersionStatus
+} from './sqlite-policy-version-repository/rows';
 
 /**
  * The lifecycle of each campaign's policy versions: draft, active or superseded. At most one

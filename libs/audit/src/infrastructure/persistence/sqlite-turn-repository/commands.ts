@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { GameDb } from '#infra/db/database.js';
 import {
+  type GameDb,
   prepareExistsQuery,
   prepareRowQuery,
   type ExistsQuery,
   type RowQuery
-} from '#infra/db/row-query.js';
-import { turnStatusSchema, type StartedTurn } from './rows.js';
+} from '@storywarden/core/database';
+import { turnStatusSchema, type StartedTurn } from './rows';
 
 export type StartTurnInput = { sessionId: string; policyVersionId: number };
 

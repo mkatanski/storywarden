@@ -2,12 +2,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
-import { AppScope } from '#use-cases/scopes/app-scope.js';
-import { CampaignScope } from '#use-cases/scopes/campaign-scope.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { expect } from '@storywarden/shared/testing';
+import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { AppScope } from './app.scope';
+import { CampaignScope } from './campaign.scope';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';

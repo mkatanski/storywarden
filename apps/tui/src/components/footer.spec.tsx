@@ -1,7 +1,7 @@
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
-import { Footer } from '#apps/tui/components/footer.js';
-import { FORCE_EXIT_HINT } from '#apps/tui/text.js';
+import { Footer } from './footer';
+import { FORCE_EXIT_HINT } from '../text';
 
 describe('Footer', () => {
   it('renders idle hints when pending is false', () => {

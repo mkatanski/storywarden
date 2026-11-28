@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { CadenceProjector } from '#domains/cadence/projector.js';
-import type { CadenceDefinitionsDocument } from '#domains/cadence/types.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CadenceProjector } from './combat-projector';
+import type { CadenceDefinitionsDocument } from '../domain/combat.types';
 
 const cadenceDefinitions: CadenceDefinitionsDocument = {
   initiative: {

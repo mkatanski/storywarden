@@ -1,18 +1,15 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type { EventLog } from '#domains/audit/index.js';
-import {
-  coerceSceneState,
-  DEFAULT_SCENE_STATE,
-  type CheckpointService,
-  type SessionRepository
-} from '#domains/campaign/index.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { EventLog } from '@storywarden/audit';
+import { coerceSceneState, DEFAULT_SCENE_STATE } from '../../application/session-records';
+import type { CheckpointService } from '../../infrastructure/persistence/sqlite-checkpoint.repository';
+import type { SessionRepository } from '../../infrastructure/persistence/sqlite-session.repository';
 import {
   characterSummaryOutputSchema,
   matchesSchema,
-  nonEmptyStringInputSchema
-} from './schemas.js';
-import { Tool } from './tool-decorator.js';
+  nonEmptyStringInputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 
 const sceneStateSchema = z.object({
   locationId: z.string().min(1),

@@ -1,19 +1,21 @@
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { SqlitePendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
-import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { NarrativeInfluenceService } from '#domains/narrative/narrative-influence-service.js';
-import { NarrativeRefResolver } from '#domains/narrative/ref-resolver.js';
-import { NarrativeStateService } from '#domains/narrative/service.js';
-import type { NarrativeInfluenceToolsDeps, NarrativeStateToolsDeps } from '#tools/narrative.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from '@storywarden/characters/testing';
+import {
+  SqliteExplanationRepository,
+  SqliteTurnRepository,
+  SqliteEventLog
+} from '@storywarden/audit/testing';
+import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
+import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
+import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
+import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { NarrativeInfluenceService } from '../application/narrative-influence.service';
+import { NarrativeRefResolver } from '../application/narrative-ref-resolver';
+import { NarrativeStateService } from '../application/narrative-state.service';
+import type { NarrativeInfluenceToolsDeps } from '../presenters/mcp/narrative-influence.tools';
+import type { NarrativeStateToolsDeps } from '../presenters/mcp/narrative-state.tools';
 
 /** What the narrative tool classes take together: the deps of both. */
 export type NarrativeToolsDeps = NarrativeStateToolsDeps & NarrativeInfluenceToolsDeps;

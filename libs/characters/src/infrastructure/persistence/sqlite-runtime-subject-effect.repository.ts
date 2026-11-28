@@ -1,8 +1,11 @@
 import { z } from 'zod';
-import { visibilitySchema, type Visibility } from '#shared/visibility.js';
-import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../runtime-subject.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import {
+  visibilitySchema,
+  type Visibility,
+  runtimeSubjectKindSchema,
+  type RuntimeSubjectRef
+} from '@storywarden/shared/domain';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 
 const effectStatusSchema = z.enum(['active', 'expired', 'removed', 'superseded']);
 

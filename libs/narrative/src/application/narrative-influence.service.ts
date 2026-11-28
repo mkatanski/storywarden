@@ -3,12 +3,12 @@ import type {
   EventMetadata,
   ExplanationRepository,
   OwnerAuditEntry
-} from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
+} from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
 import type {
   PendingNarrativeInfluenceRepository,
   PendingNarrativeInfluenceRow
-} from './pending-narrative-influence-repository.js';
+} from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 
 /** What the narrative influence service needs: its session, the runner, and where it writes. */
 export type NarrativeInfluenceServiceDeps = {

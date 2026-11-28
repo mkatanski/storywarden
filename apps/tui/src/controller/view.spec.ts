@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createTuiController } from '#apps/tui/controller/create-controller.js';
-import type { CommandSuggestion } from '#apps/tui/commands/catalog.js';
+import { createTuiController } from './create-controller';
+import type { CommandSuggestion } from '../commands/catalog';
 import {
   createFakeCharacters,
   createFakeOnboarding,
   createFakeSession,
   createFakeStorywarden,
   fakeCampaign
-} from './fake-storywarden.js';
+} from '../testing/fake-storywarden';
 
 const IDLE_COMMANDS = [
   'systems',

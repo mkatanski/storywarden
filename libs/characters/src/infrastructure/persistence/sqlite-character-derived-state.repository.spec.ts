@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteCharacterRepository } from './sqlite-character.repository';
+import { SqliteCharacterDerivedStateRepository } from './sqlite-character-derived-state.repository';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');

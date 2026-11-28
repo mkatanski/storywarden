@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import type { CharacterSummary } from '../types.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import type { CharacterSummary } from '../../../domain/character.types';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   hydrateRuntimeCharacter,
   runtimeCharacterRowSchema,
@@ -10,7 +9,7 @@ import {
   type RuntimeCharacterRow,
   type RuntimeCharacterSummaryRow,
   type StoredRuntimeCharacter
-} from './rows.js';
+} from './rows';
 
 const characterIdRowSchema = z.object({ id: z.string() });
 

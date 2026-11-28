@@ -1,10 +1,10 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import type { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import type { StoredRuntimeCharacter } from '#domains/actors/characters/character-repository.js';
-import type { EncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import type { InstantiatedEncounterEntity } from '#domains/actors/encounter-entities/types.js';
-import { RuntimeSubjectSheets } from '#domains/actors/runtime-subject-sheets.js';
+import { expect } from '@storywarden/shared/testing';
+import type { CharacterScope } from './characters/character-scope';
+import type { StoredRuntimeCharacter } from '../infrastructure/persistence/sqlite-character.repository';
+import type { EncounterEntityRepository } from '../infrastructure/persistence/sqlite-encounter-entity.repository';
+import type { InstantiatedEncounterEntity } from '../domain/encounter-entity.types';
+import { RuntimeSubjectSheets } from './runtime-subject-sheets';
 
 const hero: StoredRuntimeCharacter = {
   id: 'pc_1',

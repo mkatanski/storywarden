@@ -1,15 +1,14 @@
-import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import type { PlayMode, StudioService } from '#domains/campaign/index.js';
-import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
-import type { AgentRuntime } from '#infra/ai/runtime.js';
-import { createDraftGenerator } from './studio/draft-agent.js';
+import { loadConfig, type EnvInput } from '@storywarden/core/config';
+import type { PlayMode, StudioService } from '@storywarden/campaigns';
+import { createAgentRuntime, type AgentRuntime } from '@storywarden/core/ai';
+import { createDraftGenerator } from './studio/draft-agent';
 import {
   DEFAULT_CAMPAIGN_ID,
   DEFAULT_CAMPAIGN_NAME,
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
-} from './live-session/defaults.js';
-import type { AppScope } from './scopes/index.js';
+} from './live-session/defaults';
+import type { AppScope } from './scopes';
 
 type LocalStudioOptions = {
   autoPromote?: boolean;

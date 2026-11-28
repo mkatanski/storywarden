@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { CadenceDefinitionsDocument, CadenceMutationResult } from '../../types.js';
-import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch.js';
-import type { ProgressionCommitter } from '../commit.js';
-import { assertKnownTravelPace } from '../guards.js';
+import type {
+  CadenceDefinitionsDocument,
+  CadenceMutationResult
+} from '../../../domain/combat.types';
+import type { CadenceCommandByKind, CadenceCommandHandlers } from '../command-dispatch';
+import type { ProgressionCommitter } from '../commit';
+import { assertKnownTravelPace } from '../guards';
 
 /** The session's time and travel commands. */
 export class TimeAndTravelCommands {

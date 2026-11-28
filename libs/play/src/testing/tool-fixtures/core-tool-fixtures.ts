@@ -1,4 +1,4 @@
-import type { ToolFixture } from './types.js';
+import type { ToolFixture } from './types';
 
 const characterSubject = { kind: 'character', id: 'pc-1' };
 const goblinSubject = { kind: 'encounter_entity', id: 'goblin-1' };

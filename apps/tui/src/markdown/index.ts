@@ -1,1 +1,1 @@
-export { renderMarkdown } from './render.js';
+export { renderMarkdown } from './render';

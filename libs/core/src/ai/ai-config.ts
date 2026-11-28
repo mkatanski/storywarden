@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import type { EnvInput } from '../config/env-input.js';
+import type { EnvInput } from '../config/env-input';
 import {
   CODEX_PROVIDER_ENV_VALUES,
   codexAiConfigSchema,
   codexConfigFromEnv,
   type CodexAiConfig
-} from './adapters/codex/config.js';
+} from './adapters/codex/config';
 
 /**
  * The AI provider config, one union member per provider, discriminated by `provider`. Every member

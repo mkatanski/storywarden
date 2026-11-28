@@ -1,15 +1,15 @@
-import { createGmSession } from './gm/gm-session.js';
-import { runGmTurn, type GmTurnDeps } from './gm-turn.js';
+import { createGmSession } from './gm/gm-session';
+import { runGmTurn, type GmTurnDeps } from './gm-turn';
 import {
   buildLifecycleContext,
   buildNarrationContext,
   type NarrationContextDeps
-} from './narration-context.js';
-import { loadCurrentCampaignRuntimeResources } from './runtime-resources.js';
-import { endSession, runSessionOpening, type SessionLifecycleDeps } from './session-lifecycle.js';
-import type { LiveSessionSetup } from './session-setup.js';
-import type { OpeningKind } from './types.js';
-import type { Narration, SessionEndResult } from '../api/views.js';
+} from './narration-context';
+import { loadCurrentCampaignRuntimeResources } from './runtime-resources';
+import { endSession, runSessionOpening, type SessionLifecycleDeps } from './session-lifecycle';
+import type { LiveSessionSetup } from './session-setup';
+import type { OpeningKind } from './live-session.types';
+import type { Narration, SessionEndResult } from '../api/views.types';
 
 /** The GM side of a live session: the session opening, the end of the session, and a GM turn. */
 export type LiveNarration = {

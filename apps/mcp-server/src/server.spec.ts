@@ -1,8 +1,7 @@
 import { beforeEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import type { RegisteredTool } from '#tools/registry.js';
-import { defined } from '../../support/defined.js';
-import { expect } from '../../support/expect.js';
+import type { RegisteredTool } from '@storywarden/core/mcp';
+import { defined, expect } from '@storywarden/shared/testing';
 
 const mcpHarness = vi.hoisted(() => {
   const tools = new Map<
@@ -51,22 +50,24 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: mcpHarness.StdioServerTransport
 }));
 
-vi.mock('#use-cases/tool-server/persistent-tool-registry.js', () => ({
+// The session registry inside play imports this module itself, so the mock names its file.
+vi.mock('../../../libs/play/src/application/tool-server/persistent-tool-registry', () => ({
   createPersistentToolRegistry: vi.fn(() => ({
     tools: mcpHarness.tableTools,
     execute: mcpHarness.execute
   }))
 }));
 
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
-import { startMcpServer } from '#apps/mcp-server/server.js';
-import { resolutionResultSchema } from '#tools/resolution.js';
+import { createPersistentToolRegistry } from '@storywarden/play/testing';
+import { builtInAdvancementProviders } from '@storywarden/game-systems';
+import { startMcpServer } from './server';
+import { resolutionResultSchema } from '@storywarden/checks/testing';
 import {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema
-} from '#tools/runtime-state.js';
+} from '@storywarden/characters/testing';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -170,7 +171,7 @@ describe('mcp server schemas', () => {
 const serverOptionsWithoutTurnContext = {
   campaignId: 'campaign-1',
   dataFile: '/tmp/codex-dm.sqlite',
-  systemsRoot: `${process.cwd()}/systems`,
+  systemsRoot: REPO_SYSTEMS_ROOT,
   systemId: 'example-fantasy',
   systemVersion: '0.2.0',
   sessionId: 'session-1'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
+import { createTuiController } from './create-controller';
+import type { Reply } from './state';
 import {
   createFakeCharacters,
   createFakeOnboarding,
@@ -8,7 +8,7 @@ import {
   createFakeStorywarden,
   DND5E_BASIC,
   fakeCampaign
-} from './fake-storywarden.js';
+} from '../testing/fake-storywarden';
 
 const CHARACTER_ONBOARDING =
   'Create or import the first playable character before the campaign can start. Use /character create <prompt> or /character import <template-id>.';

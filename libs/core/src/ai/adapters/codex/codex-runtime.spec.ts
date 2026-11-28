@@ -3,14 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
-import { expect } from '../../../../support/expect.js';
-import type { CodexAiConfig } from '#infra/ai/adapters/codex/config.js';
-import {
-  createCodexAgentRuntime,
-  type CreateCodexClient
-} from '#infra/ai/adapters/codex/codex-runtime.js';
-import { CODEX_PREAMBLE } from '#infra/ai/adapters/codex/preamble.js';
-import type { AgentSessionSpec } from '#infra/ai/runtime.js';
+import { expect } from '@storywarden/shared/testing';
+import type { CodexAiConfig } from './config';
+import { createCodexAgentRuntime, type CreateCodexClient } from './codex-runtime';
+import { CODEX_PREAMBLE } from './preamble';
+import type { AgentSessionSpec } from '../../agent-runtime.port';
 
 const config: CodexAiConfig = {
   provider: 'codex',

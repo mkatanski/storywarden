@@ -1,12 +1,14 @@
-import { toErrorMessage } from '#shared/error-message.js';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import type { LoadedSystemModule } from '#domains/game-system/index.js';
-import { builtInAdvancementProviders } from '../../scopes/index.js';
-import { loadModuleExamples } from './loading.js';
-import { executeExample } from './run-handlers.js';
-import { closeExampleDatabase, createExampleRuntime, type ExampleRuntime } from './runtime.js';
-import type { ModuleExample } from './schemas.js';
-import type { ModuleExampleRunResult } from './types.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import {
+  type LoadedSystemModule,
+  builtInAdvancementProviders,
+  loadModuleExamples,
+  type ModuleExample,
+  type ModuleExampleRunResult
+} from '@storywarden/game-systems';
+import { executeExample } from './run-handlers';
+import { closeExampleDatabase, createExampleRuntime, type ExampleRuntime } from './runtime';
 
 function matchesExpectedFields(actual: unknown, expected: unknown): boolean {
   if (expected === null || typeof expected !== 'object') {

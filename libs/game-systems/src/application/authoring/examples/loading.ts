@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import type { z } from 'zod';
-import { toErrorMessage } from '#shared/error-message.js';
-import { moduleExampleSchema, type ModuleExample } from './schemas.js';
-import type { ModuleExampleEntry } from './types.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { moduleExampleSchema, type ModuleExample } from './schemas';
+import type { ModuleExampleEntry } from './types';
 
 function formatZodIssues(issues: z.core.$ZodIssue[]) {
   return issues

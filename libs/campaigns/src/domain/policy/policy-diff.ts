@@ -1,4 +1,4 @@
-import type { CampaignPolicy } from './types.js';
+import type { CampaignPolicy } from './policy.types';
 
 export type PolicyDiffEntry = {
   path: string;

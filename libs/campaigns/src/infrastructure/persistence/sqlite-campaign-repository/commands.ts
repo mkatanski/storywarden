@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { PlayMode } from '../types.js';
-import type { GameDb } from '#infra/db/database.js';
+import type { PlayMode } from '../../../domain/play-mode.types';
+import type { GameDb } from '@storywarden/core/database';
 
 export type CampaignInput = {
   id?: string;

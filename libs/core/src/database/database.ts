@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { prepareExistsQuery, prepareRowQuery } from './row-query.js';
+import { prepareExistsQuery, prepareRowQuery } from './row-query';
 
 /** What better-sqlite3's `Statement#run` returns. */
 export type RunResult = {
@@ -51,7 +51,7 @@ export function createDatabase(filename: string): GameDb {
 
 /**
  * Runs `work` in one transaction and returns its result. The app scope (`AppScope` in
- * `src/use-cases/scopes/`) builds one, `(work) => runInTransaction(db, work)`, for the classes that
+ * `libs/play/src/application/scopes/`) builds one, `(work) => runInTransaction(db, work)`, for the classes that
  * run no SQL themselves.
  */
 export type TransactionRunner = <T>(work: () => T) => T;

@@ -1,29 +1,28 @@
 import * as z from 'zod';
+import type { CharacterScope } from '../../application/characters/character-scope';
 import type {
-  CharacterScope,
   RecoveryApplicationResult,
   RecoveryContext,
-  RecoveryStateService,
-  RuntimeSubjectEffectRepository,
-  RuntimeSubjectRef
-} from '#domains/actors/index.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { mostRestrictiveVisibility } from '#shared/visibility.js';
-import { removeEffectResultSchema } from './effects.js';
-import { resourceMutationSchema } from './runtime-state.js';
+  RecoveryStateService
+} from '../../application/state/recovery-state.service';
+import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import { type RuntimeSubjectRef, mostRestrictiveVisibility } from '@storywarden/shared/domain';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { promiseTry } from '@storywarden/shared/util';
+import { removeEffectResultSchema } from './effect.tools';
+import { resourceMutationSchema } from './runtime-state.tools';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefOutputSchema,
-  stringOrIntIdInputSchema
-} from './schemas.js';
+  stringOrIntIdInputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 import {
   appendEffectStateChangedEvent,
   appendResourceStateChangedEvent
-} from './runtime-state-events.js';
-import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
-import { Tool } from './tool-decorator.js';
+} from './runtime-state-events';
+import { assertScopedSubject, characterSubject } from './runtime-subjects';
 
 const recoveryContextInputSchema = z.object({
   elapsed: z.object({

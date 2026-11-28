@@ -1,5 +1,5 @@
-import { callTool, connectMcpClient, parseMcpLaunchConfig } from './mcp-stdio.js';
-import type { CreateCodexClient } from '#infra/ai/adapters/codex/codex-runtime.js';
+import { callTool, connectMcpClient, parseMcpLaunchConfig } from './mcp-stdio';
+import type { CreateCodexClient } from '@storywarden/core/ai';
 
 export type ScriptedToolCall = {
   name: string;

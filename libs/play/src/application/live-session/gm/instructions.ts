@@ -1,4 +1,4 @@
-import type { GmLifecycleContext, GmRunContext } from './types.js';
+import type { GmLifecycleContext, GmRunContext } from './gm.types';
 
 /**
  * The GM's standing rules. They name no AI provider: what only a coding agent with a workspace

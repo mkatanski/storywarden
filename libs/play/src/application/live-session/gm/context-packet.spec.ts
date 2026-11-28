@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildContextPacket } from '#use-cases/live-session/gm/context-packet.js';
+import { buildContextPacket } from './context-packet';
 
 describe('buildContextPacket', () => {
   it('keeps recent dialogue bounded and keeps scene threads separate from narrative context', () => {

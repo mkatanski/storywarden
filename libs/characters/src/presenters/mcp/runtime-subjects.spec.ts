@@ -1,8 +1,7 @@
 import { describe, it } from 'vitest';
-import { expect } from '../support/expect.js';
-import { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import { assertScopedCollectionOwner, assertScopedSubject } from '#tools/runtime-subjects.js';
-import { fakeStoredCharacter, notStubbed } from './support/fakes.js';
+import { expect, fakeStoredCharacter, notStubbed } from '@storywarden/shared/testing';
+import { CharacterScope } from '../../application/characters/character-scope';
+import { assertScopedCollectionOwner, assertScopedSubject } from './runtime-subjects';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',

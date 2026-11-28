@@ -5,7 +5,7 @@ import {
   NO_ACTIVE_SESSION_MESSAGE,
   presentCampaignHelp,
   presentWelcome
-} from '#apps/tui/presenters/messages.js';
+} from './messages';
 
 describe('messages', () => {
   it('keeps the constants verbatim', () => {

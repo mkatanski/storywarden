@@ -1,7 +1,7 @@
-import type { Storywarden } from '#use-cases/index.js';
-import { presentSystems } from '../presenters/campaigns.js';
-import { NO_ACTIVE_SESSION_MESSAGE } from '../presenters/messages.js';
-import { answer, type RouteResult } from './state.js';
+import type { Storywarden } from '@storywarden/play';
+import { presentSystems } from '../presenters/campaigns';
+import { NO_ACTIVE_SESSION_MESSAGE } from '../presenters/messages';
+import { answer, type RouteResult } from './state';
 
 /** `/systems`, answered in every state. */
 export function routeSystems(storywarden: Storywarden): RouteResult {

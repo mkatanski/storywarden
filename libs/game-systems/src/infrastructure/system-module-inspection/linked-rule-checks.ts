@@ -1,5 +1,8 @@
-import { type PackScopedRef, LINKED_RULE_KIND } from '#domains/rules/index.js';
-import type { ModuleDiagnosticsSink, ModuleScopedRelatedLocation } from '../diagnostics.js';
+import { type PackScopedRef, LINKED_RULE_KIND } from '@storywarden/rules';
+import type {
+  ModuleDiagnosticsSink,
+  ModuleScopedRelatedLocation
+} from '../../domain/module-diagnostics';
 
 /** Where a `linkedRules` list is declared, so its diagnostics point at the right document. */
 export type LinkedRulesScope = {

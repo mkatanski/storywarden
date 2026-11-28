@@ -1,4 +1,4 @@
-import type { GmLifecycleContext, GmRunContext } from '#use-cases/live-session/gm/types.js';
+import type { GmLifecycleContext, GmRunContext } from '../application/live-session/gm/gm.types';
 
 /** A GM turn context with every section filled, for tests of the GM input and session. */
 export const baseGmRunContext: GmRunContext = {

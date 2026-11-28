@@ -1,7 +1,7 @@
-import type { EnvInput } from '#infra/config/env.js';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import type { LiveSessionOptions } from '../live-session/types.js';
-import type { AppScope } from '../scopes/index.js';
+import type { EnvInput } from '@storywarden/core/config';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import type { LiveSessionOptions } from '../live-session/live-session.types';
+import type { AppScope } from '../scopes';
 
 /**
  * What the app passes to the facade: its paths (`AppPaths`), and what tests inject instead of the
@@ -17,7 +17,7 @@ export type StorywardenOptions = Pick<
 >;
 
 /** A `campaigns` row, as the campaign repository returns it. */
-export type { CampaignRecord } from '#domains/campaign/index.js';
+export type { CampaignRecord } from '@storywarden/campaigns';
 
 /** Configuration and app scope of one facade instance, shared by its operations. */
 export type StorywardenContext = {

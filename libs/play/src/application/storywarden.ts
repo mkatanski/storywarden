@@ -1,17 +1,16 @@
 import path from 'node:path';
-import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import type { AppConfig } from '#infra/config/types.js';
-import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
-import type { AgentRuntime } from '#infra/ai/runtime.js';
-import type { Storywarden } from './api/handles.js';
-import { databaseFileIn } from './live-session/session-setup.js';
-import { AppScope, builtInAdvancementProviders } from './scopes/index.js';
-import { listCampaignSummaries } from './storywarden/campaign-records.js';
-import { createCampaign, resumeCampaign } from './storywarden/campaigns.js';
-import { listSystemSummaries } from './storywarden/systems.js';
-import type { StorywardenContext, StorywardenOptions } from './storywarden/types.js';
+import { loadConfig, type EnvInput, type AppConfig } from '@storywarden/core/config';
+import { createAgentRuntime, type AgentRuntime } from '@storywarden/core/ai';
+import type { Storywarden } from './api/handles.types';
+import { databaseFileIn } from './live-session/session-setup';
+import { AppScope } from './scopes';
+import { builtInAdvancementProviders } from '@storywarden/game-systems';
+import { listCampaignSummaries } from './storywarden/campaign-records';
+import { createCampaign, resumeCampaign } from './storywarden/campaigns';
+import { listSystemSummaries } from './storywarden/systems';
+import type { StorywardenContext, StorywardenOptions } from './storywarden/storywarden.types';
 
-export type { StorywardenOptions } from './storywarden/types.js';
+export type { StorywardenOptions } from './storywarden/storywarden.types';
 
 /**
  * The facade's one agent runtime: the injected one, or the configured provider's. When building

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EffectExpiryContext, RuntimeDuration } from './types.js';
+import type { EffectExpiryContext, RuntimeDuration } from './types';
 
 const nonEmptyStringSchema = z.string().trim().min(1);
 const positiveIntegerSchema = z.number().int().positive();

@@ -1,7 +1,7 @@
-import type { ProgressionRecordDraft } from '../progression-records.js';
-import type { CadenceDerivedContext } from '../types.js';
-import type { RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { CadenceServiceDeps } from './types.js';
+import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
+import type { CadenceDerivedContext } from '../../domain/combat.types';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { CadenceServiceDeps } from './types';
 
 export type ProgressionSideEffectsDeps = Pick<
   CadenceServiceDeps,

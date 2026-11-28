@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { SqlitePendingNarrativeInfluenceRepository } from '#domains/narrative/pending-narrative-influence-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  SqliteCampaignRepository,
+  SqlitePolicyVersionRepository,
+  SqliteSessionRepository
+} from '@storywarden/campaigns/testing';
+import { SqlitePendingNarrativeInfluenceRepository } from './sqlite-pending-narrative-influence.repository';
+import { SqliteTurnRepository, SqliteEventLog } from '@storywarden/audit/testing';
 
 describe('game repositories', () => {
   it('stores policy version metadata and turn-linked event ids', () => {

@@ -1,5 +1,5 @@
-import type { LoadedCompendiumRecordEntry } from '#domains/rules/index.js';
-import type { LoadedSystemModule, ModuleRule } from '../types.js';
+import type { LoadedCompendiumRecordEntry } from '@storywarden/rules';
+import type { LoadedSystemModule, ModuleRule } from '../../application/system-module.types';
 
 export type LoadedRuleDocument = {
   rule: ModuleRule;

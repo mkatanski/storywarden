@@ -1,33 +1,31 @@
-import type {
-  ActorsCampaignModule,
-  ActorsModule,
-  ActorsSessionModule
-} from '#domains/actors/index.js';
-import type { AuditModule, EventMetadata } from '#domains/audit/index.js';
-import type { CadenceSessionModule } from '#domains/cadence/index.js';
-import type { CampaignModule } from '#domains/campaign/index.js';
-import type {
-  NarrativeCampaignModule,
-  NarrativeModule,
-  NarrativeSessionModule
-} from '#domains/narrative/index.js';
-import type { ResolutionCampaignModule } from '#domains/resolution/index.js';
-import type { RulesModule } from '#domains/rules/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { CadenceTools } from './cadence.js';
-import { CharacterTools } from './characters.js';
-import { DiceTools } from './dice.js';
-import { EffectTools } from './effects.js';
-import { EncounterEntityTools } from './encounter-entities.js';
-import { NarrativeInfluenceTools, NarrativeStateTools } from './narrative.js';
-import { OwnedItemTools, type OwnedItemToolsDeps } from './owned-items.js';
-import { PowerTools, type PowerToolsDeps } from './powers.js';
-import { RecoveryTools } from './recovery.js';
-import { createToolRegistry, type ToolRegistry } from './registry.js';
-import { ResolutionTools } from './resolution.js';
-import { RulesTools } from './rules.js';
-import { RuntimeStateTools } from './runtime-state.js';
-import { SceneTools } from './scene.js';
+import {
+  type ActorsCampaignModule,
+  type ActorsModule,
+  type ActorsSessionModule,
+  CharacterTools,
+  EffectTools,
+  EncounterEntityTools,
+  OwnedItemTools,
+  type OwnedItemToolsDeps,
+  PowerTools,
+  type PowerToolsDeps,
+  RecoveryTools,
+  RuntimeStateTools
+} from '@storywarden/characters';
+import type { AuditModule, EventMetadata } from '@storywarden/audit';
+import { type CadenceSessionModule, CadenceTools } from '@storywarden/combat';
+import { type CampaignModule, SceneTools } from '@storywarden/campaigns';
+import {
+  type NarrativeCampaignModule,
+  type NarrativeModule,
+  type NarrativeSessionModule,
+  NarrativeInfluenceTools,
+  NarrativeStateTools
+} from '@storywarden/narrative';
+import { type ResolutionCampaignModule, DiceTools, ResolutionTools } from '@storywarden/checks';
+import { type RulesModule, RulesTools } from '@storywarden/rules';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
 
 /** The session the tools module is built for: its campaign, rules pack and turn context. */
 export type ToolsScope = {
@@ -65,7 +63,7 @@ export type ToolsModuleDeps = {
 /**
  * The tools at session scope. It builds each tool class with only the services its tools use,
  * and the registry over every tool in registration order, which is the order `tools/list` returns.
- * `tests/tools/tool-table.test.ts` pins that order; the `tools/list` snapshot sorts by name and
+ * `tools.module.spec.ts` pins that order; the `tools/list` snapshot sorts by name and
  * pins only the contracts. Every caller of the registry, the live session and the MCP server
  * process alike, gets it from here.
  */

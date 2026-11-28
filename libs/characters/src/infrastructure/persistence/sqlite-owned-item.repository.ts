@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { PackScopedRef } from '#domains/rules/index.js';
-import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '../runtime-subject.js';
-import type { GameDb } from '#infra/db/database.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
+import {
+  type GameDb,
+  parseJsonColumn,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 import {
   ownedItemLocationValues,
   type OwnedItemInstance,
   type OwnedItemLocation
-} from './types.js';
-import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+} from '../../domain/owned-collection.types';
 
 const ownedItemRowSchema = z.object({
   id: z.string(),

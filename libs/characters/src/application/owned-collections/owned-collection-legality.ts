@@ -1,7 +1,11 @@
-import type { PackScopedRef } from '#domains/rules/index.js';
-import type { CharacterScope } from '../characters/character-scope.js';
-import type { OwnedRuntimeCollectionsLookup } from '../ports.js';
-import type { CharacterOwnerRef, OwnedItemInstance, OwnedItemLocation } from './types.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import type { CharacterScope } from '../characters/character-scope';
+import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
+import type {
+  CharacterOwnerRef,
+  OwnedItemInstance,
+  OwnedItemLocation
+} from '../../domain/owned-collection.types';
 
 export type ItemLocationChange = {
   owner: CharacterOwnerRef;

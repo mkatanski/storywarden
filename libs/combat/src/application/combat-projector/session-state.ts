@@ -1,4 +1,4 @@
-import type { CadenceStateRepository } from '../cadence-state-repository.js';
+import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
 
 export type SessionCadenceStatePatch = Partial<{
   activeEncounterId: string | null;

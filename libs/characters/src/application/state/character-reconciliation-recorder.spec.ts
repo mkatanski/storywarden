@@ -1,14 +1,12 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { CharacterReconciliationRecorder } from '#domains/actors/state/character-reconciliation-recorder.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import type { CharacterStateReconciliation } from '#domains/actors/state/projection-service.js';
-import type { EventMetadata } from '#domains/audit/types.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteEventLog, SqliteTurnRepository } from '@storywarden/audit/testing';
+import { CharacterReconciliationRecorder } from './character-reconciliation-recorder';
+import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import type { CharacterStateReconciliation } from './character-state-projection.service';
+import type { EventMetadata } from '@storywarden/audit';
 
 const unchanged: CharacterStateReconciliation = {
   trigger: 'startup',

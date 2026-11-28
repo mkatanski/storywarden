@@ -1,11 +1,11 @@
-import { toErrorMessage } from '#shared/error-message.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { SessionRepository } from '#domains/campaign/index.js';
-import type { Narration, SessionEndResult } from '../api/views.js';
-import type { GmSession } from './gm/gm-session.js';
-import type { GmLifecycleContext } from './gm/types.js';
-import type { LifecycleContextInput } from './narration-context.js';
-import type { OpeningKind } from './types.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { EventLog } from '@storywarden/audit';
+import type { SessionRepository } from '@storywarden/campaigns';
+import type { Narration, SessionEndResult } from '../api/views.types';
+import type { GmSession } from './gm/gm-session';
+import type { GmLifecycleContext } from './gm/gm.types';
+import type { LifecycleContextInput } from './narration-context';
+import type { OpeningKind } from './live-session.types';
 
 export type SessionLifecycleDeps = {
   sessionId: string;

@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import type { HeaderView } from '../controller/view.js';
+import type { HeaderView } from '../controller/view';
 
 type Props = {
   view: HeaderView;

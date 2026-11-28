@@ -1,10 +1,9 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { nonEmptyStringInputSchema } from '#tools/schemas.js';
-import { Tool } from '#tools/tool-decorator.js';
+import { defined, expect } from '@storywarden/shared/testing';
+import { createToolRegistry } from './tool-registry';
+import { nonEmptyStringInputSchema } from './common.dto';
+import { Tool } from './tool.decorator';
 
 const textInput = z.object({ text: nonEmptyStringInputSchema });
 const textOutput = z.object({ text: z.string() }).strict();

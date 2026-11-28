@@ -1,10 +1,10 @@
-import type { EffectStateService, RecoveryStateService } from '#domains/actors/index.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { CadenceStateRepository } from '../cadence-state-repository.js';
-import type { ProgressionRepository } from '../progression-repository.js';
-import type { CadenceProjector } from '../projector.js';
-import type { CadenceDefinitionsDocument } from '../types.js';
+import type { EffectStateService, RecoveryStateService } from '@storywarden/characters';
+import type { EventLog } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { ProgressionRepository } from '../../infrastructure/persistence/sqlite-progression.repository';
+import type { CadenceProjector } from '../combat-projector';
+import type { CadenceDefinitionsDocument } from '../../domain/combat.types';
 
 /** The cadence state the commands and the side effects read. */
 export type CadenceStateReader = Pick<

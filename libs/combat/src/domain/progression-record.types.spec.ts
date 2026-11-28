@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
 import {
   parseActiveRestMetadata,
   parseProgressionRecordDrafts,
   type ProgressionRecordDraft
-} from '#domains/cadence/progression-records.js';
+} from './progression-record.types';
 
 // One valid draft of every record kind, as the cadence command handlers build them.
 const validDrafts: ProgressionRecordDraft[] = [

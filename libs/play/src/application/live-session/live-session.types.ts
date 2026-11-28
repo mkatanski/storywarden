@@ -1,13 +1,13 @@
-import type { AgentRuntime } from '#infra/ai/runtime.js';
+import type { AgentRuntime } from '@storywarden/core/ai';
 import type {
   AdvancementDerivedStateProviderRegistry,
   OwnedRuntimeCollectionsLookup
-} from '#domains/actors/index.js';
-import type { AuditEventEntry } from '#domains/audit/index.js';
-import type { PlayMode } from '#domains/campaign/index.js';
-import type { AppPaths } from '../api/app-paths.js';
-import type { SessionHandle } from '../api/handles.js';
-import type { Narration } from '../api/views.js';
+} from '@storywarden/characters';
+import type { AuditEventEntry } from '@storywarden/audit';
+import type { PlayMode } from '@storywarden/campaigns';
+import type { AppPaths } from '../api/app-paths.types';
+import type { SessionHandle } from '../api/handles.types';
+import type { Narration } from '../api/views.types';
 
 export type OpeningKind = 'new_session' | 'resume';
 

@@ -1,7 +1,7 @@
-export { openStorywarden } from './storywarden.js';
-export type { StorywardenOptions } from './storywarden.js';
-export type { AppPaths } from './api/app-paths.js';
-export { PLAY_MODES, parsePlayMode } from './api/play-modes.js';
+export { openStorywarden } from './application/storywarden';
+export type { StorywardenOptions } from './application/storywarden';
+export type { AppPaths } from './application/api/app-paths.types';
+export { PLAY_MODES, parsePlayMode } from './application/api/play-modes';
 export type {
   CampaignCharacters,
   CampaignOnboarding,
@@ -11,7 +11,7 @@ export type {
   SessionOpened,
   SessionPolicy,
   Storywarden
-} from './api/handles.js';
+} from './application/api/handles.types';
 export type {
   CampaignNotFound,
   EmptyCampaignName,
@@ -20,7 +20,7 @@ export type {
   NoPlayableCharacter,
   SystemNotInstalled,
   UseCaseResult
-} from './api/results.js';
+} from './application/api/results.types';
 export type {
   ActivePolicyView,
   AuditEntry,
@@ -35,21 +35,15 @@ export type {
   SessionEndResult,
   SessionInfo,
   SystemSummary
-} from './api/views.js';
+} from './application/api/views.types';
+export type { AuditEventEntry, OwnerAuditEntry, TurnExplanationDossier } from '@storywarden/audit';
+export type { CharacterSummary } from '@storywarden/characters';
 export type {
-  AuditEventEntry,
-  CharacterSummary,
   GmEnginePolicy,
   GmPolicySummary,
-  OwnerAuditEntry,
   PlayMode,
-  PolicyDiffEntry,
-  TurnExplanationDossier
-} from './api/domain-types.js';
-export { openSessionToolRegistry } from './tool-server/session-tool-registry.js';
-export { parseMcpServerArgs } from './tool-server/launch.js';
-export type { McpServerProcessOptions } from './tool-server/launch.js';
-export { checkInstalledModules, parseModuleTarget } from './authoring/checker.js';
-export type { CheckedInstalledModule, ModuleCheckRun, ModuleTarget } from './authoring/checker.js';
-export { createModuleDiagnostic, formatModuleDiagnostics } from './authoring/module-diagnostics.js';
-export type { ModuleDiagnostic } from './authoring/module-diagnostics.js';
+  PolicyDiffEntry
+} from '@storywarden/campaigns';
+export { openSessionToolRegistry } from './application/tool-server/session-tool-registry';
+export { parseMcpServerArgs } from './application/tool-server/launch';
+export type { McpServerProcessOptions } from './application/tool-server/launch';

@@ -1,13 +1,13 @@
 import type { z } from 'zod';
-import type { authoredCompendiumRecordSchema } from '#domains/rules/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { CompendiumIndex } from './compendium-index.js';
-import { validateLinkedRules } from './linked-rule-checks.js';
+import type { authoredCompendiumRecordSchema } from '@storywarden/rules';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { CompendiumIndex } from './compendium-index';
+import { validateLinkedRules } from './linked-rule-checks';
 import {
   validateRelationshipAgainstDefinition,
   type RelationshipEdge,
   type RelationshipScope
-} from './relationship-checks.js';
+} from './relationship-checks';
 
 type AuthoredCompendiumRecord = z.infer<typeof authoredCompendiumRecordSchema>;
 

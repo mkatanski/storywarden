@@ -1,4 +1,4 @@
-import type { DerivedRuntimeCollectionsView } from '#domains/actors/index.js';
+import type { DerivedRuntimeCollectionsView } from '@storywarden/characters';
 
 function readRecord(input: unknown): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input)

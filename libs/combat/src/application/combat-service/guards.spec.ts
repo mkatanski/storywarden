@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { seedCadenceService } from './support.js';
+import { expect } from '@storywarden/shared/testing';
+import { seedCadenceService } from '../../testing/combat-service-fixture';
 
 describe('CadenceService', () => {
   it('rejects initiative orders that reference combatants outside the encounter roster', async () => {

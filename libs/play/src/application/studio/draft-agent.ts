@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { PlayMode } from '#domains/campaign/index.js';
-import type { AgentRuntime } from '#infra/ai/runtime.js';
+import type { PlayMode } from '@storywarden/campaigns';
+import type { AgentRuntime } from '@storywarden/core/ai';
 
 /** What the model returns for a campaign draft. */
 export const campaignDraftSchema = z.object({

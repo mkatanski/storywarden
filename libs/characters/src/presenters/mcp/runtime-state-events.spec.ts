@@ -1,8 +1,6 @@
 import { describe, it } from 'vitest';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { appendResourceStateChangedEvent } from '#tools/runtime-state-events.js';
-import { createFakeEventLog } from './support/fakes.js';
+import { defined, expect, createFakeEventLog } from '@storywarden/shared/testing';
+import { appendResourceStateChangedEvent } from './runtime-state-events';
 
 describe('runtime state events', () => {
   it('logs resource_state_changed for an encounter-entity subject with the same payload shape', () => {

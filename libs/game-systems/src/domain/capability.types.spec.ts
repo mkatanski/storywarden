@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { capabilityDeclarationSchema } from '#domains/game-system/capabilities.js';
-import {
-  advancementStateSchema,
-  derivedOutputDocumentSchema
-} from '#domains/actors/advancement/types.js';
-import { packScopedRefSchema } from '#domains/rules/types.js';
+import { capabilityDeclarationSchema } from './capability.types';
+import { advancementStateSchema } from '@storywarden/characters';
+import { derivedOutputDocumentSchema } from '@storywarden/characters/testing';
+import { packScopedRefSchema } from '@storywarden/rules';
 
 describe('capability foundation types', () => {
   it('accepts each approved capability family once', () => {

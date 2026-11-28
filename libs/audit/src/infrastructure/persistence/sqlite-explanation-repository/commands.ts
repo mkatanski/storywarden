@@ -1,14 +1,13 @@
 import { z } from 'zod';
-import type { OwnerAuditEntry } from '../types.js';
-import type { Visibility } from '#shared/visibility.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import type { OwnerAuditEntry } from '../../../domain/audit.types';
+import type { Visibility } from '@storywarden/shared/domain';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   EXPLANATION_COLUMNS,
   explanationRowSchema,
   hydrateOwnerAuditEntry,
   type ExplanationRow
-} from './rows.js';
+} from './rows';
 
 export type CreateExplanationInput = {
   explanationRef: string;

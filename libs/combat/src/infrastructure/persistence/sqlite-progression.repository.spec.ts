@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteProgressionRepository } from '#domains/cadence/progression-repository.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteTurnRepository } from '@storywarden/audit/testing';
+import { SqliteProgressionRepository } from './sqlite-progression.repository';
+import { SqliteCadenceStateRepository } from './sqlite-combat-state.repository';
 
 describe('progression and cadence repositories', () => {
   it('stores session-local progression sequences and cadence read models', () => {

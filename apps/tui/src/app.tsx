@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Box } from 'ink';
-import { Header } from './components/header.js';
-import { ScrollbackPane } from './components/scrollback-pane.js';
-import { SuggestionPopup } from './components/suggestion-popup.js';
-import { InputBox } from './components/input-box.js';
-import { Footer } from './components/footer.js';
-import { useCtrlCExit } from './hooks/use-ctrl-c-exit.js';
-import { useLineSubmit } from './hooks/use-line-submit.js';
-import { useMessages, useWelcomeMessage } from './hooks/use-messages.js';
-import { useMouseReporting } from './hooks/use-mouse.js';
-import { useScrollbackMouse } from './hooks/use-scrollback-mouse.js';
-import { useScrollbackViewport, useScrollKeys } from './hooks/use-scrollback-viewport.js';
-import { useSelectionResets, useSelectionTracking } from './hooks/use-selection-tracking.js';
-import { usePopupKeys, useSlashPopup } from './hooks/use-slash-popup.js';
-import { useSubmit } from './hooks/use-submit.js';
-import type { TuiController } from './controller/create-controller.js';
+import { Header } from './components/header';
+import { ScrollbackPane } from './components/scrollback-pane';
+import { SuggestionPopup } from './components/suggestion-popup';
+import { InputBox } from './components/input-box';
+import { Footer } from './components/footer';
+import { useCtrlCExit } from './hooks/use-ctrl-c-exit';
+import { useLineSubmit } from './hooks/use-line-submit';
+import { useMessages, useWelcomeMessage } from './hooks/use-messages';
+import { useMouseReporting } from './hooks/use-mouse';
+import { useScrollbackMouse } from './hooks/use-scrollback-mouse';
+import { useScrollbackViewport, useScrollKeys } from './hooks/use-scrollback-viewport';
+import { useSelectionResets, useSelectionTracking } from './hooks/use-selection-tracking';
+import { usePopupKeys, useSlashPopup } from './hooks/use-slash-popup';
+import { useSubmit } from './hooks/use-submit';
+import type { TuiController } from './controller/create-controller';
 
 type Props = {
   controller: Pick<

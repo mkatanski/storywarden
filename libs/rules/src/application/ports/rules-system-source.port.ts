@@ -4,7 +4,7 @@ import type {
   compendiumRecordSchema,
   playBundleRecipeSchema,
   rulesSectionSchema
-} from './types.js';
+} from '../../domain/rules.types';
 
 /**
  * The parts of a loaded system module that `createRulesPackFromModule` reads. The game-system

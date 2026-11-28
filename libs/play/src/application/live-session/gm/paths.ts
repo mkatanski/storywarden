@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
 
 /**
  * Where a live session's GM keeps its files: the runtime's private work directory

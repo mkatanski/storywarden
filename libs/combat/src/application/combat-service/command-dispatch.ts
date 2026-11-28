@@ -1,4 +1,4 @@
-import type { CadenceCommand, CadenceMutationResult } from '../types.js';
+import type { CadenceCommand, CadenceMutationResult } from '../../domain/combat.types';
 
 export type CadenceCommandByKind = { [Command in CadenceCommand as Command['kind']]: Command };
 

@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { StudioService } from '#domains/campaign/drafts/studio-service.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { expect } from '@storywarden/shared/testing';
+import { StudioService } from './studio.service';
+import { promiseTry } from '@storywarden/shared/util';
 
 const rootDir = '.tmp-campaigns';
 

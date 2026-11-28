@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { toErrorMessage } from '#shared/error-message.js';
+import { toErrorMessage } from '@storywarden/shared/util';
 import {
   PathEscapeError,
   PathKindError,
   resolveContainedReadablePath
-} from '#infra/filesystem/contained-path.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
+} from '@storywarden/core/filesystem';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
 
 type PathKind = 'file' | 'directory';
 

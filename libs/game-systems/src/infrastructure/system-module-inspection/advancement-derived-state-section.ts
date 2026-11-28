@@ -1,12 +1,12 @@
 import {
   type AdvancementDerivedStateProviderRegistry,
   hasAdvancementDerivedStateProvider
-} from '#domains/actors/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import type { ModuleManifest } from '../types.js';
-import { loadAdvancementDerivedActorStateConfig } from './advancement-derived-state-config.js';
-import { resolveReadableModulePath } from './module-paths.js';
+} from '@storywarden/characters';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import type { ModuleManifest } from '../../application/system-module.types';
+import { loadAdvancementDerivedActorStateConfig } from './advancement-derived-state-config';
+import { resolveReadableModulePath } from './module-paths';
 
 /**
  * Resolves and loads `capabilities.advancementDerivedActorState`. Returns `undefined` when the

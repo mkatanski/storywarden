@@ -3,7 +3,7 @@ import YAML from 'yaml';
 import {
   advancementDerivedActorStateConfigSchema,
   type AdvancementDerivedActorStateConfig
-} from '#domains/actors/index.js';
+} from '@storywarden/characters';
 
 export function loadAdvancementDerivedActorStateConfig(
   filePath: string

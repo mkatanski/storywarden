@@ -1,9 +1,8 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { AuditModule } from '#domains/audit/index.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { expect } from '@storywarden/shared/testing';
+import { AuditModule } from './audit.module';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 describe('AuditModule', () => {
   it('exports an event log, turns and explanations over one database', () => {

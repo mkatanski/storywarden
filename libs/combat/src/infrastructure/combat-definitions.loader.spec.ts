@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadCadenceDefinitions } from '#domains/cadence/definition-loader.js';
+import { loadCadenceDefinitions } from './combat-definitions.loader';
 
 describe('loadCadenceDefinitions', () => {
   it('parses initiative, counters, slots, travel paces, and rest kinds', () => {

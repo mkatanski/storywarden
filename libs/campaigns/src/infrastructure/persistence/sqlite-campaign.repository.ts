@@ -1,15 +1,15 @@
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
+import { runInTransaction, type GameDb } from '@storywarden/core/database';
 import {
   ActivePolicyCommands,
   type SetActivePolicyInput
-} from './campaign-repository/active-policy.js';
-import { CampaignCommands, type CampaignInput } from './campaign-repository/commands.js';
-import { CampaignQueries } from './campaign-repository/queries.js';
-import type { CampaignRecord } from './campaign-repository/rows.js';
+} from './sqlite-campaign-repository/active-policy';
+import { CampaignCommands, type CampaignInput } from './sqlite-campaign-repository/commands';
+import { CampaignQueries } from './sqlite-campaign-repository/queries';
+import type { CampaignRecord } from './sqlite-campaign-repository/rows';
 
-export type { SetActivePolicyInput } from './campaign-repository/active-policy.js';
-export type { CampaignInput } from './campaign-repository/commands.js';
-export type { CampaignRecord } from './campaign-repository/rows.js';
+export type { SetActivePolicyInput } from './sqlite-campaign-repository/active-policy';
+export type { CampaignInput } from './sqlite-campaign-repository/commands';
+export type { CampaignRecord } from './sqlite-campaign-repository/rows';
 
 /**
  * The campaigns, each pinned to one system module version, with the policy version that is

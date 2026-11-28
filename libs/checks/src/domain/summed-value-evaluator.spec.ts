@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateSummedValue } from '#domains/resolution/evaluator.js';
+import { evaluateSummedValue } from './summed-value-evaluator';
 
 const actor = {
   moduleSheet: {

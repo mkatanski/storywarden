@@ -1,5 +1,5 @@
-import { getPointer } from '#shared/json-pointer.js';
-import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types.js';
+import { getPointer } from '@storywarden/shared/util';
+import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types';
 
 function readSeedStringValues(input: unknown) {
   if (typeof input === 'string' && input.trim().length > 0) {

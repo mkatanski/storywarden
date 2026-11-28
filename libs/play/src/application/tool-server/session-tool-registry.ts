@@ -1,9 +1,8 @@
-import { createDefaultAdvancementLookup } from '#domains/actors/index.js';
-import { loadPinnedSystemModule } from '#domains/game-system/index.js';
-import type { ToolRegistry } from '#tools/registry.js';
-import { builtInAdvancementProviders } from '../scopes/index.js';
-import type { McpServerProcessOptions } from './launch.js';
-import { createPersistentToolRegistry } from './persistent-tool-registry.js';
+import { createDefaultAdvancementLookup } from '@storywarden/characters';
+import { loadPinnedSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
+import type { ToolRegistry } from '@storywarden/core/mcp';
+import type { McpServerProcessOptions } from './launch';
+import { createPersistentToolRegistry } from './persistent-tool-registry';
 
 /**
  * The tools the MCP server process serves for one session: the persistent registry over the

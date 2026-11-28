@@ -1,10 +1,10 @@
-import type { EffectStateService } from './effect-state-service.js';
+import type { EffectStateService } from './effect-state.service';
 import type {
   EffectExpiryEvaluation,
   EvaluateEffectExpiryInput,
   ExpireEffectsInput,
   ExpireEffectsResult
-} from './effect-state-service/types.js';
+} from './effect-state-service/types';
 
 /**
  * Effect expiry as cadence progression applies it: when time or rounds pass, only characters'

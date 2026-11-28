@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
-import { expect } from '../../support/expect.js';
+import { expect } from '@storywarden/shared/testing';
 import {
   authoredCompendiumRecordSchema,
   authoredRulesSectionSchema,
@@ -10,7 +10,7 @@ import {
   playBundleRecipeDocumentSchema,
   rulesSectionSchema,
   type LinkedRuleRef
-} from '#domains/rules/types.js';
+} from './rules.types';
 
 expectTypeOf<LinkedRuleRef>().toEqualTypeOf<{ kind: 'rules_section'; id: string }>();
 expectTypeOf<z.infer<typeof rulesSectionSchema>['linkedRules']>().toEqualTypeOf<LinkedRuleRef[]>();

@@ -1,10 +1,9 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
+import { expect } from '@storywarden/shared/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { SqliteTurnRepository } from './sqlite-turn.repository';
+import { SqliteEventLog } from './sqlite-event-log.repository';
 
 describe('SqliteEventLog', () => {
   it('returns parsed recent events', () => {

@@ -1,4 +1,4 @@
-import type { ExampleKnownIds } from './types.js';
+import type { ExampleKnownIds } from './types';
 
 /** What every example reference check needs: the module's known ids, the example's characters, and a sink. */
 export type ExampleReferenceContext = {

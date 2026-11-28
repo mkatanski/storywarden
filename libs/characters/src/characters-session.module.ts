@@ -1,6 +1,6 @@
-import type { AuditModule, EventMetadata } from '#domains/audit/index.js';
-import type { ActorsModule } from './actors-module.js';
-import { CharacterReconciliationRecorder } from './state/character-reconciliation-recorder.js';
+import type { AuditModule, EventMetadata } from '@storywarden/audit';
+import type { ActorsModule } from './characters.module';
+import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
 
 /** The session the actors session module is built for. */
 export type ActorsSessionScope = {

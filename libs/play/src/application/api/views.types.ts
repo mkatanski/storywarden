@@ -1,5 +1,5 @@
-import type { AuditEventEntry, OwnerAuditEntry } from '#domains/audit/index.js';
-import type { GmEnginePolicy, GmPolicySummary, PlayMode } from '#domains/campaign/index.js';
+import type { AuditEventEntry, OwnerAuditEntry } from '@storywarden/audit';
+import type { GmEnginePolicy, GmPolicySummary, PlayMode } from '@storywarden/campaigns';
 
 export type SystemSummary = {
   id: string;

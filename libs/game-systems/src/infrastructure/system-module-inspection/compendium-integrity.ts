@@ -1,13 +1,13 @@
 import type { z } from 'zod';
-import type { playBundleRecipeSchema } from '#domains/rules/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
-import { indexCompendiumBundle } from './compendium-index.js';
+import type { playBundleRecipeSchema } from '@storywarden/rules';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
+import { indexCompendiumBundle } from './compendium-index';
 import {
   validateCompendiumRecord,
   type CompendiumIntegrityContext,
   type CompendiumRecordLocation
-} from './compendium-record-integrity.js';
-import type { LoadedCompendiumValidationBundle } from './types.js';
+} from './compendium-record-integrity';
+import type { LoadedCompendiumValidationBundle } from './types';
 
 type PlayBundleRecipe = z.infer<typeof playBundleRecipeSchema>;
 

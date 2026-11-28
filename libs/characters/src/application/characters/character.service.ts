@@ -1,19 +1,19 @@
-import type { CharacterCreationDraft } from './creation-types.js';
-import type { CharacterStateReconciliation } from '../state/projection-service.js';
-import { summarizeModuleSheet } from './summary.js';
-import type { CharacterSummary } from './types.js';
-import { CampaignSheetFiles } from './service/campaign-sheet-file.js';
-import { DerivedStateCompiler } from './service/derived-state.js';
-import { NewCharacters } from './service/new-character.js';
-import { RuntimeCollectionSeeder } from './service/runtime-collection-seeds.js';
+import type { CharacterCreationDraft } from '../../domain/character-creation.types';
+import type { CharacterStateReconciliation } from '../state/character-state-projection.service';
+import { summarizeModuleSheet } from '../../domain/character-summary';
+import type { CharacterSummary } from '../../domain/character.types';
+import { CampaignSheetFiles } from './character-service/campaign-sheet-file';
+import { DerivedStateCompiler } from './character-service/derived-state';
+import { NewCharacters } from './character-service/new-character';
+import { RuntimeCollectionSeeder } from './character-service/runtime-collection-seeds';
 import type {
   CharacterServiceDeps,
   NewCharacterResult,
   ReloadCharacterResult,
   RuntimeCharacterRecord
-} from './service/types.js';
+} from './character-service/types';
 
-export type { CharacterServiceDeps } from './service/types.js';
+export type { CharacterServiceDeps } from './character-service/types';
 
 /**
  * A campaign's player characters: creates and imports them, exports and reloads their sheets as

@@ -1,12 +1,9 @@
-import { createCharacterSchemaValidator } from '#domains/actors/index.js';
-import {
-  ModuleDiagnosticsSink,
-  type LoadedSystemModule,
-  type ModuleDiagnostic,
-  resolveOptionalReadableModulePath
-} from '#domains/game-system/index.js';
-import type { ExampleKnownIds } from './types.js';
-import { validateModuleExamples } from './validation.js';
+import { createCharacterSchemaValidator } from '@storywarden/characters';
+import { ModuleDiagnosticsSink, type ModuleDiagnostic } from '../../../domain/module-diagnostics';
+import type { LoadedSystemModule } from '../../system-module.types';
+import { resolveOptionalReadableModulePath } from '../../../infrastructure/system-module-inspection/module-paths';
+import type { ExampleKnownIds } from './types';
+import { validateModuleExamples } from './validation';
 
 /** The ids an example may reference, read from the module that loaded. Absent sections add no set. */
 function collectKnownIds(module: LoadedSystemModule): ExampleKnownIds {

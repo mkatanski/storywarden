@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   CharacterCreationService,
   loadCharacterCreationConfig
-} from '#domains/actors/characters/creation-service.js';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { defined } from '../../support/defined.js';
+} from '@storywarden/characters/testing';
+import { createCharacterSchemaValidator } from '@storywarden/characters';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { defined } from '@storywarden/shared/testing';
 import {
   moduleUrl,
   readStarterTemplate,
   recordIdsByKind,
   templateFileNames,
   templateWith
-} from './support.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+} from '../../testing/dnd5e-basic';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 describe('dnd5e-basic module', () => {
   it('validates only the approved bundled starter character templates', () => {

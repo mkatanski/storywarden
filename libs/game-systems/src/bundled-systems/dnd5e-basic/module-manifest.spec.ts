@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { moduleRoot, moduleUrl, promptsRoot } from './support.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { moduleRoot, moduleUrl, promptsRoot } from '../../testing/dnd5e-basic';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 describe('dnd5e-basic module', () => {
   it('loads the dnd5e-basic module skeleton', () => {

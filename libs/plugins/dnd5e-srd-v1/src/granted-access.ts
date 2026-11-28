@@ -1,5 +1,5 @@
-import type { PackScopedRef } from '#domains/rules/index.js';
-import { backgroundIdFromSheet, speciesIdFromSheet } from './sheet-readers.js';
+import type { PackScopedRef } from '@storywarden/rules';
+import { backgroundIdFromSheet, speciesIdFromSheet } from './sheet-readers';
 
 export function originGrantedAccess(moduleSheet: Record<string, unknown>): PackScopedRef[] {
   const speciesFeatureIds: Partial<Record<string, string[]>> = {

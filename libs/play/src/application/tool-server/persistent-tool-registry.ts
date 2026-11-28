@@ -2,22 +2,18 @@ import {
   type AdvancementDerivedStateProviderRegistry,
   assertAdvancementDerivedStateLookupConfigured,
   type OwnedRuntimeCollectionsLookup
-} from '#domains/actors/index.js';
+} from '@storywarden/characters';
 import {
   loadPinnedSystemModule,
   assertContainedSegments,
-  type LoadedSystemModule
-} from '#domains/game-system/index.js';
-import { saveSessionCheckpoint } from '../live-session/checkpoint-saving.js';
-import { runSessionStartup } from '../live-session/session-startup.js';
-import {
-  AppScope,
-  builtInAdvancementProviders,
-  CampaignScope,
-  SessionScope
-} from '../scopes/index.js';
-import { readTurnContextMetadata } from './turn-context-file.js';
-import type { ToolRegistry } from '#tools/registry.js';
+  type LoadedSystemModule,
+  builtInAdvancementProviders
+} from '@storywarden/game-systems';
+import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
+import { runSessionStartup } from '../live-session/session-startup';
+import { AppScope, CampaignScope, SessionScope } from '../scopes';
+import { readTurnContextMetadata } from '../../infrastructure/turn-context-file';
+import type { ToolRegistry } from '@storywarden/core/mcp';
 
 type PersistentToolRegistryOptions = {
   campaignId: string;

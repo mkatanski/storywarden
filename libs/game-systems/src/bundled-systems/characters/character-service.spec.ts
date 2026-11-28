@@ -3,24 +3,25 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { describe, it, vi } from 'vitest';
-import { defined } from '../../../support/defined.js';
-import { expect } from '../../../support/expect.js';
-import { CharacterStateProjectionService } from '#domains/actors/state/projection-service.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { SqliteOwnedItemRepository } from '#domains/actors/owned-collections/owned-item-repository.js';
-import { SqlitePreparedPowerRepository } from '#domains/actors/owned-collections/prepared-power-repository.js';
-import { CharacterService } from '#domains/actors/characters/service.js';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { OwnedRuntimeCollectionsService } from '#domains/actors/owned-collections/service.js';
-import { AdvancementGrantedPowers } from '#domains/actors/owned-collections/granted-powers.js';
-import { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { defined, expect } from '@storywarden/shared/testing';
+import {
+  CharacterStateProjectionService,
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteCharacterRepository,
+  SqliteCharacterDerivedStateRepository,
+  SqliteRuntimeSubjectResourceRepository,
+  SqliteOwnedItemRepository,
+  SqlitePreparedPowerRepository,
+  CharacterService,
+  OwnedRuntimeCollectionsService,
+  AdvancementGrantedPowers,
+  AdvancementDerivedStateService
+} from '@storywarden/characters/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { createCharacterSchemaValidator } from '@storywarden/characters';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 function createTransactionRunner(db: Pick<ReturnType<typeof createDatabase>, 'transaction'>) {
   return <T>(work: () => T) => db.transaction(work)();
@@ -106,7 +107,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const stagedLibraryPath = path.join(
@@ -249,7 +250,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const advancementDerivedState = createAdvancementDerivedStateServiceStub({
@@ -408,7 +409,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const advancementDerivedState = createAdvancementDerivedStateServiceStub({
@@ -544,7 +545,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     let grantedPowerRefs = [{ kind: 'spell' as const, id: 'bless' }];
@@ -718,7 +719,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
@@ -814,7 +815,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const ownedRuntimeCollections = new OwnedRuntimeCollectionsService({
@@ -898,7 +899,7 @@ describe('CharacterService', () => {
       systemModuleVersion: '0.2.0'
     });
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const service = new CharacterService({

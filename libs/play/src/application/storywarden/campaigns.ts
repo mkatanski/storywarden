@@ -1,14 +1,14 @@
-import type { CampaignOnboarding, CreateCampaignInput, ResumeOutcome } from '../api/handles.js';
+import type { CampaignOnboarding, CreateCampaignInput, ResumeOutcome } from '../api/handles.types';
 import type {
   CampaignNotFound,
   EmptyCampaignName,
   SystemNotInstalled,
   UseCaseResult
-} from '../api/results.js';
-import { createCampaignWithPolicy } from './campaign-records.js';
-import { createCampaignOnboarding, openSessionForCampaign } from './onboarding.js';
-import { findInstalledSystem } from './systems.js';
-import type { StorywardenContext } from './types.js';
+} from '../api/results.types';
+import { createCampaignWithPolicy } from './campaign-records';
+import { createCampaignOnboarding, openSessionForCampaign } from './onboarding';
+import { findInstalledSystem } from './systems';
+import type { StorywardenContext } from './storywarden.types';
 
 /**
  * Creates a campaign pinned to an installed system, with its policy file, and returns its

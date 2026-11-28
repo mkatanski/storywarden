@@ -1,17 +1,17 @@
-import type { Visibility } from '#shared/visibility.js';
+import type { Visibility } from '@storywarden/shared/domain';
 import type {
   NarrativeConsequenceRepository,
   NarrativeConsequenceRow
-} from './narrative-consequence-repository.js';
+} from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
 import type {
   NarrativeThreadRepository,
   NarrativeThreadRow
-} from './narrative-thread-repository.js';
+} from '../infrastructure/persistence/sqlite-narrative-thread.repository';
 import type {
   NarrativePromotion,
   RelationshipStateRepository,
   RelationshipStateRow
-} from './relationship-state-repository.js';
+} from '../infrastructure/persistence/sqlite-relationship-state.repository';
 
 type PromotedNarrativePromotion = Exclude<NarrativePromotion, 'none'>;
 type RelevantRefInput = {

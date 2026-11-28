@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import type { GameDb } from '#infra/db/database.js';
-import { parseJsonColumn, prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import type { AuditEventEntry, EventMetadata } from './types.js';
-import { visibilitySchema, type Visibility } from '#shared/visibility.js';
+import {
+  type GameDb,
+  parseJsonColumn,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
+import type { AuditEventEntry, EventMetadata } from '../../domain/audit.types';
+import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
 
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
 export interface EventLog {

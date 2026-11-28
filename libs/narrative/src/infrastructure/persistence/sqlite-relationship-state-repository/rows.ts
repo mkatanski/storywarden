@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { visibilitySchema } from '#shared/visibility.js';
+import { visibilitySchema } from '@storywarden/shared/domain';
 
 export const narrativePromotionSchema = z.enum(['none', 'gm_context', 'mechanical_candidate']);
 

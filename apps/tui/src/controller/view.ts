@@ -1,5 +1,5 @@
-import type { CampaignInfo, PlayMode } from '#use-cases/index.js';
-import type { Phase, TuiState } from './state.js';
+import type { CampaignInfo, PlayMode } from '@storywarden/play';
+import type { Phase, TuiState } from './state';
 
 export type HeaderView = {
   phase: Phase;

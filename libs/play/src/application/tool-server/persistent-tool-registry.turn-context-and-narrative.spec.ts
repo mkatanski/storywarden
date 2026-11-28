@@ -1,20 +1,25 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteEventLog } from '#domains/audit/event-log.js';
-import { SqliteExplanationRepository } from '#domains/audit/explanation-repository.js';
-import { SqlitePolicyVersionRepository } from '#domains/campaign/policy/policy-version-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { SqliteTurnRepository } from '#domains/audit/turn-repository.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import { openMcpProcessRegistry } from '../../../support/mcp-process-registry.js';
-import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  SqliteCampaignRepository,
+  SqlitePolicyVersionRepository,
+  SqliteSessionRepository
+} from '@storywarden/campaigns/testing';
+import {
+  SqliteEventLog,
+  SqliteExplanationRepository,
+  SqliteTurnRepository
+} from '@storywarden/audit/testing';
+import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
+import { testAppPaths } from '../../testing/app-paths';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 
 afterEach(cleanupTempDirs);
 
@@ -180,7 +185,7 @@ describe('createPersistentToolRegistry', () => {
     const registry = createPersistentToolRegistry({
       campaignId,
       dataFile,
-      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemsRoot: REPO_SYSTEMS_ROOT,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId,
@@ -286,7 +291,7 @@ describe('createPersistentToolRegistry', () => {
     const registry = createPersistentToolRegistry({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: path.join(process.cwd(), 'systems'),
+      systemsRoot: REPO_SYSTEMS_ROOT,
       systemId: 'example-fantasy',
       systemVersion: '0.2.0',
       sessionId: session.session.id

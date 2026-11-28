@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '#shared/visibility.js';
-import type { NarrativePromotion, RelationshipStateRow } from '../relationship-state-repository.js';
-import { assertRoleRefKind, refKindAllowed, resolveVisibility } from './kind-constraints.js';
-import type { NarrativeKindCatalog, RelationshipKindDefinition } from './kind-definitions.js';
-import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
+import type { Visibility } from '@storywarden/shared/domain';
+import type {
+  NarrativePromotion,
+  RelationshipStateRow
+} from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import { assertRoleRefKind, refKindAllowed, resolveVisibility } from './kind-constraints';
+import type { NarrativeKindCatalog, RelationshipKindDefinition } from './kind-definitions';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type RelationshipStatesDeps = Pick<
   NarrativeStateServiceDeps,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PLAY_MODES, parsePlayMode } from '#use-cases/index.js';
+import { PLAY_MODES, parsePlayMode } from './play-modes';
 
 describe('play modes', () => {
   it('lists the supported play modes', () => {

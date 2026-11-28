@@ -1,6 +1,6 @@
-import type { ActorsCampaignModule } from '#domains/actors/index.js';
-import type { ResolutionSystem } from './ports.js';
-import { ResolutionService } from './service.js';
+import type { ActorsCampaignModule } from '@storywarden/characters';
+import type { ResolutionSystem } from './application/ports/checks-system-source.port';
+import { ResolutionService } from './application/checks.service';
 
 /**
  * The resolution domain at campaign scope: checks, saves, attacks and contests against the pinned

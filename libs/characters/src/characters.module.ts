@@ -1,32 +1,32 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   SqliteCharacterDerivedStateRepository,
   type CharacterDerivedStateRepository
-} from './advancement/character-derived-state-repository.js';
+} from './infrastructure/persistence/sqlite-character-derived-state.repository';
 import {
   SqliteCharacterRepository,
   type CharacterRepository
-} from './characters/character-repository.js';
+} from './infrastructure/persistence/sqlite-character.repository';
 import {
   SqliteEncounterEntityRepository,
   type EncounterEntityRepository
-} from './encounter-entities/encounter-entity-repository.js';
+} from './infrastructure/persistence/sqlite-encounter-entity.repository';
 import {
   SqliteOwnedItemRepository,
   type OwnedItemRepository
-} from './owned-collections/owned-item-repository.js';
+} from './infrastructure/persistence/sqlite-owned-item.repository';
 import {
   SqlitePreparedPowerRepository,
   type PreparedPowerRepository
-} from './owned-collections/prepared-power-repository.js';
+} from './infrastructure/persistence/sqlite-prepared-power.repository';
 import {
   SqliteRuntimeSubjectEffectRepository,
   type RuntimeSubjectEffectRepository
-} from './state/runtime-subject-effect-repository.js';
+} from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import {
   SqliteRuntimeSubjectResourceRepository,
   type RuntimeSubjectResourceRepository
-} from './state/runtime-subject-resource-repository.js';
+} from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 
 /**
  * The actors domain at app scope: the repositories of every campaign's characters, their derived

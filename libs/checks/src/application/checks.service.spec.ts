@@ -1,12 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { ResolutionService } from '#domains/resolution/service.js';
+import { expect } from '@storywarden/shared/testing';
+import { ResolutionService } from './checks.service';
 import type {
   AttackResolutionRequest,
   CheckResolutionRequest,
   ContestResolutionRequest,
   SaveResolutionRequest
-} from '#domains/resolution/types.js';
+} from '../domain/check.types';
 
 expectTypeOf<CheckResolutionRequest>().toExtend<{ actorSubject: unknown }>();
 expectTypeOf<SaveResolutionRequest>().toExtend<{ actorSubject: unknown }>();

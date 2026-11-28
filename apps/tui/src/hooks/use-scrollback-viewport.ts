@@ -1,7 +1,7 @@
 import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useInput } from 'ink';
-import type { SelectionAction } from './use-selection.js';
-import { terminalSize } from '../terminal-size.js';
+import type { SelectionAction } from './use-selection';
+import { terminalSize } from '../terminal-size';
 
 /** Scroll offset that follows the newest line. */
 export const STICKY_BOTTOM = -1;

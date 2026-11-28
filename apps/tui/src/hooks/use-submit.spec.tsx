@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { render } from 'ink-testing-library';
 import { describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { useSubmit } from '#apps/tui/hooks/use-submit.js';
-import type { Message } from '#apps/tui/hooks/use-messages.js';
-import type { TuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
-import type { HeaderView } from '#apps/tui/controller/view.js';
-import { promiseTry } from '#shared/promise-try.js';
+import { expect } from '@storywarden/shared/testing';
+import { useSubmit } from './use-submit';
+import type { Message } from './use-messages';
+import type { TuiController } from '../controller/create-controller';
+import type { Reply } from '../controller/state';
+import type { HeaderView } from '../controller/view';
+import { promiseTry } from '@storywarden/shared/util';
 
 type ControllerStub = Pick<TuiController, 'submit'>;
 

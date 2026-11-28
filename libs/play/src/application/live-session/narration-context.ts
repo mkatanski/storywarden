@@ -1,6 +1,6 @@
-import type { CharacterScope } from '#domains/actors/index.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { CadenceService } from '#domains/cadence/index.js';
+import type { CharacterScope } from '@storywarden/characters';
+import type { EventLog } from '@storywarden/audit';
+import type { CadenceService } from '@storywarden/combat';
 import {
   type PlayMode,
   type SessionRepository,
@@ -8,14 +8,14 @@ import {
   listCheckpointLabels,
   listRecentDialogue,
   toDirectoryUrl
-} from '#domains/campaign/index.js';
-import type { NarrativeContextService } from '#domains/narrative/index.js';
-import type { RulesService } from '#domains/rules/index.js';
-import { DEFAULT_PROMPT_FRAGMENTS } from './defaults.js';
-import { buildContextPacket } from './gm/context-packet.js';
-import { resolvePromptBundle } from './gm/prompt-resolver.js';
-import type { GmLifecycleContext, GmRunContext } from './gm/types.js';
-import type { CampaignRuntimeResources } from './runtime-resources.js';
+} from '@storywarden/campaigns';
+import type { NarrativeContextService } from '@storywarden/narrative';
+import type { RulesService } from '@storywarden/rules';
+import { DEFAULT_PROMPT_FRAGMENTS } from './defaults';
+import { buildContextPacket } from './gm/context-packet';
+import { resolvePromptBundle } from '../../infrastructure/prompt-bundle.loader';
+import type { GmLifecycleContext, GmRunContext } from './gm/gm.types';
+import type { CampaignRuntimeResources } from './runtime-resources';
 
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
 

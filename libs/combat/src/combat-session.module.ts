@@ -1,11 +1,11 @@
-import type { ActorsCampaignModule } from '#domains/actors/index.js';
-import type { AuditModule } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import type { CadenceModule } from './cadence-module.js';
-import { emptyCadenceDefinitions } from './definitions.js';
-import type { CadenceSystem } from './ports.js';
-import { CadenceProjector } from './projector.js';
-import { CadenceService, type CadenceServiceDeps } from './service.js';
+import type { ActorsCampaignModule } from '@storywarden/characters';
+import type { AuditModule } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type { CadenceModule } from './combat.module';
+import { emptyCadenceDefinitions } from './domain/combat-definitions';
+import type { CadenceSystem } from './application/ports/combat-system-source.port';
+import { CadenceProjector } from './application/combat-projector';
+import { CadenceService, type CadenceServiceDeps } from './application/combat.service';
 
 /** The session the cadence session module is built for, and its campaign's pinned module. */
 export type CadenceSessionScope = {

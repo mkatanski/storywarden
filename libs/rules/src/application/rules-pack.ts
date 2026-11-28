@@ -1,12 +1,12 @@
 import fs from 'node:fs';
-import type { RulesPackSource } from './ports.js';
+import type { RulesPackSource } from './ports/rules-system-source.port';
 import {
   compendiumKindDefinitionSchema,
   compendiumRecordSchema,
   linkedRuleRefSchema,
   playBundleRecipeSchema,
   relationshipKindDefinitionSchema
-} from './types.js';
+} from '../domain/rules.types';
 import { z } from 'zod';
 
 const rulesPackSchema = z.object({

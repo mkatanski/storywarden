@@ -1,11 +1,11 @@
-import { coreToolFixtures } from './core-tool-fixtures.js';
-import { narrativeFixtureOutputs } from './narrative-tool-outputs.js';
-import { runtimeToolInputs } from './runtime-tool-inputs.js';
-import { runtimeToolOutputs } from './runtime-tool-outputs.js';
-import type { ToolFixture } from './types.js';
+import { coreToolFixtures } from './core-tool-fixtures';
+import { narrativeFixtureOutputs } from '@storywarden/narrative/testing';
+import { runtimeToolInputs } from './runtime-tool-inputs';
+import { runtimeToolOutputs } from './runtime-tool-outputs';
+import type { ToolFixture } from './types';
 
 /**
- * One input and one output fixture per MCP tool. `tool-table.test.ts` checks every tool in the
+ * One input and one output fixture per MCP tool. `tools.module.spec.ts` checks every tool in the
  * table against its fixture. Outputs are the MCP reply shape, i.e. what `structuredContent`
  * carries.
  */

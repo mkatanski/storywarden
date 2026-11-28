@@ -1,6 +1,6 @@
-import type { CharacterScope } from './characters/character-scope.js';
-import type { EncounterEntityRepository } from './encounter-entities/encounter-entity-repository.js';
-import type { RuntimeSubjectRef } from './runtime-subject.js';
+import type { CharacterScope } from './characters/character-scope';
+import type { EncounterEntityRepository } from '../infrastructure/persistence/sqlite-encounter-entity.repository';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 
 /** The sheet a runtime subject is resolved against: its module sheet and derived cache. */
 export type RuntimeSubjectSheet = {

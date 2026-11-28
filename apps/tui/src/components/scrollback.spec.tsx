@@ -1,9 +1,9 @@
 import chalk from 'chalk';
 import { render } from 'ink-testing-library';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Scrollback } from '#apps/tui/components/scrollback.js';
-import type { Message } from '#apps/tui/hooks/use-messages.js';
-import type { Selection } from '#apps/tui/hooks/use-selection.js';
+import { Scrollback } from './scrollback';
+import type { Message } from '../hooks/use-messages';
+import type { Selection } from '../hooks/use-selection';
 
 describe('Scrollback', () => {
   let previousChalkLevel: typeof chalk.level;

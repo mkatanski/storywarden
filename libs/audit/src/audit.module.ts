@@ -1,10 +1,16 @@
-import type { GameDb } from '#infra/db/database.js';
-import { SqliteEventLog, type EventLog } from './event-log.js';
+import type { GameDb } from '@storywarden/core/database';
+import {
+  SqliteEventLog,
+  type EventLog
+} from './infrastructure/persistence/sqlite-event-log.repository';
 import {
   SqliteExplanationRepository,
   type ExplanationRepository
-} from './explanation-repository.js';
-import { SqliteTurnRepository, type TurnRepository } from './turn-repository.js';
+} from './infrastructure/persistence/sqlite-explanation.repository';
+import {
+  SqliteTurnRepository,
+  type TurnRepository
+} from './infrastructure/persistence/sqlite-turn.repository';
 
 /**
  * The audit domain at app scope: the event log, the turns and the turn explanations of every

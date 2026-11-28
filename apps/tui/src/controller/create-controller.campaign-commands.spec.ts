@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTuiController } from '#apps/tui/controller/create-controller.js';
-import type { Reply } from '#apps/tui/controller/state.js';
+import { createTuiController } from './create-controller';
+import type { Reply } from './state';
 import {
   createFakeCharacters,
   createFakeOnboarding,
@@ -8,7 +8,7 @@ import {
   createFakeStorywarden,
   fakeCampaign,
   type FakeSession
-} from './fake-storywarden.js';
+} from '../testing/fake-storywarden';
 
 const NO_ACTIVE_SESSION =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';

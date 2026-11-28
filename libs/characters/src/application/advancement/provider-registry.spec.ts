@@ -5,11 +5,11 @@ import {
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
-} from '#domains/actors/advancement/provider-registry.js';
+} from './provider-registry';
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
-} from '#domains/actors/ports.js';
+} from '../ports/characters.ports';
 
 const scaleLookupSchema = z.object({ proficiencyBonus: z.number().int() });
 

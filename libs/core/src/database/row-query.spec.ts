@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createDatabase } from '#infra/db/database.js';
-import { parseJsonColumn, prepareExistsQuery, prepareRowQuery } from '#infra/db/row-query.js';
+import { createDatabase } from './database';
+import { parseJsonColumn, prepareExistsQuery, prepareRowQuery } from './row-query';
 
 function createNotesDb() {
   const db = createDatabase(':memory:');

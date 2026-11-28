@@ -1,13 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import { expect } from '../../support/expect.js';
+import { expect } from '@storywarden/shared/testing';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import type { RulesPack } from '#domains/rules/rules-pack.js';
-import { loadRulesPack } from '#domains/rules/rules-pack.js';
-import { SqliteRulesService } from '#domains/rules/rules-service.js';
-import type { LinkedRuleRef } from '#domains/rules/types.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { type RulesPack, loadRulesPack } from '../../application/rules-pack';
+import { SqliteRulesService } from './sqlite-rules.repository';
+import type { LinkedRuleRef } from '../../domain/rules.types';
 
 type CompendiumRulesPack = RulesPack & {
   compendium: NonNullable<RulesPack['compendium']>;

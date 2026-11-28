@@ -5,7 +5,7 @@ import type {
   AdvancementDerivedStateProviderRegistry,
   AdvancementDerivedStateSystem,
   RegisteredAdvancementDerivedStateProvider
-} from '../ports.js';
+} from '../ports/characters.ports';
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The

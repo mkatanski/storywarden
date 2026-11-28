@@ -1,13 +1,13 @@
 import type { z } from 'zod';
-import type { PackScopedRef } from '../types.js';
 import type {
+  PackScopedRef,
   compendiumRecordSchema,
   facetValueSchema,
   playBundleRecipeSchema,
   relationshipEdgeSchema,
   rulesSectionSchema,
   sourceAttributionSchema
-} from '../types.js';
+} from '../../../domain/rules.types';
 
 export type { PackScopedRef };
 

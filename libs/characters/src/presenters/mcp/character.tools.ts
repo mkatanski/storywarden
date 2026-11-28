@@ -1,13 +1,14 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type {
-  CharacterReconciliationRecorder,
-  CharacterScope,
-  CharacterService
-} from '#domains/actors/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { characterSummaryOutputSchema, nonEmptyStringInputSchema } from './schemas.js';
-import { Tool } from './tool-decorator.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import type { CharacterScope } from '../../application/characters/character-scope';
+import type { CharacterService } from '../../application/characters/character.service';
+import type { TransactionRunner } from '@storywarden/core/database';
+import {
+  characterSummaryOutputSchema,
+  nonEmptyStringInputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 
 const listCharactersInput = z.object({});
 

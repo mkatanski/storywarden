@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { runtimeSubjectKindSchema } from '#domains/actors/index.js';
+import { runtimeSubjectKindSchema } from '@storywarden/shared/domain';
 
 /** Every required non-empty input string is trimmed first. */
 export const nonEmptyStringInputSchema = z.string().trim().min(1);

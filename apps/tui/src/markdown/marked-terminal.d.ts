@@ -1,5 +1,5 @@
 // marked-terminal ships no type declarations. This covers the part of its API
-// that src/apps/tui/markdown/render.ts uses. Option names and defaults follow
+// that render.ts, next to this file, uses. Option names and defaults follow
 // `defaultOptions` in marked-terminal/index.js (7.x).
 declare module 'marked-terminal' {
   import type { MarkedExtension } from 'marked';

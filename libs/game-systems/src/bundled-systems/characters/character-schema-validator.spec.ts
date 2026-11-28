@@ -2,15 +2,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readYamlFile } from '#domains/actors/characters/files.js';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { readYamlFile } from '@storywarden/characters/testing';
+import { createCharacterSchemaValidator } from '@storywarden/characters';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 describe('createCharacterSchemaValidator', () => {
   it('accepts a valid module-owned sheet without runtime resources and rejects an invalid one', () => {
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
@@ -35,7 +35,7 @@ describe('createCharacterSchemaValidator', () => {
 
   it('ignores draft errors at, inside or above pending step targets and rejects the others', () => {
     const system = loadSystemModule(
-      new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const validator = createCharacterSchemaValidator(system.character.schemaPath);

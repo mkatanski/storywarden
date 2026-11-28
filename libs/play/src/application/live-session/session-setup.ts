@@ -1,7 +1,6 @@
 import path from 'node:path';
-import { assertAdvancementDerivedStateLookupConfigured } from '#domains/actors/index.js';
-import { loadConfig, type EnvInput } from '#infra/config/env.js';
-import type { AppConfig } from '#infra/config/types.js';
+import { assertAdvancementDerivedStateLookupConfigured } from '@storywarden/characters';
+import { loadConfig, type EnvInput, type AppConfig } from '@storywarden/core/config';
 import {
   type CampaignRepository,
   type PlayMode,
@@ -9,18 +8,13 @@ import {
   DEFAULT_SCENE_STATE,
   buildCampaignDir,
   ensureCampaignPolicyFile
-} from '#domains/campaign/index.js';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
-import { buildMcpServerLaunch } from '../tool-server/launch.js';
-import { createAgentRuntime } from '#infra/ai/create-agent-runtime.js';
-import type { AgentToolAccess } from '#infra/ai/runtime.js';
-import {
-  builtInAdvancementProviders,
-  CampaignScope,
-  SessionScope,
-  type AppScope
-} from '../scopes/index.js';
-import { createLocalStudio } from '../studio.js';
+} from '@storywarden/campaigns';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { buildMcpServerLaunch } from '../tool-server/launch';
+import { createAgentRuntime, type AgentToolAccess } from '@storywarden/core/ai';
+import { builtInAdvancementProviders } from '@storywarden/game-systems';
+import { CampaignScope, SessionScope, type AppScope } from '../scopes';
+import { createLocalStudio } from '../studio';
 import {
   DEFAULT_CAMPAIGN_ID,
   DEFAULT_CAMPAIGN_LOCALE,
@@ -29,12 +23,12 @@ import {
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
   DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
   DEFAULT_SESSION_TITLE
-} from './defaults.js';
-import { saveSessionCheckpoint } from './checkpoint-saving.js';
-import { gmSessionPaths } from './gm/paths.js';
-import { loadCampaignRuntimeResources } from './runtime-resources.js';
-import { runSessionStartup } from './session-startup.js';
-import type { LiveSessionOptions, LiveSessionState } from './types.js';
+} from './defaults';
+import { saveSessionCheckpoint } from './checkpoint-saving';
+import { gmSessionPaths } from './gm/paths';
+import { loadCampaignRuntimeResources } from './runtime-resources';
+import { runSessionStartup } from './session-startup';
+import type { LiveSessionOptions, LiveSessionState } from './live-session.types';
 
 function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;

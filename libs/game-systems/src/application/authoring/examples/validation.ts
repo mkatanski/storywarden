@@ -1,12 +1,12 @@
 import fs from 'node:fs';
-import type { CharacterSchemaValidator } from '#domains/actors/index.js';
-import { toErrorMessage } from '#shared/error-message.js';
-import type { ModuleDiagnostic } from '#domains/game-system/index.js';
-import { addExampleDiagnostic } from './example-diagnostics.js';
-import { loadModuleExampleEntries } from './loading.js';
-import { validateExampleReferences } from './references.js';
-import type { ModuleExample } from './schemas.js';
-import type { ExampleIdentity, ExampleKnownIds } from './types.js';
+import type { CharacterSchemaValidator } from '@storywarden/characters';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { ModuleDiagnostic } from '../../../domain/module-diagnostics';
+import { addExampleDiagnostic } from './example-diagnostics';
+import { loadModuleExampleEntries } from './loading';
+import { validateExampleReferences } from './references';
+import type { ModuleExample } from './schemas';
+import type { ExampleIdentity, ExampleKnownIds } from './types';
 
 type ExampleSheetValidator = Pick<CharacterSchemaValidator, 'validate'>;
 

@@ -1,10 +1,9 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { CombatantRemover } from '#domains/cadence/combatant-remover.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteSessionRepository } from '#domains/campaign/sessions/session-repository.js';
-import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
+import { expect } from '@storywarden/shared/testing';
+import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatantRemover } from './combatant-remover';
+import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
 
 const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 const hero = { kind: 'character', id: 'pc_1' } as const;

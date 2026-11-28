@@ -1,5 +1,5 @@
-import type { DerivedRuntimeCollectionsView } from '#domains/actors/index.js';
-import { abilitiesFromSheet, equippedState, readString } from './sheet-readers.js';
+import type { DerivedRuntimeCollectionsView } from '@storywarden/characters';
+import { abilitiesFromSheet, equippedState, readString } from './sheet-readers';
 
 export function sumTrackRanks(tracks: Array<{ rank?: number }>) {
   return tracks.reduce((sum, track) => sum + (track.rank ?? 0), 0);

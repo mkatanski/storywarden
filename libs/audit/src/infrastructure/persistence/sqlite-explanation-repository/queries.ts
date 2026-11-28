@@ -1,12 +1,11 @@
-import type { OwnerAuditEntry } from '../types.js';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import type { OwnerAuditEntry } from '../../../domain/audit.types';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   EXPLANATION_COLUMNS,
   explanationRowSchema,
   hydrateOwnerAuditEntry,
   type ExplanationRow
-} from './rows.js';
+} from './rows';
 
 /** Explanation reads, prepared once. */
 export class ExplanationQueries {

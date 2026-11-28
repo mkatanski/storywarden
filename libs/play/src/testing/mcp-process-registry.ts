@@ -1,6 +1,6 @@
-import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
-import { createPersistentToolRegistry } from '#use-cases/tool-server/persistent-tool-registry.js';
-import type { AgentSessionSpec } from '#infra/ai/runtime.js';
+import { parseMcpServerArgs } from '../application/tool-server/launch';
+import { createPersistentToolRegistry } from '../application/tool-server/persistent-tool-registry';
+import type { AgentSessionSpec } from '@storywarden/core/ai';
 
 /**
  * The registry the MCP server process builds from the launch a GM session hands its runtime.

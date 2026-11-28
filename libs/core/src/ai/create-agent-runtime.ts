@@ -1,6 +1,6 @@
-import { createCodexAgentRuntime } from './adapters/codex/codex-runtime.js';
-import type { AiConfig } from './config.js';
-import type { AgentRuntime } from './runtime.js';
+import { createCodexAgentRuntime } from './adapters/codex/codex-runtime';
+import type { AiConfig } from './ai-config';
+import type { AgentRuntime } from './agent-runtime.port';
 
 type AiProvider = AiConfig['provider'];
 type AiConfigFor<P extends AiProvider> = Extract<AiConfig, { provider: P }>;

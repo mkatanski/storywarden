@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import type { CharacterDerivedStateRecord } from '#domains/actors/advancement/character-derived-state-repository.js';
-import type { AdvancementDerivedStateService } from '#domains/actors/advancement/service.js';
-import { AdvancementGrantedPowers } from '#domains/actors/owned-collections/granted-powers.js';
+import { expect } from '@storywarden/shared/testing';
+import type { CharacterDerivedStateRecord } from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
+import type { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import { AdvancementGrantedPowers } from './advancement-granted-powers';
 
 const owner = { kind: 'character', id: 'pc_1' } as const;
 

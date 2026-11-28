@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
-import { parseGmInput } from '../../support/gm-input.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../support/app-paths.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { parseGmInput } from '../../testing/gm-input';
+import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 

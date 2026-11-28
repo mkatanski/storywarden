@@ -1,13 +1,13 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   SqliteCadenceStateRepository,
   type CadenceStateRepository
-} from './cadence-state-repository.js';
-import { CombatantRemover } from './combatant-remover.js';
+} from './infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatantRemover } from './application/combatant-remover';
 import {
   SqliteProgressionRepository,
   type ProgressionRepository
-} from './progression-repository.js';
+} from './infrastructure/persistence/sqlite-progression.repository';
 
 /**
  * The cadence domain at app scope: the progression records and the projected cadence state of

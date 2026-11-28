@@ -1,15 +1,14 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import type { CompendiumLookup } from './compendium-lookup.js';
-import type { RelatedRecords } from './related-records.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import type { CompendiumLookup } from './compendium-lookup';
+import type { RelatedRecords } from './related-records';
 import {
   materializeRecipe,
   materializeRecord,
   materializeRulesSection,
   playBundleRecipeRowSchema,
   type PlayBundleRecipeRow
-} from './rows.js';
-import type { RulesSections } from './rules-sections.js';
+} from './rows';
+import type { RulesSections } from './rules-sections';
 import type {
   BuildPlayBundleInput,
   CompendiumRecord,
@@ -18,7 +17,7 @@ import type {
   PlayBundle,
   PlayBundleRecipe,
   RulesSectionRecord
-} from './types.js';
+} from './types';
 
 /** The database to prepare the recipe query on, and the collaborators a bundle reads through. */
 export type PlayBundleBuilderDeps = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPointer, setPointer } from '#shared/json-pointer.js';
+import { getPointer, setPointer } from './json-pointer';
 
 describe('json-pointer helpers', () => {
   it('reads and writes nested values using JSON Pointer paths', () => {

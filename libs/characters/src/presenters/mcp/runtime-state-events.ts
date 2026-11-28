@@ -1,6 +1,6 @@
-import type { Visibility } from '#shared/visibility.js';
-import type { ResourceMutationResult, RuntimeSubjectRef } from '#domains/actors/index.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
+import type { Visibility, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { ResourceMutationResult } from '../../application/state/resource-state.service';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
 
 // The two actor-state events the tools write: `resource_state_changed` (the runtime-state and
 // recovery tools) and `effect_state_changed` (the effect and recovery tools). `source` tells which

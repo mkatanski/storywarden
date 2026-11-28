@@ -2,12 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import YAML from 'yaml';
-import type { CampaignRecord, CampaignRepository } from '../campaign-repository.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { PolicyVersionRepository } from './policy-version-repository.js';
-import { diffPolicies, type PolicyDiffEntry } from './policy-diff.js';
-import { loadCampaignPolicy } from './policy-loader.js';
-import { campaignPolicySchema, type CampaignPolicy } from './types.js';
+import type {
+  CampaignRecord,
+  CampaignRepository
+} from '../infrastructure/persistence/sqlite-campaign.repository';
+import type { EventLog } from '@storywarden/audit';
+import type { PolicyVersionRepository } from '../infrastructure/persistence/sqlite-policy-version.repository';
+import { diffPolicies, type PolicyDiffEntry } from '../domain/policy/policy-diff';
+import { loadCampaignPolicy } from '../infrastructure/campaign-policy.loader';
+import { campaignPolicySchema, type CampaignPolicy } from '../domain/policy/policy.types';
 
 /** The campaign and session a `PolicyService` acts for, and the stores it reads and writes. */
 export type PolicyServiceDeps = {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { toErrorMessage } from '#shared/error-message.js';
-import type { GameDb } from './database.js';
+import { toErrorMessage } from '@storywarden/shared/util';
+import type { GameDb } from './database';
 
 /**
  * A prepared query whose rows are checked against a zod schema as they are read, so callers get

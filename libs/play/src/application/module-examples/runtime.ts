@@ -1,4 +1,4 @@
-import type { GameDb } from '#infra/db/database.js';
+import type { GameDb } from '@storywarden/core/database';
 import {
   type AdvancementDerivedStateProviderRegistry,
   type CharacterRepository,
@@ -7,13 +7,12 @@ import {
   type EffectStateService,
   type RecoveryStateService,
   type ResourceStateService
-} from '#domains/actors/index.js';
-import type { CadenceService } from '#domains/cadence/index.js';
-import type { LoadedSystemModule } from '#domains/game-system/index.js';
-import type { ResolutionService } from '#domains/resolution/index.js';
-import { saveSessionCheckpoint } from '../../live-session/checkpoint-saving.js';
-import { AppScope, CampaignScope, SessionScope } from '../../scopes/index.js';
-import type { ModuleExample } from './schemas.js';
+} from '@storywarden/characters';
+import type { CadenceService } from '@storywarden/combat';
+import type { LoadedSystemModule, ModuleExample } from '@storywarden/game-systems';
+import type { ResolutionService } from '@storywarden/checks';
+import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
+import { AppScope, CampaignScope, SessionScope } from '../scopes';
 
 export type ExampleRuntime = {
   db: GameDb;

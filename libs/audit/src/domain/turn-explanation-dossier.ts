@@ -1,4 +1,4 @@
-import type { OwnerAuditEntry, TurnExplanationDossier } from './types.js';
+import type { OwnerAuditEntry, TurnExplanationDossier } from './audit.types';
 
 export function buildTurnExplanationDossier(input: {
   turn: {

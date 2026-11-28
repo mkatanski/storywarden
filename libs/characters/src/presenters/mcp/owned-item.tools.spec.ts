@@ -1,11 +1,9 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { OwnedItemTools, type OwnedItemToolsDeps } from '#tools/owned-items.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import { defined, expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { OwnedItemTools, type OwnedItemToolsDeps } from './owned-item.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 const ownedItemListSchema = z.object({ items: z.array(z.object({ id: z.string() })) });
 

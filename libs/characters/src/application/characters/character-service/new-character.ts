@@ -1,15 +1,18 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import type { CharacterCreationDraft } from '../creation-types.js';
+import type { CharacterCreationDraft } from '../../../domain/character-creation.types';
 import {
   buildBundledTemplateCharacterPath,
   buildLibraryCharacterPath,
   readYamlFile
-} from '../files.js';
-import { mergeCharacterSummaryIntoDerivedCache, summarizeModuleSheet } from '../summary.js';
-import type { DerivedStateCompiler } from './derived-state.js';
-import type { RuntimeCollectionSeeder } from './runtime-collection-seeds.js';
-import type { CharacterServiceDeps, NewCharacterResult } from './types.js';
+} from '../../../infrastructure/character-files';
+import {
+  mergeCharacterSummaryIntoDerivedCache,
+  summarizeModuleSheet
+} from '../../../domain/character-summary';
+import type { DerivedStateCompiler } from './derived-state';
+import type { RuntimeCollectionSeeder } from './runtime-collection-seeds';
+import type { CharacterServiceDeps, NewCharacterResult } from './types';
 
 export type NewCharactersDeps = Pick<
   CharacterServiceDeps,

@@ -4,14 +4,15 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
-import { expect } from './expect.js';
-import type { createLiveSession } from '#use-cases/bootstrap.js';
-import { createDefaultAdvancementLookup } from '#domains/actors/advancement/provider-registry.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { expect } from '@storywarden/shared/testing';
+import type { createLiveSession } from '@storywarden/play/testing';
+import { createDefaultAdvancementLookup } from '@storywarden/characters';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  SqliteCampaignRepository,
+  buildDefaultCampaignPolicyFileContents
+} from '@storywarden/campaigns/testing';
+import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -37,7 +38,7 @@ const mcpLaunchConfigSchema = z.object({
 
 export const stdioSystem = loadSystemModule(
   new URL(
-    `../../systems/${STDIO_SYSTEM_MODULE_ID}/${STDIO_SYSTEM_MODULE_VERSION}/`,
+    `../../../../systems/${STDIO_SYSTEM_MODULE_ID}/${STDIO_SYSTEM_MODULE_VERSION}/`,
     import.meta.url
   ),
   builtInAdvancementProviders

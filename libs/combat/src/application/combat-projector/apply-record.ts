@@ -1,9 +1,9 @@
-import type { CadenceStateRepository } from '../cadence-state-repository.js';
+import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
 import type {
   ProgressionRecord,
   ProgressionRecordByKind,
   ProgressionRecordKind
-} from '../progression-records.js';
+} from '../../domain/progression-record.types';
 import {
   applyActionSlotChanged,
   applyCombatantAdded,
@@ -14,14 +14,10 @@ import {
   applyRoundAdvanced,
   applyTurnEnded,
   applyTurnStarted
-} from './record-appliers/combat.js';
-import {
-  applyRestCompleted,
-  applyRestInterrupted,
-  applyRestStarted
-} from './record-appliers/rest.js';
-import { applyTimeAdvanced, applyTravelPaceSet } from './record-appliers/time-and-travel.js';
-import { upsertSession } from './session-state.js';
+} from './record-appliers/combat';
+import { applyRestCompleted, applyRestInterrupted, applyRestStarted } from './record-appliers/rest';
+import { applyTimeAdvanced, applyTravelPaceSet } from './record-appliers/time-and-travel';
+import { upsertSession } from './session-state';
 
 type ProgressionRecordAppliers = {
   [Kind in ProgressionRecordKind]: (

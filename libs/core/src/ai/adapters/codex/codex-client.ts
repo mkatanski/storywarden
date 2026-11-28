@@ -1,5 +1,5 @@
 import { Codex, type CodexOptions, type Thread, type ThreadOptions } from '@openai/codex-sdk';
-import type { CodexAiConfig } from './config.js';
+import type { CodexAiConfig } from './config';
 
 type CodexLike = {
   resumeThread: (id: string, options?: ThreadOptions) => Thread;

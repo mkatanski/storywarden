@@ -1,9 +1,9 @@
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Text } from 'ink';
-import { useMouse } from '#apps/tui/hooks/use-mouse.js';
-import type { MouseEvent } from '#apps/tui/mouse/parse.js';
-import { waitForFrame } from '../../support/wait-for-frame.js';
+import { useMouse } from './use-mouse';
+import type { MouseEvent } from '../mouse/parse';
+import { waitForFrame } from '../testing/wait-for-frame';
 
 type MouseEventHandler = (event: MouseEvent) => void;
 

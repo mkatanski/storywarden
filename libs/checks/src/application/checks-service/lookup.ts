@@ -1,9 +1,6 @@
-import type {
-  RuntimeSubjectRef,
-  RuntimeSubjectSheet,
-  RuntimeSubjectSheets
-} from '#domains/actors/index.js';
-import type { ResolutionProfile } from '../types.js';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { RuntimeSubjectSheet, RuntimeSubjectSheets } from '@storywarden/characters';
+import type { ResolutionProfile } from '../../domain/check.types';
 
 /** A runtime subject as resolution reads it: its module sheet and derived cache. */
 export type ResolutionSubject = RuntimeSubjectSheet;

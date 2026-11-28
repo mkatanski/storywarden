@@ -1,12 +1,15 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#shared/visibility.js';
-import { promiseTry } from '#shared/promise-try.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { NarrativeStateService } from '#domains/narrative/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { assertToolOutput } from '../tool-contract.js';
-import { Tool } from '../tool-decorator.js';
-import { nonEmptyStringInputSchema, stringOrNumberIdInputSchema } from '../schemas.js';
+import { visibilitySchema } from '@storywarden/shared/domain';
+import { promiseTry } from '@storywarden/shared/util';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { NarrativeStateService } from '../../application/narrative-state.service';
+import type { TransactionRunner } from '@storywarden/core/database';
+import {
+  assertToolOutput,
+  Tool,
+  nonEmptyStringInputSchema,
+  stringOrNumberIdInputSchema
+} from '@storywarden/core/mcp';
 import {
   listNarrativeStateOutputSchema,
   narrativeConsequenceRowSchema,
@@ -22,7 +25,7 @@ import {
   promoteNarrativeStateOutputSchema,
   relationshipStateRowSchema,
   resolveNarrativeStateOutputSchema
-} from './schemas.js';
+} from './dto/narrative.dto';
 
 const registerNarrativeRefInput = z
   .object({

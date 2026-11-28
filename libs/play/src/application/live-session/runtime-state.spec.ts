@@ -2,26 +2,30 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
-import { expect } from '../../support/expect.js';
-import { createLiveSession } from '#use-cases/bootstrap.js';
-import { parseMcpServerArgs } from '#use-cases/tool-server/launch.js';
-import { openSessionToolRegistry } from '#use-cases/tool-server/session-tool-registry.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { buildDefaultCampaignPolicyFileContents } from '#domains/campaign/policy/default-policy.js';
-import { SqliteCadenceStateRepository } from '#domains/cadence/cadence-state-repository.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteCharacterDerivedStateRepository } from '#domains/actors/advancement/character-derived-state-repository.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteEncounterEntityRepository } from '#domains/actors/encounter-entities/encounter-entity-repository.js';
-import { SqliteRuntimeSubjectEffectRepository } from '#domains/actors/state/runtime-subject-effect-repository.js';
-import { SqliteRuntimeSubjectResourceRepository } from '#domains/actors/state/runtime-subject-resource-repository.js';
-import { createScriptedAgentRuntime } from '../../support/scripted-agent-runtime.js';
+import { expect } from '@storywarden/shared/testing';
+import { createLiveSession } from '../bootstrap';
+import { parseMcpServerArgs } from '../tool-server/launch';
+import { openSessionToolRegistry } from '../tool-server/session-tool-registry';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import {
+  buildDefaultCampaignPolicyFileContents,
+  SqliteCampaignRepository
+} from '@storywarden/campaigns/testing';
+import { SqliteCadenceStateRepository } from '@storywarden/combat/testing';
+import {
+  SqliteCharacterDerivedStateRepository,
+  SqliteCharacterRepository,
+  SqliteEncounterEntityRepository,
+  SqliteRuntimeSubjectEffectRepository,
+  SqliteRuntimeSubjectResourceRepository
+} from '@storywarden/characters/testing';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantLookup
-} from '../../support/capability-enabled-system.js';
-import { cleanupTempDirs, createTempDir } from './support.js';
-import { testAppPaths } from '../../support/app-paths.js';
+} from '../../testing/capability-enabled-system';
+import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
+import { testAppPaths } from '../../testing/app-paths';
 
 afterEach(cleanupTempDirs);
 

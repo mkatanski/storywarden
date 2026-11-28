@@ -1,8 +1,8 @@
 import { getParseErrorMessage } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import { expect } from '../support/expect.js';
-import { formatParseError } from '#tools/parse-error-message.js';
+import { expect } from '@storywarden/shared/testing';
+import { formatParseError } from './parse-error-message';
 
 /**
  * `formatParseError` is pinned to the MCP SDK's `getParseErrorMessage`, so tool error texts stay

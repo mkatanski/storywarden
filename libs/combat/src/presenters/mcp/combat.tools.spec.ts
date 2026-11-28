@@ -1,13 +1,12 @@
 import { describe, it, vi } from 'vitest';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
+import { defined, expect } from '@storywarden/shared/testing';
 import type {
   CadenceCommand,
   CadenceMutationResult,
   CadenceSnapshot
-} from '#domains/cadence/types.js';
-import { CadenceTools } from '#tools/cadence.js';
-import { createToolRegistry } from '#tools/registry.js';
+} from '../../domain/combat.types';
+import { CadenceTools } from './combat.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
 
 const emptySnapshot: CadenceSnapshot = {
   activeEncounter: null,

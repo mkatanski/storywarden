@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildGmLifecycleInput, buildGmTurnInput } from '#use-cases/live-session/gm/gm-input.js';
-import { baseGmLifecycleContext, baseGmRunContext } from './gm-contexts.js';
-import { parseGmInput } from './gm-input.js';
+import { buildGmLifecycleInput, buildGmTurnInput } from '../application/live-session/gm/gm-input';
+import { baseGmLifecycleContext, baseGmRunContext } from './gm-contexts';
+import { parseGmInput } from './gm-input';
 
 describe('parseGmInput', () => {
   it('round-trips a turn input', () => {

@@ -1,4 +1,4 @@
-import type { RuntimeCharacter } from '../characters/types.js';
+import type { RuntimeCharacter } from '../../domain/character.types';
 import type {
   AdvancementDerivedActorStateContract,
   AdvancementDerivedStateLookup,
@@ -7,12 +7,12 @@ import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView,
   RegisteredAdvancementDerivedStateProvider
-} from '../ports.js';
+} from '../ports/characters.ports';
 import type {
   CharacterDerivedStateRecord,
   CharacterDerivedStateRepository
-} from './character-derived-state-repository.js';
-import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry.js';
+} from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
+import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry';
 
 export function assertAdvancementDerivedStateLookupConfigured(input: {
   system: AdvancementDerivedStateSystem;

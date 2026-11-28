@@ -1,6 +1,6 @@
-import type { CharacterSummary } from '#domains/actors/index.js';
-import type { TurnExplanationDossier } from '#domains/audit/index.js';
-import type { PlayMode, PolicyDiffEntry } from '#domains/campaign/index.js';
+import type { CharacterSummary } from '@storywarden/characters';
+import type { TurnExplanationDossier } from '@storywarden/audit';
+import type { PlayMode, PolicyDiffEntry } from '@storywarden/campaigns';
 import type {
   CampaignNotFound,
   EmptyCampaignName,
@@ -9,7 +9,7 @@ import type {
   NoPlayableCharacter,
   SystemNotInstalled,
   UseCaseResult
-} from './results.js';
+} from './results.types';
 import type {
   ActivePolicyView,
   AuditEntry,
@@ -24,7 +24,7 @@ import type {
   SessionEndResult,
   SessionInfo,
   SystemSummary
-} from './views.js';
+} from './views.types';
 
 export type CampaignCharacters = {
   list(): CharacterSummary[];

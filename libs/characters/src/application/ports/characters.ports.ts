@@ -1,14 +1,17 @@
 import type { z } from 'zod';
-import type { PackScopedRef } from '#domains/rules/index.js';
+import type { PackScopedRef } from '@storywarden/rules';
 import type {
   AdvancementDerivedActorStateConfig,
   AdvancementState,
   DerivedOutputDocument
-} from './advancement/types.js';
-import type { CharacterServiceDeps, RuntimeCharacterRecord } from './characters/service/types.js';
-import type { OwnedItemInstance } from './owned-collections/types.js';
-import type { RuntimeSubjectRef } from './runtime-subject.js';
-import type { EffectsDocument, ResourcesDocument } from './state/types.js';
+} from '../../domain/advancement.types';
+import type {
+  CharacterServiceDeps,
+  RuntimeCharacterRecord
+} from '../characters/character-service/types';
+import type { OwnedItemInstance } from '../../domain/owned-collection.types';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
 
 /** A system module's `advancement_derived_actor_state` capability, as the module loader resolves it. */
 export interface AdvancementDerivedActorStateContract {
@@ -70,7 +73,7 @@ export interface OwnedRuntimeCollectionsLookup {
   }) => boolean;
 }
 
-// The advancement-derived-state provider contract. System-specific code in `src/plugins/`
+// The advancement-derived-state provider contract. System-specific code in `libs/plugins/`
 // implements it, and the app registers the providers where it is wired.
 
 export interface ProviderAdvancementTrackView {

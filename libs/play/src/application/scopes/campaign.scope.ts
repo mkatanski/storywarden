@@ -4,12 +4,12 @@ import {
   type AdvancementDerivedStateProviderRegistry,
   type OwnedRuntimeCollectionsLookup,
   type SuggestCharacterCreation
-} from '#domains/actors/index.js';
-import type { LoadedSystemModule } from '#domains/game-system/index.js';
-import { NarrativeCampaignModule } from '#domains/narrative/index.js';
-import { ResolutionCampaignModule } from '#domains/resolution/index.js';
-import { createRulesPackFromModule, type RulesPack } from '#domains/rules/index.js';
-import type { AppScope } from './app-scope.js';
+} from '@storywarden/characters';
+import type { LoadedSystemModule } from '@storywarden/game-systems';
+import { NarrativeCampaignModule } from '@storywarden/narrative';
+import { ResolutionCampaignModule } from '@storywarden/checks';
+import { createRulesPackFromModule, type RulesPack } from '@storywarden/rules';
+import type { AppScope } from './app.scope';
 
 /** The campaign record fields the campaign scope is bound to. */
 export type CampaignCoordinates = {

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '#shared/visibility.js';
-import type { NarrativeThreadRow } from '../narrative-thread-repository.js';
-import type { NarrativePromotion } from '../relationship-state-repository.js';
-import { assertRoleRefKind, resolveVisibility } from './kind-constraints.js';
-import type { NarrativeKindCatalog } from './kind-definitions.js';
-import { resolveRef } from './refs.js';
-import type { NarrativeStateRecords } from './state-records.js';
-import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
+import type { Visibility } from '@storywarden/shared/domain';
+import type { NarrativeThreadRow } from '../../infrastructure/persistence/sqlite-narrative-thread.repository';
+import type { NarrativePromotion } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import { assertRoleRefKind, resolveVisibility } from './kind-constraints';
+import type { NarrativeKindCatalog } from './kind-definitions';
+import { resolveRef } from './refs';
+import type { NarrativeStateRecords } from './state-records';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 /** Thread updates look the existing thread up through the shared state-record lookup. */
 export type NarrativeThreadsDeps = Pick<

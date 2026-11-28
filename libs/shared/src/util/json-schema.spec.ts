@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileJsonSchema, formatJsonSchemaErrors } from '#shared/json-schema.js';
+import { compileJsonSchema, formatJsonSchemaErrors } from './json-schema';
 
 describe('compileJsonSchema', () => {
   it('compiles a schema with an $id twice in the same process', () => {

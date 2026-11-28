@@ -6,7 +6,7 @@ import {
   presentCharacterReloaded,
   presentDraftOutcome,
   presentDraftStarted
-} from '#apps/tui/presenters/characters.js';
+} from './characters';
 
 describe('presentCharacterList', () => {
   it('reports an empty campaign', () => {

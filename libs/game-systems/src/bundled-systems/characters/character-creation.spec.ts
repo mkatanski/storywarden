@@ -3,16 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { CreationStepHasNoOptionsError } from '#domains/actors/characters/creation-errors.js';
+import { expect } from '@storywarden/shared/testing';
+import {
+  CreationStepHasNoOptionsError,
+  createCharacterSchemaValidator
+} from '@storywarden/characters';
 import {
   CharacterCreationService,
   loadCharacterCreationConfig
-} from '#domains/actors/characters/creation-service.js';
-import { createCharacterSchemaValidator } from '#domains/actors/characters/schema-validator.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+} from '@storywarden/characters/testing';
+import { loadSystemModule } from '../../infrastructure/system-module.loader';
+import { promiseTry } from '@storywarden/shared/util';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 
 function writeFile(filePath: string, content: string) {
   mkdirSync(path.dirname(filePath), { recursive: true });
@@ -26,14 +28,14 @@ function copyExampleModule(sourceDir: string, targetDir: string) {
 
 function loadExampleFantasySystem() {
   return loadSystemModule(
-    new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url),
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
     builtInAdvancementProviders
   );
 }
 
 describe('CharacterCreationService', () => {
   const exampleModuleRoot = fileURLToPath(
-    new URL('../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
 
   function createService(system = loadExampleFantasySystem()) {

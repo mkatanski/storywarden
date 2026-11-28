@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
-import { expect } from '../support/expect.js';
-import { DiceTools } from '#tools/dice.js';
-import { createToolRegistry } from '#tools/registry.js';
+import { expect } from '@storywarden/shared/testing';
+import { DiceTools } from './dice.tools';
+import { createToolRegistry } from '@storywarden/core/mcp';
 
 function setup() {
   return { registry: createToolRegistry([new DiceTools()]) };

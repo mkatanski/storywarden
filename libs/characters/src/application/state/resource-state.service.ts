@@ -1,10 +1,9 @@
-import type { Visibility } from '#shared/visibility.js';
+import type { Visibility, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import type {
   RuntimeSubjectResourceRepository,
   RuntimeSubjectResourceStateRow
-} from './runtime-subject-resource-repository.js';
-import type { RuntimeSubjectRef } from '../runtime-subject.js';
-import type { ResourceDefinition } from './types.js';
+} from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import type { ResourceDefinition } from '../../domain/character-state.types';
 
 /** The resource rows `ResourceStateService` reads and writes. */
 type ResourceRows = Pick<RuntimeSubjectResourceRepository, 'get' | 'upsert' | 'listBySubject'>;

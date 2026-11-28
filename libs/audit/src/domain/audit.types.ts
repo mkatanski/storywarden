@@ -1,4 +1,4 @@
-import type { Visibility } from '#shared/visibility.js';
+import type { Visibility } from '@storywarden/shared/domain';
 
 /** The turn an appended event belongs to. A policy version needs a turn id. */
 export type EventMetadata = { turnId?: string; policyVersionId?: number };

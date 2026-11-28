@@ -1,4 +1,4 @@
-import type { ResolutionProfile } from './types.js';
+import type { ResolutionProfile } from '../../domain/check.types';
 
 /**
  * The part of a loaded system module that the resolution campaign module reads: its optional

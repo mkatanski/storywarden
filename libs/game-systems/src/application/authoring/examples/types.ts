@@ -1,5 +1,5 @@
-import type { ModuleExample } from './schemas.js';
-import type { ModuleDiagnosticIdentity } from '#domains/game-system/index.js';
+import type { ModuleExample } from './schemas';
+import type { ModuleDiagnosticIdentity } from '../../../domain/module-diagnostics';
 
 export type ModuleExampleRunResult = {
   id: string;

@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import { formatParseError } from './parse-error-message.js';
+import { formatParseError } from './parse-error-message';
 
 /** What a tool shows its callers: its name, its description, and its zod input and output schemas. */
 export type ToolContract = {

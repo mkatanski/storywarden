@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '#infra/config/env.js';
+import { loadConfig } from './env';
 
 describe('loadConfig', () => {
   it('defaults to the Codex subscription provider without requiring an API key', () => {

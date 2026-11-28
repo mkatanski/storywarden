@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stripMouseFragments } from '#apps/tui/mouse/strip-fragments.js';
+import { stripMouseFragments } from './strip-fragments';
 
 const ESC = '\u001b';
 

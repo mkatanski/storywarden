@@ -1,9 +1,9 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { CharacterScope } from '#domains/actors/characters/character-scope.js';
-import { SqliteCharacterRepository } from '#domains/actors/characters/character-repository.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
+import { expect } from '@storywarden/shared/testing';
+import { CharacterScope } from './character-scope';
+import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';

@@ -3,7 +3,7 @@ import type {
   NarrativeStateServiceDeps,
   NarrativeStateSnapshot,
   NarrativeStateType
-} from './types.js';
+} from './types';
 
 /** The campaign's relationship, consequence and thread repositories. */
 export type NarrativeStateRecordsDeps = Pick<

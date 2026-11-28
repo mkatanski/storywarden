@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { assertSafePathSegment } from '#infra/filesystem/path-segment.js';
-import { buildDefaultCampaignPolicyFileContents } from './policy/default-policy.js';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { buildDefaultCampaignPolicyFileContents } from '../domain/policy/default-policy';
 
 export function toDirectoryUrl(dir: string) {
   const url = pathToFileURL(dir);

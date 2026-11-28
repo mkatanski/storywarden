@@ -7,11 +7,11 @@ import type {
   AgentSession,
   AgentSessionSpec,
   StructuredRequest
-} from '../../runtime.js';
-import { createCodexClient } from './codex-client.js';
-import type { CodexAiConfig } from './config.js';
-import { toCodexOutputSchema } from './output-schema.js';
-import { CODEX_PREAMBLE } from './preamble.js';
+} from '../../agent-runtime.port';
+import { createCodexClient } from './codex-client';
+import type { CodexAiConfig } from './config';
+import { toCodexOutputSchema } from './output-schema';
+import { CODEX_PREAMBLE } from './preamble';
 
 /** Creates a Codex client; tests pass a fake one. `createCodexClient` is the real one. */
 export type CreateCodexClient = (

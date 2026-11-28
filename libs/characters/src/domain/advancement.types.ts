@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { safeJsonPointerPathSchema } from '#shared/json-pointer.js';
-import { packScopedRefSchema } from '#domains/rules/index.js';
+import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
+import { packScopedRefSchema } from '@storywarden/rules';
 
 const definitionIdSchema = z.string().trim().min(1);
 

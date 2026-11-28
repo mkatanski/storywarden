@@ -1,4 +1,4 @@
-import type { CadenceDefinitionsDocument } from './types.js';
+import type { CadenceDefinitionsDocument } from '../../domain/combat.types';
 
 /**
  * The part of a loaded system module that the cadence session module reads: its optional cadence

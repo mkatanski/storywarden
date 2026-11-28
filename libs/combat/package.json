@@ -1,0 +1,16 @@
+{
+  "name": "@storywarden/combat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "nx": {
+    "tags": [
+      "scope:combat",
+      "type:feature"
+    ]
+  }
+}

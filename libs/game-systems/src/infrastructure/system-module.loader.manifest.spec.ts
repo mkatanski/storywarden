@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { loadSystemModule } from '#domains/game-system/module-loader.js';
-import { inspectSystemModule } from '#domains/game-system/validation.js';
-import { createModuleRoot, createRuleFileLines } from './support/module-loader-fixtures.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
+import { expect } from '@storywarden/shared/testing';
+import { loadSystemModule } from './system-module.loader';
+import { inspectSystemModule } from './system-module-inspection';
+import { createModuleRoot, createRuleFileLines } from '../testing/module-loader-fixtures';
+import { builtInAdvancementProviders } from './built-in-advancement-providers';
 
 describe('loadSystemModule', () => {
   it('rejects modules without character metadata', () => {

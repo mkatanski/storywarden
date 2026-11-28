@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { SceneState } from './types.js';
-import type { GameDb } from '#infra/db/database.js';
+import type { SceneState } from '../../domain/scene.types';
 import {
+  type GameDb,
   parseJsonColumn,
   prepareExistsQuery,
   prepareRowQuery,
   type ExistsQuery,
   type RowQuery
-} from '#infra/db/row-query.js';
+} from '@storywarden/core/database';
 
 const sessionStatusSchema = z.enum(['open', 'closed']);
 

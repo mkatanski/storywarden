@@ -1,4 +1,4 @@
-import type { CampaignCharacters } from '#use-cases/index.js';
+import type { CampaignCharacters } from '@storywarden/play';
 import {
   presentCharacterExported,
   presentCharacterImported,
@@ -6,8 +6,8 @@ import {
   presentCharacterReloaded,
   presentDraftOutcome,
   presentDraftStarted
-} from '../presenters/characters.js';
-import { presentNoCharacters, presentUseCaseError } from '../presenters/errors.js';
+} from '../presenters/characters';
+import { presentNoCharacters, presentUseCaseError } from '../presenters/errors';
 
 /** Runs one `/character <action>` with the words after the action; returns the system reply. */
 export type CharacterAction = (

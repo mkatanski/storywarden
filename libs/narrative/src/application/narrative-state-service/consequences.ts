@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { Visibility } from '#shared/visibility.js';
-import { formatJsonSchemaErrors } from '#shared/json-schema.js';
-import type { NarrativeConsequenceRow } from '../narrative-consequence-repository.js';
-import type { NarrativePromotion } from '../relationship-state-repository.js';
-import { assertRoleRefKind, resolveVisibility } from './kind-constraints.js';
-import type { ConsequenceKindDefinition, NarrativeKindCatalog } from './kind-definitions.js';
-import { resolveRef } from './refs.js';
-import type { NarrativeRef, NarrativeStateServiceDeps } from './types.js';
+import type { Visibility } from '@storywarden/shared/domain';
+import { formatJsonSchemaErrors } from '@storywarden/shared/util';
+import type { NarrativeConsequenceRow } from '../../infrastructure/persistence/sqlite-narrative-consequence.repository';
+import type { NarrativePromotion } from '../../infrastructure/persistence/sqlite-relationship-state.repository';
+import { assertRoleRefKind, resolveVisibility } from './kind-constraints';
+import type { ConsequenceKindDefinition, NarrativeKindCatalog } from './kind-definitions';
+import { resolveRef } from './refs';
+import type { NarrativeRef, NarrativeStateServiceDeps } from './types';
 
 export type NarrativeConsequencesDeps = Pick<
   NarrativeStateServiceDeps,

@@ -1,6 +1,6 @@
-import type { CadenceStateRepository } from '../../cadence-state-repository.js';
-import type { ProgressionRecordByKind } from '../../progression-records.js';
-import { upsertSession } from '../session-state.js';
+import type { CadenceStateRepository } from '../../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { ProgressionRecordByKind } from '../../../domain/progression-record.types';
+import { upsertSession } from '../session-state';
 
 export function applyTimeAdvanced(
   state: CadenceStateRepository,

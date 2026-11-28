@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 
 const canonEntryRowSchema = z.object({
   id: z.string(),

@@ -1,19 +1,21 @@
 import * as z from 'zod';
-import { visibilitySchema } from '#shared/visibility.js';
+import { visibilitySchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { CharacterScope } from '../../application/characters/character-scope';
+import type { EffectStateService } from '../../application/state/effect-state.service';
 import type {
-  CharacterScope,
-  EffectStateService,
   ResourceMutationResult,
-  ResourceStateService,
-  RuntimeSubjectRef
-} from '#domains/actors/index.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
-import { promiseTry } from '#shared/promise-try.js';
-import { nonEmptyStringInputSchema, runtimeSubjectRefOutputSchema } from './schemas.js';
-import { appendResourceStateChangedEvent } from './runtime-state-events.js';
-import { assertScopedSubject, characterSubject } from './runtime-subjects.js';
-import { Tool } from './tool-decorator.js';
+  ResourceStateService
+} from '../../application/state/resource-state.service';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
+import { promiseTry } from '@storywarden/shared/util';
+import {
+  nonEmptyStringInputSchema,
+  runtimeSubjectRefOutputSchema,
+  Tool
+} from '@storywarden/core/mcp';
+import { appendResourceStateChangedEvent } from './runtime-state-events';
+import { assertScopedSubject, characterSubject } from './runtime-subjects';
 
 export const runtimeResourceStateSchema = z.object({
   subject: runtimeSubjectRefOutputSchema,

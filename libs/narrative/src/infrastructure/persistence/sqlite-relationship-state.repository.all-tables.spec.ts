@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations } from '#infra/db/database.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { SqliteNarrativeConsequenceRepository } from '#domains/narrative/narrative-consequence-repository.js';
-import { SqliteNarrativeRefRepository } from '#domains/narrative/narrative-ref-repository.js';
-import { SqliteNarrativeThreadRepository } from '#domains/narrative/narrative-thread-repository.js';
-import { SqliteRelationshipStateRepository } from '#domains/narrative/relationship-state-repository.js';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { SqliteNarrativeConsequenceRepository } from './sqlite-narrative-consequence.repository';
+import { SqliteNarrativeRefRepository } from './sqlite-narrative-ref.repository';
+import { SqliteNarrativeThreadRepository } from './sqlite-narrative-thread.repository';
+import { SqliteRelationshipStateRepository } from './sqlite-relationship-state.repository';
 
 function seedNarrativeStateRepos() {
   const db = createDatabase(':memory:');

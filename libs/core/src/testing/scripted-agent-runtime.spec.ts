@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
-import { createScriptedAgentRuntime } from './scripted-agent-runtime.js';
-import type { AgentSessionSpec, AgentTool } from '#infra/ai/runtime.js';
+import { createScriptedAgentRuntime } from './scripted-agent-runtime';
+import type { AgentSessionSpec, AgentTool } from '../ai/agent-runtime.port';
 
 const echoInput = z.object({ text: z.string() });
 

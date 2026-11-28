@@ -1,6 +1,6 @@
-import type { CadenceCommand } from '#domains/cadence/index.js';
-import { assertKnownSubjectRef, type ExampleReferenceContext } from './reference-context.js';
-import type { ExampleOfKind } from './types.js';
+import type { CadenceCommand } from '@storywarden/combat';
+import { assertKnownSubjectRef, type ExampleReferenceContext } from './reference-context';
+import type { ExampleOfKind } from './types';
 
 type CadenceCommandKind = CadenceCommand['kind'];
 type CadenceCommandOfKind<K extends CadenceCommandKind> = Extract<CadenceCommand, { kind: K }>;

@@ -1,9 +1,6 @@
 import type { z } from 'zod';
-import type {
-  relationshipEdgeSchema,
-  relationshipKindDefinitionSchema
-} from '#domains/rules/index.js';
-import type { ModuleDiagnosticsSink } from '../diagnostics.js';
+import type { relationshipEdgeSchema, relationshipKindDefinitionSchema } from '@storywarden/rules';
+import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
 
 export type RelationshipEdge = z.infer<typeof relationshipEdgeSchema>;
 

@@ -5,8 +5,8 @@ import {
   compileJsonSchema,
   formatJsonSchemaErrors,
   type JsonSchemaValidator
-} from '#shared/json-schema.js';
-import type { RuntimeCharacter } from './types.js';
+} from '@storywarden/shared/util';
+import type { RuntimeCharacter } from '../domain/character.types';
 
 function pointerRelation(left: string, right: string) {
   if (!left || !right) {

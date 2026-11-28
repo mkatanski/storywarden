@@ -1,20 +1,21 @@
 import * as z from 'zod';
-import { promiseTry } from '#shared/promise-try.js';
-import type { CharacterScope, OwnedRuntimeCollectionsService } from '#domains/actors/index.js';
-import type { EventLog, EventMetadata } from '#domains/audit/index.js';
-import type { TransactionRunner } from '#infra/db/database.js';
+import { promiseTry } from '@storywarden/shared/util';
+import type { CharacterScope } from '../../application/characters/character-scope';
+import type { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
+import type { EventLog, EventMetadata } from '@storywarden/audit';
+import type { TransactionRunner } from '@storywarden/core/database';
 import {
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
   runtimeSubjectRefInputSchema,
-  runtimeSubjectRefOutputSchema
-} from './schemas.js';
+  runtimeSubjectRefOutputSchema,
+  Tool
+} from '@storywarden/core/mcp';
 import {
   refreshCharacterProjection,
   type CharacterProjectionRefresh
-} from './character-projection.js';
-import { assertScopedCollectionOwner } from './runtime-subjects.js';
-import { Tool } from './tool-decorator.js';
+} from './character-projection';
+import { assertScopedCollectionOwner } from './runtime-subjects';
 
 const grantedPowerStateSchema = z.object({
   owner: runtimeSubjectRefOutputSchema,

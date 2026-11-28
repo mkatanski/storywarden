@@ -1,11 +1,9 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { defined } from '../support/defined.js';
-import { expect } from '../support/expect.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { RuntimeStateTools, type RuntimeStateToolsDeps } from '#tools/runtime-state.js';
-import { createFakeEventLog, notStubbed } from './support/fakes.js';
-import { seedRuntimeState } from './support/seed-runtime-state.js';
+import { defined, expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { RuntimeStateTools, type RuntimeStateToolsDeps } from './runtime-state.tools';
+import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 const subjectSchema = z.object({ kind: z.string(), id: z.string() });
 

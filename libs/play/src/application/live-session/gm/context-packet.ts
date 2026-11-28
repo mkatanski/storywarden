@@ -1,7 +1,7 @@
-import type { CadenceSnapshot } from '#domains/cadence/index.js';
-import type { CharacterSummary } from '#domains/actors/index.js';
-import type { SceneState, GmEnginePolicy, GmPolicySummary } from '#domains/campaign/index.js';
-import type { NarrativeContextPacket } from '#domains/narrative/index.js';
+import type { CadenceSnapshot } from '@storywarden/combat';
+import type { CharacterSummary } from '@storywarden/characters';
+import type { SceneState, GmEnginePolicy, GmPolicySummary } from '@storywarden/campaigns';
+import type { NarrativeContextPacket } from '@storywarden/narrative';
 
 export type ContextPacket<TParty extends Record<string, unknown> = CharacterSummary> = {
   rules: Array<{ title: string; text: string }>;

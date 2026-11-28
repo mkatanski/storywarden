@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { promiseTry } from '#shared/promise-try.js';
+import { promiseTry } from './promise-try';
 
 describe('promiseTry', () => {
   it('runs the operation synchronously, like an async function body', () => {

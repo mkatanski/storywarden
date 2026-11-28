@@ -1,6 +1,6 @@
-import type { CharacterRepository } from '#domains/actors/index.js';
-import type { EventLog } from '#domains/audit/index.js';
-import type { SceneState } from './types.js';
+import type { CharacterRepository } from '@storywarden/characters';
+import type { EventLog } from '@storywarden/audit';
+import type { SceneState } from '../domain/scene.types';
 
 const DIALOGUE_EVENT_KINDS = new Set(['player_input', 'gm_response']);
 const RECAP_LINE_LIMIT = 12;

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
-import { expect } from '../../../support/expect.js';
-import { isCharacterInScope, type ScopeCoordinates } from '#domains/actors/characters/scope.js';
+import { expect } from '@storywarden/shared/testing';
+import { isCharacterInScope, type ScopeCoordinates } from './scope-coordinates';
 
 const scope: ScopeCoordinates = {
   campaignId: 'campaign-1',

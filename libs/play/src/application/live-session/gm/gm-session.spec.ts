@@ -2,16 +2,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AgentToolAccess } from '#infra/ai/runtime.js';
-import { buildGmLifecycleInput, buildGmTurnInput } from '#use-cases/live-session/gm/gm-input.js';
-import { createGmSession } from '#use-cases/live-session/gm/gm-session.js';
-import {
-  buildGmContract,
-  GM_SESSION_INSTRUCTIONS
-} from '#use-cases/live-session/gm/instructions.js';
-import { gmSessionPaths } from '#use-cases/live-session/gm/paths.js';
-import { baseGmLifecycleContext, baseGmRunContext } from '../../../support/gm-contexts.js';
-import { createScriptedAgentRuntime } from '../../../support/scripted-agent-runtime.js';
+import type { AgentToolAccess } from '@storywarden/core/ai';
+import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
+import { createGmSession } from './gm-session';
+import { buildGmContract, GM_SESSION_INSTRUCTIONS } from './instructions';
+import { gmSessionPaths } from './paths';
+import { baseGmLifecycleContext, baseGmRunContext } from '../../../testing/gm-contexts';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
 const toolAccess: AgentToolAccess = {
   tools: [],

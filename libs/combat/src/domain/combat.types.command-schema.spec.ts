@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import * as cadenceTypes from '#domains/cadence/types.js';
-import type { CadenceCommand } from '#domains/cadence/types.js';
+import * as cadenceTypes from './combat.types';
+import type { CadenceCommand } from './combat.types';
 
 function getCadenceCommandSchema(): z.ZodType<CadenceCommand> {
   const schema = (cadenceTypes as Record<string, unknown>).cadenceCommandSchema;

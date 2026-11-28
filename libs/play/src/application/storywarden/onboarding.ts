@@ -1,10 +1,10 @@
-import type { CampaignOnboarding, SessionOpened } from '../api/handles.js';
-import { createCampaignCharacters } from '../characters/campaign-characters.js';
-import { toCampaignInfo } from '../campaign-info.js';
-import { CampaignScope } from '../scopes/index.js';
-import { openCampaignSession } from './session-opening.js';
-import { loadInstalledSystem, resolveAdvancementLookup } from './systems.js';
-import type { CampaignRecord, StorywardenContext } from './types.js';
+import type { CampaignOnboarding, SessionOpened } from '../api/handles.types';
+import { createCampaignCharacters } from '../characters/campaign-characters';
+import { toCampaignInfo } from '../campaign-info';
+import { CampaignScope } from '../scopes';
+import { openCampaignSession } from './session-opening';
+import { loadInstalledSystem, resolveAdvancementLookup } from './systems';
+import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
 /**
  * The campaign scope on the facade's app scope, for character work before the campaign has a

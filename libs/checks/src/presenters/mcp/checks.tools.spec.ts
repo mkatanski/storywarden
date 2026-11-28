@@ -1,15 +1,14 @@
 import { describe, it, vi } from 'vitest';
-import { expect } from '../support/expect.js';
-import type { ResolutionService } from '#domains/resolution/index.js';
+import { expect, createFakeEventLog } from '@storywarden/shared/testing';
+import type { ResolutionService } from '../../application/checks.service';
 import type {
   AttackResolutionResult,
   CheckResolutionResult,
   ContestResolutionResult,
   SaveResolutionResult
-} from '#domains/resolution/types.js';
-import { createToolRegistry } from '#tools/registry.js';
-import { ResolutionTools } from '#tools/resolution.js';
-import { createFakeEventLog } from './support/fakes.js';
+} from '../../domain/check.types';
+import { createToolRegistry } from '@storywarden/core/mcp';
+import { ResolutionTools } from './checks.tools';
 
 const actorSubject = { kind: 'character' as const, id: 'pc-1' };
 const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };

@@ -2,8 +2,8 @@ import {
   rebuildCharacterDerivedStateIfStale,
   type CharacterStateReconciliation,
   type OwnedRuntimeCollectionsService
-} from '#domains/actors/index.js';
-import type { SessionScope } from '../scopes/index.js';
+} from '@storywarden/characters';
+import type { SessionScope } from '../scopes';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
   return (

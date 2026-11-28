@@ -5,9 +5,13 @@ import {
   parseStoredProgressionRecord,
   type ProgressionRecord,
   type ProgressionRecordDraft
-} from './progression-records.js';
-import { runInTransaction, type GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
+} from '../../domain/progression-record.types';
+import {
+  runInTransaction,
+  type GameDb,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 
 export type AppendBatchInput = {
   sessionId: string;

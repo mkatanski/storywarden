@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useApp } from 'ink';
-import { STICKY_BOTTOM } from './use-scrollback-viewport.js';
-import type { SelectionTracking } from './use-selection-tracking.js';
+import { STICKY_BOTTOM } from './use-scrollback-viewport';
+import type { SelectionTracking } from './use-selection-tracking';
 
 type LineSubmitDeps = {
   submit: (text: string) => Promise<void>;

@@ -1,9 +1,9 @@
 import { pathToFileURL } from 'node:url';
-import type { AdvancementDerivedStateProviderRegistry } from '#domains/actors/index.js';
-import type { LoadedSystemModule } from './types.js';
-import { formatModuleDiagnostics, hasModuleErrors } from './diagnostics.js';
-import { resolveContainedPath } from './module-root.js';
-import { inspectSystemModule } from './validation.js';
+import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
+import type { LoadedSystemModule } from '../application/system-module.types';
+import { formatModuleDiagnostics, hasModuleErrors } from '../domain/module-diagnostics';
+import { resolveContainedPath } from './module-root';
+import { inspectSystemModule } from './system-module-inspection';
 
 export function loadSystemModule(
   root: URL,

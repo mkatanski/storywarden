@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ResolutionLookup, type ResolutionSubject } from '#domains/resolution/service/lookup.js';
-import type { ResolutionProfile, SummedValue } from '#domains/resolution/types.js';
+import { ResolutionLookup, type ResolutionSubject } from './lookup';
+import type { ResolutionProfile, SummedValue } from '../../domain/check.types';
 
 const modifier: SummedValue = { terms: [{ label: 'Flat', source: 'constant', value: 1 }] };
 

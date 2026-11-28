@@ -2,16 +2,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, vi } from 'vitest';
-import { expect } from '../../support/expect.js';
-import { builtInAdvancementProviders } from '#use-cases/scopes/advancement-providers.js';
-import { ActorsCampaignModule } from '#domains/actors/actors-campaign-module.js';
-import { ActorsModule } from '#domains/actors/actors-module.js';
-import type { OwnedRuntimeCollectionsLookup } from '#domains/actors/ports.js';
-import { SqliteCampaignRepository } from '#domains/campaign/campaign-repository.js';
-import { loadPinnedSystemModule } from '#domains/game-system/module-loader.js';
-import { REPO_SYSTEMS_ROOT } from '../../support/systems-root.js';
-import { RulesModule } from '#domains/rules/rules-module.js';
-import { createDatabase, runInTransaction, runMigrations } from '#infra/db/database.js';
+import { expect } from '@storywarden/shared/testing';
+import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import {
+  ActorsCampaignModule,
+  ActorsModule,
+  type OwnedRuntimeCollectionsLookup
+} from '@storywarden/characters';
+import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { loadPinnedSystemModule } from '../../infrastructure/system-module.loader';
+import { REPO_SYSTEMS_ROOT } from '../../testing/systems-root';
+import { RulesModule } from '@storywarden/rules';
+import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
 
 const tempDirs: string[] = [];
 

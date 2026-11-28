@@ -1,14 +1,13 @@
-import type { GameDb } from '#infra/db/database.js';
-import { prepareRowQuery, type RowQuery } from '#infra/db/row-query.js';
-import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query.js';
+import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query';
 import {
   compendiumRecordRowSchema,
   facetMatchRowSchema,
   materializeRecord,
   type CompendiumRecordRow,
   type FacetMatchRow
-} from './rows.js';
-import type { CompendiumFilter, CompendiumRecord, SearchCompendiumInput } from './types.js';
+} from './rows';
+import type { CompendiumFilter, CompendiumRecord, SearchCompendiumInput } from './types';
 
 type FacetValueColumn = 'string_value' | 'number_value' | 'boolean_value';
 
