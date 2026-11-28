@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { collectOwnerAuditEntries } from './owner-audit';
-import { seedCampaign, seedSession, gameDatabaseOn } from '@storywarden/core/testing';
+import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteExplanationRepository } from '../infrastructure/persistence/sqlite-explanation.repository';
-import { SqliteEventLogRepository } from '../infrastructure/persistence/sqlite-event-log.repository';
-import { SqliteTurnRepository } from '../infrastructure/persistence/sqlite-turn.repository';
+import { DrizzleExplanationRepository } from '../infrastructure/persistence/drizzle-explanation.repository';
+import { DrizzleEventLogRepository } from '../infrastructure/persistence/drizzle-event-log.repository';
+import { DrizzleTurnRepository } from '../infrastructure/persistence/drizzle-turn.repository';
 
 describe('collectOwnerAuditEntries', () => {
   it('returns owner-visible hidden mechanics while excluding public chatter', () => {
@@ -113,15 +113,15 @@ describe('collectOwnerAuditEntries', () => {
   });
 });
 
-describe('SqliteExplanationRepository', () => {
+describe('DrizzleExplanationRepository', () => {
   it('stores explanation envelopes linked to turns and events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const events = new SqliteEventLogRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const events = new DrizzleEventLogRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
@@ -213,10 +213,10 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const database = gameDatabaseOn(db);
-    const turns = new SqliteTurnRepository(database);
-    const events = new SqliteEventLogRepository(database);
-    const explanations = new SqliteExplanationRepository(database);
+    const database = drizzleDatabaseOn(db);
+    const turns = new DrizzleTurnRepository(database);
+    const events = new DrizzleEventLogRepository(database);
+    const explanations = new DrizzleExplanationRepository(database);
 
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',

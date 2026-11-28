@@ -1,4 +1,3 @@
-export { PlayModule } from './play.module';
 export type { PlayModuleOptions } from './play.module';
 export { StorywardenService } from './application/storywarden/storywarden.service';
 export type { StorywardenOptions } from './application/storywarden/storywarden.types';
@@ -46,7 +45,12 @@ export type {
   PlayMode,
   PolicyDiffEntry
 } from '@storywarden/campaigns';
-export { openSessionToolRegistry } from './tool-server.entry';
-export type { SessionTools } from './application/tool-server/persistent-tool-registry';
+// The root module the apps import, and what the MCP server app serves one session's tools with:
+// the providers the module exports, the session value and the launch arguments.
+export { PlayModule } from './play.module';
+export { SessionStartup } from './application/live-session/session-startup';
+export { TurnContextFiles } from './application/ports/turn-context-files.port';
+export { ToolRegistries } from './application/tool-server/tool-registries';
+export { campaignContextOf, sessionContextOf } from './application/play-contexts';
 export { parseMcpServerArgs } from './application/tool-server/launch';
 export type { McpServerProcessOptions } from './application/tool-server/launch';

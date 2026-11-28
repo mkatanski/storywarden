@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { runtimeSubjectKindSchema } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import {
+  type GameDb,
+  prepareRowQuery,
+  type RowQuery,
+  type RunResult
+} from '@storywarden/core/database';
 import {
   participationStatusSchema,
   type EncounterCombatantState
@@ -22,7 +27,7 @@ const combatantRowSchema = z.object({
 type CombatantRow = z.infer<typeof combatantRowSchema>;
 
 /** A prepared write statement; the roster writes only run their statements. */
-type WriteStatement = Pick<ReturnType<GameDb['prepare']>, 'run'>;
+type WriteStatement = { run(...params: unknown[]): RunResult };
 
 /** Encounter combatant rosters, including initiative placement. */
 export class CombatantStateTable {

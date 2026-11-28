@@ -5,7 +5,10 @@ export { openStorywarden } from './storywarden';
 export type { DisposableStorywarden, OpenStorywardenOptions } from './storywarden';
 // The TUI's spec checks that its root module provides the MCP server entry it resolved.
 export { McpServerEntry } from '../application/tool-server/mcp-server-entry';
-export { createPersistentToolRegistry } from '../tool-server.entry';
+export {
+  createCapabilityEnabledSystem,
+  createSpellGrantRulesLookups
+} from './capability-enabled-system';
 export { openPlayStorage } from './play-storage';
 export type { PlayStorage } from './play-storage';
 export { testAppPaths } from './app-paths';

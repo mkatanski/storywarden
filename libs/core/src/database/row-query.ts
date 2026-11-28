@@ -31,7 +31,8 @@ export type JsonColumn = {
   owner: string;
 };
 
-function parseQueryResult<T>(schema: z.ZodType<T>, value: unknown, label: string): T {
+/** Checks a value read from the database against `schema`; `label` names its rows in errors. */
+export function parseQueryResult<T>(schema: z.ZodType<T>, value: unknown, label: string): T {
   const result = schema.safeParse(value);
 
   if (!result.success) {

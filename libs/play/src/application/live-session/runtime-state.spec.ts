@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../live-session.entry';
 import { parseMcpServerArgs } from '../tool-server/launch';
-import { openSessionToolRegistry } from '../../tool-server.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
@@ -351,15 +350,14 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
       text: 'prepared'
     });
-    // The MCP server process, the GM's other way to the tools, serves the temporary module too.
+    // The MCP server process, the GM's other way to the tools, is launched on the temporary
+    // module's folder, so it serves that module too; the MCP server's specs check that it does.
     const mcpArgs = scripted.sessions[0]?.toolAccess.mcpStdio?.args ?? [];
-    const mcpTools = await openSessionToolRegistry(
-      parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))
-    );
-    await expect(
-      mcpTools.registry.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
-    ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
-    await mcpTools.close();
+    expect(parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))).toMatchObject({
+      systemsRoot,
+      systemId,
+      systemVersion
+    });
     expect(scripted.toolCalls.map((call) => call.result)).toEqual([
       {
         granted: [

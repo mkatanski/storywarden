@@ -1,3 +1,4 @@
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runInTransaction, type GameDb } from './database';
 
@@ -54,5 +55,18 @@ describe('runInTransaction', () => {
     });
 
     expect(listNotes(db)).toEqual([{ text: 'outer' }]);
+  });
+
+  it('runs on the connection under a Drizzle client, so raw SQL and Drizzle share the transaction', () => {
+    const db = openNotesDb();
+
+    expect(() =>
+      runInTransaction(drizzle({ client: db }), () => {
+        db.prepare('INSERT INTO notes (text) VALUES (?)').run('lost');
+        expect(db.inTransaction).toBe(true);
+        throw new Error('work failed');
+      })
+    ).toThrow('work failed');
+    expect(listNotes(db)).toEqual([]);
   });
 });

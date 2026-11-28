@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { INestApplicationContext } from '@nestjs/common';
+import { Injectable, type INestApplicationContext } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { AgentRuntime, AiModule, CodexRuntime } from '@storywarden/core/ai';
@@ -48,15 +49,28 @@ import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { LocalStudios } from './application/studio';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
-import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
 import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
 import { createPlayApplication } from './play-application.entry';
-import type { PlayModuleOptions } from './play.module';
+import { PlayModule, type PlayModuleOptions } from './play.module';
+
+/**
+ * A provider outside `PlayModule` that injects every provider the module exports, as the MCP
+ * server's root module does: only an importer proves the exports.
+ */
+@Injectable()
+class PlayConsumer {
+  constructor(
+    readonly systems: GameSystemRegistry,
+    readonly toolRegistries: ToolRegistries,
+    readonly startup: SessionStartup,
+    readonly turnContextFiles: TurnContextFiles
+  ) {}
+}
 
 const tempDirs: string[] = [];
-const openApps: INestApplicationContext[] = [];
+const openApps: (INestApplicationContext | TestingModule)[] = [];
 
 async function createTempDir() {
   const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-play-module-'));
@@ -241,8 +255,7 @@ describe('PlayModule', () => {
       LiveNarrations,
       LiveSessionSetups,
       LiveSessions,
-      StorywardenService,
-      PersistentToolRegistries
+      StorywardenService
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }
@@ -252,6 +265,25 @@ describe('PlayModule', () => {
         .create({ turnContextAvailable: true })
         .tools.map((tool) => tool.name)
     ).toHaveLength(57);
+  });
+
+  it('exports the game system registry, the tool registries, the session startup and the turn context files to the module that imports it', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        PlayModule.forRoot({
+          env: { CODEX_DM_DATA_DIR: await createTempDir() },
+          systemsRoot: REPO_SYSTEMS_ROOT
+        })
+      ],
+      providers: [PlayConsumer]
+    }).compile();
+    openApps.push(moduleRef);
+    const consumer = moduleRef.get(PlayConsumer);
+
+    expect(consumer.systems).toBe(moduleRef.get(GameSystemRegistry));
+    expect(consumer.toolRegistries).toBe(moduleRef.get(ToolRegistries));
+    expect(consumer.startup).toBe(moduleRef.get(SessionStartup));
+    expect(consumer.turnContextFiles).toBeInstanceOf(FileSystemTurnContextFiles);
   });
 
   it("keeps the campaigns in the context's database file, on its one connection", async () => {

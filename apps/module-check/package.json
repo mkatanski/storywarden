@@ -10,6 +10,7 @@
     "@openai/codex-sdk": "^0.172.0",
     "ajv": "^8.17.1",
     "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "1.0.0-rc.6",
     "yaml": "^2.8.1",
     "zod": "^4.1.0"
   },

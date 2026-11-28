@@ -24,7 +24,6 @@ import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { LocalStudios } from './application/studio';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
-import { PersistentToolRegistries } from './application/tool-server/persistent-tool-registry';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
@@ -63,9 +62,11 @@ export type PlayModuleOptions = {
 /**
  * The root module of the runtime: the configuration, the database and the agent runtime, every
  * context library, the context port bindings, and play's own providers: the facade, the live
- * sessions, the session startup, the tool registries and the MCP tool server. An app's root module
- * imports it (the TUI's `TuiModule`), and the remaining entry files create an application context
- * of it.
+ * sessions, the session startup and the tool registries. The apps' root modules import it (the
+ * TUI's `TuiModule`, the MCP server's `McpServerModule`), and the remaining entry files create an
+ * application context of it for specs. It exports what the MCP server needs to serve the tools of
+ * one session: the game system registry, the tool registries, the session startup and the turn
+ * context files.
  */
 @Module({})
 export class PlayModule {
@@ -124,9 +125,9 @@ export class PlayModule {
         LiveNarrations,
         LiveSessionSetups,
         LiveSessions,
-        StorywardenService,
-        PersistentToolRegistries
-      ]
+        StorywardenService
+      ],
+      exports: [gameSystems, ToolRegistries, SessionStartup, TurnContextFiles]
     };
   }
 }

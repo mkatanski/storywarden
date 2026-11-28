@@ -11,3 +11,6 @@ apps/mcp-server-e2e/src/__snapshots__/
 
 # Local agent workspace (git-ignored by its own .gitignore).
 .superpowers/
+
+# drizzle-kit writes the migration snapshots and reads them back; they are never edited by hand.
+libs/core/src/database/migrations/*/snapshot.json

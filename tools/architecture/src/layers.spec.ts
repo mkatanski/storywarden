@@ -14,14 +14,12 @@ const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
 
 /**
  * The entry files at the root of a library's `src/`: play's functions that create the application
- * context of `PlayModule` for callers outside Nest. The TUI creates its own since SW-84; the MCP
- * server takes over the tool server's in SW-85 (docs/architecture/nest-nx-target.md, section 5.7).
- * This list only shrinks.
+ * context of `PlayModule` for specs. The TUI (SW-84) and the MCP server (SW-85) create their own
+ * (docs/architecture/nest-nx-target.md, section 5.7). This list only shrinks.
  */
 const ENTRY_FILES = [
   'libs/play/src/live-session.entry.ts',
-  'libs/play/src/play-application.entry.ts',
-  'libs/play/src/tool-server.entry.ts'
+  'libs/play/src/play-application.entry.ts'
 ];
 
 const contextLibraries = workspaceProjects().filter((project) =>

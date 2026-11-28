@@ -555,9 +555,10 @@ Root modules:
 
 - **`PlayModule`** (`libs/play/src/play.module.ts`) is the root of the runtime from SW-77 on. It
   starts with the core modules and `ContextPortsModule`; each phase 2 issue adds its context module
-  to its `imports`, and SW-83 adds `play`'s own providers. The runtime entry points
-  (`openStorywarden`, `createLiveSession`, the MCP tool server, the example harness) create its
-  application context until the apps' root modules import it (SW-84, SW-85).
+  to its `imports`, and SW-83 adds `play`'s own providers. The apps' root modules import it
+  (SW-84, SW-85), and `PlayModule.forRoot` takes the paths each app resolves (`systemsRoot`, and
+  `mcpServerEntry`, which it provides as `McpServerEntry`). Specs create its application context
+  through play's `testing/` (`openStorywarden`, `createLiveSession`, the example harness).
 - **Each app** has one root module that imports what it runs (SW-84, SW-85): `TuiModule`
   (`apps/tui/src/tui.module.ts`) imports `PlayModule`; `McpServerModule.forSession(args)` imports
   `PlayModule` for one session; `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`)
@@ -857,8 +858,8 @@ Decision: **explicit values everywhere, no async-local context.**
 
   Each path supplies the session when it invokes a tool:
   - the MCP server process builds it from its arguments (campaign, pin, session) and reads the
-    turn metadata from the turn context file at each call, as `createPersistentToolRegistry` does
-    today. The session's `turn` is read when it is accessed, not when the session is built, so a
+    turn metadata from the turn context file at each call, as `SessionTools` in
+    `apps/mcp-server` does (SW-85). The session's `turn` is read when it is accessed, not when the session is built, so a
     tool that ignores the turn never reads the turn context file (SW-81's
     `SessionScope.sessionContext()`; SW-83 keeps it);
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
@@ -1262,8 +1263,99 @@ Each context's Drizzle adapters import the tables they use from there.
 Why: foreign keys cross contexts (a character row references its campaign), and a Drizzle table
 that references another must import it. Per-context schema files in each library would make
 `characters` import `campaigns`, a cycle. The database also has one migration history, which
-`core` already owns (`migrations/0001_baseline.sql`). A context still writes only its own tables;
-reading another context's tables in a join stays allowed, as today.
+`core` already owns (`libs/core/src/database/migrations/`). A context still writes only its own
+tables; reading another context's tables in a join stays allowed, as today.
+
+### 8.2 Repositories on Drizzle
+
+SW-86 moved audit's adapters to Drizzle; SW-87 to SW-90 move the other libraries' adapters the same
+way, without schema changes. Behaviour stays identical: the same SQL semantics, results, ordering,
+error texts and transaction boundaries.
+
+**File layout.**
+
+- The tables are in `libs/core/src/database/schema/<context>.schema.ts`, exported by name from
+  `@storywarden/core/database` (`eventLog`, `turns`, `campaigns`, …). An adapter imports the tables
+  it reads, another context's included (a reference check, a join); it writes only its own.
+- The adapter is `Drizzle<Name>Repository` in `infrastructure/persistence/drizzle-<name>.repository.ts`,
+  its collaborators in `drizzle-<name>-repository/`. Move the `sqlite-*` file and folder first
+  (`git mv`), then rewrite them, so the history follows. It injects `DrizzleDatabase`, keeps
+  `database.db` as `private readonly db: DrizzleDb`, and hands it to its collaborators. The module
+  binds the port to it, `testing/index.ts` exports it in place of the `Sqlite*` class, and specs
+  build it with `new DrizzleXRepository(drizzleDatabaseOn(db))` (`@storywarden/core/testing`).
+- `GameDatabase`, `prepareRowQuery`, `prepareExistsQuery` and `GameDb` are for the raw-SQL adapters
+  that remain; a converted adapter uses none of them.
+
+**Writing queries.**
+
+- Build each query where it runs, on the root client:
+  `this.db.select({ … }).from(turns).where(eq(turns.id, id))`. Values are typed against the
+  columns. Do not cache prepared statements in the constructor as the raw-SQL adapters did:
+  compiling a query costs microseconds, and a query built where it runs reads like the SQL it
+  replaces.
+- Run every query through core's helpers: `selectRows(query, shape)`, `selectRow(query, shape)`
+  (`undefined` when no row matches), `selectExists(query)` and `runStatement(statement)`. Never
+  call `.all()`, `.get()` or `.run()` yourself. Drizzle wraps a failed statement's error in a
+  `DrizzleQueryError` whose message is the SQL; the helpers rethrow the driver's error, so callers
+  keep reading `FOREIGN KEY constraint failed` or `database is locked`, and checks of `error.code`
+  (rules' FTS syntax errors) keep working.
+- Select explicit fields named as the old SQL aliases (`{ eventId: eventLog.id, … }`), and pass the
+  zod row schema of the old query with its label as `shape`: every row is still checked, so
+  `Unexpected <label> row read from the database: …` stays, and so does the check of a column the
+  database does not constrain (`event_log.visibility`).
+- An insert names the columns the old `INSERT` named. Drizzle writes every column: `NULL` for an
+  omitted nullable one, and the schema's default for an omitted one with a default, which the
+  schema spec pins to the database's. Take an inserted id from `lastInsertRowid` as before. Use
+  `.returning({ … })` only where the old SQL had `RETURNING` (combat's progression repository),
+  and read it through `selectRow` or `selectRows`.
+- Conflict clauses keep their exact semantics:
+  - `ON CONFLICT (a, b) DO UPDATE SET c = excluded.c` becomes
+    ``.onConflictDoUpdate({ target: [t.a, t.b], set: { c: sql`excluded.c` } })``, with every
+    `excluded.` reference and every other `SET` term (`` updatedAt: sql`CURRENT_TIMESTAMP` ``) of
+    the old statement.
+  - `INSERT OR REPLACE` and `INSERT OR IGNORE` stay whole raw statements,
+    ``runStatement({ run: () => this.db.run(sql`INSERT OR REPLACE …`) })``. `OR REPLACE` deletes
+    the conflicting row first, so its `ON DELETE CASCADE` children go too (a replaced
+    `compendium_records` row takes its `compendium_facets` with it), which `onConflictDoUpdate`
+    does not do, and the insert builder has no `orReplace`. `OR IGNORE` also skips rows that break `NOT NULL` or `CHECK`, while
+    `onConflictDoNothing()` skips only uniqueness conflicts.
+- An update sets an expression with `sql`: `` completedAt: sql`CURRENT_TIMESTAMP` ``, or
+  `` gmResponseEventId: sql`COALESCE(${turns.gmResponseEventId}, ${eventId})` ``.
+- Transactions keep their boundaries: `runInTransaction(this.db, () => …)` with the Drizzle client,
+  where the raw-SQL adapter had it. Not Drizzle's `db.transaction`, and no `tx` handle passed
+  around: on the one connection every statement runs inside the open transaction (section 8).
+
+**When to use raw `sql`.**
+
+- Inside the query builder, for what it has no operator for: `COALESCE(MAX(…), 0) + 1`,
+  `CURRENT_TIMESTAMP`, a constant in an existence check (``select({ found: sql`1` })``),
+  `COLLATE NOCASE`, and FTS5's `MATCH` and `rank`.
+- A raw `sql` field of a select comes back as a `bigint`: better-sqlite3 runs a mapped select with
+  safe integers, and only columns decode them. Map it:
+  ``sql`COALESCE(MAX(${turns.sequence}), 0) + 1`.mapWith(Number)``.
+- The FTS5 tables have no Drizzle table. Select from them with ``.from(sql`rules_sections_fts`)``
+  and raw fields. A whole statement in raw SQL, such as an FTS5 insert or delete, runs as
+  ``runStatement({ run: () => this.db.run(sql`…`) })``, so it still goes through the helper.
+
+**JSON columns.** They stay `text()` columns, never `text({ mode: 'json' })`, which parses without
+a schema and fails with a bare `SyntaxError`. Write `JSON.stringify(value)`; read the text and parse
+it with `parseJsonColumn(schema, text, { column, owner })`, or the library's own parser where it has
+one (`turn_explanations.state_ids_json`), so the `Invalid <column> stored for <owner>` texts stay. A
+text column with a fixed set of values stays a plain `text()` too; zod narrows it as the row is
+read.
+
+**Result order.** Translate every `ORDER BY` term, tie-breakers included, in order:
+`.orderBy(desc(turnExplanations.createdAt), desc(turnExplanations.eventLogId))`, `asc()` or the bare
+column for `ASC`, and keep `.limit(n)`. A query without `ORDER BY` stays without one. The
+repository specs, the golden session and the MCP stdio snapshot pin the order.
+
+**Schema changes** (none in SW-87 to SW-90). Change the schema file, then run
+`npx drizzle-kit generate --name <change>` from the workspace root (`drizzle.config.ts`), which writes
+the next folder into `libs/core/src/database/migrations/`. Review its SQL: a rebuild of
+`encounter_states` or `combatant_slot_states` (`__new_<table>`) drops `DEFERRABLE`, and FTS5 tables
+are not in the schema, so those migrations are written by hand (`--custom`). The schema spec
+(`schema/schema.spec.ts`) fails until the newest snapshot matches the schema, and the migration
+runner's spec shows how to test a migration on a copy of the folder.
 
 ---
 
@@ -1659,7 +1751,8 @@ Where the interim layout forced a choice the items above leave open:
   arguments, and `check-modules` runs module-check.
 - **The paths** an app resolves from its bundle reach the use cases as `AppPaths`
   (`systemsRoot`, `mcpServerEntry`) in the options of `openStorywarden` and the live session;
-  `checkInstalledModules` takes `systemsRoot`. Both app entries and their bundles sit three
+  `checkInstalledModules` takes `systemsRoot`. Since SW-84 the app hands them to
+  `PlayModule.forRoot`, which provides `GameSystemsOptions` and `McpServerEntry`. Both app entries and their bundles sit three
   folders below the workspace root, so one relative URL serves the sources and the bundle. Specs
   take the paths from `tests/support/systems-root.ts` and `tests/support/app-paths.ts`, which the
   file map sends to game-systems' and play's `testing/`.
@@ -2341,12 +2434,138 @@ the sections above leave open, or had to deviate:
   module-check registers no signal listener: the check runs synchronously and the context holds no
   resource. `FileSystemModuleInspector` left game-systems' public API, because module-check takes
   the inspector from the context.
-- **Entry files.** `storywarden.entry.ts` is gone. `live-session.entry.ts` (specs only),
-  `play-application.entry.ts` and `tool-server.entry.ts` remain; once SW-85 has taken over the tool
-  server's, SW-103 moves the other two into play's `testing/`, which empties the list.
+- **Entry files.** `storywarden.entry.ts` is gone, and SW-85 removed `tool-server.entry.ts`.
+  `live-session.entry.ts` and `play-application.entry.ts` serve only specs; SW-103 moves them into
+  play's `testing/`, which empties the list.
 - **No `.env`** (SW-56): unchanged, as the owner decided. `npm run dev` without a `.env` file still
   fails with `ENOENT … .env` before the TTY check. The TTY message now names `PlayModule`'s
   `StorywardenService` instead of `openStorywarden`, which is no longer public.
+
+### How SW-85 applied it
+
+Serving the GM's tools from the MCP server app (sections 5.6 and 6.3). Where it forced a choice the
+sections above leave open:
+
+- **The app is the composition root.** `McpServerModule.forSession(args)`
+  (`apps/mcp-server/src/mcp-server.module.ts`) imports `PlayModule.forRoot` on the arguments' data
+  file and systems root, with an empty environment, and `CampaignsModule`, whose repositories the
+  session checks read. It provides `McpServerArgs` (the arguments, an instance under a class token),
+  `SessionTools` and `StdioServer`. `PlayModule` exports what the app injects: its
+  `GameSystemsModule.forRoot` (re-exported, so the registry stays the instance the context ports
+  use), `ToolRegistries`, `SessionStartup` and `TurnContextFiles`; play's index exports them with
+  `PlayModule`, `campaignContextOf` and `sessionContextOf`. `tool-server.entry.ts`,
+  `openSessionToolRegistry`, `createPersistentToolRegistry` and `PersistentToolRegistries` are gone;
+  the launch and `parseMcpServerArgs` stay in play (2.2).
+- **Two providers.** The wrapper of 6.3 is `StdioServer`: it registers each tool of the session's
+  registry in order with its zod schemas, wraps each result, connects `StdioServerTransport`, and
+  closes the SDK server in `onModuleDestroy`. The root module's destroy hooks run first, so no call
+  reaches a closed database. The session part of the old persistent registry is
+  `SessionTools.open()`: the campaign, pin and session checks, the advancement lookup check, the
+  startup step, and the session value whose turn is read from the turn context file at each access
+  (5.5). Both do their fallible work after bootstrap (5.7): `startMcpServer` (`server.ts`) creates
+  the context with `createMcpServer`, which checks the ids that name folders before anything opens,
+  calls `serve()`, and closes the context before rethrowing when the session cannot be served.
+- **Logging.** The context's logger is `StderrLogger`, Nest's `ConsoleLogger` with every level on
+  stderr, at `fatal`, `error` and `warn` and without colours. A normal start prints only the line it
+  printed before; a failed bootstrap now prints Nest's error with its stack before the message.
+- **Signals** (from SW-77). `main.ts` calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`
+  next to the stdin close, once the server serves; Nest 12 shares one shutdown between a signal and
+  an explicit `close()`, then re-raises the signal. `apps/mcp-server-e2e/src/shutdown.spec.ts`
+  starts the built server and checks, for stdin, SIGTERM, SIGHUP and SIGINT, that the database's
+  `-wal` file is gone once the process ended: SQLite deletes it when the last connection closes,
+  and a process that ends without closing leaves it behind, as the server on `main` did on each of
+  these signals.
+- **Specs.** `persistent-tool-registry.*.spec.ts` became `session-tools.*.spec.ts` next to
+  `SessionTools`, except the lifecycle and path specs, which test `server.ts`
+  (`server.lifecycle.spec.ts`, `server.paths.spec.ts`). The helpers moved to
+  `apps/mcp-server/src/testing/`: `openToolRegistry` (a context from `createMcpServer`, without
+  stdio), `openMcpProcessRegistry` and `session-fixture.ts`. `McpServerModule.forSession` takes
+  `characterRulesLookups` as an option that only specs pass, as `PlayModule.forRoot` does.
+  `server.spec.ts` mocks only the MCP SDK, no longer play's registry by file path, and starts the
+  server on a seeded database. `audit-and-explain-turn.spec.ts` calls the tools in process through
+  the scripted runtime's `callTool` (6.3). The runtime-state spec in play no longer opens the MCP
+  process's registry: it checks that the launch names the temporary module's systems root, and the
+  app's advancement spec checks that the server serves that module's compendium.
+  `mcp-server.module.spec.ts` creates the app's root module (4.3), and `play.module.spec.ts` proves
+  play's exports with a consumer provider. Across the workspace `it` went from 1308 to 1314 and
+  `expect` from 2654 to 2673.
+- **One error text changed.** The advancement lookup check names its consumer `the MCP server`
+  instead of `createPersistentToolRegistry`, a function that no longer exists.
+- **Unchanged.** The `tools/list` snapshot, the built server's raw `tools/list` replies with and
+  without a turn context (byte for byte against `main`'s build), the tool order (57 and 56), the
+  corrupt turn context spec's assertions, the arguments and the launch.
+- **Startup.** From spawn to the first `tools/list` reply, with Codex's opening (spike, section 5),
+  20 runs after 2 warm-ups, `main`'s build and this one interleaved twice at a load average of
+  about 4: `main` 248 and 299 ms median (237 ms minimum), this build 238 and 243 ms median (232 ms
+  minimum). The spike estimated about 250 ms; the app's root module adds nothing measurable.
+
+### How SW-86 applied it
+
+The Drizzle foundation, with audit as the pilot. Where it forced a choice the sections above leave
+open, or had to deviate:
+
+- **Versions.** `drizzle-orm` and `drizzle-kit` `1.0.0-rc.6` and `@types/better-sqlite3` `9.6.0`,
+  pinned exactly; the TUI and module-check list `drizzle-orm` among their external packages, and
+  the MCP server bundles it (its bundle grew from 2.9 to 3.2 MB; on a loaded machine its start to
+  the first `tools/list` stayed within the noise of main's, about 340 ms for both). `GameDb` is better-sqlite3's `Database`, an interface that
+  extends it rather than a type alias: the typings keep `Database` in a namespace they do not
+  export, so another project's declarations could not name an alias of it.
+- **No `@nestjs/drizzle` and no `DrizzleModule`.** `@nestjs/drizzle` injects with a string token,
+  which 4.1 rules out, and would own a connection of its own. `DatabaseModule` provides the second
+  token 4.1 announces, the abstract class `DrizzleDatabase` (`db: DrizzleDb`), as
+  `SqliteDrizzleDatabase`: `drizzle({ client })` on the connection of `GameDatabase`, which still
+  opens it with its pragmas, migrates it and closes it with the context.
+- **Transactions.** `DrizzleTransactionRunner` replaces `SqliteTransactionRunner`; it runs the work
+  through `runInTransaction` on the Drizzle client's connection, which is section 8's
+  `db.$client.transaction(…)()`, and rolls back work that returns a promise. `runInTransaction`
+  takes the connection or the Drizzle client, so a converted adapter keeps its
+  `runInTransaction(this.db, …)` lines. The specs pin nesting across Drizzle and raw SQL in both
+  directions.
+- **Migrations.** `0001_baseline.sql` moved verbatim into drizzle-kit's folder format as
+  `migrations/20261128124509_baseline/migration.sql`, with a `--> statement-breakpoint` comment
+  after each statement; `snapshot.json` is what `drizzle-kit generate` wrote for the schema.
+  `runMigrations(db, folder?)` (`migration-runner.ts`) is the own runner of section 8, over
+  `readMigrationFiles`: it plans without writing, so an up-to-date database takes no write lock,
+  then plans again inside one immediate transaction, with foreign keys off around it and
+  `PRAGMA foreign_key_check` before the commit. All pending migrations run in that one
+  transaction, all or none, as Drizzle's own migrator does, where the old runner used one per
+  migration. History goes to `__drizzle_migrations` in Drizzle's columns. A legacy history of
+  exactly the baseline is adopted (the baseline recorded, `schema_migrations` dropped, no data
+  touched); an empty one gets the baseline run; any other is refused with the old error text. A
+  history that names a migration this version lacks fails with an error that says a newer version
+  of the app migrated the database and names the unknown migrations. The builds copy each
+  `migration.sql` to `dist/migrations/<migration>/`. `drizzle.config.ts` sits at the workspace
+  root; Prettier skips the snapshots and GitHub collapses them (`.gitattributes`).
+- **One-way takeover.** A build from before SW-86 cannot open an adopted database: its runner
+  finds no `schema_migrations` row and runs the baseline again, which fails with
+  `table campaigns already exists` inside its transaction. It leaves an empty `schema_migrations`,
+  which the next start of a current build drops. The README says so.
+- **The schema.** 35 tables in six files, with explicit column names, the hand-added `unique()` of
+  `turns`, `progression_records` and `relationship_states`, the two `DEFERRABLE` foreign keys
+  declared without the clause, and no FTS5 table. CHECKs are named `<table>_<column>_check`
+  (the baseline's are unnamed; the names reach only DDL that drizzle-kit writes). No `enum` on text
+  columns and no JSON mode (8.2). `schema/schema.spec.ts` builds a database from the DDL that
+  drizzle-kit's API generates for the schema and compares it with one built by the old runner,
+  table by table through `PRAGMA table_xinfo`, `foreign_key_list`, `index_list` and
+  `index_xinfo` plus the CHECK texts: equal except the two `DEFERRABLE` clauses and the FTS5
+  tables, which it names. It also asserts that the newest snapshot matches the schema.
+- **Audit on Drizzle.** `DrizzleEventLogRepository`, `DrizzleTurnRepository` and
+  `DrizzleExplanationRepository`, written to 8.2: the helpers rethrow the driver's errors, the zod
+  row schemas and labels stay, and the queries are built per call instead of prepared in the
+  constructor. Specs elsewhere build them on `drizzleDatabaseOn(db)`.
+- **Forced outside audit.** With `GameDb` typed by `@types/better-sqlite3`,
+  `ReturnType<GameDb['prepare']>` no longer means a statement that takes any parameters, so rules'
+  and combat's write statements are typed `{ run(...params: unknown[]): RunResult }`, and rules'
+  spec for a non-FTS search error drops the FTS5 table after the repository prepared its
+  statements, instead of handing it a hand-built connection.
+- **Specs.** `migration-runner.spec.ts` covers a new database, adoption with every row unchanged
+  (FTS5 tables included), a second start that writes nothing, an adopted schema byte-equal to a new
+  one in `sqlite_master`, an empty legacy history, a newer history, a table rebuild that keeps the
+  child rows, and a migration that leaves an orphan row rolled back.
+  `apps/mcp-server-e2e/src/legacy-database.spec.ts` plays a turn through the live session and the
+  MCP server on a database the old runner created, with an earlier session in it, and checks the
+  rows stayed. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database. Across
+  the workspace the lines with `it(` went from 1074 to 1094 and `expect(` from 2654 to 2717.
 
 ### Where this spec adds to the spike
 

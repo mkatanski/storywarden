@@ -1,6 +1,6 @@
 // Public API of the audit library. Code outside libs/audit/ imports only from here.
 // It exports the module, its ports (the injection tokens of its repositories), the data types and
-// pure functions. The module binds the ports to the `Sqlite*` classes, so they are not exported
+// pure functions. The module binds the ports to the `Drizzle*` classes, so they are not exported
 // here; specs import them from the `testing` entry point.
 export { AuditModule } from './audit.module';
 export { EventLogRepository } from './application/ports/event-log.repository';

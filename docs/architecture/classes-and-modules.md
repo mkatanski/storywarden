@@ -9,9 +9,9 @@ Phase 2 of the move in `docs/architecture/nest-nx-target.md` brings NestJS one l
 **Repositories** are everything that runs SQL: the repositories and the event log. Each is a port plus an adapter:
 
 - The port is an abstract class with abstract members only, named for its role with the `Repository` suffix (`EventLogRepository`, `TurnRepository`, `RulesRepository`), in `src/application/ports/<name>.repository.ts`, with a doc comment. Methods use method syntax (`abstract get(id: string): TurnRecord | null;`), so `unbound-method` also checks calls made through it. The types of its parameters and results sit in the port file or in `domain/`, never in `infrastructure/`. `index.ts` exports the port as a value, because it is the injection token.
-- The adapter is `Sqlite<Name>Repository` in `src/infrastructure/persistence/`: `@Injectable()`, `extends` the port, calls `super()` first, injects `GameDatabase` and reads `database.connection` in its constructor, and marks each member `override`. The library's Nest module binds the port to it with `useClass`.
+- The adapter is `Drizzle<Name>Repository` in `src/infrastructure/persistence/`: `@Injectable()`, `extends` the port, calls `super()` first, injects `DrizzleDatabase` and reads `database.db` in its constructor, and marks each member `override`. The library's Nest module binds the port to it with `useClass`. Audit's adapters are on Drizzle since SW-86; the other libraries' adapters are still `Sqlite<Name>Repository`, which injects `GameDatabase` and runs raw SQL on `database.connection`, until SW-87 to SW-90 move them. Section 8.2 of `docs/architecture/nest-nx-target.md` ("Repositories on Drizzle") has the conventions.
 
-**Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`SqliteEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
+**Ports** that a consumer owns to break a cycle (see "Depending On Another Domain") sit in its library's `src/application/ports/`, as interfaces until a Nest provider stands for them. The ports a Nest provider stands for are abstract classes, so that they are injection tokens: the repository ports above, `AgentRuntime` (`libs/core/src/ai/agent-runtime.port.ts`), `GameDatabase`, `DrizzleDatabase` and `TransactionRunner` (`libs/core/src/database/`). Their adapters extend them (`DrizzleEventLogRepository`, `CodexRuntime`, `SqliteGameDatabase`, `SqliteDrizzleDatabase`, `DrizzleTransactionRunner`): `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an instance of the abstract class is expected, an object literal or an instance of a class that only `implements` it included.
 
 **Services** are every other class with dependencies. A service is a plain class named by its role (`NarrativeStateService`, `ChecksService`), with no interface and no prefix:
 
@@ -37,26 +37,26 @@ export abstract class EventLogRepository {
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
 }
 
-// libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts
+// libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.ts
 @Injectable()
-export class SqliteEventLogRepository extends EventLogRepository {
-  private readonly db: GameDb;
-  private readonly selectRecent: RowQuery<EventRow>;
-  // …
+export class DrizzleEventLogRepository extends EventLogRepository {
+  private readonly db: DrizzleDb;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
-    this.selectRecent = prepareRowQuery(this.db, {
-      label: 'event log',
-      row: eventRowSchema,
-      sql: `…`
-    });
-    // …
+    this.db = database.db;
   }
 
   override listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
-    return this.selectRecent.all(sessionId, limit).map(toAuditEventEntry);
+    return selectRows(
+      this.db
+        .select(EVENT_COLUMNS)
+        .from(eventLog)
+        .where(eq(eventLog.sessionId, sessionId))
+        .orderBy(desc(eventLog.id))
+        .limit(limit),
+      eventRow
+    ).map(toAuditEventEntry);
   }
   // …
 }
@@ -97,9 +97,9 @@ export class RecoveryStateService {
 
 ## File Names
 
-- A file name carries its role as a NestJS suffix, `<name>.<role>.ts` in kebab-case (`combat.service.ts`, `sqlite-turn.repository.ts`, `combat.tools.ts`, `combat.types.ts`). The list of roles is closed (`docs/architecture/nest-nx-target.md`, section 3.1); a file with another role is named after its main class (`combatant-remover.ts` holds `CombatantRemover`). Each library's phase 2 issue renamed its classes to match their files, so `sqlite-checkpoint.repository.ts` holds `SqliteCheckpointRepository`.
+- A file name carries its role as a NestJS suffix, `<name>.<role>.ts` in kebab-case (`combat.service.ts`, `drizzle-turn.repository.ts`, `combat.tools.ts`, `combat.types.ts`). The list of roles is closed (`docs/architecture/nest-nx-target.md`, section 3.1); a file with another role is named after its main class (`combatant-remover.ts` holds `CombatantRemover`). Each library's phase 2 issue renamed its classes to match their files, so `sqlite-checkpoint.repository.ts` holds `SqliteCheckpointRepository`.
 - A library's Nest module lives at the root of its `src/`, in `<library>.module.ts` (`libs/audit/src/audit.module.ts`). play's entry files, which create the application context for callers outside Nest, sit next to its module as `<name>.entry.ts` (`libs/play/src/live-session.entry.ts`). An app's root module sits next to its `main.ts`, as `<app>.module.ts` (`apps/tui/src/tui.module.ts`).
-- Collaborators of a split class live in a folder named after the class's file (`sqlite-turn-repository/`), with files named by responsibility.
+- Collaborators of a split class live in a folder named after the class's file (`drizzle-turn-repository/`), with files named by responsibility.
 
 ## Splitting A Large Class
 
@@ -110,7 +110,7 @@ export class RecoveryStateService {
 
 | Class                         | Folder                             | Collaborators                                                                                                                                                                               |
 | ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SqliteTurnRepository`        | `sqlite-turn-repository/`          | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
+| `DrizzleTurnRepository`       | `drizzle-turn-repository/`         | `TurnQueries`, `TurnCommands`                                                                                                                                                               |
 | `SqliteCombatStateRepository` | `sqlite-combat-state-repository/`  | one per table: `SessionStateTable`, `ElapsedStateTable`, `CounterStateTable`, `EncounterStateTable`, `CombatantStateTable`, `CombatantSlotStateTable`, `TravelStateTable`, `RestStateTable` |
 | `NarrativeStateService`       | `narrative-state-service/`         | one per concern: `NarrativeRefs`, `RelationshipStates`, `NarrativeConsequences`, `NarrativeThreads`, `NarrativeLifecycle`, `NarrativeStateRecords`, plus `NarrativeKindCatalog`             |
 | `CombatService`               | `combat-service/command-handlers/` | `CombatCommands`, `TimeAndTravelCommands`, `RestCommands`                                                                                                                                   |
@@ -121,14 +121,14 @@ export class RecoveryStateService {
 
 ```ts
 @Injectable()
-export class SqliteTurnRepository extends TurnRepository {
-  private readonly db: GameDb;
+export class DrizzleTurnRepository extends TurnRepository {
+  private readonly db: DrizzleDb;
   private readonly queries: TurnQueries;
   private readonly commands: TurnCommands;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    this.db = database.connection;
+    this.db = database.db;
     this.queries = new TurnQueries(this.db);
     this.commands = new TurnCommands(this.db);
   }
@@ -147,8 +147,8 @@ export class SqliteTurnRepository extends TurnRepository {
 ## Transactions
 
 - Keep every transaction boundary exactly where it is. A collaborator may call `runInTransaction` itself. For example, the campaign repository runs a campaign insert and the seed of its policy version in one transaction, and the seed nests a policy sync as a savepoint; the converted class must do the same.
-- A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`. A nested call becomes a savepoint. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
-- A class that runs no SQL never sees `GameDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` and calls `transaction.run(() => …)`. The runner is an abstract class (`libs/core/src/database/transaction-runner.ts`) whose `run` takes only synchronous work: a callback that returns a promise does not compile, because writes after an `await` would land outside the transaction. `DatabaseModule` provides it, as `SqliteTransactionRunner` over `runInTransaction`, next to the connection, and every service and tool that needs it injects it.
+- A class that runs SQL wraps its work in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`, where `this.db` is its connection or its Drizzle client: both run on the one connection, so their statements share the transaction. A nested call becomes a savepoint. A Drizzle adapter does not use Drizzle's own `db.transaction`, whose statements must go through the `tx` handle it passes. Never call `db.transaction(work)` directly: it only builds a wrapper, and a forgotten trailing `()` does nothing, silently.
+- A class that runs no SQL never sees `GameDb` or `DrizzleDb`. If it needs a transaction across several repositories, it receives a `TransactionRunner` and calls `transaction.run(() => …)`. The runner is an abstract class (`libs/core/src/database/transaction-runner.ts`) whose `run` takes only synchronous work: a callback that returns a promise does not compile, because writes after an `await` would land outside the transaction. `DatabaseModule` provides it, as `DrizzleTransactionRunner` over `runInTransaction`, next to the connection and the Drizzle client, and every service and tool that needs it injects it; it rolls back work forced through a cast that returns a promise.
 - In SW-65, `TransactionRunner` replaced `RecoveryTransactionRunner`, `CadenceServiceInput.transaction`, the characters service's `options.transaction` and the tool context's `ToolTransactionRunner`; SW-77 turned it from a function type into the abstract class.
 - Specs pass `transactionRunnerOn(db)` for a connection they opened, or a `PassThroughTransactionRunner` when the writes go to fakes (`@storywarden/core/testing`).
 
@@ -178,14 +178,14 @@ definitions.push((instance) => {
 
 ## Nest Modules
 
-A library has one Nest module, `<Context>Module` in `src/<library>.module.ts`. It binds each port to its adapter, provides its services and tool classes, and exports the ports, services and tool classes other libraries use; `DatabaseModule` is global, so the adapters get `GameDatabase` without an import. `PlayModule` imports it (see "Play And The Application Context"). Its module spec compiles it with `Test.createTestingModule` on an in-memory `DatabaseModule`, next to a small `@Injectable()` consumer in the testing module's `providers` that injects every exported port. `moduleRef.get` also finds a provider the module does not export, so only that consumer proves the exports: a missing one fails the compile with "Nest can't resolve dependencies".
+A library has one Nest module, `<Context>Module` in `src/<library>.module.ts`. It binds each port to its adapter, provides its services and tool classes, and exports the ports, services and tool classes other libraries use; `DatabaseModule` is global, so the adapters get `DrizzleDatabase` or `GameDatabase` without an import. `PlayModule` imports it (see "Play And The Application Context"). Its module spec compiles it with `Test.createTestingModule` on an in-memory `DatabaseModule`, next to a small `@Injectable()` consumer in the testing module's `providers` that injects every exported port. `moduleRef.get` also finds a provider the module does not export, so only that consumer proves the exports: a missing one fails the compile with "Nest can't resolve dependencies".
 
 ```ts
 @Module({
   providers: [
-    { provide: EventLogRepository, useClass: SqliteEventLogRepository },
-    { provide: TurnRepository, useClass: SqliteTurnRepository },
-    { provide: ExplanationRepository, useClass: SqliteExplanationRepository }
+    { provide: EventLogRepository, useClass: DrizzleEventLogRepository },
+    { provide: TurnRepository, useClass: DrizzleTurnRepository },
+    { provide: ExplanationRepository, useClass: DrizzleExplanationRepository }
   ],
   exports: [EventLogRepository, TurnRepository, ExplanationRepository]
 })
@@ -194,7 +194,7 @@ export class AuditModule {}
 
 | Module                                       | Binds                                                                                                                                                                                                                                                                                |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AuditModule`                                | `EventLogRepository` → `SqliteEventLogRepository`, `TurnRepository` → `SqliteTurnRepository`, `ExplanationRepository` → `SqliteExplanationRepository`                                                                                                                                |
+| `AuditModule`                                | `EventLogRepository` → `DrizzleEventLogRepository`, `TurnRepository` → `DrizzleTurnRepository`, `ExplanationRepository` → `DrizzleExplanationRepository`                                                                                                                             |
 | `RulesModule`                                | `RulesRepository` → `SqliteRulesRepository`, and `RulesTools`; imports `AuditModule`; injects `RulesSystemSource`                                                                                                                                                                    |
 | `CharactersModule`                           | the seven repository ports to their `Sqlite*` adapters, `CharacterSchemas`, `CharacterCreationConfigs` and `CharacterSheetFiles` to their `FileSystem*` adapters, the services and the seven tool classes; imports `AuditModule` and `RulesModule`                                   |
 | `CombatModule`                               | `CombatStateRepository` → `SqliteCombatStateRepository`, `ProgressionRepository` → `SqliteProgressionRepository`, the projector, `CombatService`, `CombatantRemover` and `CombatTools`; imports `AuditModule` and `CharactersModule`; exports the service, the remover and the tools |
@@ -209,35 +209,34 @@ export class AuditModule {}
 
 Before phase 2, a library had a hand-written domain module per scope, which the scope classes built with `new`; SW-82 replaced the last of them, so each library now has one Nest module (see "Nest Modules").
 
-A library's `src/index.ts` exports its Nest module, the ports and the injectable services (as values, because they are injection tokens), the data types, pure functions and the tool classes; never a `Sqlite` class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the `Sqlite` classes and anything else that only specs in other projects need: a spec elsewhere constructs `SqliteEventLogRepository` from `@storywarden/audit/testing` on `gameDatabaseOn(db)` from `@storywarden/core/testing`, and a spec inside the library imports the class's file.
+A library's `src/index.ts` exports its Nest module, the ports and the injectable services (as values, because they are injection tokens), the data types, pure functions and the tool classes; never a `Drizzle` or `Sqlite` adapter class. Its `src/testing/index.ts`, the `@storywarden/<library>/testing` entry point, exports the adapter classes and anything else that only specs in other projects need: a spec elsewhere constructs `DrizzleEventLogRepository` from `@storywarden/audit/testing` on `drizzleDatabaseOn(db)` from `@storywarden/core/testing` (a `Sqlite*` adapter on `gameDatabaseOn(db)`), and a spec inside the library imports the class's file.
 
 ## Play And The Application Context
 
 There are no scope objects. Every provider is a singleton of the application context and takes the campaign or session of each call as a value: a `CampaignContext` or `SessionContext` from `@storywarden/shared/domain`, which carry only identity (`docs/architecture/nest-nx-target.md`, sections 5.1 and 5.2). Repositories take campaign and session ids as method arguments.
 
-`libs/play/src/application/play-contexts.ts` builds the two values: `campaignContextOf(campaign)` from a campaign row, and `sessionContextOf(campaign, sessionId, readTurn)`, whose `turn` is a getter over `readTurn`, read at each access. The live session reads the turn of the GM turn in progress; the MCP server process reads the turn context file. A tool or service that ignores the turn never reads it, so with a corrupt turn context file the tools that need no turn still answer (`persistent-tool-registry.corrupt-turn-context.spec.ts`), and an event carries the turn in progress when it is appended.
+`libs/play/src/application/play-contexts.ts` builds the two values: `campaignContextOf(campaign)` from a campaign row, and `sessionContextOf(campaign, sessionId, readTurn)`, whose `turn` is a getter over `readTurn`, read at each access. The live session reads the turn of the GM turn in progress; the MCP server process reads the turn context file. A tool or service that ignores the turn never reads it, so with a corrupt turn context file the tools that need no turn still answer (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`), and an event carries the turn in progress when it is appended.
 
-`PlayModule` (`libs/play/src/play.module.ts`) is the root module of the runtime. It imports the core modules, every context module, `GameSystemsModule.forRoot({ systemsRoot })` and `ContextPortsModule` (see "Nest Modules"), and provides play's own providers:
+`PlayModule` (`libs/play/src/play.module.ts`) is the root module of the runtime. It imports the core modules, every context module, `GameSystemsModule.forRoot({ systemsRoot })` and `ContextPortsModule` (see "Nest Modules"), and provides play's own providers. It exports the game systems module, `ToolRegistries`, `SessionStartup` and `TurnContextFiles`, which the MCP server's root module injects:
 
-| Provider                   | File in `libs/play/src/application/`      | Does                                                                                                        |
-| -------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `StorywardenService`       | `storywarden/storywarden.service.ts`      | the facade's operations: system and campaign listings, campaign creation, onboarding and session opening    |
-| `LiveSessions`             | `live-session/live-sessions.ts`           | opens a live session: `LiveSessionSetups`, then `LiveNarrations` and `SessionHandles`                       |
-| `LiveSessionSetups`        | `live-session/session-setup.ts`           | ensures the campaign and session, runs the startup step, builds the GM's tool access                        |
-| `LiveNarrations`           | `live-session/narration.ts`               | the GM side of a live session: the GM session, the context builders, the opening, the turn and the end      |
-| `SessionHandles`           | `live-session/session-handle.ts`          | the typed `SessionHandle`: characters, policy, rules, checkpoints, audit, campaign drafts                   |
-| `SessionAudits`            | `live-session/session-audit.ts`           | the owner audit of a session and the explanation of a turn                                                  |
-| `SessionStartup`           | `live-session/session-startup.ts`         | indexes the pinned rules pack, repairs stale derived state and reconciles the session's characters          |
-| `CharacterHandles`         | `characters/campaign-characters.ts`       | the `CampaignCharacters` handle of a campaign, with or without a session                                    |
-| `LocalStudios`             | `studio.ts`                               | the studio of a campaign: the draft agent and the campaigns `StudioService`                                 |
-| `ToolRegistries`           | `tool-server/tool-registries.ts`          | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")   |
-| `PersistentToolRegistries` | `tool-server/persistent-tool-registry.ts` | the tools of one session for the MCP server process, after its checks and the startup step                  |
-| `PromptBundles`            | `ports/prompt-bundles.port.ts`            | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                         |
-| `TurnContextFiles`         | `ports/turn-context-files.port.ts`        | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles` |
+| Provider             | File in `libs/play/src/application/` | Does                                                                                                        |
+| -------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `StorywardenService` | `storywarden/storywarden.service.ts` | the facade's operations: system and campaign listings, campaign creation, onboarding and session opening    |
+| `LiveSessions`       | `live-session/live-sessions.ts`      | opens a live session: `LiveSessionSetups`, then `LiveNarrations` and `SessionHandles`                       |
+| `LiveSessionSetups`  | `live-session/session-setup.ts`      | ensures the campaign and session, runs the startup step, builds the GM's tool access                        |
+| `LiveNarrations`     | `live-session/narration.ts`          | the GM side of a live session: the GM session, the context builders, the opening, the turn and the end      |
+| `SessionHandles`     | `live-session/session-handle.ts`     | the typed `SessionHandle`: characters, policy, rules, checkpoints, audit, campaign drafts                   |
+| `SessionAudits`      | `live-session/session-audit.ts`      | the owner audit of a session and the explanation of a turn                                                  |
+| `SessionStartup`     | `live-session/session-startup.ts`    | indexes the pinned rules pack, repairs stale derived state and reconciles the session's characters          |
+| `CharacterHandles`   | `characters/campaign-characters.ts`  | the `CampaignCharacters` handle of a campaign, with or without a session                                    |
+| `LocalStudios`       | `studio.ts`                          | the studio of a campaign: the draft agent and the campaigns `StudioService`                                 |
+| `ToolRegistries`     | `tool-server/tool-registries.ts`     | the registry over every tool provider in `TOOL_PROVIDERS` order, per `turnContextAvailable` (see "Tools")   |
+| `PromptBundles`      | `ports/prompt-bundles.port.ts`       | the campaign's prompt fragments; bound to `FileSystemPromptBundles`                                         |
+| `TurnContextFiles`   | `ports/turn-context-files.port.ts`   | the turn context file the GM writes and the MCP server process reads; bound to `FileSystemTurnContextFiles` |
 
 - The helpers these providers wire (the GM turn, the lifecycle narration, the context builders, the session policy) stay functions that take one deps object: they hold no state of their own, and a provider passes them its injected collaborators.
 - Constructors do no I/O (see "Constructors"). The application context opens and migrates the database: `DatabaseModule` calls `SqliteGameDatabase.open` in a factory, which closes the connection again when a migration throws, and closes it in `onModuleDestroy` when the context closes; closing the context twice is safe. `PlayModule` builds the agent runtime before the database opens, because Nest closes nothing when a provider fails at bootstrap.
-- One process creates one application context. The TUI creates it from its root module, `TuiModule` (`apps/tui/src/tui.module.ts`, which imports `PlayModule.forRoot` with the TUI's environment and paths), takes the facade from it (`StorywardenService.open()`), and closes it when the TUI exits, on a forced exit, and on SIGTERM, SIGHUP or SIGINT; every onboarding handle, session handle and studio of the facade shares the context and its agent runtime. module-check creates one of `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`: game-systems alone, no database). The entry files at play's root create the other contexts, through `createPlayApplication` (`play-application.entry.ts`): `createLiveSession` (`live-session.entry.ts`), for specs without a facade, creates a context of its own and closes it with `close()`, also when the session setup fails, and the MCP server process (`openSessionToolRegistry`, `tool-server.entry.ts`) creates its own and closes it when it stops or a startup check fails, until SW-85 gives it its root module. Specs open the facade on a context of its own with `openStorywarden` from play's `testing/`, whose `dispose()` closes it, and each module example runs in a context its spec creates (`inMemoryPlayContexts` in play's `testing/`). No layer imports an entry file (the layer rule), so `PlayModule` can wire play's providers without an import cycle.
+- One process creates one application context. The TUI creates it from its root module, `TuiModule` (`apps/tui/src/tui.module.ts`, which imports `PlayModule.forRoot` with the TUI's environment and paths), takes the facade from it (`StorywardenService.open()`), and closes it when the TUI exits, on a forced exit, and on SIGTERM, SIGHUP or SIGINT; every onboarding handle, session handle and studio of the facade shares the context and its agent runtime. module-check creates one of `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`: game-systems alone, no database). The MCP server process creates the context of its own root module, `McpServerModule.forSession(args)` (`apps/mcp-server/src/mcp-server.module.ts`), which imports `PlayModule` on the session's database file, and closes it when Codex closes stdin, on SIGTERM, SIGHUP and SIGINT, or when the session cannot be served: its `SessionTools` checks the campaign, its pin and the session, runs the startup step and builds the session's registry, and `StdioServer` serves it with the MCP SDK. The entry files at play's root create a context for specs, through `createPlayApplication` (`play-application.entry.ts`): `createLiveSession` (`live-session.entry.ts`), for a spec without a facade, creates a context of its own and closes it with `close()`, also when the session setup fails. Specs open the facade on a context of its own with `openStorywarden` from play's `testing/`, whose `dispose()` closes it, and each module example runs in a context its spec creates (`inMemoryPlayContexts` in play's `testing/`). No layer imports an entry file (the layer rule), so `PlayModule` can wire play's providers without an import cycle.
 - `openPlayStorage(dataFile)` in `@storywarden/play/testing` builds the providers of the context libraries on a connection of their own, without an application context, for specs that seed rows or check what the code under test wrote; the spec closes it with `storage.db.close()`.
 - The built-in advancement provider registry lives in `BuiltInAdvancementProviders` (`libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`), a provider of `GameSystemsModule`: game-systems is the one library that imports a plugin. `AdvancementDerivedStateService` injects it through characters' `AdvancementProviders` port, and `RegistryCharacterRulesLookups` serves characters' `CharacterRulesLookups` port with the default lookup of a pinned module's provider. Every pinned module comes from the context's `GameSystemRegistry`, which also serves the characters, combat, checks, narrative and rules providers through their system sources.
 - Checkpoint saving is campaigns' `CheckpointService`, which `SceneTools` calls for the `save_checkpoint` tool and the session handle for its command.
@@ -318,7 +317,7 @@ const eventLog: Pick<EventLogRepository, 'append'> = {
 };
 ```
 
-- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new SqliteEventLogRepository(gameDatabaseOn(db))`.
+- No `as` casts to make a fake fit, and no subclasses of the real classes. A test of a class constructs it directly: `new DrizzleEventLogRepository(drizzleDatabaseOn(db))`.
 - An `@Injectable()` service types each dependency as its class or port, because Nest injects it by that type, so its spec cannot pass a literal: `no-unsafe-class-instance-assignment` rejects it. The spec builds the real collaborators on an in-memory database, a small subclass of a port where it needs a fake one (a port is abstract, and its fake is one more adapter), and replaces one method of a real instance with `vi.spyOn` where it checks a call. characters' `testing/` has the pieces: `StaticCharactersSystemSource` and `charactersSystem` for the pinned module, `StaticAdvancementProviders`, `StaticCharacterRulesLookups` for the lookups a spec sets, `charactersCampaign` and `charactersSession` for the contexts, and `createCharacterProviders` for all of the module's providers at once. Combat's and checks' `testing/` have `StaticCombatSystemSource` and `StaticChecksSystemSource`, and checks' `createChecksService` builds its service over the profiles and subject sheets a spec hands in; campaigns' and narrative's `testing/` have `createCampaignProviders`, `createNarrativeProviders` and `StaticNarrativeSystemSource`.
 
 ## Tools
@@ -434,7 +433,7 @@ A gated tool passes `isAvailable`, a predicate over the registry's options (`Too
 ### The Tool Providers
 
 - `TOOL_PROVIDERS` (`libs/play/src/application/tool-server/tool-providers.ts`) lists every tool class in registration order. The registration order is the order `tools/list` returns, and `libs/play/src/application/tool-server/tool-providers.spec.ts` pins it, with and without a turn context. The `tools/list` snapshot sorts the tools by name, so it pins only their contracts.
-- `PlayModule` provides `ToolRegistries` with a factory that injects the tool classes in that order, so the application context resolves each one from its context's module. Every caller of a registry gets it from there: the live session (`create({ turnContextAvailable: true })`) and the MCP server process (`PersistentToolRegistries`, with a turn context only when its arguments name a turn context file).
+- `PlayModule` provides `ToolRegistries` with a factory that injects the tool classes in that order, so the application context resolves each one from its context's module. Every caller of a registry gets it from there: the live session (`create({ turnContextAvailable: true })`) and the MCP server process (`SessionTools` in `apps/mcp-server/src/session-tools.ts`, with a turn context only when its arguments name a turn context file).
 - `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes tool-class instances only. It refuses an object without `@Tool` methods, checks that names are unique across all the tools, available or not, then keeps the tools that are available with `options`. Its tools take `invoke(rawInput, session)`; `registry.forSession(session)` binds them to one session, with today's `invoke(rawInput)` contract, which is what the live session's `AgentToolAccess.tools` and the MCP server serve.
 
 ```ts
