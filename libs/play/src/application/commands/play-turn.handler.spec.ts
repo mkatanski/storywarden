@@ -12,7 +12,7 @@ import { PlayTurnHandler } from './play-turn.handler';
 
 afterEach(closeLiveSessionContexts);
 
-/** Queues a pending influence of the session's turn in progress, as `record_narrative_influence` does. */
+/** Queues a pending influence of the turn in progress, as `record_narrative_influence` does. */
 function enqueueInfluence(storage: PlayStorage, sessionId: string, policyVersionOffset = 0) {
   const turn = defined(storage.turns.getLatestForSession(sessionId), 'turn in progress');
 

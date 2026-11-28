@@ -34,8 +34,8 @@ export class SessionTools {
 
   /**
    * Checks that the campaign and the session exist and fit the requested pin, through the
-   * campaigns context's queries, runs the startup step and returns the session's tool registry. `record_narrative_influence` is listed only
-   * with a turn context file.
+   * campaigns context's queries, runs the startup step and returns the session's tool registry.
+   * `record_narrative_influence` is listed only with a turn context file.
    */
   async open(): Promise<SessionToolRegistry> {
     const { args } = this;

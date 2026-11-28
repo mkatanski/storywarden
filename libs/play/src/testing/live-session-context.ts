@@ -18,7 +18,7 @@ const tempDirs: string[] = [];
 const openStorages: PlayStorage[] = [];
 const openApps: INestApplicationContext[] = [];
 
-/** What `openLiveSessionContext` takes: the live session to open, and the scripted runtime's options. */
+/** What `openLiveSessionContext` takes: the live session to open, and the runtime's options. */
 export type LiveSessionContextOptions = {
   request?: OpenLiveSessionRequest;
   runtime?: Parameters<typeof createScriptedAgentRuntime>[0];
