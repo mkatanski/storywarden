@@ -128,9 +128,9 @@ Why:
 - A library per layer only buys enforcement, and section 1.6 gets the same enforcement with one
   lint rule.
 
-Example: combat's service and its SQLite repository both live in `libs/combat`
+Example: combat's service and its Drizzle repository both live in `libs/combat`
 (`src/application/combat.service.ts`,
-`src/infrastructure/persistence/sqlite-combat-state.repository.ts`), and from phase 2 the service
+`src/infrastructure/persistence/drizzle-combat-state.repository.ts`), and from phase 2 the service
 reaches the repository through the port in `src/application/ports/`.
 
 ### 1.4 Tags and dependency constraints
@@ -273,13 +273,12 @@ owns and others merely mention stays with its owner and is imported with `import
 | `presenters/`                     | `presenters/`, `application/`, `domain/`                               | whatever its project's tags allow                                                                                                                       |
 | `testing/`                        | anything in its library                                                | whatever its project's tags allow, plus other projects' `/testing` entry points                                                                         |
 | `<context>.module.ts`, `index.ts` | every layer                                                            | whatever its project's tags allow                                                                                                                       |
-| play's `<name>.entry.ts` (5.7)    | every layer                                                            | whatever its project's tags allow                                                                                                                       |
 
 Plus four rules that hold everywhere:
 
 - Nothing outside `presenters/` imports it, except the library's module file and `index.ts`.
-- No layer imports its library's `index.ts`, module files or entry files (`..`, `../index`,
-  `../combat.module`, `../live-session.entry`), which re-export, wire or create every layer.
+- No layer imports its library's `index.ts` or module files (`..`, `../index`,
+  `../combat.module`), which re-export or wire every layer.
 - Only spec files (`*.spec.ts`, `*.spec.tsx`) and `testing/` folders import a `testing/` folder or
   an `@storywarden/*/testing` entry point.
 - Spec files are exempt from the layer table: a spec may import any layer of its own library.
@@ -449,31 +448,30 @@ in it repeats the role (`combat.service.ts` holds `CombatService`). The list is 
 that is not in it gets a plain file name equal to its class in kebab-case (`combatant-remover.ts`
 holds `CombatantRemover`), as Nest's `class` and `provider` schematics do.
 
-| Suffix           | Layer                                                                         | Holds                                                                                                                            | Example in this repo                                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.module.ts`     | library root                                                                  | the library's Nest module                                                                                                        | `combat.module.ts` → `CombatModule`                                                                                                                   |
-| `.service.ts`    | `application/`                                                                | an application service: the facade presenters call                                                                               | `combat.service.ts` → `CombatService`                                                                                                                 |
-| `.repository.ts` | `application/ports/`                                                          | a repository port, an abstract class                                                                                             | `ports/combat-state.repository.ts` → `CombatStateRepository`                                                                                          |
-| `.repository.ts` | `infrastructure/persistence/`                                                 | its adapter, prefixed by the technology                                                                                          | `sqlite-combat-state.repository.ts` → `SqliteCombatStateRepository`; in phase 3 `drizzle-combat-state.repository.ts` → `DrizzleCombatStateRepository` |
-| `.port.ts`       | `application/ports/`                                                          | any other port, an abstract class named for what it provides, without a suffix                                                   | `ports/combat-system-source.port.ts` → `CombatSystemSource`; `ai/agent-runtime.port.ts` → `AgentRuntime`                                              |
-| `.command.ts`    | `application/commands/`                                                       | a command                                                                                                                        | `start-combat.command.ts` → `StartCombatCommand`                                                                                                      |
-| `.query.ts`      | `application/queries/`                                                        | a query                                                                                                                          | `get-combat-state.query.ts` → `GetCombatStateQuery`                                                                                                   |
-| `.handler.ts`    | next to its command or query; event handlers in `application/event-handlers/` | a command, query or event handler                                                                                                | `start-combat.handler.ts` → `StartCombatHandler`; `event-handlers/combat-started.handler.ts` → `CombatStartedHandler`                                 |
-| `.event.ts`      | `domain/events/`                                                              | a domain event, past tense                                                                                                       | `combat-started.event.ts` → `CombatStartedEvent`                                                                                                      |
-| `.saga.ts`       | `application/sagas/`                                                          | a saga                                                                                                                           | not used yet (7.6)                                                                                                                                    |
-| `.factory.ts`    | `domain/factories/`                                                           | a factory of an aggregate                                                                                                        | `campaign.factory.ts` → `CampaignFactory`                                                                                                             |
-| `.read-model.ts` | `domain/read-models/`                                                         | a query's answer                                                                                                                 | `combat-snapshot.read-model.ts` → `CombatSnapshotReadModel`                                                                                           |
-| `.mapper.ts`     | `infrastructure/persistence/`                                                 | converts between an aggregate and its rows                                                                                       | `combat-session.mapper.ts` → `CombatSessionMapper`                                                                                                    |
-| (none)           | `domain/`                                                                     | an aggregate, an entity                                                                                                          | `combat-session.ts` → `CombatSession`; `combatant.ts` → `Combatant`                                                                                   |
-| (none)           | `domain/value-objects/`                                                       | a value object                                                                                                                   | `dice-expression.ts` → `DiceExpression`                                                                                                               |
-| `.error.ts`      | `domain/`                                                                     | a domain error                                                                                                                   | `creation-step-has-no-options.error.ts` → `CreationStepHasNoOptionsError`                                                                             |
-| `.types.ts`      | any                                                                           | types and zod schemas of one concept, no class                                                                                   | `combat.types.ts`, `progression-record.types.ts`                                                                                                      |
-| `.loader.ts`     | `infrastructure/`                                                             | reads and parses files                                                                                                           | `combat-definitions.loader.ts`, `system-module.loader.ts`                                                                                             |
-| `.tools.ts`      | `presenters/mcp/`                                                             | an MCP tool class: the GM's controller                                                                                           | `combat.tools.ts` → `CombatTools`                                                                                                                     |
-| `.dto.ts`        | `presenters/mcp/dto/`                                                         | tool input and output schemas                                                                                                    | `dto/narrative.dto.ts`                                                                                                                                |
-| `.decorator.ts`  | `libs/core/src/mcp/`                                                          | a decorator                                                                                                                      | `tool.decorator.ts`                                                                                                                                   |
-| `.spec.ts(x)`    | next to its subject                                                           | a spec                                                                                                                           | `combat.service.spec.ts`                                                                                                                              |
-| `.entry.ts`      | play's library root                                                           | a function that creates the application context for callers outside Nest; transitional, the apps take it over in SW-84 and SW-85 | `live-session.entry.ts` → `createLiveSession`                                                                                                         |
+| Suffix           | Layer                                                                         | Holds                                                                          | Example in this repo                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.module.ts`     | library root                                                                  | the library's Nest module                                                      | `combat.module.ts` → `CombatModule`                                                                                                                   |
+| `.service.ts`    | `application/`                                                                | an application service: the facade presenters call                             | `combat.service.ts` → `CombatService`                                                                                                                 |
+| `.repository.ts` | `application/ports/`                                                          | a repository port, an abstract class                                           | `ports/combat-state.repository.ts` → `CombatStateRepository`                                                                                          |
+| `.repository.ts` | `infrastructure/persistence/`                                                 | its adapter, prefixed by the technology                                        | `sqlite-combat-state.repository.ts` → `SqliteCombatStateRepository`; in phase 3 `drizzle-combat-state.repository.ts` → `DrizzleCombatStateRepository` |
+| `.port.ts`       | `application/ports/`                                                          | any other port, an abstract class named for what it provides, without a suffix | `ports/combat-system-source.port.ts` → `CombatSystemSource`; `ai/agent-runtime.port.ts` → `AgentRuntime`                                              |
+| `.command.ts`    | `application/commands/`                                                       | a command                                                                      | `start-combat.command.ts` → `StartCombatCommand`                                                                                                      |
+| `.query.ts`      | `application/queries/`                                                        | a query                                                                        | `get-combat-state.query.ts` → `GetCombatStateQuery`                                                                                                   |
+| `.handler.ts`    | next to its command or query; event handlers in `application/event-handlers/` | a command, query or event handler                                              | `start-combat.handler.ts` → `StartCombatHandler`; `event-handlers/combat-started.handler.ts` → `CombatStartedHandler`                                 |
+| `.event.ts`      | `domain/events/`                                                              | a domain event, past tense                                                     | `combat-started.event.ts` → `CombatStartedEvent`                                                                                                      |
+| `.saga.ts`       | `application/sagas/`                                                          | a saga                                                                         | not used yet (7.6)                                                                                                                                    |
+| `.factory.ts`    | `domain/factories/`                                                           | a factory of an aggregate                                                      | `campaign.factory.ts` → `CampaignFactory`                                                                                                             |
+| `.read-model.ts` | `domain/read-models/`                                                         | a query's answer                                                               | `combat-snapshot.read-model.ts` → `CombatSnapshotReadModel`                                                                                           |
+| `.mapper.ts`     | `infrastructure/persistence/`                                                 | converts between an aggregate and its rows                                     | `combat-session.mapper.ts` → `CombatSessionMapper`                                                                                                    |
+| (none)           | `domain/`                                                                     | an aggregate, an entity                                                        | `combat-session.ts` → `CombatSession`; `combatant.ts` → `Combatant`                                                                                   |
+| (none)           | `domain/value-objects/`                                                       | a value object                                                                 | `dice-expression.ts` → `DiceExpression`                                                                                                               |
+| `.error.ts`      | `domain/`                                                                     | a domain error                                                                 | `creation-step-has-no-options.error.ts` → `CreationStepHasNoOptionsError`                                                                             |
+| `.types.ts`      | any                                                                           | types and zod schemas of one concept, no class                                 | `combat.types.ts`, `progression-record.types.ts`                                                                                                      |
+| `.loader.ts`     | `infrastructure/`                                                             | reads and parses files                                                         | `combat-definitions.loader.ts`, `system-module.loader.ts`                                                                                             |
+| `.tools.ts`      | `presenters/mcp/`                                                             | an MCP tool class: the GM's controller                                         | `combat.tools.ts` → `CombatTools`                                                                                                                     |
+| `.dto.ts`        | `presenters/mcp/dto/`                                                         | tool input and output schemas                                                  | `dto/narrative.dto.ts`                                                                                                                                |
+| `.decorator.ts`  | `libs/core/src/mcp/`                                                          | a decorator                                                                    | `tool.decorator.ts`                                                                                                                                   |
+| `.spec.ts(x)`    | next to its subject                                                           | a spec                                                                         | `combat.service.spec.ts`                                                                                                                              |
 
 More rules:
 
@@ -2603,6 +2601,42 @@ Rules on Drizzle, written to 8.2:
   the corrupt-row spec pins the new text. Audit's integer columns have read this way since SW-86.
 - **Specs.** The spec for a non-FTS search error drops the FTS5 table before searching, with no
   prepared statement involved. No assertion was dropped.
+
+### How SW-89 applied it
+
+Combat's adapters on Drizzle, written to 8.2:
+
+- **Adapters.** `DrizzleProgressionRepository`, and `DrizzleCombatStateRepository` with its eight
+  table classes in `drizzle-combat-state-repository/`, one per table as before. The table classes
+  take the Drizzle client and build each query where it runs. Every statement was compared with the
+  one it replaces, as the SQL Drizzle hands the driver: the same columns, conditions, `ORDER BY`
+  terms and conflict clauses, except that the progression insert also writes `created_at`, as
+  `CURRENT_TIMESTAMP` from the schema's default, which the old `INSERT` left to the database's
+  default of the same value. The only `RETURNING` is the progression insert's `created_at`, now
+  `.returning({ createdAt })` read through `selectRow`. Literals the old SQL wrote inline
+  (`scope_type = 'session'`, `status = 'active'`) are bound parameters, with the same results.
+- **The roster diff.** `CombatantStateTable.replace` keeps what SW-69 made it do: it refuses a
+  roster that repeats a combatant id before writing, deletes only the combatants that leave, with
+  their action slots, and upserts the others in place. Its statements are built per call, as 8.2
+  says, where the raw-SQL version prepared them once in its constructor; the SQL is the same.
+- **Session scopes.** The elapsed-time and counter lists had the same `WHERE` clause written out
+  twice: a scope belongs to a session when it is the session, one of its encounters, a combatant of
+  those encounters or a character of its campaign. Both tables now build it with
+  `inSessionScopes(db, columns, sessionId)` (`session-scopes.ts`), from `inArray` over subqueries
+  and `eq` against the scalar subquery of the session's campaign.
+- **Specs.** The adapters are built on `drizzleDatabaseOn(db)`; no assertion changed. One new spec
+  pins which scopes the two lists return and their order across two campaigns, the branches the
+  rewritten `WHERE` clause has. It passes on the raw-SQL adapter too.
+
+### How SW-103 applied it
+
+- **No entry files.** With the TUI (SW-84) and the MCP server (SW-85) on their own root modules,
+  play's last two entry files had callers in specs only, so they moved into play's `testing/`:
+  `createLiveSession` to `testing/live-session.ts` and `createPlayApplication` to
+  `testing/play-application.ts`. The move changed only paths and import lines. `.entry.ts` left the
+  suffix list (3.1) and the layer table (1.6), the root-file pattern of the layer rule
+  (`eslint/layers.mjs`) names only `index.ts` and the module files, and `tools/architecture`
+  expects no file at a library's root besides those and specs.
 
 ### Where this spec adds to the spike
 

@@ -12,16 +12,6 @@ import { lintWithRule, workspaceProjects, workspaceRoot } from './testing/worksp
 const RULE = '@typescript-eslint/no-restricted-imports';
 const LAYERS = ['domain', 'application', 'infrastructure', 'presenters'];
 
-/**
- * The entry files at the root of a library's `src/`: play's functions that create the application
- * context of `PlayModule` for specs. The TUI (SW-84) and the MCP server (SW-85) create their own
- * (docs/architecture/nest-nx-target.md, section 5.7). This list only shrinks.
- */
-const ENTRY_FILES = [
-  'libs/play/src/live-session.entry.ts',
-  'libs/play/src/play-application.entry.ts'
-];
-
 const contextLibraries = workspaceProjects().filter((project) =>
   project.tags.includes('type:feature')
 );
@@ -55,7 +45,7 @@ describe('the layer rule', () => {
     ['libs/combat/src/domain/probe.ts', '../application/combat.service'],
     [
       'libs/combat/src/domain/probe.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ],
     ['libs/combat/src/domain/nested/probe.ts', '../../presenters/mcp/combat.tools'],
     ['libs/combat/src/application/probe.ts', '../presenters/mcp/combat.tools'],
@@ -79,15 +69,13 @@ describe('the layer rule', () => {
     ['libs/combat/src/infrastructure/persistence/probe.ts', '../../index'],
     ['libs/combat/src/presenters/mcp/probe.ts', '../../combat.module'],
     ['libs/play/src/application/probe.ts', '../play.module'],
-    ['libs/play/src/application/storywarden/probe.ts', '../../context-ports.module'],
-    ['libs/play/src/application/probe.ts', '../play-application.entry'],
-    ['libs/play/src/application/live-session/probe.ts', '../../live-session.entry']
+    ['libs/play/src/application/storywarden/probe.ts', '../../context-ports.module']
   ])('rejects %s importing the root file %s', async (file, source) => {
     const messages = await lint(file, importFrom(source));
 
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatch(
-      /^'.+' import is restricted from being used by a pattern\. \w+\/ imports no file at the root of its library: index\.ts, the module files and the entry files reach every layer\.$/
+      /^'.+' import is restricted from being used by a pattern\. \w+\/ imports no file at the root of its library: index\.ts and the module files reach every layer\.$/
     );
   });
 
@@ -101,18 +89,18 @@ describe('the layer rule', () => {
     ['libs/combat/src/presenters/mcp/probe.ts', '../../domain/combat.types'],
     [
       'libs/combat/src/combat.module.ts',
-      './infrastructure/persistence/sqlite-progression.repository'
+      './infrastructure/persistence/drizzle-progression.repository'
     ],
     ['libs/combat/src/index.ts', './presenters/mcp/combat.tools'],
-    ['libs/play/src/play-application.entry.ts', './play.module'],
-    ['libs/play/src/live-session.entry.ts', './application/live-session/live-sessions'],
+    ['libs/play/src/testing/play-application.ts', '../play.module'],
+    ['libs/play/src/testing/live-session.ts', '../application/live-session/live-sessions'],
     [
       'libs/combat/src/testing/probe.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ],
     [
       'libs/combat/src/domain/probe.spec.ts',
-      '../infrastructure/persistence/sqlite-progression.repository'
+      '../infrastructure/persistence/drizzle-progression.repository'
     ]
   ])('accepts %s importing %s', async (file, source) => {
     expect(await lint(file, importFrom(source))).toEqual([]);
@@ -162,7 +150,7 @@ describe('the layer rule', () => {
     expect(reachingInfrastructure).toEqual([]);
   });
 
-  it('finds nothing at the root of a library but index.ts, module files, specs and the entry files', () => {
+  it('finds nothing at the root of a library but index.ts, module files and specs', () => {
     const rootFiles = layeredLibraries.flatMap((library) =>
       readdirSync(path.join(workspaceRoot, library.root, 'src'), { withFileTypes: true })
         .filter((entry) => entry.isFile())
@@ -171,7 +159,7 @@ describe('the layer rule', () => {
         .map((name) => `${library.root}/src/${name}`)
     );
 
-    expect(rootFiles.sort()).toEqual(ENTRY_FILES);
+    expect(rootFiles).toEqual([]);
   });
 
   describe('matches relative paths exactly', () => {
@@ -190,13 +178,13 @@ describe('the layer rule', () => {
       expect(misnamed).toEqual([]);
     });
 
-    it('because no index, module or entry file inside a layer has a folder next to it', () => {
+    it('because no index or module file inside a layer has a folder next to it', () => {
       const climbable = layerRoots.flatMap((layerRoot) =>
         foldersUnder(layerRoot).filter((folder) => {
           const entries = readdirSync(path.join(workspaceRoot, folder), { withFileTypes: true });
           return (
             entries.some((entry) => entry.isDirectory()) &&
-            entries.some((entry) => /^(?:index|[\w.-]+\.(?:module|entry))\.tsx?$/.test(entry.name))
+            entries.some((entry) => /^(?:index|[\w.-]+\.module)\.tsx?$/.test(entry.name))
           );
         })
       );
