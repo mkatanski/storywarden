@@ -18,8 +18,8 @@ import {
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { NarrativeModule } from './narrative.module';
+import { FinalizeNarrativeInfluencesCommand } from './application/commands/finalize-narrative-influences.command';
 import { RegisterNarrativeRefCommand } from './application/commands/register-narrative-ref.command';
-import { NarrativeInfluenceService } from './application/narrative-influence.service';
 import { NarrativeConsequenceRepository } from './application/ports/narrative-consequence.repository';
 import { NarrativeRefRepository } from './application/ports/narrative-ref.repository';
 import { NarrativeThreadRepository } from './application/ports/narrative-thread.repository';
@@ -48,7 +48,6 @@ class NarrativeConsumer {
     readonly consequences: NarrativeConsequenceRepository,
     readonly threads: NarrativeThreadRepository,
     readonly pendingInfluences: PendingNarrativeInfluenceRepository,
-    readonly narrativeInfluence: NarrativeInfluenceService,
     readonly narrativeStateTools: NarrativeStateTools,
     readonly narrativeInfluenceTools: NarrativeInfluenceTools
   ) {}
@@ -113,7 +112,7 @@ afterEach(async () => {
 });
 
 describe('NarrativeModule', () => {
-  it('exports each repository port, bound to its Drizzle adapter, the influence service and its tools', async () => {
+  it('exports each repository port, bound to its Drizzle adapter, and its tools', async () => {
     const consumer = (await compileNarrativeModule()).get(NarrativeConsumer);
 
     expect(consumer.narrativeRefs).toBeInstanceOf(DrizzleNarrativeRefRepository);
@@ -121,12 +120,11 @@ describe('NarrativeModule', () => {
     expect(consumer.consequences).toBeInstanceOf(DrizzleNarrativeConsequenceRepository);
     expect(consumer.threads).toBeInstanceOf(DrizzleNarrativeThreadRepository);
     expect(consumer.pendingInfluences).toBeInstanceOf(DrizzlePendingNarrativeInfluenceRepository);
-    expect(consumer.narrativeInfluence).toBeInstanceOf(NarrativeInfluenceService);
     expect(consumer.narrativeStateTools).toBeInstanceOf(NarrativeStateTools);
     expect(consumer.narrativeInfluenceTools).toBeInstanceOf(NarrativeInfluenceTools);
   });
 
-  it("plays one campaign's narrative state, context and influence through the buses, the influence service and the tools", async () => {
+  it("plays one campaign's narrative state, context and influence through the buses and the tools", async () => {
     const moduleRef = await compileNarrativeModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const consumer = moduleRef.get(NarrativeConsumer);
@@ -198,13 +196,17 @@ describe('NarrativeModule', () => {
         )
       ).relationships
     ).toEqual([expect.objectContaining({ id: relationship.id })]);
-    expect(
-      consumer.narrativeInfluence.finalizePending(session, {
-        turnId: turn.id,
-        policyVersionId: 1,
-        outcomeEventId
-      })
-    ).toEqual([expect.objectContaining({ explanationRef: 'influence-1', outcomeEventId })]);
+    await expect(
+      commandBus.execute(
+        new FinalizeNarrativeInfluencesCommand(session, {
+          turnId: turn.id,
+          policyVersionId: 1,
+          outcomeEventId
+        })
+      )
+    ).resolves.toEqual([
+      expect.objectContaining({ explanationRef: 'influence-1', outcomeEventId })
+    ]);
     expect(consumer.pendingInfluences.listByTurn(turn.id)).toEqual([]);
 
     await expect(tools.execute('list_narrative_state', {})).resolves.toMatchObject({

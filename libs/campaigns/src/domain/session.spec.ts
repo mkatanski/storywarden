@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RecapUpdatedEvent } from './events/recap-updated.event';
 import { SceneUpdatedEvent } from './events/scene-updated.event';
 import { SessionEndedEvent } from './events/session-ended.event';
 import { SessionStartedEvent } from './events/session-started.event';
@@ -80,6 +81,16 @@ describe('Session', () => {
       new SceneUpdatedEvent('session-1', DEFAULT_SCENE_STATE)
     ]);
     expect(framed.scene).toEqual(ruins);
+  });
+
+  it('adds an exchange to its recap', () => {
+    const session = stored('open', null, 'GM: Welcome.');
+
+    const recap = session.recordExchange('I look around.', 'Rain falls.');
+
+    expect(recap).toBe('GM: Welcome.\nPlayer: I look around.\nGM: Rain falls.');
+    expect(session.recap).toBe(recap);
+    expect(session.getUncommittedEvents()).toEqual([new RecapUpdatedEvent('session-1', recap)]);
   });
 
   it('ends once: a second end changes and records nothing', () => {
