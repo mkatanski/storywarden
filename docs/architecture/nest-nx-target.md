@@ -3452,8 +3452,8 @@ The second, by 7.7:
   with an edited, a broken and an invalid sheet, the startup repair over a missing and an
   over-the-maximum resource, the GM's list, export and reload with refusals, and an owned item
   grant; every result, every error text, the 13 event log rows and every table were equal, and
-  only the errors' classes differ. The lines with `it(` went from 1651 to 1673 and `expect(` from
-  3649 to 3711, on top of SW-92.
+  only the errors' classes differ. The lines with `it(` went from 1651 to 1675 and `expect(` from
+  3649 to 3716, on top of SW-92.
 
 ### Where this spec adds to the spike
 
