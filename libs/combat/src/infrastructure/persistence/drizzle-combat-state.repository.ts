@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GameDatabase } from '@storywarden/core/database';
+import { DrizzleDatabase } from '@storywarden/core/database';
 import { CombatStateRepository } from '../../application/ports/combat-state.repository';
 import type {
   CombatantSlotState,
@@ -14,18 +14,21 @@ import type {
   SessionCombatState,
   TravelState
 } from '../../domain/combat-state.types';
-import { CombatantSlotStateTable } from './sqlite-combat-state-repository/combatant-slot-state';
-import { CombatantStateTable } from './sqlite-combat-state-repository/combatant-state';
-import { CounterStateTable } from './sqlite-combat-state-repository/counter-state';
-import { ElapsedStateTable } from './sqlite-combat-state-repository/elapsed-state';
-import { EncounterStateTable } from './sqlite-combat-state-repository/encounter-state';
-import { RestStateTable } from './sqlite-combat-state-repository/rest-state';
-import { SessionStateTable } from './sqlite-combat-state-repository/session-state';
-import { TravelStateTable } from './sqlite-combat-state-repository/travel-state';
+import { CombatantSlotStateTable } from './drizzle-combat-state-repository/combatant-slot-state';
+import { CombatantStateTable } from './drizzle-combat-state-repository/combatant-state';
+import { CounterStateTable } from './drizzle-combat-state-repository/counter-state';
+import { ElapsedStateTable } from './drizzle-combat-state-repository/elapsed-state';
+import { EncounterStateTable } from './drizzle-combat-state-repository/encounter-state';
+import { RestStateTable } from './drizzle-combat-state-repository/rest-state';
+import { SessionStateTable } from './drizzle-combat-state-repository/session-state';
+import { TravelStateTable } from './drizzle-combat-state-repository/travel-state';
 
-/** The projected combat state in SQLite: one table class per table, over one connection. */
+/**
+ * The projected combat state, on the Drizzle client `DatabaseModule` provides: one table class per
+ * table.
+ */
 @Injectable()
-export class SqliteCombatStateRepository extends CombatStateRepository {
+export class DrizzleCombatStateRepository extends CombatStateRepository {
   private readonly sessions: SessionStateTable;
   private readonly elapsed: ElapsedStateTable;
   private readonly counters: CounterStateTable;
@@ -35,9 +38,9 @@ export class SqliteCombatStateRepository extends CombatStateRepository {
   private readonly travel: TravelStateTable;
   private readonly rests: RestStateTable;
 
-  constructor(database: GameDatabase) {
+  constructor(database: DrizzleDatabase) {
     super();
-    const db = database.connection;
+    const db = database.db;
     this.sessions = new SessionStateTable(db);
     this.elapsed = new ElapsedStateTable(db);
     this.counters = new CounterStateTable(db);
