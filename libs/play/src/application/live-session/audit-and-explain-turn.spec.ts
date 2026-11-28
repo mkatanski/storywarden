@@ -5,7 +5,7 @@ import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
 import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,

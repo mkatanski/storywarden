@@ -3,7 +3,7 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
 import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
-import { createLiveSession } from '../../live-session.entry';
+import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
 import { DrizzleEventLogRepository, DrizzleTurnRepository } from '@storywarden/audit/testing';
