@@ -84,6 +84,7 @@ There is no `src/` and no `tests/` folder at the end of phase 1.
 | `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/util`, `/testing`                                 |
 | `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                |
 | `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                              |
+| `.` (the workspace root)    | `codex-dm`                         | `scope:tooling`, `type:tooling`      | none                                                                              |
 
 Rules for names and paths:
 
@@ -98,6 +99,9 @@ Rules for names and paths:
   `@storywarden/plugins/dnd5e-srd-v1`. A second plugin is a sibling folder under `libs/plugins/`.
 - Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
   so commands read `nx test @storywarden/combat`.
+- The workspace root is the project `codex-dm`, which lints and type-checks the tooling
+  (`tools/build/`, `eslint/`, the config files). It imports no project, and carries the tooling
+  tags so that every project has one `scope:` and one `type:` tag (SW-76).
 
 The import paths resolve through the TS solution setup Nx 24 generates (section 14): npm
 workspaces, TypeScript project references kept current by `nx sync`, and one `package.json` per
@@ -127,7 +131,7 @@ reaches the repository through the port in `src/application/ports/`.
 ### 1.4 Tags and dependency constraints
 
 Every project has exactly one `scope:` tag and one `type:` tag. `@nx/enforce-module-boundaries`
-gets these constraints (SW-76 writes them into `eslint.config.mjs`):
+gets these constraints, in `eslint.config.mjs` since SW-76:
 
 ```js
 depConstraints: [
@@ -143,7 +147,7 @@ depConstraints: [
   { sourceTag: 'type:shared', onlyDependOnLibsWithTags: ['type:shared'] },
   { sourceTag: 'type:tooling', onlyDependOnLibsWithTags: [] },
 
-  // Which context may depend on which: today's DOMAIN_ALLOWLIST with the new names.
+  // Which context may depend on which: the old layout's domain allowlist with the new names.
   { sourceTag: 'scope:audit', onlyDependOnLibsWithTags: ['scope:core', 'scope:shared'] },
   {
     sourceTag: 'scope:rules',
@@ -213,9 +217,10 @@ depConstraints: [
 ];
 ```
 
-How this follows from today's rules:
+How this follows from the rules of the old `src/` layout, which `eslint/boundaries.mjs` enforced
+until SW-76 deleted it:
 
-| Today (`eslint/boundaries.mjs`)                               | Target                                                                                  | Why it changes                                                                      |
+| Old layout                                                    | Target                                                                                  | Why it changes                                                                      |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `actors` → `audit`, `rules`                                   | `characters` → `audit`, `rules`                                                         | renamed                                                                             |
 | `cadence` → `actors`, `audit`                                 | `combat` → `characters`, `audit`                                                        | renamed                                                                             |
@@ -236,7 +241,7 @@ must keep the graph acyclic; `@nx/enforce-module-boundaries` reports a cycle wit
 
 Spec files count: Nx builds the project graph from every file in a project, including specs and
 `testing/`. A spec may not import a project its own project may not depend on. Section 9.4 lists
-the specs that need a change for this, and who changes them.
+the specs SW-76 changed for this.
 
 ### 1.5 The shared kernel
 
@@ -290,11 +295,15 @@ Three decisions beyond the issue's wording, with reasons:
   re-exports in `application/`.
 
 Enforcement (SW-76): a small generator, `eslint/layers.mjs`, builds one flat-config block per
-layer with `@typescript-eslint/no-restricted-imports` patterns on relative paths
-(`**/infrastructure/**` and so on) and on `@storywarden/*` paths (`allowTypeImports: true` for the
-domain's cross-project rule). It replaces `eslint/boundaries.mjs` the way that file is built today,
-so no new lint plugin is needed. `tools/architecture/` pins it with specs that lint a sample bad
-import and expect an error.
+layer with `@typescript-eslint/no-restricted-imports` patterns: regular expressions on relative
+paths (`^(?:\.\./)+(?:application|infrastructure|presenters)(?:/|$)` for `domain/`, and so on),
+on `@storywarden/*` paths (`allowTypeImports: true` for the domain's cross-project rule) and on
+packages. A relative path names a layer folder only when it climbs out of its own layer, so the
+patterns hold as long as no folder inside a layer carries a layer's name. The same blocks carry
+the testing rule, and `SPEC_ONLY_FOLDERS` lets only specs import play's
+`application/module-examples/` (2.2). A file gets one setting of the rule, from the last block
+that matches it, so each block carries every pattern for its files. No lint plugin is needed.
+`tools/architecture/` pins it (9.6).
 
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
@@ -360,7 +369,8 @@ The file map has the exact path of every file.
   characters, combat, checks and campaigns, which is what `play` composes; it is used only by specs
   today. Keeping it in `play` also keeps the authoring-only invariant structural: nothing in the
   runtime path imports `application/module-examples/`, and the game-systems loader has no
-  examples section (SW-76 adds a lint pattern that only specs import `module-examples/`).
+  examples section (`SPEC_ONLY_FOLDERS` in `eslint/layers.mjs` lets only specs import
+  `module-examples/`).
 - **Specs that load a real system module live where loading is allowed.** Only `game-systems`
   and `play` may import the loader. A context that `game-systems` depends on (`characters`,
   `combat`, `checks`, `narrative`, `rules`) may not, so its specs that load `example-fantasy` or
@@ -1125,8 +1135,8 @@ code it tests. There is no top-level `tests/` folder after phase 1.
   the `@storywarden/<lib>/testing` entry point and exports what other projects' specs use.
   Example: `libs/characters/src/testing/seed-runtime-state.ts`.
 - **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
-- **Core fakes:** `@storywarden/core/testing` (the scripted `AgentRuntime`, and from SW-76 the game
-  database seeds of 9.4).
+- **Core fakes:** `@storywarden/core/testing` (the scripted `AgentRuntime` and the game database
+  seeds of 9.4).
 - **Fixtures** (YAML, Markdown, JSON) sit in `src/testing/fixtures/` of the library that owns the
   concept: the campaign policy fixtures in `libs/campaigns/src/testing/fixtures/`.
 - **Apps:** an app has no entry points, so its helpers sit in `apps/<app>/src/testing/` and only
@@ -1160,15 +1170,16 @@ section 5). `npm test` runs `nx run-many -t test e2e`, and CI runs the `e2e` tar
 
 ### 9.4 Specs that need a change for the project graph
 
-The phase 1 move changes only paths and import lines. These specs import a project their own
-project may not depend on; SW-76 fixes them, in small commits, when it turns the boundaries on:
+The phase 1 move changed only paths and import lines. These specs imported a project their own
+project may not depend on; SW-76 changed them, in small commits, when it turned the boundaries on:
 
 - **Campaign and session rows.** About twenty specs in `audit`, `characters`, `combat` and
   `game-systems` create campaigns and sessions through the campaigns repository only to satisfy
-  foreign keys. SW-76 adds `seedCampaign(db, overrides?)` and `seedSession(db, overrides?)` to
+  foreign keys. SW-76 added `seedCampaign(db, input?)` and `seedSession(db, { campaignId })` to
   `libs/core/src/testing/game-db-seeds.ts` (plain SQL on the baseline schema, which `core` owns)
-  and switches them. The file map marks each of them.
-- **`fakes.ts`.** SW-76 splits `libs/shared/src/testing/fakes.ts`: `createFakeEventLog` to
+  and switched them; a session needs its campaign, so `campaignId` is required. The file map marks
+  each of them.
+- **`fakes.ts`.** SW-76 split `libs/shared/src/testing/fakes.ts`: `createFakeEventLog` to
   `libs/audit/src/testing/`, `fakeStoredCharacter` to `libs/characters/src/testing/`; `notStubbed`
   stays.
 - **The plugin spec** builds its registry with `withLookupCheck(dnd5eSrdV1Provider)` (2.4).
@@ -1193,11 +1204,23 @@ assertion is wrong unless its issue says the behaviour changes.
 
 ### 9.6 Architecture specs
 
-`tests/architecture/*` pins `eslint/boundaries.mjs` and the `src/` layout; the move retires both,
-so SW-75 deletes those four files. SW-76 replaces them with `tools/architecture/`: every project
-has one `scope:` and one `type:` tag, every tag appears in a constraint, the layer rule rejects a
-sample bad import of each kind, and the staging list of 1.6 only shrinks. Nx's own cycle detection
-(inside `@nx/enforce-module-boundaries`) replaces `import-graph.test.ts`.
+`tests/architecture/*` pinned `eslint/boundaries.mjs` and the `src/` layout, which the move
+retired, so SW-75 deleted those four files. SW-76 replaced them with `tools/architecture/`:
+
+- `module-boundaries.spec.ts`: every project has one `scope:` and one `type:` tag, every tag
+  meets a constraint and every constraint names only tags that projects carry, the scopes form no
+  cycle, the boundary rule covers every project's sources, and a forbidden import fails (the TUI
+  importing core, a context other than game-systems importing a plugin).
+- `layers.spec.ts`: the layer rule rejects a sample bad import of each kind and accepts the allowed
+  ones, the testing rule and the module-example rule hold, the libraries without ports are exactly
+  the ones the spec lists (a phase 2 issue removes its library there, so the staging list of 1.6
+  only shrinks), and no folder inside a layer carries a layer's name.
+- `no-type-import-injection.spec.ts`: the local rule of 4.3.
+
+The specs take the rules from the configuration ESLint resolves out of `eslint.config.mjs`
+(`ESLint.calculateConfigForFile`) and lint probe files with them, so they pin what `npm run lint`
+applies and import nothing across project folders. Nx's own cycle detection (inside
+`@nx/enforce-module-boundaries`) replaces `import-graph.test.ts`.
 
 ---
 
@@ -1532,6 +1555,31 @@ Where the move forced a choice the items above leave open, or had to deviate:
   the barrels whose every line is a path that changed (the eight domain `index.ts` files, the
   use-cases index, `scopes/index.ts`, the TUI's `markdown/index.ts`, `tests/tools/tool-fixtures.ts`)
   and `libs/core/src/config/env.ts`, a 12-line file whose four import lines changed.
+
+### How SW-76 applied it
+
+Where turning the boundaries on forced a choice the sections above leave open:
+
+- **Only the code of each project.** The `@nx/enforce-module-boundaries` block matches
+  `{apps,libs,tools}/**/src/**`. A project's config files (`rolldown.config.ts`,
+  `vitest.config.mts`) import their helpers from `tools/build/` by relative path, which belongs to
+  the root project, and the rule would report that as an import across projects; the root project
+  lints them as tooling.
+- **The root project carries tags** (1.2), so every project has one `scope:` and one `type:` tag.
+- **The architecture specs read the resolved configuration** (9.6). `tools/architecture` may import
+  no other project, and the files in `eslint/` belong to the root project, so its specs no longer
+  import the local rule by relative path, and `eslint/no-type-import-injection.d.mts` went with
+  that import. The boundary probes read the project graph Nx caches, which every Nx command
+  refreshes. The `test` target of `tools/architecture` adds as inputs what the specs read:
+  `eslint.config.mjs`, the root and app manifests, and `libs/**`.
+- **Spec-only folders** (2.2) are a list in `eslint/layers.mjs`, `SPEC_ONLY_FOLDERS`, so the
+  module-example pattern and the layer patterns of play's files share one setting of the rule.
+- **Violations.** Beyond the specs of 9.4, the layer rule found only the two value imports of
+  `packScopedRefSchema` in the characters domain, which the move to the shared kernel removed.
+  The plugin now depends on `characters` and `shared` alone; its constraint still allows `rules`.
+- **The project graph is acyclic.** No import in code, specs or `testing/` forms a cycle, and the
+  implicit dependencies (the TUI and the e2e project on the MCP server) point one way, so SW-102
+  can switch type checking to project references.
 
 ### Where this spec adds to the spike
 
