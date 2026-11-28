@@ -2,4 +2,4 @@
 // Production code never imports it.
 export { RulesPortsModule } from './rules-ports';
 export { StaticRulesSystemSource } from './rules-systems';
-export { SqliteRulesRepository } from '../infrastructure/persistence/sqlite-rules.repository';
+export { DrizzleRulesRepository } from '../infrastructure/persistence/drizzle-rules.repository';

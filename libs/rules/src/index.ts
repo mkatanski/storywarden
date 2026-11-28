@@ -1,7 +1,7 @@
 // Public API of the rules library. Code outside libs/rules/ imports only from here.
 // It exports the module, its ports (the injection tokens of its repository and of the system
 // definitions it reads), the data types, functions, and the tool class, a provider of the module
-// that play registers. The module binds the repository port to `SqliteRulesRepository`, so it is
+// that play registers. The module binds the repository port to `DrizzleRulesRepository`, so it is
 // not exported here; specs import it from the `testing` entry point.
 export { loadCompendiumBundle } from './infrastructure/compendium.loader';
 export type { LoadedCompendiumRecordEntry } from './infrastructure/compendium.loader';
