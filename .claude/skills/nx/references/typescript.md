@@ -41,8 +41,9 @@ dependency graph is explicit in `package.json` files.
 3. `tsconfig.base.json` has `composite: true` and does not set `declaration: false`.
 
 Generators create the solution setup themselves only when workspaces exist **and neither root
-tsconfig exists**. Migration trap for this repo: the existing root `tsconfig.json` makes every
-generator run in legacy mode until the root tsconfigs are reshaped as below.
+tsconfig exists**. This repo meets all three conditions since SW-102, so generators run in
+solution mode; the root project type-checks the tooling with a separate `tsconfig.tools.json`,
+which the solution file references.
 
 ## TS solution setup: files
 

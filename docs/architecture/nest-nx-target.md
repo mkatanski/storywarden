@@ -1589,8 +1589,9 @@ Where turning the boundaries on forced a choice the sections above leave open:
   no other project, and the files in `eslint/` belong to the root project, so its specs no longer
   import the local rule by relative path, and `eslint/no-type-import-injection.d.mts` went with
   that import. The boundary rule reads the project graph Nx caches, so the specs build it first
-  (`createProjectGraphAsync` from `@nx/devkit`) and run under plain `vitest` too. The `test` target of `tools/architecture` adds as inputs what the specs read:
-  `eslint.config.mjs`, the root and app manifests, and `libs/**`.
+  (`createProjectGraphAsync` from `@nx/devkit`) and run under plain `vitest` too. The `test`
+  target of `tools/architecture` adds as inputs what the specs read: `eslint.config.mjs`, the root
+  and app manifests, and `libs/**`.
 - **Spec-only folders** (2.2) are a list in `eslint/layers.mjs`, `SPEC_ONLY_FOLDERS`, so the
   module-example pattern and the layer patterns of play's files share one setting of the rule.
 - **Violations.** Beyond the specs of 9.4, the layer rule found only the two value imports of
@@ -1599,6 +1600,38 @@ Where turning the boundaries on forced a choice the sections above leave open:
 - **The project graph is acyclic.** No import in code, specs or `testing/` forms a cycle, and the
   implicit dependencies (the TUI and the e2e project on the MCP server) point one way, so SW-102
   can switch type checking to project references.
+
+### How SW-102 applied it
+
+The TS solution setup of 1.2, now that the project graph has no cycle:
+
+- **Configs.** `tsconfig.base.json` sets `composite` and `emitDeclarationOnly` instead of
+  `noEmit`. Each app and library has a `tsconfig.json` with `files: []` that references its
+  `tsconfig.app.json` or `tsconfig.lib.json` (`src/`, specs excluded, `testing/` included) and its
+  `tsconfig.spec.json` (the specs, which reference the code config). `testing/` sits with the code
+  because it is an entry point that other projects' specs import, and the code config's references
+  are the ones `nx sync` keeps current. The e2e project and `tools/architecture` hold only specs
+  and test support, so each has one composite `tsconfig.json`. Every config writes its declarations
+  and build info to the project's `out-tsc/`, which git, ESLint and Nx ignore.
+- **References.** `nx sync` keeps the root `tsconfig.json` (a solution file) referencing every
+  project, and each code config referencing the code configs of the projects it depends on, specs
+  and `testing/` included in that graph. Specs reach other projects through those references,
+  which TypeScript follows transitively. CI's `nx sync:check` fails on a stale list.
+- **Typecheck.** `@nx/js/typescript` infers `typecheck` as `tsc --build --emitDeclarationOnly`
+  with `dependsOn: ["^typecheck"]`: a project is checked once, and its dependents read its
+  declarations instead of checking its sources again. On this machine, `nx run-many -t typecheck
+--parallel=1 --skip-nx-cache` went from 26 s to 18 s; a change to one library now re-checks
+  only that library and its dependents against declarations.
+- **The tooling.** The root project's `typecheck` runs `tsc --build tsconfig.tools.json`, a
+  composite config over `tools/build/`, every `rolldown.config.ts` and `vitest.config.mts`, and the
+  app manifests the rolldown configs import. The solution file references it, so typed linting
+  finds the config files through it.
+- **The bundles** read their compiler options from `tsconfig.app.json` (decorator metadata, the
+  TUI's JSX), because an app's `tsconfig.json` is now a solution file. All three bundles are
+  byte-identical to the ones built before.
+- **Declarations must be nameable.** `emitDeclarationOnly` makes `tsc` write the type of every
+  export; the one spec helper whose inferred return type named a type from inside
+  `@eslint/core` got an explicit type.
 
 ### Where this spec adds to the spike
 
