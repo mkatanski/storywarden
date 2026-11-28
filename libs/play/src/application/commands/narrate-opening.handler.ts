@@ -24,7 +24,7 @@ export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningComm
   async execute({ session, openingKind }: NarrateOpeningCommand): Promise<Narration> {
     const { eventLog } = this;
     const { sessionId } = session;
-    const runtime = this.runtimes.of(session);
+    const gm = this.runtimes.gmOf(session);
     const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
 
     eventLog.append(sessionId, 'session_opening_started', { openingKind });
@@ -34,14 +34,13 @@ export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningComm
         openingKind === 'resume'
           ? 'Reconnect to the already-open session and brief the player before their next move.'
           : 'Open the next session of the campaign and set the immediate situation.';
-      const text = await runtime.gm.runLifecycle(
+      const text = await gm.runLifecycle(
         prompt,
         await this.queryBus.execute(
           new GetLifecycleContextQuery(session, {
             recap,
             lifecycleKind: 'session_opening',
-            openingKind,
-            playMode: runtime.playMode
+            openingKind
           })
         )
       );

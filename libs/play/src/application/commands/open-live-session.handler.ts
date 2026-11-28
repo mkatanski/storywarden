@@ -95,16 +95,15 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
     await this.commandBus.execute(new DrainNarrativeInfluencesCommand(session));
     await this.startup.run(session);
 
-    this.runtimes.register(session, {
-      gm: createGmSession({
+    this.runtimes.register(
+      session,
+      createGmSession({
         runtime: this.agentRuntime,
         toolAccess: this.gmToolAccess(target, activeCampaign, session),
         turnContextFiles: this.turnContextFiles,
         ...target.gmPaths
-      }),
-      playMode: activeCampaign.playMode,
-      activeTurn: null
-    });
+      })
+    );
 
     return { campaign: activeCampaign, session, title };
   }

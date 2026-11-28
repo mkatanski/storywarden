@@ -1,6 +1,5 @@
 import { QueryBus, QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
-import { CharacterScope } from '@storywarden/characters';
 import { SearchRulesQuery } from '@storywarden/rules';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { buildContextPacket } from '../live-session/gm/context-packet';
@@ -20,13 +19,12 @@ const KEYWORD_MIN_LENGTH = 4;
 export class GetTurnContextHandler implements IQueryHandler<GetTurnContextQuery> {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly characterScope: CharacterScope,
     private readonly eventLog: EventLogRepository
   ) {}
 
   async execute({ session, input }: GetTurnContextQuery): Promise<GmRunContext> {
-    const { queryBus, characterScope, eventLog } = this;
-    const sections = await readGmContextSections({ queryBus, characterScope, eventLog }, session);
+    const { queryBus, eventLog } = this;
+    const sections = await readGmContextSections({ queryBus, eventLog }, session);
     const { runtimeResources } = sections;
     const rules = await this.rulesFor(
       { campaignId: session.campaignId, system: session.system },
@@ -37,7 +35,7 @@ export class GetTurnContextHandler implements IQueryHandler<GetTurnContextQuery>
       sessionId: session.sessionId,
       turnId: input.turnId,
       policyVersionId: input.policyVersionId,
-      playMode: input.playMode,
+      playMode: sections.playMode,
       checkpointLabels: sections.checkpointLabels,
       contextPacket: buildContextPacket({
         rules,

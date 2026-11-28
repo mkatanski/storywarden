@@ -4,10 +4,8 @@ import { EndSessionCommand, GetSessionQuery } from '@storywarden/campaigns';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { toErrorMessage } from '@storywarden/shared/util';
 import type { Narration, SessionEndResult } from '../api/views.types';
-import {
-  LiveSessionRuntimes,
-  type LiveSessionRuntime
-} from '../live-session/live-session-runtimes';
+import type { GmSession } from '../live-session/gm/gm-session';
+import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { GetLifecycleContextQuery } from '../queries/get-lifecycle-context.query';
 import { WrapUpSessionCommand } from './wrap-up-session.command';
 
@@ -28,7 +26,7 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
   ) {}
 
   async execute({ session }: WrapUpSessionCommand): Promise<SessionEndResult> {
-    const runtime = this.runtimes.of(session);
+    const gm = this.runtimes.gmOf(session);
     const { status, recap } = await this.queryBus.execute(new GetSessionQuery(session.sessionId));
 
     if (status === 'closed') {
@@ -38,7 +36,7 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
     let result: SessionEndResult;
 
     try {
-      result = { kind: 'wrapped_up', wrapUp: await this.narrateWrapUp(session, runtime, recap) };
+      result = { kind: 'wrapped_up', wrapUp: await this.narrateWrapUp(session, gm, recap) };
     } catch (error) {
       result = { kind: 'wrap_up_failed', message: toErrorMessage(error) };
     }
@@ -50,7 +48,7 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
 
   private async narrateWrapUp(
     session: SessionContext,
-    runtime: LiveSessionRuntime,
+    gm: GmSession,
     recap: string
   ): Promise<Narration> {
     const { eventLog } = this;
@@ -59,13 +57,12 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
     eventLog.append(sessionId, 'session_wrap_up_started', {});
 
     try {
-      const text = await runtime.gm.runLifecycle(
+      const text = await gm.runLifecycle(
         'Close the session, summarize what changed, and apply any system-guided wrap-up through deterministic tools if needed.',
         await this.queryBus.execute(
           new GetLifecycleContextQuery(session, {
             recap,
-            lifecycleKind: 'session_wrap_up',
-            playMode: runtime.playMode
+            lifecycleKind: 'session_wrap_up'
           })
         )
       );

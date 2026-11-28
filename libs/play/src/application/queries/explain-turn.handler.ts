@@ -1,6 +1,6 @@
 import { QueryBus, QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import { GetTurnExplanationQuery, type TurnExplanationDossier } from '@storywarden/audit';
-import { GetCampaignQuery } from '@storywarden/campaigns';
+import { requireCampaign } from '../campaign-record';
 import { ExplainTurnQuery } from './explain-turn.query';
 
 /**
@@ -12,11 +12,7 @@ export class ExplainTurnHandler implements IQueryHandler<ExplainTurnQuery> {
   constructor(private readonly queryBus: QueryBus) {}
 
   async execute({ session, selector }: ExplainTurnQuery): Promise<TurnExplanationDossier | null> {
-    const campaign = await this.queryBus.execute(new GetCampaignQuery(session.campaignId));
-
-    if (!campaign) {
-      throw new Error(`Missing campaign: ${session.campaignId}`);
-    }
+    const campaign = await requireCampaign(this.queryBus, session.campaignId);
 
     return await this.queryBus.execute(
       new GetTurnExplanationQuery(session, selector, campaign.activePolicyVersion)

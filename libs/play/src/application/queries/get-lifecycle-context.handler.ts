@@ -2,7 +2,6 @@ import path from 'node:path';
 import { QueryBus, QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { buildCampaignDir, toDirectoryUrl } from '@storywarden/campaigns';
-import { CharacterScope } from '@storywarden/characters';
 import { DatabaseOptions } from '@storywarden/core/database';
 import { DEFAULT_PROMPT_FRAGMENTS } from '../live-session/defaults';
 import { buildContextPacket } from '../live-session/gm/context-packet';
@@ -19,15 +18,14 @@ import { GetLifecycleContextQuery } from './get-lifecycle-context.query';
 export class GetLifecycleContextHandler implements IQueryHandler<GetLifecycleContextQuery> {
   constructor(
     private readonly queryBus: QueryBus,
-    private readonly characterScope: CharacterScope,
     private readonly eventLog: EventLogRepository,
     private readonly database: DatabaseOptions,
     private readonly promptBundles: PromptBundles
   ) {}
 
   async execute({ session, input }: GetLifecycleContextQuery): Promise<GmLifecycleContext> {
-    const { queryBus, characterScope, eventLog } = this;
-    const sections = await readGmContextSections({ queryBus, characterScope, eventLog }, session);
+    const { queryBus, eventLog } = this;
+    const sections = await readGmContextSections({ queryBus, eventLog }, session);
     const { runtimeResources } = sections;
     const { policy, system } = runtimeResources;
     const campaignDir = buildCampaignDir(path.dirname(this.database.file), session.campaignId);
@@ -36,7 +34,7 @@ export class GetLifecycleContextHandler implements IQueryHandler<GetLifecycleCon
       sessionId: session.sessionId,
       lifecycleKind: input.lifecycleKind,
       openingKind: input.openingKind,
-      playMode: input.playMode,
+      playMode: sections.playMode,
       checkpointLabels: sections.checkpointLabels,
       contextPacket: buildContextPacket({
         rules: [],

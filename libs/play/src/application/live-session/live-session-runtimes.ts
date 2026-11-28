@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import type { PlayMode } from '@storywarden/campaigns';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import type { GmSession } from './gm/gm-session';
 
 /**
  * The part of a live session that lives in memory only: its GM, one agent session for all its
- * turns and narration, the campaign's play mode, and the GM turn in progress.
+ * turns and narration, and the GM turn in progress, which the session's `turn`, and every event
+ * it logs, reads.
  */
-export type LiveSessionRuntime = {
+type LiveSessionRuntime = {
   readonly gm: GmSession;
-  readonly playMode: PlayMode;
-  /** Set while a GM turn runs, so the session's `turn`, and every event it logs, is that turn. */
   activeTurn: TurnMetadata | null;
 };
 
@@ -24,9 +22,24 @@ export type LiveSessionRuntime = {
 export class LiveSessionRuntimes {
   private readonly runtimes = new WeakMap<SessionContext, LiveSessionRuntime>();
 
-  /** Keeps `runtime` for the live session that `session` opened. */
-  register(session: SessionContext, runtime: LiveSessionRuntime): void {
-    this.runtimes.set(session, runtime);
+  /** Keeps `gm` as the GM of the live session that `session` opened, with no turn in progress. */
+  register(session: SessionContext, gm: GmSession): void {
+    this.runtimes.set(session, { gm, activeTurn: null });
+  }
+
+  /** The GM of the live session `session` opened; a session value no live session opened fails. */
+  gmOf(session: SessionContext): GmSession {
+    return this.runtimeOf(session).gm;
+  }
+
+  /** Makes `turn` the GM turn in progress of the live session `session` opened. */
+  beginTurn(session: SessionContext, turn: TurnMetadata): void {
+    this.runtimeOf(session).activeTurn = turn;
+  }
+
+  /** Ends the GM turn in progress of the live session `session` opened, if one runs. */
+  endTurn(session: SessionContext): void {
+    this.runtimeOf(session).activeTurn = null;
   }
 
   /**
@@ -37,8 +50,7 @@ export class LiveSessionRuntimes {
     return this.runtimes.get(session)?.activeTurn ?? undefined;
   }
 
-  /** The runtime of the live session `session` opened; a session value no live session opened fails. */
-  of(session: SessionContext): LiveSessionRuntime {
+  private runtimeOf(session: SessionContext): LiveSessionRuntime {
     const runtime = this.runtimes.get(session);
 
     if (!runtime) {

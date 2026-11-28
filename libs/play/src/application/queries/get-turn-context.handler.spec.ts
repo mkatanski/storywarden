@@ -10,21 +10,20 @@ afterEach(closeLiveSessionContexts);
 
 /** The GM context of a turn of the default campaign, whose pinned pack the startup indexed. */
 async function turnContextFor(prompt: string) {
-  const { queryBus, session } = await openLiveSessionContext();
+  const { queryBus, session } = await openLiveSessionContext({ request: { playMode: 'mixed' } });
 
   return queryBus.execute(
     new GetTurnContextQuery(session, {
       prompt,
       recap: 'Player: Hello.\nGM: Welcome.',
       turnId: 'turn-1',
-      policyVersionId: 1,
-      playMode: 'mixed'
+      policyVersionId: 1
     })
   );
 }
 
 describe('GetTurnContextHandler', () => {
-  it('builds the context of the turn, with the rules sections that match the whole input', async () => {
+  it("builds the context of the turn in the campaign's play mode, with the rules sections that match the whole input", async () => {
     const context = await turnContextFor('roll initiative');
 
     expect(context).toMatchObject({

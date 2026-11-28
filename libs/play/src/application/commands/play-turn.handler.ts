@@ -49,7 +49,7 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
   async execute({ session, input }: PlayTurnCommand): Promise<Narration> {
     const { commandBus, eventLog } = this;
     const { sessionId } = session;
-    const runtime = this.runtimes.of(session);
+    const gm = this.runtimes.gmOf(session);
     const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
     const { policy } = await this.queryBus.execute(new GetRuntimeResourcesQuery(session));
     const turn = await commandBus.execute(new StartTurnCommand(session, policy.version));
@@ -65,16 +65,15 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
         'public',
         metadata
       );
-      runtime.activeTurn = metadata;
+      this.runtimes.beginTurn(session, metadata);
       const context = await this.queryBus.execute(
         new GetTurnContextQuery(session, {
           prompt: input,
           recap,
-          ...metadata,
-          playMode: runtime.playMode
+          ...metadata
         })
       );
-      const text = await runtime.gm.runTurn(input, context);
+      const text = await gm.runTurn(input, context);
 
       gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text }, 'public', metadata);
       await commandBus.execute(
@@ -104,7 +103,7 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
       if (gmResponseEventId === null) {
         await commandBus.execute(new DiscardNarrativeInfluencesCommand(session, turn.id));
       }
-      runtime.activeTurn = null;
+      this.runtimes.endTurn(session);
     }
   }
 

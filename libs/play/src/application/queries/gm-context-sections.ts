@@ -4,12 +4,14 @@ import {
   GetSceneStateQuery,
   listCheckpointLabels,
   listRecentDialogue,
+  type PlayMode,
   type SceneState
 } from '@storywarden/campaigns';
-import type { CharacterScope, CharacterSummary } from '@storywarden/characters';
+import { ListCharactersQuery, type CharacterSummary } from '@storywarden/characters';
 import { GetCombatStateQuery, type CombatSnapshotReadModel } from '@storywarden/combat';
 import { GetNarrativeContextQuery, type NarrativeContextPacket } from '@storywarden/narrative';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
+import { requireCampaign } from '../campaign-record';
 import {
   GetRuntimeResourcesQuery,
   type CampaignRuntimeResources
@@ -22,13 +24,14 @@ const DIALOGUE_EVENT_LIMIT = 8;
 /** What the GM context queries read the session's sections through. */
 export type GmContextSectionsDeps = {
   queryBus: QueryBus;
-  characterScope: CharacterScope;
   eventLog: EventLogRepository;
 };
 
 /** The sections every GM context holds, for a turn as for the session's opening or wrap-up. */
 export type GmContextSections = {
   runtimeResources: CampaignRuntimeResources;
+  /** The campaign's play mode, which the GM plays in. */
+  playMode: PlayMode;
   scene: SceneState;
   /** The campaign's characters, which make up the party. */
   party: CharacterSummary[];
@@ -41,20 +44,21 @@ export type GmContextSections = {
 
 /**
  * Reads the sections of a GM context for `session`: the campaign's runtime resources first, so a
- * module or policy file that fails to load fails the context, then the scene, the party, the
- * combat state and the narrative state around them, then the checkpoint labels and the recent
- * dialogue from the event log.
+ * module or policy file that fails to load fails the context, then its play mode, the scene, the
+ * party, the combat state and the narrative state around them, then the checkpoint labels and the
+ * recent dialogue from the event log.
  */
 export async function readGmContextSections(
-  { queryBus, characterScope, eventLog }: GmContextSectionsDeps,
+  { queryBus, eventLog }: GmContextSectionsDeps,
   session: SessionContext
 ): Promise<GmContextSections> {
   const { sessionId } = session;
   // The campaign's own context, without the session's turn.
   const campaign: CampaignContext = { campaignId: session.campaignId, system: session.system };
   const runtimeResources = await queryBus.execute(new GetRuntimeResourcesQuery(campaign));
+  const { playMode } = await requireCampaign(queryBus, campaign.campaignId);
   const scene = await queryBus.execute(new GetSceneStateQuery(session));
-  const party = characterScope.listSummaries(campaign);
+  const party = await queryBus.execute(new ListCharactersQuery(campaign, 'all'));
   const cadence = await queryBus.execute(new GetCombatStateQuery({ ...campaign, sessionId }));
   const narrative = await queryBus.execute(
     new GetNarrativeContextQuery(campaign, {
@@ -66,6 +70,7 @@ export async function readGmContextSections(
 
   return {
     runtimeResources,
+    playMode,
     scene,
     party,
     cadence,
