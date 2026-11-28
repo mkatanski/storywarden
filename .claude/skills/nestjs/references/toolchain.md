@@ -71,7 +71,7 @@ also on `forwardRef` injections.
 | Resolution    | `"module": "preserve"` (bundler resolution) in `tsconfig.base.json`                                                                                                                                                                                 |
 | Build         | rolldown per app (`apps/<app>/rolldown.config.ts`, the `build` target `@nx/rolldown/plugin` infers): one ESM bundle in `dist/`, `keepNames: true`, Oxc helpers bundled, better-sqlite3 always external, the migrations copied to `dist/migrations/` |
 | Tests         | Vitest 5 on Vite 8 with the Oxc transform and no plugin, so tests compile decorators as the bundles do; `unplugin-swc` is the fallback                                                                                                              |
-| Type checking | `tsc` only type-checks (`noEmit`); it never emits JavaScript                                                                                                                                                                                        |
+| Type checking | `tsc --build` with project references only type-checks (`emitDeclarationOnly`, declarations in `out-tsc/`); it never emits JavaScript                                                                                                               |
 | Running       | every app runs from its bundle with plain `node`; no tsx, no loader                                                                                                                                                                                 |
 | Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (until 0.1), `nest-commander`, `@nestjs-cls/transactional`                                                                                               |
 
@@ -120,7 +120,8 @@ The repo's `tsconfig.base.json`:
     "skipLibCheck": true,
     "experimentalDecorators": true, // required by Nest
     "emitDecoratorMetadata": true, // required for injection by type
-    "noEmit": true // tsc only type-checks
+    "composite": true, // project references
+    "emitDeclarationOnly": true // tsc writes declarations to out-tsc/, never JavaScript
   }
 }
 ```

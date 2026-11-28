@@ -17,6 +17,11 @@
     },
     "lint": {
       "inputs": ["...", "{workspaceRoot}/eslint/**/*"]
+    },
+    "typecheck": {
+      "options": {
+        "command": "node -e \"require('node:fs').rmSync('out-tsc', { recursive: true, force: true })\" && tsc --build --emitDeclarationOnly"
+      }
     }
   },
   "plugins": [
