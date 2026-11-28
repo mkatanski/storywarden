@@ -19,7 +19,7 @@ import {
   refreshCharacterProjection,
   type CharacterProjectionRefresh
 } from './character-projection';
-import { assertScopedCollectionOwner } from './runtime-subjects';
+import { assertScopedCollectionOwner } from '../../application/runtime-subjects';
 
 const grantedPowerStateSchema = z.object({
   owner: runtimeSubjectRefOutputSchema,

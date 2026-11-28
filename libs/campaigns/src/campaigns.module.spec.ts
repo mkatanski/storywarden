@@ -74,8 +74,8 @@ async function compileCampaignsModule() {
   tempDirs.push(dataDir);
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The root module's buses: the campaigns handlers register on them, and the rules tools of
-      // the imported `RulesModule` inject them.
+      // The root module's buses: the campaigns and characters handlers register on them, and the
+      // rules tools of the imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({
         useFactory: () => new DatabaseOptions(path.join(dataDir, 'codex-dm.sqlite'))

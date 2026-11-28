@@ -1,75 +1,66 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
-import { fakeStoredCharacter } from '../../testing/fake-stored-character';
-import { RecoveryTools } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { ApplyRecoveryCommand } from '../../application/commands/apply-recovery.command';
+import { ApplyRecoveryHandler } from '../../application/commands/apply-recovery.handler';
+import { RecoveryTools } from './recovery.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+
+afterEach(closeRuntimeState);
 
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
-/** The recovery tools over seeded runtime state. */
-function setupSeeded() {
+/** The recovery tool over seeded runtime state, through the real handler. */
+async function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new RecoveryTools(
-    seed.characterScope,
-    seed.effectRepo,
-    seed.recoveryService,
-    seed.eventLog,
-    seed.transaction
-  );
+  const { moduleRef } = await openRuntimeState(seed);
 
   return {
     ...seed,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+    registry: createToolRegistry([moduleRef.get(RecoveryTools)], {
+      turnContextAvailable: true
+    }).forSession(seed.session)
   };
 }
 
-/**
- * The recovery tools over real services whose every method a tool could reach throws until a test
- * replaces it; it returns those methods' spies.
- */
-function setupFake() {
-  const { characterScope, effectRepo, recoveryService } = seedRuntimeState();
+/** The recovery tool over a handler whose `execute` throws until a test replaces it. */
+async function setupFake() {
+  const seed = seedRuntimeState();
+  const { moduleRef } = await openRuntimeState({
+    ...seed,
+    eventLog: createFakeEventLog(),
+    transaction: new PassThroughTransactionRunner()
+  });
   const stubs = {
-    require: vi
-      .spyOn(characterScope, 'require')
-      .mockImplementation(notStubbed('characterScope.require')),
-    getEffect: vi
-      .spyOn(effectRepo, 'get')
-      .mockImplementation(notStubbed('runtimeSubjectEffects.get')),
     applyRecovery: vi
-      .spyOn(recoveryService, 'applyRecovery')
-      .mockImplementation(notStubbed('recoveryService.applyRecovery'))
+      .spyOn(moduleRef.get(ApplyRecoveryHandler), 'execute')
+      .mockImplementation(notStubbed('ApplyRecoveryHandler.execute'))
   };
-  const tools = new RecoveryTools(
-    characterScope,
-    effectRepo,
-    recoveryService,
-    createFakeEventLog(),
-    new PassThroughTransactionRunner()
-  );
 
   return {
     stubs,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+    registry: createToolRegistry([moduleRef.get(RecoveryTools)], {
+      turnContextAvailable: true
+    }).forSession(fakeSession)
   };
 }
 
 describe('recovery tools', () => {
-  it('registers its tool', () => {
-    const { registry } = setupFake();
+  it('registers its tool', async () => {
+    const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual(['apply_recovery']);
   });
 
   it('applies a recovery with resource, effect, and recovery_applied events', async () => {
-    const { registry, eventLog, sessionId, resourceRepo, effectRepo } = setupSeeded();
+    const { registry, eventLog, sessionId, resourceRepo, effectRepo } = await setupSeeded();
 
     await expect(
       registry.execute('apply_recovery', {
@@ -113,7 +104,7 @@ describe('recovery tools', () => {
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {
     let appendCount = 0;
-    const { registry, effectRepo, resourceRepo, eventLog } = setupSeeded();
+    const { registry, effectRepo, resourceRepo, eventLog } = await setupSeeded();
 
     vi.spyOn(eventLog, 'append').mockImplementation(() => {
       appendCount += 1;
@@ -142,18 +133,10 @@ describe('recovery tools', () => {
   });
 
   it('passes a numeric recovery id as a string', async () => {
-    const { registry, stubs } = setupFake();
+    const { registry, stubs } = await setupFake();
     const { applyRecovery } = stubs;
 
-    stubs.require.mockImplementation((_campaign, id) =>
-      fakeStoredCharacter({
-        id,
-        campaignId: 'campaign-1',
-        systemModuleId: 'example-fantasy',
-        systemModuleVersion: '0.2.0'
-      })
-    );
-    applyRecovery.mockReturnValue({
+    applyRecovery.mockResolvedValue({
       subject: { kind: 'character', id: 'pc_1' },
       recoveryId: '0',
       reasonCode: 'recover',
@@ -168,16 +151,18 @@ describe('recovery tools', () => {
       reasonCode: 'recover'
     });
 
-    expect(applyRecovery).toHaveBeenCalledWith(fakeSession, {
-      subject: { kind: 'character', id: 'pc_1' },
-      recoveryId: '0',
-      context: breatherContext,
-      reasonCode: 'recover'
-    });
+    expect(applyRecovery).toHaveBeenCalledWith(
+      new ApplyRecoveryCommand(fakeSession, {
+        subject: { kind: 'character', id: 'pc_1' },
+        recoveryId: '0',
+        context: breatherContext,
+        reasonCode: 'recover'
+      })
+    );
   });
 
-  it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects omitted ids and malformed contexts before dispatching them', async () => {
+    const { registry, stubs } = await setupFake();
 
     for (const input of [
       { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },

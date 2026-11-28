@@ -1,12 +1,23 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defined, expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { RestoreResourceCommand } from '../../application/commands/restore-resource.command';
+import { RestoreResourceHandler } from '../../application/commands/restore-resource.handler';
+import { SetResourceValueCommand } from '../../application/commands/set-resource-value.command';
+import { SetResourceValueHandler } from '../../application/commands/set-resource-value.handler';
+import { SpendResourceCommand } from '../../application/commands/spend-resource.command';
+import { SpendResourceHandler } from '../../application/commands/spend-resource.handler';
+import { GetRuntimeStateHandler } from '../../application/queries/get-runtime-state.handler';
+import { GetRuntimeStateQuery } from '../../application/queries/get-runtime-state.query';
 import { RuntimeStateTools } from './runtime-state.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+
+afterEach(closeRuntimeState);
 
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
@@ -22,66 +33,56 @@ const runtimeStateSchema = z.object({
 
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
-/** The runtime-state tools over seeded runtime state. */
-function setupSeeded() {
+/** The runtime-state tools over seeded runtime state, through the real handlers. */
+async function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new RuntimeStateTools(
-    seed.characterScope,
-    seed.resourceStateService,
-    seed.effectStateService,
-    seed.eventLog,
-    seed.transaction
-  );
+  const { moduleRef } = await openRuntimeState(seed);
 
   return {
     ...seed,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+    registry: createToolRegistry([moduleRef.get(RuntimeStateTools)], {
+      turnContextAvailable: true
+    }).forSession(seed.session)
   };
 }
 
 /**
- * The runtime-state tools over real services whose every method a tool could reach throws until a
- * test replaces it; it returns those methods' spies.
+ * The runtime-state tools over handlers whose `execute` throws until a test replaces it; it
+ * returns those spies.
  */
-function setupFake() {
-  const { characterScope, resourceStateService, effectStateService } = seedRuntimeState();
+async function setupFake() {
+  const seed = seedRuntimeState();
+  const { moduleRef } = await openRuntimeState({
+    ...seed,
+    eventLog: createFakeEventLog(),
+    transaction: new PassThroughTransactionRunner()
+  });
   const stubs = {
-    require: vi
-      .spyOn(characterScope, 'require')
-      .mockImplementation(notStubbed('characterScope.require')),
-    listResources: vi
-      .spyOn(resourceStateService, 'listResources')
-      .mockImplementation(notStubbed('resourceStateService.listResources')),
-    restoreResource: vi
-      .spyOn(resourceStateService, 'restoreResource')
-      .mockImplementation(notStubbed('resourceStateService.restoreResource')),
-    setResourceValue: vi
-      .spyOn(resourceStateService, 'setResourceValue')
-      .mockImplementation(notStubbed('resourceStateService.setResourceValue')),
+    getRuntimeState: vi
+      .spyOn(moduleRef.get(GetRuntimeStateHandler), 'execute')
+      .mockImplementation(notStubbed('GetRuntimeStateHandler.execute')),
     spendResource: vi
-      .spyOn(resourceStateService, 'spendResource')
-      .mockImplementation(notStubbed('resourceStateService.spendResource')),
-    listEffects: vi
-      .spyOn(effectStateService, 'listEffects')
-      .mockImplementation(notStubbed('effectStateService.listEffects'))
+      .spyOn(moduleRef.get(SpendResourceHandler), 'execute')
+      .mockImplementation(notStubbed('SpendResourceHandler.execute')),
+    restoreResource: vi
+      .spyOn(moduleRef.get(RestoreResourceHandler), 'execute')
+      .mockImplementation(notStubbed('RestoreResourceHandler.execute')),
+    setResourceValue: vi
+      .spyOn(moduleRef.get(SetResourceValueHandler), 'execute')
+      .mockImplementation(notStubbed('SetResourceValueHandler.execute'))
   };
-  const tools = new RuntimeStateTools(
-    characterScope,
-    resourceStateService,
-    effectStateService,
-    createFakeEventLog(),
-    new PassThroughTransactionRunner()
-  );
 
   return {
     stubs,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+    registry: createToolRegistry([moduleRef.get(RuntimeStateTools)], {
+      turnContextAvailable: true
+    }).forSession(fakeSession)
   };
 }
 
 describe('runtime state tools', () => {
-  it('registers its tools in declaration order', () => {
-    const { registry } = setupFake();
+  it('registers its tools in declaration order', async () => {
+    const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'get_character_runtime_state',
@@ -92,7 +93,7 @@ describe('runtime state tools', () => {
   });
 
   it('returns live resources and effects for one character', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
@@ -111,7 +112,7 @@ describe('runtime state tools', () => {
   });
 
   it('omits exclusiveSlotKey for effects without an exclusive slot', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     const state = runtimeStateSchema.parse(
       await registry.execute('get_character_runtime_state', { characterId: 'pc_1' })
@@ -122,7 +123,7 @@ describe('runtime state tools', () => {
   });
 
   it('spends, restores, and sets a resource with resource_state_changed events', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     await expect(
       registry.execute('restore_resource', {
@@ -175,7 +176,7 @@ describe('runtime state tools', () => {
   });
 
   it('rejects characters outside the campaign scope', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     await expect(
       registry.execute('spend_resource', {
@@ -189,7 +190,7 @@ describe('runtime state tools', () => {
   });
 
   it('rejects a whitespace-only reasonCode before calling the resource service', async () => {
-    const { registry, stubs } = setupFake();
+    const { registry, stubs } = await setupFake();
 
     await expect(
       registry.execute('spend_resource', {
@@ -208,5 +209,71 @@ describe('runtime state tools', () => {
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool spend_resource: /);
     expect(stubs.spendResource).not.toHaveBeenCalled();
+  });
+
+  it('reads the state as a query and dispatches each change as a command, for the character', async () => {
+    const { registry, stubs } = await setupFake();
+    const change = {
+      subject: pcSubject,
+      resourceId: 'stamina',
+      changeKind: 'spent',
+      before: { currentValue: 2, maxValue: 6 },
+      after: { currentValue: 1, maxValue: 6 },
+      reasonCode: 'dash',
+      visibility: 'public'
+    } as const;
+
+    stubs.getRuntimeState.mockResolvedValue({ subject: pcSubject, resources: [], effects: [] });
+    stubs.spendResource.mockResolvedValue(change);
+    stubs.restoreResource.mockResolvedValue({ ...change, changeKind: 'restored' });
+    stubs.setResourceValue.mockResolvedValue({ ...change, changeKind: 'set' });
+
+    await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' });
+    await registry.execute('spend_resource', {
+      characterId: 'pc_1',
+      resourceId: ' stamina ',
+      amount: 1,
+      reasonCode: 'dash'
+    });
+    await registry.execute('restore_resource', {
+      characterId: 'pc_1',
+      resourceId: 'stamina',
+      amount: 2,
+      reasonCode: 'rest'
+    });
+    await registry.execute('set_resource_value', {
+      characterId: 'pc_1',
+      resourceId: 'stamina',
+      value: 0,
+      reasonCode: 'exhausted'
+    });
+
+    expect(stubs.getRuntimeState).toHaveBeenCalledWith(
+      new GetRuntimeStateQuery(fakeSession, pcSubject)
+    );
+    expect(stubs.spendResource).toHaveBeenCalledWith(
+      new SpendResourceCommand(fakeSession, {
+        subject: pcSubject,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'dash'
+      })
+    );
+    expect(stubs.restoreResource).toHaveBeenCalledWith(
+      new RestoreResourceCommand(fakeSession, {
+        subject: pcSubject,
+        resourceId: 'stamina',
+        amount: 2,
+        reasonCode: 'rest'
+      })
+    );
+    expect(stubs.setResourceValue).toHaveBeenCalledWith(
+      new SetResourceValueCommand(fakeSession, {
+        subject: pcSubject,
+        resourceId: 'stamina',
+        value: 0,
+        reasonCode: 'exhausted'
+      })
+    );
   });
 });

@@ -10,15 +10,13 @@ import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/a
 import {
   CharacterEffectExpiry,
   CharacterScope,
-  EffectStateService,
-  RecoveryStateService,
-  ResourceStateService
+  RecoveryStateService
 } from '@storywarden/characters';
 import {
   charactersSystem,
   DrizzleCharacterRepository,
   DrizzleRuntimeSubjectEffectRepository,
-  DrizzleRuntimeSubjectResourceRepository,
+  DrizzleRuntimeSubjectStateRepository,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
@@ -80,18 +78,15 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   });
 
   const charactersSystems = new StaticCharactersSystemSource(charactersSystem());
-  const effectStateService = new EffectStateService(
+  const runtimeSubjectStates = new DrizzleRuntimeSubjectStateRepository(drizzle);
+  const characterEffectExpiry = new CharacterEffectExpiry(
     new DrizzleRuntimeSubjectEffectRepository(drizzle),
+    runtimeSubjectStates,
     charactersSystems
   );
-  const characterEffectExpiry = new CharacterEffectExpiry(effectStateService);
   const characterRecovery = new RecoveryStateService(
     charactersSystems,
-    new ResourceStateService(
-      new DrizzleRuntimeSubjectResourceRepository(drizzle),
-      charactersSystems
-    ),
-    effectStateService,
+    runtimeSubjectStates,
     transaction
   );
   const effectService = {

@@ -68,8 +68,9 @@ const openModules: TestingModule[] = [];
 async function compileNarrativeModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
-      // The buses the narrative handlers, and those of the imported `CampaignsModule`, register
-      // on, as `PlayModule` imports them; the rules tools of the imported `RulesModule` inject them.
+      // The buses the narrative handlers, and those of the imported `CampaignsModule` and
+      // `CharactersModule`, register on, as `PlayModule` imports them; the rules tools of the
+      // imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({
