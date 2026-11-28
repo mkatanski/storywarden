@@ -583,13 +583,18 @@ export abstract class EventLogRepository {
 
 // libs/audit/src/infrastructure/persistence/sqlite-event-log.repository.ts
 @Injectable()
-export class SqliteEventLogRepository implements EventLogRepository {
+export class SqliteEventLogRepository extends EventLogRepository {
   /* ... */
 }
 ```
 
-Adapters `implements` the port (not `extends`). `app.get()` and `moduleRef.get()` return `any` for
-an abstract token, so pass the type: `app.get<EventLogRepository>(EventLogRepository)`.
+Adapters `extends` the port. `strictTypeChecked` includes
+`@typescript-eslint/no-unsafe-class-instance-assignment` (typescript-eslint 8.74), which reports
+any value used where an instance of a class is expected unless that class or a subclass created
+it: an object literal, and an instance of a class that only `implements` the port. The port has no
+constructor, so an adapter's constructor only adds `super()`. SW-77 changed this from `implements`
+(see "How SW-77 applied it", section 14). `app.get()` and `moduleRef.get()` return `any` for an
+abstract token, so pass the type: `app.get<EventLogRepository>(EventLogRepository)`.
 
 Ports that exist today move as follows: each repository interface leaves its SQLite file for
 `application/ports/<name>.repository.ts` (the file map's note on each repository names it); each
@@ -824,7 +829,12 @@ SW-82, SW-83). The rules, set by SW-77:
 - **One application context.** `openStorywarden`, `createLiveSession`, the MCP tool server and the
   example harness create one application context of `PlayModule` (4.1) through
   `NestFactory.createApplicationContext` and close it when they close today. module-check keeps
-  its current `main` until SW-84 gives it `ModuleCheckModule`.
+  its current `main` until SW-84 gives it `ModuleCheckModule`. They call
+  `createPlayApplication` in `libs/play/src/play-application.ts`, a file next to the module: the
+  layer rule keeps every layer away from `index.ts` and the module files, and the entry points sit
+  in `application/`. That holds while `PlayModule` wires no provider of play's own layers: once
+  SW-83 adds them, the context creation has to leave `application/`, or the import becomes a
+  cycle.
 - **Scope classes read providers.** Until SW-83, the scope classes stay. They read every provider
   that is already a Nest provider from that context (`app.get<EventLogRepository>(EventLogRepository)`),
   and build the rest with `new`, as today.
@@ -1087,8 +1097,8 @@ export abstract class TransactionRunner {
 
 - SW-77 turns today's function type into this abstract class, with a better-sqlite3
   implementation over `runInTransaction`; services inject it by type.
-- SW-86 adds `DrizzleTransactionRunner`, which `implements` the port like every adapter (4.2;
-  the spike's sketch uses `extends`, which would only add a `super()` call) and runs the work in
+- SW-86 adds `DrizzleTransactionRunner`, which `extends` the port like every adapter (4.2), as
+  the spike's sketch does, and runs the work in
   `db.$client.transaction(() => …)()` and throws (rolling back) when the work returns a promise.
   Repositories keep using the root Drizzle instance. While old repositories and Drizzle ones share
   the connection (`drizzle({ client })`), their transactions join each other.
@@ -1599,6 +1609,75 @@ Where turning the boundaries on forced a choice the sections above leave open:
 - **The project graph is acyclic.** No import in code, specs or `testing/` forms a cycle, and the
   implicit dependencies (the TUI and the e2e project on the MCP server) point one way, so SW-102
   can switch type checking to project references.
+
+### How SW-77 applied it
+
+Where putting the core on Nest forced a choice the sections above leave open, or had to deviate:
+
+- **Adapters extend their port** (4.2). typescript-eslint 8.74 added
+  `no-unsafe-class-instance-assignment` to `strictTypeChecked`. It reports every value used where
+  an instance of a class is expected unless that class or a subclass created it, so an adapter
+  that only `implements` its abstract-class port fails wherever it is passed as the port, and so
+  does an object literal. `CodexRuntime`, `SqliteGameDatabase` and `SqliteTransactionRunner`
+  extend their port, and the scripted runtime of `@storywarden/core/testing` is a class too. Specs
+  take `transactionRunnerOn(db)` or a `PassThroughTransactionRunner` from there instead of a
+  literal runner. Two consequences for later issues: a value that Nest reads by a class token is
+  an instance of that class (`DatabaseOptions` is a concrete class with the file as its one field),
+  and a class that serves several ports, such as `GameSystemRegistry` (5.3), cannot extend them
+  all. Nest's `useExisting` alias still works at run time, but code that hands the registry over
+  where a port is typed fails the rule, so SW-79 to SW-83 choose how each port reaches it, for
+  example a small adapter per port that delegates to the registry.
+- **Nest's options.** `NestFactory.createApplicationContext` types its options as the class
+  `NestApplicationContextOptions`, which `@nestjs/common` exports only as a type from its internal
+  entry point, so the rule rejects an options literal. `createPlayApplication` passes a constant
+  typed `Pick<NestApplicationOptions, 'logger' | 'abortOnError'>` (`logger: false`, because the TUI
+  and the MCP server own stdout; `abortOnError: false`, so a failed bootstrap rejects instead of
+  ending the process). The core module specs compile their module with `Test.createTestingModule`,
+  which takes no options.
+- **The entry points are async.** Creating a context is, so `openStorywarden`,
+  `createLiveSession`, `openSessionToolRegistry` and `createPersistentToolRegistry` return promises,
+  and the facade's `dispose()`, a standalone session's `close()` and the tools' `close()` return
+  one too. Closing twice is safe: Nest runs the destroy hooks again, and the database closes only
+  an open connection.
+- **Bootstrap order.** Nest closes nothing when a provider fails at bootstrap, and modules build
+  their providers concurrently. The connection is the one resource a context holds, so `PlayModule`
+  makes the database options factory inject the `AgentRuntime` as well as `AppConfig`: the
+  configuration and the runtime are built, or fail, before the database opens. A failed migration
+  closes the connection inside `SqliteGameDatabase.open`.
+- **Configuration.** `AppConfig` is an abstract class, the token `ConfigModule.forRoot(env)`
+  provides `loadConfig(env)` under; the context reads the environment it is given, never
+  `process.env` itself. A value a variable does not take now fails with an error that names the
+  variable and its values (`readEnvChoice`, SW-59 item 3); the text for a missing API key stays.
+  The MCP server process creates its context with an empty environment: its data file comes from
+  its arguments, and it runs no agent.
+- **The database file.** `DatabaseModule.forRootAsync({ imports, inject, useFactory })` gets the
+  file from a factory. `PlayModule` takes the entry point's `dataFile` or the configured data
+  directory's `codex-dm.sqlite`. Every connection now sets `busy_timeout` (5 s) and the WAL journal
+  mode next to `foreign_keys` (SW-28), because the MCP server process writes to the same file as
+  the app; `database.concurrency.spec.ts` holds the write lock in a worker thread to prove that a
+  write waits for it, and fails without the timeout.
+- **Releasing.** The facade, a standalone live session, the MCP tool server and each module example
+  close their context when they close, and when their setup or a startup check fails (SW-71). The
+  MCP server process closes it when Codex closes its stdin. The `AgentRuntime` holds nothing to
+  release; it goes with the context (SW-55).
+- **Specs.** `openAppScope(dataFile)` in `@storywarden/play/testing` builds an app scope on a
+  migrated connection without a context, for specs that seed rows or read what the code under test
+  wrote; `openToolRegistry` and `closeToolRegistries` track the registries a spec opens.
+- **Domain bases.** `AggregateRoot` takes the aggregate's id; `VersionedAggregateRoot` takes any
+  event, because TypeScript accepts its `loadFromHistory(recordedEvents)` override of the base
+  method only for the base event type. Their constructors and that of `ValueObject` are public, so
+  a subclass without its own parameters needs no constructor (`no-useless-constructor`). The
+  entity base waits for SW-91 (1.5).
+- **Bundles.** Nest is part of every bundle: `DatabaseModule`'s decorators run when
+  `@storywarden/core/database` loads, even in module-check. The TUI keeps `@nestjs/common` and
+  `@nestjs/core` external and module-check `@nestjs/common`, as their `package.json` files list;
+  the MCP server bundles Nest and keeps only the optional packages Nest loads on demand external
+  (`@nestjs/microservices`, `@nestjs/platform-express`, `@nestjs/websockets`, `class-transformer`,
+  `class-validator`).
+- **Test time.** The spike's estimate held: each Vitest worker now loads Nest's packages once, which
+  shows as a larger import share per project, and a context per test costs little. `npm test`
+  without the cache took 24.2 s for 1399 tests before and 20.7 s for 1433 tests after, on the same
+  machine.
 
 ### Where this spec adds to the spike
 

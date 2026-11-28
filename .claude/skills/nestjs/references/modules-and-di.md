@@ -81,8 +81,10 @@ export abstract class EncounterRepository {
 
 // infrastructure/persistence/drizzle/drizzle-encounter.repository.ts
 @Injectable()
-export class DrizzleEncounterRepository implements EncounterRepository {
-  constructor(private readonly db: DrizzleDatabase) {}
+export class DrizzleEncounterRepository extends EncounterRepository {
+  constructor(private readonly db: DrizzleDatabase) {
+    super();
+  }
   async findById(id: string): Promise<Encounter | null> { /* ... */ }
   async save(encounter: Encounter): Promise<void> { /* ... */ }
 }
@@ -94,8 +96,13 @@ providers: [{ provide: EncounterRepository, useClass: DrizzleEncounterRepository
 constructor(private readonly encounters: EncounterRepository) {}
 ```
 
-Use `implements`, not `extends`, on the implementation: the port has no behaviour to inherit,
-and `implements` keeps the implementation free of the port's prototype chain.
+In this repo the implementation `extends` the port. typescript-eslint's
+`no-unsafe-class-instance-assignment` (in `strictTypeChecked` since 8.74) reports any value used
+where an instance of a class is expected unless that class or a subclass created it, so an
+implementation that only `implements` the port fails wherever it is passed as the port, and so
+does an object literal (a fake in a spec included: write a small subclass). The port has no
+constructor, so `extends` costs one `super()` call. A value Nest provides under a class token is an
+instance of that class for the same reason.
 
 The Nest docs recommend exactly this ("Abstract classes, unlike interfaces, exist at runtime.
 You can use an abstract class as both the TypeScript contract and the DI token").

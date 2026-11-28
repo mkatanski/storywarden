@@ -6,7 +6,7 @@ The dependency rules keep the boundary: core may import only shared (`docs/archi
 
 ## 1. Implement `AgentRuntime`
 
-Create `libs/core/src/ai/adapters/<provider>/` and export a factory that returns an `AgentRuntime`:
+Create `libs/core/src/ai/adapters/<provider>/` with a class that extends the abstract class `AgentRuntime`, as `CodexRuntime` in `adapters/codex/codex-runtime.ts` does. It extends rather than implements the port: the lint rule `@typescript-eslint/no-unsafe-class-instance-assignment` rejects any other value where an `AgentRuntime` is expected. It provides:
 
 - `description`: `{ provider, model }`. The session shows the model (`LiveSession.model`).
 - `openSession(spec)`: returns an `AgentSession` whose `run(input)` sends one input, lets the model call tools until it is done, and returns its final text as is, even when it is empty. The GM decides what an empty reply means.
@@ -27,9 +27,9 @@ Then register them in `libs/core/src/ai/ai-config.ts`: add the env values to the
 ## 3. Add the union member and the factory entry
 
 - Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `libs/core/src/ai/ai-config.ts`.
-- Add an entry for the provider to `RUNTIME_FACTORIES` in `libs/core/src/ai/create-agent-runtime.ts`. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
+- Add an entry for the provider to `RUNTIME_FACTORIES` in `libs/core/src/ai/create-agent-runtime.ts`, which builds the adapter from its config. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
 
-`createAgentRuntime(config.ai)` is the only place that picks an adapter. The facade creates one runtime per `openStorywarden` call and hands it to every session and studio.
+`createAgentRuntime(config.ai)` is the only place that picks an adapter. `AiModule` (`libs/core/src/ai/ai.module.ts`) provides its result as the `AgentRuntime` of the application context, built from the `AppConfig` that `ConfigModule` reads from the environment. One context serves a process: the facade (`openStorywarden`) hands its runtime to every session and studio it opens.
 
 ## 4. Choose a tool path
 
@@ -52,7 +52,7 @@ The port never passes conversation history. A stateful adapter may keep its own 
 
 - Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, the empty reply passed through, and `generate` with a valid and an invalid reply.
 - Test the config reader like `libs/core/src/config/env.spec.ts`.
-- Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`.
+- Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`, which they pass as `agentRuntime`; `AiModule` then provides it instead of the configured adapter.
 - If the adapter uses `mcpStdio`, an end-to-end test like `apps/mcp-server-e2e/src/golden-session.spec.ts` can drive it through the real MCP process with a scripted client.
 
 ## 8. Mapping notes (untested pointers)
