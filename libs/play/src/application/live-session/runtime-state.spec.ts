@@ -10,7 +10,7 @@ import {
   buildDefaultCampaignPolicyFileContents,
   SqliteCampaignRepository
 } from '@storywarden/campaigns/testing';
-import { SqliteCombatStateRepository } from '@storywarden/combat/testing';
+import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   DrizzleCharacterDerivedStateRepository,
   DrizzleCharacterRepository,
@@ -20,8 +20,8 @@ import {
 } from '@storywarden/characters/testing';
 import {
   createScriptedAgentRuntime,
-  gameDatabaseOn,
-  drizzleDatabaseOn
+  drizzleDatabaseOn,
+  gameDatabaseOn
 } from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
@@ -566,7 +566,7 @@ describe('createLiveSession', () => {
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
-    const combatState = new SqliteCombatStateRepository(database);
+    const combatState = new DrizzleCombatStateRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
     const entities = new DrizzleEncounterEntityRepository(drizzle);

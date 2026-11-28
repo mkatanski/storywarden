@@ -23,8 +23,8 @@ import {
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
-import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';
+import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
 import { CombatService } from '../application/combat.service';
 import type { CombatDefinitionsDocument } from '../domain/combat.types';
 import { CombatProjector } from '../application/combat-projector';
@@ -46,8 +46,8 @@ export function seedCombatService(input: { definitions?: CombatDefinitionsDocume
   const transaction = transactionRunnerOn(db);
   const turns = new DrizzleTurnRepository(drizzle);
   const eventLog = new DrizzleEventLogRepository(drizzle);
-  const progression = new SqliteProgressionRepository(database);
-  const combatState = new SqliteCombatStateRepository(database);
+  const progression = new DrizzleProgressionRepository(drizzle);
+  const combatState = new DrizzleCombatStateRepository(drizzle);
   const characters = new DrizzleCharacterRepository(drizzle);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',

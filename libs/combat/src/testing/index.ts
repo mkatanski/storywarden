@@ -3,5 +3,5 @@
 export { CombatPortsModule } from './combat-ports';
 export { CombatProjector } from '../application/combat-projector';
 export { combatPin, createCombatDefinitions, StaticCombatSystemSource } from './combat-systems';
-export { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
-export { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
+export { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
+export { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';

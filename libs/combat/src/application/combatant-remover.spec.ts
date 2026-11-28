@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { SqliteCombatStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
 import { CombatantRemover } from './combatant-remover';
-import { gameDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
 import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
 
 const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
@@ -28,7 +28,7 @@ function combatant(combatantId: string, subject: typeof wolf | typeof hero) {
 function createEncounter(activeCombatantId: string | null) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
+  const database = drizzleDatabaseOn(db);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -36,7 +36,7 @@ function createEncounter(activeCombatantId: string | null) {
     systemModuleVersion: '0.2.0'
   });
   const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-  const state = new SqliteCombatStateRepository(database);
+  const state = new DrizzleCombatStateRepository(database);
   const encounter = {
     encounterId: 'enc_1',
     sessionId,
