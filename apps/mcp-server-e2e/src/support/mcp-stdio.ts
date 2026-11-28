@@ -8,10 +8,10 @@ import { expect } from '@storywarden/shared/testing';
 import type { createLiveSession } from '@storywarden/play/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
-  SqliteCampaignRepository,
+  DrizzleCampaignRepository,
   buildDefaultCampaignPolicyFileContents
 } from '@storywarden/campaigns/testing';
-import { gameDatabaseOn, migrateTheLegacyWay } from '@storywarden/core/testing';
+import { migrateTheLegacyWay, drizzleDatabaseOn } from '@storywarden/core/testing';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a
@@ -70,7 +70,7 @@ export async function createCampaignDataDir(
   } else {
     runMigrations(db);
   }
-  new SqliteCampaignRepository(gameDatabaseOn(db)).ensure({
+  new DrizzleCampaignRepository(drizzleDatabaseOn(db)).ensure({
     id: STDIO_CAMPAIGN_ID,
     name: campaignName,
     playMode: 'solo',

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { NarrativeContextService } from './narrative-context.service';
 import type { NarrativeConsequenceRepository } from './ports/narrative-consequence.repository';
 import type { NarrativeThreadRepository } from './ports/narrative-thread.repository';
 import type { RelationshipStateRepository } from './ports/relationship-state.repository';
-import { SqliteNarrativeConsequenceRepository } from '../infrastructure/persistence/sqlite-narrative-consequence.repository';
-import { SqliteNarrativeThreadRepository } from '../infrastructure/persistence/sqlite-narrative-thread.repository';
-import { SqliteRelationshipStateRepository } from '../infrastructure/persistence/sqlite-relationship-state.repository';
+import { DrizzleNarrativeConsequenceRepository } from '../infrastructure/persistence/drizzle-narrative-consequence.repository';
+import { DrizzleNarrativeThreadRepository } from '../infrastructure/persistence/drizzle-narrative-thread.repository';
+import { DrizzleRelationshipStateRepository } from '../infrastructure/persistence/drizzle-relationship-state.repository';
 
 const campaign: CampaignContext = {
   campaignId: 'campaign-1',
@@ -22,14 +22,14 @@ type Listings = {
   threads: Pick<NarrativeThreadRepository, 'listByCampaign'>;
 };
 
-/** The service over SQLite repositories whose campaign listings return the rows of `listings`. */
+/** The service over Drizzle repositories whose campaign listings return the rows of `listings`. */
 function serviceListing(listings: Listings) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
-  const relationships = new SqliteRelationshipStateRepository(database);
-  const consequences = new SqliteNarrativeConsequenceRepository(database);
-  const threads = new SqliteNarrativeThreadRepository(database);
+  const drizzle = drizzleDatabaseOn(db);
+  const relationships = new DrizzleRelationshipStateRepository(drizzle);
+  const consequences = new DrizzleNarrativeConsequenceRepository(drizzle);
+  const threads = new DrizzleNarrativeThreadRepository(drizzle);
 
   vi.spyOn(relationships, 'listByCampaign').mockImplementation((campaignId) =>
     listings.relationships.listByCampaign(campaignId)

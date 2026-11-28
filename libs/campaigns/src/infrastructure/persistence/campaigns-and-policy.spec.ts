@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository } from './sqlite-campaign.repository';
-import { SqlitePolicyVersionRepository } from './sqlite-policy-version.repository';
-import { SqliteSessionRepository } from './sqlite-session.repository';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
+import { DrizzlePolicyVersionRepository } from './drizzle-policy-version.repository';
+import { DrizzleSessionRepository } from './drizzle-session.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 describe('game repositories', () => {
   it('stores system module pinning and locale on campaigns', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
-    const campaigns = new SqliteCampaignRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const drizzle = drizzleDatabaseOn(db);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
 
     campaigns.ensure({
       id: 'camp-1',
@@ -46,7 +46,7 @@ describe('game repositories', () => {
     (method) => {
       const db = createDatabase(':memory:');
       runMigrations(db);
-      const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+      const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
 
       db.exec(
         `CREATE TRIGGER fail_policy_seed BEFORE INSERT ON campaign_policy_versions
@@ -71,10 +71,10 @@ describe('game repositories', () => {
   it('keeps campaign and lifecycle activation in sync across activation paths', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -158,10 +158,10 @@ describe('game repositories', () => {
   it('keeps a single active policy version and rejects missing activation targets', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -208,10 +208,10 @@ describe('game repositories', () => {
   it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -260,10 +260,10 @@ describe('game repositories', () => {
   it('lists campaigns and enforces one open session per campaign', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
+    const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
 
     const ashfallId = campaigns.create({
       name: 'Ashfall',

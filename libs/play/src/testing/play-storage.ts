@@ -10,7 +10,7 @@ import {
   DrizzleExplanationRepository,
   DrizzleTurnRepository
 } from '@storywarden/audit/testing';
-import { SqliteRulesRepository } from '@storywarden/rules/testing';
+import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
 import { CombatantRemover, CombatService } from '@storywarden/combat';
@@ -41,7 +41,7 @@ export function openPlayStorage(dataFile: string) {
   const drizzle = drizzleDatabaseOn(database.connection);
   const transaction = transactionRunnerOn(database.connection);
   const eventLog = new DrizzleEventLogRepository(drizzle);
-  const rules = new SqliteRulesRepository(database);
+  const rules = new DrizzleRulesRepository(drizzle);
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
   const rulesLookups = new RegistryCharacterRulesLookups(systems, advancementProviders);
@@ -59,7 +59,7 @@ export function openPlayStorage(dataFile: string) {
     combatantRemoval: new CombatantRemover(combatState)
   });
   const campaign = createCampaignProviders({
-    database,
+    drizzle,
     databaseOptions,
     eventLog,
     characterScope: characters.characterScope
@@ -90,7 +90,7 @@ export function openPlayStorage(dataFile: string) {
     ),
     campaign,
     narrative: createNarrativeProviders({
-      database,
+      drizzle,
       transaction,
       eventLog,
       explanations,

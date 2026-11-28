@@ -3,15 +3,18 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { transactionRunnerOn, gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { transactionRunnerOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import {
+  DrizzleCampaignRepository,
+  DrizzleSessionRepository
+} from '@storywarden/campaigns/testing';
 import {
   DrizzleEventLogRepository,
   DrizzleExplanationRepository,
   DrizzleTurnRepository
 } from '@storywarden/audit/testing';
 import { NarrativeInfluenceService } from './narrative-influence.service';
-import { SqlitePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/sqlite-pending-narrative-influence.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from '../infrastructure/persistence/drizzle-pending-narrative-influence.repository';
 
 const influencePayloadSchema = z.object({
   stateIds: z.array(z.string()),
@@ -27,17 +30,16 @@ const STATE_ID = 'rel-seer-oracle';
 function seedPendingInfluence() {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
 
-  const campaignId = new SqliteCampaignRepository(database).create({
+  const campaignId = new DrizzleCampaignRepository(drizzle).create({
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = new SqliteSessionRepository(database).create({
+  const sessionId = new DrizzleSessionRepository(drizzle).create({
     campaignId,
     title: 'Session 1'
   });
@@ -45,7 +47,7 @@ function seedPendingInfluence() {
   const turn = turns.start({ sessionId, policyVersionId: 1 });
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const explanations = new DrizzleExplanationRepository(drizzle);
-  const pending = new SqlitePendingNarrativeInfluenceRepository(database);
+  const pending = new DrizzlePendingNarrativeInfluenceRepository(drizzle);
   const service = new NarrativeInfluenceService(
     transactionRunnerOn(db),
     eventLog,

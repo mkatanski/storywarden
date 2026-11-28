@@ -8,7 +8,7 @@ import { parseMcpServerArgs } from '../tool-server/launch';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
-  SqliteCampaignRepository
+  DrizzleCampaignRepository
 } from '@storywarden/campaigns/testing';
 import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
@@ -18,11 +18,7 @@ import {
   DrizzleRuntimeSubjectEffectRepository,
   DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import {
-  createScriptedAgentRuntime,
-  drizzleDatabaseOn,
-  gameDatabaseOn
-} from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups
@@ -254,10 +250,9 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
@@ -414,10 +409,9 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
     const campaignId = 'campaign-dnd-owned-refresh';
@@ -562,10 +556,9 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
     const combatState = new DrizzleCombatStateRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);

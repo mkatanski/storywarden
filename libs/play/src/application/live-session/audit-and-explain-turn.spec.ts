@@ -4,24 +4,20 @@ import { afterEach, describe, it } from 'vitest';
 import * as z from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
-import {
-  createScriptedAgentRuntime,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
-  SqliteCampaignRepository,
-  SqliteSessionRepository
+  DrizzleCampaignRepository,
+  DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
 import {
   DrizzleExplanationRepository,
   DrizzleTurnRepository,
   DrizzleEventLogRepository
 } from '@storywarden/audit/testing';
-import { SqlitePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
+import { DrizzlePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -349,15 +345,14 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
     const eventLog = new DrizzleEventLogRepository(drizzle);
     const explanations = new DrizzleExplanationRepository(drizzle);
-    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
+    const pendingNarrativeInfluences = new DrizzlePendingNarrativeInfluenceRepository(drizzle);
 
     campaigns.ensure({
       id: 'default-campaign',

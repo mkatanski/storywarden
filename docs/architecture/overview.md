@@ -77,7 +77,7 @@ Responsibilities:
 - `libs/combat/` (cadence: combat, initiative, travel, rest, progression)
 - `libs/narrative/`
 - `libs/rules/`
-- `libs/campaigns/src/infrastructure/persistence/sqlite-checkpoint.repository.ts`
+- `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
 - `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, and `ToolRegistries`, the registry over the tool providers of the application context)
 - `apps/mcp-server/src/` (`SessionTools`, the tools of the one session the process serves, `StdioServer`, which registers them with the MCP SDK, `server.ts` and the `main.ts` process entry point)

@@ -1,9 +1,9 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { gameDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import type { CompendiumRecord } from '@storywarden/rules';
-import { SqliteRulesRepository } from '@storywarden/rules/testing';
+import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { CompendiumBlueprints } from './compendium-blueprints';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
@@ -30,7 +30,7 @@ function record(data: unknown): CompendiumRecord {
 function blueprintsOver(entry: CompendiumRecord | null) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const rules = new SqliteRulesRepository(gameDatabaseOn(db));
+  const rules = new DrizzleRulesRepository(drizzleDatabaseOn(db));
   const getCompendiumEntry = vi
     .spyOn(rules, 'getCompendiumEntry')
     .mockImplementation((): CompendiumRecord | null => entry);

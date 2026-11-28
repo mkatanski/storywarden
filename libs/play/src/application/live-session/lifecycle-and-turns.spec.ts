@@ -4,22 +4,21 @@ import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../testing/live-session';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import {
+  DrizzleCampaignRepository,
+  DrizzleSessionRepository
+} from '@storywarden/campaigns/testing';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import {
-  SqliteNarrativeConsequenceRepository,
-  SqliteRelationshipStateRepository,
-  SqliteNarrativeThreadRepository
+  DrizzleNarrativeConsequenceRepository,
+  DrizzleRelationshipStateRepository,
+  DrizzleNarrativeThreadRepository
 } from '@storywarden/narrative/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { listCheckpointLabels } from '@storywarden/campaigns';
 import { gmSessionPaths } from './gm/paths';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
-import {
-  createScriptedAgentRuntime,
-  gameDatabaseOn,
-  drizzleDatabaseOn
-} from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
@@ -46,7 +45,7 @@ function readSessionStatus(dataDir: string, sessionId: string) {
   runMigrations(db);
 
   try {
-    return new SqliteSessionRepository(gameDatabaseOn(db)).get(sessionId)?.status;
+    return new DrizzleSessionRepository(drizzleDatabaseOn(db)).get(sessionId)?.status;
   } finally {
     db.close();
   }
@@ -251,7 +250,7 @@ describe('createLiveSession', () => {
     );
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const campaigns = new SqliteCampaignRepository(gameDatabaseOn(db));
+    const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
 
     expect(campaigns.get('default-campaign')).toEqual(
       expect.objectContaining({
@@ -359,12 +358,11 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
     const characters = new DrizzleCharacterRepository(drizzle);
-    const relationships = new SqliteRelationshipStateRepository(database);
-    const consequences = new SqliteNarrativeConsequenceRepository(database);
-    const threads = new SqliteNarrativeThreadRepository(database);
+    const relationships = new DrizzleRelationshipStateRepository(drizzle);
+    const consequences = new DrizzleNarrativeConsequenceRepository(drizzle);
+    const threads = new DrizzleNarrativeThreadRepository(drizzle);
 
     characters.upsert({
       id: 'pc_1',

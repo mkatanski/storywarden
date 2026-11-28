@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
-  SqliteCampaignRepository,
-  SqlitePolicyVersionRepository,
-  SqliteSessionRepository
+  DrizzleCampaignRepository,
+  DrizzlePolicyVersionRepository,
+  DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
-import { SqlitePendingNarrativeInfluenceRepository } from './sqlite-pending-narrative-influence.repository';
+import { DrizzlePendingNarrativeInfluenceRepository } from './drizzle-pending-narrative-influence.repository';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
-import { gameDatabaseOn, drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 
 describe('game repositories', () => {
   it('stores policy version metadata and turn-linked event ids', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const eventLog = new DrizzleEventLogRepository(drizzle);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
 
     const campaignId = campaigns.create({
@@ -138,14 +137,13 @@ describe('game repositories', () => {
   it('persists pending narrative influences durably until finalization', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
     const events = new DrizzleEventLogRepository(drizzle);
-    const pendingNarrativeInfluences = new SqlitePendingNarrativeInfluenceRepository(database);
+    const pendingNarrativeInfluences = new DrizzlePendingNarrativeInfluenceRepository(drizzle);
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -193,7 +191,7 @@ describe('game repositories', () => {
       summary: 'The omen redirects the party.'
     });
 
-    expect(new SqlitePendingNarrativeInfluenceRepository(database).listByTurn(turn.id)).toEqual([
+    expect(new DrizzlePendingNarrativeInfluenceRepository(drizzle).listByTurn(turn.id)).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
         turnId: turn.id,
@@ -206,7 +204,7 @@ describe('game repositories', () => {
     ]);
 
     expect(
-      new SqlitePendingNarrativeInfluenceRepository(database).listFinalizableBySession(sessionId)
+      new DrizzlePendingNarrativeInfluenceRepository(drizzle).listFinalizableBySession(sessionId)
     ).toEqual([
       expect.objectContaining({
         explanationRef: 'exp-1',
@@ -220,23 +218,22 @@ describe('game repositories', () => {
       })
     ]);
 
-    expect(new SqlitePendingNarrativeInfluenceRepository(database).deleteByTurn(turn.id)).toEqual(
+    expect(new DrizzlePendingNarrativeInfluenceRepository(drizzle).deleteByTurn(turn.id)).toEqual(
       expect.objectContaining({
         changes: 1
       })
     );
-    expect(new SqlitePendingNarrativeInfluenceRepository(database).listByTurn(turn.id)).toEqual([]);
+    expect(new DrizzlePendingNarrativeInfluenceRepository(drizzle).listByTurn(turn.id)).toEqual([]);
   });
 
   it('rejects starting turns on draft or superseded policy versions', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
 
     const campaignId = campaigns.create({
@@ -296,13 +293,12 @@ describe('game repositories', () => {
   it('validates turn and event linkage before persisting', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const database = gameDatabaseOn(db);
     const drizzle = drizzleDatabaseOn(db);
 
-    const campaigns = new SqliteCampaignRepository(database);
-    const sessions = new SqliteSessionRepository(database);
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const sessions = new DrizzleSessionRepository(drizzle);
     const eventLog = new DrizzleEventLogRepository(drizzle);
-    const policyVersions = new SqlitePolicyVersionRepository(database);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const turns = new DrizzleTurnRepository(drizzle);
 
     const campaignId = campaigns.create({
