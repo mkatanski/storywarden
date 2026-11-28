@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   charactersCampaign,
-  FileSystemCharacterCreationConfigs,
-  FileSystemCharacterSchemas,
+  ModuleCharacterCreation,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
-import {
-  CharacterCreationService,
-  createCharacterSchemaValidator,
-  type CharactersSystem
-} from '@storywarden/characters';
+import { createCharacterSchemaValidator, type CharactersSystem } from '@storywarden/characters';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { defined } from '@storywarden/shared/testing';
 import {
@@ -25,14 +20,11 @@ const campaign = charactersCampaign('cmp_1', {
   system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
 });
 
-/** The creation service over the character schema and creation config of `system`. */
+/** The creation rules over the character schema and creation config of `system`. */
 function creationServiceFor(system: CharactersSystem) {
   const systems = new StaticCharactersSystemSource(system);
 
-  return new CharacterCreationService(
-    new FileSystemCharacterSchemas(systems),
-    new FileSystemCharacterCreationConfigs(systems)
-  );
+  return new ModuleCharacterCreation(systems);
 }
 
 describe('dnd5e-basic module', () => {

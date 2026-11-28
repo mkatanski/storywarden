@@ -7,6 +7,7 @@ import { charactersSystem, StaticCharactersSystemSource } from '../../testing/ch
 import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
 import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectStateRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-state.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { defined } from '@storywarden/shared/testing';
 
@@ -108,7 +109,10 @@ function createContext() {
     character: defined(characters.get(characterId), 'seeded character'),
     effectRepo,
     resourceRepo,
-    projectionService: new CharacterStateProjectionService(resourceRepo, effectRepo, systems)
+    projectionService: new CharacterStateProjectionService(
+      new DrizzleRuntimeSubjectStateRepository(drizzle),
+      systems
+    )
   };
 }
 

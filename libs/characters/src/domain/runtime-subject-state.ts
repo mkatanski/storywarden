@@ -2,25 +2,32 @@ import { AggregateRoot, type RuntimeSubjectRef } from '@storywarden/shared/domai
 import { AppliedEffect, type AppliedEffectState } from './applied-effect';
 import type {
   EffectDefinition,
+  EffectsDocument,
   RecoveryDefinition,
-  RecoveryResourceChange
+  RecoveryResourceChange,
+  ResourcesDocument
 } from './character-state.types';
 import { EffectNotFoundError } from './effect-not-found.error';
+import { CharacterStateReconciledEvent } from './events/character-state-reconciled.event';
 import { EffectAppliedEvent } from './events/effect-applied.event';
 import { EffectDurationChangedEvent } from './events/effect-duration-changed.event';
 import { EffectEndedEvent, type EffectEnding } from './events/effect-ended.event';
 import { RecoveryAppliedEvent } from './events/recovery-applied.event';
+import { ResourceReconciledEvent } from './events/resource-reconciled.event';
 import { ResourceStateChangedEvent } from './events/resource-state-changed.event';
 import { ExclusiveSlotOccupiedError } from './exclusive-slot-occupied.error';
 import { InvalidEffectDurationError } from './invalid-effect-duration.error';
 import { ResourceStateNotFoundError } from './resource-state-not-found.error';
 import type {
   ApplyEffectResult,
+  CharacterSheetView,
+  CharacterStateReconciliation,
   EffectExpiryEvaluation,
   RecoveryApplicationResult,
   RemoveEffectResult,
   ResourceMutationResult
 } from './runtime-subject-state.types';
+import { assertReconcilable, planReconciliation } from './state-reconciliation';
 import { SubjectResource, type SubjectResourceState } from './subject-resource';
 import { EffectDuration } from './value-objects/effect-duration';
 import type { ExpiryContext } from './value-objects/expiry-context';
@@ -32,10 +39,12 @@ import { RuntimeSubject } from './value-objects/runtime-subject';
 /** Every event `RuntimeSubjectState` applies. */
 export type RuntimeSubjectStateEvent =
   | ResourceStateChangedEvent
+  | ResourceReconciledEvent
   | EffectAppliedEvent
   | EffectEndedEvent
   | EffectDurationChangedEvent
-  | RecoveryAppliedEvent;
+  | RecoveryAppliedEvent
+  | CharacterStateReconciledEvent;
 
 /** An applied effect, with the active effect it superseded in its exclusive slot. */
 export type EffectApplicationOutcome = {
@@ -51,8 +60,9 @@ function nowIso(): string {
 /**
  * The runtime state of one subject, a character or an encounter entity: the resources it holds and
  * the effects applied to it. It spends, restores and sets resources within their pools, applies
- * effects under their exclusive slots, removes and expires them, counts their durations down, and
- * applies recoveries, and it records each change as an event in the order it happened. The
+ * effects under their exclusive slots, removes and expires them, counts their durations down,
+ * applies recoveries and reconciles a character's resources with its sheet, and it records each
+ * change as an event in the order it happened. The
  * repository writes what those events changed, in that order.
  */
 export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent> {
@@ -303,12 +313,63 @@ export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent>
     return result;
   }
 
+  /**
+   * Brings the character's resources in line with the module's definitions and its sheet, as
+   * `planReconciliation` works out, writing every defined resource; it refuses a state that holds
+   * resources or active effects the module no longer defines.
+   */
+  reconcile(
+    definitions: { resources: ResourcesDocument; effects: EffectsDocument },
+    sheet: CharacterSheetView,
+    trigger: CharacterStateReconciliation['trigger']
+  ): CharacterStateReconciliation {
+    assertReconcilable(
+      definitions,
+      [...this.resources.keys()],
+      this.activeEffects().map((effect) => effect.effectId)
+    );
+
+    const { pools, reconciliation } = planReconciliation(
+      definitions.resources,
+      this.resources,
+      sheet,
+      trigger
+    );
+
+    for (const pool of pools) {
+      this.apply(
+        new ResourceReconciledEvent(
+          this.subject.toRef(),
+          pool.resourceId,
+          pool.currentValue,
+          pool.maxValue,
+          pool.visibility
+        )
+      );
+    }
+
+    this.apply(new CharacterStateReconciledEvent(this.subject.toRef().id, reconciliation));
+    return reconciliation;
+  }
+
   protected onResourceStateChangedEvent({ change }: ResourceStateChangedEvent): void {
     const resource = this.resource(change.resourceId);
 
     this.resources.set(
       resource.id,
       resource.withPool(ResourcePool.of(change.after.currentValue, change.after.maxValue))
+    );
+  }
+
+  protected onResourceReconciledEvent(event: ResourceReconciledEvent): void {
+    this.resources.set(
+      event.resourceId,
+      SubjectResource.of({
+        resourceId: event.resourceId,
+        currentValue: event.currentValue,
+        maxValue: event.maxValue,
+        visibility: event.visibility
+      })
     );
   }
 

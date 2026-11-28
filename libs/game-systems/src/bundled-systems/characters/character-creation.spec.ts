@@ -4,15 +4,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import {
-  CharacterCreationService,
-  CreationStepHasNoOptionsError,
-  type CharactersSystem
-} from '@storywarden/characters';
+import type { CharactersSystem } from '@storywarden/characters';
 import {
   charactersCampaign,
-  FileSystemCharacterCreationConfigs,
-  FileSystemCharacterSchemas,
+  CreationStepHasNoOptionsError,
+  ModuleCharacterCreation,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
@@ -36,19 +32,16 @@ function loadExampleFantasySystem() {
   );
 }
 
-/** The creation service over the character schema and creation config of `system`. */
+/** The creation rules over the character schema and creation config of `system`. */
 function creationServiceFor(system: CharactersSystem) {
   const systems = new StaticCharactersSystemSource(system);
 
-  return new CharacterCreationService(
-    new FileSystemCharacterSchemas(systems),
-    new FileSystemCharacterCreationConfigs(systems)
-  );
+  return new ModuleCharacterCreation(systems);
 }
 
 const campaign = charactersCampaign('cmp_1');
 
-describe('CharacterCreationService', () => {
+describe('character creation', () => {
   const exampleModuleRoot = fileURLToPath(
     new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );

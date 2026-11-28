@@ -1,20 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
-  CharacterCreationService,
-  CharacterReconciliationRecorder,
-  CharacterScope,
-  CharacterService,
-  CreationStepHasNoOptionsError,
+  AnswerCreationStepCommand,
+  CreateCharacterCommand,
+  ExportCharacterCommand,
+  ImportCharacterCommand,
+  ListCharactersQuery,
+  ReloadCharacterCommand,
+  StartCharacterDraftCommand,
   type CharacterCreationDraft,
-  type CharacterStateReconciliation,
   type SuggestCharacterCreation
 } from '@storywarden/characters';
-import { EventLogRepository } from '@storywarden/audit';
-import { TransactionRunner } from '@storywarden/core/database';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import type { CampaignCharacters } from '../api/handles.types';
 import type { CharacterDraftView } from '../api/views.types';
-import { commitCharacterReconciliation } from './character-persistence';
 
 /** The campaign whose characters a handle works on, and the session it records its events in. */
 export type CampaignCharactersInput = {
@@ -37,97 +36,42 @@ function toDraftView(draft: CharacterCreationDraft): CharacterDraftView {
 }
 
 /**
- * Hands out the character operations of a campaign. With a session, every write records its audit
- * events; without one (before the first session) nothing is written to the event log.
+ * Hands out the character operations of a campaign, each a characters command or query the player
+ * asks for. With a session, every write records its audit events; without one (before the first
+ * session) nothing is written to the event log.
  */
 @Injectable()
 export class CharacterHandles {
   constructor(
-    private readonly transaction: TransactionRunner,
-    private readonly characterService: CharacterService,
-    private readonly creationService: CharacterCreationService,
-    private readonly characterScope: CharacterScope,
-    private readonly reconciliationRecorder: CharacterReconciliationRecorder,
-    private readonly eventLog: EventLogRepository
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   /** The `CampaignCharacters` handle of one campaign; it keeps the campaign's active draft. */
   forCampaign({ campaign, suggest, session }: CampaignCharactersInput): CampaignCharacters {
-    const {
-      transaction,
-      characterService,
-      creationService,
-      characterScope,
-      reconciliationRecorder,
-      eventLog
-    } = this;
+    const { commandBus, queryBus } = this;
     let activeDraft: CharacterCreationDraft | null = null;
 
-    const appendEvent = (kind: string, payload: Record<string, unknown>) => {
-      if (session) {
-        eventLog.append(session.sessionId, kind, payload);
-      }
-    };
-
-    const reconciled = (characterId: string, reconciliation: CharacterStateReconciliation) => {
-      if (session) {
-        reconciliationRecorder.record(session, { characterId, reconciliation });
-      }
-    };
-
-    const persistDraft = (draft: CharacterCreationDraft) =>
-      commitCharacterReconciliation(
-        transaction,
-        () => characterService.persistCompletedDraft(campaign, { draft }),
-        ({ characterId, reconciliation }) => {
-          appendEvent('character_created', {
-            characterId,
-            draftId: draft.draftId
-          });
-          reconciled(characterId, reconciliation);
-        }
-      ).characterId;
-
-    const applyStep = async (draft: CharacterCreationDraft, stepId: string, selection: string) => {
-      try {
-        return await Promise.resolve(
-          creationService.applyChoice(campaign, { draft, stepId, optionId: selection })
-        );
-      } catch (error) {
-        if (!(error instanceof CreationStepHasNoOptionsError)) {
-          throw error;
-        }
-
-        return creationService.applyValue(campaign, { draft, stepId, value: selection });
-      }
-    };
+    const firstCharacterId = async () =>
+      (await queryBus.execute(new ListCharactersQuery(campaign, 'all'))).at(0)?.id;
 
     return {
-      list: () => characterScope.listSummaries(campaign),
-      hasPlayableCharacter: () => characterScope.listPlayableSummaries(campaign).length > 0,
+      list: () => queryBus.execute(new ListCharactersQuery(campaign, 'all')),
+      hasPlayableCharacter: async () =>
+        (await queryBus.execute(new ListCharactersQuery(campaign, 'playable'))).length > 0,
       activeDraft: () => (activeDraft ? toDraftView(activeDraft) : null),
-      importTemplate: (templateId) => {
-        const { characterId } = commitCharacterReconciliation(
-          transaction,
-          () => characterService.importLibraryCharacter(campaign, { templateId }),
-          ({ characterId, reconciliation }) => {
-            appendEvent('character_imported', {
-              characterId,
-              templateId
-            });
-            reconciled(characterId, reconciliation);
-          }
+      importTemplate: async (templateId) => {
+        const { characterId } = await commandBus.execute(
+          new ImportCharacterCommand(campaign, session, templateId)
         );
 
         return { characterId };
       },
       startDraft: async (seedPrompt) => {
-        const draft = await creationService.startDraft(campaign, { seedPrompt, suggest });
+        const draft = await commandBus.execute(
+          new StartCharacterDraftCommand(campaign, session, seedPrompt, suggest)
+        );
         activeDraft = draft;
-        appendEvent('character_creation_started', {
-          currentStepId: draft.currentStepId,
-          draftId: draft.draftId
-        });
 
         return toDraftView(draft);
       },
@@ -138,7 +82,9 @@ export class CharacterHandles {
           return { ok: false, error: { kind: 'no_active_draft' } };
         }
 
-        const next = await applyStep(activeDraft, stepId, selection);
+        const next = await commandBus.execute(
+          new AnswerCreationStepCommand(campaign, activeDraft, stepId, selection)
+        );
 
         if (next.currentStepId) {
           activeDraft = next;
@@ -146,46 +92,40 @@ export class CharacterHandles {
           return { ok: true, value: { status: 'continued', draft: toDraftView(next) } };
         }
 
-        const characterId = persistDraft(next);
+        const { characterId } = await commandBus.execute(
+          new CreateCharacterCommand(campaign, session, next)
+        );
         activeDraft = null;
 
         return { ok: true, value: { status: 'completed', characterId } };
       },
-      exportFirst: () => {
-        const characterId = characterScope.list(campaign)[0]?.id;
+      exportFirst: async () => {
+        const characterId = await firstCharacterId();
 
         if (!characterId) {
           return { ok: false, error: { kind: 'no_characters' } };
         }
 
-        const { filePath } = characterService.exportCharacter(campaign, { characterId });
-        appendEvent('character_exported', {
-          characterId,
-          filePath
-        });
+        const { filePath } = await commandBus.execute(
+          new ExportCharacterCommand(campaign, session, characterId, 'player')
+        );
 
         return { ok: true, value: { characterId, filePath } };
       },
-      reloadFirst: () => {
-        const characterId = characterScope.list(campaign)[0]?.id;
+      reloadFirst: async () => {
+        const characterId = await firstCharacterId();
 
         if (!characterId) {
           return { ok: false, error: { kind: 'no_characters' } };
         }
 
-        commitCharacterReconciliation(
-          transaction,
-          () => ({ characterId, ...characterService.reloadCharacter(campaign, { characterId }) }),
-          ({ reconciliation }) => {
-            appendEvent('character_reloaded', {
-              characterId
-            });
-            reconciled(characterId, reconciliation);
-          }
+        await commandBus.execute(
+          new ReloadCharacterCommand(campaign, session, characterId, 'player')
         );
+
+        const summaries = await queryBus.execute(new ListCharactersQuery(campaign, 'all'));
         const displayName =
-          characterScope.listSummaries(campaign).find((summary) => summary.id === characterId)
-            ?.displayName ?? characterId;
+          summaries.find((summary) => summary.id === characterId)?.displayName ?? characterId;
 
         return { ok: true, value: { characterId, displayName } };
       }

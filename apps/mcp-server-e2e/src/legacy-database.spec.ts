@@ -64,7 +64,7 @@ describe('a database from before the Drizzle migrations', () => {
       dataDir,
       agentRuntime: new CodexRuntime(loadConfig(env).ai, codex.createClient)
     });
-    const characterId = importCharacter(session, FIGHTER_TEMPLATE_ID);
+    const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
 
     codex.queueRuns(
       {

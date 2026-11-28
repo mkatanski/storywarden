@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CqrsModule } from '@nestjs/cqrs';
+import { CommandBus, CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -11,11 +11,11 @@ import { seedCampaign } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
   CharacterRulesLookups,
-  CharacterService,
   CharactersModule,
   CombatantRemoval,
   EncounterEntityRepository,
   EntityInstantiationService,
+  ImportCharacterCommand,
   OwnedRuntimeCollectionsService,
   type OwnedRuntimeCollectionsLookup
 } from '@storywarden/characters';
@@ -86,6 +86,8 @@ async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
       })
     ]
   }).compile();
+  // CqrsModule registers the handlers when the application bootstraps.
+  await moduleRef.init();
   openModules.push(moduleRef);
   const campaignId = seedCampaign(moduleRef.get<GameDatabase>(GameDatabase).connection, {
     name: 'Ashfall',
@@ -117,9 +119,9 @@ describe('CharactersModule', () => {
       );
       const campaign = charactersCampaign(campaignId);
       const ownedRuntimeCollections = moduleRef.get(OwnedRuntimeCollectionsService);
-      const { characterId } = moduleRef.get(CharacterService).importLibraryCharacter(campaign, {
-        templateId: 'apprentice-scout'
-      });
+      const { characterId } = await moduleRef
+        .get(CommandBus)
+        .execute(new ImportCharacterCommand(campaign, null, 'apprentice-scout'));
       const item = ownedRuntimeCollections.grantItem({
         owner: { kind: 'character', id: characterId },
         itemRef: { kind: 'item', id: 'shield' },

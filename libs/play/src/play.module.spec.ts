@@ -16,7 +16,7 @@ import { RulesRepository } from '@storywarden/rules';
 import {
   AdvancementProviders,
   CharacterRulesLookups,
-  CharacterService,
+  CharacterStateProjectionService,
   CharactersSystemSource,
   CombatantRemoval
 } from '@storywarden/characters';
@@ -178,7 +178,9 @@ describe('PlayModule', () => {
     expect(
       combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
     ).toEqual([]);
-    expect(app.get(CharacterService)).toBeInstanceOf(CharacterService);
+    expect(app.get(CharacterStateProjectionService)).toBeInstanceOf(
+      CharacterStateProjectionService
+    );
   });
 
   it("binds the character rules lookups to the registry's, or to the lookups it is given", async () => {

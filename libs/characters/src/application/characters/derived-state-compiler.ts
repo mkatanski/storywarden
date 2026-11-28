@@ -1,27 +1,30 @@
+import { Injectable } from '@nestjs/common';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView
-} from '../../ports/characters.ports';
-import type { CharactersSystem } from '../../ports/characters-system-source.port';
+} from '../ports/characters.ports';
+import type { CharactersSystem } from '../ports/characters-system-source.port';
+import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
-} from '../../../domain/character-summary';
-import type { RuntimeCharacterRecord } from '../../../domain/character.types';
-import type { CharacterServiceDeps } from './types';
-
-export type DerivedStateCompilerDeps = Pick<
-  CharacterServiceDeps,
-  'advancementDerivedStateService' | 'ownedRuntimeCollections' | 'rulesLookups'
->;
+} from '../../domain/character-summary';
+import type { RuntimeCharacterRecord } from '../../domain/character.types';
+import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import { OwnedRuntimeCollectionsService } from '../owned-collections/owned-runtime-collections.service';
 
 /**
  * Compiles a character's advancement-derived state when the campaign's pinned module enables it,
  * and builds the derived cache from it and the sheet summary.
  */
+@Injectable()
 export class DerivedStateCompiler {
-  constructor(private readonly deps: DerivedStateCompilerDeps) {}
+  constructor(
+    private readonly advancementDerivedStateService: AdvancementDerivedStateService,
+    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
+    private readonly rulesLookups: CharacterRulesLookups
+  ) {}
 
   /** `null` when the campaign's module has no advancement-derived state. */
   compileIfEnabled(
@@ -33,13 +36,13 @@ export class DerivedStateCompiler {
       runtimeCollections?: DerivedRuntimeCollectionsView;
     }
   ): CompiledCharacterDerivedState | null {
-    const service = this.deps.advancementDerivedStateService;
+    const service = this.advancementDerivedStateService;
 
     if (!service.isEnabled(campaign)) {
       return null;
     }
 
-    const lookup = this.deps.rulesLookups.advancementDerivedStateLookup(campaign.system);
+    const lookup = this.rulesLookups.advancementDerivedStateLookup(campaign.system);
 
     if (!lookup) {
       throw new Error(
@@ -61,7 +64,7 @@ export class DerivedStateCompiler {
     campaign: CampaignContext,
     characterId: string
   ): DerivedRuntimeCollectionsView {
-    const { ownedRuntimeCollections } = this.deps;
+    const { ownedRuntimeCollections } = this;
     const owner = { kind: 'character' as const, id: characterId };
 
     return {

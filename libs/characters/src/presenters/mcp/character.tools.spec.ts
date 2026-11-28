@@ -1,12 +1,12 @@
-import { describe, it, vi } from 'vitest';
-import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { afterEach, describe, it, vi } from 'vitest';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { CharacterScope } from '../../application/characters/character-scope';
-import type { ReloadCharacterResult } from '../../application/characters/character-service/types';
+import type { CharacterReload } from '../../application/characters/campaign-sheets';
 import { CharacterRepository } from '../../application/ports/character.repository';
 import { RuntimeSubjectResourceRepository } from '../../application/ports/runtime-subject-resource.repository';
 import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
@@ -16,9 +16,14 @@ import type {
   StoredRuntimeCharacter
 } from '../../domain/character.types';
 import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
+import { Character } from '../../domain/character';
+import { RuntimeSubjectState } from '../../domain/runtime-subject-state';
+import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
 import { CharacterTools } from './character.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+afterEach(closeCharacters);
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
@@ -90,31 +95,39 @@ class HiddenResources extends RuntimeSubjectResourceRepository {
 const session = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 /**
- * The character tools over the real character scope on the records above, and a real character
- * service whose YAML export and reload write no files: the spec replaces both.
+ * The character tools over their handlers, on the real character scope over the records above, and
+ * real campaign sheets whose YAML export and reload write no files: the spec replaces both.
  */
-function setup() {
+async function setup() {
   const characterScope = new CharacterScope(new RecordedCharacters());
-  const { characterService } = seedRuntimeState();
+  const seed = seedRuntimeState();
+  const { campaignSheets } = seed.providers;
   const exportCharacter = vi
-    .spyOn(characterService, 'exportCharacter')
-    .mockImplementation((_campaign: CampaignContext, { characterId }: { characterId: string }) => ({
+    .spyOn(campaignSheets, 'export')
+    .mockImplementation((_campaign, characterId) => ({
       filePath: `/tmp/campaign-1/${characterId}.yaml`
     }));
   const reloadCharacter = vi
-    .spyOn(characterService, 'reloadCharacter')
-    .mockImplementation((): ReloadCharacterResult => ({
+    .spyOn(campaignSheets, 'reload')
+    .mockImplementation((_campaign, characterId): CharacterReload => ({
       reconciliation,
-      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
+      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] },
+      character: Character.restore(scopedCharacter),
+      state: RuntimeSubjectState.restore({ kind: 'character', id: characterId }, [], [])
     }));
   const eventLog = createFakeEventLog();
   const transaction = new PassThroughTransactionRunner();
-  const tools = new CharacterTools(
-    characterScope,
-    characterService,
-    new CharacterReconciliationRecorder(eventLog, new HiddenResources()),
+  const { moduleRef } = await openCharacters({
+    providers: {
+      ...seed.providers,
+      characterScope,
+      reconciliationRecorder: new CharacterReconciliationRecorder(eventLog, new HiddenResources())
+    },
+    systems: seed.systems,
+    rulesLookups: seed.rulesLookups,
+    eventLog,
     transaction
-  );
+  });
 
   return {
     characterScope,
@@ -122,13 +135,15 @@ function setup() {
     eventLog,
     exportCharacter,
     reloadCharacter,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
+    registry: createToolRegistry([moduleRef.get(CharacterTools)], {
+      turnContextAvailable: true
+    }).forSession(session)
   };
 }
 
 describe('character tools', () => {
-  it('registers its tools in declaration order', () => {
-    expect(setup().registry.tools.map((tool) => tool.name)).toEqual([
+  it('registers its tools in declaration order', async () => {
+    expect((await setup()).registry.tools.map((tool) => tool.name)).toEqual([
       'list_characters',
       'export_character_yaml',
       'reload_character_yaml'
@@ -139,7 +154,7 @@ describe('character tools', () => {
     const summaries: CharacterSummary[] = [
       { id: 'pc-1', kind: 'player', displayName: 'Nim', summary: ['Scout'] }
     ];
-    const { registry, characterScope } = setup();
+    const { registry, characterScope } = await setup();
 
     vi.spyOn(characterScope, 'listSummaries').mockReturnValue(summaries);
     vi.spyOn(characterScope, 'require').mockImplementation(notStubbed('characterScope.require'));
@@ -150,16 +165,16 @@ describe('character tools', () => {
   });
 
   it('exports a scoped character for the active campaign', async () => {
-    const { registry, exportCharacter } = setup();
+    const { registry, exportCharacter } = await setup();
 
     await expect(
       registry.execute('export_character_yaml', { characterId: ' pc-1 ' })
     ).resolves.toEqual({ filePath: '/tmp/campaign-1/pc-1.yaml' });
-    expect(exportCharacter).toHaveBeenCalledWith(session, { characterId: 'pc-1' });
+    expect(exportCharacter).toHaveBeenCalledWith(session, 'pc-1');
   });
 
   it('rejects out-of-scope characters for export and reload', async () => {
-    const { registry, exportCharacter, reloadCharacter } = setup();
+    const { registry, exportCharacter, reloadCharacter } = await setup();
 
     await expect(
       registry.execute('export_character_yaml', { characterId: 'pc-x' })
@@ -172,14 +187,14 @@ describe('character tools', () => {
   });
 
   it('appends character_state_reconciled when reload changes runtime state', async () => {
-    const { eventLog, registry, reloadCharacter, transaction } = setup();
+    const { eventLog, registry, reloadCharacter, transaction } = await setup();
     const run = vi.spyOn(transaction, 'run');
 
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
     ).resolves.toEqual({ ok: true });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(reloadCharacter).toHaveBeenCalledWith(session, { characterId: 'pc-1' });
+    expect(reloadCharacter).toHaveBeenCalledWith(session, 'pc-1');
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
@@ -191,8 +206,8 @@ describe('character tools', () => {
     ]);
   });
 
-  it('rejects a whitespace-only character id before calling the character service', async () => {
-    const { registry, exportCharacter } = setup();
+  it('rejects a whitespace-only character id before exporting', async () => {
+    const { registry, exportCharacter } = await setup();
 
     await expect(registry.execute('export_character_yaml', { characterId: '  ' })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool export_character_yaml: /

@@ -38,6 +38,37 @@ export type RuntimeSubjectResourceStateRow = {
   updatedAt: string;
 };
 
+/** The parts of a character's sheet a resource's initial and maximum value can point into. */
+export type CharacterSheetView = {
+  moduleSheet: Record<string, unknown>;
+  derivedCache: Record<string, unknown>;
+};
+
+/**
+ * What bringing a character's resources in line with the pinned module and its sheet changed:
+ * the resources it initialized, and the existing ones whose value it clamped, whose maximum
+ * changed and whose visibility changed. `trigger` says what asked for it.
+ */
+export type CharacterStateReconciliation = {
+  trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';
+  initializedResources: string[];
+  clampedResources: Array<{
+    resourceId: string;
+    fromCurrentValue: number;
+    toCurrentValue: number;
+  }>;
+  maxValueChangedResources: Array<{
+    resourceId: string;
+    fromMaxValue: number;
+    toMaxValue: number;
+  }>;
+  visibilityChangedResources: Array<{
+    resourceId: string;
+    fromVisibility: Visibility;
+    toVisibility: Visibility;
+  }>;
+};
+
 /** How long an applied effect still lasts. */
 export type RuntimeDuration =
   | { kind: 'indefinite' }

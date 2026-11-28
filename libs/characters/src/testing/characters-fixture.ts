@@ -17,7 +17,19 @@ import {
 } from '@storywarden/core/testing';
 import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
+import { CampaignSheets } from '../application/characters/campaign-sheets';
+import { CharacterProjections } from '../application/characters/character-projections';
 import { CharacterScope } from '../application/characters/character-scope';
+import { DerivedStateCompiler } from '../application/characters/derived-state-compiler';
+import { NewCharacters } from '../application/characters/new-characters';
+import { AdvancementDerivedStateService } from '../application/advancement/advancement-derived-state.service';
+import { AnswerCreationStepHandler } from '../application/commands/answer-creation-step.handler';
+import { CreateCharacterHandler } from '../application/commands/create-character.handler';
+import { ExportCharacterHandler } from '../application/commands/export-character.handler';
+import { ImportCharacterHandler } from '../application/commands/import-character.handler';
+import { ReconcileCharactersHandler } from '../application/commands/reconcile-characters.handler';
+import { ReloadCharacterHandler } from '../application/commands/reload-character.handler';
+import { StartCharacterDraftHandler } from '../application/commands/start-character-draft.handler';
 import { ApplyEffectHandler } from '../application/commands/apply-effect.handler';
 import { ApplyRecoveryHandler } from '../application/commands/apply-recovery.handler';
 import { ExpireEffectsHandler } from '../application/commands/expire-effects.handler';
@@ -25,6 +37,10 @@ import { RemoveEffectHandler } from '../application/commands/remove-effect.handl
 import { RestoreResourceHandler } from '../application/commands/restore-resource.handler';
 import { SetResourceValueHandler } from '../application/commands/set-resource-value.handler';
 import { SpendResourceHandler } from '../application/commands/spend-resource.handler';
+import { CharacterCreationConfigs } from '../application/ports/character-creation-configs.port';
+import { CharacterRepository } from '../application/ports/character.repository';
+import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
+import { CharacterSchemas } from '../application/ports/character-schemas.port';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 import {
   CharactersSystemSource,
@@ -35,8 +51,12 @@ import { RuntimeSubjectResourceRepository } from '../application/ports/runtime-s
 import { RuntimeSubjectStateRepository } from '../application/ports/runtime-subject-state.repository';
 import { EvaluateEffectExpiryHandler } from '../application/queries/evaluate-effect-expiry.handler';
 import { GetRuntimeStateHandler } from '../application/queries/get-runtime-state.handler';
+import { ListCharactersHandler } from '../application/queries/list-characters.handler';
 import { CharacterEffectExpiry } from '../application/state/character-effect-expiry';
+import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
+import { CharacterStateProjectionService } from '../application/state/character-state-projection.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
+import { CharacterTools } from '../presenters/mcp/character.tools';
 import { EffectTools } from '../presenters/mcp/effect.tools';
 import { RecoveryTools } from '../presenters/mcp/recovery.tools';
 import { RuntimeStateTools } from '../presenters/mcp/runtime-state.tools';
@@ -48,16 +68,17 @@ import {
   StaticCharactersSystemSource
 } from './characters-systems';
 
-/** What `openRuntimeState` builds the handlers over: providers built with `new`, and their ports. */
-export type RuntimeStateInputs = {
+/** What `openCharacters` builds the handlers over: providers built with `new`, and their ports. */
+export type CharactersInputs = {
   providers: CharacterProviders;
   systems: CharactersSystemSource;
+  rulesLookups: CharacterRulesLookups;
   eventLog: EventLogRepository;
   transaction: TransactionRunner;
 };
 
-/** The runtime state handlers and tools of a spec, on an initialized testing module. */
-export type RuntimeStateFixture = {
+/** The characters handlers and tools of a spec, on an initialized testing module. */
+export type CharactersFixture = {
   moduleRef: TestingModule;
   commandBus: CommandBus;
   queryBus: QueryBus;
@@ -69,22 +90,37 @@ const openModules: TestingModule[] = [];
 const openDatabases: GameDb[] = [];
 
 /**
- * The runtime state command and query handlers on the buses of `CqrsModule`, with the runtime
- * state, effect and recovery tools, over the given providers, which a spec reaches through the same
- * instances. The module is initialized, so the buses know the handlers; `closeRuntimeState` closes
- * it.
+ * The characters command and query handlers on the buses of `CqrsModule`, with the character,
+ * runtime state, effect and recovery tools, over the given providers, which a spec reaches through
+ * the same instances. The module is initialized, so the buses know the handlers; `closeCharacters`
+ * closes it.
  */
-export async function openRuntimeState({
+export async function openCharacters({
   providers,
   systems,
+  rulesLookups,
   eventLog,
   transaction
-}: RuntimeStateInputs): Promise<RuntimeStateFixture> {
+}: CharactersInputs): Promise<CharactersFixture> {
   const moduleRef = await Test.createTestingModule({
     imports: [CqrsModule.forRoot()],
     providers: [
       { provide: CharacterScope, useValue: providers.characterScope },
+      { provide: CharacterRepository, useValue: providers.characters },
       { provide: CharactersSystemSource, useValue: systems },
+      { provide: CharacterRulesLookups, useValue: rulesLookups },
+      { provide: CharacterSchemas, useValue: providers.schemas },
+      { provide: CharacterCreationConfigs, useValue: providers.creationConfigs },
+      {
+        provide: AdvancementDerivedStateService,
+        useValue: providers.advancementDerivedStateService
+      },
+      { provide: CharacterStateProjectionService, useValue: providers.projectionService },
+      { provide: CharacterReconciliationRecorder, useValue: providers.reconciliationRecorder },
+      { provide: DerivedStateCompiler, useValue: providers.derivedStateCompiler },
+      { provide: NewCharacters, useValue: providers.newCharacters },
+      { provide: CampaignSheets, useValue: providers.campaignSheets },
+      { provide: CharacterProjections, useValue: providers.characterProjections },
       { provide: RuntimeSubjectStateRepository, useValue: providers.runtimeSubjectStates },
       { provide: RuntimeSubjectEffectRepository, useValue: providers.runtimeSubjectEffects },
       { provide: RuntimeSubjectResourceRepository, useValue: providers.runtimeSubjectResources },
@@ -101,6 +137,15 @@ export async function openRuntimeState({
       RemoveEffectHandler,
       ExpireEffectsHandler,
       ApplyRecoveryHandler,
+      ListCharactersHandler,
+      ImportCharacterHandler,
+      CreateCharacterHandler,
+      ExportCharacterHandler,
+      ReloadCharacterHandler,
+      ReconcileCharactersHandler,
+      StartCharacterDraftHandler,
+      AnswerCreationStepHandler,
+      CharacterTools,
       RuntimeStateTools,
       EffectTools,
       RecoveryTools
@@ -123,15 +168,15 @@ export async function openRuntimeState({
   };
 }
 
-/** Combat implements the port; no subject of a runtime state spec is in an encounter. */
+/** Combat implements the port; no subject of a characters spec is in an encounter. */
 class NoCombatants extends CombatantRemoval {
   override removeSubjectCombatants(): string[] {
     return [];
   }
 }
 
-/** The runtime state of a spec over a fresh database, from `openRuntimeStateSpec`. */
-export type RuntimeStateSpec = RuntimeStateFixture & {
+/** The characters context of a spec over a fresh database, from `openCharactersSpec`. */
+export type CharactersSpec = CharactersFixture & {
   db: GameDb;
   providers: CharacterProviders;
   /** The event log the handlers append to. */
@@ -143,10 +188,10 @@ export type RuntimeStateSpec = RuntimeStateFixture & {
 
 /**
  * A fresh in-memory database with a campaign pinned to `system`, whose player character `pc_1` is
- * in scope, a session of it, and the runtime state handlers over it (`openRuntimeState`). A spec
+ * in scope, a session of it, and the characters handlers over it (`openCharacters`). A spec
  * seeds the subjects' resources and effects through `providers`.
  */
-export async function openRuntimeStateSpec(system: CharactersSystem): Promise<RuntimeStateSpec> {
+export async function openCharactersSpec(system: CharactersSystem): Promise<CharactersSpec> {
   const db = createDatabase(':memory:');
   openDatabases.push(db);
   runMigrations(db);
@@ -155,16 +200,17 @@ export async function openRuntimeStateSpec(system: CharactersSystem): Promise<Ru
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const systems = new StaticCharactersSystemSource(system);
+  const rulesLookups = new StaticCharacterRulesLookups();
   const providers = createCharacterProviders({
     database: drizzle,
-    // No runtime state spec reads or writes a sheet file.
+    // Sheet files sit next to the database file; a spec that reads or writes one opens its own.
     databaseOptions: new DatabaseOptions(':memory:'),
     transaction,
     eventLog,
     rules: new DrizzleRulesRepository(drizzle),
     systems,
     advancementProviders: new StaticAdvancementProviders(),
-    rulesLookups: new StaticCharacterRulesLookups(),
+    rulesLookups,
     combatantRemoval: new NoCombatants()
   });
   const campaignId = seedCampaign(db, {
@@ -192,7 +238,7 @@ export async function openRuntimeStateSpec(system: CharactersSystem): Promise<Ru
     derivedCache: {}
   });
 
-  const fixture = await openRuntimeState({ providers, systems, eventLog, transaction });
+  const fixture = await openCharacters({ providers, systems, rulesLookups, eventLog, transaction });
 
   return {
     ...fixture,
@@ -205,10 +251,10 @@ export async function openRuntimeStateSpec(system: CharactersSystem): Promise<Ru
 }
 
 /**
- * Closes every testing module `openRuntimeState` opened, and the databases `openRuntimeStateSpec`
+ * Closes every testing module `openCharacters` opened, and the databases `openCharactersSpec`
  * opened; specs call it after each test.
  */
-export async function closeRuntimeState(): Promise<void> {
+export async function closeCharacters(): Promise<void> {
   await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
 
   for (const db of openDatabases.splice(0)) {

@@ -6,21 +6,21 @@ import { RecoveryAppliedEvent } from '../../domain/events/recovery-applied.event
 import { ResourceStateChangedEvent } from '../../domain/events/resource-state-changed.event';
 import { charactersSystem } from '../../testing/characters-systems';
 import {
-  closeRuntimeState,
-  openRuntimeStateSpec,
-  type RuntimeStateSpec
-} from '../../testing/runtime-state-fixture';
+  closeCharacters,
+  openCharactersSpec,
+  type CharactersSpec
+} from '../../testing/characters-fixture';
 import { ApplyRecoveryCommand } from './apply-recovery.command';
 import { ApplyRecoveryHandler } from './apply-recovery.handler';
 
-afterEach(closeRuntimeState);
+afterEach(closeCharacters);
 
 const pc1 = { kind: 'character', id: 'pc_1' } as const;
 const tenMinutes = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 
 /** `pc_1` with `stamina` 2/6 and an active `winded`, which the `breather` restores and removes. */
 async function openSpec() {
-  const spec = await openRuntimeStateSpec(
+  const spec = await openCharactersSpec(
     charactersSystem({
       resources: {
         resources: [
@@ -80,7 +80,7 @@ async function openSpec() {
 }
 
 /** The spec's session, counting how often its turn is read. */
-function countingTurnReads(spec: RuntimeStateSpec) {
+function countingTurnReads(spec: CharactersSpec) {
   const reads = { count: 0 };
   const session: SessionContext = {
     ...spec.session,

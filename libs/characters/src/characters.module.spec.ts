@@ -9,9 +9,7 @@ import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CharactersModule } from './characters.module';
 import { AdvancementDerivedStateService } from './application/advancement/advancement-derived-state.service';
-import { CharacterCreationService } from './application/characters/character-creation.service';
 import { CharacterScope } from './application/characters/character-scope';
-import { CharacterService } from './application/characters/character.service';
 import { ApplyEffectCommand } from './application/commands/apply-effect.command';
 import { SpendResourceCommand } from './application/commands/spend-resource.command';
 import { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
@@ -64,8 +62,6 @@ class CharactersConsumer {
     readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
     readonly entityInstantiation: EntityInstantiationService,
     readonly subjectSheets: RuntimeSubjectSheets,
-    readonly characterService: CharacterService,
-    readonly creationService: CharacterCreationService,
     readonly characterTools: CharacterTools,
     readonly ownedItemTools: OwnedItemTools,
     readonly powerTools: PowerTools,
@@ -156,8 +152,8 @@ describe('CharactersModule', () => {
     expect(consumer.runtimeSubjectResources).toBeInstanceOf(
       DrizzleRuntimeSubjectResourceRepository
     );
-    expect(consumer.characterService).toBeInstanceOf(CharacterService);
-    expect(consumer.creationService).toBeInstanceOf(CharacterCreationService);
+    expect(consumer.characterScope).toBeInstanceOf(CharacterScope);
+    expect(consumer.projection).toBeInstanceOf(CharacterStateProjectionService);
   });
 
   it('exports its seven tool classes, each listing its tools in declaration order', async () => {

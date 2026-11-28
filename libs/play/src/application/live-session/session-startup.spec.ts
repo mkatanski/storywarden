@@ -20,7 +20,7 @@ describe('SessionStartup', () => {
   it('indexes rules and reconciles only scoped characters at startup', async () => {
     const fixture = await createSessionFixture();
     const { app } = fixture;
-    const characterId = seedCharactersNeedingReconciliation(fixture);
+    const characterId = await seedCharactersNeedingReconciliation(fixture);
     const startup = app.get(SessionStartup);
 
     await startup.run(fixtureSession(fixture));
@@ -47,7 +47,7 @@ describe('SessionStartup', () => {
     let current: TurnMetadata | undefined = undefined;
     const session = fixtureSession(fixture, () => current);
 
-    seedCharactersNeedingReconciliation(fixture);
+    await seedCharactersNeedingReconciliation(fixture);
     current = { turnId: turn.id, policyVersionId: 1 };
     await app.get(SessionStartup).run(session);
 

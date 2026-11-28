@@ -133,7 +133,7 @@ describe('MCP server over stdio', () => {
 
   it('reads a character imported by the live session', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = importFighter(session);
+    const characterId = await importFighter(session);
 
     const { characters } = characterListSchema.parse(await callTool(client, 'list_characters', {}));
 
@@ -149,7 +149,7 @@ describe('MCP server over stdio', () => {
 
   it('persists a spent resource across tool calls', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = importFighter(session);
+    const characterId = await importFighter(session);
 
     const mutation = resourceMutationSchema.parse(
       await callTool(client, 'spend_resource', {
@@ -173,7 +173,7 @@ describe('MCP server over stdio', () => {
 
   it('records a hidden check in the owner audit but keeps public mechanics out of it', async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = importFighter(session);
+    const characterId = await importFighter(session);
 
     const check = await callTool(client, 'resolve_check', {
       profileId: 'ability_check',

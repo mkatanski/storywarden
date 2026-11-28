@@ -2,11 +2,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { INestApplicationContext } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
   CharacterRepository,
-  CharacterService,
+  ImportCharacterCommand,
   RuntimeSubjectResourceRepository
 } from '@storywarden/characters';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
@@ -71,11 +72,11 @@ export function fixtureSession(
 }
 
 /** Imports a scoped character and a copy pinned to an older module version, both without resources. */
-export function seedCharactersNeedingReconciliation({ app, campaign }: SessionFixture) {
+export async function seedCharactersNeedingReconciliation({ app, campaign }: SessionFixture) {
   const characters = app.get<CharacterRepository>(CharacterRepository);
-  const { characterId } = app.get(CharacterService).importLibraryCharacter(campaign, {
-    templateId: 'apprentice-scout'
-  });
+  const { characterId } = await app
+    .get(CommandBus)
+    .execute(new ImportCharacterCommand(campaign, null, 'apprentice-scout'));
   const imported = defined(characters.get(characterId));
 
   app

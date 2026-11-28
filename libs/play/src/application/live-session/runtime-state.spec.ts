@@ -52,7 +52,7 @@ describe('createLiveSession', () => {
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
-    const { characterId } = session.characters.importTemplate('apprentice-scout');
+    const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));

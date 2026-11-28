@@ -18,7 +18,7 @@ async function startSessionIfReady(
   onboarding: CampaignOnboarding,
   characterReply: string
 ): Promise<RouteResult> {
-  if (!onboarding.characters.hasPlayableCharacter()) {
+  if (!(await onboarding.characters.hasPlayableCharacter())) {
     return answer(characterReply);
   }
 
