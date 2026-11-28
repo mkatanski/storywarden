@@ -8,11 +8,6 @@ import { promiseTry } from '@storywarden/shared/util';
 import { FORCE_EXIT_HINT, THINKING_LABEL } from './text';
 import { waitForFrame } from './testing/wait-for-frame';
 
-type StubController = Pick<
-  TuiController,
-  'welcome' | 'getView' | 'getAvailableCommands' | 'submit'
->;
-
 const WELCOME = 'Welcome to the codex-dm test TUI.';
 
 /** The cursor block the input box draws after the typed text. */
@@ -21,7 +16,7 @@ const CURSOR = '\u2588';
 const system = (text: string): Reply => ({ role: 'system', text });
 const gm = (text: string): Reply => ({ role: 'gm', text });
 
-function makeIdleController(overrides: Partial<StubController> = {}): StubController {
+function makeIdleController(overrides: Partial<TuiController> = {}): TuiController {
   return {
     welcome: () => system(WELCOME),
     getView: () => ({
@@ -38,7 +33,7 @@ function makeIdleController(overrides: Partial<StubController> = {}): StubContro
   };
 }
 
-function makeSessionController(overrides: Partial<StubController> = {}): StubController {
+function makeSessionController(overrides: Partial<TuiController> = {}): TuiController {
   return {
     welcome: () => system(WELCOME),
     getView: () => ({
@@ -59,7 +54,7 @@ type RenderedApp = ReturnType<typeof render>;
 
 /** Renders the app and waits for the welcome message, which an effect adds after mounting. */
 async function renderApp(
-  controller: StubController,
+  controller: TuiController,
   onForceExit: () => void = vi.fn()
 ): Promise<RenderedApp> {
   const app = render(<App controller={controller} onForceExit={onForceExit} />);
@@ -82,7 +77,7 @@ const LONG_REPLY = Array.from(
 ).join('\n');
 
 /** A controller whose every reply is long enough to overflow the scrollback viewport. */
-function makeLongReplyController(): StubController {
+function makeLongReplyController(): TuiController {
   return makeIdleController({
     submit: vi.fn<TuiController['submit']>(() => Promise.resolve([system(LONG_REPLY)]))
   });
@@ -97,7 +92,7 @@ const MOUSE_RELEASE = '\u001b[<0;20;3m';
 
 /** A session controller whose GM keeps thinking until the test calls `answer`. */
 function makeThinkingController(): {
-  controller: StubController;
+  controller: TuiController;
   answer: (text: string) => void;
 } {
   const pendingReplies: Array<(replies: Reply[]) => void> = [];

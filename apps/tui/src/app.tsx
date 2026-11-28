@@ -17,7 +17,7 @@ import { useSubmit } from './hooks/use-submit';
 import type { TuiController } from './controller/create-controller';
 
 type Props = {
-  controller: Pick<TuiController, 'welcome' | 'getView' | 'getAvailableCommands' | 'submit'>;
+  controller: TuiController;
   /** Called on the second Ctrl+C while the GM is thinking; must end the process. */
   onForceExit: () => void;
 };
