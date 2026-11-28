@@ -703,6 +703,16 @@ export interface SessionContext extends CampaignContext {
 - In phase 4 these values travel inside commands and queries:
   `new StartCombatCommand(session, input)`.
 
+The rule for what a context value holds, set after SW-80 (see "How SW-80 applied it", section 14):
+
+- **A context value carries only identity:** the campaign id, the pin, the session id and the
+  turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
+- **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
+  system definitions do (5.3).
+- **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
+  `CharacterCreationService.startDraft`.
+- **Tests override such data through the port binding**, never through the context.
+
 ### 5.3 `GameSystemRegistry` and the system ports
 
 `GameSystemsModule` (SW-79) provides `GameSystemRegistry`. Its `get(pin)` returns the validated
@@ -1958,16 +1968,22 @@ sections above leave open, or had to deviate:
   character, effect and resource repository ports. The rule classes of SW-66 are injectable
   providers; `OwnedCollectionLegality`, `CompendiumBlueprints` and `AdvancementGrantedPowers` stay
   inside the module.
-- **The caller's lookups travel with the campaign.** Besides the campaign and its pin, a campaign
-  scope held three values its caller supplies and no module holds: the advancement lookup, the
-  legality lookup for owned items and powers, and the draft agent's character suggestion. A
-  singleton cannot hold them. The two lookups ride in `CharactersCampaignContext`, a characters type
-  that extends `CampaignContext` (and `CharactersSessionContext`, which extends `SessionContext` as
-  well). Both keys are required, so a caller states them even when it has none.
+- **The caller's lookups travel with the campaign, for now.** Besides the campaign and its pin, a
+  campaign scope held three values its caller supplies and no module holds: the advancement
+  lookup, the legality lookup for owned items and powers, and the draft agent's character
+  suggestion. A singleton cannot hold them. The suggestion is an input of
+  `CharacterCreationService.startDraft`, the one call that uses it. The two lookups ride in
+  `CharactersCampaignContext`, a characters type that extends `CampaignContext` (and
+  `CharactersSessionContext`, which extends `SessionContext` as well), with both keys required.
   `CampaignScope.campaignContext` builds the value once, and `SessionScope.sessionContext()` adds
-  the session and the turn current at the call. The suggestion is an input of
-  `CharacterCreationService.startDraft`, the one call that uses it. Each entry point still resolves
-  the lookups as before; SW-83 decides where they come from once the scopes are gone.
+  the session and the turn current at the call. These two types are **transitional** and break the
+  rule of 5.2: in production the advancement lookup is always the default lookup of the pinned
+  module's provider, and no production caller sets the legality lookup; only specs inject other
+  ones, through the entry points' options. SW-83 replaces both types with a port bound in
+  `ContextPortsModule` (for example `CharacterRulesLookups.get(pin)`, served by a game-systems
+  adapter that returns the provider's default lookup), which specs override through the binding.
+  Doing it here would have changed the options and the errors of every runtime entry point. No
+  other library adds such a type.
 - **Services take the context.** A method that read the campaign, its pinned module or the session
   takes the context first: `characterScope.require(campaign, id)`,
   `resourceStateService.spendResource(campaign, input)`, `reconciliationRecorder.record(session,
@@ -2016,10 +2032,10 @@ input)`, whose event carries `session.turn`. A method that reads neither keeps i
   `SessionContext`) instead of the session id, `getEventMetadata` and the campaign id, and
   `ToolsModule` passes `SessionScope.sessionContext`: each call reads the turn current at that
   moment, as before.
-- **Module examples.** The harness's character services read the module from the context's
-  registry by its pin, so the module handed to `runModuleExamples` must be the one installed under
-  `systemsRoot` with that id and version; every spec passes a module of the repository's
-  `systems/` with `REPO_SYSTEMS_ROOT`.
+- **Module examples.** `runModuleExamples(pin, examples, systemsRoot)` takes the pin instead of a
+  loaded module, and each example's runtime reads the module from its context's registry, so every
+  service plays the module installed under `systemsRoot`, and a pin without one fails. The specs
+  pass pins of the repository's `systems/` with `REPO_SYSTEMS_ROOT`.
 - **Specs.** A service's spec builds its collaborators for real on an in-memory database, with
   `StaticCharactersSystemSource`, `charactersSystem`, `StaticAdvancementProviders`,
   `charactersCampaign` and `charactersSession` from characters' `testing/`, and replaces one method

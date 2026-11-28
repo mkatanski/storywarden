@@ -4,11 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import {
-  REPO_SYSTEMS_ROOT,
-  builtInAdvancementProviders,
-  loadSystemModule
-} from '@storywarden/game-systems/testing';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { loadModuleExampleEntries, loadModuleExamples } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
 
@@ -23,10 +19,7 @@ function createExamplesDir() {
 
 describe('module examples', () => {
   it('loads authoring-only resolution examples and executes them against real services', async () => {
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const examplesDir = createExamplesDir();
 
     writeFileSync(
@@ -76,7 +69,7 @@ describe('module examples', () => {
     );
 
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(system, examples, REPO_SYSTEMS_ROOT);
+    const results = await runModuleExamples(pin, examples, REPO_SYSTEMS_ROOT);
 
     expect(examples).toHaveLength(1);
     expect(results).toEqual([
@@ -88,15 +81,12 @@ describe('module examples', () => {
   });
 
   it('runs all approved example kinds from the richer reference module', async () => {
-    const system = loadSystemModule(
-      new URL('../../../../../systems/reference-adventure/0.1.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
+    const pin = { systemModuleId: 'reference-adventure', systemModuleVersion: '0.1.0' };
     const examplesDir = fileURLToPath(
       new URL('../../../../../systems/reference-adventure/0.1.0/examples/', import.meta.url)
     );
     const examples = loadModuleExamples(examplesDir);
-    const results = await runModuleExamples(system, examples, REPO_SYSTEMS_ROOT);
+    const results = await runModuleExamples(pin, examples, REPO_SYSTEMS_ROOT);
 
     expect(examples).toHaveLength(9);
     expect(new Set(examples.map((example) => example.kind))).toEqual(
@@ -482,13 +472,10 @@ describe('module examples', () => {
   });
 
   it('isolates runtime failures per example instead of aborting the batch', async () => {
-    const system = loadSystemModule(
-      new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
-      builtInAdvancementProviders
-    );
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
     const results = await runModuleExamples(
-      system,
+      pin,
       [
         {
           id: 'good_resolution',

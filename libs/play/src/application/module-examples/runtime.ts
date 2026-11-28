@@ -6,9 +6,9 @@ import {
   type RecoveryStateService,
   type ResourceStateService
 } from '@storywarden/characters';
-import type { CampaignContext } from '@storywarden/shared/domain';
+import type { CampaignContext, SystemModulePin } from '@storywarden/shared/domain';
 import type { CadenceService } from '@storywarden/combat';
-import type { LoadedSystemModule, ModuleExample } from '@storywarden/game-systems';
+import type { ModuleExample } from '@storywarden/game-systems';
 import type { ResolutionService } from '@storywarden/checks';
 import { createPlayApplication } from '../../play-application';
 import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
@@ -30,13 +30,12 @@ export type ExampleRuntime = {
 
 /**
  * A runtime for one example: an application context of its own on a fresh in-memory database and
- * `systemsRoot`, with a campaign pinned to `system`, a session, a turn and the example's
- * characters. The character services read the campaign's definitions from the context's registry
- * by its pin, so `system` must be the module installed under `systemsRoot` with its id and
- * version.
+ * `systemsRoot`, with a campaign pinned to `pin`, a session, a turn and the example's characters.
+ * The module comes from the context's registry, so every service reads the one installed under
+ * `systemsRoot`; a pin it has no module for fails.
  */
 export async function createExampleRuntime(
-  system: LoadedSystemModule,
+  pin: SystemModulePin,
   exampleCharacters: ModuleExample['characters'],
   systemsRoot: string
 ): Promise<ExampleRuntime> {
@@ -44,6 +43,7 @@ export async function createExampleRuntime(
 
   try {
     const appScope = AppScope.fromContext(app);
+    const system = appScope.systems.get(pin);
     const { campaigns, sessions } = appScope.campaign;
     const { turns, characters } = appScope;
     const characterRepo = characters.characters;

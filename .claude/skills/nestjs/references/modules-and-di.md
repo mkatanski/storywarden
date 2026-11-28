@@ -211,7 +211,10 @@ the MCP server process (target spec, section 5):
 
 1. **Stateless singletons plus explicit context.** Services stay singletons and receive the
    campaign or session context as method arguments, or a singleton factory builds plain
-   session objects (`sessions.open(sessionId)`). Simple, testable, no scope bubbling.
+   session objects (`sessions.open(sessionId)`). Simple, testable, no scope bubbling. In this
+   repo the context values carry only identity (campaign id, pin, session id, turn): data derived
+   from the pin comes through a port, and data one call uses is an input of that call (target
+   spec, section 5.2).
 2. **Context in `AsyncLocalStorage`.** Singletons read the current session from an async
    local store that the session entry point fills; no scope bubbling, but the dependency is
    implicit.

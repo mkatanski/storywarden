@@ -10,6 +10,10 @@ import type {
  * them even when it has none: a system that compiles advancement fails without
  * `advancementDerivedStateLookup`, and without `ownedRuntimeCollectionsLookup` every item move and
  * power preparation is legal.
+ *
+ * Transitional: a context value carries only identity (`docs/architecture/nest-nx-target.md`,
+ * section 5.2). SW-83 replaces this type and `CharactersSessionContext` with a port bound in
+ * `ContextPortsModule` that serves the lookups of a pin, and no other library extends a context.
  */
 export interface CharactersCampaignContext extends CampaignContext {
   readonly advancementDerivedStateLookup: AdvancementDerivedStateLookup | undefined;
