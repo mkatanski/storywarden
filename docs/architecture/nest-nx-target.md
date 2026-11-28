@@ -279,7 +279,7 @@ Plus four rules that hold everywhere:
 
 - Nothing outside `presenters/` imports it, except the library's module file and `index.ts`.
 - No layer imports its library's `index.ts`, module files or entry files (`..`, `../index`,
-  `../combat.module`, `../storywarden.entry`), which re-export, wire or create every layer.
+  `../combat.module`, `../live-session.entry`), which re-export, wire or create every layer.
 - Only spec files (`*.spec.ts`, `*.spec.tsx`) and `testing/` folders import a `testing/` folder or
   an `@storywarden/*/testing` entry point.
 - Spec files are exempt from the layer table: a spec may import any layer of its own library.
@@ -473,7 +473,7 @@ holds `CombatantRemover`), as Nest's `class` and `provider` schematics do.
 | `.dto.ts`        | `presenters/mcp/dto/`                                                         | tool input and output schemas                                                                                                    | `dto/narrative.dto.ts`                                                                                                                                |
 | `.decorator.ts`  | `libs/core/src/mcp/`                                                          | a decorator                                                                                                                      | `tool.decorator.ts`                                                                                                                                   |
 | `.spec.ts(x)`    | next to its subject                                                           | a spec                                                                                                                           | `combat.service.spec.ts`                                                                                                                              |
-| `.entry.ts`      | play's library root                                                           | a function that creates the application context for callers outside Nest; transitional, the apps take it over in SW-84 and SW-85 | `storywarden.entry.ts` → `openStorywarden`                                                                                                            |
+| `.entry.ts`      | play's library root                                                           | a function that creates the application context for callers outside Nest; transitional, the apps take it over in SW-84 and SW-85 | `live-session.entry.ts` → `createLiveSession`                                                                                                         |
 
 More rules:
 
@@ -555,13 +555,15 @@ Root modules:
 
 - **`PlayModule`** (`libs/play/src/play.module.ts`) is the root of the runtime from SW-77 on. It
   starts with the core modules and `ContextPortsModule`; each phase 2 issue adds its context module
-  to its `imports`, and SW-83 adds `play`'s own providers. The runtime entry points
-  (`openStorywarden`, `createLiveSession`, the MCP tool server, the example harness) create its
-  application context.
-- **Each app** has one root module that imports what it runs (SW-84, SW-85): `TuiModule` imports
-  `PlayModule`; `McpServerModule.forSession(args)` imports `PlayModule` for one session;
-  `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`) imports `ConfigModule` and
-  `GameSystemsModule.forRoot({ systemsRoot })` only.
+  to its `imports`, and SW-83 adds `play`'s own providers. The apps' root modules import it
+  (SW-84, SW-85), and `PlayModule.forRoot` takes the paths each app resolves (`systemsRoot`, and
+  `mcpServerEntry`, which it provides as `McpServerEntry`). Specs create its application context
+  through play's `testing/` (`openStorywarden`, `createLiveSession`, the example harness).
+- **Each app** has one root module that imports what it runs (SW-84, SW-85): `TuiModule`
+  (`apps/tui/src/tui.module.ts`) imports `PlayModule`; `McpServerModule.forSession(args)` imports
+  `PlayModule` for one session; `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`)
+  imports `GameSystemsModule.forRoot({ systemsRoot })` only (see "How SW-84 applied it", section
+  14).
 - **`GameSystemsModule` imports no context module**, only core ones, so module-check boots without
   `play` and without the contexts.
 
@@ -1749,7 +1751,8 @@ Where the interim layout forced a choice the items above leave open:
   arguments, and `check-modules` runs module-check.
 - **The paths** an app resolves from its bundle reach the use cases as `AppPaths`
   (`systemsRoot`, `mcpServerEntry`) in the options of `openStorywarden` and the live session;
-  `checkInstalledModules` takes `systemsRoot`. Both app entries and their bundles sit three
+  `checkInstalledModules` takes `systemsRoot`. Since SW-84 the app hands them to
+  `PlayModule.forRoot`, which provides `GameSystemsOptions` and `McpServerEntry`. Both app entries and their bundles sit three
   folders below the workspace root, so one relative URL serves the sources and the bundle. Specs
   take the paths from `tests/support/systems-root.ts` and `tests/support/app-paths.ts`, which the
   file map sends to game-systems' and play's `testing/`.
@@ -2375,6 +2378,72 @@ choice the sections above leave open, or had to deviate:
   standalone-session and lifecycle specs record each context the entry points create through a
   mock of `play-application.entry.ts`. Across the workspace `it` went from 1088 to 1096 and
   `expect` from 2616 to 2644.
+
+### How SW-84 applied it
+
+Putting the TUI and module-check on application contexts of their own. Where it forced a choice
+the sections above leave open, or had to deviate:
+
+- **The TUI's root module.** `TuiModule.forRoot(env, paths)` (`apps/tui/src/tui.module.ts`)
+  imports `PlayModule.forRoot` with the environment the TUI reads and the `AppPaths` that
+  `main.tsx` resolves from its bundle. `main` creates the context with
+  `NestFactory.createApplicationContext` (`logger: false`, `abortOnError: false`, as play's entry
+  files do), takes the facade from it with `app.get(StorywardenService).open()`, renders the ink
+  app over it, and closes the context in a `finally` block and on the forced exit. The TUI still
+  imports only play and shared, besides Nest's packages.
+- **The facade owns no context.** `Storywarden` lost `dispose()`, and the TUI controller lost the
+  `dispose` that only forwarded it; `App` never called it (SW-56). `StorywardenService.open` takes
+  only what specs inject (`generateCharacterSuggestion`): the paths, the agent runtime and the rules
+  lookups are the context's. `openStorywarden` left the public API: `storywarden.entry.ts` became
+  `openStorywarden` in play's `testing/`, which creates a context of `PlayModule` for specs and
+  closes it with `dispose()`, and `storywarden.entry.spec.ts` became
+  `application/storywarden/storywarden.service.spec.ts`. Its two specs of the entry's own context
+  handling (closing on a failed build, disposing twice) went with the entry; `tui.module.spec.ts`
+  checks that closing the TUI's context closes the connection the facade reads, and that closing
+  twice is safe.
+- **The app's paths are providers.** `PlayModule.forRoot` takes `mcpServerEntry` next to
+  `systemsRoot` and provides it as `McpServerEntry` (`application/tool-server/mcp-server-entry.ts`),
+  a class built with `new` (4.2). `GameSystemsModule` exports `GameSystemsOptions`, the systems root
+  it was configured with. `LiveSessionSetups` injects both for the MCP server launch, so
+  `LiveSessionSetupOptions`, the facade and `LiveSessions.open` no longer carry the paths, and
+  `LiveSessions.open` lost the environment it never read. `createLiveSession` still takes
+  `AppPaths` and hands them to `PlayModule.forRoot`.
+- **The MCP server entry is optional.** The MCP server process's own context launches no MCP
+  server, so `mcpServerEntry` is optional and `LiveSessionSetups` injects `McpServerEntry` with
+  `@Optional()`. Without it a live session offers the GM only the in-process tools, which
+  `AgentToolAccess` already allows and the Codex adapter refuses with its own error. The TUI and
+  `createLiveSession` always pass it, and `tui.module.spec.ts` checks the TUI's.
+- **Signals** (deferred here by SW-77). The TUI calls
+  `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])`. Ink reads the terminal in raw mode, so
+  Ctrl+C stays a key press that the App handles. On a signal, Nest closes the context, removes its
+  listeners and raises the signal again. Ink's `signal-exit` listener acts only when it is the
+  signal's last listener, so it restores the terminal on that second delivery, and the process ends
+  with the signal (exit code 143 for SIGTERM, 129 for SIGHUP). In a tmux pseudo-terminal, Ctrl+C
+  exits with 0 and the forced exit with 130; every signal leaves no process behind, and an idle
+  TUI leaves no WAL file, so its connection closed.
+- **module-check.** `ModuleCheckModule.forRoot({ systemsRoot })` imports
+  `GameSystemsModule.forRoot` and provides `ModuleCheckRunner`, which injects
+  `GameSystemsOptions`, `ModuleInspector` and `BuiltInAdvancementProviders` and runs
+  `checkInstalledModules`. It does not import `ConfigModule`, as 4.1 said it would: nothing in it
+  reads the configuration, and the import would only make the CLI read an environment. `main`
+  parses its arguments with `parseArgs` (strict, with positionals) before it creates the context:
+  the first positional is the target, one after `--` counts, and without one every module is
+  checked, as before. The output and the exit codes are unchanged for every target. module-check
+  takes no option, and now refuses one wherever it stands, as `module_target_invalid` with exit
+  code 1 and its own message (`Unknown option '--foo'. module-check takes one optional argument,
+<system-id>[@<version>].`). Before, a lone `--foo` failed with `moduleId must be a single safe
+path segment`, and an option after a target was ignored: `reference-adventure@0.1.0 --foo`
+  checked the module and exited with 0. `parseArgs`'s own strict message is not used, because it
+  suggests passing the option after `--`, which no module id can match.
+  module-check registers no signal listener: the check runs synchronously and the context holds no
+  resource. `FileSystemModuleInspector` left game-systems' public API, because module-check takes
+  the inspector from the context.
+- **Entry files.** `storywarden.entry.ts` is gone, and SW-85 removed `tool-server.entry.ts`.
+  `live-session.entry.ts` and `play-application.entry.ts` serve only specs; SW-103 moves them into
+  play's `testing/`, which empties the list.
+- **No `.env`** (SW-56): unchanged, as the owner decided. `npm run dev` without a `.env` file still
+  fails with `ENOENT … .env` before the TTY check. The TTY message now names `PlayModule`'s
+  `StorywardenService` instead of `openStorywarden`, which is no longer public.
 
 ### How SW-85 applied it
 
