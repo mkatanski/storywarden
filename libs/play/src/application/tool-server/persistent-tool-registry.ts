@@ -1,16 +1,17 @@
+import { Injectable } from '@nestjs/common';
+import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
   assertAdvancementDerivedStateLookupConfigured,
-  type CharacterRulesLookups
+  CharacterRulesLookups
 } from '@storywarden/characters';
-import { assertSafePathSegment } from '@storywarden/core/filesystem';
-import { assertContainedSegments } from '@storywarden/game-systems';
-import type { ToolRegistry } from '@storywarden/core/mcp';
-import { createPlayApplication } from '../../play-application';
-import { runSessionStartup } from '../live-session/session-startup';
-import { AppScope, CampaignScope, SessionScope } from '../scopes';
-import { readTurnContextMetadata } from '../../infrastructure/turn-context-file';
+import type { SessionToolRegistry } from '@storywarden/core/mcp';
+import { GameSystemRegistry } from '@storywarden/game-systems';
+import { SessionStartup } from '../live-session/session-startup';
+import { campaignContextOf, sessionContextOf } from '../play-contexts';
+import { TurnContextFiles } from '../ports/turn-context-files.port';
+import { ToolRegistries } from './tool-registries';
 
-type PersistentToolRegistryOptions = {
+export type PersistentToolRegistryOptions = {
   campaignId: string;
   dataFile: string;
   /** The folder the pinned module `systemId@systemVersion` is loaded from. */
@@ -29,94 +30,76 @@ type PersistentToolRegistryOptions = {
 
 /** The tools of one session, served from an application context of their own. */
 export type SessionTools = {
-  readonly registry: ToolRegistry;
+  readonly registry: SessionToolRegistry;
   /** Closes the application context, and with it the database connection; twice is safe. */
   close(): Promise<void>;
 };
 
 /**
- * Checks that the campaign and the session exist and fit the requested pin, then builds the
- * session's scopes on `appScope`, runs the startup step and returns the session's tool registry.
+ * Serves the tools of one session over the application context's database, as the MCP server
+ * process does: each call attributes its events to the turn the turn context file names at that
+ * moment.
  */
-function buildSessionToolRegistry(
-  appScope: AppScope,
-  options: PersistentToolRegistryOptions
-): ToolRegistry {
-  const campaign = appScope.campaign.campaigns.get(options.campaignId);
+@Injectable()
+export class PersistentToolRegistries {
+  constructor(
+    private readonly campaigns: CampaignRepository,
+    private readonly sessions: SessionRepository,
+    private readonly systems: GameSystemRegistry,
+    private readonly rulesLookups: CharacterRulesLookups,
+    private readonly startup: SessionStartup,
+    private readonly toolRegistries: ToolRegistries,
+    private readonly turnContextFiles: TurnContextFiles
+  ) {}
 
-  if (!campaign) {
-    throw new Error(`Missing campaign: ${options.campaignId}`);
-  }
+  /**
+   * Checks that the campaign and the session exist and fit the requested pin, runs the startup
+   * step and returns the session's tool registry. `record_narrative_influence` is listed only
+   * with a turn context file.
+   */
+  open(options: PersistentToolRegistryOptions): SessionToolRegistry {
+    const campaign = this.campaigns.get(options.campaignId);
 
-  if (
-    campaign.systemModuleId !== options.systemId ||
-    campaign.systemModuleVersion !== options.systemVersion
-  ) {
-    throw new Error(
-      `Campaign ${options.campaignId} is pinned to ${campaign.systemModuleId}@${campaign.systemModuleVersion}, but registry requested ${options.systemId}@${options.systemVersion}`
+    if (!campaign) {
+      throw new Error(`Missing campaign: ${options.campaignId}`);
+    }
+
+    if (
+      campaign.systemModuleId !== options.systemId ||
+      campaign.systemModuleVersion !== options.systemVersion
+    ) {
+      throw new Error(
+        `Campaign ${options.campaignId} is pinned to ${campaign.systemModuleId}@${campaign.systemModuleVersion}, but registry requested ${options.systemId}@${options.systemVersion}`
+      );
+    }
+
+    const session = this.sessions.get(options.sessionId);
+
+    if (!session) {
+      throw new Error(`Missing session: ${options.sessionId}`);
+    }
+
+    if (session.campaignId !== options.campaignId) {
+      throw new Error(
+        `Session ${options.sessionId} belongs to campaign ${session.campaignId}, but registry requested campaign ${options.campaignId}`
+      );
+    }
+
+    const pin = { systemModuleId: options.systemId, systemModuleVersion: options.systemVersion };
+    assertAdvancementDerivedStateLookupConfigured({
+      system: this.systems.get(pin),
+      advancementDerivedStateLookup: this.rulesLookups.advancementDerivedStateLookup(pin),
+      consumer: 'createPersistentToolRegistry'
+    });
+
+    const sessionContext = sessionContextOf(campaignContextOf(campaign), options.sessionId, () =>
+      this.turnContextFiles.read(options.turnContextFile)
     );
-  }
 
-  const session = appScope.campaign.sessions.get(options.sessionId);
+    this.startup.run(sessionContext);
 
-  if (!session) {
-    throw new Error(`Missing session: ${options.sessionId}`);
-  }
-
-  if (session.campaignId !== options.campaignId) {
-    throw new Error(
-      `Session ${options.sessionId} belongs to campaign ${session.campaignId}, but registry requested campaign ${options.campaignId}`
-    );
-  }
-
-  const pin = { systemModuleId: options.systemId, systemModuleVersion: options.systemVersion };
-  const system = appScope.systems.get(pin);
-  assertAdvancementDerivedStateLookupConfigured({
-    system,
-    advancementDerivedStateLookup: appScope.rulesLookups.advancementDerivedStateLookup(pin),
-    consumer: 'createPersistentToolRegistry'
-  });
-
-  const campaignScope = new CampaignScope(appScope, { campaign, system });
-  const sessionScope = new SessionScope(campaignScope, {
-    sessionId: options.sessionId,
-    getEventMetadata: () => readTurnContextMetadata(options.turnContextFile),
-    turnContextAvailable: options.turnContextFile !== undefined
-  });
-
-  runSessionStartup(sessionScope);
-
-  return sessionScope.tools.registry;
-}
-
-/**
- * The tools of one session on the database at `dataFile`, in an application context that the
- * returned `close()` closes. When a check or the startup step fails, the context is closed before
- * the error is rethrown. The context reads no environment: the database file comes from the
- * options, and nothing here runs an agent.
- */
-export async function createPersistentToolRegistry(
-  options: PersistentToolRegistryOptions
-): Promise<SessionTools> {
-  assertContainedSegments(options.systemsRoot, options.systemId, options.systemVersion);
-  // The campaign's files live in a folder named after its id; refuse an id that could not name one
-  // before anything opens.
-  assertSafePathSegment(options.campaignId, 'campaignId');
-
-  const app = await createPlayApplication({
-    env: {},
-    dataFile: options.dataFile,
-    systemsRoot: options.systemsRoot,
-    characterRulesLookups: options.characterRulesLookups
-  });
-
-  try {
-    return {
-      registry: buildSessionToolRegistry(AppScope.fromContext(app), options),
-      close: () => app.close()
-    };
-  } catch (error) {
-    await app.close();
-    throw error;
+    return this.toolRegistries
+      .create({ turnContextAvailable: options.turnContextFile !== undefined })
+      .forSession(sessionContext);
   }
 }

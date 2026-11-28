@@ -2,21 +2,27 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AppScope } from './scopes/app.scope';
-import { openAppScope } from '../testing/app-scope';
-import { createLocalStudio } from './studio';
+import { openPlayStorage, type PlayStorage } from '../testing/play-storage';
+import { LocalStudios, type LocalStudioOptions } from './studio';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
-const openStorages: AppScope[] = [];
+const openStorages: PlayStorage[] = [];
 
 async function openTempStorage() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-studio-'));
   tempDirs.push(dataDir);
-  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   return { dataDir, storage };
+}
+
+/** The studio of one campaign on the storage's campaigns and studio service. */
+function createLocalStudio(storage: PlayStorage, options: LocalStudioOptions) {
+  return new LocalStudios(storage.campaign.campaigns, storage.campaign.studioService).create(
+    options
+  );
 }
 
 function scriptedDraft() {
@@ -37,7 +43,7 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-describe('createLocalStudio', () => {
+describe('LocalStudios', () => {
   it('promotes generated campaign drafts into local canon by default', async () => {
     const { dataDir, storage } = await openTempStorage();
     const studio = createLocalStudio(storage, { agentRuntime: scriptedDraft() });

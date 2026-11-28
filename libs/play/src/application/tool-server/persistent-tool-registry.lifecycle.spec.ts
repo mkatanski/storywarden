@@ -4,16 +4,16 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { openAppScope } from '../../testing/app-scope';
+import { openPlayStorage } from '../../testing/play-storage';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';
-import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { createPersistentToolRegistry } from '../../tool-server.entry';
 
 // Records the application context of every registry, so a test can check that it closed the
 // connection again.
 const { createdApps } = vi.hoisted(() => ({ createdApps: [] as INestApplicationContext[] }));
 
-vi.mock('../../play-application', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../play-application')>();
+vi.mock('../../play-application.entry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../play-application.entry')>();
 
   return {
     createPlayApplication: async (options: Parameters<typeof actual.createPlayApplication>[0]) => {
@@ -32,8 +32,8 @@ afterEach(async () => {
 /** A database with one campaign pinned to example-fantasy@0.2.0 and one session of it. */
 async function seedCampaignSession() {
   const dataFile = path.join(await createTempDir(), 'codex-dm.sqlite');
-  const appScope = openAppScope(dataFile);
-  const { campaigns, sessions } = appScope.campaign;
+  const storage = openPlayStorage(dataFile);
+  const { campaigns, sessions } = storage.campaign;
   const campaignId = campaigns.create({
     name: 'Lifecycle',
     playMode: 'solo',
@@ -42,7 +42,7 @@ async function seedCampaignSession() {
   });
   const sessionId = sessions.create({ campaignId, title: 'Session 1' });
 
-  appScope.db.close();
+  storage.db.close();
 
   return {
     campaignId,

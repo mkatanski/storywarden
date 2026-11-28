@@ -1,7 +1,7 @@
 // Public API of the checks library. Code outside libs/checks/ imports only from here.
 // It exports the module, its port (as a value: it is an injection token), the injectable service,
-// the data types, pure functions, the profiles loader, and the tool classes that play's tools
-// module builds.
+// the data types, pure functions, the profiles loader, and the tool classes, providers of the
+// module that play registers.
 export { rollDice } from './domain/dice';
 export { loadCheckProfiles } from './infrastructure/check-profiles.loader';
 export { ChecksSystemSource } from './application/ports/checks-system-source.port';

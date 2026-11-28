@@ -2,14 +2,9 @@ import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
-import type { ChecksService } from '../../application/checks.service';
-import type {
-  AttackResolutionResult,
-  CheckResolutionResult,
-  ContestResolutionResult,
-  SaveResolutionResult
-} from '../../domain/check.types';
+import type { CheckResolutionResult } from '../../domain/check.types';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { createChecksService } from '../../testing/checks-service-fixture';
 import { ChecksTools } from './checks.tools';
 
 /** The session the tools serve, in a turn: a check's event still carries no turn metadata. */
@@ -41,46 +36,52 @@ const baseResult = {
   specialFlags: []
 };
 
-type ChecksServiceFake = Pick<
-  ChecksService,
-  'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
->;
+/** A real checks service with no profiles and no subjects, whose four resolutions are canned. */
+function stubChecksService() {
+  const service = createChecksService([], () => null);
 
-function setup(overrides: Partial<ChecksServiceFake> = {}) {
-  const checksService = {
-    resolveCheck: vi.fn((): CheckResolutionResult => ({
+  return {
+    service,
+    resolveCheck: vi.spyOn(service, 'resolveCheck').mockReturnValue({
       ...baseResult,
       kind: 'check',
       profileId: 'stealth',
       target: { kind: 'dc', value: 12, visibility: 'public' }
-    })),
-    resolveSave: vi.fn((): SaveResolutionResult => ({
+    }),
+    resolveSave: vi.spyOn(service, 'resolveSave').mockReturnValue({
       ...baseResult,
       kind: 'save',
       profileId: 'dex-save',
       target: { kind: 'dc', value: 13, visibility: 'public' }
-    })),
-    resolveAttack: vi.fn((): AttackResolutionResult => ({
+    }),
+    resolveAttack: vi.spyOn(service, 'resolveAttack').mockReturnValue({
       ...baseResult,
       kind: 'attack',
       profileId: 'longsword',
       opponentSubject,
       target: { kind: 'armor_class', value: 13, visibility: 'public' }
-    })),
-    resolveContest: vi.fn((): ContestResolutionResult => ({
+    }),
+    resolveContest: vi.spyOn(service, 'resolveContest').mockReturnValue({
       ...baseResult,
       kind: 'contest',
       profileId: 'grapple',
       opponentSubject,
       opponentModifiers: [],
       target: { kind: 'opposed_total', participant: 'opponent', value: 11, visibility: 'public' }
-    })),
-    ...overrides
+    })
   };
-  const eventLog = createFakeEventLog();
-  const tools = new ChecksTools(() => session, checksService, eventLog);
+}
 
-  return { eventLog, checksService, registry: createToolRegistry([tools]) };
+function setup() {
+  const checksService = stubChecksService();
+  const eventLog = createFakeEventLog();
+  const tools = new ChecksTools(checksService.service, eventLog);
+
+  return {
+    eventLog,
+    checksService,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
+  };
 }
 
 describe('resolution tools', () => {
@@ -160,13 +161,13 @@ describe('resolution tools', () => {
   });
 
   it('does not forward an absent requestedClassification', async () => {
-    const resolveAttack = vi.fn((): AttackResolutionResult => ({
+    const { registry, checksService } = setup();
+    checksService.resolveAttack.mockReturnValue({
       ...baseResult,
       kind: 'attack',
       profileId: 'longsword',
       target: { kind: 'armor_class', value: 13, visibility: 'public' }
-    }));
-    const { registry } = setup({ resolveAttack });
+    });
 
     await registry.execute('resolve_attack', {
       profileId: 'longsword',
@@ -174,7 +175,7 @@ describe('resolution tools', () => {
       actor: { source: 'rolled', seed: 9 }
     });
 
-    expect(resolveAttack.mock.calls[0]).toStrictEqual([
+    expect(checksService.resolveAttack.mock.calls[0]).toStrictEqual([
       session,
       {
         profileId: 'longsword',
@@ -193,7 +194,8 @@ describe('resolution tools', () => {
       rollVisibility: 'hidden',
       target: { kind: 'dc', value: 12, visibility: 'public' }
     };
-    const { eventLog, registry } = setup({ resolveCheck: vi.fn(() => hiddenCheck) });
+    const { eventLog, registry, checksService } = setup();
+    checksService.resolveCheck.mockReturnValue(hiddenCheck);
 
     await registry.execute('resolve_check', {
       profileId: 'stealth',
@@ -214,13 +216,12 @@ describe('resolution tools', () => {
   });
 
   it('logs a resolution against a hidden target with hidden visibility', async () => {
-    const { eventLog, registry } = setup({
-      resolveSave: vi.fn((): SaveResolutionResult => ({
-        ...baseResult,
-        kind: 'save',
-        profileId: 'dex-save',
-        target: { kind: 'dc', value: 13, visibility: 'hidden' }
-      }))
+    const { eventLog, registry, checksService } = setup();
+    checksService.resolveSave.mockReturnValue({
+      ...baseResult,
+      kind: 'save',
+      profileId: 'dex-save',
+      target: { kind: 'dc', value: 13, visibility: 'hidden' }
     });
 
     await registry.execute('resolve_save', {

@@ -37,13 +37,20 @@ import { SqliteOwnedItemRepository } from './infrastructure/persistence/sqlite-o
 import { SqlitePreparedPowerRepository } from './infrastructure/persistence/sqlite-prepared-power.repository';
 import { SqliteRuntimeSubjectEffectRepository } from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { CharacterTools } from './presenters/mcp/character.tools';
+import { EffectTools } from './presenters/mcp/effect.tools';
+import { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
+import { OwnedItemTools } from './presenters/mcp/owned-item.tools';
+import { PowerTools } from './presenters/mcp/power.tools';
+import { RecoveryTools } from './presenters/mcp/recovery.tools';
+import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
 
 /**
  * The characters context: every campaign's characters, their creation, YAML sheets and derived
  * state, the runtime resources, effects and recoveries of every runtime subject, owned items and
- * prepared powers, and encounter entities. Its services are singletons that take the campaign or
- * session of each call. It injects four ports other contexts implement, which the application
- * binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
+ * prepared powers, and encounter entities; and their tools. Its services are singletons that take
+ * the campaign or session of each call. It injects four ports other contexts implement, which the
+ * application binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
  * (game-systems) and `CombatantRemoval` (combat).
  */
 @Module({
@@ -76,7 +83,14 @@ import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persist
     EntityInstantiationService,
     RuntimeSubjectSheets,
     CharacterService,
-    CharacterCreationService
+    CharacterCreationService,
+    CharacterTools,
+    OwnedItemTools,
+    PowerTools,
+    EncounterEntityTools,
+    RuntimeStateTools,
+    EffectTools,
+    RecoveryTools
   ],
   exports: [
     CharacterRepository,
@@ -94,7 +108,14 @@ import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persist
     EntityInstantiationService,
     RuntimeSubjectSheets,
     CharacterService,
-    CharacterCreationService
+    CharacterCreationService,
+    CharacterTools,
+    OwnedItemTools,
+    PowerTools,
+    EncounterEntityTools,
+    RuntimeStateTools,
+    EffectTools,
+    RecoveryTools
   ]
 })
 export class CharactersModule {}

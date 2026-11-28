@@ -13,11 +13,11 @@ import type { SessionPolicy } from '../api/handles.types';
  */
 export function createSessionPolicy(
   policyService: PolicyService,
-  session: () => SessionContext
+  session: SessionContext
 ): SessionPolicy {
   return {
     show() {
-      const policy = policyService.showActivePolicy(session());
+      const policy = policyService.showActivePolicy(session);
 
       return {
         version: policy.version,
@@ -25,10 +25,10 @@ export function createSessionPolicy(
         policySummary: buildGmPolicySummary(policy)
       };
     },
-    diff: (fromVersion, toVersion) => policyService.diffVersions(session(), fromVersion, toVersion),
+    diff: (fromVersion, toVersion) => policyService.diffVersions(session, fromVersion, toVersion),
     set: (path, rawValue) => ({
-      version: policyService.setValue(session(), path, rawValue).version
+      version: policyService.setValue(session, path, rawValue).version
     }),
-    activate: (version) => ({ version: policyService.activateVersion(session(), version).version })
+    activate: (version) => ({ version: policyService.activateVersion(session, version).version })
   };
 }

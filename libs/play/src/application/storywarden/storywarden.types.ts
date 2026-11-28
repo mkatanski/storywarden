@@ -1,7 +1,14 @@
-import type { AgentRuntime } from '@storywarden/core/ai';
 import type { EnvInput } from '@storywarden/core/config';
+import type { TransactionRunner } from '@storywarden/core/database';
+import type {
+  CampaignPolicyFiles,
+  CampaignRepository,
+  SessionRepository
+} from '@storywarden/campaigns';
+import type { GameSystemRegistry } from '@storywarden/game-systems';
+import type { CharacterHandles } from '../characters/campaign-characters';
+import type { LiveSessions } from '../live-session/live-sessions';
 import type { LiveSessionOptions } from '../live-session/live-session.types';
-import type { AppScope } from '../scopes';
 
 /**
  * What the app passes to the facade: its paths (`AppPaths`), and what tests inject instead of the
@@ -19,14 +26,19 @@ export type StorywardenOptions = Pick<
 /** A `campaigns` row, as the campaign repository returns it. */
 export type { CampaignRecord } from '@storywarden/campaigns';
 
-/** Configuration and app scope of one facade instance, shared by its operations. */
+/**
+ * What the facade's operations share: the environment and the app's options, and the providers of
+ * the process's one application context, which serve every module load, onboarding handle and
+ * session handle of this facade.
+ */
 export type StorywardenContext = {
   env: EnvInput;
-  /** The app's options, with the application context's agent runtime. */
-  options: StorywardenOptions & { agentRuntime: AgentRuntime };
-  /**
-   * The process's one app scope; its `dataDir` is the facade's data directory, and its registries
-   * serve every module load and campaign scope of this facade.
-   */
-  appScope: AppScope;
+  options: StorywardenOptions;
+  transaction: TransactionRunner;
+  systems: GameSystemRegistry;
+  campaigns: CampaignRepository;
+  policyFiles: CampaignPolicyFiles;
+  sessions: SessionRepository;
+  characterHandles: CharacterHandles;
+  liveSessions: LiveSessions;
 };

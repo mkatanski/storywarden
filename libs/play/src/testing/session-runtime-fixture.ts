@@ -1,20 +1,23 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { defined } from '@storywarden/shared/testing';
+import type { INestApplicationContext } from '@nestjs/common';
+import { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
-  REPO_SYSTEMS_ROOT,
-  loadPinnedSystemModule,
-  builtInAdvancementProviders
-} from '@storywarden/game-systems/testing';
-import type { AppScope } from '../application/scopes/app.scope';
-import { CampaignScope } from '../application/scopes/campaign.scope';
-import type { SessionScopeInput } from '../application/scopes/session.scope';
-import { openAppScope } from './app-scope';
+  CharacterRepository,
+  CharacterService,
+  RuntimeSubjectResourceRepository
+} from '@storywarden/characters';
+import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import { defined } from '@storywarden/shared/testing';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { campaignContextOf, sessionContextOf } from '../application/play-contexts';
+import { createPlayApplication } from '../play-application.entry';
 
 /**
- * A campaign and a session on a temp database, with the campaign scope built and a turn started,
- * for the tests of the session scope and the session use cases built on it.
+ * A campaign and a session in an application context of `PlayModule` on a temp database, with a
+ * turn started, for the specs of the session use cases and the tools.
  */
 
 export const SYSTEM_MODULE_ID = 'example-fantasy';
@@ -22,7 +25,7 @@ export const SYSTEM_MODULE_VERSION = '0.2.0';
 export const SESSION_ID = 'session-1';
 
 const tempDirs: string[] = [];
-const openStorages: AppScope[] = [];
+const openApps: INestApplicationContext[] = [];
 
 export async function createSessionFixture(
   systemModuleId = SYSTEM_MODULE_ID,
@@ -31,41 +34,53 @@ export async function createSessionFixture(
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-session-runtime-'));
   tempDirs.push(dir);
 
-  const storage = openAppScope(path.join(dir, 'codex-dm.sqlite'));
-  openStorages.push(storage);
+  const app = await createPlayApplication({
+    env: {},
+    dataFile: path.join(dir, 'codex-dm.sqlite'),
+    systemsRoot: REPO_SYSTEMS_ROOT
+  });
+  openApps.push(app);
 
-  const campaignId = storage.campaign.campaigns.create({
+  const campaignId = app.get<CampaignRepository>(CampaignRepository).create({
     name: 'Session runtime',
     playMode: 'solo',
     systemModuleId,
     systemModuleVersion
   });
-  storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-  const turn = storage.turns.start({ sessionId: SESSION_ID, policyVersionId: 1 });
-  const campaignScope = new CampaignScope(storage, {
-    campaign: { id: campaignId, systemModuleId, systemModuleVersion },
-    system: loadPinnedSystemModule(
-      REPO_SYSTEMS_ROOT,
-      systemModuleId,
-      systemModuleVersion,
-      builtInAdvancementProviders
-    )
+  app.get<SessionRepository>(SessionRepository).ensure({
+    id: SESSION_ID,
+    campaignId,
+    title: 'Session'
   });
+  const turn = app
+    .get<TurnRepository>(TurnRepository)
+    .start({ sessionId: SESSION_ID, policyVersionId: 1 });
+  const campaign = campaignContextOf({ id: campaignId, systemModuleId, systemModuleVersion });
 
-  return { storage, campaignId, turn, campaignScope };
+  return { app, campaignId, turn, campaign };
 }
 
 export type SessionFixture = Awaited<ReturnType<typeof createSessionFixture>>;
 
+/** The fixture's session, whose turn is read from `readTurn` at each access; none by default. */
+export function fixtureSession(
+  { campaign }: SessionFixture,
+  readTurn: () => TurnMetadata | undefined = () => undefined
+): SessionContext {
+  return sessionContextOf(campaign, SESSION_ID, readTurn);
+}
+
 /** Imports a scoped character and a copy pinned to an older module version, both without resources. */
-export function seedCharactersNeedingReconciliation({ storage, campaignScope }: SessionFixture) {
-  const { characterService, characters, runtimeSubjectResources } = storage.characters;
-  const { characterId } = characterService.importLibraryCharacter(campaignScope.campaignContext, {
+export function seedCharactersNeedingReconciliation({ app, campaign }: SessionFixture) {
+  const characters = app.get<CharacterRepository>(CharacterRepository);
+  const { characterId } = app.get(CharacterService).importLibraryCharacter(campaign, {
     templateId: 'apprentice-scout'
   });
   const imported = defined(characters.get(characterId));
 
-  runtimeSubjectResources.deleteBySubject({ kind: 'character', id: characterId });
+  app
+    .get<RuntimeSubjectResourceRepository>(RuntimeSubjectResourceRepository)
+    .deleteBySubject({ kind: 'character', id: characterId });
   characters.upsert({
     ...imported,
     id: 'pc-old',
@@ -75,25 +90,15 @@ export function seedCharactersNeedingReconciliation({ storage, campaignScope }: 
   return characterId;
 }
 
-export function listEvents(storage: AppScope, kind: string) {
-  return storage.eventLog.listRecent(SESSION_ID, 100).filter((event) => event.kind === kind);
+export function listEvents({ app }: SessionFixture, kind: string) {
+  return app
+    .get<EventLogRepository>(EventLogRepository)
+    .listRecent(SESSION_ID, 100)
+    .filter((event) => event.kind === kind);
 }
 
-/** Closes every fixture's storage and removes its temp dir; register it with `afterEach`. */
+/** Closes every fixture's application context and removes its temp dir; register it with `afterEach`. */
 export async function closeSessionFixtures() {
-  for (const storage of openStorages.splice(0)) {
-    storage.db.close();
-  }
-
+  await Promise.all(openApps.splice(0).map((app) => app.close()));
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
-}
-
-/** A session scope input for the fixture's session, without a turn in progress. */
-export function sessionInput(overrides: Partial<SessionScopeInput> = {}): SessionScopeInput {
-  return {
-    sessionId: SESSION_ID,
-    getEventMetadata: () => undefined,
-    turnContextAvailable: true,
-    ...overrides
-  };
 }

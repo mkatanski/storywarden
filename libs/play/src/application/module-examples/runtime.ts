@@ -1,17 +1,27 @@
+import type { INestApplicationContext } from '@nestjs/common';
+import { TurnRepository } from '@storywarden/audit';
+import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import {
-  type CharacterRepository,
-  type CharacterSchemaValidator,
+  CharacterRepository,
+  CharacterStateProjectionService,
   createCharacterSchemaValidator,
-  type EffectStateService,
-  type RecoveryStateService,
-  type ResourceStateService
+  EffectStateService,
+  RecoveryStateService,
+  ResourceStateService,
+  type CharacterSchemaValidator
 } from '@storywarden/characters';
 import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
-import type { CombatService } from '@storywarden/combat';
-import type { ModuleExample } from '@storywarden/game-systems';
-import type { ChecksService } from '@storywarden/checks';
-import { createPlayApplication } from '../../play-application';
-import { AppScope, CampaignScope } from '../scopes';
+import { CombatService } from '@storywarden/combat';
+import { GameSystemRegistry, type ModuleExample } from '@storywarden/game-systems';
+import { ChecksService } from '@storywarden/checks';
+import { campaignContextOf } from '../play-contexts';
+
+/**
+ * Opens the application context one example runs in, on a fresh database and the systems root its
+ * module is installed under; the harness closes it after the example. Specs pass
+ * `inMemoryPlayContexts(systemsRoot)` from play's `testing/`.
+ */
+export type OpenExampleContext = () => Promise<INestApplicationContext>;
 
 export type ExampleRuntime = {
   /** The example's campaign, which the check, resource, effect and recovery services take. */
@@ -30,24 +40,25 @@ export type ExampleRuntime = {
 };
 
 /**
- * A runtime for one example: an application context of its own on a fresh in-memory database and
- * `systemsRoot`, with a campaign pinned to `pin`, a session, a turn and the example's characters.
- * The module comes from the context's registry, so every service reads the one installed under
- * `systemsRoot`; a pin it has no module for fails.
+ * A runtime for one example: an application context of its own from `openContext`, with a campaign
+ * pinned to `pin`, a session, a turn and the example's characters. The module comes from the
+ * context's registry, so every service reads the one installed under its systems root; a pin it
+ * has no module for fails.
  */
 export async function createExampleRuntime(
   pin: SystemModulePin,
   exampleCharacters: ModuleExample['characters'],
-  systemsRoot: string
+  openContext: OpenExampleContext
 ): Promise<ExampleRuntime> {
-  const app = await createPlayApplication({ env: {}, dataFile: ':memory:', systemsRoot });
+  const app = await openContext();
 
   try {
-    const appScope = AppScope.fromContext(app);
-    const system = appScope.systems.get(pin);
-    const { campaigns, sessions } = appScope.campaign;
-    const { turns, characters } = appScope;
-    const characterRepo = characters.characters;
+    const system = app.get(GameSystemRegistry).get(pin);
+    const campaigns = app.get<CampaignRepository>(CampaignRepository);
+    const sessions = app.get<SessionRepository>(SessionRepository);
+    const turns = app.get<TurnRepository>(TurnRepository);
+    const characterRepo = app.get<CharacterRepository>(CharacterRepository);
+    const projectionService = app.get(CharacterStateProjectionService);
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',
       playMode: 'solo',
@@ -80,15 +91,11 @@ export async function createExampleRuntime(
       });
     }
 
-    const campaignScope = new CampaignScope(appScope, {
-      campaign: {
-        id: campaignId,
-        systemModuleId: system.id,
-        systemModuleVersion: system.version
-      },
-      system
+    const campaign = campaignContextOf({
+      id: campaignId,
+      systemModuleId: system.id,
+      systemModuleVersion: system.version
     });
-    const campaign = campaignScope.campaignContext;
     const session: SessionContext = {
       ...campaign,
       sessionId,
@@ -100,7 +107,7 @@ export async function createExampleRuntime(
       const record = characterRepo.get(character.id);
 
       if (record) {
-        characters.projectionService.reconcileCharacterState(campaign, {
+        projectionService.reconcileCharacterState(campaign, {
           character: record,
           trigger: 'startup'
         });
@@ -112,11 +119,11 @@ export async function createExampleRuntime(
       session,
       characterSchemaValidator,
       characterRepo,
-      checksService: appScope.checksService,
-      resourceService: characters.resourceStateService,
-      effectService: characters.effectStateService,
-      recoveryService: characters.recoveryService,
-      combatService: appScope.combatService,
+      checksService: app.get(ChecksService),
+      resourceService: app.get(ResourceStateService),
+      effectService: app.get(EffectStateService),
+      recoveryService: app.get(RecoveryStateService),
+      combatService: app.get(CombatService),
       close: () => app.close()
     };
   } catch (error) {

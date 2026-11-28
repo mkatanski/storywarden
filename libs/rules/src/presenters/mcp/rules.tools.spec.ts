@@ -1,10 +1,22 @@
 import { describe, it, vi } from 'vitest';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { RulesTools, type RulesToolsDeps } from './rules.tools';
+import { gameDatabaseOn } from '@storywarden/core/testing';
+import { SqliteRulesRepository } from '../../infrastructure/persistence/sqlite-rules.repository';
+import { StaticRulesSystemSource } from '../../testing/rules-systems';
+import { RulesTools } from './rules.tools';
 
-type RulesStubs = RulesToolsDeps['rules'];
+/** The pack of the module the static system source serves by default, which the session pins. */
+const packId = 'example-fantasy@0.2.0';
+
+const session: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1'
+};
 
 const emberDart = {
   kind: 'spell',
@@ -20,12 +32,18 @@ const emberDart = {
   data: { damage: '1d10' }
 };
 
-function createRulesStubs(overrides: Partial<RulesStubs> = {}): RulesStubs {
+/** A real repository on an empty database, whose lookups answer the canned results below. */
+function stubRules() {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const repository = new SqliteRulesRepository(gameDatabaseOn(db));
+
   return {
-    search: vi.fn(() => []),
-    getCompendiumEntry: vi.fn(() => emberDart),
-    searchCompendium: vi.fn(() => [emberDart]),
-    getRelated: vi.fn(() => [
+    repository,
+    search: vi.spyOn(repository, 'search').mockReturnValue([]),
+    getCompendiumEntry: vi.spyOn(repository, 'getCompendiumEntry').mockReturnValue(emberDart),
+    searchCompendium: vi.spyOn(repository, 'searchCompendium').mockReturnValue([emberDart]),
+    getRelated: vi.spyOn(repository, 'getRelated').mockReturnValue([
       {
         relationship: {
           kind: 'available_to',
@@ -36,23 +54,26 @@ function createRulesStubs(overrides: Partial<RulesStubs> = {}): RulesStubs {
         record: emberDart
       }
     ]),
-    buildPlayBundle: vi.fn(() => ({
+    buildPlayBundle: vi.spyOn(repository, 'buildPlayBundle').mockReturnValue({
       recipeId: 'spell_use',
       focusRefs: [{ kind: 'spell', id: 'ember_dart' }],
       records: [emberDart],
       rulesSections: [],
       relationships: []
-    })),
-    ...overrides
+    })
   };
 }
 
-function setup(overrides: Partial<RulesStubs> = {}) {
-  const rules = createRulesStubs(overrides);
+function setup() {
+  const rules = stubRules();
   const eventLog = createFakeEventLog();
-  const tools = new RulesTools({ sessionId: 'session-1', rulesPackId: 'pack-1', rules, eventLog });
+  const tools = new RulesTools(rules.repository, new StaticRulesSystemSource(), eventLog);
 
-  return { eventLog, rules, registry: createToolRegistry([tools]) };
+  return {
+    eventLog,
+    rules,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)
+  };
 }
 
 describe('rules tools', () => {
@@ -68,18 +89,18 @@ describe('rules tools', () => {
 
   it('scopes lookups to the pinned pack and logs rules_lookup', async () => {
     const hits = Array.from({ length: 7 }, (_, index) => ({
-      packId: 'pack-1',
+      packId,
       sectionId: `section-${String(index)}`,
       title: `Section ${String(index)}`,
       text: 'Rules text.'
     }));
-    const search = vi.fn(() => hits);
-    const { eventLog, registry } = setup({ search });
+    const { eventLog, registry, rules } = setup();
+    rules.search.mockReturnValue(hits);
 
     await expect(registry.execute('lookup_rules', { query: ' grapple ' })).resolves.toEqual({
       hits: hits.slice(0, 5)
     });
-    expect(search).toHaveBeenCalledWith('grapple', { packId: 'pack-1' });
+    expect(rules.search).toHaveBeenCalledWith('grapple', { packId });
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
@@ -98,7 +119,7 @@ describe('rules tools', () => {
       registry.execute('get_compendium_entry', { kind: 'spell', idOrName: 'Ember Dart' })
     ).resolves.toEqual({ entry: emberDart });
     expect(rules.getCompendiumEntry).toHaveBeenCalledWith({
-      packId: 'pack-1',
+      packId,
       kind: 'spell',
       idOrName: 'Ember Dart'
     });
@@ -111,7 +132,7 @@ describe('rules tools', () => {
       })
     ).resolves.toEqual({ records: [emberDart] });
     expect(rules.searchCompendium).toHaveBeenCalledWith({
-      packId: 'pack-1',
+      packId,
       kind: 'spell',
       query: 'fire',
       filters: [{ key: 'level', equals: 1 }]
@@ -129,7 +150,7 @@ describe('rules tools', () => {
       related: [expect.objectContaining({ record: emberDart })]
     });
     expect(rules.getRelated).toHaveBeenCalledWith({
-      packId: 'pack-1',
+      packId,
       ref: { kind: 'class', id: 'mage' },
       direction: 'reverse',
       relationshipKinds: ['available_to'],
@@ -144,17 +165,16 @@ describe('rules tools', () => {
       })
     ).resolves.toEqual({ bundle: expect.objectContaining({ recipeId: 'spell_use' }) });
     expect(rules.buildPlayBundle).toHaveBeenCalledWith({
-      packId: 'pack-1',
+      packId,
       recipeId: 'spell_use',
       focusRefs: [{ kind: 'spell', id: 'ember_dart' }]
     });
   });
 
   it('returns a null entry and a null bundle when nothing matches', async () => {
-    const { registry } = setup({
-      getCompendiumEntry: vi.fn(() => null),
-      buildPlayBundle: vi.fn(() => null)
-    });
+    const { registry, rules } = setup();
+    rules.getCompendiumEntry.mockReturnValue(null);
+    rules.buildPlayBundle.mockReturnValue(null);
 
     await expect(
       registry.execute('get_compendium_entry', { kind: 'spell', idOrName: 'Nope' })
@@ -170,7 +190,7 @@ describe('rules tools', () => {
     await registry.execute('get_related_compendium', { ref: { kind: 'class', id: 'mage' } });
 
     expect(rules.getRelated).toHaveBeenCalledWith({
-      packId: 'pack-1',
+      packId,
       ref: { kind: 'class', id: 'mage' },
       direction: 'outbound'
     });

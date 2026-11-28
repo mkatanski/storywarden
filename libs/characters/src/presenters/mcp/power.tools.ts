@@ -1,10 +1,13 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { CharacterScope } from '../../application/characters/character-scope';
-import type { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { CharacterScope } from '../../application/characters/character-scope';
+import { CharacterService } from '../../application/characters/character.service';
+import { OwnedRuntimeCollectionsService } from '../../application/owned-collections/owned-runtime-collections.service';
+import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import {
   packScopedRefInputSchema,
   packScopedRefOutputSchema,
@@ -49,25 +52,25 @@ const unpreparePowerOutput = z.object({
 });
 
 /**
- * What the power tools use: the session of each call, the character scope an owner must be in,
- * the event log, the owned runtime collections, and the character projection refresh that runs
- * after each mutation.
+ * The tools for the granted and prepared powers of a character in the campaign, whose owner must
+ * be in the campaign's character scope. Each mutation is logged and refreshes the character's
+ * projection.
  */
-export type PowerToolsDeps = CharacterProjectionRefresh & {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  characterScope: Pick<CharacterScope, 'require'>;
-  transaction: TransactionRunner;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  ownedRuntimeCollections: Pick<
-    OwnedRuntimeCollectionsService,
-    'listPowerState' | 'preparePower' | 'unpreparePower'
-  >;
-};
-
-/** The tools for the granted and prepared powers of a character in the campaign. */
+@Injectable()
 export class PowerTools {
-  constructor(private readonly deps: PowerToolsDeps) {}
+  /** Refreshes a character's projection after each mutation, and records the reconciliation. */
+  private readonly projection: CharacterProjectionRefresh;
+
+  constructor(
+    private readonly characterScope: CharacterScope,
+    private readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService,
+    characterService: CharacterService,
+    reconciliationRecorder: CharacterReconciliationRecorder,
+    private readonly eventLog: EventLogRepository,
+    private readonly transaction: TransactionRunner
+  ) {
+    this.projection = { characterService, reconciliationRecorder };
+  }
 
   @Tool({
     name: 'list_power_state',
@@ -75,15 +78,14 @@ export class PowerTools {
     input: listPowerStateInput,
     output: listPowerStateOutput
   })
-  listPowerState({
-    owner
-  }: z.output<typeof listPowerStateInput>): Promise<z.output<typeof listPowerStateOutput>> {
+  listPowerState(
+    { owner }: z.output<typeof listPowerStateInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof listPowerStateOutput>> {
     return promiseTry(() => {
-      const session = this.deps.session();
-
-      return this.deps.ownedRuntimeCollections.listPowerState(
+      return this.ownedRuntimeCollections.listPowerState(
         session,
-        assertScopedCollectionOwner(this.deps.characterScope, session, owner)
+        assertScopedCollectionOwner(this.characterScope, session, owner)
       );
     });
   }
@@ -94,19 +96,18 @@ export class PowerTools {
     input: powerInputSchema,
     output: preparedPowerStateSchema
   })
-  preparePower({
-    owner,
-    powerRef
-  }: z.output<typeof powerInputSchema>): Promise<z.output<typeof preparedPowerStateSchema>> {
+  preparePower(
+    { owner, powerRef }: z.output<typeof powerInputSchema>,
+    session: SessionContext
+  ): Promise<z.output<typeof preparedPowerStateSchema>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const prepared = this.deps.ownedRuntimeCollections.preparePower(session, {
-          owner: assertScopedCollectionOwner(this.deps.characterScope, session, owner),
+      this.transaction.run(() => {
+        const prepared = this.ownedRuntimeCollections.preparePower(session, {
+          owner: assertScopedCollectionOwner(this.characterScope, session, owner),
           powerRef
         });
 
-        this.deps.eventLog.append(
+        this.eventLog.append(
           session.sessionId,
           'power_prepared',
           {
@@ -116,7 +117,7 @@ export class PowerTools {
           'public',
           session.turn
         );
-        refreshCharacterProjection(this.deps, session, prepared.owner.id, 'power_prepared');
+        refreshCharacterProjection(this.projection, session, prepared.owner.id);
 
         return prepared;
       })
@@ -129,17 +130,16 @@ export class PowerTools {
     input: powerInputSchema,
     output: unpreparePowerOutput
   })
-  unpreparePower({
-    owner,
-    powerRef
-  }: z.output<typeof powerInputSchema>): Promise<z.output<typeof unpreparePowerOutput>> {
+  unpreparePower(
+    { owner, powerRef }: z.output<typeof powerInputSchema>,
+    session: SessionContext
+  ): Promise<z.output<typeof unpreparePowerOutput>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const scopedOwner = assertScopedCollectionOwner(this.deps.characterScope, session, owner);
+      this.transaction.run(() => {
+        const scopedOwner = assertScopedCollectionOwner(this.characterScope, session, owner);
 
-        this.deps.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
-        this.deps.eventLog.append(
+        this.ownedRuntimeCollections.unpreparePower({ owner: scopedOwner, powerRef });
+        this.eventLog.append(
           session.sessionId,
           'power_unprepared',
           {
@@ -149,7 +149,7 @@ export class PowerTools {
           'public',
           session.turn
         );
-        refreshCharacterProjection(this.deps, session, scopedOwner.id, 'power_unprepared');
+        refreshCharacterProjection(this.projection, session, scopedOwner.id);
 
         return { ok: true as const };
       })

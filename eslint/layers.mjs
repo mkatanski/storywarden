@@ -21,24 +21,6 @@ export const LAYER_IMPORTS = {
 };
 
 /**
- * Libraries whose `application/` and `presenters/` reach `infrastructure/` only through ports. In
- * the other libraries both may still import `infrastructure/`: the repository interfaces still sit
- * next to their SQLite classes, and some services call file loaders directly. Each phase 2 issue
- * moves its library's interfaces to `application/ports/` and adds the library here; SW-83 adds the
- * last one and deletes the list.
- */
-export const LIBRARIES_WITH_PORTS = [
-  'audit',
-  'campaigns',
-  'characters',
-  'checks',
-  'combat',
-  'game-systems',
-  'narrative',
-  'rules'
-];
-
-/**
  * Folders that only specs import, by library. Module examples are authoring-only: nothing on the
  * runtime path may reach the harness that runs them (section 2.2).
  */
@@ -130,14 +112,8 @@ const DOMAIN_PATTERNS = [
  * layer folder only when it climbs out of its own layer, because no folder inside a layer carries
  * a layer's name (tools/architecture pins that).
  */
-function layerPatterns(layer, withPorts) {
-  const stillReachesInfrastructure =
-    !withPorts && (layer === 'application' || layer === 'presenters');
-  const allowed = [
-    layer,
-    ...LAYER_IMPORTS[layer],
-    ...(stillReachesInfrastructure ? ['infrastructure'] : [])
-  ];
+function layerPatterns(layer) {
+  const allowed = [layer, ...LAYER_IMPORTS[layer]];
   const forbidden = LAYERS.filter((other) => !allowed.includes(other));
   return [
     ...(forbidden.length > 0
@@ -148,13 +124,12 @@ function layerPatterns(layer, withPorts) {
           )
         ]
       : []),
-    // `index.ts` and the module files at the library's root re-export or wire every layer. No index
-    // or module file inside a layer has a folder next to it (tools/architecture pins that), so a
-    // climb onto one always leaves the layer. The one other root file, play's staged
-    // `play-application.ts`, stays importable; tools/architecture pins that no other appears.
+    // `index.ts`, the module files and the entry files at the library's root re-export, wire or
+    // create every layer. No index, module or entry file inside a layer has a folder next to it
+    // (tools/architecture pins that), so a climb onto one always leaves the layer.
     pattern(
-      '^(?:\\.\\./)+(?:index|[\\w.-]+\\.module)$|^\\.\\.(?:/\\.\\.)*/?$',
-      `${layer}/ imports no file at the root of its library: index.ts and the module files reach every layer.`
+      '^(?:\\.\\./)+(?:index|[\\w.-]+\\.(?:module|entry))$|^\\.\\.(?:/\\.\\.)*/?$',
+      `${layer}/ imports no file at the root of its library: index.ts, the module files and the entry files reach every layer.`
     )
   ];
 }
@@ -179,7 +154,7 @@ function patternsFor(location, library) {
   if (location === 'testing') return local;
   if (location === 'other') return [...TESTING_PATTERNS, ...local];
   return [
-    ...layerPatterns(location, LIBRARIES_WITH_PORTS.includes(library)),
+    ...layerPatterns(location),
     ...TESTING_PATTERNS,
     ...(location === 'domain' ? DOMAIN_PATTERNS : []),
     ...local
@@ -196,8 +171,8 @@ function block(name, files, ignores, patterns) {
 }
 
 /**
- * The blocks of a library that `LIBRARIES_WITH_PORTS` or `SPEC_ONLY_FOLDERS` names. Files inside a
- * spec-only folder import each other by `./` paths, which never name the folder.
+ * The blocks of a library that `SPEC_ONLY_FOLDERS` names. Files inside a spec-only folder import
+ * each other by `./` paths, which never name the folder.
  */
 function libraryBlocks(library) {
   const src = `libs/${library}/src`;
@@ -235,11 +210,10 @@ function libraryBlocks(library) {
  * that matches it, so each block carries every pattern for its files: first the entry-point rule
  * for every source file, specs, `testing/` folders and e2e projects included; then the testing
  * rule for the production code of the apps and libraries (an e2e project is test code throughout);
- * then one block per layer of every library; then the blocks of each library that the lists above
- * tighten. Specs keep only the entry-point rule, so a spec may import any layer of its library.
+ * then one block per layer of every library; then the blocks of each library with spec-only
+ * folders. Specs keep only the entry-point rule, so a spec may import any layer of its library.
  */
 export function buildLayerConfigs() {
-  const tightened = [...new Set([...LIBRARIES_WITH_PORTS, ...Object.keys(SPEC_ONLY_FOLDERS)])];
   return [
     block('entry-points', [`{apps,libs,tools}/**/src/${SOURCES}`], [], ENTRY_POINT_PATTERNS),
     block(
@@ -256,6 +230,6 @@ export function buildLayerConfigs() {
         patternsFor(layer, undefined)
       )
     ),
-    ...tightened.flatMap(libraryBlocks)
+    ...Object.keys(SPEC_ONLY_FOLDERS).flatMap(libraryBlocks)
   ];
 }

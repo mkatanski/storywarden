@@ -26,6 +26,7 @@ import {
 import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { RegistryCharacterRulesLookups } from '../../infrastructure/system-sources/registry-character-rules-lookups';
 import { RegistryCharactersSystemSource } from '../../infrastructure/system-sources/registry-characters-system-source';
+import { RegistryRulesSystemSource } from '../../infrastructure/system-sources/registry-rules-system-source';
 import { createGameSystemRegistry } from '../../testing/providers';
 
 /** The combatant removal combat implements, recording each call and removing combatant `wolf`. */
@@ -54,10 +55,10 @@ afterEach(async () => {
 });
 
 /**
- * `CharactersModule` on a database in a temp data directory, with its ports bound to the registry
- * of the repository's `systems/`, the built-in advancement providers, the given rules lookups (by
- * default the ones the registry serves) and a recording combatant removal, and a campaign pinned to
- * `example-fantasy@0.2.0`.
+ * `CharactersModule` on a database in a temp data directory, with its ports and the rules system
+ * source bound to the registry of the repository's `systems/`, the built-in advancement providers,
+ * the given rules lookups (by default the ones the registry serves) and a recording combatant
+ * removal, and a campaign pinned to `example-fantasy@0.2.0`.
  */
 async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-module-'));
@@ -76,7 +77,8 @@ async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
         advancementProviders,
         rulesLookups:
           rulesLookups ?? new RegistryCharacterRulesLookups(registry, advancementProviders),
-        combatantRemoval
+        combatantRemoval,
+        rulesSystems: new RegistryRulesSystemSource(registry)
       })
     ]
   }).compile();

@@ -3,29 +3,23 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import {
-  REPO_SYSTEMS_ROOT,
-  loadPinnedSystemModule,
-  builtInAdvancementProviders
-} from '@storywarden/game-systems/testing';
-import { CampaignScope } from '../scopes/campaign.scope';
-import { SessionScope } from '../scopes/session.scope';
-import type { AppScope } from '../scopes/app.scope';
-import { openAppScope } from '../../testing/app-scope';
-import { createCampaignCharacters, type CharacterSession } from './campaign-characters';
+import type { SessionContext } from '@storywarden/shared/domain';
+import { openPlayStorage, type PlayStorage } from '../../testing/play-storage';
+import { campaignContextOf, sessionContextOf } from '../play-contexts';
+import { CharacterHandles } from './campaign-characters';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
 const SESSION_ID = 'session-1';
 
 const tempDirs: string[] = [];
-const openStorages: AppScope[] = [];
+const openStorages: PlayStorage[] = [];
 
 async function createFixture(options: { withSession: boolean }) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-characters-'));
   tempDirs.push(dir);
 
-  const storage = openAppScope(path.join(dir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dir, 'codex-dm.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({
@@ -34,47 +28,40 @@ async function createFixture(options: { withSession: boolean }) {
     systemModuleId: SYSTEM_MODULE_ID,
     systemModuleVersion: SYSTEM_MODULE_VERSION
   });
-  const campaignScope = new CampaignScope(storage, {
-    campaign: {
-      id: campaignId,
-      systemModuleId: SYSTEM_MODULE_ID,
-      systemModuleVersion: SYSTEM_MODULE_VERSION
-    },
-    system: loadPinnedSystemModule(
-      REPO_SYSTEMS_ROOT,
-      SYSTEM_MODULE_ID,
-      SYSTEM_MODULE_VERSION,
-      builtInAdvancementProviders
-    ),
-    generateCharacterSuggestion: () =>
+  const campaign = campaignContextOf({
+    id: campaignId,
+    systemModuleId: SYSTEM_MODULE_ID,
+    systemModuleVersion: SYSTEM_MODULE_VERSION
+  });
+  let session: SessionContext | null = null;
+
+  if (options.withSession) {
+    storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
+    session = sessionContextOf(campaign, SESSION_ID, () => undefined);
+  }
+
+  const { characterService, creationService, characterScope, reconciliationRecorder } =
+    storage.characters;
+  const characters = new CharacterHandles(
+    storage.transaction,
+    characterService,
+    creationService,
+    characterScope,
+    reconciliationRecorder,
+    storage.eventLog
+  ).forCampaign({
+    campaign,
+    suggest: () =>
       Promise.resolve({
         narrative: { origin: 'Moss-road caravan child' },
         stepPrompt: 'Scout or Hedge Mage?',
         suggestedStepId: 'archetype'
-      })
-  });
-  let session: CharacterSession | null = null;
-
-  if (options.withSession) {
-    storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
-    const sessionScope = new SessionScope(campaignScope, {
-      sessionId: SESSION_ID,
-      getEventMetadata: () => undefined,
-      turnContextAvailable: true
-    });
-    session = { context: () => sessionScope.sessionContext(), eventLog: storage.eventLog };
-  }
-
-  const characters = createCampaignCharacters({
-    campaign: campaignScope.campaignContext,
-    transaction: storage.transaction,
-    characters: storage.characters,
-    suggest: campaignScope.generateCharacterSuggestion,
+      }),
     session
   });
   const eventKinds = () => storage.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);
 
-  return { storage, characters, eventKinds };
+  return { storage, campaignId, characters, eventKinds };
 }
 
 afterEach(async () => {
@@ -85,7 +72,7 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-describe('createCampaignCharacters', () => {
+describe('CharacterHandles', () => {
   it('imports a template and records character_imported and character_state_reconciled with a session', async () => {
     const { characters, eventKinds } = await createFixture({ withSession: true });
 
@@ -109,6 +96,17 @@ describe('createCampaignCharacters', () => {
       count: number;
     };
     expect(rows.count).toBe(0);
+  });
+
+  it('opens before the campaign has a session, and opening writes and indexes nothing', async () => {
+    const { storage, campaignId } = await createFixture({ withSession: false });
+    const countRows = (table: 'event_log' | 'rules_sections') =>
+      (storage.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+    expect(storage.campaign.sessions.listByCampaign(campaignId)).toEqual([]);
+    expect(countRows('event_log')).toBe(0);
+    expect(countRows('rules_sections')).toBe(0);
+    expect(storage.rules.search('initiative', { packId: 'example-fantasy@0.2.0' })).toEqual([]);
   });
 
   it('continues a draft step by step and returns completed with the character id', async () => {

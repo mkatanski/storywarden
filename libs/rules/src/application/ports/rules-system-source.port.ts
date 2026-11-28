@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { SystemModulePin } from '@storywarden/shared/domain';
 import type {
   compendiumDefinitionsDocumentSchema,
   compendiumRecordSchema,
@@ -20,4 +21,12 @@ export interface RulesSystem {
     records: z.infer<typeof compendiumRecordSchema>[];
     recipes: z.infer<typeof playBundleRecipeSchema>[];
   };
+}
+
+/**
+ * The system module a campaign is pinned to, as the rules context reads it. game-systems serves it
+ * from its registry of loaded modules.
+ */
+export abstract class RulesSystemSource {
+  abstract get(pin: SystemModulePin): RulesSystem;
 }

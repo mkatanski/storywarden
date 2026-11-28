@@ -2,8 +2,7 @@ import { describe, it, vi } from 'vitest';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { fakeStoredCharacter } from '../../testing/fake-stored-character';
-import type { EventLogRepository } from '@storywarden/audit';
-import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
+import { RecoveryTools } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
@@ -14,35 +13,52 @@ const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 
-/** The recovery tools over seeded runtime state, with `overrides` replacing some of their deps. */
-function setupSeeded(overrides: Partial<RecoveryToolsDeps> = {}) {
+/** The recovery tools over seeded runtime state. */
+function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new RecoveryTools({
-    session: () => seed.session,
-    characterScope: seed.characterScope,
-    transaction: seed.transaction,
-    eventLog: seed.eventLog,
-    runtimeSubjectEffects: seed.effectRepo,
-    recoveryService: seed.recoveryService,
-    ...overrides
-  });
+  const tools = new RecoveryTools(
+    seed.characterScope,
+    seed.effectRepo,
+    seed.recoveryService,
+    seed.eventLog,
+    seed.transaction
+  );
 
-  return { ...seed, registry: createToolRegistry([tools]) };
+  return {
+    ...seed,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+  };
 }
 
-/** The recovery tools over fakes whose every method throws until `overrides` replaces it. */
-function setupFake(overrides: Partial<RecoveryToolsDeps> = {}) {
-  const tools = new RecoveryTools({
-    session: () => fakeSession,
-    characterScope: { require: notStubbed('characterScope.require') },
-    transaction: new PassThroughTransactionRunner(),
-    eventLog: createFakeEventLog(),
-    runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },
-    recoveryService: { applyRecovery: notStubbed('recoveryService.applyRecovery') },
-    ...overrides
-  });
+/**
+ * The recovery tools over real services whose every method a tool could reach throws until a test
+ * replaces it; it returns those methods' spies.
+ */
+function setupFake() {
+  const { characterScope, effectRepo, recoveryService } = seedRuntimeState();
+  const stubs = {
+    require: vi
+      .spyOn(characterScope, 'require')
+      .mockImplementation(notStubbed('characterScope.require')),
+    getEffect: vi
+      .spyOn(effectRepo, 'get')
+      .mockImplementation(notStubbed('runtimeSubjectEffects.get')),
+    applyRecovery: vi
+      .spyOn(recoveryService, 'applyRecovery')
+      .mockImplementation(notStubbed('recoveryService.applyRecovery'))
+  };
+  const tools = new RecoveryTools(
+    characterScope,
+    effectRepo,
+    recoveryService,
+    createFakeEventLog(),
+    new PassThroughTransactionRunner()
+  );
 
-  return { registry: createToolRegistry([tools]) };
+  return {
+    stubs,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+  };
 }
 
 describe('recovery tools', () => {
@@ -97,18 +113,17 @@ describe('recovery tools', () => {
 
   it('rolls back recovery mutations when a later event-log append fails', async () => {
     let appendCount = 0;
-    const eventLog: Pick<EventLogRepository, 'append'> = {
-      append() {
-        appendCount += 1;
+    const { registry, effectRepo, resourceRepo, eventLog } = setupSeeded();
 
-        if (appendCount === 2) {
-          throw new Error('event log unavailable');
-        }
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      appendCount += 1;
 
-        return appendCount;
+      if (appendCount === 2) {
+        throw new Error('event log unavailable');
       }
-    };
-    const { registry, effectRepo, resourceRepo } = setupSeeded({ eventLog });
+
+      return appendCount;
+    });
 
     await expect(
       registry.execute('apply_recovery', {
@@ -127,24 +142,23 @@ describe('recovery tools', () => {
   });
 
   it('passes a numeric recovery id as a string', async () => {
-    const applyRecovery = vi.fn(() => ({
-      subject: { kind: 'character' as const, id: 'pc_1' },
+    const { registry, stubs } = setupFake();
+    const { applyRecovery } = stubs;
+
+    stubs.require.mockImplementation((_campaign, id) =>
+      fakeStoredCharacter({
+        id,
+        campaignId: 'campaign-1',
+        systemModuleId: 'example-fantasy',
+        systemModuleVersion: '0.2.0'
+      })
+    );
+    applyRecovery.mockReturnValue({
+      subject: { kind: 'character', id: 'pc_1' },
       recoveryId: '0',
       reasonCode: 'recover',
       resourceChanges: [],
       effectChanges: []
-    }));
-    const { registry } = setupFake({
-      characterScope: {
-        require: (_campaign, id) =>
-          fakeStoredCharacter({
-            id,
-            campaignId: 'campaign-1',
-            systemModuleId: 'example-fantasy',
-            systemModuleVersion: '0.2.0'
-          })
-      },
-      recoveryService: { applyRecovery }
     });
 
     await registry.execute('apply_recovery', {
@@ -163,8 +177,7 @@ describe('recovery tools', () => {
   });
 
   it('rejects omitted ids and malformed contexts before calling the recovery service', async () => {
-    const applyRecovery = vi.fn();
-    const { registry } = setupFake({ recoveryService: { applyRecovery } });
+    const { registry, stubs } = setupFake();
 
     for (const input of [
       { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },
@@ -177,6 +190,6 @@ describe('recovery tools', () => {
       );
     }
 
-    expect(applyRecovery).not.toHaveBeenCalled();
+    expect(stubs.applyRecovery).not.toHaveBeenCalled();
   });
 });

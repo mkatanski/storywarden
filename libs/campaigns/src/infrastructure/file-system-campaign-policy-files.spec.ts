@@ -50,6 +50,25 @@ describe('FileSystemCampaignPolicyFiles', () => {
     expect(files.read('camp-1', 2)).toEqual(policy);
   });
 
+  it('writes the default policy of a version only when its file is missing', async () => {
+    const { dataDir, files } = await createPolicyFiles();
+    const policyFile = path.join(dataDir, 'campaigns', 'camp-1', 'policy', 'policy.v1.yaml');
+
+    files.ensureDefault('camp-1', { locale: 'en', version: 1 });
+
+    expect(fs.readFileSync(policyFile, 'utf8')).toBe(
+      buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 })
+    );
+
+    files.write('camp-1', {
+      ...defaultPolicy(1),
+      engine: { ...defaultPolicy(1).engine, locale: 'pl' }
+    });
+    files.ensureDefault('camp-1', { locale: 'en', version: 1 });
+
+    expect(files.read('camp-1', 1).engine.locale).toBe('pl');
+  });
+
   it('refuses a campaign id that is not a safe path segment and writes nothing', async () => {
     const { dataDir, files } = await createPolicyFiles();
 

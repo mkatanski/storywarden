@@ -1,10 +1,11 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { CheckpointService } from '../../application/checkpoint.service';
-import type { CheckpointRepository } from '../../application/ports/checkpoint.repository';
-import type { SessionRepository } from '../../application/ports/session.repository';
+import { EventLogRepository } from '@storywarden/audit';
+import { CheckpointService } from '../../application/checkpoint.service';
+import { CheckpointRepository } from '../../application/ports/checkpoint.repository';
+import { SessionRepository } from '../../application/ports/session.repository';
 import { coerceSceneState, DEFAULT_SCENE_STATE } from '../../application/session-records';
 import {
   characterSummaryOutputSchema,
@@ -62,21 +63,17 @@ const loadCheckpointOutput = z.object({
 });
 
 /**
- * What the scene tools use: the session of each call, its scene state and event log, the
- * checkpoint service that saves a checkpoint of it, and the checkpoints it loads.
+ * The tools for the session's scene state, logged in its event log, and its checkpoints, which the
+ * checkpoint service saves.
  */
-export type SceneToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  sessions: Pick<SessionRepository, 'getSceneState' | 'setSceneState'>;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  checkpointService: Pick<CheckpointService, 'save'>;
-  checkpoints: Pick<CheckpointRepository, 'load'>;
-};
-
-/** The tools for the session's scene state and its checkpoints. */
+@Injectable()
 export class SceneTools {
-  constructor(private readonly deps: SceneToolsDeps) {}
+  constructor(
+    private readonly sessions: SessionRepository,
+    private readonly checkpointService: CheckpointService,
+    private readonly checkpoints: CheckpointRepository,
+    private readonly eventLog: EventLogRepository
+  ) {}
 
   @Tool({
     name: 'get_scene_state',
@@ -84,8 +81,11 @@ export class SceneTools {
     input: getSceneStateInput,
     output: sceneStateSchema
   })
-  getSceneState(): Promise<z.output<typeof sceneStateSchema>> {
-    return promiseTry(() => this.currentScene(this.deps.session().sessionId));
+  getSceneState(
+    _input: z.output<typeof getSceneStateInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof sceneStateSchema>> {
+    return promiseTry(() => this.currentScene(session.sessionId));
   }
 
   @Tool({
@@ -95,14 +95,15 @@ export class SceneTools {
     output: updateSceneStateOutput
   })
   updateSceneState(
-    patch: z.output<typeof updateSceneStateInput>
+    patch: z.output<typeof updateSceneStateInput>,
+    session: SessionContext
   ): Promise<z.output<typeof updateSceneStateOutput>> {
     return promiseTry(() => {
-      const { sessionId } = this.deps.session();
+      const { sessionId } = session;
       const scene = coerceSceneState(patch, this.currentScene(sessionId));
 
-      this.deps.sessions.setSceneState(sessionId, scene);
-      this.deps.eventLog.append(sessionId, 'scene_updated', scene);
+      this.sessions.setSceneState(sessionId, scene);
+      this.eventLog.append(sessionId, 'scene_updated', scene);
 
       return { ok: true as const, scene };
     });
@@ -114,11 +115,12 @@ export class SceneTools {
     input: saveCheckpointInput,
     output: saveCheckpointOutput
   })
-  saveCheckpoint({
-    label
-  }: z.output<typeof saveCheckpointInput>): Promise<z.output<typeof saveCheckpointOutput>> {
+  saveCheckpoint(
+    { label }: z.output<typeof saveCheckpointInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof saveCheckpointOutput>> {
     return promiseTry(() => ({
-      checkpointId: this.deps.checkpointService.save(this.deps.session(), label)
+      checkpointId: this.checkpointService.save(session, label)
     }));
   }
 
@@ -132,7 +134,7 @@ export class SceneTools {
     checkpointId
   }: z.output<typeof loadCheckpointInput>): Promise<z.output<typeof loadCheckpointOutput>> {
     return promiseTry(() => {
-      const checkpoint = this.deps.checkpoints.load(checkpointId);
+      const checkpoint = this.checkpoints.load(checkpointId);
 
       if (checkpoint !== null && !matchesSchema(checkpointSnapshotSchema, checkpoint)) {
         throw new Error(`Invalid checkpoint snapshot: ${checkpointId}`);
@@ -143,6 +145,6 @@ export class SceneTools {
   }
 
   private currentScene(sessionId: string) {
-    return this.deps.sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
+    return this.sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE;
   }
 }

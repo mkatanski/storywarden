@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../bootstrap';
+import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
-import { createPersistentToolRegistry } from './persistent-tool-registry';
+import { createPersistentToolRegistry } from '../../tool-server.entry';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/persistent-tool-registry-fixture';

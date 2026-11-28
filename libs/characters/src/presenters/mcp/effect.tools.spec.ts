@@ -2,7 +2,7 @@ import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
-import { EffectTools, type EffectToolsDeps } from './effect.tools';
+import { EffectTools } from './effect.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
@@ -15,40 +15,64 @@ const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session
 /** The effect tools over seeded runtime state. */
 function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new EffectTools({
-    session: () => seed.session,
-    characterScope: seed.characterScope,
-    transaction: seed.transaction,
-    eventLog: seed.eventLog,
-    runtimeSubjectEffects: seed.effectRepo,
-    effectStateService: seed.effectStateService
-  });
+  const tools = new EffectTools(
+    seed.characterScope,
+    seed.effectRepo,
+    seed.effectStateService,
+    seed.eventLog,
+    seed.transaction
+  );
 
-  return { ...seed, registry: createToolRegistry([tools]) };
-}
-
-function fakeEffectStateService(): EffectToolsDeps['effectStateService'] {
   return {
-    applyEffect: notStubbed('effectStateService.applyEffect'),
-    evaluateEffectExpiry: notStubbed('effectStateService.evaluateEffectExpiry'),
-    expireEffects: notStubbed('effectStateService.expireEffects'),
-    removeEffect: notStubbed('effectStateService.removeEffect')
+    ...seed,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
   };
 }
 
-/** The effect tools over fakes whose every method throws until `overrides` replaces it. */
-function setupFake(overrides: Partial<EffectToolsDeps> = {}) {
-  const tools = new EffectTools({
-    session: () => fakeSession,
-    characterScope: { require: notStubbed('characterScope.require') },
-    transaction: new PassThroughTransactionRunner(),
-    eventLog: createFakeEventLog(),
-    runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },
-    effectStateService: fakeEffectStateService(),
-    ...overrides
-  });
+/**
+ * The effect tools over real services whose every method a tool could reach throws until a test
+ * replaces it; it returns the spies of the character scope and the effect repository, and those
+ * of every effect state service method as `effectStateService`.
+ */
+function setupFake() {
+  const { characterScope, effectRepo, effectStateService } = seedRuntimeState();
+  const stubs = {
+    require: vi
+      .spyOn(characterScope, 'require')
+      .mockImplementation(notStubbed('characterScope.require')),
+    getEffect: vi
+      .spyOn(effectRepo, 'get')
+      .mockImplementation(notStubbed('runtimeSubjectEffects.get')),
+    effectStateService: {
+      applyEffect: vi
+        .spyOn(effectStateService, 'applyEffect')
+        .mockImplementation(notStubbed('effectStateService.applyEffect')),
+      removeEffect: vi
+        .spyOn(effectStateService, 'removeEffect')
+        .mockImplementation(notStubbed('effectStateService.removeEffect')),
+      evaluateEffectExpiry: vi
+        .spyOn(effectStateService, 'evaluateEffectExpiry')
+        .mockImplementation(notStubbed('effectStateService.evaluateEffectExpiry')),
+      expireEffects: vi
+        .spyOn(effectStateService, 'expireEffects')
+        .mockImplementation(notStubbed('effectStateService.expireEffects')),
+      listEffects: vi
+        .spyOn(effectStateService, 'listEffects')
+        .mockImplementation(notStubbed('effectStateService.listEffects'))
+    }
+  };
+  const tools = new EffectTools(
+    characterScope,
+    effectRepo,
+    effectStateService,
+    createFakeEventLog(),
+    new PassThroughTransactionRunner()
+  );
 
-  return { registry: createToolRegistry([tools]) };
+  return {
+    stubs,
+    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+  };
 }
 
 describe('effect tools', () => {
@@ -273,10 +297,7 @@ describe('effect tools', () => {
   });
 
   it('rejects a duplicate duration update as a domain error before calling the effect service', async () => {
-    const expireEffects = vi.fn();
-    const { registry } = setupFake({
-      effectStateService: { ...fakeEffectStateService(), expireEffects }
-    });
+    const { registry, stubs } = setupFake();
 
     await expect(
       registry.execute('expire_effects', {
@@ -294,14 +315,11 @@ describe('effect tools', () => {
         reasonCode: 'expire'
       })
     ).rejects.toThrow(/^Duplicate duration update for effect state fx-1$/);
-    expect(expireEffects).not.toHaveBeenCalled();
+    expect(stubs.effectStateService.expireEffects).not.toHaveBeenCalled();
   });
 
   it('reports an invalid duration payload as a validation error, as over MCP', async () => {
-    const expireEffects = vi.fn();
-    const { registry } = setupFake({
-      effectStateService: { ...fakeEffectStateService(), expireEffects }
-    });
+    const { registry, stubs } = setupFake();
 
     await expect(
       registry.execute('expire_effects', {
@@ -319,18 +337,11 @@ describe('effect tools', () => {
         reasonCode: 'expire'
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool expire_effects: /);
-    expect(expireEffects).not.toHaveBeenCalled();
+    expect(stubs.effectStateService.expireEffects).not.toHaveBeenCalled();
   });
 
   it('rejects malformed effect input before calling the effect service', async () => {
-    const effectStateService = {
-      applyEffect: vi.fn(),
-      removeEffect: vi.fn(),
-      evaluateEffectExpiry: vi.fn(),
-      expireEffects: vi.fn(),
-      listEffects: vi.fn()
-    };
-    const { registry } = setupFake({ effectStateService });
+    const { registry, stubs } = setupFake();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['apply_effect', { characterId: 'pc-1', effectId: 'haste', reasonCode: '   ' }],
       ['remove_effect', { effectStateId: 'fx-1' }],
@@ -369,7 +380,7 @@ describe('effect tools', () => {
       );
     }
 
-    for (const method of Object.values(effectStateService)) {
+    for (const method of Object.values(stubs.effectStateService)) {
       expect(method).not.toHaveBeenCalled();
     }
   });

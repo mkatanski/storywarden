@@ -16,13 +16,15 @@ import { SqliteNarrativeRefRepository } from './infrastructure/persistence/sqlit
 import { SqliteNarrativeThreadRepository } from './infrastructure/persistence/sqlite-narrative-thread.repository';
 import { SqlitePendingNarrativeInfluenceRepository } from './infrastructure/persistence/sqlite-pending-narrative-influence.repository';
 import { SqliteRelationshipStateRepository } from './infrastructure/persistence/sqlite-relationship-state.repository';
+import { NarrativeInfluenceTools } from './presenters/mcp/narrative-influence.tools';
+import { NarrativeStateTools } from './presenters/mcp/narrative-state.tools';
 
 /**
  * The narrative context: the narrative refs, relationships, consequences and threads of every
  * campaign, checked against the narrative definitions of its pinned module, the bounded narrative
  * context of the GM packet, and the narrative influences of every session's turns, recorded as
- * owner-audit explanations. Its services are singletons that take the campaign or session of each
- * call. It injects one port another context implements, which the application binds:
+ * owner-audit explanations; and the narrative tools. Its services are singletons that take the
+ * campaign or session of each call. It injects one port another context implements, which the application binds:
  * `NarrativeSystemSource` (game-systems).
  */
 @Module({
@@ -41,7 +43,9 @@ import { SqliteRelationshipStateRepository } from './infrastructure/persistence/
     NarrativeRefResolver,
     NarrativeStateService,
     NarrativeContextService,
-    NarrativeInfluenceService
+    NarrativeInfluenceService,
+    NarrativeStateTools,
+    NarrativeInfluenceTools
   ],
   exports: [
     NarrativeRefRepository,
@@ -51,7 +55,9 @@ import { SqliteRelationshipStateRepository } from './infrastructure/persistence/
     PendingNarrativeInfluenceRepository,
     NarrativeStateService,
     NarrativeContextService,
-    NarrativeInfluenceService
+    NarrativeInfluenceService,
+    NarrativeStateTools,
+    NarrativeInfluenceTools
   ]
 })
 export class NarrativeModule {}

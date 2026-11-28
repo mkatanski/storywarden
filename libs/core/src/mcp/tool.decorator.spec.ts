@@ -1,18 +1,23 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
 import { Tool, toolsOf } from './tool.decorator';
 
 const rollInput = z.object({ notation: z.string(), seed: z.number().int() });
 const totalOutput = z.object({ total: z.number().int() });
 const emptyInput = z.object({});
+const sessionOutput = z.object({ sessionId: z.string(), turnId: z.string().nullable() });
 
-/** A tool class with one gated tool, whose flag and base value come through the constructor. */
+const session: SessionContext = {
+  campaignId: 'campaign-1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session-1'
+};
+
+/** A tool class with one tool gated on the turn context, whose base value comes through the constructor. */
 class CounterTools {
-  constructor(
-    private readonly base: number,
-    private readonly bonusAvailable: boolean
-  ) {}
+  constructor(private readonly base: number) {}
 
   @Tool({
     name: 'add_seed',
@@ -26,10 +31,10 @@ class CounterTools {
 
   @Tool({
     name: 'bonus',
-    description: 'Only available when the constructor says so.',
+    description: 'Only available with a turn context.',
     input: emptyInput,
     output: totalOutput,
-    isAvailable: (tools: CounterTools) => tools.bonusAvailable
+    isAvailable: ({ turnContextAvailable }) => turnContextAvailable
   })
   bonus(): Promise<z.output<typeof totalOutput>> {
     return Promise.resolve({ total: this.base + 1 });
@@ -51,6 +56,22 @@ class CounterTools {
   }
 }
 
+/** A tool class whose tool answers with the session of the call. */
+class SessionTools {
+  @Tool({
+    name: 'current_session',
+    description: 'Names the session of the call and its turn.',
+    input: emptyInput,
+    output: sessionOutput
+  })
+  currentSession(
+    _input: z.output<typeof emptyInput>,
+    call: SessionContext
+  ): Promise<z.output<typeof sessionOutput>> {
+    return Promise.resolve({ sessionId: call.sessionId, turnId: call.turn?.turnId ?? null });
+  }
+}
+
 function toolNamed(instance: object, name: string) {
   return defined(
     toolsOf(instance).find((tool) => tool.name === name),
@@ -60,11 +81,11 @@ function toolNamed(instance: object, name: string) {
 
 describe('@Tool', () => {
   it('registers the decorated methods of each instance in declaration order', () => {
-    const tools = toolsOf(new CounterTools(10, true));
+    const tools = toolsOf(new CounterTools(10));
 
     expect(tools.map((tool) => [tool.name, tool.description])).toEqual([
       ['add_seed', 'Adds the seed to the base.'],
-      ['bonus', 'Only available when the constructor says so.'],
+      ['bonus', 'Only available with a turn context.'],
       ['broken_total', 'Returns what its output schema rejects at run time.']
     ]);
     expect(tools[0]?.input).toBe(rollInput);
@@ -72,26 +93,54 @@ describe('@Tool', () => {
   });
 
   it('binds each tool to its own instance', async () => {
-    const low = toolNamed(new CounterTools(1, true), 'add_seed');
-    const high = toolNamed(new CounterTools(100, true), 'add_seed');
+    const low = toolNamed(new CounterTools(1), 'add_seed');
+    const high = toolNamed(new CounterTools(100), 'add_seed');
 
-    await expect(low.invoke({ notation: '1d6', seed: 2 })).resolves.toEqual({ total: 3 });
-    await expect(high.invoke({ notation: '1d6', seed: 2 })).resolves.toEqual({ total: 102 });
+    await expect(low.invoke({ notation: '1d6', seed: 2 }, session)).resolves.toEqual({ total: 3 });
+    await expect(high.invoke({ notation: '1d6', seed: 2 }, session)).resolves.toEqual({
+      total: 102
+    });
   });
 
-  it('asks the instance whether a tool is available', () => {
-    expect(toolNamed(new CounterTools(0, true), 'bonus').isAvailable()).toBe(true);
-    expect(toolNamed(new CounterTools(0, false), 'bonus').isAvailable()).toBe(false);
-    expect(toolNamed(new CounterTools(0, false), 'add_seed').isAvailable()).toBe(true);
+  it('hands each call its session, with the turn read when the method reads it', async () => {
+    const tool = toolNamed(new SessionTools(), 'current_session');
+    let turnReads = 0;
+    const inTurn: SessionContext = {
+      ...session,
+      get turn() {
+        turnReads += 1;
+        return { turnId: 'turn-1', policyVersionId: 1 };
+      }
+    };
+
+    await expect(tool.invoke({}, session)).resolves.toEqual({
+      sessionId: 'session-1',
+      turnId: null
+    });
+    expect(turnReads).toBe(0);
+    await expect(tool.invoke({}, inTurn)).resolves.toEqual({
+      sessionId: 'session-1',
+      turnId: 'turn-1'
+    });
+    expect(turnReads).toBe(1);
+  });
+
+  it("asks the registry's options whether a tool is available", () => {
+    const withTurn = { turnContextAvailable: true };
+    const withoutTurn = { turnContextAvailable: false };
+
+    expect(toolNamed(new CounterTools(0), 'bonus').isAvailable(withTurn)).toBe(true);
+    expect(toolNamed(new CounterTools(0), 'bonus').isAvailable(withoutTurn)).toBe(false);
+    expect(toolNamed(new CounterTools(0), 'add_seed').isAvailable(withoutTurn)).toBe(true);
   });
 
   it('runs the tool contract: input parsing and output validation', async () => {
-    const tools = new CounterTools(0, true);
+    const tools = new CounterTools(0);
 
     await expect(
-      toolNamed(tools, 'add_seed').invoke({ notation: '1d6', seed: 1.5 })
+      toolNamed(tools, 'add_seed').invoke({ notation: '1d6', seed: 1.5 }, session)
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool add_seed: /);
-    await expect(toolNamed(tools, 'broken_total').invoke({})).rejects.toThrow(
+    await expect(toolNamed(tools, 'broken_total').invoke({}, session)).rejects.toThrow(
       /^Output validation error: Invalid structured content for tool broken_total: /
     );
   });

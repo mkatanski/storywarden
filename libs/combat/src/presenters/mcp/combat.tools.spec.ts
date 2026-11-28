@@ -6,6 +6,7 @@ import type {
   CombatSnapshot
 } from '../../domain/combat.types';
 import type { SessionContext } from '@storywarden/shared/domain';
+import { seedCombatService } from '../../testing/combat-service-fixture';
 import { CombatTools } from './combat.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 
@@ -25,22 +26,26 @@ const session: SessionContext = {
   turn: { turnId: 'turn_1', policyVersionId: 1 }
 };
 
+/** A real combat service whose commands and state reads are canned, so no command commits. */
 function setup() {
-  const execute = vi.fn(
-    (_session: SessionContext, command: CombatCommand): Promise<CombatMutationResult> =>
-      Promise.resolve({
-        ok: true,
-        cadence: emptySnapshot,
-        committedRecords: [
-          { id: 'rec_1', kind: 'time_advanced', scopeType: 'session', scopeId: command.kind }
-        ],
-        derivedContexts: []
-      })
-  );
-  const getCombatState = vi.fn(() => emptySnapshot);
-  const registry = createToolRegistry([
-    new CombatTools(() => session, { execute, getCombatState })
-  ]);
+  const { service } = seedCombatService();
+  const execute = vi
+    .spyOn(service, 'execute')
+    .mockImplementation(
+      (_session: SessionContext, command: CombatCommand): Promise<CombatMutationResult> =>
+        Promise.resolve({
+          ok: true,
+          cadence: emptySnapshot,
+          committedRecords: [
+            { id: 'rec_1', kind: 'time_advanced', scopeType: 'session', scopeId: command.kind }
+          ],
+          derivedContexts: []
+        })
+    );
+  const getCombatState = vi.spyOn(service, 'getCombatState').mockReturnValue(emptySnapshot);
+  const registry = createToolRegistry([new CombatTools(service)], {
+    turnContextAvailable: true
+  }).forSession(session);
 
   return { execute, getCombatState, registry };
 }

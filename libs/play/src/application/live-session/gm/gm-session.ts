@@ -1,5 +1,5 @@
-import { writeTurnContext } from '../../../infrastructure/turn-context-file';
 import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
+import type { TurnContextFiles } from '../../ports/turn-context-files.port';
 import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
 import { GM_SESSION_INSTRUCTIONS } from './instructions';
 import type { GmLifecycleContext, GmRunContext } from './gm.types';
@@ -7,6 +7,7 @@ import type { GmLifecycleContext, GmRunContext } from './gm.types';
 export type GmSessionDeps = {
   runtime: AgentRuntime;
   toolAccess: AgentToolAccess;
+  turnContextFiles: TurnContextFiles;
   workDir: string;
   turnContextFile: string;
 };
@@ -31,7 +32,7 @@ export function createGmSession(deps: GmSessionDeps): GmSession {
 
   return {
     async runTurn(input, context) {
-      await writeTurnContext(
+      await deps.turnContextFiles.write(
         deps.turnContextFile,
         context.turnId ? { turnId: context.turnId, policyVersionId: context.policyVersionId } : null
       );
@@ -45,7 +46,7 @@ export function createGmSession(deps: GmSessionDeps): GmSession {
       return reply;
     },
     async runLifecycle(input, context) {
-      await writeTurnContext(deps.turnContextFile, null);
+      await deps.turnContextFiles.write(deps.turnContextFile, null);
 
       const reply = await session.run(buildGmLifecycleInput(input, context));
 

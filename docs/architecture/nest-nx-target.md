@@ -273,12 +273,13 @@ owns and others merely mention stays with its owner and is imported with `import
 | `presenters/`                     | `presenters/`, `application/`, `domain/`                               | whatever its project's tags allow                                                                                                                       |
 | `testing/`                        | anything in its library                                                | whatever its project's tags allow, plus other projects' `/testing` entry points                                                                         |
 | `<context>.module.ts`, `index.ts` | every layer                                                            | whatever its project's tags allow                                                                                                                       |
+| play's `<name>.entry.ts` (5.7)    | every layer                                                            | whatever its project's tags allow                                                                                                                       |
 
 Plus four rules that hold everywhere:
 
 - Nothing outside `presenters/` imports it, except the library's module file and `index.ts`.
-- No layer imports its library's `index.ts` or module files (`..`, `../index`,
-  `../combat.module`), which re-export or wire every layer.
+- No layer imports its library's `index.ts`, module files or entry files (`..`, `../index`,
+  `../combat.module`, `../storywarden.entry`), which re-export, wire or create every layer.
 - Only spec files (`*.spec.ts`, `*.spec.tsx`) and `testing/` folders import a `testing/` folder or
   an `@storywarden/*/testing` entry point.
 - Spec files are exempt from the layer table: a spec may import any layer of its own library.
@@ -321,11 +322,12 @@ dynamic import today, and review keeps it that way.
 Staging: in phase 1 every repository interface still sits in the same file as its SQLite class,
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
 `presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
-`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules, SW-79 game-systems, SW-80
-characters, SW-81 combat and checks. Each phase 2 issue moves its context's repository interfaces
-to `application/ports/` and puts its loaders behind ports or providers, then adds its library to
-the list. SW-83 adds the last one and deletes the list, so the rule applies to every library.
-Every other part of the layer rule applies to every library from SW-76 on.
+`LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 added audit and rules, SW-79 game-systems, SW-80
+characters, SW-81 combat and checks, SW-82 campaigns and narrative. Each phase 2 issue moved its
+context's repository interfaces to `application/ports/` and put its loaders behind ports or
+providers, then added its library to the list. SW-83 put play's file reads behind ports and
+deleted the list, so the rule applies to every library. Every other part of the layer rule applies
+to every library from SW-76 on.
 
 ---
 
@@ -333,29 +335,29 @@ Every other part of the layer rule applies to every library from SW-76 on.
 
 ### 2.1 Where every current folder goes
 
-| Today                                                                                                                      | Target                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/apps/tui/`, `mcp-server/`, `module-check/`                                                                            | `apps/<app>/src/`, file names unchanged                                  |
-| `src/domains/audit/`                                                                                                       | `libs/audit/`                                                            |
-| `src/domains/rules/`                                                                                                       | `libs/rules/`                                                            |
-| `src/domains/actors/` (characters, state, advancement, owned collections, encounter entities)                              | `libs/characters/`                                                       |
-| `src/domains/actors/runtime-subject.ts`                                                                                    | `libs/shared/src/domain/runtime-subject.ts` (shared kernel)              |
-| `src/domains/cadence/`                                                                                                     | `libs/combat/`                                                           |
-| `src/domains/resolution/` (with the dice)                                                                                  | `libs/checks/`                                                           |
-| `src/domains/campaign/` (campaigns, policy, sessions, scene, checkpoints, canon, drafts and the studio service)            | `libs/campaigns/`                                                        |
-| `src/domains/narrative/`                                                                                                   | `libs/narrative/`                                                        |
-| `src/domains/game-system/`                                                                                                 | `libs/game-systems/`                                                     |
-| `src/use-cases/authoring/` (checker, example loading and validation)                                                       | `libs/game-systems/src/application/authoring/`                           |
-| `src/use-cases/authoring/examples/` runner, run handlers, runtime (the example harness)                                    | `libs/play/src/application/module-examples/`                             |
-| `src/use-cases/scopes/advancement-providers.ts`                                                                            | `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` |
-| the rest of `src/use-cases/` (facade, live session, GM agent, studio agent, characters use case, api, tool server, scopes) | `libs/play/`                                                             |
-| `src/tools/<area>.ts` (tool classes)                                                                                       | `libs/<context>/src/presenters/mcp/<area>.tools.ts` (table in 2.3)       |
-| `src/tools/` decorator, registry, contract, error formatting, shared schemas                                               | `libs/core/src/mcp/` (section 6)                                         |
-| `src/tools/tools-module.ts`                                                                                                | `libs/play/src/application/tool-server/tools.module.ts` until SW-83      |
-| `src/infra/config/`, `db/`, `filesystem/`, `ai/`                                                                           | `libs/core/src/config/`, `database/`, `filesystem/`, `ai/`               |
-| `src/shared/` (helpers)                                                                                                    | `libs/shared/src/util/`; `visibility.ts` to `libs/shared/src/domain/`    |
-| `src/plugins/dnd5e-srd-v1/`                                                                                                | `libs/plugins/dnd5e-srd-v1/src/`                                         |
-| `tests/**`                                                                                                                 | next to the code they test, as `*.spec.ts` (section 9)                   |
+| Today                                                                                                                      | Target                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/apps/tui/`, `mcp-server/`, `module-check/`                                                                            | `apps/<app>/src/`, file names unchanged                                                          |
+| `src/domains/audit/`                                                                                                       | `libs/audit/`                                                                                    |
+| `src/domains/rules/`                                                                                                       | `libs/rules/`                                                                                    |
+| `src/domains/actors/` (characters, state, advancement, owned collections, encounter entities)                              | `libs/characters/`                                                                               |
+| `src/domains/actors/runtime-subject.ts`                                                                                    | `libs/shared/src/domain/runtime-subject.ts` (shared kernel)                                      |
+| `src/domains/cadence/`                                                                                                     | `libs/combat/`                                                                                   |
+| `src/domains/resolution/` (with the dice)                                                                                  | `libs/checks/`                                                                                   |
+| `src/domains/campaign/` (campaigns, policy, sessions, scene, checkpoints, canon, drafts and the studio service)            | `libs/campaigns/`                                                                                |
+| `src/domains/narrative/`                                                                                                   | `libs/narrative/`                                                                                |
+| `src/domains/game-system/`                                                                                                 | `libs/game-systems/`                                                                             |
+| `src/use-cases/authoring/` (checker, example loading and validation)                                                       | `libs/game-systems/src/application/authoring/`                                                   |
+| `src/use-cases/authoring/examples/` runner, run handlers, runtime (the example harness)                                    | `libs/play/src/application/module-examples/`                                                     |
+| `src/use-cases/scopes/advancement-providers.ts`                                                                            | `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`                         |
+| the rest of `src/use-cases/` (facade, live session, GM agent, studio agent, characters use case, api, tool server, scopes) | `libs/play/`                                                                                     |
+| `src/tools/<area>.ts` (tool classes)                                                                                       | `libs/<context>/src/presenters/mcp/<area>.tools.ts` (table in 2.3)                               |
+| `src/tools/` decorator, registry, contract, error formatting, shared schemas                                               | `libs/core/src/mcp/` (section 6)                                                                 |
+| `src/tools/tools-module.ts`                                                                                                | `libs/play/src/application/tool-server/tools.module.ts`; SW-83 replaced it with `TOOL_PROVIDERS` |
+| `src/infra/config/`, `db/`, `filesystem/`, `ai/`                                                                           | `libs/core/src/config/`, `database/`, `filesystem/`, `ai/`                                       |
+| `src/shared/` (helpers)                                                                                                    | `libs/shared/src/util/`; `visibility.ts` to `libs/shared/src/domain/`                            |
+| `src/plugins/dnd5e-srd-v1/`                                                                                                | `libs/plugins/dnd5e-srd-v1/src/`                                                                 |
+| `tests/**`                                                                                                                 | next to the code they test, as `*.spec.ts` (section 9)                                           |
 
 The file map has the exact path of every file.
 
@@ -447,31 +449,31 @@ in it repeats the role (`combat.service.ts` holds `CombatService`). The list is 
 that is not in it gets a plain file name equal to its class in kebab-case (`combatant-remover.ts`
 holds `CombatantRemover`), as Nest's `class` and `provider` schematics do.
 
-| Suffix           | Layer                                                                         | Holds                                                                          | Example in this repo                                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.module.ts`     | library root                                                                  | the library's Nest module                                                      | `combat.module.ts` → `CombatModule`                                                                                                                   |
-| `.service.ts`    | `application/`                                                                | an application service: the facade presenters call                             | `combat.service.ts` → `CombatService`                                                                                                                 |
-| `.repository.ts` | `application/ports/`                                                          | a repository port, an abstract class                                           | `ports/combat-state.repository.ts` → `CombatStateRepository`                                                                                          |
-| `.repository.ts` | `infrastructure/persistence/`                                                 | its adapter, prefixed by the technology                                        | `sqlite-combat-state.repository.ts` → `SqliteCombatStateRepository`; in phase 3 `drizzle-combat-state.repository.ts` → `DrizzleCombatStateRepository` |
-| `.port.ts`       | `application/ports/`                                                          | any other port, an abstract class named for what it provides, without a suffix | `ports/combat-system-source.port.ts` → `CombatSystemSource`; `ai/agent-runtime.port.ts` → `AgentRuntime`                                              |
-| `.command.ts`    | `application/commands/`                                                       | a command                                                                      | `start-combat.command.ts` → `StartCombatCommand`                                                                                                      |
-| `.query.ts`      | `application/queries/`                                                        | a query                                                                        | `get-combat-state.query.ts` → `GetCombatStateQuery`                                                                                                   |
-| `.handler.ts`    | next to its command or query; event handlers in `application/event-handlers/` | a command, query or event handler                                              | `start-combat.handler.ts` → `StartCombatHandler`; `event-handlers/combat-started.handler.ts` → `CombatStartedHandler`                                 |
-| `.event.ts`      | `domain/events/`                                                              | a domain event, past tense                                                     | `combat-started.event.ts` → `CombatStartedEvent`                                                                                                      |
-| `.saga.ts`       | `application/sagas/`                                                          | a saga                                                                         | not used yet (7.6)                                                                                                                                    |
-| `.factory.ts`    | `domain/factories/`                                                           | a factory of an aggregate                                                      | `campaign.factory.ts` → `CampaignFactory`                                                                                                             |
-| `.read-model.ts` | `domain/read-models/`                                                         | a query's answer                                                               | `combat-snapshot.read-model.ts` → `CombatSnapshotReadModel`                                                                                           |
-| `.mapper.ts`     | `infrastructure/persistence/`                                                 | converts between an aggregate and its rows                                     | `combat-session.mapper.ts` → `CombatSessionMapper`                                                                                                    |
-| (none)           | `domain/`                                                                     | an aggregate, an entity                                                        | `combat-session.ts` → `CombatSession`; `combatant.ts` → `Combatant`                                                                                   |
-| (none)           | `domain/value-objects/`                                                       | a value object                                                                 | `dice-expression.ts` → `DiceExpression`                                                                                                               |
-| `.error.ts`      | `domain/`                                                                     | a domain error                                                                 | `creation-step-has-no-options.error.ts` → `CreationStepHasNoOptionsError`                                                                             |
-| `.types.ts`      | any                                                                           | types and zod schemas of one concept, no class                                 | `combat.types.ts`, `progression-record.types.ts`                                                                                                      |
-| `.loader.ts`     | `infrastructure/`                                                             | reads and parses files                                                         | `combat-definitions.loader.ts`, `system-module.loader.ts`                                                                                             |
-| `.tools.ts`      | `presenters/mcp/`                                                             | an MCP tool class: the GM's controller                                         | `combat.tools.ts` → `CombatTools`                                                                                                                     |
-| `.dto.ts`        | `presenters/mcp/dto/`                                                         | tool input and output schemas                                                  | `dto/narrative.dto.ts`                                                                                                                                |
-| `.decorator.ts`  | `libs/core/src/mcp/`                                                          | a decorator                                                                    | `tool.decorator.ts`                                                                                                                                   |
-| `.spec.ts(x)`    | next to its subject                                                           | a spec                                                                         | `combat.service.spec.ts`                                                                                                                              |
-| `.scope.ts`      | `libs/play/src/application/scopes/`                                           | the three scope classes; transitional, deleted in SW-83                        | `app.scope.ts` → `AppScope`                                                                                                                           |
+| Suffix           | Layer                                                                         | Holds                                                                                                                            | Example in this repo                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.module.ts`     | library root                                                                  | the library's Nest module                                                                                                        | `combat.module.ts` → `CombatModule`                                                                                                                   |
+| `.service.ts`    | `application/`                                                                | an application service: the facade presenters call                                                                               | `combat.service.ts` → `CombatService`                                                                                                                 |
+| `.repository.ts` | `application/ports/`                                                          | a repository port, an abstract class                                                                                             | `ports/combat-state.repository.ts` → `CombatStateRepository`                                                                                          |
+| `.repository.ts` | `infrastructure/persistence/`                                                 | its adapter, prefixed by the technology                                                                                          | `sqlite-combat-state.repository.ts` → `SqliteCombatStateRepository`; in phase 3 `drizzle-combat-state.repository.ts` → `DrizzleCombatStateRepository` |
+| `.port.ts`       | `application/ports/`                                                          | any other port, an abstract class named for what it provides, without a suffix                                                   | `ports/combat-system-source.port.ts` → `CombatSystemSource`; `ai/agent-runtime.port.ts` → `AgentRuntime`                                              |
+| `.command.ts`    | `application/commands/`                                                       | a command                                                                                                                        | `start-combat.command.ts` → `StartCombatCommand`                                                                                                      |
+| `.query.ts`      | `application/queries/`                                                        | a query                                                                                                                          | `get-combat-state.query.ts` → `GetCombatStateQuery`                                                                                                   |
+| `.handler.ts`    | next to its command or query; event handlers in `application/event-handlers/` | a command, query or event handler                                                                                                | `start-combat.handler.ts` → `StartCombatHandler`; `event-handlers/combat-started.handler.ts` → `CombatStartedHandler`                                 |
+| `.event.ts`      | `domain/events/`                                                              | a domain event, past tense                                                                                                       | `combat-started.event.ts` → `CombatStartedEvent`                                                                                                      |
+| `.saga.ts`       | `application/sagas/`                                                          | a saga                                                                                                                           | not used yet (7.6)                                                                                                                                    |
+| `.factory.ts`    | `domain/factories/`                                                           | a factory of an aggregate                                                                                                        | `campaign.factory.ts` → `CampaignFactory`                                                                                                             |
+| `.read-model.ts` | `domain/read-models/`                                                         | a query's answer                                                                                                                 | `combat-snapshot.read-model.ts` → `CombatSnapshotReadModel`                                                                                           |
+| `.mapper.ts`     | `infrastructure/persistence/`                                                 | converts between an aggregate and its rows                                                                                       | `combat-session.mapper.ts` → `CombatSessionMapper`                                                                                                    |
+| (none)           | `domain/`                                                                     | an aggregate, an entity                                                                                                          | `combat-session.ts` → `CombatSession`; `combatant.ts` → `Combatant`                                                                                   |
+| (none)           | `domain/value-objects/`                                                       | a value object                                                                                                                   | `dice-expression.ts` → `DiceExpression`                                                                                                               |
+| `.error.ts`      | `domain/`                                                                     | a domain error                                                                                                                   | `creation-step-has-no-options.error.ts` → `CreationStepHasNoOptionsError`                                                                             |
+| `.types.ts`      | any                                                                           | types and zod schemas of one concept, no class                                                                                   | `combat.types.ts`, `progression-record.types.ts`                                                                                                      |
+| `.loader.ts`     | `infrastructure/`                                                             | reads and parses files                                                                                                           | `combat-definitions.loader.ts`, `system-module.loader.ts`                                                                                             |
+| `.tools.ts`      | `presenters/mcp/`                                                             | an MCP tool class: the GM's controller                                                                                           | `combat.tools.ts` → `CombatTools`                                                                                                                     |
+| `.dto.ts`        | `presenters/mcp/dto/`                                                         | tool input and output schemas                                                                                                    | `dto/narrative.dto.ts`                                                                                                                                |
+| `.decorator.ts`  | `libs/core/src/mcp/`                                                          | a decorator                                                                                                                      | `tool.decorator.ts`                                                                                                                                   |
+| `.spec.ts(x)`    | next to its subject                                                           | a spec                                                                                                                           | `combat.service.spec.ts`                                                                                                                              |
+| `.entry.ts`      | play's library root                                                           | a function that creates the application context for callers outside Nest; transitional, the apps take it over in SW-84 and SW-85 | `storywarden.entry.ts` → `openStorywarden`                                                                                                            |
 
 More rules:
 
@@ -1585,8 +1587,8 @@ spike's section.
     (`dist/migrations/`), so `new URL('./migrations/', import.meta.url)` holds both in the bundle
     and in specs run from source; phase 3's migrator reads a folder too;
   - the **MCP server entry** is resolved by the TUI app relative to its bundle
-    (`apps/mcp-server/dist/main.js`) and given to the session, as a launch option until SW-83 and
-    an injection token after.
+    (`apps/mcp-server/dist/main.js`) and given to the session, as a launch option until SW-84 and
+    an injection token after (see "How SW-83 applied it").
 - **MCP launch** (5): Codex runs `node <workspace>/apps/mcp-server/dist/main.js` with today's
   arguments, no `tsx`. The TUI project lists the MCP server in `implicitDependencies`, so its build
   builds the server too.
@@ -2214,6 +2216,74 @@ choice the sections above leave open, or had to deviate:
   lookup (no built-in provider), still with `advancementDerivedStateLookup is required when …`; the
   specs of that check bind lookups without one. The golden session and the MCP stdio spec passed the
   default lookup by hand and no longer do.
+- **Tools are providers.** Each tool class is an `@Injectable()` provider of its context's module,
+  exported from it, and injects its collaborators one by one, typed as their classes or ports. A
+  `@Tool` method takes `(input, session)`; `invoke(rawInput, session)` hands the method the session
+  of the call, and `isAvailable` is a predicate over the registry's options
+  (`ToolRegistryOptions`, `{ turnContextAvailable }`). `createToolRegistry(tools, options)` builds
+  a registry that knows no session (`execute(name, input, session)`), and `forSession(session)`
+  binds its tools to one session with the `invoke(rawInput)` contract of before (6.3): the live
+  session's `AgentToolAccess.tools` and the MCP server serve that. The owned item and power tools
+  call `CharacterService.refreshCharacterProjection` with the trigger
+  `runtime_collection_mutated` themselves; the refresh reason their adapter dependency took existed
+  only for spec fakes.
+- **`ToolRegistries` instead of `ToolsModule`.** `TOOL_PROVIDERS`
+  (`application/tool-server/tool-providers.ts`) fixes the order (6.2), and `PlayModule` provides
+  `ToolRegistries` with a factory whose `inject` is that list, so a tool class no module provides
+  fails the bootstrap instead of the first call. `create({ turnContextAvailable })` builds the
+  registry; the live session asks with a turn context, the MCP tool server only when its arguments
+  name a turn context file. `tools.module.spec.ts` became `tool-providers.spec.ts` with its
+  assertions, on the registry of an application context.
+- **The turn stays lazy** (5.5). `application/play-contexts.ts` builds the session value with
+  `turn` as a getter over the turn of the GM turn in progress (the live session) or the turn
+  context file (the MCP tool server), as `SessionScope.sessionContext()` did, so
+  `persistent-tool-registry.corrupt-turn-context.spec.ts` passes unchanged.
+- **The rules tools read the pack from the session.** rules owns the port `RulesSystemSource`,
+  which game-systems' `RegistryRulesSystemSource` serves and `ContextPortsModule` binds (5.4); the
+  pack id is `rulesPackIdOf(systems.get(session.system))`. `RulesModule` imports `AuditModule` for
+  the lookup event. `CharactersModule` imports `RulesModule`, so every module spec that compiles
+  characters must bind the port, and a library below rules may not import rules' `testing/`:
+  `CharactersPortsModule.forSpec` binds it too, by default to `StaticRulesSystemSource`.
+- **Play's providers.** `PlayModule` provides `StorywardenService` (the facade's operations),
+  `LiveSessions` with `LiveSessionSetups`, `LiveNarrations` and `SessionHandles`, `SessionAudits`,
+  `SessionStartup`, `CharacterHandles`, `LocalStudios`, `ToolRegistries` and
+  `PersistentToolRegistries`. The helpers they wire (the GM turn, the lifecycle narration, the
+  context builders) stay functions with one deps object, filled from the provider's injected
+  collaborators. The live session injects the context's `AgentRuntime`, so it no longer travels
+  in the options. `AppScope`, `CampaignScope`, `SessionScope` and `application/scopes/` are gone.
+- **Ports for play's file reads.** `PromptBundles` and `TurnContextFiles`
+  (`application/ports/`), bound to `FileSystemPromptBundles` and `FileSystemTurnContextFiles`,
+  keep `application/` out of `infrastructure/`, so `LIBRARIES_WITH_PORTS` is gone (1.6). A new
+  campaign's default policy file goes through campaigns' `CampaignPolicyFiles` port, which
+  `CampaignsModule` now exports and which gained `ensureDefault`; campaigns no longer exports
+  `ensureCampaignPolicyFile`.
+- **Entry files** (5.7). The functions that create a context sit at play's root as
+  `<name>.entry.ts`: `play-application.entry.ts` (`createPlayApplication`), `storywarden.entry.ts`,
+  `live-session.entry.ts` and `tool-server.entry.ts`. `.entry.ts` joined the suffix list (3.1),
+  the root-file pattern of the layer rule names it, so no layer imports an entry file and
+  `PlayModule` wires play's providers without a cycle, and `tools/architecture` pins the four files
+  instead of the staged `play-application.ts`; SW-84 and SW-85 empty the list. The module example
+  harness may not import an entry file, and no entry file may import the spec-only harness, so
+  `runModuleExamples(pin, examples, openContext)` takes the factory of each example's context from
+  its spec (`inMemoryPlayContexts(systemsRoot)` in play's `testing/`).
+- **The MCP server entry stays an option.** The live session still takes `mcpServerEntry` from
+  `AppPaths`; the app's paths become a provider when SW-84 gives the TUI its root module (section
+  14, "Build and run").
+- **SW-56's leftovers.** `openSessionForCampaign` only handed on to `openCampaignSession`, so it
+  is gone and the resume path and the onboarding handle call `openCampaignSession` in
+  `session-opening.ts`. `createCampaign` checks the system, which loads the module, before it
+  writes anything; it writes the campaign row and the policy file in one transaction, so the row
+  rolls back when the file cannot be written; and building the onboarding handle afterwards reads
+  and writes nothing (the resume path checks the installed module itself). No failure can leave a
+  campaign behind that a retry would create again (`storywarden.entry.spec.ts`).
+- **Specs.** `openAppScope` became `openPlayStorage` in play's `testing/`, a plain object of the
+  context libraries' providers on a connection of its own. The scope specs' behaviours moved to
+  `play.module.spec.ts` (the one connection, the rollback, closing twice),
+  `tool-registries.spec.ts` (the checkpoint and time tools of a session) and
+  `campaign-characters.spec.ts` (a campaign without a session writes and indexes nothing). The
+  standalone-session and lifecycle specs record each context the entry points create through a
+  mock of `play-application.entry.ts`. Across the workspace `it` went from 1088 to 1096 and
+  `expect` from 2616 to 2644.
 
 ### Where this spec adds to the spike
 

@@ -15,8 +15,8 @@ export type GmTurnDeps = {
   turns: TurnRepository;
   eventLog: EventLogRepository;
   narrativeInfluenceService: NarrativeInfluenceService;
-  /** The session as the narrative influence service takes it. */
-  session: () => SessionContext;
+  /** The session as the narrative influence service takes it, with the turn in progress. */
+  session: SessionContext;
   state: LiveSessionState;
   gm: GmSession;
   loadRuntimeResources: () => CampaignRuntimeResources;
@@ -92,7 +92,7 @@ export async function runGmTurn(deps: GmTurnDeps, input: string): Promise<Narrat
       id: turn.id,
       gmResponseEventId
     });
-    narrativeInfluenceService.finalizePending(deps.session(), {
+    narrativeInfluenceService.finalizePending(deps.session, {
       turnId: turn.id,
       policyVersionId: turn.policyVersionId,
       outcomeEventId: gmResponseEventId

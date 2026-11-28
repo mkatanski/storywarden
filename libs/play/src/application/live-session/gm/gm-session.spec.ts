@@ -9,6 +9,7 @@ import { buildGmContract, GM_SESSION_INSTRUCTIONS } from './instructions';
 import { gmSessionPaths } from './paths';
 import { baseGmLifecycleContext, baseGmRunContext } from '../../../testing/gm-contexts';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { FileSystemTurnContextFiles } from '../../../infrastructure/file-system-turn-context-files';
 
 const toolAccess: AgentToolAccess = {
   tools: [],
@@ -26,7 +27,12 @@ async function setUp() {
   tempDirs.push(dataDir);
   const paths = gmSessionPaths(dataDir, 'campaign-1', 'session-1');
   const scripted = createScriptedAgentRuntime();
-  const gm = createGmSession({ runtime: scripted.runtime, toolAccess, ...paths });
+  const gm = createGmSession({
+    runtime: scripted.runtime,
+    toolAccess,
+    turnContextFiles: new FileSystemTurnContextFiles(),
+    ...paths
+  });
 
   return { paths, scripted, gm };
 }

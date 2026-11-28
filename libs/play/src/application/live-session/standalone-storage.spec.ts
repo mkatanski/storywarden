@@ -1,31 +1,40 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createLiveSession } from '../bootstrap';
-import { AppScope } from '../scopes/app.scope';
+import { DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { createLiveSession } from '../../live-session.entry';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
 
-// Records the app scope of every application context the use cases create, so a test can check
-// that the context closed its connection again.
-const appScopeFromContext = vi.spyOn(AppScope, 'fromContext');
+// Records every application context the use cases create, so a test can check that the context
+// closed its connection again.
+const { createdApps } = vi.hoisted(() => ({ createdApps: [] as INestApplicationContext[] }));
 
-function openedAppScopes(): AppScope[] {
-  return appScopeFromContext.mock.results.flatMap((result) =>
-    result.type === 'return' ? [result.value] : []
-  );
+vi.mock('../../play-application.entry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../play-application.entry')>();
+
+  return {
+    createPlayApplication: async (options: Parameters<typeof actual.createPlayApplication>[0]) => {
+      const app = await actual.createPlayApplication(options);
+      createdApps.push(app);
+      return app;
+    }
+  };
+});
+
+/** The file and the connection of each application context the use cases created. */
+function openedDatabases() {
+  return createdApps.map((app) => ({
+    dataFile: app.get<DatabaseOptions>(DatabaseOptions).file,
+    db: app.get<GameDatabase>(GameDatabase).connection
+  }));
 }
 
 afterEach(async () => {
-  for (const appScope of openedAppScopes()) {
-    if (appScope.db.open) {
-      appScope.db.close();
-    }
-  }
-
-  appScopeFromContext.mockClear();
+  await Promise.all(createdApps.splice(0).map((app) => app.close()));
   await cleanupTempDirs();
 });
 
@@ -41,14 +50,14 @@ describe('createLiveSession', () => {
       agentRuntime: createScriptedAgentRuntime().runtime
     });
 
-    expect(openedAppScopes().map((appScope) => appScope.dataFile)).toEqual([
+    expect(openedDatabases().map((database) => database.dataFile)).toEqual([
       path.join(dataDir, 'codex-dm.sqlite')
     ]);
     expect(session.listEvents()).toEqual(expect.any(Array));
 
     await session.close();
 
-    expect(openedAppScopes()[0]?.db.open).toBe(false);
+    expect(openedDatabases()[0]?.db.open).toBe(false);
     expect(() => session.listEvents()).toThrow('The database connection is not open');
     await expect(session.close()).resolves.toBeUndefined();
   });
@@ -79,8 +88,8 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime().runtime
       })
     ).rejects.toThrow(/policy\.v1\.yaml/);
-    expect(openedAppScopes()).toHaveLength(2);
-    expect(openedAppScopes()[1]?.db.open).toBe(false);
+    expect(openedDatabases()).toHaveLength(2);
+    expect(openedDatabases()[1]?.db.open).toBe(false);
   });
 
   it('checks the session id before it opens anything', async () => {
@@ -93,7 +102,7 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime().runtime
       })
     ).rejects.toThrow(/sessionId must be a single safe path segment/);
-    expect(appScopeFromContext).not.toHaveBeenCalled();
+    expect(createdApps).toEqual([]);
     await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
   });
 });

@@ -1,7 +1,7 @@
 // Public API of the characters library. Code outside libs/characters/ imports only from here.
 // It exports the Nest module, its ports and injectable services as values (Nest injects them by
-// class), the interfaces and data types, functions, and the tool classes that play's tools module
-// builds. Specs import the `Sqlite*` adapters from the `testing` entry point.
+// class), the interfaces and data types, functions, and the tool classes, providers of the module
+// that play registers. Specs import the `Sqlite*` adapters from the `testing` entry point.
 export { CharactersModule } from './characters.module';
 export { CharacterRepository } from './application/ports/character.repository';
 export type { UpsertRuntimeCharacterInput } from './application/ports/character.repository';
@@ -153,9 +153,7 @@ export type { EffectsDocument, ResourcesDocument } from './domain/character-stat
 export { CharacterTools } from './presenters/mcp/character.tools';
 export { EffectTools } from './presenters/mcp/effect.tools';
 export { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
-export type { OwnedItemToolsDeps } from './presenters/mcp/owned-item.tools';
 export { OwnedItemTools } from './presenters/mcp/owned-item.tools';
-export type { PowerToolsDeps } from './presenters/mcp/power.tools';
 export { PowerTools } from './presenters/mcp/power.tools';
 export { RecoveryTools } from './presenters/mcp/recovery.tools';
 export { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';

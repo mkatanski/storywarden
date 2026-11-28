@@ -1,9 +1,10 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
+import { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
 import type { SessionContext } from '@storywarden/shared/domain';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,
@@ -42,21 +43,17 @@ const removeEncounterEntityOutput = z.object({
 });
 
 /**
- * What the encounter entity tools use: the session of each call, the event log, the transaction
- * runner, and the service that instantiates and removes encounter entities.
+ * The tools that bring creature blueprints into an encounter and take them out again, through the
+ * entity instantiation service, and log each change.
  */
-export type EncounterEntityToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  transaction: TransactionRunner;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  /** Removal also removes the entity's combatants, through the combatant removal port. */
-  entityInstantiation: Pick<EntityInstantiationService, 'instantiate' | 'remove'>;
-};
-
-/** The tools that bring creature blueprints into an encounter and take them out again. */
+@Injectable()
 export class EncounterEntityTools {
-  constructor(private readonly deps: EncounterEntityToolsDeps) {}
+  constructor(
+    /** Removal also removes the entity's combatants, through the combatant removal port. */
+    private readonly entityInstantiation: EntityInstantiationService,
+    private readonly eventLog: EventLogRepository,
+    private readonly transaction: TransactionRunner
+  ) {}
 
   @Tool({
     name: 'instantiate_encounter_entity',
@@ -64,25 +61,25 @@ export class EncounterEntityTools {
     input: instantiateEncounterEntityInput,
     output: instantiatedEncounterEntitySchema
   })
-  instantiateEncounterEntity({
-    encounterId,
-    blueprintRef,
-    displayNameOverride,
-    sideKey
-  }: z.output<typeof instantiateEncounterEntityInput>): Promise<
-    z.output<typeof instantiatedEncounterEntitySchema>
-  > {
+  instantiateEncounterEntity(
+    {
+      encounterId,
+      blueprintRef,
+      displayNameOverride,
+      sideKey
+    }: z.output<typeof instantiateEncounterEntityInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof instantiatedEncounterEntitySchema>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const { entity } = this.deps.entityInstantiation.instantiate(session, {
+      this.transaction.run(() => {
+        const { entity } = this.entityInstantiation.instantiate(session, {
           encounterId,
           blueprintRef,
           ...(displayNameOverride ? { displayNameOverride } : {}),
           ...(sideKey ? { sideKey } : {})
         });
 
-        this.deps.eventLog.append(
+        this.eventLog.append(
           session.sessionId,
           'encounter_entity_instantiated',
           {
@@ -109,18 +106,15 @@ export class EncounterEntityTools {
     input: removeEncounterEntityInput,
     output: removeEncounterEntityOutput
   })
-  removeEncounterEntity({
-    entityId,
-    reasonCode
-  }: z.output<typeof removeEncounterEntityInput>): Promise<
-    z.output<typeof removeEncounterEntityOutput>
-  > {
+  removeEncounterEntity(
+    { entityId, reasonCode }: z.output<typeof removeEncounterEntityInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof removeEncounterEntityOutput>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.entityInstantiation.remove({ entityId, reasonCode });
+      this.transaction.run(() => {
+        const result = this.entityInstantiation.remove({ entityId, reasonCode });
 
-        this.deps.eventLog.append(
+        this.eventLog.append(
           session.sessionId,
           'encounter_entity_removed',
           { ...result, reasonCode },

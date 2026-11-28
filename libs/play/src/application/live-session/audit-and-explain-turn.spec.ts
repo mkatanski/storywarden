@@ -6,7 +6,7 @@ import { expect } from '@storywarden/shared/testing';
 import { parseGmInput } from '../../testing/gm-input';
 import { openMcpProcessRegistry } from '../../testing/mcp-process-registry';
 import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
-import { createLiveSession } from '../bootstrap';
+import { createLiveSession } from '../../live-session.entry';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,

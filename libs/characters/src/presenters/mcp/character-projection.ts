@@ -1,32 +1,29 @@
 import type { SessionContext } from '@storywarden/shared/domain';
+import type { CharacterService } from '../../application/characters/character.service';
 import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
-import type { CharacterStateReconciliation } from '../../application/state/character-state-projection.service';
 
 // The character projection refresh that the owned item and power tools run after each mutation of
 // a character's owned runtime collections.
 
-export type CharacterProjectionRefreshReason =
-  'owned_item_granted' | 'owned_item_location_changed' | 'power_prepared' | 'power_unprepared';
-
 /** What `refreshCharacterProjection` uses: the refresh itself, and the reconciliation recorder. */
 export type CharacterProjectionRefresh = {
-  refreshCharacterProjection: (
-    session: SessionContext,
-    input: { characterId: string; reason: CharacterProjectionRefreshReason }
-  ) => CharacterStateReconciliation | null;
-  reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
+  characterService: CharacterService;
+  reconciliationRecorder: CharacterReconciliationRecorder;
 };
 
-/** Refreshes the character's projection and records the reconciliation, if the refresh made one. */
+/**
+ * Refreshes the character's projection after a mutation of its owned runtime collections, and
+ * records the reconciliation the refresh made.
+ */
 export function refreshCharacterProjection(
-  refresh: CharacterProjectionRefresh,
+  { characterService, reconciliationRecorder }: CharacterProjectionRefresh,
   session: SessionContext,
-  characterId: string,
-  reason: CharacterProjectionRefreshReason
+  characterId: string
 ): void {
-  const reconciliation = refresh.refreshCharacterProjection(session, { characterId, reason });
+  const reconciliation = characterService.refreshCharacterProjection(session, {
+    characterId,
+    trigger: 'runtime_collection_mutated'
+  });
 
-  if (reconciliation) {
-    refresh.reconciliationRecorder.record(session, { characterId, reconciliation });
-  }
+  reconciliationRecorder.record(session, { characterId, reconciliation });
 }

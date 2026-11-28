@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CharactersModule } from './characters.module';
@@ -26,6 +27,13 @@ import { ResourceStateService } from './application/state/resource-state.service
 import { SqliteCharacterRepository } from './infrastructure/persistence/sqlite-character.repository';
 import { SqliteRuntimeSubjectEffectRepository } from './infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { CharacterTools } from './presenters/mcp/character.tools';
+import { EffectTools } from './presenters/mcp/effect.tools';
+import { EncounterEntityTools } from './presenters/mcp/encounter-entity.tools';
+import { OwnedItemTools } from './presenters/mcp/owned-item.tools';
+import { PowerTools } from './presenters/mcp/power.tools';
+import { RecoveryTools } from './presenters/mcp/recovery.tools';
+import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
 import { charactersCampaign, charactersSession } from './testing/characters-contexts';
 import { CharactersPortsModule } from './testing/characters-ports';
 import {
@@ -58,7 +66,14 @@ class CharactersConsumer {
     readonly entityInstantiation: EntityInstantiationService,
     readonly subjectSheets: RuntimeSubjectSheets,
     readonly characterService: CharacterService,
-    readonly creationService: CharacterCreationService
+    readonly creationService: CharacterCreationService,
+    readonly characterTools: CharacterTools,
+    readonly ownedItemTools: OwnedItemTools,
+    readonly powerTools: PowerTools,
+    readonly encounterEntityTools: EncounterEntityTools,
+    readonly runtimeStateTools: RuntimeStateTools,
+    readonly effectTools: EffectTools,
+    readonly recoveryTools: RecoveryTools
   ) {}
 }
 
@@ -137,6 +152,45 @@ describe('CharactersModule', () => {
     expect(consumer.runtimeSubjectResources).toBeInstanceOf(SqliteRuntimeSubjectResourceRepository);
     expect(consumer.characterService).toBeInstanceOf(CharacterService);
     expect(consumer.creationService).toBeInstanceOf(CharacterCreationService);
+  });
+
+  it('exports its seven tool classes, each listing its tools in declaration order', async () => {
+    const consumer = (await compileCharactersModule()).get(CharactersConsumer);
+    const toolNames = (tools: object) =>
+      createToolRegistry([tools], { turnContextAvailable: true }).tools.map((tool) => tool.name);
+
+    expect(toolNames(consumer.characterTools)).toEqual([
+      'list_characters',
+      'export_character_yaml',
+      'reload_character_yaml'
+    ]);
+    expect(toolNames(consumer.ownedItemTools)).toEqual([
+      'list_owned_items',
+      'grant_owned_item',
+      'set_owned_item_location'
+    ]);
+    expect(toolNames(consumer.powerTools)).toEqual([
+      'list_power_state',
+      'prepare_power',
+      'unprepare_power'
+    ]);
+    expect(toolNames(consumer.encounterEntityTools)).toEqual([
+      'instantiate_encounter_entity',
+      'remove_encounter_entity'
+    ]);
+    expect(toolNames(consumer.runtimeStateTools)).toEqual([
+      'get_character_runtime_state',
+      'spend_resource',
+      'restore_resource',
+      'set_resource_value'
+    ]);
+    expect(toolNames(consumer.effectTools)).toEqual([
+      'apply_effect',
+      'remove_effect',
+      'evaluate_effect_expiry',
+      'expire_effects'
+    ]);
+    expect(toolNames(consumer.recoveryTools)).toEqual(['apply_recovery']);
   });
 
   it("plays one campaign's character through the exported services, reading the definitions of its pin", async () => {

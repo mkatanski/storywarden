@@ -1,10 +1,11 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import { visibilitySchema } from '@storywarden/shared/domain';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { NarrativeStateService } from '../../application/narrative-state.service';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { EventLogRepository } from '@storywarden/audit';
+import { NarrativeStateService } from '../../application/narrative-state.service';
+import { TransactionRunner } from '@storywarden/core/database';
 import {
   assertToolOutput,
   Tool,
@@ -107,34 +108,17 @@ function parseDetailJson(detailJson: string): unknown {
 }
 
 /**
- * What the narrative state tools use: the session of each call, the narrative state service, and
- * the event log, which mirrors each change in the same transaction with the turn metadata current
- * at that moment.
- */
-export type NarrativeStateToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  transaction: TransactionRunner;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  narrativeStateService: Pick<
-    NarrativeStateService,
-    | 'registerNarrativeRef'
-    | 'upsertRelationshipState'
-    | 'recordNarrativeConsequence'
-    | 'advanceNarrativeThread'
-    | 'promoteNarrativeState'
-    | 'resolveNarrativeState'
-    | 'listNarrativeState'
-  >;
-};
-
-/**
  * The tools that register narrative refs and change or list the campaign's narrative state:
  * relationships, consequences and threads. Each change appends one event with the state's
  * visibility.
  */
+@Injectable()
 export class NarrativeStateTools {
-  constructor(private readonly deps: NarrativeStateToolsDeps) {}
+  constructor(
+    private readonly narrativeStateService: NarrativeStateService,
+    private readonly eventLog: EventLogRepository,
+    private readonly transaction: TransactionRunner
+  ) {}
 
   @Tool({
     name: 'register_narrative_ref',
@@ -142,23 +126,20 @@ export class NarrativeStateTools {
     input: registerNarrativeRefInput,
     output: narrativeRefRowSchema
   })
-  registerNarrativeRef({
-    refKind,
-    refId,
-    displayName,
-    metadata
-  }: z.output<typeof registerNarrativeRefInput>): Promise<z.output<typeof narrativeRefRowSchema>> {
+  registerNarrativeRef(
+    { refKind, refId, displayName, metadata }: z.output<typeof registerNarrativeRefInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof narrativeRefRowSchema>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.narrativeStateService.registerNarrativeRef(session, {
+      this.transaction.run(() => {
+        const result = this.narrativeStateService.registerNarrativeRef(session, {
           refKind,
           refId,
           displayName,
           ...(metadata ? { metadata } : {})
         });
 
-        this.deps.eventLog.append(
+        this.eventLog.append(
           session.sessionId,
           'narrative_ref_registered',
           {
@@ -184,12 +165,12 @@ export class NarrativeStateTools {
     output: relationshipStateRowSchema
   })
   upsertRelationshipState(
-    input: z.output<typeof upsertRelationshipStateInput>
+    input: z.output<typeof upsertRelationshipStateInput>,
+    session: SessionContext
   ): Promise<z.output<typeof relationshipStateRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.narrativeStateService.upsertRelationshipState(session, input);
+      const committed = this.transaction.run(() => {
+        const result = this.narrativeStateService.upsertRelationshipState(session, input);
 
         this.appendNarrativeEvent(
           session,
@@ -225,12 +206,12 @@ export class NarrativeStateTools {
     output: narrativeConsequenceRowSchema
   })
   recordNarrativeConsequence(
-    input: z.output<typeof recordNarrativeConsequenceInput>
+    input: z.output<typeof recordNarrativeConsequenceInput>,
+    session: SessionContext
   ): Promise<z.output<typeof narrativeConsequenceRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.narrativeStateService.recordNarrativeConsequence(session, input);
+      const committed = this.transaction.run(() => {
+        const result = this.narrativeStateService.recordNarrativeConsequence(session, input);
 
         this.appendNarrativeEvent(
           session,
@@ -270,12 +251,12 @@ export class NarrativeStateTools {
     output: narrativeThreadRowSchema
   })
   advanceNarrativeThread(
-    input: z.output<typeof advanceNarrativeThreadInput>
+    input: z.output<typeof advanceNarrativeThreadInput>,
+    session: SessionContext
   ): Promise<z.output<typeof narrativeThreadRowSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.narrativeStateService.advanceNarrativeThread(session, input);
+      const committed = this.transaction.run(() => {
+        const result = this.narrativeStateService.advanceNarrativeThread(session, input);
 
         this.appendNarrativeEvent(
           session,
@@ -314,12 +295,12 @@ export class NarrativeStateTools {
     output: promoteNarrativeStateOutputSchema
   })
   promoteNarrativeState(
-    input: z.output<typeof promoteNarrativeStateInput>
+    input: z.output<typeof promoteNarrativeStateInput>,
+    session: SessionContext
   ): Promise<z.output<typeof promoteNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const row = this.deps.narrativeStateService.promoteNarrativeState(session, input);
+      const committed = this.transaction.run(() => {
+        const row = this.narrativeStateService.promoteNarrativeState(session, input);
 
         this.appendNarrativeEvent(
           session,
@@ -350,12 +331,12 @@ export class NarrativeStateTools {
     output: resolveNarrativeStateOutputSchema
   })
   resolveNarrativeState(
-    input: z.output<typeof resolveNarrativeStateInput>
+    input: z.output<typeof resolveNarrativeStateInput>,
+    session: SessionContext
   ): Promise<z.output<typeof resolveNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const committed = this.deps.transaction.run(() => {
-        const session = this.deps.session();
-        const result = this.deps.narrativeStateService.resolveNarrativeState(session, input);
+      const committed = this.transaction.run(() => {
+        const result = this.narrativeStateService.resolveNarrativeState(session, input);
 
         this.appendNarrativeEvent(
           session,
@@ -387,9 +368,12 @@ export class NarrativeStateTools {
     input: listNarrativeStateInput,
     output: listNarrativeStateOutputSchema
   })
-  listNarrativeState(): Promise<z.output<typeof listNarrativeStateOutputSchema>> {
+  listNarrativeState(
+    _input: z.output<typeof listNarrativeStateInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof listNarrativeStateOutputSchema>> {
     return promiseTry(() => {
-      const snapshot = this.deps.narrativeStateService.listNarrativeState(this.deps.session());
+      const snapshot = this.narrativeStateService.listNarrativeState(session);
 
       assertToolOutput('list_narrative_state', listNarrativeStateOutputSchema, snapshot);
 
@@ -403,6 +387,6 @@ export class NarrativeStateTools {
     payload: unknown,
     state: { visibility: z.output<typeof visibilitySchema> }
   ) {
-    this.deps.eventLog.append(session.sessionId, kind, payload, state.visibility, session.turn);
+    this.eventLog.append(session.sessionId, kind, payload, state.visibility, session.turn);
   }
 }

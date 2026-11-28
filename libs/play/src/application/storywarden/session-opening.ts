@@ -1,16 +1,13 @@
-import type { EnvInput } from '@storywarden/core/config';
 import type { SessionRepository } from '@storywarden/campaigns';
 import type { Narration } from '../api/views.types';
-import { openLiveSession, type LiveSession } from '../bootstrap';
-import type { AppScope } from '../scopes';
+import type { LiveSession } from '../live-session/live-session.types';
 import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
-export type SessionOpeningDeps = {
-  env: EnvInput;
-  options: StorywardenContext['options'];
-  /** The facade's app scope, which the live session shares. */
-  appScope: AppScope;
-};
+/** What opening a session uses of the facade: the live sessions and the session rows. */
+export type SessionOpeningDeps = Pick<
+  StorywardenContext,
+  'env' | 'options' | 'sessions' | 'liveSessions'
+>;
 
 export type OpenedLiveSession = { session: LiveSession; opening: Narration };
 
@@ -33,17 +30,16 @@ function carryOverPreviousSession(
 
 /**
  * Reuses the campaign's open session, or creates `Session N+1` with the previous session's recap
- * and scene carried over. Then opens a live session on it, on the facade's app scope, and runs the
- * opening narration: `resume` for a reused session, `new_session` otherwise. A session row created
- * here is closed again when setting up the live session or its opening fails, and the error is
- * rethrown; the failed session holds no connection of its own.
+ * and scene carried over. Then opens a live session on it, in the facade's application context,
+ * and runs the opening narration: `resume` for a reused session, `new_session` otherwise. A session
+ * row created here is closed again when setting up the live session or its opening fails, and the
+ * error is rethrown; the failed session holds no connection of its own.
  */
 export async function openCampaignSession(
   deps: SessionOpeningDeps,
   campaign: CampaignRecord
 ): Promise<OpenedLiveSession> {
-  const { env, options, appScope } = deps;
-  const { sessions } = appScope.campaign;
+  const { env, options, sessions } = deps;
   const openSession = sessions.getLatestOpenByCampaign(campaign.id);
   const previousSessions = openSession ? [] : sessions.listByCampaign(campaign.id);
   const sessionTitle = openSession?.title ?? `Session ${previousSessions.length + 1}`;
@@ -57,7 +53,7 @@ export async function openCampaignSession(
       carryOverPreviousSession(sessions, previousSession, sessionId);
     }
 
-    const session = openLiveSession(appScope, env, {
+    const session = deps.liveSessions.open(env, {
       systemsRoot: options.systemsRoot,
       mcpServerEntry: options.mcpServerEntry,
       campaignId: campaign.id,
@@ -65,7 +61,6 @@ export async function openCampaignSession(
       playMode: campaign.playMode,
       sessionId,
       sessionTitle,
-      agentRuntime: options.agentRuntime,
       generateCharacterSuggestion: options.generateCharacterSuggestion
     });
     const opening = await session.runOpening(openSession ? 'resume' : 'new_session');

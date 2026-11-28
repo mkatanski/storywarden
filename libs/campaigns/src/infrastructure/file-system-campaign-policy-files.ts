@@ -6,7 +6,7 @@ import YAML from 'yaml';
 import { DatabaseOptions } from '@storywarden/core/database';
 import type { CampaignPolicy } from '../domain/policy/policy.types';
 import { CampaignPolicyFiles } from '../application/ports/campaign-policy-files.port';
-import { buildCampaignDir } from './campaign-files';
+import { buildCampaignDir, ensureCampaignPolicyFile } from './campaign-files';
 import { loadCampaignPolicy } from './campaign-policy.loader';
 
 /**
@@ -35,5 +35,12 @@ export class FileSystemCampaignPolicyFiles extends CampaignPolicyFiles {
 
     fs.mkdirSync(policyDir, { recursive: true });
     fs.writeFileSync(policyFile, YAML.stringify(policy), 'utf8');
+  }
+
+  override ensureDefault(campaignId: string, defaults: { locale: string; version: number }): void {
+    ensureCampaignPolicyFile({
+      campaignDir: buildCampaignDir(this.dataDir, campaignId),
+      ...defaults
+    });
   }
 }

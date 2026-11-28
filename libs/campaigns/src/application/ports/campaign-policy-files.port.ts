@@ -10,4 +10,9 @@ export abstract class CampaignPolicyFiles {
   abstract read(campaignId: string, version: number): CampaignPolicy;
   /** Writes the policy as the file of its version, replacing one that exists. */
   abstract write(campaignId: string, policy: CampaignPolicy): void;
+  /**
+   * Writes the default policy of `version` in `locale` as the file of that version, unless the
+   * file exists; a new campaign starts with it.
+   */
+  abstract ensureDefault(campaignId: string, defaults: { locale: string; version: number }): void;
 }

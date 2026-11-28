@@ -1,98 +1,104 @@
 import path from 'node:path';
+import { Injectable } from '@nestjs/common';
 import { promiseTry } from '@storywarden/shared/util';
+import { EventLogRepository } from '@storywarden/audit';
+import { CheckpointService, PolicyService, SessionRepository } from '@storywarden/campaigns';
+import { RulesRepository } from '@storywarden/rules';
 import type { SessionHandle } from '../api/handles.types';
 import type { CampaignDraftResult } from '../api/views.types';
 import { toCampaignInfo } from '../campaign-info';
-import { createCampaignCharacters } from '../characters/campaign-characters';
+import { CharacterHandles } from '../characters/campaign-characters';
 import type { LiveNarration } from './narration';
-import { createSessionAudit } from './session-audit';
+import { SessionAudits } from './session-audit';
 import { createSessionPolicy } from './session-policy';
 import type { LiveSessionSetup } from './session-setup';
 
-/** The persisted title of the session, read once when the handle is built. */
-function readSessionTitle(setup: LiveSessionSetup) {
-  const session = setup.appScope.campaign.sessions.get(setup.sessionId);
+/**
+ * Builds the typed handle of each live session. A handle owns the session's one
+ * `CampaignCharacters` instance, so a character draft started through any caller is the same
+ * draft.
+ */
+@Injectable()
+export class SessionHandles {
+  constructor(
+    private readonly sessions: SessionRepository,
+    private readonly eventLog: EventLogRepository,
+    private readonly rules: RulesRepository,
+    private readonly policyService: PolicyService,
+    private readonly checkpointService: CheckpointService,
+    private readonly audits: SessionAudits,
+    private readonly characterHandles: CharacterHandles
+  ) {}
 
-  if (!session) {
-    throw new Error(`Missing session: ${setup.sessionId}`);
+  /** The handle of the live session `setup` describes, with its GM side. */
+  create(setup: LiveSessionSetup, narration: LiveNarration): SessionHandle {
+    const { activeCampaign, campaignId, sessionId, session } = setup;
+    const { eventLog, rules } = this;
+    const audit = this.audits.forSession(campaignId, sessionId);
+
+    return {
+      campaign: toCampaignInfo(activeCampaign),
+      session: { id: sessionId, title: this.readSessionTitle(sessionId) },
+      characters: this.characterHandles.forCampaign({
+        campaign: setup.campaign,
+        suggest: setup.generateCharacterSuggestion,
+        session
+      }),
+      policy: createSessionPolicy(this.policyService, session),
+      runGmTurn: narration.runGmTurn,
+      searchRules(query) {
+        const hit = rules.search(query, { packId: setup.rulesPackId }).at(0);
+        eventLog.append(sessionId, 'rules_lookup', { query });
+
+        return hit ? { title: hit.title } : null;
+      },
+      saveCheckpoint: (label) =>
+        promiseTry(() => ({ id: this.checkpointService.save(session, label), label })),
+      getAudit: audit.getAudit,
+      explainTurn: audit.explainTurn,
+      draftCampaign: (theme) => this.draftCampaign(setup, theme),
+      end: narration.end
+    };
   }
 
-  return session.title;
-}
+  /** The persisted title of the session, read once when the handle is built. */
+  private readSessionTitle(sessionId: string) {
+    const session = this.sessions.get(sessionId);
 
-/** Drafts a campaign seed into the campaign directory and records `campaign_drafted`. */
-async function draftCampaign(setup: LiveSessionSetup, theme: string): Promise<CampaignDraftResult> {
-  const { campaignId, sessionId, dataDir, playMode, studio } = setup;
-  const result = await studio.generateCampaign({
-    rootDir: path.join(dataDir, 'campaigns', campaignId),
-    theme,
-    playMode
-  });
+    if (!session) {
+      throw new Error(`Missing session: ${sessionId}`);
+    }
 
-  setup.appScope.eventLog.append(sessionId, 'campaign_drafted', {
-    canonEntryId: result.canonEntryId,
-    canonPromoted: result.canonPromoted,
-    files: result.files,
-    slug: result.slug,
-    theme,
-    title: result.title
-  });
+    return session.title;
+  }
 
-  return {
-    title: result.title,
-    slug: result.slug,
-    files: result.files,
-    canonPromoted: result.canonPromoted,
-    canonEntryId: result.canonEntryId
-  };
-}
+  /** Drafts a campaign seed into the campaign directory and records `campaign_drafted`. */
+  private async draftCampaign(
+    setup: LiveSessionSetup,
+    theme: string
+  ): Promise<CampaignDraftResult> {
+    const { campaignId, sessionId, dataDir, playMode, studio } = setup;
+    const result = await studio.generateCampaign({
+      rootDir: path.join(dataDir, 'campaigns', campaignId),
+      theme,
+      playMode
+    });
 
-/**
- * The typed handle of one live session. It owns the session's one `CampaignCharacters` instance,
- * so a character draft started through any caller is the same draft.
- */
-export function createSessionHandle(
-  setup: LiveSessionSetup,
-  narration: LiveNarration
-): SessionHandle {
-  const { appScope, campaignScope, sessionScope, activeCampaign, campaignId, sessionId } = setup;
-  const { eventLog, turns, explanations, rules } = appScope;
-  const { campaigns } = appScope.campaign;
-  const audit = createSessionAudit({
-    campaignId,
-    sessionId,
-    campaigns,
-    turns,
-    explanations,
-    eventLog
-  });
+    this.eventLog.append(sessionId, 'campaign_drafted', {
+      canonEntryId: result.canonEntryId,
+      canonPromoted: result.canonPromoted,
+      files: result.files,
+      slug: result.slug,
+      theme,
+      title: result.title
+    });
 
-  return {
-    campaign: toCampaignInfo(activeCampaign),
-    session: { id: sessionId, title: readSessionTitle(setup) },
-    characters: createCampaignCharacters({
-      campaign: campaignScope.campaignContext,
-      transaction: appScope.transaction,
-      characters: appScope.characters,
-      suggest: campaignScope.generateCharacterSuggestion,
-      session: { context: () => sessionScope.sessionContext(), eventLog }
-    }),
-    policy: createSessionPolicy(appScope.campaign.policyService, () =>
-      sessionScope.sessionContext()
-    ),
-    runGmTurn: narration.runGmTurn,
-    searchRules(query) {
-      const hit = rules.search(query, { packId: campaignScope.rulesPack.id }).at(0);
-      eventLog.append(sessionId, 'rules_lookup', { query });
-
-      return hit ? { title: hit.title } : null;
-    },
-    saveCheckpoint(label) {
-      return promiseTry(() => ({ id: setup.saveCheckpoint(label), label }));
-    },
-    getAudit: audit.getAudit,
-    explainTurn: audit.explainTurn,
-    draftCampaign: (theme) => draftCampaign(setup, theme),
-    end: narration.end
-  };
+    return {
+      title: result.title,
+      slug: result.slug,
+      files: result.files,
+      canonPromoted: result.canonPromoted,
+      canonEntryId: result.canonEntryId
+    };
+  }
 }

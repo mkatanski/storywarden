@@ -6,7 +6,8 @@ import { expect } from '@storywarden/shared/testing';
 import { createTuiController, type TuiController } from './create-controller';
 import type { Reply } from './state';
 import {
-  openAppScope,
+  openPlayStorage,
+  type PlayStorage,
   testAppPaths,
   parseGmInput,
   createScriptedAgentRuntime
@@ -27,11 +28,10 @@ const system = (text: string): Reply => ({ role: 'system', text });
 const gm = (text: string): Reply => ({ role: 'gm', text });
 
 /** A second connection to the facade's database. */
-type Storage = ReturnType<typeof openAppScope>;
 
 const tempDirs: string[] = [];
 const openFacades: Storywarden[] = [];
-const openStorages: Storage[] = [];
+const openStorages: PlayStorage[] = [];
 
 async function createTempDir() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-real-facade-'));
@@ -51,7 +51,7 @@ async function open(dataDir: string, injected: Omit<StorywardenOptions, keyof Ap
 
 /** A second connection to the same database, to read what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openAppScope(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -71,7 +71,7 @@ function onlyCampaignId(storywarden: Storywarden): string {
   return only(storywarden.listCampaigns(), 'campaign').id;
 }
 
-function onlyCharacterId(storage: Storage, campaignId: string): string {
+function onlyCharacterId(storage: PlayStorage, campaignId: string): string {
   return only(storage.characters.characters.listSummaries(campaignId), 'character').id;
 }
 

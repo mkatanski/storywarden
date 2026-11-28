@@ -1,18 +1,19 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
-import type { CharacterScope } from '../../application/characters/character-scope';
-import type {
-  RecoveryApplicationResult,
-  RecoveryContext,
-  RecoveryStateService
+import { CharacterScope } from '../../application/characters/character-scope';
+import {
+  RecoveryStateService,
+  type RecoveryApplicationResult,
+  type RecoveryContext
 } from '../../application/state/recovery-state.service';
-import type { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
+import { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
 import {
   type RuntimeSubjectRef,
   type SessionContext,
   mostRestrictiveVisibility
 } from '@storywarden/shared/domain';
-import type { EventLogRepository } from '@storywarden/audit';
-import type { TransactionRunner } from '@storywarden/core/database';
+import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { removeEffectResultSchema } from './effect.tools';
 import { resourceMutationSchema } from './runtime-state.tools';
@@ -52,22 +53,18 @@ const applyRecoveryOutput = z.object({
 });
 
 /**
- * What the recovery tools use: the session of each call, the character scope, the event log and
- * transaction runner, the stored effect states, and the recovery service.
+ * The tool that applies a module-defined recovery to the resources and effects of a character in
+ * the campaign's character scope, through the recovery service; each change is logged.
  */
-export type RecoveryToolsDeps = {
-  /** The session the tools serve, with the turn in progress at the moment of the call. */
-  session: () => SessionContext;
-  characterScope: Pick<CharacterScope, 'require'>;
-  transaction: TransactionRunner;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
-  recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
-};
-
-/** The tool that applies a module-defined recovery to a character's resources and effects. */
+@Injectable()
 export class RecoveryTools {
-  constructor(private readonly deps: RecoveryToolsDeps) {}
+  constructor(
+    private readonly characterScope: CharacterScope,
+    private readonly runtimeSubjectEffects: RuntimeSubjectEffectRepository,
+    private readonly recoveryService: RecoveryStateService,
+    private readonly eventLog: EventLogRepository,
+    private readonly transaction: TransactionRunner
+  ) {}
 
   @Tool({
     name: 'apply_recovery',
@@ -75,15 +72,13 @@ export class RecoveryTools {
     input: applyRecoveryInput,
     output: applyRecoveryOutput
   })
-  applyRecovery({
-    characterId,
-    recoveryId,
-    context,
-    reasonCode
-  }: z.output<typeof applyRecoveryInput>): Promise<z.output<typeof applyRecoveryOutput>> {
+  applyRecovery(
+    { characterId, recoveryId, context, reasonCode }: z.output<typeof applyRecoveryInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof applyRecoveryOutput>> {
     return promiseTry(() =>
-      this.deps.transaction.run(() =>
-        this.applySubjectRecovery({
+      this.transaction.run(() =>
+        this.applySubjectRecovery(session, {
           subject: characterSubject(characterId),
           recoveryId,
           context,
@@ -93,19 +88,21 @@ export class RecoveryTools {
     );
   }
 
-  private applySubjectRecovery(input: {
-    subject: RuntimeSubjectRef;
-    recoveryId: string;
-    context: RecoveryContext;
-    reasonCode: string;
-  }): RecoveryApplicationResult {
+  private applySubjectRecovery(
+    session: SessionContext,
+    input: {
+      subject: RuntimeSubjectRef;
+      recoveryId: string;
+      context: RecoveryContext;
+      reasonCode: string;
+    }
+  ): RecoveryApplicationResult {
     const { subject, recoveryId, context, reasonCode } = input;
-    const session = this.deps.session();
     const metadata = session.turn;
 
-    assertScopedSubject(this.deps.characterScope, session, subject);
+    assertScopedSubject(this.characterScope, session, subject);
 
-    const result = this.deps.recoveryService.applyRecovery(session, {
+    const result = this.recoveryService.applyRecovery(session, {
       subject,
       recoveryId,
       context,
@@ -114,7 +111,7 @@ export class RecoveryTools {
 
     for (const resourceChange of result.resourceChanges) {
       appendResourceStateChangedEvent({
-        eventLog: this.deps.eventLog,
+        eventLog: this.eventLog,
         metadata,
         result: resourceChange,
         sessionId: session.sessionId,
@@ -123,10 +120,10 @@ export class RecoveryTools {
     }
 
     for (const effectChange of result.effectChanges) {
-      const effect = this.deps.runtimeSubjectEffects.get(effectChange.effectStateId);
+      const effect = this.runtimeSubjectEffects.get(effectChange.effectStateId);
 
       appendEffectStateChangedEvent({
-        eventLog: this.deps.eventLog,
+        eventLog: this.eventLog,
         metadata,
         sessionId: session.sessionId,
         effectStateId: effectChange.effectStateId,
@@ -142,7 +139,7 @@ export class RecoveryTools {
       });
     }
 
-    this.deps.eventLog.append(
+    this.eventLog.append(
       session.sessionId,
       'recovery_applied',
       { ...result, context },

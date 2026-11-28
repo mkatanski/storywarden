@@ -1,9 +1,10 @@
+import { Injectable } from '@nestjs/common';
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
-import type { EventLogRepository } from '@storywarden/audit';
+import { EventLogRepository } from '@storywarden/audit';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { CheckResult } from '../../domain/check.types';
-import type { ChecksService } from '../../application/checks.service';
+import { ChecksService } from '../../application/checks.service';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
@@ -144,15 +145,11 @@ function checkEventVisibility(result: CheckResult) {
  * checks service, and log each result in the session's event log, hidden from players when its
  * roll or its target is hidden.
  */
+@Injectable()
 export class ChecksTools {
   constructor(
-    /** The session the tools serve, as it is at the moment of the call. */
-    private readonly session: () => SessionContext,
-    private readonly checksService: Pick<
-      ChecksService,
-      'resolveCheck' | 'resolveSave' | 'resolveAttack' | 'resolveContest'
-    >,
-    private readonly eventLog: Pick<EventLogRepository, 'append'>
+    private readonly checksService: ChecksService,
+    private readonly eventLog: EventLogRepository
   ) {}
 
   @Tool({
@@ -162,13 +159,12 @@ export class ChecksTools {
     output: checkResultSchema
   })
   resolveCheck(
-    input: z.output<typeof resolveCheckInput>
+    input: z.output<typeof resolveCheckInput>,
+    session: SessionContext
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => {
-      const session = this.session();
-
-      return this.logResult(session, this.checksService.resolveCheck(session, input));
-    });
+    return promiseTry(() =>
+      this.logResult(session, this.checksService.resolveCheck(session, input))
+    );
   }
 
   @Tool({
@@ -178,13 +174,12 @@ export class ChecksTools {
     output: checkResultSchema
   })
   resolveSave(
-    input: z.output<typeof resolveSaveInput>
+    input: z.output<typeof resolveSaveInput>,
+    session: SessionContext
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => {
-      const session = this.session();
-
-      return this.logResult(session, this.checksService.resolveSave(session, input));
-    });
+    return promiseTry(() =>
+      this.logResult(session, this.checksService.resolveSave(session, input))
+    );
   }
 
   @Tool({
@@ -194,13 +189,12 @@ export class ChecksTools {
     output: checkResultSchema
   })
   resolveAttack(
-    input: z.output<typeof resolveAttackInput>
+    input: z.output<typeof resolveAttackInput>,
+    session: SessionContext
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => {
-      const session = this.session();
-
-      return this.logResult(session, this.checksService.resolveAttack(session, input));
-    });
+    return promiseTry(() =>
+      this.logResult(session, this.checksService.resolveAttack(session, input))
+    );
   }
 
   @Tool({
@@ -210,13 +204,12 @@ export class ChecksTools {
     output: checkResultSchema
   })
   resolveContest(
-    input: z.output<typeof resolveContestInput>
+    input: z.output<typeof resolveContestInput>,
+    session: SessionContext
   ): Promise<z.output<typeof checkResultSchema>> {
-    return promiseTry(() => {
-      const session = this.session();
-
-      return this.logResult(session, this.checksService.resolveContest(session, input));
-    });
+    return promiseTry(() =>
+      this.logResult(session, this.checksService.resolveContest(session, input))
+    );
   }
 
   private logResult<T extends CheckResult>(session: SessionContext, result: T): T {
