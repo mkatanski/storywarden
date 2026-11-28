@@ -11,13 +11,13 @@ import { StderrLogger } from './stderr-logger';
 import { StdioServer } from './stdio-server';
 
 /**
- * Nest logs to stderr, because stdout carries the protocol, and only what needs attention: Codex
- * starts a server per GM thread and keeps its stderr. A failed bootstrap rejects instead of ending
- * the process, so the entry point reports it.
+ * Nest logs to stderr, because stdout carries the protocol, and only what needs attention, without
+ * colours: Codex starts a server per GM thread and keeps its stderr in a log. A failed bootstrap
+ * rejects instead of ending the process, so the entry point reports it.
  */
 function contextOptions(): NestApplicationContextOptions {
   const options = new NestApplicationContextOptions();
-  options.logger = new StderrLogger({ logLevels: ['fatal', 'error', 'warn'] });
+  options.logger = new StderrLogger({ logLevels: ['fatal', 'error', 'warn'], colors: false });
   options.abortOnError = false;
   return options;
 }
