@@ -77,6 +77,4 @@ export type Storywarden = {
     input: CreateCampaignInput
   ): UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName>;
   resumeCampaign(campaignId: string): Promise<UseCaseResult<ResumeOutcome, CampaignNotFound>>;
-  /** Releases the database connection and the agent runtime that every handle shares. */
-  dispose(): Promise<void>;
 };
