@@ -1108,7 +1108,6 @@ libs/combat/src/
     queries/    get-combat-state.query.ts, get-combat-state.handler.ts
     event-handlers/  <event>.handler.ts (only work that may run outside the command's transaction)
     ports/      combat-state.repository.ts, combat-system-source.port.ts
-    combat.service.ts   the facade the tools call
   domain/
     events/       combat-started.event.ts
     read-models/  combat-snapshot.read-model.ts
@@ -1289,21 +1288,30 @@ a throw anywhere becomes the call's rejection, with the error's own message.
 that destructures the command. It injects the buses, the ports and the other contexts' services it
 reads, positionally (an `@Injectable()` takes them however many there are). In order:
 
-1. Read what the command needs: its own context's reads through its queries
-   (`await this.queryBus.execute(new GetCheckProfileQuery(session, request.profileId, 'check'))`)
-   or its repository ports, another context's through that context's exported service or port
-   (`CheckSubjects` over characters' `RuntimeSubjectSheets`).
-2. Run the domain rules: an aggregate's method, or a stateless domain function
-   (`resolveCheck(profile, actor, request)`).
-3. Write: save the aggregate and append the audit entries. Two or more writes run in one
-   `this.transactions.run(() => …)`, so they succeed or fail together; a command whose only write is
-   one statement runs it without `TransactionRunner`, because the statement is atomic by itself and
-   section 8 keeps every transaction boundary where it was. Checks' handlers write once, the audit
-   append.
-4. Publish the domain events, after the write committed: `aggregate.commit()` on an aggregate
+1. Read what the write does not depend on: data that no other call changes, such as the pinned
+   module's profiles or definitions. These reads may be awaited: its own context's through its
+   queries (`await this.queryBus.execute(new GetCheckProfileQuery(…))`), another context's through
+   that context's exported service or port.
+2. After the last `await`, in one synchronous segment: load what the write depends on (the
+   aggregate, and any state a domain rule checks), run the domain rules (an aggregate's method, or a
+   stateless domain function such as `resolveCheck(profile, actor, request)`), and write (save the
+   aggregate, append the audit entries). Two or more writes run in one
+   `this.transactions.run(() => …)` that also holds those loads, as 7.3 shows, so they succeed or
+   fail together; a command whose only write is one statement runs it without `TransactionRunner`,
+   because the statement is atomic by itself and section 8 keeps every transaction boundary where it
+   was. Checks' handlers read the subjects (`CheckSubjects` over characters' `RuntimeSubjectSheets`),
+   resolve and append in one such segment.
+3. Publish the domain events, after the write committed: `aggregate.commit()` on an aggregate
    merged with `EventPublisher.mergeObjectContext`, as 7.3 shows, or
    `this.eventBus.publish(new CheckResolvedEvent(session.sessionId, result))` when the context has
    no aggregate. A write that fails publishes nothing.
+
+Why step 2 holds no `await`: before CQRS, each tool's reads and writes ran in one synchronous call.
+In a handler, every `await` lets another tool call run, because the MCP SDK starts every request of
+a stdin chunk without waiting for the one before (`StdioServerTransport` loops over the buffered
+messages, and each request runs on its own promise chain). A handler that loads an aggregate,
+awaits, and then saves it could overwrite a change another call saved in between. A synchronous
+segment cannot be interleaved: better-sqlite3 runs it to its end, transaction included.
 
 Keep the order in which today's code reads and refuses: an error that today wins over a missing
 subject must still win. A rule that ran before the lookups runs before them in the handler
@@ -1337,6 +1345,15 @@ must stay byte-identical. The plain union a value object wraps keeps a name of i
   a file that a later reader would read again.
 - No event handler exists until in-process work that does not need the command's transaction
   appears; then it goes to `application/event-handlers/` and never writes audit entries.
+- `EventBus.publish` runs the synchronous part of each handler inline, inside the command's call
+  stack (and inside its transaction, were it published there). A handler that throws never reaches
+  the caller: `@nestjs/cqrs` catches the error, logs it and sends it to `UnhandledExceptionBus`, and
+  the TUI, whose context runs with `logger: false`, logs nothing. So a handler must not hold work
+  whose failure the command has to report.
+- Merge the publisher per instance with `EventPublisher.mergeObjectContext`, never with
+  `@Publishable()`: that decorator binds the class to the event bus of the first `CqrsModule` that
+  bootstraps in the process (`AggregateRootStorage.mergeContext`), and specs and the module example
+  harness create many application contexts in one process.
 
 **Errors** are classes in `domain/` named `<What>Error` in `<what>.error.ts`, with
 `override readonly name` and today's message: `CheckProfileNotFoundError`,
@@ -2781,7 +2798,12 @@ leave open, or had to deviate:
   the handlers ask `GetCheckProfileQuery` for the profile through the query bus and read the
   subjects through `CheckSubjects`.
 - **No transaction.** Each resolution writes one row, the `resolution_resolved` entry, and wrote it
-  without a transaction before, so the handlers run no `TransactionRunner` (7.7, step 3).
+  without a transaction before, so the handlers run no `TransactionRunner` (7.7, step 2).
+- **Awaits in handlers.** Before CQRS each tool ran its reads and its write in one synchronous
+  call; a handler is `async`, and the MCP SDK runs pipelined requests side by side, so another call
+  can run at each `await`. The checks handlers await only the profile, which no call changes, and
+  read the subjects, resolve and append in one synchronous segment. 7.7 makes that the rule
+  (step 2), so a stateful context never loads, awaits and saves.
 - **Value objects.** `DiceExpression`, `Modifier`, `CheckOutcome` and `CheckVisibility`, the last
   named for checks because `Visibility` is the audit visibility of the shared kernel; the union it
   wraps became `CheckVisibilityLevel`. The results stay plain data. `rollDice` left the public API

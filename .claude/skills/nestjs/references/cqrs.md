@@ -13,7 +13,7 @@ Source: docs.nestjs.com "Recipes > CQRS", and the `nestjs/cqrs` source (`src/agg
 - Events and event handlers
 - Sagas
 - Aggregates: `AggregateRoot`, `apply`, `commit`
-- Getting events published: `EventPublisher` and `@Publishable`
+- Getting events published: `EventPublisher`
 - Event sourcing with a versioned aggregate
 - Errors and unhandled exceptions
 - Options worth knowing
@@ -30,15 +30,22 @@ recipe below:
   and exports none of them.
 - A tool injects `CommandBus` or `QueryBus` and returns `bus.execute(new XCommand(session, input))`.
   A pure tool (`roll_dice`) calls the domain directly.
-- A command handler reads (its context's queries or repository ports, other contexts' services),
-  runs the domain rules, writes, then publishes. Two or more writes go in one
-  `TransactionRunner.run`; a single write needs none, because transaction boundaries stay where
-  they were. Audit appends stay in the handler, with `session.turn` read at the append.
+- A command handler may first await reads the write does not depend on (the pinned module's
+  data, through its queries or other contexts' services). Then, after the last `await` and in one
+  synchronous segment, it loads what the write depends on (the aggregate, any state a rule checks),
+  runs the domain rules and writes; then it publishes. Every `await` lets another tool call run,
+  because the MCP SDK starts each request of a stdin chunk without waiting, so a load, an `await`
+  and a save would lose updates. Two or more writes go in one `TransactionRunner.run` with those
+  loads inside; a single write needs none, because transaction boundaries stay where they were.
+  Audit appends stay in the handler, with `session.turn` read at the append.
 - A context without state (checks) has no aggregate: stateless domain functions over value
   objects, and `eventBus.publish(event)` after the write. With state: merge the publisher, save,
   then `commit()` after the transaction.
 - Events carry ids and plain data, never a `SessionContext` (its `turn` may read a file). No event
-  handler until there is work that does not need the transaction.
+  handler until there is work that does not need the transaction. `EventBus.publish` runs a
+  handler's synchronous part inline, and a handler that throws never reaches the caller (logged,
+  sent to `UnhandledExceptionBus`; the TUI logs nothing). Merge the publisher with
+  `mergeObjectContext`, never `@Publishable()` (see below).
 - Results that leave the context (tool output, event-log payloads) stay plain data in today's key
   order; value objects carry the rules inside.
 - Tests: a library's `testing/` builds the handlers on real buses and calls `init()` (checks'
@@ -227,15 +234,17 @@ What `AggregateRoot` gives you (12.x):
 The aggregate's `publish` / `publishAll` do nothing until an event publisher is merged into
 it, so `commit()` on a plain `new Encounter()` silently drops the events.
 
-## Getting events published: `EventPublisher` and `@Publishable`
+## Getting events published: `EventPublisher`
 
 - `publisher.mergeObjectContext(aggregate)`: wires one instance to the `EventBus`. Use it in
   the handler right after loading or creating the aggregate (or in the repository or
   factory that returns it).
 - `publisher.mergeClassContext(Encounter)`: returns a subclass whose instances are all wired;
   instantiate that subclass.
-- `@Publishable()` on the aggregate class: wires every instance of the class, the same way as
-  `mergeClassContext`, without touching the handlers.
+- Not `@Publishable()` in this repo. It wires the class prototype to the `EventBus` of the first
+  `CqrsModule` that bootstraps in the process (`AggregateRootStorage.mergeContext`, which then
+  empties its list), and specs and the module example harness create many application contexts
+  in one process, so the aggregates would publish on the wrong bus.
 
 The aggregate becomes the "dispatcher context" of the events it publishes, unless
 `commit(context)` passes another one. A custom publisher that reads the aggregate from the
