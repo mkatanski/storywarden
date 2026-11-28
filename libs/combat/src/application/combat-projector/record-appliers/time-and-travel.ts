@@ -1,9 +1,9 @@
-import type { CadenceStateRepository } from '../../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../../ports/combat-state.repository';
 import type { ProgressionRecordByKind } from '../../../domain/progression-record.types';
 import { upsertSession } from '../session-state';
 
 export function applyTimeAdvanced(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['time_advanced']
 ) {
   state.addElapsed({
@@ -15,7 +15,7 @@ export function applyTimeAdvanced(
 }
 
 export function applyTravelPaceSet(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   record: ProgressionRecordByKind['travel_pace_set']
 ) {
   const previousTravelState = state.getActiveTravelState(record.sessionId);

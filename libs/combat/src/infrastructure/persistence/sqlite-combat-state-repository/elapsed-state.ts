@@ -1,21 +1,10 @@
-import { z } from 'zod';
-import { progressionScopeTypeSchema } from '../../../domain/progression-record.types';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const elapsedRowSchema = z.object({
-  scopeType: progressionScopeTypeSchema,
-  scopeId: z.string(),
-  unit: z.string(),
-  totalAmount: z.number().int()
-});
-
-export type ElapsedState = z.infer<typeof elapsedRowSchema>;
-
-/** One scope's elapsed-time total for one unit. */
-export type ElapsedKey = Omit<ElapsedState, 'totalAmount'>;
-
-/** Adds `amount` to the scope's total for the unit. */
-export type ElapsedIncrement = ElapsedKey & { amount: number };
+import {
+  elapsedRowSchema,
+  type ElapsedIncrement,
+  type ElapsedKey,
+  type ElapsedState
+} from '../../../domain/combat-state.types';
 
 /** Elapsed-time totals per scope and unit. */
 export class ElapsedStateTable {

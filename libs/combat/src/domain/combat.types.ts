@@ -36,7 +36,7 @@ const initiativeDefinitionSchema = z
     }
   });
 
-const cadenceCounterDefinitionSchema = z
+const counterDefinitionSchema = z
   .object({
     id: definitionIdSchema
   })
@@ -62,10 +62,10 @@ const restKindDefinitionSchema = z
   })
   .strict();
 
-export const cadenceDefinitionsDocumentSchema = z
+export const combatDefinitionsDocumentSchema = z
   .object({
     initiative: initiativeDefinitionSchema.optional(),
-    counters: z.array(cadenceCounterDefinitionSchema).default([]),
+    counters: z.array(counterDefinitionSchema).default([]),
     actionSlots: z.array(actionSlotDefinitionSchema).default([]),
     travelPaces: z.array(travelPaceDefinitionSchema).default([]),
     restKinds: z.array(restKindDefinitionSchema).default([])
@@ -99,8 +99,8 @@ export const cadenceDefinitionsDocumentSchema = z
     }
   });
 
-export type CadenceDefinitionsDocument = z.infer<typeof cadenceDefinitionsDocumentSchema>;
-export type CadenceSnapshot = {
+export type CombatDefinitionsDocument = z.infer<typeof combatDefinitionsDocumentSchema>;
+export type CombatSnapshot = {
   activeEncounter: null | {
     encounterId: string;
     activeCombatantId: string | null;
@@ -144,26 +144,26 @@ export type CadenceSnapshot = {
   }>;
 };
 
-export type CadenceDerivedContext =
+export type CombatDerivedContext =
   | EffectExpiryContext
   | {
       kind: 'recovery_completed';
       recoveryId: string;
     };
 
-export type CadenceMutationResult = {
+export type CombatMutationResult = {
   ok: true;
-  cadence: CadenceSnapshot;
+  cadence: CombatSnapshot;
   committedRecords: Array<{
     id: string;
     kind: ProgressionRecordKind;
     scopeType: ProgressionScopeType;
     scopeId: string;
   }>;
-  derivedContexts: CadenceDerivedContext[];
+  derivedContexts: CombatDerivedContext[];
 };
 
-const cadenceCombatantSchema = z
+const rosterCombatantSchema = z
   .object({
     combatantId: definitionIdSchema,
     displayName: definitionIdSchema,
@@ -172,14 +172,14 @@ const cadenceCombatantSchema = z
   })
   .strict();
 
-const cadenceRestSubjectSchema = z
+const restSubjectSchema = z
   .object({
     kind: z.literal('character'),
     id: definitionIdSchema
   })
   .strict();
 
-const cadenceInitiativeOrderEntrySchema = z
+const initiativeOrderEntrySchema = z
   .object({
     combatantId: definitionIdSchema,
     rank: z.number(),
@@ -188,14 +188,14 @@ const cadenceInitiativeOrderEntrySchema = z
   })
   .strict();
 
-export const cadenceCommandSchema = z.discriminatedUnion('kind', [
+export const combatCommandSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('start_combat'),
       encounterId: definitionIdSchema.optional(),
       counterKey: definitionIdSchema,
-      combatants: z.array(cadenceCombatantSchema).min(1),
-      initiativeOrder: z.array(cadenceInitiativeOrderEntrySchema).min(1),
+      combatants: z.array(rosterCombatantSchema).min(1),
+      initiativeOrder: z.array(initiativeOrderEntrySchema).min(1),
       activeCombatantId: definitionIdSchema
     })
     .strict(),
@@ -226,7 +226,7 @@ export const cadenceCommandSchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('set_initiative_order'),
       encounterId: definitionIdSchema,
-      order: z.array(cadenceInitiativeOrderEntrySchema).min(1)
+      order: z.array(initiativeOrderEntrySchema).min(1)
     })
     .strict(),
   z
@@ -280,7 +280,7 @@ export const cadenceCommandSchema = z.discriminatedUnion('kind', [
       kind: z.literal('start_rest'),
       restStateId: definitionIdSchema.optional(),
       restKindId: definitionIdSchema,
-      subjects: z.array(cadenceRestSubjectSchema).min(1)
+      subjects: z.array(restSubjectSchema).min(1)
     })
     .strict(),
   z
@@ -304,4 +304,4 @@ export const cadenceCommandSchema = z.discriminatedUnion('kind', [
     .strict()
 ]);
 
-export type CadenceCommand = z.infer<typeof cadenceCommandSchema>;
+export type CombatCommand = z.infer<typeof combatCommandSchema>;

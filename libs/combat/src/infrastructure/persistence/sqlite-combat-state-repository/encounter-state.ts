@@ -1,18 +1,5 @@
-import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const encounterStatusSchema = z.enum(['active', 'ended']);
-
-const encounterRowSchema = z.object({
-  encounterId: z.string(),
-  sessionId: z.string(),
-  status: encounterStatusSchema,
-  activeCombatantId: z.string().nullable(),
-  activeTurnNumber: z.number().int(),
-  initiativeOrderVersion: z.number().int().nullable()
-});
-
-export type EncounterState = z.infer<typeof encounterRowSchema>;
+import { encounterRowSchema, type EncounterState } from '../../../domain/combat-state.types';
 
 /** Encounter rows: status, the active combatant and turn, and the initiative order version. */
 export class EncounterStateTable {

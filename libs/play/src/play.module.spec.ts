@@ -18,10 +18,14 @@ import {
   CombatantRemoval
 } from '@storywarden/characters';
 import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
+import { ChecksService, ChecksSystemSource } from '@storywarden/checks';
+import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
   RegistryCharactersSystemSource,
+  RegistryChecksSystemSource,
+  RegistryCombatSystemSource,
   RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
 import { NarrativeStateService, NarrativeSystemSource } from '@storywarden/narrative';
@@ -111,6 +115,7 @@ describe('PlayModule', () => {
     expect(systems).toBeInstanceOf(RegistryCharactersSystemSource);
     expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
     expect(combatantRemoval).toBeInstanceOf(CombatantRemoval);
+    expect(combatantRemoval).toBe(app.get(CombatantRemover));
     expect(
       combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
     ).toEqual([]);
@@ -139,6 +144,26 @@ describe('PlayModule', () => {
         }
       )
     ).toMatchObject({ campaignId, refId: 'seer', status: 'active' });
+  });
+
+  it('provides the combat and checks services, with their system sources on the registry', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const { connection } = app.get<GameDatabase>(GameDatabase);
+    const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+    const loaded = app.get<GameSystemRegistry>(GameSystemRegistry).get(pin);
+    const combatSystems = app.get<CombatSystemSource>(CombatSystemSource);
+    const checksSystems = app.get<ChecksSystemSource>(ChecksSystemSource);
+    const campaignId = seedCampaign(connection);
+    const sessionId = seedSession(connection, { campaignId });
+
+    expect(combatSystems).toBeInstanceOf(RegistryCombatSystemSource);
+    expect(combatSystems.get(pin)).toBe(loaded);
+    expect(checksSystems).toBeInstanceOf(RegistryChecksSystemSource);
+    expect(checksSystems.get(pin)).toBe(loaded);
+    expect(app.get(ChecksService)).toBeInstanceOf(ChecksService);
+    expect(
+      app.get(CombatService).getCombatState({ campaignId, system: pin, sessionId })
+    ).toMatchObject({ activeEncounter: null, activeTravel: null, activeRest: null });
   });
 
   it('opens the database file and serves the agent runtime it is given', async () => {

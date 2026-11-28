@@ -1,18 +1,18 @@
 import { rollDice } from '../../domain/dice';
 import type {
   ParticipantRequest,
-  ResolutionSpecialFlag,
-  ResolutionVisibility
+  CheckSpecialFlag,
+  CheckVisibility
 } from '../../domain/check.types';
 
 type RolledParticipantRequest = Extract<ParticipantRequest, { source: 'rolled' | 'hidden_roll' }>;
 
-function baseRollVisibility(source: 'rolled' | 'hidden_roll'): ResolutionVisibility {
+function baseRollVisibility(source: 'rolled' | 'hidden_roll'): CheckVisibility {
   return source === 'hidden_roll' ? 'hidden' : 'public';
 }
 
-function buildSpecialFlags(naturalD20: number): ResolutionSpecialFlag[] {
-  const specialFlags: ResolutionSpecialFlag[] = [];
+function buildSpecialFlags(naturalD20: number): CheckSpecialFlag[] {
+  const specialFlags: CheckSpecialFlag[] = [];
 
   if (naturalD20 === 1) {
     specialFlags.push('nat_1');

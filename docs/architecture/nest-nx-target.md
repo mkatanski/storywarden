@@ -322,11 +322,10 @@ Staging: in phase 1 every repository interface still sits in the same file as it
 in `infrastructure/`, and some services call loaders directly. So the rule "`application/` and
 `presenters/` do not import `infrastructure/`" starts per library: `eslint/layers.mjs` exports
 `LIBRARIES_WITH_PORTS`, empty after SW-76; SW-78 adds audit and rules, SW-79 game-systems, SW-80
-characters. Each
-phase 2 issue moves its context's repository interfaces to `application/ports/` and puts its
-loaders behind ports or providers, then adds its library to the list. SW-83 adds the last one and
-deletes the list, so the rule applies to every library. Every other part of the layer rule applies
-to every library from SW-76 on.
+characters, SW-81 combat and checks. Each phase 2 issue moves its context's repository interfaces
+to `application/ports/` and puts its loaders behind ports or providers, then adds its library to
+the list. SW-83 adds the last one and deletes the list, so the rule applies to every library.
+Every other part of the layer rule applies to every library from SW-76 on.
 
 ---
 
@@ -693,8 +692,8 @@ export interface SessionContext extends CampaignContext {
 
 - A service method that today relies on the campaign scope takes a `CampaignContext`; one that
   relies on the session scope takes a `SessionContext`. Example:
-  `combatService.apply(session, command)` instead of a `CadenceService` built with `sessionId` and
-  `getEventMetadata`.
+  `combatService.execute(session, command)` instead of a `CadenceService` built with `sessionId`
+  and `getEventMetadata`.
 - The pin travels with the campaign id, so a context resolves its definitions without reading the
   campaigns table (characters may not depend on campaigns).
 - `getEventMetadata` goes away. The turn metadata is `session.turn`, read at the call, so events
@@ -784,7 +783,8 @@ the same PR:
 | SW-82 | `NarrativeSystemSource` → `RegistryNarrativeSystemSource`                                                                                                                                    |
 | SW-83 | `RulesSystemSource` → `RegistryRulesSystemSource`, for the rules tools once they read the pack from the call's session                                                                       |
 
-The stopgap of SW-80 builds today's remover on the shared connection, as `AppScope` does now:
+SW-80's stopgap built the remover on the shared connection, as `AppScope` did then, until SW-81
+replaced it with the alias:
 
 ```ts
 {
@@ -850,7 +850,9 @@ Decision: **explicit values everywhere, no async-local context.**
   Each path supplies the session when it invokes a tool:
   - the MCP server process builds it from its arguments (campaign, pin, session) and reads the
     turn metadata from the turn context file at each call, as `createPersistentToolRegistry` does
-    today;
+    today. The session's `turn` is read when it is accessed, not when the session is built, so a
+    tool that ignores the turn never reads the turn context file (SW-81's
+    `SessionScope.sessionContext()`; SW-83 keeps it);
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
     runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session, so
     its `invoke(rawInput)` passes the session's current `SessionContext`.
@@ -1004,7 +1006,7 @@ and the same type-level checks (spike, section 6). From SW-83 the tool classes a
 `SessionContext` as its second parameter (5.5); until then they are built per session (5.7).
 
 ```ts
-// libs/combat/src/presenters/mcp/combat.tools.ts (after SW-81)
+// libs/combat/src/presenters/mcp/combat.tools.ts (from SW-83)
 @Injectable()
 export class CombatTools {
   constructor(private readonly combat: CombatService) {}
@@ -1014,7 +1016,7 @@ export class CombatTools {
     input: z.output<typeof startCombatInput>,
     session: SessionContext
   ): Promise<z.output<typeof combatOutput>> {
-    return promiseTry(() => this.combat.apply(session, { kind: 'start_combat', ...input }));
+    return this.combat.execute(session, { kind: 'start_combat', ...input });
   }
 }
 ```
@@ -2044,6 +2046,70 @@ input)`, whose event carries `session.turn`. A method that reads neither keeps i
   on those fakes, and `bundled-systems/characters/characters.module.spec.ts` in game-systems on
   real modules.
 
+### How SW-81 applied it
+
+Converting combat and checks, with the checklist of 5.8. Where it forced a choice the sections
+above leave open, or had to deviate:
+
+- **Two modules.** `CombatModule` binds `CombatStateRepository` and `ProgressionRepository` (ports
+  in `application/ports/`) to their SQLite adapters and provides `CombatProjector`,
+  `CombatService` and `CombatantRemover`; it imports `AuditModule` and `CharactersModule` and
+  exports the service and the remover. `ChecksModule` provides `CheckLookup` and `ChecksService`,
+  imports `CharactersModule` and exports the service. `CadenceModule`, `CadenceSessionModule` and
+  `ResolutionCampaignModule` are gone. The issue listed the eight table classes of the combat state
+  adapter and the command handlers, committer and side effects of the combat service as providers
+  too; they stay private collaborators that their main class builds (the split-class rule of 3.1,
+  as in SW-78 and SW-80). The dice are a pure domain function and `DiceTools` takes no service, so
+  checks has no dice provider.
+- **The records a port names.** The combat state records and the row schemas they are inferred
+  from moved from the table files to `domain/combat-state.types.ts`; `AppendBatchInput` sits in
+  the progression port's file.
+- **Services take the session or the campaign.** `combatService.getCombatState(session)` and
+  `combatService.execute(session, command)` read the pinned module's cadence definitions once per
+  call through `CombatSystemSource` (empty definitions when it has none, as before) and hand the
+  command handlers and the projector a `CombatCall`, the session and those definitions: an input
+  of the call, not a context type (5.2). The commit refuses a mutation without `session.turn` with
+  the same error, at the same point inside the transaction, and the records and the
+  `progression_committed` event carry that turn. The side effects pass the session to characters'
+  effect expiry and recovery and list its campaign's characters, as the arrows of the deleted
+  session module did. `checksService.resolveCheck(campaign, input)` and its siblings go through
+  `CheckLookup`, which reads the profiles of `campaign.system` through `ChecksSystemSource` and the
+  subjects through `RuntimeSubjectSheets.find(campaign, subject)` at each call. It finds a profile
+  with `find` instead of the map the campaign module built once: loading rejects duplicate profile
+  ids, so the result is the same.
+- **Bindings.** `ContextPortsModule` binds `CombatSystemSource` and `ChecksSystemSource` to the new
+  `RegistryCombatSystemSource` and `RegistryChecksSystemSource`, and `CombatantRemoval` with
+  `useExisting: CombatantRemover`, importing `CombatModule`; a static module is one instance
+  however often it is imported, so the alias hands characters the remover `PlayModule`'s
+  `CombatModule` provides, which `play.module.spec.ts` checks.
+- **Scopes.** `AppScope` reads `combatService` and `checksService` from the context, and
+  `openAppScope` builds them with `new` (`CombatProjector` and `CheckLookup` come from the testing
+  entry points). The campaign scope lost `resolution`, the session scope `cadence`. The GM context
+  packet reads the combat state with the live session's campaign and session id, and a module
+  example's runtime gained its `session` and no longer builds a session scope just for the combat
+  service.
+- **Tools.** `CombatTools` takes `(session, combatService)` and `ChecksTools`
+  `(session, checksService, eventLog)`, as 5.7 says. `SessionScope.sessionContext()` now returns
+  the session with `turn` as a getter over `getEventMetadata`, read at each access as
+  `getEventMetadata` was before SW-80. So a tool that ignores the turn never reads the turn context
+  file, and a mutation reads it where it appends, inside its transaction: with a corrupt file,
+  `get_cadence_state` and `list_characters` still answer and `resolve_check` and `end_combat` still
+  report their own errors (`persistent-tool-registry.corrupt-turn-context.spec.ts`). SW-80 had
+  built the turn into the value when the session was built, so on its tree a corrupt file failed
+  every character tool, `list_characters` included; the getter brings back the behaviour from
+  before SW-80. The commit reads `session.turn` once.
+- **Names.** `Cadence` became `Combat` in every identifier. A `Resolution` prefix became `Check`
+  or `Checks` (`CheckProfile`, `CheckResult`, `CheckLookup`, `ChecksService`, `ChecksTools`); the
+  request and result types of each kind keep "resolution" as a plain noun
+  (`CheckResolutionRequest`, `AttackResolutionResult`). Error texts, tool names, event kinds, the
+  `cadence` JSON property and the module format keys keep their names (3.2).
+- **Specs.** Each library has its module spec. A service's spec builds its collaborators for real
+  and spies on characters' effect expiry and recovery (`seedCombatService`), or on
+  `RuntimeSubjectSheets.find` (`createCheckLookup`, `createChecksService`), so the specs keep their
+  hand-written subject sheets. The testing entry points add `StaticCombatSystemSource`,
+  `createCombatDefinitions`, `combatPin`, `CombatPortsModule.forSpec`, `StaticChecksSystemSource`,
+  `checksPin`, `checksCampaign` and `ChecksPortsModule.forSpec`.
+
 ### How SW-82 applied it
 
 Converting campaigns, then narrative, with the checklist of 5.8. Where it forced a choice the
@@ -2096,14 +2162,17 @@ sections above leave open, or had to deviate:
 - **Tools.** `SceneTools`, `NarrativeStateTools` and `NarrativeInfluenceTools` take
   `session: () => SessionContext` instead of the session id and `getEventMetadata`. `ToolsScope`
   lost `getEventMetadata` and `saveCheckpoint`; it keeps the session id for the rules and checks
-  tools. Like the character tools since SW-80, the scene tools now read the session at
-  each call, and in the MCP server process that reads the turn context file. The registration order
-  and the `tools/list` snapshot are unchanged.
+  tools. The tools rely on the turn getter of `SessionScope.sessionContext()` (see "How SW-81
+  applied it"): a scene or narrative tool reads the turn only where it appended with the turn
+  metadata before, so with a corrupt turn context file `get_scene_state`, `save_checkpoint` and
+  `list_narrative_state` still answer (`persistent-tool-registry.corrupt-turn-context.spec.ts`).
+  The registration order and the `tools/list` snapshot are unchanged.
 - **Scopes.** `AppScope` reads the providers of both modules into `campaign` (`CampaignProviders`)
   and `narrative` (`NarrativeProviders`), the field names of the old app-scope modules, so their
   callers keep `appScope.campaign.sessions`; `openAppScope` builds them with
   `createCampaignProviders` and `createNarrativeProviders`. `CampaignScope` lost `narrative`, and
-  `SessionScope` lost `narrative` and `campaign`.
+  `SessionScope` lost `narrative` and `campaign`. With SW-81, no scope builds a module any more:
+  `AppScope` only reads the providers of the application context.
 - **Specs.** Each module spec binds the characters ports with `CharactersPortsModule.forSpec`,
   because both modules import `CharactersModule`; narrative adds `NarrativePortsModule.forSpec`
   with a `StaticNarrativeSystemSource`, which serves one module for every pin. The narrative context

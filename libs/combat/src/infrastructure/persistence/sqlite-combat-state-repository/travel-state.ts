@@ -1,17 +1,5 @@
-import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const travelStatusSchema = z.enum(['active', 'ended']);
-
-const travelStateRowSchema = z.object({
-  travelStateId: z.string(),
-  sessionId: z.string(),
-  paceId: z.string(),
-  status: travelStatusSchema,
-  metadataJson: z.string()
-});
-
-export type TravelState = z.infer<typeof travelStateRowSchema>;
+import { travelStateRowSchema, type TravelState } from '../../../domain/combat-state.types';
 
 /** Travel states and the session's active travel. */
 export class TravelStateTable {

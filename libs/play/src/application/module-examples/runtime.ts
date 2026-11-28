@@ -6,23 +6,25 @@ import {
   type RecoveryStateService,
   type ResourceStateService
 } from '@storywarden/characters';
-import type { CampaignContext, SystemModulePin } from '@storywarden/shared/domain';
-import type { CadenceService } from '@storywarden/combat';
+import type { CampaignContext, SessionContext, SystemModulePin } from '@storywarden/shared/domain';
+import type { CombatService } from '@storywarden/combat';
 import type { ModuleExample } from '@storywarden/game-systems';
-import type { ResolutionService } from '@storywarden/checks';
+import type { ChecksService } from '@storywarden/checks';
 import { createPlayApplication } from '../../play-application';
-import { AppScope, CampaignScope, SessionScope } from '../scopes';
+import { AppScope, CampaignScope } from '../scopes';
 
 export type ExampleRuntime = {
-  /** The example's campaign, which the resource, effect and recovery services take. */
+  /** The example's campaign, which the check, resource, effect and recovery services take. */
   campaign: CampaignContext;
+  /** The example's session, in its turn, which the combat service takes. */
+  session: SessionContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
-  resolutionService: ResolutionService;
+  checksService: ChecksService;
   resourceService: ResourceStateService;
   effectService: EffectStateService;
   recoveryService: RecoveryStateService;
-  cadenceService: CadenceService;
+  combatService: CombatService;
   /** Closes the runtime's application context and its in-memory database. */
   close(): Promise<void>;
 };
@@ -87,15 +89,11 @@ export async function createExampleRuntime(
       system
     });
     const campaign = campaignScope.campaignContext;
-    const { cadenceService } = new SessionScope(campaignScope, {
+    const session: SessionContext = {
+      ...campaign,
       sessionId,
-      getEventMetadata: () => ({
-        turnId: turn.id,
-        policyVersionId: 1
-      }),
-      turnContextAvailable: true
-    }).cadence;
-    const { resolution } = campaignScope;
+      turn: { turnId: turn.id, policyVersionId: 1 }
+    };
 
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
     for (const character of exampleCharacters) {
@@ -111,13 +109,14 @@ export async function createExampleRuntime(
 
     return {
       campaign,
+      session,
       characterSchemaValidator,
       characterRepo,
-      resolutionService: resolution.resolutionService,
+      checksService: appScope.checksService,
       resourceService: characters.resourceStateService,
       effectService: characters.effectStateService,
       recoveryService: characters.recoveryService,
-      cadenceService,
+      combatService: appScope.combatService,
       close: () => app.close()
     };
   } catch (error) {

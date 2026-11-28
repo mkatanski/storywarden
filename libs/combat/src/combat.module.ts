@@ -1,26 +1,31 @@
-import type { GameDb } from '@storywarden/core/database';
-import {
-  SqliteCadenceStateRepository,
-  type CadenceStateRepository
-} from './infrastructure/persistence/sqlite-combat-state.repository';
+import { Module } from '@nestjs/common';
+import { AuditModule } from '@storywarden/audit';
+import { CharactersModule } from '@storywarden/characters';
+import { CombatProjector } from './application/combat-projector';
+import { CombatService } from './application/combat.service';
 import { CombatantRemover } from './application/combatant-remover';
-import {
-  SqliteProgressionRepository,
-  type ProgressionRepository
-} from './infrastructure/persistence/sqlite-progression.repository';
+import { CombatStateRepository } from './application/ports/combat-state.repository';
+import { ProgressionRepository } from './application/ports/progression.repository';
+import { SqliteCombatStateRepository } from './infrastructure/persistence/sqlite-combat-state.repository';
+import { SqliteProgressionRepository } from './infrastructure/persistence/sqlite-progression.repository';
 
 /**
- * The cadence domain at app scope: the progression records and the projected cadence state of
- * every session, and the combatant removal that characters calls through its port.
+ * The combat context: the progression records of every session and the combat state projected
+ * from them, the combat service that runs combat, time, travel and rest commands in the session
+ * of each call, and the combatant removal characters calls through its `CombatantRemoval` port.
+ * It injects `CombatSystemSource`, which game-systems implements and the application binds.
  */
-export class CadenceModule {
-  readonly progression: ProgressionRepository;
-  readonly cadenceState: CadenceStateRepository;
-  readonly combatantRemover: CombatantRemover;
-
-  constructor(db: GameDb) {
-    this.progression = new SqliteProgressionRepository(db);
-    this.cadenceState = new SqliteCadenceStateRepository(db);
-    this.combatantRemover = new CombatantRemover(this.cadenceState);
-  }
-}
+@Module({
+  // The commit mirrors each command to the event log; time, rounds and rests change the
+  // characters' effects and resources.
+  imports: [AuditModule, CharactersModule],
+  providers: [
+    { provide: CombatStateRepository, useClass: SqliteCombatStateRepository },
+    { provide: ProgressionRepository, useClass: SqliteProgressionRepository },
+    CombatProjector,
+    CombatService,
+    CombatantRemover
+  ],
+  exports: [CombatService, CombatantRemover]
+})
+export class CombatModule {}

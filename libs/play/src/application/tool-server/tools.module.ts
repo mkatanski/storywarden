@@ -20,10 +20,10 @@ import {
   RuntimeStateTools
 } from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
-import { type CadenceSessionModule, CadenceTools } from '@storywarden/combat';
+import { type CombatService, CombatTools } from '@storywarden/combat';
 import { SceneTools } from '@storywarden/campaigns';
 import { NarrativeInfluenceTools, NarrativeStateTools } from '@storywarden/narrative';
-import { type ResolutionCampaignModule, DiceTools, ResolutionTools } from '@storywarden/checks';
+import { type ChecksService, DiceTools, ChecksTools } from '@storywarden/checks';
 import { type RulesRepository, RulesTools } from '@storywarden/rules';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { createToolRegistry, type ToolRegistry } from '@storywarden/core/mcp';
@@ -36,7 +36,10 @@ export type ToolsScope = {
   /** Whether a turn context is configured; gates `record_narrative_influence`. */
   turnContextAvailable: boolean;
   transaction: TransactionRunner;
-  /** The session as the services take it, built at each call with the current turn. */
+  /**
+   * The session as the services take it, built at each call; its turn is read at each access, so
+   * a tool that ignores the turn never reads it.
+   */
   session: () => CharactersSessionContext;
 };
 
@@ -66,9 +69,8 @@ export type ToolNarrativeProviders = Pick<
 >;
 
 /**
- * What the tools module receives: its scope, the providers of the application context and every
- * module of the campaign and session scopes that a tool takes services from. A tool class picks
- * its services from these.
+ * What the tools module receives: its scope and the providers of the application context that a
+ * tool takes services from. A tool class picks its services from these.
  */
 export type ToolsModuleDeps = {
   scope: ToolsScope;
@@ -77,8 +79,8 @@ export type ToolsModuleDeps = {
   characters: ToolCharacterProviders;
   campaign: ToolCampaignProviders;
   narrative: ToolNarrativeProviders;
-  resolutionCampaign: ResolutionCampaignModule;
-  cadenceSession: CadenceSessionModule;
+  combatService: CombatService;
+  checksService: ChecksService;
 };
 
 /**
@@ -94,10 +96,10 @@ export class ToolsModule {
   constructor(deps: ToolsModuleDeps) {
     const { scope, eventLog, characters, campaign, narrative } = deps;
     const { characterScope } = characters;
-    // The character, scene and narrative tools take the session of each call: the services read the
-    // campaign, its pin and lookups from it, and the events its session and turn. The character
-    // tools share it with the runner and the event log; rules and resolution tools take only what
-    // they use.
+    // The character, scene, narrative, combat and check tools take the session of each call: the
+    // services read the campaign, its pin and lookups from it, and the events its session and
+    // turn. The character tools share it with the runner and the event log; rules tools take only
+    // what they use.
     const characterEvents = {
       session: scope.session,
       transaction: scope.transaction,
@@ -177,8 +179,8 @@ export class ToolsModule {
         pendingNarrativeInfluences: narrative.pendingNarrativeInfluences,
         narrativeInfluenceService: narrative.narrativeInfluenceService
       }),
-      new CadenceTools(deps.cadenceSession.cadenceService),
-      new ResolutionTools(scope.sessionId, deps.resolutionCampaign.resolutionService, eventLog)
+      new CombatTools(scope.session, deps.combatService),
+      new ChecksTools(scope.session, deps.checksService, eventLog)
     ]);
   }
 }

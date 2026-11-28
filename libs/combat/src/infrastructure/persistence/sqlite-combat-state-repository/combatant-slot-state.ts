@@ -1,14 +1,8 @@
-import { z } from 'zod';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
-
-const slotStateSchema = z.enum(['open', 'consumed', 'unavailable']);
-
-const combatantSlotRowSchema = z.object({
-  slotKey: z.string(),
-  state: slotStateSchema
-});
-
-export type CombatantSlotState = z.infer<typeof combatantSlotRowSchema>;
+import {
+  combatantSlotRowSchema,
+  type CombatantSlotState
+} from '../../../domain/combat-state.types';
 
 /** Action slot states per encounter combatant. */
 export class CombatantSlotStateTable {

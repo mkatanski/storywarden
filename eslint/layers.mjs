@@ -31,6 +31,8 @@ export const LIBRARIES_WITH_PORTS = [
   'audit',
   'campaigns',
   'characters',
+  'checks',
+  'combat',
   'game-systems',
   'narrative',
   'rules'

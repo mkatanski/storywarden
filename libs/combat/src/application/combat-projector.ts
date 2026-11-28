@@ -1,22 +1,21 @@
+import { Injectable } from '@nestjs/common';
 import type {
-  CadenceDefinitionsDocument,
-  CadenceSnapshot,
+  CombatDefinitionsDocument,
+  CombatSnapshot,
   ProgressionRecord
 } from '../domain/combat.types';
-import type { CadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
+import { CombatStateRepository } from './ports/combat-state.repository';
 import { applyProgressionRecord } from './combat-projector/apply-record';
 import { upsertSession } from './combat-projector/session-state';
-import { buildCadenceSnapshot } from './combat-projector/snapshot';
+import { buildCombatSnapshot } from './combat-projector/snapshot';
 
 /**
- * Projects committed progression records onto the cadence state, and reads a session's cadence
+ * Projects committed progression records onto the combat state, and reads a session's combat
  * snapshot back from it.
  */
-export class CadenceProjector {
-  constructor(
-    private readonly state: CadenceStateRepository,
-    private readonly cadenceDefinitions: CadenceDefinitionsDocument
-  ) {}
+@Injectable()
+export class CombatProjector {
+  constructor(private readonly state: CombatStateRepository) {}
 
   /** Applies the records in order and moves the session's last progression sequence along. */
   applyRecords(sessionId: string, records: ProgressionRecord[]): void {
@@ -27,7 +26,8 @@ export class CadenceProjector {
     }
   }
 
-  buildSnapshot(sessionId: string): CadenceSnapshot {
-    return buildCadenceSnapshot(this.state, this.cadenceDefinitions, sessionId);
+  /** The session's snapshot; the definitions name its primary encounter counter. */
+  buildSnapshot(sessionId: string, definitions: CombatDefinitionsDocument): CombatSnapshot {
+    return buildCombatSnapshot(this.state, definitions, sessionId);
   }
 }

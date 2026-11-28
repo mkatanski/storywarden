@@ -1,6 +1,6 @@
-import type { CadenceSnapshot } from '@storywarden/combat';
+import type { CombatSnapshot } from '@storywarden/combat';
 
-function createCadenceSnapshot(): CadenceSnapshot {
+function createCadenceSnapshot(): CombatSnapshot {
   return {
     activeEncounter: null,
     activeTravel: null,

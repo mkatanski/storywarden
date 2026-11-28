@@ -7,6 +7,8 @@ import { AuditModule } from '@storywarden/audit';
 import { CampaignsModule } from '@storywarden/campaigns';
 import { CharactersModule } from '@storywarden/characters';
 import { NarrativeModule } from '@storywarden/narrative';
+import { ChecksModule } from '@storywarden/checks';
+import { CombatModule } from '@storywarden/combat';
 import { RulesModule } from '@storywarden/rules';
 import { GameSystemsModule } from '@storywarden/game-systems';
 import { databaseFileIn } from './application/live-session/session-setup';
@@ -56,6 +58,8 @@ export class PlayModule {
         AuditModule,
         RulesModule,
         CharactersModule,
+        CombatModule,
+        ChecksModule,
         CampaignsModule,
         NarrativeModule,
         gameSystems,

@@ -1,14 +1,15 @@
 import { describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import type {
-  CadenceCommand,
-  CadenceMutationResult,
-  CadenceSnapshot
+  CombatCommand,
+  CombatMutationResult,
+  CombatSnapshot
 } from '../../domain/combat.types';
-import { CadenceTools } from './combat.tools';
+import type { SessionContext } from '@storywarden/shared/domain';
+import { CombatTools } from './combat.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 
-const emptySnapshot: CadenceSnapshot = {
+const emptySnapshot: CombatSnapshot = {
   activeEncounter: null,
   activeTravel: null,
   activeRest: null,
@@ -16,25 +17,36 @@ const emptySnapshot: CadenceSnapshot = {
   counters: []
 };
 
-function setup() {
-  const execute = vi.fn((command: CadenceCommand): Promise<CadenceMutationResult> =>
-    Promise.resolve({
-      ok: true,
-      cadence: emptySnapshot,
-      committedRecords: [
-        { id: 'rec_1', kind: 'time_advanced', scopeType: 'session', scopeId: command.kind }
-      ],
-      derivedContexts: []
-    })
-  );
-  const getCadenceState = vi.fn(() => emptySnapshot);
-  const registry = createToolRegistry([new CadenceTools({ execute, getCadenceState })]);
+/** The session the tools serve: a campaign pinned to `example-fantasy@0.2.0`, in a turn. */
+const session: SessionContext = {
+  campaignId: 'campaign_1',
+  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
+  sessionId: 'session_1',
+  turn: { turnId: 'turn_1', policyVersionId: 1 }
+};
 
-  return { execute, getCadenceState, registry };
+function setup() {
+  const execute = vi.fn(
+    (_session: SessionContext, command: CombatCommand): Promise<CombatMutationResult> =>
+      Promise.resolve({
+        ok: true,
+        cadence: emptySnapshot,
+        committedRecords: [
+          { id: 'rec_1', kind: 'time_advanced', scopeType: 'session', scopeId: command.kind }
+        ],
+        derivedContexts: []
+      })
+  );
+  const getCombatState = vi.fn(() => emptySnapshot);
+  const registry = createToolRegistry([
+    new CombatTools(() => session, { execute, getCombatState })
+  ]);
+
+  return { execute, getCombatState, registry };
 }
 
 function lastCommand(execute: ReturnType<typeof setup>['execute']) {
-  return defined(execute.mock.calls.at(-1), 'cadence command')[0];
+  return defined(execute.mock.calls.at(-1), 'cadence command')[1];
 }
 
 describe('cadence tools', () => {
@@ -59,15 +71,16 @@ describe('cadence tools', () => {
   });
 
   it('returns the projected cadence state', async () => {
-    const { registry, getCadenceState } = setup();
+    const { registry, getCombatState } = setup();
 
     await expect(registry.execute('get_cadence_state', {})).resolves.toEqual(emptySnapshot);
-    expect(getCadenceState).toHaveBeenCalledTimes(1);
+    expect(getCombatState).toHaveBeenCalledTimes(1);
+    expect(getCombatState).toHaveBeenCalledWith(session);
   });
 
   it('routes each cadence tool to one cadence command', async () => {
     const { registry, execute } = setup();
-    const calls: Array<[string, Record<string, unknown>, CadenceCommand]> = [
+    const calls: Array<[string, Record<string, unknown>, CombatCommand]> = [
       [
         'start_combat',
         {
@@ -196,6 +209,10 @@ describe('cadence tools', () => {
       await expect(registry.execute(name, input)).resolves.toMatchObject({ ok: true });
       expect(lastCommand(execute)).toStrictEqual(command);
     }
+    // Every command runs in the session of its call.
+    expect(execute.mock.calls.map(([callSession]) => callSession)).toEqual(
+      calls.map(() => session)
+    );
   });
 
   it('trims combatant ids before building the cadence command', async () => {
@@ -260,7 +277,7 @@ describe('cadence tools', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('rejects malformed cadence input before calling the cadence service', async () => {
+  it('rejects malformed cadence input before calling the combat service', async () => {
     const { registry, execute } = setup();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['end_combat', { encounterId: '   ' }],

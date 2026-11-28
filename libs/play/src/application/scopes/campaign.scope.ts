@@ -5,7 +5,6 @@ import type {
   SuggestCharacterCreation
 } from '@storywarden/characters';
 import type { LoadedSystemModule } from '@storywarden/game-systems';
-import { ResolutionCampaignModule } from '@storywarden/checks';
 import { createRulesPackFromModule, type RulesPack } from '@storywarden/rules';
 import type { AppScope } from './app.scope';
 
@@ -26,10 +25,9 @@ export type CampaignScopeInput = {
 
 /**
  * The campaign scope: the app scope it was built on, its inputs, the campaign's context as the
- * character services take it, the rules pack built from the pinned module, and the campaign-scope
- * module of each library that is not a Nest module yet. Everything here needs only a campaign and
- * its pinned system module; onboarding uses this level directly, before the campaign has a
- * session.
+ * services take it, and the rules pack built from the pinned module. Everything here needs only a
+ * campaign and its pinned system module; onboarding uses this level directly, before the campaign
+ * has a session.
  */
 export class CampaignScope {
   readonly appScope: AppScope;
@@ -39,12 +37,8 @@ export class CampaignScope {
   readonly campaignContext: CharactersCampaignContext;
   readonly generateCharacterSuggestion: SuggestCharacterCreation | undefined;
   readonly rulesPack: RulesPack;
-  readonly resolution: ResolutionCampaignModule;
 
-  /**
-   * Builds the campaign-scope modules on the app scope, each after the modules it receives.
-   * Construction writes nothing and indexes nothing.
-   */
+  /** Builds the campaign's context and rules pack. Construction writes nothing and indexes nothing. */
   constructor(appScope: AppScope, input: CampaignScopeInput) {
     const { campaign, system } = input;
 
@@ -62,10 +56,5 @@ export class CampaignScope {
     };
     this.generateCharacterSuggestion = input.generateCharacterSuggestion;
     this.rulesPack = createRulesPackFromModule(system);
-    this.resolution = new ResolutionCampaignModule(
-      this.campaignContext,
-      system,
-      appScope.characters.subjectSheets
-    );
   }
 }

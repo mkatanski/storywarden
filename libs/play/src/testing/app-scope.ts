@@ -8,10 +8,19 @@ import {
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
-import { CadenceModule } from '@storywarden/combat';
+import { ChecksService } from '@storywarden/checks';
+import { CheckLookup } from '@storywarden/checks/testing';
+import { CombatantRemover, CombatService } from '@storywarden/combat';
+import {
+  CombatProjector,
+  SqliteCombatStateRepository,
+  SqliteProgressionRepository
+} from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
   RegistryCharactersSystemSource,
+  RegistryChecksSystemSource,
+  RegistryCombatSystemSource,
   RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
@@ -33,6 +42,7 @@ export function openAppScope(dataFile: string): AppScope {
   const systems = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();
   const explanations = new SqliteExplanationRepository(database);
+  const combatState = new SqliteCombatStateRepository(database);
   const characters = createCharacterProviders({
     database,
     databaseOptions,
@@ -41,7 +51,7 @@ export function openAppScope(dataFile: string): AppScope {
     rules,
     systems: new RegistryCharactersSystemSource(systems),
     advancementProviders,
-    combatantRemoval: new CadenceModule(database.connection).combatantRemover
+    combatantRemoval: new CombatantRemover(combatState)
   });
   const campaign = createCampaignProviders({
     database,
@@ -61,6 +71,20 @@ export function openAppScope(dataFile: string): AppScope {
     systems,
     advancementProviders,
     characters,
+    combatService: new CombatService(
+      new SqliteProgressionRepository(database),
+      combatState,
+      new CombatProjector(combatState),
+      eventLog,
+      new RegistryCombatSystemSource(systems),
+      characters.characterScope,
+      characters.characterEffectExpiry,
+      characters.recoveryService,
+      transaction
+    ),
+    checksService: new ChecksService(
+      new CheckLookup(new RegistryChecksSystemSource(systems), characters.subjectSheets)
+    ),
     campaign,
     narrative: createNarrativeProviders({
       database,

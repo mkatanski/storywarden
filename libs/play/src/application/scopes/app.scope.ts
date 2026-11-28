@@ -27,7 +27,8 @@ import {
   type AdvancementDerivedStateProviderRegistry
 } from '@storywarden/characters';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
-import { CadenceModule } from '@storywarden/combat';
+import { ChecksService } from '@storywarden/checks';
+import { CombatService } from '@storywarden/combat';
 import {
   CampaignRepository,
   CanonRepository,
@@ -70,7 +71,7 @@ export type CharacterProviders = {
   readonly reconciliationRecorder: CharacterReconciliationRecorder;
   readonly ownedRuntimeCollections: OwnedRuntimeCollectionsService;
   readonly entityInstantiation: EntityInstantiationService;
-  /** The sheets that resolution reads the named subjects from. */
+  /** The sheets that checks read the named subjects from. */
   readonly subjectSheets: RuntimeSubjectSheets;
   readonly characterService: CharacterService;
   readonly creationService: CharacterCreationService;
@@ -172,16 +173,16 @@ export type AppScopeProviders = {
   readonly systems: GameSystemRegistry;
   readonly advancementProviders: AdvancementProviders;
   readonly characters: CharacterProviders;
+  readonly combatService: CombatService;
+  readonly checksService: ChecksService;
   readonly campaign: CampaignProviders;
   readonly narrative: NarrativeProviders;
 };
 
 /**
  * The app scope: the database connection, its transaction runner, the database file and its
- * directory, the providers of the context libraries that are Nest modules already, and the
- * app-scope module of each other library, which hold every other repository on the connection. It
- * builds what is not a Nest provider yet on what the application context provides; the context
- * owns the connection, and closing the context closes it.
+ * directory, and the providers of the context libraries, all read from the application context.
+ * The context owns the connection, and closing the context closes it.
  */
 export class AppScope {
   readonly db: GameDb;
@@ -198,11 +199,12 @@ export class AppScope {
   /** The registry the default advancement lookup of a pinned module's provider comes from. */
   readonly advancementProviders: AdvancementDerivedStateProviderRegistry;
   readonly characters: CharacterProviders;
-  readonly cadence: CadenceModule;
+  readonly combatService: CombatService;
+  readonly checksService: ChecksService;
   readonly campaign: CampaignProviders;
   readonly narrative: NarrativeProviders;
 
-  /** Builds the app-scope modules of the other libraries on the connection the providers share. */
+  /** Keeps the providers of the application context, and the connection and file they share. */
   constructor(providers: AppScopeProviders) {
     const db = providers.database.connection;
 
@@ -217,7 +219,8 @@ export class AppScope {
     this.systems = providers.systems;
     this.advancementProviders = providers.advancementProviders.registry;
     this.characters = providers.characters;
-    this.cadence = new CadenceModule(db);
+    this.combatService = providers.combatService;
+    this.checksService = providers.checksService;
     this.campaign = providers.campaign;
     this.narrative = providers.narrative;
   }
@@ -235,6 +238,8 @@ export class AppScope {
       systems: app.get<GameSystemRegistry>(GameSystemRegistry),
       advancementProviders: app.get<AdvancementProviders>(AdvancementProviders),
       characters: characterProvidersOf(app),
+      combatService: app.get(CombatService),
+      checksService: app.get(ChecksService),
       campaign: campaignProvidersOf(app),
       narrative: narrativeProvidersOf(app)
     });

@@ -1,10 +1,10 @@
-import type { CadenceDefinitionsDocument, CadenceSnapshot } from '../../domain/combat.types';
-import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatDefinitionsDocument, CombatSnapshot } from '../../domain/combat.types';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 import { getPrimaryEncounterCounterKey } from '../../domain/combat-definitions';
 
 function toSnapshotTravelState(
-  travelState: ReturnType<CadenceStateRepository['getActiveTravelState']>
-): CadenceSnapshot['activeTravel'] {
+  travelState: ReturnType<CombatStateRepository['getActiveTravelState']>
+): CombatSnapshot['activeTravel'] {
   if (!travelState) {
     return null;
   }
@@ -15,8 +15,8 @@ function toSnapshotTravelState(
 }
 
 function toSnapshotRestState(
-  restState: ReturnType<CadenceStateRepository['getActiveRestState']>
-): CadenceSnapshot['activeRest'] {
+  restState: ReturnType<CombatStateRepository['getActiveRestState']>
+): CombatSnapshot['activeRest'] {
   if (!restState) {
     return null;
   }
@@ -28,11 +28,11 @@ function toSnapshotRestState(
 }
 
 function toPrimaryEncounterCounter(input: {
-  cadenceDefinitions: CadenceDefinitionsDocument;
-  state: CadenceStateRepository;
+  definitions: CombatDefinitionsDocument;
+  state: CombatStateRepository;
   encounterId: string;
-}): NonNullable<CadenceSnapshot['activeEncounter']>['primaryCounter'] {
-  const counterKey = getPrimaryEncounterCounterKey(input.cadenceDefinitions);
+}): NonNullable<CombatSnapshot['activeEncounter']>['primaryCounter'] {
+  const counterKey = getPrimaryEncounterCounterKey(input.definitions);
 
   if (!counterKey) {
     return null;
@@ -49,18 +49,18 @@ function toPrimaryEncounterCounter(input: {
   };
 }
 
-export function buildCadenceSnapshot(
-  state: CadenceStateRepository,
-  cadenceDefinitions: CadenceDefinitionsDocument,
+export function buildCombatSnapshot(
+  state: CombatStateRepository,
+  definitions: CombatDefinitionsDocument,
   sessionId: string
-): CadenceSnapshot {
+): CombatSnapshot {
   const session = state.getSession(sessionId);
   const activeEncounter = session?.activeEncounterId
     ? state.getEncounter(session.activeEncounterId)
     : null;
   const primaryCounter = activeEncounter
     ? toPrimaryEncounterCounter({
-        cadenceDefinitions,
+        definitions,
         state,
         encounterId: activeEncounter.encounterId
       })

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import YAML from 'yaml';
 import {
-  cadenceDefinitionsDocumentSchema,
-  type CadenceDefinitionsDocument
+  combatDefinitionsDocumentSchema,
+  type CombatDefinitionsDocument
 } from '../domain/combat.types';
 
-export function loadCadenceDefinitions(filePath: string): CadenceDefinitionsDocument {
+export function loadCombatDefinitions(filePath: string): CombatDefinitionsDocument {
   const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
-  return cadenceDefinitionsDocumentSchema.parse(parsed);
+  return combatDefinitionsDocumentSchema.parse(parsed);
 }

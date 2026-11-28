@@ -1,14 +1,16 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
-import { GameDatabase } from '@storywarden/core/database';
 import {
   AdvancementProviders,
   CharactersSystemSource,
   CombatantRemoval
 } from '@storywarden/characters';
-import { CadenceModule } from '@storywarden/combat';
+import { ChecksSystemSource } from '@storywarden/checks';
+import { CombatantRemover, CombatModule, CombatSystemSource } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   RegistryCharactersSystemSource,
+  RegistryChecksSystemSource,
+  RegistryCombatSystemSource,
   RegistryNarrativeSystemSource
 } from '@storywarden/game-systems';
 import { NarrativeSystemSource } from '@storywarden/narrative';
@@ -25,33 +27,30 @@ import { NarrativeSystemSource } from '@storywarden/narrative';
 export class ContextPortsModule {
   /**
    * The bindings over the `GameSystemsModule` that `PlayModule` configures; importing that same
-   * dynamic module keeps one instance of each of its providers.
+   * dynamic module keeps one instance of each of its providers. `CombatModule` is a static module,
+   * so importing it here shares its providers with `PlayModule` as well.
    */
   static forRoot(gameSystems: DynamicModule): DynamicModule {
     return {
       module: ContextPortsModule,
-      imports: [gameSystems],
+      imports: [gameSystems, CombatModule],
       providers: [
         // A class that serves one port extends it, so the alias hands out the same instance.
         { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
+        { provide: CombatantRemoval, useExisting: CombatantRemover },
         // The registry serves every system port, so each port gets its own delegating adapter.
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
-        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
-        {
-          provide: CombatantRemoval,
-          // Stopgap until combat is a Nest module (SW-81), which replaces this factory with
-          // `useExisting: CombatantRemover`: combat's remover, built on the shared connection as
-          // the app scope builds combat's repositories.
-          useFactory: (database: GameDatabase) =>
-            new CadenceModule(database.connection).combatantRemover,
-          inject: [GameDatabase]
-        }
+        { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
+        { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
+        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource }
       ],
       exports: [
         AdvancementProviders,
+        CombatantRemoval,
         CharactersSystemSource,
-        NarrativeSystemSource,
-        CombatantRemoval
+        CombatSystemSource,
+        ChecksSystemSource,
+        NarrativeSystemSource
       ]
     };
   }

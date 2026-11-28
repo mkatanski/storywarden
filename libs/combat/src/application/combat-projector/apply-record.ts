@@ -1,4 +1,4 @@
-import type { CadenceStateRepository } from '../../infrastructure/persistence/sqlite-combat-state.repository';
+import type { CombatStateRepository } from '../ports/combat-state.repository';
 import type {
   ProgressionRecord,
   ProgressionRecordByKind,
@@ -21,7 +21,7 @@ import { upsertSession } from './session-state';
 
 type ProgressionRecordAppliers = {
   [Kind in ProgressionRecordKind]: (
-    state: CadenceStateRepository,
+    state: CombatStateRepository,
     record: ProgressionRecordByKind[Kind]
   ) => void;
 };
@@ -45,7 +45,7 @@ const recordAppliers: ProgressionRecordAppliers = {
 };
 
 function applyRecordOfKind<Kind extends ProgressionRecordKind>(
-  state: CadenceStateRepository,
+  state: CombatStateRepository,
   kind: Kind,
   record: ProgressionRecordByKind[Kind]
 ) {
@@ -56,7 +56,7 @@ function applyRecordOfKind<Kind extends ProgressionRecordKind>(
   recordAppliers[kind](state, record);
 }
 
-export function applyProgressionRecord(state: CadenceStateRepository, record: ProgressionRecord) {
+export function applyProgressionRecord(state: CombatStateRepository, record: ProgressionRecord) {
   upsertSession(state, record.sessionId, {
     lastProgressionSequence: record.sequence
   });

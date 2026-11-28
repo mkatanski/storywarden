@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import YAML from 'yaml';
-import { resolutionProfilesDocumentSchema, type ResolutionProfile } from '../domain/check.types';
+import { checkProfilesDocumentSchema, type CheckProfile } from '../domain/check.types';
 
-export function loadResolutionProfiles(filePath: string): ResolutionProfile[] {
+export function loadCheckProfiles(filePath: string): CheckProfile[] {
   const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
-  return resolutionProfilesDocumentSchema.parse(parsed).profiles;
+  return checkProfilesDocumentSchema.parse(parsed).profiles;
 }

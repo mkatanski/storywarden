@@ -1,6 +1,5 @@
 import type { CharactersSessionContext } from '@storywarden/characters';
 import type { EventMetadata } from '@storywarden/audit';
-import { CadenceSessionModule } from '@storywarden/combat';
 import { ToolsModule } from '../tool-server/tools.module';
 import type { CampaignScope } from './campaign.scope';
 
@@ -12,43 +11,27 @@ export type SessionScopeInput = {
 };
 
 /**
- * The session scope: the campaign scope it was built on, the session-scope module of each library
- * that is not a Nest module yet, and the session's tools.
+ * The session scope: the campaign scope it was built on, the session's context as the services
+ * take it, and the session's tools.
  */
 export class SessionScope {
   readonly campaignScope: CampaignScope;
   readonly sessionId: string;
-  readonly cadence: CadenceSessionModule;
   readonly tools: ToolsModule;
   private readonly getEventMetadata: SessionScopeInput['getEventMetadata'];
 
   /**
-   * Builds the session-scope modules on a campaign scope, each after the modules it receives, and
-   * last the tools module over all three scopes. Its registry is the same for every caller, in the
+   * Builds the tools module on a campaign scope. Its registry is the same for every caller, in the
    * live session and in the MCP server process alike.
    */
   constructor(campaignScope: CampaignScope, input: SessionScopeInput) {
-    const { appScope, campaignContext, system } = campaignScope;
+    const { appScope } = campaignScope;
     const { characters } = appScope;
     const { sessionId, getEventMetadata } = input;
 
     this.campaignScope = campaignScope;
     this.sessionId = sessionId;
     this.getEventMetadata = getEventMetadata;
-    this.cadence = new CadenceSessionModule({
-      scope: {
-        sessionId,
-        getEventMetadata,
-        transaction: appScope.transaction,
-        campaign: campaignContext,
-        system
-      },
-      cadence: appScope.cadence,
-      eventLog: appScope.eventLog,
-      characterScope: characters.characterScope,
-      characterEffectExpiry: characters.characterEffectExpiry,
-      recoveryService: characters.recoveryService
-    });
     this.tools = new ToolsModule({
       scope: {
         sessionId,
@@ -62,17 +45,25 @@ export class SessionScope {
       characters,
       campaign: appScope.campaign,
       narrative: appScope.narrative,
-      resolutionCampaign: campaignScope.resolution,
-      cadenceSession: this.cadence
+      combatService: appScope.combatService,
+      checksService: appScope.checksService
     });
   }
 
-  /** The session as the services take it, with the turn in progress right now. */
+  /**
+   * The session as the services take it. Its `turn` is read at each access, as `getEventMetadata`
+   * was: a tool that ignores the turn never reads the turn context file, and an event carries the
+   * turn in progress when it is appended.
+   */
   sessionContext(): CharactersSessionContext {
+    const { getEventMetadata } = this;
+
     return {
       ...this.campaignScope.campaignContext,
       sessionId: this.sessionId,
-      turn: this.getEventMetadata()
+      get turn() {
+        return getEventMetadata();
+      }
     };
   }
 }

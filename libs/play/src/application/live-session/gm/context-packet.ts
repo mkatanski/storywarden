@@ -1,4 +1,4 @@
-import type { CadenceSnapshot } from '@storywarden/combat';
+import type { CombatSnapshot } from '@storywarden/combat';
 import type { CharacterSummary } from '@storywarden/characters';
 import type { SceneState, GmEnginePolicy, GmPolicySummary } from '@storywarden/campaigns';
 import type { NarrativeContextPacket } from '@storywarden/narrative';
@@ -6,7 +6,7 @@ import type { NarrativeContextPacket } from '@storywarden/narrative';
 export type ContextPacket<TParty extends Record<string, unknown> = CharacterSummary> = {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
-  cadence: CadenceSnapshot;
+  cadence: CombatSnapshot;
   narrative: NarrativeContextPacket;
   party: TParty[];
   recap: string;
@@ -18,7 +18,7 @@ export type ContextPacket<TParty extends Record<string, unknown> = CharacterSumm
 export function buildContextPacket<TParty extends Record<string, unknown>>(input: {
   rules: Array<{ title: string; text: string }>;
   scene: SceneState;
-  cadence: CadenceSnapshot;
+  cadence: CombatSnapshot;
   narrative: NarrativeContextPacket;
   party: TParty[];
   recap: string;

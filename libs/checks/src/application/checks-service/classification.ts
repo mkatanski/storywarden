@@ -1,9 +1,9 @@
-import type { RequestedClassification, ResolutionClassification } from '../../domain/check.types';
+import type { RequestedClassification, CheckClassification } from '../../domain/check.types';
 
 export function resolveClassification(
   passed: boolean,
   requestedClassification?: RequestedClassification
-): ResolutionClassification {
+): CheckClassification {
   if (!passed) {
     if (requestedClassification === 'success_with_cost') {
       throw new Error('success_with_cost is only valid on a successful resolution');
@@ -17,6 +17,6 @@ export function resolveClassification(
 
 export function resolveAutoClassification(
   requestedClassification?: RequestedClassification
-): ResolutionClassification {
+): CheckClassification {
   return requestedClassification ?? 'success';
 }

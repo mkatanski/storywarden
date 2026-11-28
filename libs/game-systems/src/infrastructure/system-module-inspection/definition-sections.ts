@@ -1,7 +1,7 @@
-import { loadCadenceDefinitions } from '@storywarden/combat';
+import { loadCombatDefinitions } from '@storywarden/combat';
 import { toErrorMessage } from '@storywarden/shared/util';
 import { loadNarrativeDefinitions } from '@storywarden/narrative';
-import { loadResolutionProfiles } from '@storywarden/checks';
+import { loadCheckProfiles } from '@storywarden/checks';
 import type { ModuleDiagnosticsSink } from '../../domain/module-diagnostics';
 import type { ModuleManifest } from '../../application/system-module.types';
 import { resolveReadableModulePath } from './module-paths';
@@ -25,7 +25,7 @@ export function loadResolutionSection(manifest: ModuleManifest, sink: ModuleDiag
   try {
     return {
       profilesPath: resolutionProfiles,
-      profiles: loadResolutionProfiles(resolutionProfiles)
+      profiles: loadCheckProfiles(resolutionProfiles)
     };
   } catch (error) {
     sink.fileError(
@@ -60,7 +60,7 @@ export function loadCadenceSection(
   try {
     return {
       definitionsPath: cadenceDefinitions,
-      definitions: loadCadenceDefinitions(cadenceDefinitions)
+      definitions: loadCombatDefinitions(cadenceDefinitions)
     };
   } catch (error) {
     sink.fileError(
