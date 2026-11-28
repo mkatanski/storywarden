@@ -1,83 +1,83 @@
-import { describe, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import * as z from 'zod';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
-import { EffectTools } from './effect.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { ApplyEffectCommand } from '../../application/commands/apply-effect.command';
+import { ApplyEffectHandler } from '../../application/commands/apply-effect.handler';
+import { ExpireEffectsCommand } from '../../application/commands/expire-effects.command';
+import { ExpireEffectsHandler } from '../../application/commands/expire-effects.handler';
+import { RemoveEffectCommand } from '../../application/commands/remove-effect.command';
+import { RemoveEffectHandler } from '../../application/commands/remove-effect.handler';
+import { EvaluateEffectExpiryHandler } from '../../application/queries/evaluate-effect-expiry.handler';
+import { EvaluateEffectExpiryQuery } from '../../application/queries/evaluate-effect-expiry.query';
+import { CharacterEffectExpiry } from '../../application/state/character-effect-expiry';
+import { EffectTools } from './effect.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
-import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { closeRuntimeState, openRuntimeState } from '../../testing/runtime-state-fixture';
+
+afterEach(closeRuntimeState);
 
 const appliedEffectSchema = z.object({ effectStateId: z.string() });
 const effectEventPayloadSchema = z.object({ effectStateId: z.string() }).loose();
 const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
-/** The effect tools over seeded runtime state. */
-function setupSeeded() {
+/** The effect tools over seeded runtime state, through the real handlers. */
+async function setupSeeded() {
   const seed = seedRuntimeState();
-  const tools = new EffectTools(
-    seed.characterScope,
-    seed.effectRepo,
-    seed.effectStateService,
-    seed.eventLog,
-    seed.transaction
-  );
+  const { moduleRef } = await openRuntimeState(seed);
 
   return {
     ...seed,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(seed.session)
+    moduleRef,
+    registry: createToolRegistry([moduleRef.get(EffectTools)], {
+      turnContextAvailable: true
+    }).forSession(seed.session)
   };
 }
 
 /**
- * The effect tools over real services whose every method a tool could reach throws until a test
- * replaces it; it returns the spies of the character scope and the effect repository, and those
- * of every effect state service method as `effectStateService`.
+ * The effect tools over handlers whose `execute` throws until a test replaces it; it returns those
+ * spies as `handlers`.
  */
-function setupFake() {
-  const { characterScope, effectRepo, effectStateService } = seedRuntimeState();
+async function setupFake() {
+  const seed = seedRuntimeState();
+  const { moduleRef } = await openRuntimeState({
+    ...seed,
+    eventLog: createFakeEventLog(),
+    transaction: new PassThroughTransactionRunner()
+  });
   const stubs = {
-    require: vi
-      .spyOn(characterScope, 'require')
-      .mockImplementation(notStubbed('characterScope.require')),
-    getEffect: vi
-      .spyOn(effectRepo, 'get')
-      .mockImplementation(notStubbed('runtimeSubjectEffects.get')),
-    effectStateService: {
+    handlers: {
       applyEffect: vi
-        .spyOn(effectStateService, 'applyEffect')
-        .mockImplementation(notStubbed('effectStateService.applyEffect')),
+        .spyOn(moduleRef.get(ApplyEffectHandler), 'execute')
+        .mockImplementation(notStubbed('ApplyEffectHandler.execute')),
       removeEffect: vi
-        .spyOn(effectStateService, 'removeEffect')
-        .mockImplementation(notStubbed('effectStateService.removeEffect')),
+        .spyOn(moduleRef.get(RemoveEffectHandler), 'execute')
+        .mockImplementation(notStubbed('RemoveEffectHandler.execute')),
       evaluateEffectExpiry: vi
-        .spyOn(effectStateService, 'evaluateEffectExpiry')
-        .mockImplementation(notStubbed('effectStateService.evaluateEffectExpiry')),
+        .spyOn(moduleRef.get(EvaluateEffectExpiryHandler), 'execute')
+        .mockImplementation(notStubbed('EvaluateEffectExpiryHandler.execute')),
       expireEffects: vi
-        .spyOn(effectStateService, 'expireEffects')
-        .mockImplementation(notStubbed('effectStateService.expireEffects')),
-      listEffects: vi
-        .spyOn(effectStateService, 'listEffects')
-        .mockImplementation(notStubbed('effectStateService.listEffects'))
+        .spyOn(moduleRef.get(ExpireEffectsHandler), 'execute')
+        .mockImplementation(notStubbed('ExpireEffectsHandler.execute'))
     }
   };
-  const tools = new EffectTools(
-    characterScope,
-    effectRepo,
-    effectStateService,
-    createFakeEventLog(),
-    new PassThroughTransactionRunner()
-  );
 
   return {
+    moduleRef,
     stubs,
-    registry: createToolRegistry([tools], { turnContextAvailable: true }).forSession(fakeSession)
+    registry: createToolRegistry([moduleRef.get(EffectTools)], {
+      turnContextAvailable: true
+    }).forSession(fakeSession)
   };
 }
 
 describe('effect tools', () => {
-  it('registers its tools in declaration order', () => {
-    const { registry } = setupFake();
+  it('registers its tools in declaration order', async () => {
+    const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
       'apply_effect',
@@ -88,7 +88,7 @@ describe('effect tools', () => {
   });
 
   it('uses the most restrictive visibility across both sides of a supersession pair', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     const first = appliedEffectSchema.parse(
       await registry.execute('apply_effect', {
@@ -135,7 +135,7 @@ describe('effect tools', () => {
   });
 
   it('removes an effect and logs effect_state_changed', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     await expect(
       registry.execute('remove_effect', { effectStateId: ' fx_hidden ', reasonCode: 'dispel' })
@@ -166,7 +166,7 @@ describe('effect tools', () => {
   });
 
   it('removes an encounter entity effect and reports its subject', async () => {
-    const { registry, effectRepo, eventLog, sessionId } = setupSeeded();
+    const { registry, effectRepo, eventLog, sessionId } = await setupSeeded();
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
     effectRepo.create({
@@ -193,7 +193,7 @@ describe('effect tools', () => {
   });
 
   it('passes a numeric effect state id 0 as "0"', async () => {
-    const { registry, effectRepo } = setupSeeded();
+    const { registry, effectRepo } = await setupSeeded();
 
     effectRepo.create({
       id: '0',
@@ -213,7 +213,7 @@ describe('effect tools', () => {
   });
 
   it('evaluates expiry for one character', async () => {
-    const { registry } = setupSeeded();
+    const { registry } = await setupSeeded();
 
     await expect(
       registry.execute('evaluate_effect_expiry', {
@@ -224,7 +224,7 @@ describe('effect tools', () => {
   });
 
   it('uses the most restrictive visibility across expired and duration-updated effects', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     await registry.execute('expire_effects', {
       effectStateIds: ['fx_public'],
@@ -243,7 +243,7 @@ describe('effect tools', () => {
   });
 
   it('persists a deduped expired effects audit payload when duplicate ids are submitted', async () => {
-    const { registry, eventLog, sessionId } = setupSeeded();
+    const { registry, eventLog, sessionId } = await setupSeeded();
 
     await registry.execute('expire_effects', {
       effectStateIds: ['fx_public', ' fx_public '],
@@ -274,7 +274,7 @@ describe('effect tools', () => {
   });
 
   it('rejects duration updates that reference effect state outside the active campaign scope', async () => {
-    const { registry, effectRepo, eventLog, sessionId } = setupSeeded();
+    const { registry, effectRepo, eventLog, sessionId } = await setupSeeded();
 
     await expect(
       registry.execute('expire_effects', {
@@ -296,8 +296,9 @@ describe('effect tools', () => {
     expect(eventLog.listRecent(sessionId)).toEqual([]);
   });
 
-  it('rejects a duplicate duration update as a domain error before calling the effect service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects a duplicate duration update as a domain error before calling the effect expiry', async () => {
+    const { registry, moduleRef } = await setupSeeded();
+    const expire = vi.spyOn(moduleRef.get(CharacterEffectExpiry), 'expire');
 
     await expect(
       registry.execute('expire_effects', {
@@ -315,11 +316,11 @@ describe('effect tools', () => {
         reasonCode: 'expire'
       })
     ).rejects.toThrow(/^Duplicate duration update for effect state fx-1$/);
-    expect(stubs.effectStateService.expireEffects).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
   });
 
   it('reports an invalid duration payload as a validation error, as over MCP', async () => {
-    const { registry, stubs } = setupFake();
+    const { registry, stubs } = await setupFake();
 
     await expect(
       registry.execute('expire_effects', {
@@ -337,11 +338,11 @@ describe('effect tools', () => {
         reasonCode: 'expire'
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool expire_effects: /);
-    expect(stubs.effectStateService.expireEffects).not.toHaveBeenCalled();
+    expect(stubs.handlers.expireEffects).not.toHaveBeenCalled();
   });
 
-  it('rejects malformed effect input before calling the effect service', async () => {
-    const { registry, stubs } = setupFake();
+  it('rejects malformed effect input before dispatching it', async () => {
+    const { registry, stubs } = await setupFake();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['apply_effect', { characterId: 'pc-1', effectId: 'haste', reasonCode: '   ' }],
       ['remove_effect', { effectStateId: 'fx-1' }],
@@ -380,8 +381,99 @@ describe('effect tools', () => {
       );
     }
 
-    for (const method of Object.values(stubs.effectStateService)) {
+    for (const method of Object.values(stubs.handlers)) {
       expect(method).not.toHaveBeenCalled();
     }
+  });
+
+  it('dispatches each change as a command and the evaluation as a query, for the character', async () => {
+    const { registry, stubs } = await setupFake();
+    const subject = { kind: 'character', id: 'pc_1' } as const;
+    const removed = {
+      effectStateId: '7',
+      effectId: 'brief_haste',
+      subject,
+      changeKind: 'removed',
+      reasonCode: 'dispel',
+      visibility: 'public'
+    } as const;
+    const durationUpdates = [
+      {
+        effectStateId: 'fx_hidden',
+        duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+      } as const
+    ];
+
+    stubs.handlers.applyEffect.mockResolvedValue({
+      ...removed,
+      changeKind: 'applied',
+      status: 'active'
+    });
+    stubs.handlers.removeEffect.mockResolvedValue(removed);
+    stubs.handlers.evaluateEffectExpiry.mockResolvedValue({
+      expiringEffectIds: [],
+      durationUpdates: []
+    });
+    stubs.handlers.expireEffects.mockResolvedValue({
+      expiredEffectIds: [],
+      durationUpdates: [],
+      reasonCode: 'expire'
+    });
+
+    await registry.execute('apply_effect', {
+      characterId: 'pc_1',
+      effectId: 'brief_haste',
+      reasonCode: 'apply',
+      state: { stacks: 2 }
+    });
+    await registry.execute('apply_effect', {
+      characterId: 'pc_1',
+      effectId: 'brief_haste',
+      reasonCode: 'apply'
+    });
+    await registry.execute('remove_effect', { effectStateId: 7, reasonCode: 'dispel' });
+    await registry.execute('evaluate_effect_expiry', {
+      characterId: 'pc_1',
+      context: { kind: 'elapsed_time', unit: 'minute', amount: 1 }
+    });
+    await registry.execute('expire_effects', {
+      effectStateIds: ['fx_public'],
+      durationUpdates,
+      reasonCode: 'expire'
+    });
+
+    expect(stubs.handlers.applyEffect.mock.calls).toStrictEqual([
+      [
+        new ApplyEffectCommand(fakeSession, {
+          subject,
+          effectId: 'brief_haste',
+          reasonCode: 'apply',
+          state: { stacks: 2 }
+        })
+      ],
+      [
+        new ApplyEffectCommand(fakeSession, {
+          subject,
+          effectId: 'brief_haste',
+          reasonCode: 'apply'
+        })
+      ]
+    ]);
+    expect(stubs.handlers.removeEffect).toHaveBeenCalledWith(
+      new RemoveEffectCommand(fakeSession, { effectStateId: '7', reasonCode: 'dispel' })
+    );
+    expect(stubs.handlers.evaluateEffectExpiry).toHaveBeenCalledWith(
+      new EvaluateEffectExpiryQuery(fakeSession, {
+        subject,
+        context: { kind: 'elapsed_time', unit: 'minute', amount: 1 }
+      })
+    );
+    expect(stubs.handlers.expireEffects).toHaveBeenCalledWith(
+      new ExpireEffectsCommand(fakeSession, {
+        effectStateIds: ['fx_public'],
+        durationUpdates,
+        reasonCode: 'expire'
+      })
+    );
   });
 });

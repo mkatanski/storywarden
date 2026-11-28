@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -68,6 +69,8 @@ async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
   const combatantRemoval = new RecordingCombatantRemoval();
   const moduleRef = await Test.createTestingModule({
     imports: [
+      // The buses `CharactersModule`'s handlers register on, which the root module provides.
+      CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({
         useFactory: () => new DatabaseOptions(path.join(dataDir, 'game.sqlite'))
       }),

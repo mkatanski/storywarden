@@ -1,26 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
-import {
-  visibilitySchema,
-  type RuntimeSubjectRef,
-  type SessionContext
-} from '@storywarden/shared/domain';
-import { CharacterScope } from '../../application/characters/character-scope';
-import { EffectStateService } from '../../application/state/effect-state.service';
-import {
-  ResourceStateService,
-  type ResourceMutationResult
-} from '../../application/state/resource-state.service';
-import { EventLogRepository } from '@storywarden/audit';
-import { TransactionRunner } from '@storywarden/core/database';
-import { promiseTry } from '@storywarden/shared/util';
+import { visibilitySchema, type SessionContext } from '@storywarden/shared/domain';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefOutputSchema,
   Tool
 } from '@storywarden/core/mcp';
-import { appendResourceStateChangedEvent } from './runtime-state-events';
-import { assertScopedSubject, characterSubject } from './runtime-subjects';
+import { RestoreResourceCommand } from '../../application/commands/restore-resource.command';
+import { SetResourceValueCommand } from '../../application/commands/set-resource-value.command';
+import { SpendResourceCommand } from '../../application/commands/spend-resource.command';
+import { GetRuntimeStateQuery } from '../../application/queries/get-runtime-state.query';
+import { characterSubject } from '../../application/runtime-subjects';
 
 export const runtimeResourceStateSchema = z.object({
   subject: runtimeSubjectRefOutputSchema,
@@ -81,41 +72,15 @@ const setResourceValueInput = z.object({
   reasonCode: nonEmptyStringInputSchema
 });
 
-type ResourceAmountInput = {
-  subject: RuntimeSubjectRef;
-  resourceId: string;
-  amount: number;
-  reasonCode: string;
-};
-
-type ResourceValueInput = {
-  subject: RuntimeSubjectRef;
-  resourceId: string;
-  value: number;
-  reasonCode: string;
-};
-
-function normalizeRuntimeEffectState<T extends { exclusiveSlotKey: string | null }>(effect: T) {
-  const { exclusiveSlotKey, ...rest } = effect;
-
-  return {
-    ...rest,
-    ...(exclusiveSlotKey ? { exclusiveSlotKey } : {})
-  };
-}
-
 /**
  * The tools for the live runtime resources and effects of a character in the campaign's character
- * scope, through the resource and effect state services; each resource change is logged.
+ * scope: the state is a query, and each resource change a command, which logs it.
  */
 @Injectable()
 export class RuntimeStateTools {
   constructor(
-    private readonly characterScope: CharacterScope,
-    private readonly resourceStateService: ResourceStateService,
-    private readonly effectStateService: EffectStateService,
-    private readonly eventLog: EventLogRepository,
-    private readonly transaction: TransactionRunner
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
   ) {}
 
   @Tool({
@@ -128,7 +93,7 @@ export class RuntimeStateTools {
     { characterId }: z.output<typeof getCharacterRuntimeStateInput>,
     session: SessionContext
   ): Promise<z.output<typeof runtimeStateEnvelopeSchema>> {
-    return promiseTry(() => this.getSubjectRuntimeState(session, characterSubject(characterId)));
+    return this.queryBus.execute(new GetRuntimeStateQuery(session, characterSubject(characterId)));
   }
 
   @Tool({
@@ -141,15 +106,13 @@ export class RuntimeStateTools {
     { characterId, resourceId, amount, reasonCode }: z.output<typeof resourceAmountInput>,
     session: SessionContext
   ): Promise<z.output<typeof resourceMutationSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() =>
-        this.spendSubjectResource(session, {
-          subject: characterSubject(characterId),
-          resourceId,
-          amount,
-          reasonCode
-        })
-      )
+    return this.commandBus.execute(
+      new SpendResourceCommand(session, {
+        subject: characterSubject(characterId),
+        resourceId,
+        amount,
+        reasonCode
+      })
     );
   }
 
@@ -163,15 +126,13 @@ export class RuntimeStateTools {
     { characterId, resourceId, amount, reasonCode }: z.output<typeof resourceAmountInput>,
     session: SessionContext
   ): Promise<z.output<typeof resourceMutationSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() =>
-        this.restoreSubjectResource(session, {
-          subject: characterSubject(characterId),
-          resourceId,
-          amount,
-          reasonCode
-        })
-      )
+    return this.commandBus.execute(
+      new RestoreResourceCommand(session, {
+        subject: characterSubject(characterId),
+        resourceId,
+        amount,
+        reasonCode
+      })
     );
   }
 
@@ -185,95 +146,13 @@ export class RuntimeStateTools {
     { characterId, resourceId, value, reasonCode }: z.output<typeof setResourceValueInput>,
     session: SessionContext
   ): Promise<z.output<typeof resourceMutationSchema>> {
-    return promiseTry(() =>
-      this.transaction.run(() =>
-        this.setSubjectResourceValue(session, {
-          subject: characterSubject(characterId),
-          resourceId,
-          value,
-          reasonCode
-        })
-      )
+    return this.commandBus.execute(
+      new SetResourceValueCommand(session, {
+        subject: characterSubject(characterId),
+        resourceId,
+        value,
+        reasonCode
+      })
     );
-  }
-
-  /**
-   * Spends a resource of a runtime subject and logs the change with the subject in its payload.
-   * The tools pass a character subject; it runs in the caller's transaction.
-   */
-  private spendSubjectResource(
-    session: SessionContext,
-    input: ResourceAmountInput
-  ): ResourceMutationResult {
-    return this.mutateSubjectResource(session, input.subject, () =>
-      this.resourceStateService.spendResource(session, input)
-    );
-  }
-
-  /** Like `spendSubjectResource`, for restoring a resource. */
-  private restoreSubjectResource(
-    session: SessionContext,
-    input: ResourceAmountInput
-  ): ResourceMutationResult {
-    return this.mutateSubjectResource(session, input.subject, () =>
-      this.resourceStateService.restoreResource(session, input)
-    );
-  }
-
-  /** Like `spendSubjectResource`, for setting a resource to an exact value. */
-  private setSubjectResourceValue(
-    session: SessionContext,
-    input: ResourceValueInput
-  ): ResourceMutationResult {
-    return this.mutateSubjectResource(session, input.subject, () =>
-      this.resourceStateService.setResourceValue(session, input)
-    );
-  }
-
-  private getSubjectRuntimeState(session: SessionContext, subject: RuntimeSubjectRef) {
-    const scopedSubject = assertScopedSubject(this.characterScope, session, subject);
-
-    return {
-      subject: scopedSubject,
-      resources: this.resourceStateService.listResources(scopedSubject).map((resource) => ({
-        subject: resource.subject,
-        resourceId: resource.resourceId,
-        currentValue: resource.currentValue,
-        maxValue: resource.maxValue,
-        visibility: resource.visibility
-      })),
-      effects: this.effectStateService.listEffects(scopedSubject).map((effect) =>
-        normalizeRuntimeEffectState({
-          id: effect.id,
-          subject: effect.subject,
-          effectId: effect.effectId,
-          status: effect.status,
-          visibility: effect.visibility,
-          exclusiveSlotKey: effect.exclusiveSlotKey,
-          durationJson: effect.durationJson,
-          stateJson: effect.stateJson
-        })
-      )
-    };
-  }
-
-  private mutateSubjectResource(
-    session: SessionContext,
-    subject: RuntimeSubjectRef,
-    mutate: () => ResourceMutationResult
-  ): ResourceMutationResult {
-    assertScopedSubject(this.characterScope, session, subject);
-
-    const result = mutate();
-
-    appendResourceStateChangedEvent({
-      eventLog: this.eventLog,
-      metadata: session.turn,
-      result,
-      sessionId: session.sessionId,
-      source: 'runtime_tool'
-    });
-
-    return result;
   }
 }

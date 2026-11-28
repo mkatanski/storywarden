@@ -114,9 +114,10 @@ const seededSystem = charactersSystem({
  * second campaign with `pc_2`, a `stamina` resource, and effects `fx_public`, `fx_hidden`,
  * `fx_recovery` (all on `pc_1`) and `fx_other_campaign` (on `pc_2`). Each character's stored
  * derived state grants `options.grantedPowerRefs`. It returns every provider of `CharactersModule`
- * (`createCharacterProviders`), with the effect and resource repositories also as `effectRepo` and
- * `resourceRepo`, the first campaign and a session of it without a turn, and the real event log
- * the tools and the reconciliation recorder append to.
+ * (`createCharacterProviders`), also together as `providers`, with the effect and resource
+ * repositories also as `effectRepo` and `resourceRepo`, the system source, the first campaign and a
+ * session of it without a turn, and the real event log the tools, the command handlers and the
+ * reconciliation recorder append to; `openRuntimeState(seed)` builds the handlers over it.
  */
 export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] } = {}) {
   const db = createDatabase(':memory:');
@@ -125,6 +126,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
+  const systems = new StaticCharactersSystemSource(seededSystem);
   const providers = createCharacterProviders({
     database: drizzle,
     // Sheet files sit next to the database file; no spec over this seed reads or writes one.
@@ -132,7 +134,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     transaction,
     eventLog,
     rules: new DrizzleRulesRepository(drizzle),
-    systems: new StaticCharactersSystemSource(seededSystem),
+    systems,
     advancementProviders: grantingProviders,
     rulesLookups: new StaticCharacterRulesLookups(),
     combatantRemoval: new NoCombatants()
@@ -250,6 +252,8 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
 
   return {
     ...providers,
+    providers,
+    systems,
     db,
     campaignId,
     sessionId,

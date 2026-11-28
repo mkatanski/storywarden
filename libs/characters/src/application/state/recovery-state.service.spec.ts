@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   drizzleDatabaseOn,
   PassThroughTransactionRunner,
@@ -8,14 +8,18 @@ import {
 import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
 import { DrizzleRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { DrizzleRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
+import { DrizzleRuntimeSubjectStateRepository } from '../../infrastructure/persistence/drizzle-runtime-subject-state.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { EffectStateService } from './effect-state.service';
 import { RecoveryStateService } from './recovery-state.service';
-import { ResourceStateService } from './resource-state.service';
 import type { CharactersSystemSource } from '../ports/characters-system-source.port';
 import type { EffectDefinition, ResourceDefinition } from '../../domain/character-state.types';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
+
+// One spec spies on an adapter's prototype.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
 
@@ -44,8 +48,7 @@ function recoveryServiceOn(systems: CharactersSystemSource) {
 
   return new RecoveryStateService(
     systems,
-    new ResourceStateService(new DrizzleRuntimeSubjectResourceRepository(drizzle), systems),
-    new EffectStateService(new DrizzleRuntimeSubjectEffectRepository(drizzle), systems),
+    new DrizzleRuntimeSubjectStateRepository(drizzle),
     new PassThroughTransactionRunner()
   );
 }
@@ -250,8 +253,7 @@ function seedService() {
   );
   const service = new RecoveryStateService(
     systems,
-    new ResourceStateService(resourceRepo, systems),
-    new EffectStateService(effectRepo, systems),
+    new DrizzleRuntimeSubjectStateRepository(drizzle),
     transactionRunnerOn(db)
   );
 
@@ -641,16 +643,16 @@ describe('RecoveryStateService', () => {
         effects: { effects: [lingeringSilence] }
       })
     );
-    const effectService = new EffectStateService(effectRepo, systems);
-
-    vi.spyOn(effectService, 'removeEffect').mockImplementation(() => {
-      throw new Error('remove effect failed');
-    });
+    // The resource change is written first; the effect removal written after it fails.
+    vi.spyOn(DrizzleRuntimeSubjectEffectRepository.prototype, 'updateStatus').mockImplementation(
+      () => {
+        throw new Error('remove effect failed');
+      }
+    );
 
     const service = new RecoveryStateService(
       systems,
-      new ResourceStateService(resourceRepo, systems),
-      effectService,
+      new DrizzleRuntimeSubjectStateRepository(drizzle),
       transactionRunnerOn(db)
     );
 

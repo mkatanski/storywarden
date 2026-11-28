@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CommandBus, CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -11,6 +12,8 @@ import { AdvancementDerivedStateService } from './application/advancement/advanc
 import { CharacterCreationService } from './application/characters/character-creation.service';
 import { CharacterScope } from './application/characters/character-scope';
 import { CharacterService } from './application/characters/character.service';
+import { ApplyEffectCommand } from './application/commands/apply-effect.command';
+import { SpendResourceCommand } from './application/commands/spend-resource.command';
 import { EntityInstantiationService } from './application/encounter-entities/entity-instantiation.service';
 import { OwnedRuntimeCollectionsService } from './application/owned-collections/owned-runtime-collections.service';
 import { CharacterRepository } from './application/ports/character.repository';
@@ -21,9 +24,7 @@ import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
 import { CharacterStateProjectionService } from './application/state/character-state-projection.service';
-import { EffectStateService } from './application/state/effect-state.service';
 import { RecoveryStateService } from './application/state/recovery-state.service';
-import { ResourceStateService } from './application/state/resource-state.service';
 import { DrizzleCharacterRepository } from './infrastructure/persistence/drizzle-character.repository';
 import { DrizzleRuntimeSubjectEffectRepository } from './infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 import { DrizzleRuntimeSubjectResourceRepository } from './infrastructure/persistence/drizzle-runtime-subject-resource.repository';
@@ -57,8 +58,6 @@ class CharactersConsumer {
     readonly characterScope: CharacterScope,
     readonly advancementDerivedState: AdvancementDerivedStateService,
     readonly projection: CharacterStateProjectionService,
-    readonly resourceState: ResourceStateService,
-    readonly effectState: EffectStateService,
     readonly recovery: RecoveryStateService,
     readonly characterEffectExpiry: CharacterEffectExpiry,
     readonly reconciliationRecorder: CharacterReconciliationRecorder,
@@ -124,6 +123,8 @@ const openModules: TestingModule[] = [];
 async function compileCharactersModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
+      // The buses the module's handlers register on, which the application's root module provides.
+      CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(system),
@@ -136,6 +137,8 @@ async function compileCharactersModule() {
     providers: [CharactersConsumer]
   }).compile();
   openModules.push(moduleRef);
+  // CqrsModule registers the handlers when the application bootstraps.
+  await moduleRef.init();
   return moduleRef;
 }
 
@@ -195,7 +198,7 @@ describe('CharactersModule', () => {
     expect(toolNames(consumer.recoveryTools)).toEqual(['apply_recovery']);
   });
 
-  it("plays one campaign's character through the exported services, reading the definitions of its pin", async () => {
+  it("plays one campaign's character through the exported services and its commands, reading the definitions of its pin", async () => {
     const moduleRef = await compileCharactersModule();
     const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const consumer = moduleRef.get(CharactersConsumer);
@@ -227,17 +230,19 @@ describe('CharactersModule', () => {
       trigger: 'startup'
     });
     consumer.reconciliationRecorder.record(session, { characterId: 'pc_1', reconciliation });
-    consumer.resourceState.spendResource(campaign, {
-      subject,
-      resourceId: 'stamina',
-      amount: 3,
-      reasonCode: 'sprint'
-    });
-    consumer.effectState.applyEffect(campaign, {
-      subject,
-      effectId: 'winded',
-      reasonCode: 'sprint'
-    });
+    const commandBus = moduleRef.get(CommandBus);
+
+    await commandBus.execute(
+      new SpendResourceCommand(session, {
+        subject,
+        resourceId: 'stamina',
+        amount: 3,
+        reasonCode: 'sprint'
+      })
+    );
+    await commandBus.execute(
+      new ApplyEffectCommand(session, { subject, effectId: 'winded', reasonCode: 'sprint' })
+    );
     const recovery = consumer.recovery.applyRecovery(campaign, {
       subject,
       recoveryId: 'breather',
@@ -257,6 +262,8 @@ describe('CharactersModule', () => {
     expect(
       moduleRef.get<EventLogRepository>(EventLogRepository).listRecent(session.sessionId)
     ).toEqual([
+      expect.objectContaining({ kind: 'effect_state_changed', turnId: turn.id }),
+      expect.objectContaining({ kind: 'resource_state_changed', turnId: turn.id }),
       expect.objectContaining({
         kind: 'character_state_reconciled',
         turnId: turn.id,

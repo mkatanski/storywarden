@@ -4,6 +4,12 @@ export { createCharacterProviders } from './character-providers';
 export type { CharacterProviderInputs, CharacterProviders } from './character-providers';
 export { charactersCampaign, charactersSession } from './characters-contexts';
 export { CharactersPortsModule } from './characters-ports';
+export { closeRuntimeState, openRuntimeState, openRuntimeStateSpec } from './runtime-state-fixture';
+export type {
+  RuntimeStateFixture,
+  RuntimeStateInputs,
+  RuntimeStateSpec
+} from './runtime-state-fixture';
 export type { CharactersPorts } from './characters-ports';
 export {
   charactersSystem,
@@ -28,6 +34,7 @@ export { DrizzleOwnedItemRepository } from '../infrastructure/persistence/drizzl
 export { DrizzlePreparedPowerRepository } from '../infrastructure/persistence/drizzle-prepared-power.repository';
 export { DrizzleRuntimeSubjectEffectRepository } from '../infrastructure/persistence/drizzle-runtime-subject-effect.repository';
 export { DrizzleRuntimeSubjectResourceRepository } from '../infrastructure/persistence/drizzle-runtime-subject-resource.repository';
+export { DrizzleRuntimeSubjectStateRepository } from '../infrastructure/persistence/drizzle-runtime-subject-state.repository';
 export {
   runtimeEffectStateSchema,
   runtimeResourceStateSchema,

@@ -1,7 +1,8 @@
 // Public API of the characters library. Code outside libs/characters/ imports only from here.
 // It exports the Nest module, its ports and injectable services as values (Nest injects them by
-// class), the interfaces and data types, functions, and the tool classes, providers of the module
-// that play registers. Specs import the `Drizzle*` adapters from the `testing` entry point.
+// class), the commands other projects dispatch, the interfaces and data types, functions, and the
+// tool classes, providers of the module that play registers. Specs import the `Drizzle*` adapters
+// from the `testing` entry point.
 export { CharactersModule } from './characters.module';
 export { CharacterRepository } from './application/ports/character.repository';
 export type { UpsertRuntimeCharacterInput } from './application/ports/character.repository';
@@ -115,39 +116,37 @@ export { CharacterEffectExpiry } from './application/state/character-effect-expi
 export { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
 export type { RecordCharacterReconciliationInput } from './application/state/character-reconciliation-recorder';
 export { loadCharacterStateDefinitions } from './infrastructure/character-state-definitions.loader';
-export { EffectStateService } from './application/state/effect-state.service';
-export type {
-  ApplyEffectInput,
-  ApplyEffectResult,
-  EffectExpiryContext,
-  EffectExpiryEvaluation,
-  EvaluateEffectExpiryInput,
-  ExpireEffectsInput,
-  ExpireEffectsResult,
-  RemoveEffectInput,
-  RuntimeDuration
-} from './application/state/effect-state.service';
 export { CharacterStateProjectionService } from './application/state/character-state-projection.service';
 export type {
   CharacterStateReconciliation,
   ReconcileCharacterStateInput
 } from './application/state/character-state-projection.service';
 export { RecoveryStateService } from './application/state/recovery-state.service';
+export { ApplyEffectCommand } from './application/commands/apply-effect.command';
+export { ApplyRecoveryCommand } from './application/commands/apply-recovery.command';
+export { RemoveEffectCommand } from './application/commands/remove-effect.command';
+export { RestoreResourceCommand } from './application/commands/restore-resource.command';
+export { SetResourceValueCommand } from './application/commands/set-resource-value.command';
+export { SpendResourceCommand } from './application/commands/spend-resource.command';
 export type {
+  ApplyEffectInput,
+  ApplyEffectResult,
   ApplyRecoveryInput,
+  EffectExpiryContext,
+  EffectExpiryEvaluation,
+  EvaluateEffectExpiryInput,
+  ExpireEffectsInput,
+  ExpireEffectsResult,
   RecoveryApplicationResult,
-  RecoveryContext
-} from './application/state/recovery-state.service';
-export { ResourceStateService } from './application/state/resource-state.service';
-export type {
+  RemoveEffectInput,
+  RemoveEffectResult,
   ResourceAmountChangeInput,
   ResourceMutationResult,
-  SetResourceValueInput
-} from './application/state/resource-state.service';
-export type {
+  RuntimeDuration,
   RuntimeSubjectEffectStateRow,
   RuntimeSubjectEffectStatus,
-  RuntimeSubjectResourceStateRow
+  RuntimeSubjectResourceStateRow,
+  SetResourceValueInput
 } from './domain/runtime-subject-state.types';
 export type { EffectsDocument, ResourcesDocument } from './domain/character-state.types';
 export { CharacterTools } from './presenters/mcp/character.tools';

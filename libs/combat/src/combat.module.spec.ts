@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -52,6 +53,8 @@ const openModules: TestingModule[] = [];
 async function compileCombatModule() {
   const moduleRef = await Test.createTestingModule({
     imports: [
+      // The buses `CharactersModule`'s handlers register on, which the root module provides.
+      CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({ useFactory: () => new DatabaseOptions(':memory:') }),
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
