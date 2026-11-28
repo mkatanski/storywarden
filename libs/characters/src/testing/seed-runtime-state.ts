@@ -4,7 +4,6 @@ import {
   seedCampaign,
   seedSession,
   transactionRunnerOn,
-  gameDatabaseOn,
   drizzleDatabaseOn
 } from '@storywarden/core/testing';
 import { DrizzleEventLogRepository } from '@storywarden/audit/testing';
@@ -123,7 +122,6 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const database = gameDatabaseOn(db);
   const drizzle = drizzleDatabaseOn(db);
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
