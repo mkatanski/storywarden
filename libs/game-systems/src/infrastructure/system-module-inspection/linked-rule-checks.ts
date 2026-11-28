@@ -1,4 +1,5 @@
-import { type PackScopedRef, LINKED_RULE_KIND } from '@storywarden/rules';
+import { LINKED_RULE_KIND } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type {
   ModuleDiagnosticsSink,
   ModuleScopedRelatedLocation

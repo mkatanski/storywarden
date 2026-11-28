@@ -33,8 +33,8 @@ The target layout is decided in `docs/architecture/nest-nx-target.md` (section 1
 per bounded context, plus `core` (config, database, AI runtime, MCP plumbing), `shared` (shared
 kernel, domain bases, utilities) and `plugins/dnd5e-srd-v1`. That document fixes the project
 names, the `@storywarden/...` import paths, the tags and `depConstraints`, the layer rule inside
-each library (`eslint/layers.mjs`, not one library per layer), and what replaces
-`eslint/boundaries.mjs` and `tests/architecture/`. Its section 14 records the toolchain from the
+each library (`eslint/layers.mjs`, not one library per layer), and the specs in
+`tools/architecture/` that pin them. Its section 14 records the toolchain from the
 spike (SW-73): ESM, rolldown per app, the TS solution setup, Vitest 5 on Vite 8, lint and CI
 through Nx. `CLAUDE.md` ("Key Paths") describes the code as it is.
 
@@ -44,9 +44,11 @@ Since SW-75 the code lives in the projects of the spec's 1.2: each has a `packag
 apps bundle them with rolldown (`tools/build/app-bundle.ts`). `nx.json` registers
 `@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`), `@nx/vitest` twice (`test`,
 and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`). `typecheck` is `tsc --noEmit` per
-project: project references (SW-102) wait until SW-76 removes the cycles that the specs of 9.4
-make in the project graph (spec, section 14, "How SW-75 applied it"). The root `package.json`
-stays the Nx project `codex-dm`, which lints and type-checks the workspace tooling. Play's `test`
+project; SW-102 switches to project references, now that SW-76 has removed the cycles from the
+project graph (spec, section 14, "How SW-76 applied it"). The root `package.json` stays the Nx
+project `codex-dm` (tags `scope:tooling`, `type:tooling`), which lints and type-checks the
+workspace tooling. Since SW-76, `eslint.config.mjs` holds the `depConstraints` of the spec's 1.4
+and `eslint/layers.mjs` the layer rule of 1.6; both run through `nx run-many -t lint`. Play's `test`
 and the `e2e` target depend on `@storywarden/mcp-server:build`; `module-check` has a
 `check-modules` target. `nx.json` sets `"analytics": false`: without a value, Nx 24 asks for
 analytics consent on its first run in a terminal, which would stop `npm run dev` at a prompt.
@@ -86,7 +88,7 @@ keep passing throughout: the full CI set, the golden session test, the MCP stdio
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `references/workspace-and-projects.md` | lay out the workspace, add Nx to the repo, configure a project, work with inferred targets, or inspect the graph |
 | `references/typescript.md`             | choose or change the TypeScript setup, link a library, fix a resolution error, or touch tsconfig files           |
-| `references/module-boundaries.md`      | add tags, write `depConstraints`, combine Nx and typescript-eslint configs, or port the current boundaries       |
+| `references/module-boundaries.md`      | add tags, write `depConstraints`, combine Nx and typescript-eslint configs, or change this repo's boundaries     |
 | `references/generators.md`             | generate an app, library or Nest file                                                                            |
 | `references/testing.md`                | set up Vitest for a project, run tests, colocate specs, or create an e2e project                                 |
 | `references/tasks-caching-ci.md`       | run tasks, debug the cache or `affected`, edit `nx.json`, change CI, or upgrade Nx                               |

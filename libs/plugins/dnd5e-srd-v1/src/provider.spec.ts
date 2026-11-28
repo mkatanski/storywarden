@@ -1,8 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
-import { builtInAdvancementProviders } from '@storywarden/game-systems';
 import {
   resolveAdvancementDerivedStateProviderFrom,
+  withLookupCheck,
   type AdvancementDerivedStateLookup,
   type AdvancementDerivedStateProvider
 } from '@storywarden/characters';
@@ -339,10 +339,10 @@ describe('dnd5eSrdV1Provider', () => {
   });
 
   it('checks a lookup passed through the provider registry before compiling', () => {
-    const provider = resolveAdvancementDerivedStateProviderFrom(
-      'dnd5e_srd_v1',
-      builtInAdvancementProviders
-    );
+    // Registered the way game-systems registers its built-in providers.
+    const provider = resolveAdvancementDerivedStateProviderFrom('dnd5e_srd_v1', {
+      [dnd5eSrdV1Provider.id]: withLookupCheck(dnd5eSrdV1Provider)
+    });
     const input = {
       characterId: 'pc_1',
       sheetVersion: 1,

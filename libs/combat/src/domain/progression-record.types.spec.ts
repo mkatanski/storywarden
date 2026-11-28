@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteTurnRepository } from '@storywarden/audit/testing';
 import { SqliteProgressionRepository } from '../infrastructure/persistence/sqlite-progression.repository';
 import {
@@ -139,14 +139,14 @@ function seedProgression() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0',
     activePolicyVersion: 1
   });
-  const sessionId = new SqliteSessionRepository(db).create({
+  const sessionId = seedSession(db, {
     campaignId,
     title: 'Session 1'
   });

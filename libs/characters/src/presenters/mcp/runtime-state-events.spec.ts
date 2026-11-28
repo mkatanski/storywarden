@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
-import { defined, expect, createFakeEventLog } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
 import { appendResourceStateChangedEvent } from './runtime-state-events';
 
 describe('runtime state events', () => {

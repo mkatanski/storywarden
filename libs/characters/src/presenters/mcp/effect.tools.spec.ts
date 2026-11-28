@@ -1,6 +1,7 @@
 import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
-import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
 import { EffectTools, type EffectToolsDeps } from './effect.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';

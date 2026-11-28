@@ -18,7 +18,7 @@ import {
   AdvancementDerivedStateService
 } from '@storywarden/characters/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { createCharacterSchemaValidator } from '@storywarden/characters';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
@@ -96,11 +96,10 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -239,11 +238,10 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -398,11 +396,10 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -536,9 +533,8 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -707,12 +703,11 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -803,12 +798,11 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const derivedRepo = new SqliteCharacterDerivedStateRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
@@ -889,10 +883,9 @@ describe('CharacterService', () => {
     const db = createDatabase(path.join(dataDir, 'game.sqlite'));
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const repo = new SqliteCharacterRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',

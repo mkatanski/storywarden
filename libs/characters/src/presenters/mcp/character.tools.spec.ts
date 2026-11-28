@@ -1,10 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import {
-  expect,
-  createFakeEventLog,
-  fakeStoredCharacter,
-  notStubbed
-} from '@storywarden/shared/testing';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
+import { fakeStoredCharacter } from '../../testing/fake-stored-character';
 import { CharacterScope } from '../../application/characters/character-scope';
 import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import { CharacterTools, type CharacterToolsDeps } from './character.tools';

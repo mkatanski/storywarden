@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
@@ -18,11 +18,10 @@ function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
   const characters = new SqliteCharacterRepository(db);
   const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
   const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-  const campaignId = campaigns.create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
@@ -563,11 +562,10 @@ describe('RecoveryStateService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
     const characters = new SqliteCharacterRepository(db);
     const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
     const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',

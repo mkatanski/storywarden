@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 import { CadenceProjector } from './combat-projector';
 import type { CadenceDefinitionsDocument } from '../domain/combat.types';
@@ -24,16 +24,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 1'
     });
@@ -245,16 +243,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 2'
     });
@@ -328,16 +324,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session Subject Seam'
     });
@@ -411,16 +405,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 3'
     });
@@ -484,16 +476,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 4'
     });
@@ -604,16 +594,14 @@ describe('CadenceProjector', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 5'
     });

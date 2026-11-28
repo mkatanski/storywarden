@@ -1,4 +1,4 @@
-import { packScopedRefSchema, type PackScopedRef } from '@storywarden/rules';
+import { packScopedRefSchema, type PackScopedRef } from '@storywarden/shared/domain';
 
 export const entityBlueprintRefSchema = packScopedRefSchema;
 export type EntityBlueprintRef = PackScopedRef;

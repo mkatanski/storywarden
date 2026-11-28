@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AdvancementState, ProviderAdvancementView } from '@storywarden/characters';
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import { classNameFromSheet } from './sheet-readers';
 
 type TrackLookupInput = {

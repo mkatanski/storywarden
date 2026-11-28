@@ -26,8 +26,9 @@ repo; where it differs, that document wins.
 Dependencies point inwards: presenters → application → domain, and infrastructure → application
 and domain. The domain never imports from application, infrastructure or presenters. Nothing
 outside the feature imports its internals; other code goes through the feature's `index.ts`.
-With Nx, `@nx/enforce-module-boundaries` enforces the boundaries between libraries; layer rules
-inside one library need their own lint rule or a review habit (see the `nx` skill).
+With Nx, `@nx/enforce-module-boundaries` enforces the boundaries between libraries; the layers
+inside one library need their own lint rule, which this repo generates in `eslint/layers.mjs`
+(see the `nx` skill).
 
 ## Folder layout
 

@@ -14,7 +14,7 @@ Sources: nx.dev `features/enforce-module-boundaries`, `kb/enforce-module-boundar
 - Combining with typescript-eslint `strictTypeChecked`
 - Layers inside one library
 - `@nx/dependency-checks`
-- Mapping this repo's current boundaries
+- This repo's boundaries
 
 ## Tags
 
@@ -90,9 +90,10 @@ projects (with the file chain), a project importing itself through its own alias
 imports of lazy-loaded libraries, and (with `enforceBuildableLibDependency`) a buildable library
 importing a non-buildable one.
 
-It does not check deep imports into another library (`@storywarden/combat/src/...`). In the TS
-solution setup the library's `exports` field blocks them at resolution; with path aliases, add
-a `no-restricted-imports` pattern.
+It does not check an import it cannot resolve to a project: a deep import into another library
+(`@storywarden/combat/src/...`) or, with no `exports`, an app. In the TS solution setup the
+`exports` field blocks them at resolution, so `tsc` fails; for a lint error too, add a
+`no-restricted-imports` pattern, as this repo does (below).
 
 ## Rule options
 
@@ -152,12 +153,13 @@ In `sourceTag`, `onlyDependOnLibsWithTags` and the others a tag can be:
 - one library per layer (`libs/combat/domain`, `libs/combat/application`, ...) with `type:`
   tags, so the Nx rule enforces the layers too, at the cost of four times as many projects;
 - one library per context, with layer rules from another lint rule (for example
-  `no-restricted-imports` patterns per folder, or the repo's existing `eslint/boundaries.mjs`
-  approach adapted to the new paths);
+  `no-restricted-imports` patterns per folder);
 - review only.
 
-This repo uses one library per context with a generated `no-restricted-imports` layer rule,
-`eslint/layers.mjs` (target spec, 1.3 and 1.6).
+This repo uses one library per context with a generated `@typescript-eslint/no-restricted-imports`
+layer rule, `eslint/layers.mjs` (target spec, 1.3 and 1.6). Flat config gives a file one setting
+of a rule, from the last block that matches it, so each generated block carries every pattern
+for its files.
 
 ## `@nx/dependency-checks`
 
@@ -186,14 +188,18 @@ export default [
 
 Not needed while every library is non-buildable and nothing is published.
 
-## Mapping this repo's current boundaries
+## This repo's boundaries
 
-Before the move, `eslint/boundaries.mjs` (`LAYER_RULES`, `DOMAIN_ALLOWLIST`, `APPS`, `PLUGINS`)
-and `tests/architecture/` enforced the import rules of the old `src/` layout, documented in
-`docs/architecture/invariants.md`; SW-75 switched them off and deleted the specs.
-With one library per context (target spec, 1.3), each allowlist entry
-maps to a `depConstraints` entry on `scope:` tags (a domain-to-domain dependency is one tag in
-`onlyDependOnLibsWithTags`), apps get `type:app`, and the plugin library gets `type:plugin`,
-which only `game-systems` may depend on (target spec, 2.4). The rule's built-in cycle check covers cycles
-between projects; rules inside one library (layers) still need their own rule. Change the
-constraints and `docs/architecture/invariants.md` together.
+Since SW-76, `eslint.config.mjs` applies `@nx/enforce-module-boundaries` with the
+`depConstraints` of the target spec (1.4) to `{apps,libs,tools}/**/src/**`: each context's
+allowed contexts are one `scope:` constraint, apps carry `type:app`, and the plugin library
+carries `type:plugin`, which only `game-systems` may depend on (2.4). The project config files
+stay out, because they import `tools/build/` from the root project by relative path. The root
+project carries `scope:tooling` and `type:tooling` like `tools/architecture`. The rule's cycle
+check covers cycles between projects; `eslint/layers.mjs` covers the folders inside one, and
+allows `@storywarden/*` imports only of the entry points that the workspace `package.json` files
+export. The architecture specs build the project graph (`createProjectGraphAsync`) before their
+boundary probes, so they need no cached graph.
+`tools/architecture/src/module-boundaries.spec.ts` and `layers.spec.ts` pin both through the
+configuration ESLint resolves (`ESLint.calculateConfigForFile`). Change the constraints, the spec
+and `docs/architecture/invariants.md` together.

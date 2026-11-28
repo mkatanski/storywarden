@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackScopedRef } from '@storywarden/rules';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteOwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
 import { SqlitePreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';

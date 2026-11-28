@@ -1,15 +1,7 @@
 import { z } from 'zod';
+import { packScopedRefSchema } from '@storywarden/shared/domain';
 const definitionIdSchema = z.string().trim().min(1);
 const filePathSchema = z.string().trim().min(1);
-
-export const packScopedRefSchema = z
-  .object({
-    kind: definitionIdSchema,
-    id: definitionIdSchema
-  })
-  .strict();
-
-export type PackScopedRef = z.infer<typeof packScopedRefSchema>;
 
 export const sourceAttributionSchema = z
   .object({

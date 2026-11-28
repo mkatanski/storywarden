@@ -28,13 +28,11 @@ export {
   authoredRulesSectionSchema,
   compendiumDefinitionsDocumentSchema,
   compendiumRecordSchema,
-  packScopedRefSchema,
   playBundleRecipeSchema,
   rulesSectionSchema,
   sourceCatalogDocumentSchema
 } from './domain/rules.types';
 export type {
-  PackScopedRef,
   authoredCompendiumRecordSchema,
   relationshipEdgeSchema,
   relationshipKindDefinitionSchema

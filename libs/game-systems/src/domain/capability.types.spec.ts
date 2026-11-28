@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { capabilityDeclarationSchema } from './capability.types';
 import { advancementStateSchema } from '@storywarden/characters';
 import { derivedOutputDocumentSchema } from '@storywarden/characters/testing';
-import { packScopedRefSchema } from '@storywarden/rules';
+import { packScopedRefSchema } from '@storywarden/shared/domain';
 
 describe('capability foundation types', () => {
   it('accepts each approved capability family once', () => {

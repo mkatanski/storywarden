@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { SqliteCadenceStateRepository } from '../infrastructure/persistence/sqlite-combat-state.repository';
 import { CombatantRemover } from './combatant-remover';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
 
 const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
@@ -28,13 +28,13 @@ function combatant(combatantId: string, subject: typeof wolf | typeof hero) {
 function createEncounter(activeCombatantId: string | null) {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const campaignId = new SqliteCampaignRepository(db).create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',
     systemModuleVersion: '0.2.0'
   });
-  const sessionId = new SqliteSessionRepository(db).create({ campaignId, title: 'Session 1' });
+  const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
   const state = new SqliteCadenceStateRepository(db);
   const encounter = {
     encounterId: 'enc_1',

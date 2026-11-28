@@ -1,5 +1,6 @@
 import { describe, it, vi } from 'vitest';
-import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
 import type { SceneState } from '../../domain/scene.types';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteCheckpointService } from '../../infrastructure/persistence/sqlite-checkpoint.repository';

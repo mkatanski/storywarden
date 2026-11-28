@@ -1,5 +1,6 @@
 import { describe, it, vi } from 'vitest';
-import { expect, createFakeEventLog } from '@storywarden/shared/testing';
+import { expect } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
 import type { ResolutionService } from '../../application/checks.service';
 import type {
   AttackResolutionResult,

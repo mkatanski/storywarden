@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectOwnerAuditEntries } from './owner-audit';
-import { SqliteCampaignRepository, SqliteSessionRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteExplanationRepository } from '../infrastructure/persistence/sqlite-explanation.repository';
 import { SqliteEventLog } from '../infrastructure/persistence/sqlite-event-log.repository';
@@ -118,19 +118,17 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
     const explanations = new SqliteExplanationRepository(db);
 
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 1'
     });
@@ -214,19 +212,17 @@ describe('SqliteExplanationRepository', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const campaigns = new SqliteCampaignRepository(db);
-    const sessions = new SqliteSessionRepository(db);
     const turns = new SqliteTurnRepository(db);
     const events = new SqliteEventLog(db);
     const explanations = new SqliteExplanationRepository(db);
 
-    const campaignId = campaigns.create({
+    const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const sessionId = sessions.create({
+    const sessionId = seedSession(db, {
       campaignId,
       title: 'Session 1'
     });

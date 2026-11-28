@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
+import { seedCampaign } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from './sqlite-character.repository';
 import { SqliteRuntimeSubjectEffectRepository } from './sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from './sqlite-runtime-subject-resource.repository';
@@ -11,9 +11,8 @@ function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const campaigns = new SqliteCampaignRepository(db);
   const characters = new SqliteCharacterRepository(db);
-  const campaignId = campaigns.create({
+  const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
     systemModuleId: 'example-fantasy',

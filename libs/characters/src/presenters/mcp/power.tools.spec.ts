@@ -1,6 +1,7 @@
 import { describe, it, vi } from 'vitest';
-import { expect, createFakeEventLog, notStubbed } from '@storywarden/shared/testing';
-import type { PackScopedRef } from '@storywarden/rules';
+import { expect, notStubbed } from '@storywarden/shared/testing';
+import { createFakeEventLog } from '@storywarden/audit/testing';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import { PowerTools, type PowerToolsDeps } from './power.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
