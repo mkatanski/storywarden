@@ -4,7 +4,12 @@ import {
   type CharactersSystem
 } from '../application/ports/characters-system-source.port';
 import { AdvancementProviders } from '../application/ports/advancement-providers.port';
-import type { AdvancementDerivedStateProviderRegistry } from '../application/ports/characters.ports';
+import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
+import type {
+  AdvancementDerivedStateLookup,
+  AdvancementDerivedStateProviderRegistry,
+  OwnedRuntimeCollectionsLookup
+} from '../application/ports/characters.ports';
 
 /**
  * A system module as the characters context reads it, for specs that need only some of its
@@ -54,5 +59,29 @@ export class StaticCharactersSystemSource extends CharactersSystemSource {
 export class StaticAdvancementProviders extends AdvancementProviders {
   constructor(override readonly registry: AdvancementDerivedStateProviderRegistry = {}) {
     super();
+  }
+}
+
+/** The lookups a spec hands to `StaticCharacterRulesLookups`; a missing one is `undefined`. */
+export type StaticCharacterRules = {
+  advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
+  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
+};
+
+/**
+ * The rules lookups game-systems binds, as a spec sets them: the same lookups for every pin, and
+ * none by default.
+ */
+export class StaticCharacterRulesLookups extends CharacterRulesLookups {
+  constructor(private readonly rules: StaticCharacterRules = {}) {
+    super();
+  }
+
+  override advancementDerivedStateLookup(): AdvancementDerivedStateLookup | undefined {
+    return this.rules.advancementDerivedStateLookup;
+  }
+
+  override ownedRuntimeCollectionsLookup(): OwnedRuntimeCollectionsLookup | undefined {
+    return this.rules.ownedRuntimeCollectionsLookup;
   }
 }

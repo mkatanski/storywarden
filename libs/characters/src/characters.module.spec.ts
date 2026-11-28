@@ -31,6 +31,7 @@ import { CharactersPortsModule } from './testing/characters-ports';
 import {
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from './testing/characters-systems';
 
@@ -112,6 +113,7 @@ async function compileCharactersModule() {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(system),
         advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
       CharactersModule

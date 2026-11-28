@@ -1,35 +1,26 @@
-import type { SystemModulePin, TurnMetadata } from '@storywarden/shared/domain';
 import type {
-  CharactersCampaignContext,
-  CharactersSessionContext
-} from '../application/characters-context.types';
-import type {
-  AdvancementDerivedStateLookup,
-  OwnedRuntimeCollectionsLookup
-} from '../application/ports/characters.ports';
+  CampaignContext,
+  SessionContext,
+  SystemModulePin,
+  TurnMetadata
+} from '@storywarden/shared/domain';
 
 /** The campaign of a spec, pinned to `example-fantasy@0.2.0` unless it says otherwise. */
 export function charactersCampaign(
   campaignId: string,
-  options: {
-    system?: SystemModulePin;
-    advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
-    ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
-  } = {}
-): CharactersCampaignContext {
+  options: { system?: SystemModulePin } = {}
+): CampaignContext {
   return {
     campaignId,
-    system: options.system ?? { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
-    advancementDerivedStateLookup: options.advancementDerivedStateLookup,
-    ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
+    system: options.system ?? { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
   };
 }
 
 /** A session of a spec's campaign, with the turn in progress when it has one. */
 export function charactersSession(
-  campaign: CharactersCampaignContext,
+  campaign: CampaignContext,
   sessionId: string,
   turn?: TurnMetadata
-): CharactersSessionContext {
+): SessionContext {
   return { ...campaign, sessionId, ...(turn ? { turn } : {}) };
 }

@@ -5,7 +5,7 @@ import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
 import { CampaignsModule } from '@storywarden/campaigns';
-import { CharactersModule } from '@storywarden/characters';
+import { CharacterRulesLookups, CharactersModule } from '@storywarden/characters';
 import { NarrativeModule } from '@storywarden/narrative';
 import { ChecksModule } from '@storywarden/checks';
 import { CombatModule } from '@storywarden/combat';
@@ -29,6 +29,11 @@ export type PlayModuleOptions = {
   readonly systemsRoot: string;
   /** Replaces the configured provider's agent runtime; specs pass a scripted one. */
   readonly agentRuntime?: AgentRuntime;
+  /**
+   * Replaces the character rules lookups that the pinned modules' advancement providers serve;
+   * specs pass their own.
+   */
+  readonly characterRulesLookups?: CharacterRulesLookups;
 };
 
 /**
@@ -38,7 +43,13 @@ export type PlayModuleOptions = {
  */
 @Module({})
 export class PlayModule {
-  static forRoot({ env, dataFile, systemsRoot, agentRuntime }: PlayModuleOptions): DynamicModule {
+  static forRoot({
+    env,
+    dataFile,
+    systemsRoot,
+    agentRuntime,
+    characterRulesLookups
+  }: PlayModuleOptions): DynamicModule {
     const ai = AiModule.forRoot({ agentRuntime });
     const gameSystems = GameSystemsModule.forRoot({ systemsRoot });
 
@@ -63,7 +74,7 @@ export class PlayModule {
         CampaignsModule,
         NarrativeModule,
         gameSystems,
-        ContextPortsModule.forRoot(gameSystems)
+        ContextPortsModule.forRoot(gameSystems, characterRulesLookups)
       ]
     };
   }

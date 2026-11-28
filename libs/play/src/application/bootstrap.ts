@@ -43,12 +43,12 @@ function buildLiveSession(
  * Opens (or resumes) a campaign session on an app scope the caller owns, with the caller's agent
  * runtime, and returns its typed handle. The facade passes its own app scope and runtime, so every
  * session it opens shares that one connection, and the facade closes it. The session plays in the
- * app scope's data directory.
+ * app scope's data directory, with the rules lookups of the app scope's context.
  */
 export function openLiveSession(
   appScope: AppScope,
   env: EnvInput,
-  options: Omit<LiveSessionSetupOptions, 'dataDir'>
+  options: Omit<LiveSessionSetupOptions, 'dataDir' | 'characterRulesLookups'>
 ): LiveSession {
   const target = resolveLiveSessionTarget(env, { ...options, dataDir: appScope.dataDir });
 
@@ -70,7 +70,8 @@ export async function createLiveSession(
     env,
     dataFile: databaseFileIn(target.dataDir),
     systemsRoot: options.systemsRoot,
-    agentRuntime: options.agentRuntime
+    agentRuntime: options.agentRuntime,
+    characterRulesLookups: options.characterRulesLookups
   });
 
   try {

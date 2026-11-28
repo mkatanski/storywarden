@@ -1,5 +1,5 @@
 import type { AgentRuntime } from '@storywarden/core/ai';
-import type { OwnedRuntimeCollectionsLookup } from '@storywarden/characters';
+import type { CharacterRulesLookups } from '@storywarden/characters';
 import type { AuditEventEntry } from '@storywarden/audit';
 import type { PlayMode } from '@storywarden/campaigns';
 import type { AppPaths } from '../api/app-paths.types';
@@ -38,8 +38,11 @@ export type LiveSessionOptions = AppPaths & {
     stepPrompt?: string;
     suggestedStepId?: string;
   }>;
-  advancementDerivedStateLookup?: Record<string, unknown>;
-  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
+  /**
+   * Replaces the character rules lookups that the pinned modules' advancement providers serve, in
+   * the application context the session creates; specs pass their own.
+   */
+  characterRulesLookups?: CharacterRulesLookups;
   playMode?: PlayMode;
   /** The runtime the GM and the draft agent run on; defaults to the configured provider. */
   agentRuntime?: AgentRuntime;

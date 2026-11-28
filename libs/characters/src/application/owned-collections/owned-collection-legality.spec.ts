@@ -11,6 +11,7 @@ import { OwnedCollectionLegality } from './owned-collection-legality';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
 import { charactersCampaign } from '../../testing/characters-contexts';
+import { StaticCharacterRulesLookups } from '../../testing/characters-systems';
 
 const owner = { kind: 'character', id: 'pc_1' } as const;
 const bless = { kind: 'spell', id: 'bless' };
@@ -60,13 +61,17 @@ class HeroRepository extends CharacterRepository {
   }
 }
 
-/** The legality checks of hero's campaign, whose caller supplies `lookup`. */
+/** The legality checks of hero's campaign, whose pinned module serves `lookup`. */
 function legalityWith(lookup: OwnedRuntimeCollectionsLookup) {
   const characters = new CharacterScope(new HeroRepository());
   const require = vi.spyOn(characters, 'require');
-  const campaign = charactersCampaign(hero.campaignId, { ownedRuntimeCollectionsLookup: lookup });
+  const campaign = charactersCampaign(hero.campaignId);
+  const legality = new OwnedCollectionLegality(
+    characters,
+    new StaticCharacterRulesLookups({ ownedRuntimeCollectionsLookup: lookup })
+  );
 
-  return { require, campaign, legality: new OwnedCollectionLegality(characters) };
+  return { require, campaign, legality };
 }
 
 describe('OwnedCollectionLegality', () => {

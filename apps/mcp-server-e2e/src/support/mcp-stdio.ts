@@ -6,13 +6,11 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import type { createLiveSession } from '@storywarden/play/testing';
-import { createDefaultAdvancementLookup } from '@storywarden/characters';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   SqliteCampaignRepository,
   buildDefaultCampaignPolicyFileContents
 } from '@storywarden/campaigns/testing';
-import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems/testing';
 import { gameDatabaseOn } from '@storywarden/core/testing';
 
 /**
@@ -36,20 +34,6 @@ const mcpLaunchConfigSchema = z.object({
     })
   })
 });
-
-export const stdioSystem = loadSystemModule(
-  new URL(
-    `../../../../systems/${STDIO_SYSTEM_MODULE_ID}/${STDIO_SYSTEM_MODULE_VERSION}/`,
-    import.meta.url
-  ),
-  builtInAdvancementProviders
-);
-
-/** The lookup a live session over the stdio campaign's system module needs. */
-export const stdioAdvancementDerivedStateLookup = createDefaultAdvancementLookup(
-  stdioSystem,
-  builtInAdvancementProviders
-);
 
 const tempDirs: string[] = [];
 const clients: Client[] = [];

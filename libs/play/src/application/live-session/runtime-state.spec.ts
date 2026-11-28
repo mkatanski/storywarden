@@ -22,7 +22,7 @@ import {
 import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
-  createSpellGrantLookup
+  createSpellGrantRulesLookups
 } from '../../testing/capability-enabled-system';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
@@ -322,7 +322,7 @@ describe('createLiveSession', () => {
         ...testAppPaths,
         campaignId,
         systemsRoot,
-        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        characterRulesLookups: createSpellGrantRulesLookups('bless'),
         agentRuntime: scripted.runtime
       }
     );
@@ -518,7 +518,7 @@ describe('createLiveSession', () => {
       {
         ...testAppPaths,
         campaignId,
-        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        characterRulesLookups: createSpellGrantRulesLookups('bless'),
         agentRuntime: scripted.runtime
       }
     );
@@ -650,7 +650,7 @@ describe('createLiveSession', () => {
         ...testAppPaths,
         campaignId,
         systemsRoot,
-        advancementDerivedStateLookup: createSpellGrantLookup('bless'),
+        characterRulesLookups: createSpellGrantRulesLookups('bless'),
         agentRuntime: scripted.runtime
       }
     );

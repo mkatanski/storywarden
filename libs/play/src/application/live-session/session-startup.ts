@@ -56,6 +56,7 @@ export function runSessionStartup(sessionScope: SessionScope): void {
         campaign,
         character,
         advancementDerivedStateService: characters.advancementDerivedStateService,
+        rulesLookups: appScope.rulesLookups,
         runtimeCollections: buildRuntimeCollectionsView(
           characters.ownedRuntimeCollections,
           campaign,

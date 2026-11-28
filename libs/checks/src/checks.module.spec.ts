@@ -9,6 +9,7 @@ import {
   charactersSystem,
   CharactersPortsModule,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { ChecksModule } from './checks.module';
@@ -42,6 +43,7 @@ async function compileChecksModule() {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
         advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
       ChecksPortsModule.forSpec({

@@ -1,5 +1,6 @@
 import type { TransactionRunner } from '@storywarden/core/database';
 import type { CharacterRepository } from '../../ports/character.repository';
+import type { CharacterRulesLookups } from '../../ports/character-rules-lookups.port';
 import type { CharacterSchemas } from '../../ports/character-schemas.port';
 import type { CharacterSheetFiles } from '../../ports/character-sheet-files.port';
 import type { CharactersSystemSource } from '../../ports/characters-system-source.port';
@@ -15,7 +16,8 @@ import type {
 
 /**
  * What `CharacterService` and its collaborators work with: the stores, the other character
- * services, the pinned modules' definitions and character schemas, and the sheet files.
+ * services, the pinned modules' definitions, rules lookups and character schemas, and the sheet
+ * files.
  */
 export type CharacterServiceDeps = {
   repo: CharacterRepository;
@@ -24,6 +26,7 @@ export type CharacterServiceDeps = {
   advancementDerivedStateService: AdvancementDerivedStateService;
   ownedRuntimeCollections: OwnedRuntimeCollectionsService;
   systems: CharactersSystemSource;
+  rulesLookups: CharacterRulesLookups;
   schemas: CharacterSchemas;
   files: CharacterSheetFiles;
 };

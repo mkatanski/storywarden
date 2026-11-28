@@ -6,8 +6,7 @@ import {
   importCharacter,
   readOwnerAudit,
   releaseStdioResources,
-  STDIO_CAMPAIGN_ID,
-  stdioAdvancementDerivedStateLookup
+  STDIO_CAMPAIGN_ID
 } from './support/mcp-stdio';
 import { createScriptedCodexClient, type ScriptedGmRun } from './support/scripted-codex';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
@@ -83,7 +82,6 @@ async function startGoldenSession() {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
-    advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
     agentRuntime: new CodexRuntime(loadConfig(env).ai, codex.createClient)
   });
 

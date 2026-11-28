@@ -1,10 +1,11 @@
+import type { CampaignContext } from '@storywarden/shared/domain';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../domain/character-summary';
 import type { CharacterRepository } from '../ports/character.repository';
+import type { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import type { RuntimeCharacter } from '../../domain/character.types';
-import type { CharactersCampaignContext } from '../characters-context.types';
 import type { AdvancementDerivedStateService } from './advancement-derived-state.service';
 import type { DerivedRuntimeCollectionsView } from '../ports/characters.ports';
 
@@ -15,9 +16,11 @@ type DerivedStateRebuildService = Pick<
 >;
 
 export function rebuildCharacterDerivedStateIfStale(input: {
-  campaign: CharactersCampaignContext;
+  campaign: CampaignContext;
   character: RuntimeCharacter;
   advancementDerivedStateService: DerivedStateRebuildService;
+  /** Asked for the advancement lookup only when the character needs a rebuild. */
+  rulesLookups: CharacterRulesLookups;
   runtimeCollections?: DerivedRuntimeCollectionsView;
   characterRepo: Pick<CharacterRepository, 'upsert'>;
   mappings: {
@@ -42,7 +45,9 @@ export function rebuildCharacterDerivedStateIfStale(input: {
     };
   }
 
-  if (!campaign.advancementDerivedStateLookup) {
+  const lookup = input.rulesLookups.advancementDerivedStateLookup(campaign.system);
+
+  if (!lookup) {
     throw new Error(
       'advancementDerivedStateLookup is required when advancementDerivedStateService is enabled'
     );
@@ -53,7 +58,7 @@ export function rebuildCharacterDerivedStateIfStale(input: {
     sheetVersion: input.character.sheetVersion,
     moduleSheet: input.character.moduleSheet,
     runtimeCollections: input.runtimeCollections,
-    lookup: campaign.advancementDerivedStateLookup
+    lookup
   });
 
   if (!compiled) {

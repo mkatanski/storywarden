@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rebuildCharacterDerivedStateIfStale } from './runtime-repair';
 import { charactersCampaign } from '../../testing/characters-contexts';
+import { StaticCharacterRulesLookups } from '../../testing/characters-systems';
 
 const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
 
@@ -14,10 +15,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       resolveNumericScale: vi.fn(() => 2),
       resolveGrantedAccess: vi.fn(() => [])
     };
-    const campaign = charactersCampaign('cmp_1', {
-      system: dnd5eBasic,
-      advancementDerivedStateLookup: lookup
-    });
+    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
     const service = {
       isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
@@ -65,6 +63,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       campaign,
       character,
       advancementDerivedStateService: service,
+      rulesLookups: new StaticCharacterRulesLookups({ advancementDerivedStateLookup: lookup }),
       characterRepo,
       mappings: {
         displayName: '/identity/name',
@@ -113,10 +112,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       ],
       preparedPowerRefs: [{ kind: 'spell' as const, id: 'bless' }]
     };
-    const campaign = charactersCampaign('cmp_1', {
-      system: dnd5eBasic,
-      advancementDerivedStateLookup: {}
-    });
+    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
     const service = {
       isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
@@ -159,6 +155,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
         derivedCache: {}
       },
       advancementDerivedStateService: service,
+      rulesLookups: new StaticCharacterRulesLookups({ advancementDerivedStateLookup: {} }),
       characterRepo: {
         upsert: vi.fn()
       },

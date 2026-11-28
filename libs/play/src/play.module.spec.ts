@@ -13,16 +13,19 @@ import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
 import {
   AdvancementProviders,
+  CharacterRulesLookups,
   CharacterService,
   CharactersSystemSource,
   CombatantRemoval
 } from '@storywarden/characters';
+import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { CampaignRepository, CheckpointService, PolicyService } from '@storywarden/campaigns';
 import { ChecksService, ChecksSystemSource } from '@storywarden/checks';
 import { CombatantRemover, CombatService, CombatSystemSource } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
+  RegistryCharacterRulesLookups,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
   RegistryCombatSystemSource,
@@ -120,6 +123,23 @@ describe('PlayModule', () => {
       combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
     ).toEqual([]);
     expect(app.get(CharacterService)).toBeInstanceOf(CharacterService);
+  });
+
+  it("binds the character rules lookups to the registry's, or to the lookups it is given", async () => {
+    const dataDir = await createTempDir();
+    const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+    const served = await create({ env: { CODEX_DM_DATA_DIR: dataDir } });
+    const given = new StaticCharacterRulesLookups();
+    const replaced = await create({
+      env: {},
+      dataFile: path.join(dataDir, 'replaced.sqlite'),
+      characterRulesLookups: given
+    });
+    const rulesLookups = served.get<CharacterRulesLookups>(CharacterRulesLookups);
+
+    expect(rulesLookups).toBeInstanceOf(RegistryCharacterRulesLookups);
+    expect(rulesLookups.advancementDerivedStateLookup(dnd5eBasic)).toBeDefined();
+    expect(replaced.get<CharacterRulesLookups>(CharacterRulesLookups)).toBe(given);
   });
 
   it('provides the campaigns and narrative services, with the narrative system source on the registry', async () => {

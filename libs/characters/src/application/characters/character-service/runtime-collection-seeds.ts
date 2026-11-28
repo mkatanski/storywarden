@@ -1,6 +1,6 @@
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { getPointer } from '@storywarden/shared/util';
 import type { CharactersSystem } from '../../ports/characters-system-source.port';
-import type { CharactersCampaignContext } from '../../characters-context.types';
 import type { RuntimeCharacterRecord } from '../../../domain/character.types';
 import type { CharacterServiceDeps } from './types';
 
@@ -26,7 +26,7 @@ export class RuntimeCollectionSeeder {
 
   /** Whether anything was seeded. */
   seedFromSheet(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     system: CharactersSystem,
     character: RuntimeCharacterRecord
   ): boolean {

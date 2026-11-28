@@ -781,7 +781,7 @@ the same PR:
 | SW-80 | `CharactersSystemSource` → `RegistryCharactersSystemSource`; `CombatantRemoval` as a stopgap factory, because combat is not a Nest module yet                                                |
 | SW-81 | `CombatSystemSource`, `ChecksSystemSource` → their registry adapters; replaces the stopgap with `useExisting: CombatantRemover` and imports `CombatModule`, which exports `CombatantRemover` |
 | SW-82 | `NarrativeSystemSource` → `RegistryNarrativeSystemSource`                                                                                                                                    |
-| SW-83 | `RulesSystemSource` → `RegistryRulesSystemSource`, for the rules tools once they read the pack from the call's session                                                                       |
+| SW-83 | `CharacterRulesLookups` → `RegistryCharacterRulesLookups` (5.2); `RulesSystemSource` → `RegistryRulesSystemSource`, for the rules tools once they read the pack from the call's session      |
 
 SW-80's stopgap built the remover on the shared connection, as `AppScope` did then, until SW-81
 replaced it with the alias:
@@ -804,7 +804,7 @@ it", section 14):
 @Global()
 @Module({})
 export class ContextPortsModule {
-  static forRoot(gameSystems: DynamicModule): DynamicModule {
+  static forRoot(gameSystems: DynamicModule, rulesLookups?: CharacterRulesLookups): DynamicModule {
     return {
       module: ContextPortsModule,
       imports: [gameSystems, CombatModule],
@@ -817,7 +817,11 @@ export class ContextPortsModule {
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
         { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
         { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
-        { provide: RulesSystemSource, useClass: RegistryRulesSystemSource }
+        { provide: RulesSystemSource, useClass: RegistryRulesSystemSource },
+        // Data derived from the pin (5.2); specs replace it through the binding.
+        rulesLookups
+          ? { provide: CharacterRulesLookups, useValue: rulesLookups }
+          : { provide: CharacterRulesLookups, useClass: RegistryCharacterRulesLookups }
       ],
       exports: [
         AdvancementProviders,
@@ -826,6 +830,7 @@ export class ContextPortsModule {
         ChecksSystemSource,
         NarrativeSystemSource,
         RulesSystemSource,
+        CharacterRulesLookups,
         CombatantRemoval
       ]
     };
@@ -2179,6 +2184,36 @@ sections above leave open, or had to deviate:
   service's spec builds SQLite repositories and replaces their listings with `vi.spyOn`.
 - **Retired refs stay out of scope.** Registering a retired narrative ref again still makes it
   active; the owner's decision that it is an error goes to SW-93 with the other lifecycle rules.
+
+### How SW-83 applied it
+
+Converting play, with the checklist of 5.8, in two pull requests: the first replaces SW-80's
+transitional context types with a port, the second makes play a Nest module. Where it forced a
+choice the sections above leave open, or had to deviate:
+
+- **The rules lookups are a port.** `CharactersCampaignContext` and `CharactersSessionContext` are
+  gone, and no library extends a context type (5.2). characters owns `CharacterRulesLookups`
+  (`application/ports/character-rules-lookups.port.ts`), with one method per lookup,
+  `advancementDerivedStateLookup(pin)` and `ownedRuntimeCollectionsLookup(pin)`, so a service asks
+  only for the lookup it uses. game-systems serves it with `RegistryCharacterRulesLookups`: the
+  default lookup of the built-in provider the pinned module names, and no legality rules, which no
+  module expresses. `ContextPortsModule` binds it, `OwnedCollectionLegality` and `CharacterService`
+  inject it, and `rebuildCharacterDerivedStateIfStale` takes it as an input and asks it for the
+  lookup only when a character needs a rebuild. The error texts stay.
+- **Specs replace the binding.** The entry points' options `advancementDerivedStateLookup`,
+  `ownedRuntimeCollectionsLookup` and the tool server's `defaultAdvancementLookup` became one option,
+  `characterRulesLookups`, which `PlayModule.forRoot` hands to `ContextPortsModule.forRoot` in place
+  of the registry's adapter, as `agentRuntime` replaces the configured runtime. Specs pass
+  `StaticCharacterRulesLookups` from characters' `testing/`, which serves the lookups it is given
+  for every pin; `CharactersPortsModule.forSpec` and `createCharacterProviders` take it as
+  `rulesLookups`.
+- **One behaviour change.** The facade and the MCP server process always played with the default
+  lookup of the pinned module's provider; `createLiveSession` and `createPersistentToolRegistry`
+  without an injected lookup refused a module that compiles advancement. Now every entry point plays
+  with the bound lookups, so those two refuse such a module only when its provider has no default
+  lookup (no built-in provider), still with `advancementDerivedStateLookup is required when …`; the
+  specs of that check bind lookups without one. The golden session and the MCP stdio spec passed the
+  default lookup by hand and no longer do.
 
 ### Where this spec adds to the spike
 

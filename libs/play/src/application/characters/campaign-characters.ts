@@ -1,13 +1,12 @@
 import {
   CreationStepHasNoOptionsError,
   type CharacterCreationDraft,
-  type CharactersCampaignContext,
   type CharacterStateReconciliation,
   type SuggestCharacterCreation
 } from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
-import type { SessionContext } from '@storywarden/shared/domain';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import type { CampaignCharacters } from '../api/handles.types';
 import type { CharacterDraftView } from '../api/views.types';
 import type { CharacterProviders } from '../scopes';
@@ -21,7 +20,7 @@ export type CharacterSession = {
 };
 
 export type CampaignCharactersDeps = {
-  campaign: CharactersCampaignContext;
+  campaign: CampaignContext;
   transaction: TransactionRunner;
   /** The characters, character creation and character scope, and the reconciliation recorder. */
   characters: Pick<

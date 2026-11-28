@@ -42,9 +42,9 @@ import { SqliteRuntimeSubjectResourceRepository } from './infrastructure/persist
  * The characters context: every campaign's characters, their creation, YAML sheets and derived
  * state, the runtime resources, effects and recoveries of every runtime subject, owned items and
  * prepared powers, and encounter entities. Its services are singletons that take the campaign or
- * session of each call. It injects three ports other contexts implement, which the application
- * binds: `CharactersSystemSource` and `AdvancementProviders` (game-systems) and
- * `CombatantRemoval` (combat).
+ * session of each call. It injects four ports other contexts implement, which the application
+ * binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
+ * (game-systems) and `CombatantRemoval` (combat).
  */
 @Module({
   // The reconciliation recorder appends to the event log; encounter blueprints come from the

@@ -1,9 +1,5 @@
-import type {
-  AdvancementDerivedStateLookup,
-  CharactersCampaignContext,
-  OwnedRuntimeCollectionsLookup,
-  SuggestCharacterCreation
-} from '@storywarden/characters';
+import type { CampaignContext } from '@storywarden/shared/domain';
+import type { SuggestCharacterCreation } from '@storywarden/characters';
 import type { LoadedSystemModule } from '@storywarden/game-systems';
 import { createRulesPackFromModule, type RulesPack } from '@storywarden/rules';
 import type { AppScope } from './app.scope';
@@ -18,8 +14,6 @@ export type CampaignCoordinates = {
 export type CampaignScopeInput = {
   campaign: CampaignCoordinates;
   system: LoadedSystemModule;
-  advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
-  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   generateCharacterSuggestion?: SuggestCharacterCreation;
 };
 
@@ -33,8 +27,8 @@ export class CampaignScope {
   readonly appScope: AppScope;
   readonly campaign: CampaignCoordinates;
   readonly system: LoadedSystemModule;
-  /** The campaign, its pin and the lookups its caller supplies, for every characters call. */
-  readonly campaignContext: CharactersCampaignContext;
+  /** The campaign and its pin, as the services take them. */
+  readonly campaignContext: CampaignContext;
   readonly generateCharacterSuggestion: SuggestCharacterCreation | undefined;
   readonly rulesPack: RulesPack;
 
@@ -50,9 +44,7 @@ export class CampaignScope {
       system: {
         systemModuleId: campaign.systemModuleId,
         systemModuleVersion: campaign.systemModuleVersion
-      },
-      advancementDerivedStateLookup: input.advancementDerivedStateLookup,
-      ownedRuntimeCollectionsLookup: input.ownedRuntimeCollectionsLookup
+      }
     };
     this.generateCharacterSuggestion = input.generateCharacterSuggestion;
     this.rulesPack = createRulesPackFromModule(system);

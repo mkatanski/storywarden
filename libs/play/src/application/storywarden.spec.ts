@@ -9,6 +9,7 @@ import { expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
 import { AppScope } from './scopes/app.scope';
 import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/testing';
+import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { parseGmInput } from '../testing/gm-input';
 import { testAppPaths } from '../testing/app-paths';
@@ -447,7 +448,7 @@ describe('openStorywarden', () => {
     );
   });
 
-  it('fails with the same error when an advancement lookup is injected', async () => {
+  it('fails with the same error when the rules lookups are replaced', async () => {
     const dataDir = await createTempDir();
     const campaignId = inspect(dataDir).campaign.campaigns.create({
       name: 'Lost Pin',
@@ -456,8 +457,10 @@ describe('openStorywarden', () => {
       systemModuleVersion: '9.9.9',
       activePolicyVersion: 1
     });
-    // With a lookup injected, nothing resolves the default lookup; the installed check still runs.
-    const facade = await open(dataDir, { advancementDerivedStateLookup: {} });
+    // Replaced rules lookups never load the pinned module; the installed check still runs.
+    const facade = await open(dataDir, {
+      characterRulesLookups: new StaticCharacterRulesLookups()
+    });
 
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow(
       'Installed system not found: missing-system@9.9.9'

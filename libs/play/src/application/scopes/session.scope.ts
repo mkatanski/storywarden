@@ -1,4 +1,4 @@
-import type { CharactersSessionContext } from '@storywarden/characters';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { EventMetadata } from '@storywarden/audit';
 import { ToolsModule } from '../tool-server/tools.module';
 import type { CampaignScope } from './campaign.scope';
@@ -55,7 +55,7 @@ export class SessionScope {
    * was: a tool that ignores the turn never reads the turn context file, and an event carries the
    * turn in progress when it is appended.
    */
-  sessionContext(): CharactersSessionContext {
+  sessionContext(): SessionContext {
     const { getEventMetadata } = this;
 
     return {

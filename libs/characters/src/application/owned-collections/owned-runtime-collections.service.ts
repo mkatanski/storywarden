@@ -4,7 +4,6 @@ import { OwnedCollectionLegality } from './owned-collection-legality';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
 import { OwnedItemRepository } from '../ports/owned-item.repository';
 import { PreparedPowerRepository } from '../ports/prepared-power.repository';
-import type { CharactersCampaignContext } from '../characters-context.types';
 import type {
   CharacterOwnerRef,
   GrantedPowerAccessView,
@@ -102,7 +101,7 @@ export class OwnedRuntimeCollectionsService {
   }
 
   setItemLocation(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     {
       itemInstanceId,
       location,
@@ -146,7 +145,7 @@ export class OwnedRuntimeCollectionsService {
   }
 
   preparePower(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     { owner, powerRef }: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }
   ): PreparedPowerState {
     assertCharacterOwner(owner);

@@ -11,6 +11,7 @@ import {
   CharactersPortsModule,
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { NarrativeModule } from './narrative.module';
@@ -64,6 +65,7 @@ async function compileNarrativeModule() {
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),
         advancementProviders: new StaticAdvancementProviders(),
+        rulesLookups: new StaticCharacterRulesLookups(),
         combatantRemoval: new NoCombatants()
       }),
       // `trust` relates two NPCs; any other relationship kind is unknown.

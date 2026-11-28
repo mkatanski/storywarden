@@ -13,8 +13,7 @@ import {
   parseMcpLaunchConfig,
   readOwnerAudit,
   releaseStdioResources,
-  STDIO_CAMPAIGN_ID,
-  stdioAdvancementDerivedStateLookup
+  STDIO_CAMPAIGN_ID
 } from './support/mcp-stdio';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
 import { CodexRuntime } from '@storywarden/core/ai';
@@ -60,7 +59,6 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
-    advancementDerivedStateLookup: stdioAdvancementDerivedStateLookup,
     agentRuntime: new CodexRuntime(loadConfig(env).ai, (_config, overrides) => {
       launchConfig = overrides?.config;
 

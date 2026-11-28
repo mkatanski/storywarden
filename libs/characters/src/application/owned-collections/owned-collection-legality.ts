@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { PackScopedRef } from '@storywarden/shared/domain';
+import type { CampaignContext, PackScopedRef } from '@storywarden/shared/domain';
 import { CharacterScope } from '../characters/character-scope';
-import type { CharactersCampaignContext } from '../characters-context.types';
+import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import type {
   CharacterOwnerRef,
   OwnedItemInstance,
@@ -23,20 +23,23 @@ export type PowerPreparation = {
 };
 
 /**
- * Checks item moves and power preparations against the legality lookup the campaign's caller
- * supplies, for a character in the campaign's scope. Without a lookup, or for a rule the lookup
+ * Checks item moves and power preparations against the legality lookup of the campaign's pinned
+ * module, for a character in the campaign's scope. Without a lookup, or for a rule the lookup
  * does not have, everything is legal, and then the character is not looked up at all.
  */
 @Injectable()
 export class OwnedCollectionLegality {
-  constructor(private readonly characters: CharacterScope) {}
+  constructor(
+    private readonly characters: CharacterScope,
+    private readonly rulesLookups: CharacterRulesLookups
+  ) {}
 
   /** Throws when the item may not move to the location (and assignment key). */
   validateItemLocation(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     { owner, item, location, assignmentKey }: ItemLocationChange
   ): void {
-    const lookup = campaign.ownedRuntimeCollectionsLookup;
+    const lookup = this.rulesLookups.ownedRuntimeCollectionsLookup(campaign.system);
 
     if (!lookup?.isItemAssignmentLegal) {
       return;
@@ -62,10 +65,10 @@ export class OwnedCollectionLegality {
 
   /** Throws when the character may not prepare the power. */
   validatePreparedPower(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     { owner, powerRef, grantedPowerRefs, preparedPowerRefs }: PowerPreparation
   ): void {
-    const lookup = campaign.ownedRuntimeCollectionsLookup;
+    const lookup = this.rulesLookups.ownedRuntimeCollectionsLookup(campaign.system);
 
     if (!lookup?.isPreparationLegal) {
       return;

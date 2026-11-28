@@ -4,7 +4,6 @@ import type {
   DerivedRuntimeCollectionsView
 } from '../../ports/characters.ports';
 import type { CharactersSystem } from '../../ports/characters-system-source.port';
-import type { CharactersCampaignContext } from '../../characters-context.types';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
@@ -14,7 +13,7 @@ import type { CharacterServiceDeps } from './types';
 
 export type DerivedStateCompilerDeps = Pick<
   CharacterServiceDeps,
-  'advancementDerivedStateService' | 'ownedRuntimeCollections'
+  'advancementDerivedStateService' | 'ownedRuntimeCollections' | 'rulesLookups'
 >;
 
 /**
@@ -26,7 +25,7 @@ export class DerivedStateCompiler {
 
   /** `null` when the campaign's module has no advancement-derived state. */
   compileIfEnabled(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: {
       characterId: string;
       sheetVersion: number;
@@ -40,7 +39,9 @@ export class DerivedStateCompiler {
       return null;
     }
 
-    if (!campaign.advancementDerivedStateLookup) {
+    const lookup = this.deps.rulesLookups.advancementDerivedStateLookup(campaign.system);
+
+    if (!lookup) {
       throw new Error(
         'advancementDerivedStateLookup is required when advancementDerivedStateService is configured'
       );
@@ -51,7 +52,7 @@ export class DerivedStateCompiler {
       sheetVersion: input.sheetVersion,
       moduleSheet: input.moduleSheet,
       runtimeCollections: input.runtimeCollections,
-      lookup: campaign.advancementDerivedStateLookup
+      lookup
     });
   }
 

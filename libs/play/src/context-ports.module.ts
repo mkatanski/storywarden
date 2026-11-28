@@ -1,6 +1,7 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import {
   AdvancementProviders,
+  CharacterRulesLookups,
   CharactersSystemSource,
   CombatantRemoval
 } from '@storywarden/characters';
@@ -8,6 +9,7 @@ import { ChecksSystemSource } from '@storywarden/checks';
 import { CombatantRemover, CombatModule, CombatSystemSource } from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
+  RegistryCharacterRulesLookups,
   RegistryCharactersSystemSource,
   RegistryChecksSystemSource,
   RegistryCombatSystemSource,
@@ -17,8 +19,9 @@ import { NarrativeSystemSource } from '@storywarden/narrative';
 
 /**
  * The bindings of the ports that point up the dependency graph: a port one context owns and a
- * context that depends on it implements, such as the advancement providers and the system
- * definitions `game-systems` serves, and the combatant removal combat serves to characters.
+ * context that depends on it implements, such as the advancement providers, the system
+ * definitions and the character rules lookups `game-systems` serves, and the combatant removal
+ * combat serves to characters.
  * Neither context module can bind such a port without importing the other, so the bindings live
  * here, in the library that depends on every context.
  */
@@ -28,9 +31,10 @@ export class ContextPortsModule {
   /**
    * The bindings over the `GameSystemsModule` that `PlayModule` configures; importing that same
    * dynamic module keeps one instance of each of its providers. `CombatModule` is a static module,
-   * so importing it here shares its providers with `PlayModule` as well.
+   * so importing it here shares its providers with `PlayModule` as well. `rulesLookups` replaces
+   * the character rules lookups the registry serves.
    */
-  static forRoot(gameSystems: DynamicModule): DynamicModule {
+  static forRoot(gameSystems: DynamicModule, rulesLookups?: CharacterRulesLookups): DynamicModule {
     return {
       module: ContextPortsModule,
       imports: [gameSystems, CombatModule],
@@ -42,7 +46,10 @@ export class ContextPortsModule {
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
         { provide: ChecksSystemSource, useClass: RegistryChecksSystemSource },
-        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource }
+        { provide: NarrativeSystemSource, useClass: RegistryNarrativeSystemSource },
+        rulesLookups
+          ? { provide: CharacterRulesLookups, useValue: rulesLookups }
+          : { provide: CharacterRulesLookups, useClass: RegistryCharacterRulesLookups }
       ],
       exports: [
         AdvancementProviders,
@@ -50,7 +57,8 @@ export class ContextPortsModule {
         CharactersSystemSource,
         CombatSystemSource,
         ChecksSystemSource,
-        NarrativeSystemSource
+        NarrativeSystemSource,
+        CharacterRulesLookups
       ]
     };
   }

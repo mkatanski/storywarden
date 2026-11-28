@@ -1,6 +1,6 @@
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
 import type { CharacterStateReconciliation } from '../../application/state/character-state-projection.service';
-import type { CharactersSessionContext } from '../../application/characters-context.types';
 
 // The character projection refresh that the owned item and power tools run after each mutation of
 // a character's owned runtime collections.
@@ -11,7 +11,7 @@ export type CharacterProjectionRefreshReason =
 /** What `refreshCharacterProjection` uses: the refresh itself, and the reconciliation recorder. */
 export type CharacterProjectionRefresh = {
   refreshCharacterProjection: (
-    session: CharactersSessionContext,
+    session: SessionContext,
     input: { characterId: string; reason: CharacterProjectionRefreshReason }
   ) => CharacterStateReconciliation | null;
   reconciliationRecorder: Pick<CharacterReconciliationRecorder, 'record'>;
@@ -20,7 +20,7 @@ export type CharacterProjectionRefresh = {
 /** Refreshes the character's projection and records the reconciliation, if the refresh made one. */
 export function refreshCharacterProjection(
   refresh: CharacterProjectionRefresh,
-  session: CharactersSessionContext,
+  session: SessionContext,
   characterId: string,
   reason: CharacterProjectionRefreshReason
 ): void {

@@ -16,6 +16,7 @@ import { charactersCampaign } from '../../testing/characters-contexts';
 import {
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '../../testing/characters-systems';
 
@@ -70,7 +71,7 @@ function createService(
       systems
     )
   );
-  const legality = new OwnedCollectionLegality(characters);
+  const legality = new OwnedCollectionLegality(characters, new StaticCharacterRulesLookups());
 
   // Grants what `options.listGrantedPowerRefs` lists, whatever the derived state holds, and runs
   // the legality checks `options` gives, allowing everything else.

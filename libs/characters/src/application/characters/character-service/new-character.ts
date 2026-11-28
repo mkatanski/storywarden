@@ -1,3 +1,4 @@
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { CharacterCreationDraft } from '../../../domain/character-creation.types';
 import {
@@ -5,7 +6,6 @@ import {
   summarizeModuleSheet
 } from '../../../domain/character-summary';
 import type { CharactersSystem } from '../../ports/characters-system-source.port';
-import type { CharactersCampaignContext } from '../../characters-context.types';
 import type { DerivedStateCompiler } from './derived-state';
 import type { RuntimeCollectionSeeder } from './runtime-collection-seeds';
 import type { CharacterServiceDeps, NewCharacterResult } from './types';
@@ -29,7 +29,7 @@ export class NewCharacters {
   constructor(private readonly deps: NewCharactersDeps) {}
 
   persistCompletedDraft(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { draft: CharacterCreationDraft }
   ): NewCharacterResult {
     const id = randomUUID();
@@ -44,7 +44,7 @@ export class NewCharacters {
 
   /** Copies a template from the system's bundled templates or the data library. */
   importLibraryCharacter(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: { templateId: string }
   ): NewCharacterResult {
     const system = this.deps.systems.get(campaign.system);
@@ -71,7 +71,7 @@ export class NewCharacters {
    * the sheet and reconciles its runtime state, all in one transaction.
    */
   private persistNewCharacter(
-    campaign: CharactersCampaignContext,
+    campaign: CampaignContext,
     input: {
       id: string;
       moduleSheet: Record<string, unknown>;

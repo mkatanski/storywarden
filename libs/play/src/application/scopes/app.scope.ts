@@ -8,11 +8,11 @@ import {
 } from '@storywarden/core/database';
 import {
   AdvancementDerivedStateService,
-  AdvancementProviders,
   CharacterCreationService,
   CharacterEffectExpiry,
   CharacterReconciliationRecorder,
   CharacterRepository,
+  CharacterRulesLookups,
   CharacterScope,
   CharacterService,
   CharacterStateProjectionService,
@@ -23,8 +23,7 @@ import {
   ResourceStateService,
   RuntimeSubjectEffectRepository,
   RuntimeSubjectResourceRepository,
-  RuntimeSubjectSheets,
-  type AdvancementDerivedStateProviderRegistry
+  RuntimeSubjectSheets
 } from '@storywarden/characters';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { ChecksService } from '@storywarden/checks';
@@ -171,7 +170,7 @@ export type AppScopeProviders = {
   readonly explanations: ExplanationRepository;
   readonly rules: RulesRepository;
   readonly systems: GameSystemRegistry;
-  readonly advancementProviders: AdvancementProviders;
+  readonly rulesLookups: CharacterRulesLookups;
   readonly characters: CharacterProviders;
   readonly combatService: CombatService;
   readonly checksService: ChecksService;
@@ -196,8 +195,8 @@ export class AppScope {
   readonly rules: RulesRepository;
   /** The installed system modules; a campaign's pinned module comes from here. */
   readonly systems: GameSystemRegistry;
-  /** The registry the default advancement lookup of a pinned module's provider comes from. */
-  readonly advancementProviders: AdvancementDerivedStateProviderRegistry;
+  /** The rules lookups of the pinned modules, which a session checks at startup. */
+  readonly rulesLookups: CharacterRulesLookups;
   readonly characters: CharacterProviders;
   readonly combatService: CombatService;
   readonly checksService: ChecksService;
@@ -217,7 +216,7 @@ export class AppScope {
     this.explanations = providers.explanations;
     this.rules = providers.rules;
     this.systems = providers.systems;
-    this.advancementProviders = providers.advancementProviders.registry;
+    this.rulesLookups = providers.rulesLookups;
     this.characters = providers.characters;
     this.combatService = providers.combatService;
     this.checksService = providers.checksService;
@@ -236,7 +235,7 @@ export class AppScope {
       explanations: app.get<ExplanationRepository>(ExplanationRepository),
       rules: app.get<RulesRepository>(RulesRepository),
       systems: app.get<GameSystemRegistry>(GameSystemRegistry),
-      advancementProviders: app.get<AdvancementProviders>(AdvancementProviders),
+      rulesLookups: app.get<CharacterRulesLookups>(CharacterRulesLookups),
       characters: characterProvidersOf(app),
       combatService: app.get(CombatService),
       checksService: app.get(ChecksService),

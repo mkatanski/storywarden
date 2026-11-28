@@ -5,13 +5,13 @@ import type { AppScope } from '../scopes';
 
 /**
  * What the app passes to the facade: its paths (`AppPaths`), and what tests inject instead of the
- * real ones: the agent runtime, character suggestions and system lookups.
+ * real ones: the agent runtime, character suggestions and the character rules lookups.
  */
 export type StorywardenOptions = Pick<
   LiveSessionOptions,
   | 'systemsRoot'
   | 'mcpServerEntry'
-  | 'advancementDerivedStateLookup'
+  | 'characterRulesLookups'
   | 'agentRuntime'
   | 'generateCharacterSuggestion'
 >;

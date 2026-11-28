@@ -3,7 +3,6 @@ import type { SessionRepository } from '@storywarden/campaigns';
 import type { Narration } from '../api/views.types';
 import { openLiveSession, type LiveSession } from '../bootstrap';
 import type { AppScope } from '../scopes';
-import { loadInstalledSystem, resolveAdvancementLookup } from './systems';
 import type { CampaignRecord, StorywardenContext } from './storywarden.types';
 
 export type SessionOpeningDeps = {
@@ -67,11 +66,6 @@ export async function openCampaignSession(
       sessionId,
       sessionTitle,
       agentRuntime: options.agentRuntime,
-      advancementDerivedStateLookup: resolveAdvancementLookup(
-        options.advancementDerivedStateLookup,
-        () => loadInstalledSystem(appScope.systems, campaign),
-        appScope.advancementProviders
-      ),
       generateCharacterSuggestion: options.generateCharacterSuggestion
     });
     const opening = await session.runOpening(openSession ? 'resume' : 'new_session');
