@@ -8,7 +8,7 @@ import {
   SqlitePolicyVersionRepository,
   SqliteSessionRepository
 } from '@storywarden/campaigns/testing';
-import { SqliteCombatStateRepository } from '@storywarden/combat/testing';
+import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   SqliteCharacterRepository,
   SqliteCharacterDerivedStateRepository,
@@ -227,7 +227,7 @@ describe('SessionTools', () => {
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(database);
-    const combatState = new SqliteCombatStateRepository(database);
+    const combatState = new DrizzleCombatStateRepository(drizzle);
     const characters = new SqliteCharacterRepository(database);
     const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const entities = new SqliteEncounterEntityRepository(database);
