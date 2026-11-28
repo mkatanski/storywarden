@@ -8,6 +8,7 @@ import {
   type ModuleDiagnostic
 } from '../domain/module-diagnostics';
 import type { LoadedSystemModule, ModuleManifest } from '../application/system-module.types';
+import type { SystemModuleInspection } from '../application/ports/module-inspector.port';
 import { loadAdvancementDerivedActorStateSection } from './system-module-inspection/advancement-derived-state-section';
 import {
   loadCharacterDocumentSections,
@@ -28,12 +29,6 @@ import {
 import { validateModuleManifest } from './system-module-inspection/manifest';
 import { validateLoadedModuleIntegrity } from './system-module-inspection/module-integrity';
 import { loadRuleDocuments } from './system-module-inspection/rule-documents';
-
-export type SystemModuleInspection = {
-  rootDir: string;
-  diagnostics: ModuleDiagnostic[];
-  module?: LoadedSystemModule;
-};
 
 type ModuleSections = ReturnType<typeof loadModuleSections>;
 

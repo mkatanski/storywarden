@@ -7,7 +7,7 @@ import { expect } from '@storywarden/shared/testing';
 import { loadSystemModule } from './system-module.loader';
 import { inspectSystemModule } from './system-module-inspection';
 import { createModuleRoot, createRuleFileLines } from '../testing/module-loader-fixtures';
-import { builtInAdvancementProviders } from './built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../testing/providers';
 
 describe('loadSystemModule', () => {
   it('rejects modules without character metadata', () => {

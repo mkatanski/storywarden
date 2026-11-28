@@ -10,7 +10,7 @@ import {
   createBrokenModuleRoot,
   createModuleRootWithExamples
 } from '../../testing/module-check-fixtures';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders, builtInModuleCheck } from '../../testing/providers';
 
 function createModuleRootWithBrokenStateDefinitionsAndExamples(
   exampleFiles: Record<string, string>
@@ -35,7 +35,7 @@ describe('module diagnostics', () => {
       ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
     );
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.module).toBeUndefined();
     expect(result.diagnostics).toEqual(
@@ -89,7 +89,7 @@ describe('module diagnostics', () => {
       ].join('\n')
     });
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.module).toBeUndefined();
     expect(result.diagnostics).toEqual(
@@ -123,7 +123,7 @@ describe('module diagnostics', () => {
       'utf8'
     );
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -186,7 +186,7 @@ describe('module diagnostics', () => {
       ].join('\n')
     });
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -234,7 +234,7 @@ describe('module diagnostics', () => {
       ].join('\n')
     });
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -274,7 +274,7 @@ describe('module diagnostics', () => {
       ].join('\n')
     });
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -293,7 +293,7 @@ describe('module diagnostics', () => {
       'malformed.yaml': ['id: malformed', 'kind: resolution', 'request: ['].join('\n')
     });
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics.length).toBeGreaterThan(0);
     expect(result.diagnostics).toEqual(

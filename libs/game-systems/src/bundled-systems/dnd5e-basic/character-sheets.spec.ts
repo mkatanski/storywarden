@@ -13,7 +13,7 @@ import {
   templateFileNames,
   templateWith
 } from '../../testing/dnd5e-basic';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 describe('dnd5e-basic module', () => {
   it('validates only the approved bundled starter character templates', () => {

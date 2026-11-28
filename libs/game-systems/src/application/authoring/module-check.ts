@@ -1,18 +1,13 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AdvancementDerivedStateProviderRegistry } from '@storywarden/characters';
-import { discoverInstalledModules } from '../../infrastructure/module-discovery';
 import {
   formatModuleDiagnostics,
   hasModuleErrors,
   type ModuleDiagnostic
 } from '../../domain/module-diagnostics';
-import {
-  inspectSystemModule,
-  type SystemModuleInspection
-} from '../../infrastructure/system-module-inspection';
+import type { ModuleInspector, SystemModuleInspection } from '../ports/module-inspector.port';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { validateLoadedModuleExamples } from './examples/module-examples';
 
 export type ModuleTarget = {
@@ -43,23 +38,28 @@ export function parseModuleTarget(input: string): ModuleTarget {
 }
 
 /**
- * Inspects a module the way runtime boot loads it, against a provider registry (by default the
- * built-in one), then validates its authoring-only examples. A provider id the registry lacks is an
- * error. Examples are checked only for a module that loaded: when a section fails, the check
- * reports that failure and skips the examples. Example errors withhold the module, as section
- * errors do.
+ * What a module check reads modules with: the inspector, and the provider registry a module may
+ * name a provider of (the built-in one, `BuiltInAdvancementProviders`, outside specs).
  */
-export function checkSystemModuleRoot(
-  root: URL,
-  advancementProviders: AdvancementDerivedStateProviderRegistry = builtInAdvancementProviders
-): SystemModuleInspection {
-  const inspection = inspectSystemModule(root, advancementProviders);
+export type ModuleCheckDeps = {
+  inspector: ModuleInspector;
+  advancementProviders: AdvancementDerivedStateProviderRegistry;
+};
+
+/**
+ * Inspects a module the way runtime boot loads it, then validates its authoring-only examples. A
+ * provider id the registry lacks is an error. Examples are checked only for a module that loaded:
+ * when a section fails, the check reports that failure and skips the examples. Example errors
+ * withhold the module, as section errors do.
+ */
+export function checkSystemModuleRoot(root: URL, deps: ModuleCheckDeps): SystemModuleInspection {
+  const inspection = deps.inspector.inspect(root, deps.advancementProviders);
 
   if (!inspection.module) {
     return inspection;
   }
 
-  const exampleDiagnostics = validateLoadedModuleExamples(inspection.module);
+  const exampleDiagnostics = validateLoadedModuleExamples(inspection.module, deps.inspector);
   const diagnostics = [...inspection.diagnostics, ...exampleDiagnostics];
 
   return hasModuleErrors(exampleDiagnostics)
@@ -95,25 +95,19 @@ function moduleMatchesTarget(module: { id: string; version: string }, target?: M
   return true;
 }
 
-/**
- * Checks the installed modules under `systemsRoot` against one provider registry, by default the
- * built-in one.
- */
-export function checkInstalledModules(input: {
-  systemsRoot: URL;
-  target?: ModuleTarget;
-  advancementProviders?: AdvancementDerivedStateProviderRegistry;
-}): ModuleCheckRun {
-  const { systemsRoot } = input;
-  const advancementProviders = input.advancementProviders ?? builtInAdvancementProviders;
-  const discoveredModules = discoverInstalledModules(systemsRoot).filter((module) =>
-    moduleMatchesTarget(module, input.target)
-  );
+/** Checks the installed modules under `systemsRoot`, or the one `target` names. */
+export function checkInstalledModules(
+  input: ModuleCheckDeps & { systemsRoot: URL; target?: ModuleTarget }
+): ModuleCheckRun {
+  const { systemsRoot, inspector, advancementProviders } = input;
+  const discoveredModules = inspector
+    .discover(systemsRoot)
+    .filter((module) => moduleMatchesTarget(module, input.target));
   const modules = discoveredModules.map((module) => {
-    const result = checkSystemModuleRoot(
-      pathToFileURL(`${module.rootDir}${path.sep}`),
+    const result = checkSystemModuleRoot(pathToFileURL(`${module.rootDir}${path.sep}`), {
+      inspector,
       advancementProviders
-    );
+    });
 
     return {
       ...result,

@@ -12,7 +12,6 @@ import {
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { buildMcpServerLaunch } from '../tool-server/launch';
 import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
-import { builtInAdvancementProviders } from '@storywarden/game-systems';
 import { CampaignScope, SessionScope, type AppScope } from '../scopes';
 import { createLocalStudio } from '../studio';
 import {
@@ -147,7 +146,7 @@ export function setUpLiveSession(
   const playMode = options.playMode ?? 'solo';
   const { campaigns, sessions } = appScope.campaign;
   const { agentRuntime } = options;
-  const advancementProviders = options.advancementProviders ?? builtInAdvancementProviders;
+  const { advancementProviders } = appScope;
   const { systemsRoot } = options;
   const existingCampaign = campaigns.get(campaignId);
   const studio = createLocalStudio(appScope, {
@@ -167,8 +166,7 @@ export function setUpLiveSession(
     campaign: activeCampaign,
     campaignId,
     dataDir,
-    systemsRoot,
-    advancementProviders
+    systems: appScope.systems
   });
   assertAdvancementDerivedStateLookupConfigured({
     system: initialResources.system,
@@ -227,8 +225,6 @@ export function setUpLiveSession(
     activeCampaign,
     playMode,
     sessionId,
-    systemsRoot,
-    advancementProviders,
     studio,
     campaignScope,
     sessionScope,

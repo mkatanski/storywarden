@@ -6,6 +6,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { hasModuleErrors } from '../../domain/module-diagnostics';
 import { checkSystemModuleRoot } from './module-check';
+import { builtInModuleCheck } from '../../testing/providers';
 
 function createModuleRootWithBrokenCompendium() {
   const sourceRoot = fileURLToPath(
@@ -515,7 +516,7 @@ describe('module diagnostics', () => {
   it('surfaces compendium validation diagnostics through module-check', () => {
     const rootDir = createModuleRootWithBrokenCompendium();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
     const compendiumDiagnostics = result.diagnostics.filter(
       (diagnostic) => diagnostic.code === 'module_compendium_invalid'
     );
@@ -538,7 +539,7 @@ describe('module diagnostics', () => {
   it('reports missing compendium paths as module_compendium_invalid', () => {
     const rootDir = createModuleRootWithMissingCompendiumPath();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -562,7 +563,7 @@ describe('module diagnostics', () => {
   it('reports escaping compendium data schemas as module_compendium_invalid', () => {
     const rootDir = createModuleRootWithEscapingCompendiumSchema();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -577,7 +578,7 @@ describe('module diagnostics', () => {
   it('reports semantic compendium contract violations as module_compendium_invalid', () => {
     const rootDir = createModuleRootWithSemanticCompendiumViolations();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
     const compendiumDiagnostics = result.diagnostics.filter(
       (diagnostic) => diagnostic.code === 'module_compendium_invalid'
     );
@@ -595,7 +596,7 @@ describe('module diagnostics', () => {
   it('reports rule source, linked rule, and relationship integrity diagnostics', () => {
     const rootDir = createModuleRootWithRuleIntegrityViolations();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
     const ruleDiagnostics = result.diagnostics.filter(
       (diagnostic) => diagnostic.code === 'module_rule_invalid'
     );
@@ -613,7 +614,7 @@ describe('module diagnostics', () => {
   it('reports malformed multi-document rule files at the rule file level', () => {
     const rootDir = createModuleRootWithMalformedMultiDocumentRule();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -629,7 +630,7 @@ describe('module diagnostics', () => {
   it('preserves per-record-file provenance for multi-file compendium diagnostics', () => {
     const rootDir = createModuleRootWithMultiFileRecordViolation();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -654,7 +655,7 @@ describe('module diagnostics', () => {
   it('reports duplicate compendium record ids across record files', () => {
     const rootDir = createModuleRootWithDuplicateCompendiumRecordIds();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([
@@ -678,7 +679,7 @@ describe('module diagnostics', () => {
   it('reports duplicate play bundle recipe ids', () => {
     const rootDir = createModuleRootWithDuplicateRecipeIds();
 
-    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep));
+    const result = checkSystemModuleRoot(pathToFileURL(rootDir + path.sep), builtInModuleCheck);
 
     expect(result.diagnostics).toEqual(
       expect.arrayContaining([

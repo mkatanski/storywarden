@@ -7,6 +7,9 @@ import { expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
 import { EventLogRepository, ExplanationRepository, TurnRepository } from '@storywarden/audit';
 import { RulesRepository } from '@storywarden/rules';
+import { AdvancementProviders } from '@storywarden/characters';
+import { GameSystemRegistry } from '@storywarden/game-systems';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { createPlayApplication } from '../../play-application';
 import { AppScope } from './app.scope';
 
@@ -17,7 +20,11 @@ async function createContext() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-app-scope-'));
   tempDirs.push(dir);
 
-  const app = await createPlayApplication({ env: {}, dataFile: path.join(dir, 'codex-dm.sqlite') });
+  const app = await createPlayApplication({
+    env: {},
+    dataFile: path.join(dir, 'codex-dm.sqlite'),
+    systemsRoot: REPO_SYSTEMS_ROOT
+  });
   openApps.push(app);
 
   return { app, dir };
@@ -53,6 +60,16 @@ describe('AppScope', () => {
     expect(appScope.turns).toBe(app.get<TurnRepository>(TurnRepository));
     expect(appScope.explanations).toBe(app.get<ExplanationRepository>(ExplanationRepository));
     expect(appScope.rules).toBe(app.get<RulesRepository>(RulesRepository));
+  });
+
+  it('reads the game systems registry and the advancement providers from the application context', async () => {
+    const { app } = await createContext();
+    const appScope = AppScope.fromContext(app);
+
+    expect(appScope.systems).toBe(app.get<GameSystemRegistry>(GameSystemRegistry));
+    expect(appScope.advancementProviders).toBe(
+      app.get<AdvancementProviders>(AdvancementProviders).registry
+    );
   });
 
   it("rolls back a failed transaction of the context's transaction runner", async () => {

@@ -7,7 +7,7 @@ import {
   recordSourceLocators,
   relationshipTargets
 } from '../../testing/dnd5e-basic';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 describe('dnd5e-basic module', () => {
   it('loads portable SRD source metadata and the Fighter seed record', () => {

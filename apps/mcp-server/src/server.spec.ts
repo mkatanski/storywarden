@@ -63,7 +63,6 @@ vi.mock('../../../libs/play/src/application/tool-server/persistent-tool-registry
 }));
 
 import { createPersistentToolRegistry } from '@storywarden/play/testing';
-import { builtInAdvancementProviders } from '@storywarden/game-systems';
 import { startMcpServer } from './server';
 import { resolutionResultSchema } from '@storywarden/checks/testing';
 import {
@@ -219,11 +218,10 @@ describe('startMcpServer', () => {
   it('builds the persistent registry from its options and connects one stdio transport', async () => {
     await startMcpServerQuietly(serverOptions);
 
-    // The pinned module is loaded once and handed on with the registry it was validated against.
+    // The registry loads the pinned module in its own context, with its provider's default lookup.
     expect(vi.mocked(createPersistentToolRegistry)).toHaveBeenCalledWith({
       ...serverOptions,
-      advancementProviders: builtInAdvancementProviders,
-      system: expect.objectContaining({ id: 'example-fantasy', version: '0.2.0' })
+      defaultAdvancementLookup: true
     });
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
@@ -282,23 +280,5 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(['first_tool', 'second_tool']);
     expect(mcpHarness.registerTool).toHaveBeenCalledTimes(2);
-  });
-
-  it('passes provider-derived runtime support into the persistent registry', async () => {
-    await startMcpServerQuietly({
-      ...serverOptions,
-      systemId: 'dnd5e-basic',
-      systemVersion: '1.0.0'
-    });
-
-    expect(createPersistentToolRegistry).toHaveBeenCalledWith(
-      expect.objectContaining({
-        advancementDerivedStateLookup: expect.objectContaining({
-          resolveTrackRef: expect.any(Function),
-          resolveNumericScale: expect.any(Function),
-          resolveGrantedAccess: expect.any(Function)
-        })
-      })
-    );
   });
 });

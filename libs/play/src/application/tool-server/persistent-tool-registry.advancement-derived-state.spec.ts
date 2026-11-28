@@ -65,6 +65,38 @@ describe('createPersistentToolRegistry', () => {
     ).rejects.toThrow(/advancementDerivedStateLookup is required/);
   });
 
+  it("serves the default lookup of the pinned module's provider when asked, as the MCP server process does", async () => {
+    const dataDir = await createTempDir();
+    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const db = createDatabase(dataFile);
+    runMigrations(db);
+
+    const campaigns = new SqliteCampaignRepository(db);
+    const sessions = new SqliteSessionRepository(db);
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+    const campaignId = campaigns.create({
+      name: 'Derived State Campaign',
+      playMode: 'solo',
+      systemModuleId: systemId,
+      systemModuleVersion: systemVersion,
+      locale: 'en',
+      activePolicyVersion: 1
+    });
+    const sessionId = sessions.create({ campaignId, title: 'Current Session' });
+    const registry = await openToolRegistry({
+      campaignId,
+      dataFile,
+      systemsRoot,
+      systemId,
+      systemVersion,
+      sessionId,
+      defaultAdvancementLookup: true
+    });
+
+    await expect(registry.execute('list_characters', {})).resolves.toEqual({ characters: [] });
+  });
+
   it('derives granted power access for collection tools from advancement outputs at registry startup', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');

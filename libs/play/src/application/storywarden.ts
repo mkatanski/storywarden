@@ -1,6 +1,5 @@
 import type { EnvInput } from '@storywarden/core/config';
 import { AgentRuntime } from '@storywarden/core/ai';
-import { builtInAdvancementProviders } from '@storywarden/game-systems';
 import { createPlayApplication } from '../play-application';
 import type { Storywarden } from './api/handles.types';
 import { AppScope } from './scopes';
@@ -23,7 +22,11 @@ export async function openStorywarden(
   env: EnvInput,
   options: StorywardenOptions
 ): Promise<Storywarden> {
-  const app = await createPlayApplication({ env, agentRuntime: options.agentRuntime });
+  const app = await createPlayApplication({
+    env,
+    systemsRoot: options.systemsRoot,
+    agentRuntime: options.agentRuntime
+  });
 
   try {
     const appScope = AppScope.fromContext(app);
@@ -31,13 +34,11 @@ export async function openStorywarden(
       env,
       // The context's runtime: the injected one, or the configured provider's.
       options: { ...options, agentRuntime: app.get<AgentRuntime>(AgentRuntime) },
-      appScope,
-      // Built once per process in game-systems; every module this facade loads is checked against it.
-      advancementProviders: builtInAdvancementProviders
+      appScope
     };
 
     return {
-      listSystems: () => listSystemSummaries(options.systemsRoot, context.advancementProviders),
+      listSystems: () => listSystemSummaries(appScope.systems),
       listCampaigns: () => listCampaignSummaries(appScope.campaign),
       createCampaign: (input) => createCampaign(context, input),
       resumeCampaign: (campaignId) => resumeCampaign(context, campaignId),

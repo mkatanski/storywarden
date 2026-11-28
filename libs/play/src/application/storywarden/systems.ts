@@ -2,68 +2,48 @@ import {
   createDefaultAdvancementLookup,
   type AdvancementDerivedStateProviderRegistry
 } from '@storywarden/characters';
-import { toDirectoryUrl } from '@storywarden/campaigns';
-import {
-  discoverInstalledModules,
-  loadPinnedSystemModule,
-  loadSystemModule,
-  type LoadedSystemModule
-} from '@storywarden/game-systems';
+import type { GameSystemRegistry, LoadedSystemModule } from '@storywarden/game-systems';
+import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { SystemSummary } from '../api/views.types';
 
-type PinnedSystem = { systemModuleId: string; systemModuleVersion: string };
-
-function getInstalledSystems(
-  systemsRoot: string,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
-) {
-  return discoverInstalledModules(toDirectoryUrl(systemsRoot)).map((entry) =>
-    loadSystemModule(toDirectoryUrl(entry.rootDir), advancementProviders)
-  );
-}
-
+/** The installed module whose manifest has this id and version, if any. */
 export function findInstalledSystem(
-  systemsRoot: string,
+  systems: GameSystemRegistry,
   systemModuleId: string,
-  systemModuleVersion: string,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
+  systemModuleVersion: string
 ) {
-  return getInstalledSystems(systemsRoot, advancementProviders).find(
-    (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
-  );
+  return systems
+    .list()
+    .find(
+      (candidate) => candidate.id === systemModuleId && candidate.version === systemModuleVersion
+    );
 }
 
 /**
- * Loads only the installed module under `systemsRoot` that a campaign is pinned to. Fails with
+ * The installed module a campaign is pinned to. Fails with
  * `Installed system not found: <id>@<version>` when no installed module directory matches the pin.
  */
 export function loadInstalledSystem(
-  systemsRoot: string,
-  campaign: PinnedSystem,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
+  systems: GameSystemRegistry,
+  campaign: SystemModulePin
 ): LoadedSystemModule {
   const { systemModuleId, systemModuleVersion } = campaign;
-  const installed = discoverInstalledModules(toDirectoryUrl(systemsRoot)).some(
-    (entry) => entry.id === systemModuleId && entry.version === systemModuleVersion
-  );
+  const installed = systems
+    .installed()
+    .some(
+      (pin) =>
+        pin.systemModuleId === systemModuleId && pin.systemModuleVersion === systemModuleVersion
+    );
 
   if (!installed) {
     throw new Error(`Installed system not found: ${systemModuleId}@${systemModuleVersion}`);
   }
 
-  return loadPinnedSystemModule(
-    systemsRoot,
-    systemModuleId,
-    systemModuleVersion,
-    advancementProviders
-  );
+  return systems.get({ systemModuleId, systemModuleVersion });
 }
 
-export function listSystemSummaries(
-  systemsRoot: string,
-  advancementProviders: AdvancementDerivedStateProviderRegistry
-): SystemSummary[] {
-  return getInstalledSystems(systemsRoot, advancementProviders).map((system) => ({
+export function listSystemSummaries(systems: GameSystemRegistry): SystemSummary[] {
+  return systems.list().map((system) => ({
     id: system.id,
     version: system.version,
     displayName: system.displayName,

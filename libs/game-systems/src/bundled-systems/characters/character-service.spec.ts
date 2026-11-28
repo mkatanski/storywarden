@@ -21,7 +21,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
 import { createCharacterSchemaValidator } from '@storywarden/characters';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 function createAdvancementDerivedStateServiceStub(derivedCacheView: Record<string, unknown>) {
   const compile = vi.fn(

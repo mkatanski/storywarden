@@ -12,6 +12,7 @@ export type {
   CharacterDerivedStateRecord,
   CharacterDerivedStateRepository
 } from './infrastructure/persistence/sqlite-character-derived-state.repository';
+export { AdvancementProviders } from './application/ports/advancement-providers.port';
 export {
   createDefaultAdvancementLookup,
   hasAdvancementDerivedStateProvider,

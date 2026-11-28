@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  loadModuleExampleEntries,
-  loadSystemModule,
-  builtInAdvancementProviders
-} from '@storywarden/game-systems';
+import { loadModuleExampleEntries } from '@storywarden/game-systems';
 import { runModuleExamples } from './runner';
-import { examplesRoot, moduleUrl } from '@storywarden/game-systems/testing';
+import {
+  REPO_SYSTEMS_ROOT,
+  builtInAdvancementProviders,
+  examplesRoot,
+  loadSystemModule,
+  moduleUrl
+} from '@storywarden/game-systems/testing';
 
 describe('dnd5e-basic module', () => {
   it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {
@@ -52,7 +54,7 @@ describe('dnd5e-basic module', () => {
       }
     });
 
-    const results = await runModuleExamples(system, examplesRoot, examples);
+    const results = await runModuleExamples(system, examples, REPO_SYSTEMS_ROOT);
 
     expect(
       results.every((result) => result.ok),

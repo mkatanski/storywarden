@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { InstalledModuleFolder } from '../application/ports/module-inspector.port';
 
-export function discoverInstalledModules(root: URL) {
+/** The module folders `<id>/<version>/` under `root`, sorted by id and then version. */
+export function discoverInstalledModules(root: URL): InstalledModuleFolder[] {
   const rootPath = fileURLToPath(root);
 
   return fs

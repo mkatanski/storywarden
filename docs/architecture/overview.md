@@ -100,7 +100,7 @@ Responsibilities:
 - `libs/game-systems/` (public API in `src/index.ts`): `infrastructure/module-discovery.ts`, `infrastructure/system-module.loader.ts`, `infrastructure/module-root.ts`, `infrastructure/system-module-inspection/`, `application/system-module.types.ts`, `domain/capability.types.ts`
 - `libs/characters/src/application/ports/characters.ports.ts` (the advancement-derived-state provider contract) and `libs/characters/src/application/advancement/` (`withLookupCheck`, resolving a provider in a registry, and a provider's default lookup)
 - `libs/plugins/` (system-specific code, one library per plugin: `dnd5e-srd-v1/`, `@storywarden/plugin-dnd5e-srd-v1`, is the advancement provider of the D&D 5e SRD modules)
-- `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` (the built-in advancement provider registry)
+- `libs/game-systems/src/game-systems.module.ts` (`GameSystemsModule`), `infrastructure/built-in-advancement-providers.ts` (the built-in advancement provider registry, `BuiltInAdvancementProviders`) and `infrastructure/game-system-registry.ts` (`GameSystemRegistry`, which loads each installed module once per process)
 - `libs/game-systems/src/application/authoring/` (`module:check`, and module examples: loading and validation in `examples/`) and `libs/play/src/application/module-examples/` (the example runner)
 - `apps/module-check/src/` (the `npm run module:check` process)
 

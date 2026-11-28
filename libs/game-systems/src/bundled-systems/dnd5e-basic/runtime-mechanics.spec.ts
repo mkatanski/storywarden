@@ -9,7 +9,7 @@ import {
   moduleUrl,
   pointerTerms
 } from '../../testing/dnd5e-basic';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 describe('dnd5e-basic module', () => {
   it('declares dnd5e-basic runtime mechanics definitions', () => {

@@ -12,7 +12,7 @@ import {
   SqliteCampaignRepository,
   buildDefaultCampaignPolicyFileContents
 } from '@storywarden/campaigns/testing';
-import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems';
+import { loadSystemModule, builtInAdvancementProviders } from '@storywarden/game-systems/testing';
 
 /**
  * Shared harness for tests that run the real MCP server as a child process over stdio, against a

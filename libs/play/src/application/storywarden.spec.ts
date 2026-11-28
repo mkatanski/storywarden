@@ -12,6 +12,7 @@ import { buildDefaultCampaignPolicyFileContents } from '@storywarden/campaigns/t
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { parseGmInput } from '../testing/gm-input';
 import { testAppPaths } from '../testing/app-paths';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { openAppScope } from '../testing/app-scope';
 import { openStorywarden, type StorywardenOptions } from './storywarden';
 import type { AppPaths } from './api/app-paths.types';
@@ -145,6 +146,43 @@ describe('openStorywarden', () => {
     expect(systems.map((system) => `${system.id}@${system.version}`)).toContain(
       'dnd5e-basic@1.0.0'
     );
+  });
+
+  it('lists and creates campaigns on the playable systems when a module folder escapes the systems root', async () => {
+    const systemsRoot = await createTempDir();
+    const outside = await createTempDir();
+    const exampleFantasy = path.join('example-fantasy', '0.2.0');
+
+    fs.cpSync(
+      path.join(REPO_SYSTEMS_ROOT, exampleFantasy),
+      path.join(systemsRoot, exampleFantasy),
+      {
+        recursive: true
+      }
+    );
+    // `linked/1.0.0/` resolves outside the systems root, so no campaign can be pinned to it.
+    fs.cpSync(path.join(REPO_SYSTEMS_ROOT, exampleFantasy), path.join(outside, 'linked', '1.0.0'), {
+      recursive: true
+    });
+    fs.symlinkSync(path.join(outside, 'linked'), path.join(systemsRoot, 'linked'), 'dir');
+
+    const facade = await openStorywarden(
+      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: await createTempDir() },
+      { ...testAppPaths, systemsRoot }
+    );
+    openFacades.push(facade);
+
+    expect(facade.listSystems().map((system) => `${system.id}@${system.version}`)).toEqual([
+      'example-fantasy@0.2.0'
+    ]);
+    expect(
+      facade.createCampaign({
+        systemId: 'example-fantasy',
+        systemVersion: '0.2.0',
+        name: 'Ashfall',
+        playMode: 'solo'
+      }).ok
+    ).toBe(true);
   });
 
   it('lists campaigns with their latest session or null', async () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { moduleRoot, moduleUrl, promptsRoot } from '../../testing/dnd5e-basic';
-import { builtInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { builtInAdvancementProviders } from '../../testing/providers';
 
 describe('dnd5e-basic module', () => {
   it('loads the dnd5e-basic module skeleton', () => {
