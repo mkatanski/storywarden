@@ -12,7 +12,7 @@ and use context7 (`/websites/nx_dev`) or `nx <command> --help` for anything not 
 
 ## This repo
 
-The repo moves from one npm package (`src/`, `tests/`) to an Nx monorepo of NestJS apps.
+The repo is moving to an Nx monorepo of NestJS apps; the layout move has landed (SW-75).
 
 Decided by the owner:
 
@@ -36,18 +36,20 @@ names, the `@storywarden/...` import paths, the tags and `depConstraints`, the l
 each library (`eslint/layers.mjs`, not one library per layer), and what replaces
 `eslint/boundaries.mjs` and `tests/architecture/`. Its section 14 records the toolchain from the
 spike (SW-73): ESM, rolldown per app, the TS solution setup, Vitest 5 on Vite 8, lint and CI
-through Nx. Until the move lands, `CLAUDE.md` describes the code as it is.
+through Nx. `CLAUDE.md` ("Key Paths") describes the code as it is.
 
-Since SW-74 the repo is an Nx workspace with an interim layout: the code and tests stay in
-`src/` and `tests/` as one root project, `codex-dm` (targets `test`, `typecheck`, `lint`), and
-`apps/<app>/` holds one app shell per app (`@storywarden/tui`, `@storywarden/mcp-server`,
-`@storywarden/module-check`): a `package.json` and a `rolldown.config.ts` whose input is
-`src/apps/<app>/main.ts(x)`. The root `test` target depends on `@storywarden/mcp-server:build`,
-and `module-check` has a `check-modules` target. SW-75 turns the root project into the
-libraries. `nx.json` registers `@nx/rolldown/plugin`, `@nx/vitest` and `@nx/eslint/plugin`;
-`@nx/js/typescript` comes with the libraries, because it infers nothing for the workspace root.
-`nx.json` sets `"analytics": false`: without a value, Nx 24 asks for analytics consent on its
-first run in a terminal, which would stop `npm run dev` at a prompt.
+Since SW-75 the code lives in the projects of the spec's 1.2: each has a `package.json` (its name,
+`exports` mapping its entry points to source, its tags in `nx`), a `tsconfig.json` and a
+`vitest.config.mts` that calls `tools/build/vitest-project.ts`; npm workspaces link them, and the
+apps bundle them with rolldown (`tools/build/app-bundle.ts`). `nx.json` registers
+`@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`), `@nx/vitest` twice (`test`,
+and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`). `typecheck` is `tsc --noEmit` per
+project: project references (SW-102) wait until SW-76 removes the cycles that the specs of 9.4
+make in the project graph (spec, section 14, "How SW-75 applied it"). The root `package.json`
+stays the Nx project `codex-dm`, which lints and type-checks the workspace tooling. Play's `test`
+and the `e2e` target depend on `@storywarden/mcp-server:build`; `module-check` has a
+`check-modules` target. `nx.json` sets `"analytics": false`: without a value, Nx 24 asks for
+analytics consent on its first run in a terminal, which would stop `npm run dev` at a prompt.
 
 The rest of the setup, which the move keeps unless an issue says otherwise: npm workspaces with
 `package-lock.json`, Node 26, Prettier, GitHub Actions without Nx Cloud. The regression guards

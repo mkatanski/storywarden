@@ -14,7 +14,7 @@ Requires Node.js 22 or newer. `.nvmrc` pins the development version, so `nvm use
 - `npm run lint`
 - `npm run format` (or `npm run format:check`)
 
-The repo is an [Nx](https://nx.dev) workspace, and the scripts above run Nx targets: each app in `apps/` is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test build check-modules` runs every check at once. Vitest flags that Nx has too, such as `-t`, go after a second `--`: `npm test -- -- tests/tools -t 'binds each tool'`.
+The repo is an [Nx](https://nx.dev) workspace: the apps live in `apps/` and the code, by bounded context, in libraries in `libs/`, with each spec next to the code it tests. The scripts above run Nx targets: each app is bundled with rolldown into `apps/<app>/dist/`, and the apps run from their bundles. `npx nx run-many -t lint typecheck test e2e build check-modules` runs every check at once, and `npx nx test @storywarden/combat` the specs of one library. Arguments after `--` go to Vitest, with paths relative to the project: `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`.
 
 CI runs Prettier and those Nx targets on pull requests to `main` (the tasks a change affects) and on pushes to `main` (all of them).
 
@@ -58,7 +58,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ### Local database
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`src/infra/db/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `codex-dm.sqlite` inside the data directory. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/0001_baseline.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 
 ### Default model
 
@@ -90,7 +90,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 - runtime-owned item/prepared-power state and light encounter-entity instantiation wired through explicit runtime subjects
 - local campaign drafting and canon promotion through the built-in studio flow
 - author-facing `npm run module:check -- ...` plus authoring-only `examples/` validated against shipped primitives
-- terminal-independent use cases (`src/use-cases/`) with the ink TUI as a thin app on top (`src/apps/tui/`), explicit campaign/session lifecycle, and persistent live sessions
+- terminal-independent use cases (`libs/play/`) with the ink TUI as a thin app on top (`apps/tui/`), explicit campaign/session lifecycle, and persistent live sessions
 - checkpoint, event-log, and scene-state recovery
 
 System modules are authored and validated directly in `systems/<system-id>/<version>/`.

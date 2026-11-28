@@ -2,13 +2,15 @@
 
 These are the constraints that should not be broken casually.
 
+The section "Code Layout And Import Boundaries" describes the `src/` layout and the folder rules that `eslint/boundaries.mjs` generated for it. The move to `apps/` and `libs/` (SW-75) retired those rules, and no lint config uses that file. SW-76 replaces them with the target rules in `docs/architecture/nest-nx-target.md`: which project may import which (section 1.4) and the layer rule inside a library (section 1.6). Until then the target rules hold by review.
+
 ## Campaign And System Boundaries
 
 - One campaign pins one exact system module version.
 - Campaigns do not switch systems mid-stream.
 - Existing campaigns must fail if their pinned policy artifact is missing.
 - System module roots must stay contained inside `systems/`.
-- System-specific code lives in `src/plugins/<plugin>/` and is registered at wiring time: `src/use-cases/scopes/advancement-providers.ts` assembles the built-in advancement provider registry, and the use-case entry points pass it to module validation and to the derived-state service. The domains receive the registry and never import a provider, so a module may name only a provider that the registry it is validated against has.
+- System-specific code lives in `libs/plugins/<plugin>/` and is registered at wiring time: `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` assembles the built-in advancement provider registry, and the use-case entry points pass it to module validation and to the derived-state service. Game-systems is the one library that imports a plugin; the other libraries receive the registry and never import a provider, so a module may name only a provider that the registry it is validated against has.
 
 ## Prompt And Policy Boundaries
 
@@ -40,12 +42,12 @@ These are the constraints that should not be broken casually.
 - Event-log visibility must be durable.
 - `/audit` must not depend on a short recent-event window.
 - Turn explanations must remain linked to the recorded turn and policy version.
-- Each progression record kind has one zod payload schema (`src/domains/cadence/progression-records.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
+- Each progression record kind has one zod payload schema (`libs/combat/src/domain/progression-record.types.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
 
 ## Filesystem Safety
 
 - `campaignId`, `sessionId`, `systemModuleId`, `systemModuleVersion`, and locale-derived segments must not be used as raw path fragments without validation or containment.
-- Module `examples/` are authoring-only assets and must not affect normal runtime boot. The code structure keeps them out, not a flag: everything that loads, validates and runs examples lives in `src/use-cases/authoring/`, and the module loader in `src/domains/game-system/` has no examples section and no option to turn one on. A domain may not import `use-cases/`, so the loader cannot reach example code. `module:check` loads the module as runtime boot does, then validates its examples only if the module loaded.
+- Module `examples/` are authoring-only assets and must not affect normal runtime boot. The code structure keeps them out, not a flag: the `module:check` checker and example loading and validation live in `libs/game-systems/src/application/authoring/`, the example runner lives in `libs/play/src/application/module-examples/`, which only specs import, and the module loader (`libs/game-systems/src/infrastructure/system-module.loader.ts`) has no examples section, no option to turn one on, and imports nothing from `application/authoring/`. `module:check` loads the module as runtime boot does, then validates its examples only if the module loaded.
 
 ## Testing Discipline
 
@@ -54,7 +56,7 @@ These are the constraints that should not be broken casually.
 - Prompt/policy changes require loader and runtime assembly coverage.
 - Audit/event-log changes require durability coverage, not only happy-path parsing.
 - Narrative-state changes require packet projection, audit-linkage, and campaign-scoping coverage.
-- Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths. Example validation is tested through the authoring checker (`tests/use-cases/authoring/module-check-examples.test.ts`), and `tests/domains/game-system/module-loader-authoring.test.ts` checks that the loader never reads `examples/`.
+- Module-authoring changes require `module:check` and example-harness coverage, not only loader happy paths. Example validation is tested through the authoring checker (`libs/game-systems/src/application/authoring/module-check.examples.spec.ts`), and `libs/game-systems/src/infrastructure/system-module.loader.authoring.spec.ts` checks that the loader never reads `examples/`.
 
 ## Code Layout And Import Boundaries
 

@@ -1,12 +1,12 @@
 # How to add an AI adapter
 
-The GM and the campaign draft agent run on one provider-neutral port, `AgentRuntime` in `src/infra/ai/runtime.ts`. Codex is the only adapter today (`src/infra/ai/adapters/codex/`). This guide lists what a second adapter, for example one for Claude, has to provide. Nothing outside `src/infra/ai/` changes when you add one.
+The GM and the campaign draft agent run on one provider-neutral port, `AgentRuntime` in `libs/core/src/ai/agent-runtime.port.ts`. Codex is the only adapter today (`libs/core/src/ai/adapters/codex/`). This guide lists what a second adapter, for example one for Claude, has to provide. Nothing outside `libs/core/src/ai/` changes when you add one.
 
-The layer rules keep the boundary: `infra/` may import only `shared/`, so an adapter never sees the GM, campaigns or turns. Agents live with the use cases that use them (`src/use-cases/live-session/gm/`, `src/use-cases/studio/draft-agent.ts`) and send the adapter only instructions, inputs, tools and schemas.
+The dependency rules keep the boundary: core may import only shared (`docs/architecture/nest-nx-target.md`, section 1.4), so an adapter never sees the GM, campaigns or turns. Agents live with the use cases that use them (`libs/play/src/application/live-session/gm/`, `libs/play/src/application/studio/draft-agent.ts`) and send the adapter only instructions, inputs, tools and schemas.
 
 ## 1. Implement `AgentRuntime`
 
-Create `src/infra/ai/adapters/<provider>/` and export a factory that returns an `AgentRuntime`:
+Create `libs/core/src/ai/adapters/<provider>/` and export a factory that returns an `AgentRuntime`:
 
 - `description`: `{ provider, model }`. The session shows the model (`LiveSession.model`).
 - `openSession(spec)`: returns an `AgentSession` whose `run(input)` sends one input, lets the model call tools until it is done, and returns its final text as is, even when it is empty. The GM decides what an empty reply means.
@@ -22,12 +22,12 @@ Put the adapter's config next to it, as `adapters/codex/config.ts` does:
 - an env reader, `(<env>) => <Provider>AiConfig`, that keeps env names, defaults and error messages in one place;
 - the `CODEX_DM_PROVIDER` values the adapter owns.
 
-Then register them in `src/infra/ai/config.ts`: add the env values to the provider enum and map each value to the reader in `ENV_READERS`. `loadAiConfig(env)` reads `CODEX_DM_PROVIDER` and hands the environment to the reader that owns the value.
+Then register them in `libs/core/src/ai/ai-config.ts`: add the env values to the provider enum and map each value to the reader in `ENV_READERS`. `loadAiConfig(env)` reads `CODEX_DM_PROVIDER` and hands the environment to the reader that owns the value.
 
 ## 3. Add the union member and the factory entry
 
-- Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `src/infra/ai/config.ts`.
-- Add an entry for the provider to `RUNTIME_FACTORIES` in `src/infra/ai/create-agent-runtime.ts`. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
+- Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `libs/core/src/ai/ai-config.ts`.
+- Add an entry for the provider to `RUNTIME_FACTORIES` in `libs/core/src/ai/create-agent-runtime.ts`. The map's type requires one entry per provider in `AiConfig`, so a missing entry does not compile.
 
 `createAgentRuntime(config.ai)` is the only place that picks an adapter. The facade creates one runtime per `openStorywarden` call and hands it to every session and studio.
 
@@ -50,10 +50,10 @@ The port never passes conversation history. A stateful adapter may keep its own 
 
 ## 7. Testing
 
-- Unit-test the adapter with a fake provider client, as `tests/infra/ai/adapters/codex/codex-runtime.test.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, the empty reply passed through, and `generate` with a valid and an invalid reply.
-- Test the config reader like `tests/infra/config/env.test.ts`.
-- Use-case tests do not need the adapter: they run on `tests/support/scripted-agent-runtime.ts`.
-- If the adapter uses `mcpStdio`, an end-to-end test like `tests/e2e/golden-session.test.ts` can drive it through the real MCP process with a scripted client.
+- Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, the empty reply passed through, and `generate` with a valid and an invalid reply.
+- Test the config reader like `libs/core/src/config/env.spec.ts`.
+- Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`.
+- If the adapter uses `mcpStdio`, an end-to-end test like `apps/mcp-server-e2e/src/golden-session.spec.ts` can drive it through the real MCP process with a scripted client.
 
 ## 8. Mapping notes (untested pointers)
 
