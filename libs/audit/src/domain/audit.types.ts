@@ -26,6 +26,9 @@ export type OwnerAuditEntry = {
   createdAt: string;
 };
 
+/** One entry of a session's owner audit: a structured explanation, or a hidden event without one. */
+export type OwnerAuditItem = OwnerAuditEntry | AuditEventEntry;
+
 export type TurnExplanationDossier = {
   turnId: string;
   sequence: number;

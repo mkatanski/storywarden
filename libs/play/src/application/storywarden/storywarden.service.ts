@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { GameSystemRegistry } from '@storywarden/game-systems';
+import { GameSystemRegistry, ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import type { Storywarden } from '../api/handles.types';
 import { CharacterHandles } from '../characters/campaign-characters';
 import { LiveSessions } from '../live-session/live-sessions';
 import { listCampaignSummaries } from './campaign-records';
 import { createCampaign, resumeCampaign } from './campaigns';
-import { listSystemSummaries } from './systems';
+import { toSystemSummaries } from './systems';
 import type { StorywardenContext, StorywardenOptions } from './storywarden.types';
 
 /**
@@ -36,7 +36,8 @@ export class StorywardenService {
     };
 
     return {
-      listSystems: () => listSystemSummaries(this.systems),
+      listSystems: async () =>
+        toSystemSummaries(await this.queryBus.execute(new ListInstalledSystemsQuery())),
       listCampaigns: () => listCampaignSummaries(this.queryBus),
       createCampaign: (input) => createCampaign(context, input),
       resumeCampaign: (campaignId) => resumeCampaign(context, campaignId)

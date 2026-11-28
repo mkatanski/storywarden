@@ -562,8 +562,8 @@ Root modules:
 - **Each app** has one root module that imports what it runs (SW-84, SW-85): `TuiModule`
   (`apps/tui/src/tui.module.ts`) imports `PlayModule`; `McpServerModule.forSession(args)` imports
   `PlayModule` for one session; `ModuleCheckModule` (`apps/module-check/src/module-check.module.ts`)
-  imports `GameSystemsModule.forRoot({ systemsRoot })` only (see "How SW-84 applied it", section
-  14).
+  imports `GameSystemsModule.forRoot({ systemsRoot })` and, since SW-96, `CqrsModule.forRoot()` for
+  the query it dispatches (see "How SW-84 applied it" and "How SW-96 applied it", section 14).
 - **`GameSystemsModule` imports no context module**, only core ones, so module-check boots without
   `play` and without the contexts.
 
@@ -1340,7 +1340,7 @@ must stay byte-identical. The plain union a value object wraps keeps a name of i
 - The audit append stays in the handler, through `EventLogRepository`, with `session.turn` as its
   metadata, read at the append and not before: a request that fails never reads the turn, so a
   corrupt turn context file fails only the writes (5.5). Resolution events carry their turn since
-  SW-91 (SW-42's part for checks).
+  SW-91 (SW-42's part for checks), rules lookups since SW-96.
 - A domain event is named `<Noun><PastVerb>Event`, lives in `domain/events/`, and carries ids and
   plain data (`sessionId`, the result), never a `SessionContext`, whose `turn` may be a getter over
   a file that a later reader would read again.
@@ -3139,6 +3139,77 @@ deviate:
   `write-campaign-draft.handler.spec.ts`); the scene tools spec checks the commands it dispatches.
   Across the workspace, against main after SW-93, the lines with `it(` went from 1231 to 1287 and
   `expect(` from 3107 to 3262.
+
+### How SW-96 applied it
+
+Rules, game-systems and audit on CQRS (7.7). Where it forced a choice the sections above leave
+open, or had to deviate:
+
+- **Rules.** The compendium tools dispatch `GetCompendiumEntryQuery`, `GetCompendiumRecordsQuery`,
+  `GetRelatedRecordsQuery` and `GetPlayBundleQuery`, each with the campaign and the tool's request;
+  the handlers take the pack id from the pin (`pinnedRulesPackId` over `RulesSystemSource`). Pack
+  indexing is `IndexRulesPackCommand(campaign)`, which builds the pack from the pinned module; the
+  repository keeps its one transaction. `lookup_rules` dispatches `LookUpRulesCommand`, not the
+  query the issue named, because the lookup appends `rules_lookup` and 7.7 makes every write a
+  command; `/rules` dispatches the same command and shows its first hit. Rules has no aggregate:
+  only indexing writes a pack.
+- **Rules search is pack-scoped by construction (SW-39).** `RulesRepository.search` takes
+  `{ packId, term }` with a required `packId`, as every compendium lookup does, and the FTS query
+  lost its unscoped branch. A type-level spec pins that every lookup's pack id is a required
+  string, and the spec that showed an unscoped search return both packs now shows a search read
+  only its own. The handlers take the pack from the pin and set it after the request's fields, so
+  neither a tool nor a request that carries a `packId` of its own can name another pack.
+- **`rules_lookup` carries its turn (SW-42's part).** The handler appends with `session.turn`, read
+  at the append, so a lookup during a GM turn belongs to that turn, and a failed search never reads
+  the turn. With a corrupt turn context file `lookup_rules` now fails at its append and logs
+  nothing, as every other logged call does; `session-tools.corrupt-turn-context.spec.ts` pins it,
+  and `rules-checks-combat.spec.ts` checks the turn of a lookup made during a GM turn.
+- **Audit.** `StartTurnCommand`, `RecordGmResponseCommand`, `CompleteTurnCommand` and
+  `FailTurnCommand`, which play's GM turn dispatches (and the module example harness
+  `StartTurnCommand`); `GetOwnerAuditQuery` and `GetTurnExplanationQuery`, which play's
+  `SessionAudits` dispatches for `/audit` and `/explain-turn`. The turn's checks (the session, the
+  active policy version, the in-progress status, the linked events) stay in
+  `DrizzleTurnRepository`, inside the transaction each write runs in, because each reads rows of
+  other tables; each handler makes one repository call, so none needs `TransactionRunner`. The
+  dossier compares the turn's policy version with the campaign's active one, which audit cannot
+  read: `SessionAudits` reads the campaign first, as before, and passes the version as a field of
+  the query (per-call data, 5.2). The owner audit's merge moved from play into audit's domain
+  (`ownerAuditOf`). `AuditModule` no longer exports `TurnRepository`, which only its handlers
+  inject.
+- **No command records an explanation.** The issue listed one. The only writer, narrative's
+  influence service, stores each explanation in the transaction that appends its event and deletes
+  the pending influence, and a command dispatched through the bus would run outside it (7.5). So
+  `ExplanationRepository` stays a port that other contexts write, as the event log does.
+- **Game systems.** `ListInstalledSystemsQuery`, `GetSystemModuleQuery` and `CheckModulesQuery`.
+  Their handlers live in `application/`, so they read the registry through a new port,
+  `SystemModuleCatalog`, which `GameSystemRegistry` extends (bound with `useExisting`; the other
+  contexts' system ports keep their delegating adapters), and `GameSystemsOptions` moved from
+  `infrastructure/` to `application/`. `CheckModulesHandler` reads the built-in providers through
+  characters' `AdvancementProviders`, which `GameSystemsModule` binds for its own handlers;
+  `ContextPortsModule` keeps its binding for the other contexts, because a module cannot export one
+  provider of a module it imports. `GetSystemModuleQuery` holds the installed check of play's old
+  `loadInstalledSystem`, with the same text, as `SystemModuleNotInstalledError`. The value object
+  `ModuleRef` names a module `<id>@<version>`, the registry's key and the errors' text;
+  `ModuleDiagnostic` was domain data already. module-check dispatches `CheckModulesQuery` from an
+  application context that imports `CqrsModule.forRoot()` (7.7); `ModuleCheckRunner` is gone, and
+  `checkInstalledModules` left the public API.
+- **The facade's reads return promises.** A query answers asynchronously, so
+  `SessionHandle.searchRules`, `getAudit` and `explainTurn` and `Storywarden.listSystems` return
+  promises, which the TUI's `/rules`, `/audit`, `/explain-turn`, `/systems` and the system step of
+  `/campaign create` await. `createCampaign` still checks the installed systems through the
+  registry. The startup step dispatches `IndexRulesPackCommand`, so `SessionStartup.run` and the
+  MCP server's `SessionTools.open` became asynchronous (SW-95 had made `LiveSessionSetups.setUp`
+  and `LiveSessions.open` so); each still finishes before a tool is served or a turn played.
+- **Concurrency (7.7).** No handler awaits before its write: the lookup searches and appends in one
+  synchronous segment, and each turn command is one repository call with its own transaction.
+- **`CqrsModule` in module specs.** `RulesTools` injects the buses, so each module spec that
+  compiles `RulesModule` (through `CharactersModule`) imports `CqrsModule.forRoot()`, and the TUI's
+  and the MCP server's module specs call `init()`, as an application context does, so the handlers
+  register.
+- **Unchanged:** the `tools/list` snapshot, the tool order (57 and 56), every tool output and error
+  text, the golden session and `module:check`'s output.
+- **Specs.** Across the workspace the lines with `it(` went from 1287 to 1319 and `expect(` from
+  3262 to 3337, counted on `main` with SW-93 and SW-95.
 
 ### Where this spec adds to the spike
 
