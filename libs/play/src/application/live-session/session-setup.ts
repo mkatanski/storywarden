@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import {
   assertAdvancementDerivedStateLookupConfigured,
   CharacterRulesLookups,
@@ -8,12 +9,10 @@ import {
 import { loadConfig, type EnvInput } from '@storywarden/core/config';
 import { DatabaseOptions } from '@storywarden/core/database';
 import {
-  CampaignPolicyFiles,
-  CampaignRepository,
-  SessionRepository,
+  EnsureCampaignCommand,
+  EnsureSessionCommand,
   type CampaignRecord,
   type PlayMode,
-  DEFAULT_SCENE_STATE,
   buildCampaignDir
 } from '@storywarden/campaigns';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
@@ -79,79 +78,6 @@ export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOpti
 export type LiveSessionTarget = ReturnType<typeof liveSessionTargetIn>;
 
 /**
- * Ensures the campaign row exists (pinned to the default module on first use), and writes the
- * default policy file only for a campaign this call created.
- */
-function ensureLiveCampaign(
-  { campaigns, policyFiles }: { campaigns: CampaignRepository; policyFiles: CampaignPolicyFiles },
-  input: {
-    campaignId: string;
-    campaignName: string;
-    playMode: PlayMode;
-    dataDir: string;
-    isNewCampaign: boolean;
-  }
-) {
-  const { campaignId, dataDir } = input;
-
-  campaigns.ensure({
-    id: campaignId,
-    name: input.campaignName,
-    playMode: input.playMode,
-    systemModuleId: DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
-    systemModuleVersion: DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION,
-    locale: DEFAULT_CAMPAIGN_LOCALE,
-    activePolicyVersion: DEFAULT_CAMPAIGN_POLICY_VERSION
-  });
-
-  const persistedCampaign = campaigns.get(campaignId);
-  const campaignDir = buildCampaignDir(dataDir, campaignId);
-
-  if (!persistedCampaign) {
-    throw new Error(`Missing campaign after initialization: ${campaignId}`);
-  }
-  const activeCampaign = persistedCampaign;
-  if (input.isNewCampaign) {
-    policyFiles.ensureDefault(campaignId, {
-      locale: activeCampaign.locale,
-      version: activeCampaign.activePolicyVersion
-    });
-  }
-
-  return { activeCampaign, campaignDir };
-}
-
-/** Ensures the session row exists, belongs to the campaign, and has a scene state. */
-function ensureLiveSessionRecord(
-  sessions: SessionRepository,
-  input: { sessionId: string; campaignId: string; title: string }
-) {
-  const { sessionId, campaignId } = input;
-
-  sessions.ensure({
-    id: sessionId,
-    campaignId,
-    title: input.title
-  });
-
-  const persistedSession = sessions.get(sessionId);
-
-  if (!persistedSession) {
-    throw new Error(`Missing session after initialization: ${sessionId}`);
-  }
-
-  if (persistedSession.campaignId !== campaignId) {
-    throw new Error(
-      `Session ${sessionId} already belongs to campaign ${persistedSession.campaignId}`
-    );
-  }
-
-  if (!sessions.getSceneState(sessionId)) {
-    sessions.setSceneState(sessionId, DEFAULT_SCENE_STATE);
-  }
-}
-
-/**
  * The live session options a setup reads. The data directory, the app's paths, the agent runtime
  * and the rules lookups are the application context's.
  */
@@ -193,9 +119,7 @@ export class LiveSessionSetups {
   constructor(
     private readonly database: DatabaseOptions,
     private readonly systemsOptions: GameSystemsOptions,
-    private readonly campaigns: CampaignRepository,
-    private readonly policyFiles: CampaignPolicyFiles,
-    private readonly sessions: SessionRepository,
+    private readonly commandBus: CommandBus,
     private readonly systems: GameSystemRegistry,
     private readonly rulesLookups: CharacterRulesLookups,
     private readonly narrativeInfluenceService: NarrativeInfluenceService,
@@ -212,29 +136,40 @@ export class LiveSessionSetups {
     return path.dirname(this.database.file);
   }
 
-  /** Sets up the live session of `target`, whose data directory is the context's. */
-  setUp(target: LiveSessionTarget, options: LiveSessionSetupOptions): LiveSessionSetup {
+  /**
+   * Sets up the live session of `target`, whose data directory is the context's. A new campaign is
+   * pinned to the default module and gets its default policy file; an existing one keeps its pin
+   * and its policy files.
+   */
+  async setUp(
+    target: LiveSessionTarget,
+    options: LiveSessionSetupOptions
+  ): Promise<LiveSessionSetup> {
     const { dataDir, campaignId, sessionId, gmPaths } = target;
-    const { campaigns, sessions, agentRuntime } = this;
+    const { commandBus, agentRuntime } = this;
     const dataFile = this.database.file;
     const playMode = options.playMode ?? 'solo';
-    const existingCampaign = campaigns.get(campaignId);
-    const studio = this.studios.create({
+    const campaignName = options.campaignName ?? DEFAULT_CAMPAIGN_NAME;
+    const activeCampaign = await commandBus.execute(
+      new EnsureCampaignCommand({
+        id: campaignId,
+        name: campaignName,
+        playMode,
+        pin: {
+          systemModuleId: DEFAULT_CAMPAIGN_SYSTEM_MODULE_ID,
+          systemModuleVersion: DEFAULT_CAMPAIGN_SYSTEM_MODULE_VERSION
+        },
+        locale: DEFAULT_CAMPAIGN_LOCALE,
+        activePolicyVersion: DEFAULT_CAMPAIGN_POLICY_VERSION
+      })
+    );
+    const campaignDir = buildCampaignDir(dataDir, campaignId);
+    const studio = await this.studios.create({
       campaignId,
-      campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
+      campaignName,
       agentRuntime,
       playMode
     });
-    const { activeCampaign, campaignDir } = ensureLiveCampaign(
-      { campaigns, policyFiles: this.policyFiles },
-      {
-        campaignId,
-        campaignName: options.campaignName ?? DEFAULT_CAMPAIGN_NAME,
-        playMode,
-        dataDir,
-        isNewCampaign: !existingCampaign
-      }
-    );
     const { system } = loadCampaignRuntimeResources({
       campaign: activeCampaign,
       campaignId,
@@ -256,11 +191,9 @@ export class LiveSessionSetups {
       () => state.activeRuntimeTurnMetadata ?? undefined
     );
 
-    ensureLiveSessionRecord(sessions, {
-      sessionId,
-      campaignId,
-      title: options.sessionTitle ?? DEFAULT_SESSION_TITLE
-    });
+    await commandBus.execute(
+      new EnsureSessionCommand(campaign, sessionId, options.sessionTitle ?? DEFAULT_SESSION_TITLE)
+    );
     this.narrativeInfluenceService.drainPending(session);
     this.startup.run(session);
 

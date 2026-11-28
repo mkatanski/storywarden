@@ -9,6 +9,7 @@ import {
   type DrizzleDb
 } from '@storywarden/core/database';
 import type { PolicyVersionStatus } from '../../../domain/policy/policy-version.types';
+import { PolicyVersionNotFoundError } from '../../../domain/policy-version-not-found.error';
 import type {
   ActivatePolicyVersionInput,
   UpsertPolicyVersionInput
@@ -73,9 +74,7 @@ export class PolicyVersionCommands {
     );
 
     if (!policyVersionExists) {
-      throw new Error(
-        `Cannot activate missing policy version ${input.version} for campaign ${input.campaignId}`
-      );
+      throw new PolicyVersionNotFoundError(input.campaignId, input.version);
     }
 
     this.supersedeOtherActiveVersions(input.campaignId, input.version);

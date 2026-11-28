@@ -30,7 +30,7 @@ export async function createLiveSession(
   });
 
   try {
-    return { ...app.get(LiveSessions).open(options), close: () => app.close() };
+    return { ...(await app.get(LiveSessions).open(options)), close: () => app.close() };
   } catch (error) {
     await app.close();
     throw error;

@@ -33,8 +33,8 @@ function busyMessage(state: TuiState): string | null {
 }
 
 /** `/campaign list` */
-function list(storywarden: Storywarden): RouteResult {
-  return answer(presentCampaigns(storywarden.listCampaigns()));
+async function list(storywarden: Storywarden): Promise<RouteResult> {
+  return answer(presentCampaigns(await storywarden.listCampaigns()));
 }
 
 /** `/campaign create`: opens the dialog at its system step. */

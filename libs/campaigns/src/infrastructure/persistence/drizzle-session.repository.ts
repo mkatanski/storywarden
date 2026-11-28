@@ -14,6 +14,7 @@ import {
   type DrizzleDb
 } from '@storywarden/core/database';
 import type { SceneState } from '../../domain/scene.types';
+import { Session } from '../../domain/session';
 import { sessionRecordSchema, type SessionRecord } from '../../domain/session.types';
 import {
   SessionRepository,
@@ -35,8 +36,8 @@ const SESSION_COLUMNS = {
   closedAt: sessions.closedAt
 };
 
-// The scene state as `setSceneState` writes it. The scene tools check the stricter input rules
-// (non-empty location and title, a round of at least zero) before they save one.
+// The scene state as `setSceneState` writes it. A session's `Scene` holds the stricter rules
+// (non-empty location and title, a round of at least zero) of an update before it is saved.
 const storedSceneStateSchema = z.object({
   locationId: z.string(),
   title: z.string(),
@@ -76,8 +77,8 @@ export class DrizzleSessionRepository extends SessionRepository {
     return input.id;
   }
 
-  override create(input: { campaignId: string; title: string }): string {
-    const id = randomUUID();
+  override create(input: { id?: string; campaignId: string; title: string }): string {
+    const id = input.id ?? randomUUID();
     const openSessionExists = selectExists(
       this.db
         .select({ found: sql`1` })
@@ -106,6 +107,12 @@ export class DrizzleSessionRepository extends SessionRepository {
         sessionRow
       ) ?? null
     );
+  }
+
+  override load(id: string): Session | null {
+    const record = this.get(id);
+
+    return record && Session.restore(record, this.getSceneState(id));
   }
 
   override listByCampaign(campaignId: string): SessionRecord[] {
