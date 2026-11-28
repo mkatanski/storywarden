@@ -2510,7 +2510,9 @@ Combat's adapters on Drizzle, written to 8.2:
   table classes in `drizzle-combat-state-repository/`, one per table as before. The table classes
   take the Drizzle client and build each query where it runs. Every statement was compared with the
   one it replaces, as the SQL Drizzle hands the driver: the same columns, conditions, `ORDER BY`
-  terms and conflict clauses. The only `RETURNING` is the progression insert's `created_at`, now
+  terms and conflict clauses, except that the progression insert also writes `created_at`, as
+  `CURRENT_TIMESTAMP` from the schema's default, which the old `INSERT` left to the database's
+  default of the same value. The only `RETURNING` is the progression insert's `created_at`, now
   `.returning({ createdAt })` read through `selectRow`. Literals the old SQL wrote inline
   (`scope_type = 'session'`, `status = 'active'`) are bound parameters, with the same results.
 - **The roster diff.** `CombatantStateTable.replace` keeps what SW-69 made it do: it refuses a
