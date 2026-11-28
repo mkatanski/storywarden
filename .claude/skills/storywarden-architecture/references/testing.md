@@ -172,7 +172,7 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
   `NoCombatants extends CombatantRemoval`), or replace one method of a real instance with
   `vi.spyOn`.
 - A plain function or helper that takes a dependency it does not own types it as
-  `Pick<Class, 'method'>` (`appendRuntimeStateEvents` takes `Pick<EventLogRepository, 'append'>`),
+  `Pick<Class, 'method'>` (`appendResourceStateChangedEvent` takes `Pick<EventLogRepository, 'append'>`),
   so its spec passes an object literal annotated with that type. `Pick` keeps only public members,
   which an object literal can match.
 - No `as` casts to make a fake fit. Stub the methods a spec must not reach with `notStubbed(path)`.

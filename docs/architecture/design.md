@@ -190,8 +190,8 @@ The contexts form one acyclic chain: `audit` ← `rules` ← `characters` ← {`
 
 What the edges are for:
 
-- Every context below play may append to audit's event log (2.2), so every context depends on
-  `audit`. `rules` and `checks` log their lookups and resolutions.
+- Every context below game-systems appends to audit's event log (2.2), so each of them depends
+  on `audit`. `rules` and `checks` log their lookups and resolutions.
 - `characters` reads encounter blueprints from the rules pack's compendium, so it depends on
   `rules`.
 - `combat`, `checks` and `campaigns` work on runtime subjects (characters and encounter entities),

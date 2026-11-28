@@ -79,8 +79,9 @@ references, inferred targets) are in the `nx` skill.
 3. `main.ts` resolves the paths the app needs from its own location (never `process.cwd()`),
    creates the context, and closes it on exit and on the signals it should honour
    (`enableShutdownHooks`).
-4. A constraint for `scope:<app>` in `eslint.config.mjs` (apps import play and the kernels, never
-   another app), `npm install`, `npx nx sync`.
+4. A constraint for `scope:<app>` in `eslint.config.mjs` that lists only what the app needs (the
+   TUI imports play and shared, module-check game-systems and the kernels, the MCP server any
+   feature library; no app imports another app), then `npm install` and `npx nx sync`.
 5. Its test helpers go in `apps/<app>/src/testing/`; an app has no entry points. End-to-end specs
    that drive a built bundle get their own `apps/<app>-e2e/` project with `type:e2e`.
 

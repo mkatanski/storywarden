@@ -1,6 +1,6 @@
 ---
 name: storywarden-architecture
-description: Use this skill before adding, moving, reviewing or debugging code in this repo's apps/ or libs/ - a command, query, handler, aggregate, entity, value object, domain event, port, adapter, Drizzle repository, table or migration, MCP tool, Nest module wiring, spec or test fixture, or a new library - and whenever you ask "where does this file go", "which library owns this", "may this library import that one", "why does lint reject this import" or "which specs must I run", even if the request never says "architecture". It holds the repo's own conventions that the nestjs and nx skills do not - the context map and dependency chain, the four layers, ports as abstract classes and ContextPortsModule, campaign and session context values, CQRS with aggregates and event-sourced combat, Drizzle repositories, the MCP tool order and snapshot, each library's test helpers, and which specs guard each kind of change.
+description: Use this skill before adding, moving, reviewing or debugging code in this repo's apps/ or libs/ - a command, query, handler, aggregate, value object, domain event, port, adapter, Drizzle repository, migration, MCP tool, Nest module wiring, spec or new library - and whenever you ask "where does this file go", "may this library import that one" or "which specs must I run", even if the request never says "architecture". It holds the repo's own conventions that the nestjs and nx skills lack: the context map, the layers, ports and ContextPortsModule, context values, CQRS and event-sourced combat, persistence, the MCP tool order, test helpers and change-impact lists.
 ---
 
 # Storywarden architecture
@@ -20,8 +20,8 @@ too when you write framework code or configuration.
 - **Context libraries** (`libs/`), one per bounded context, each an Nx project
   `@storywarden/<name>`. Each may import only the ones before it in this chain:
   `audit ← rules ← characters ← {combat, checks, campaigns} ← narrative ← game-systems ← play`
-  (narrative imports campaigns; game-systems imports every context but campaigns; play imports
-  all). `core` (database, config, AI runtime, MCP tool plumbing, contained paths) and `shared`
+  (narrative imports campaigns; game-systems imports characters, combat, checks, narrative and
+  rules; play imports all). `core` (database, config, AI runtime, MCP tool plumbing, contained paths) and `shared`
   (the shared kernel) sit under all of them; `libs/plugins/dnd5e-srd-v1` holds system-specific
   code that only game-systems imports.
 - **Inside a library's `src/`**: `domain/`, `application/`, `infrastructure/`,
