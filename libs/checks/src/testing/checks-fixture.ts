@@ -3,7 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { EventLogRepository } from '@storywarden/audit';
 import { createFakeEventLog, type FakeEventLog } from '@storywarden/audit/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { createDatabase, runMigrations, type GameDb } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
   CharacterScope,
@@ -40,6 +40,7 @@ export type ChecksFixture = {
 };
 
 const openModules: TestingModule[] = [];
+const openDatabases: GameDb[] = [];
 
 /**
  * The subject sheets of `checksCampaign`: built for real on an in-memory database, with `find`
@@ -48,6 +49,7 @@ const openModules: TestingModule[] = [];
  */
 function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
   const db = createDatabase(':memory:');
+  openDatabases.push(db);
   runMigrations(db);
 
   const drizzle = drizzleDatabaseOn(db);
@@ -108,7 +110,14 @@ export async function openChecks(
   };
 }
 
-/** Closes every testing module `openChecks` opened; specs call it after each test. */
+/**
+ * Closes every testing module `openChecks` opened, and the databases under their subject sheets;
+ * specs call it after each test.
+ */
 export async function closeChecks(): Promise<void> {
   await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
+
+  for (const db of openDatabases.splice(0)) {
+    db.close();
+  }
 }

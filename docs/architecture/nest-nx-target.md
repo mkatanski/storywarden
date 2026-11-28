@@ -2845,8 +2845,9 @@ leave open, or had to deviate:
   break share `InvalidCheckRequestError`, with a factory each.
 - **One behaviour change, from SW-42:** `resolution_resolved` events carry the turn id and policy
   version of the turn in progress, read at the append, so a failed resolution still never reads the
-  turn context file (the corrupt turn context spec passes unchanged). A successful resolution with a
-  corrupt turn context file now fails at the append, as every other logged mutation does.
+  turn context file (the corrupt turn context spec keeps its assertions). A successful resolution
+  with a corrupt turn context file now fails at the append and writes nothing, as every other logged
+  mutation does; that spec's second test pins it on the MCP server's registry.
   `rules-checks-combat.spec.ts` checks the turn of a hidden check rolled in process during a GM
   turn, and the golden session the same through the MCP server process. `/explain-turn` lists the
   turn's structured explanations only, so a hidden check still does not appear there; that part of
